@@ -32,7 +32,7 @@
     ]
   },
   "budgets": {
-    "triangles": 35000,
+    "triangles": 15000,
     "glb_bytes": 12000000
   },
   "animation_required": [
@@ -44,5 +44,6 @@
     "seated_read",
     "greeting",
     "present_point"
-  ]
+  ],
+  "style_revision": "0.8.0"
 }

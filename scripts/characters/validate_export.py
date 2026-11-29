@@ -4,13 +4,16 @@ from prepare_asset import parse_glb,inspect,require
 p=argparse.ArgumentParser();p.add_argument("--output-dir",required=True);p.add_argument("--manifest",required=True);a=p.parse_args();out=Path(a.output_dir);manifest=json.loads(Path(a.manifest).read_text())
 source=json.loads((out/"source-report.json").read_text());blender=json.loads((out/"blender-report.json").read_text())
 doc,_=parse_glb(out/"atlas.glb");report=inspect(doc)
-require(report["triangles"]<=manifest["budgets"]["triangles"],"export triangle budget")
+require(6000<=report["triangles"]<=manifest["budgets"]["triangles"],"export triangle budget")
+craft=json.loads((out/"craft-report.json").read_text());require(all(x["rest_bounds_drift_ratio"]<=.045 for x in craft["mesh_refinement"]),"silhouette drift")
+require(all(x["metallic"]==0 for x in craft["materials"]),"incorrect dielectric material")
+require(len(craft["materials"])>=6,"material refinement incomplete")
 require((out/"atlas.glb").stat().st_size<=manifest["budgets"]["glb_bytes"],"export size budget")
 names={a["name"] for a in report["animations"] if a["bone_channels"]>0 and a["duration"]>0}
 require(set(source["clip_mapping"])<=names,"export missing named animated clips: "+str(names))
 require(len(names)>=3,"fewer than three animated clips")
 require(all(v["max_sample_displacement"]>1e-5 for v in blender["motion"].values()),"deformation missing")
-views=["front","three-quarter","side","back","portrait","portrait-opposite","walk-pose","walk-phase-1","walk-phase-2","walk-phase-3"]
+views=["front","three-quarter","side","back","portrait","portrait-opposite","face-front","face-profile","walk-pose","walk-phase-1","walk-phase-2","walk-phase-3"]
 if "seated_idle" in names: views.append("seated-pose")
 for f in views:
     require((out/(f+".png")).read_bytes()[:8]==b"\x89PNG\r\n\x1a\n","missing preview "+f)

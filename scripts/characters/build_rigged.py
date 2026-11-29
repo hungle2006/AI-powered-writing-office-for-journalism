@@ -15,6 +15,9 @@ meshes=[o for o in scene.objects if o.type=="MESH"]
 if not rigs or not meshes: raise RuntimeError("Imported rig or mesh missing")
 weighted=[o for o in meshes if any(m.type=="ARMATURE" and m.object in rigs for m in o.modifiers)]
 if not weighted: raise RuntimeError("No actual armature modifier")
+from polish_character import refine
+polish=refine(weighted,rigs)
+(out/"craft-report.json").write_text(json.dumps(polish,indent=2))
 for obj in weighted:
     deform_names={b.name for r in rigs for b in r.data.bones if b.use_deform}
     valid_groups={g.index for g in obj.vertex_groups if g.name in deform_names}
@@ -73,7 +76,7 @@ export_doc,_=parse_glb(out/"atlas.glb")
 export=inspect(export_doc)
 names={a["name"] for a in export["animations"] if a["bone_channels"]>0 and a["duration"]>0}
 require(set(clip_names)<=names,"missing exported clips: "+str(names))
-require(export["triangles"]<=35000 and (out/"atlas.glb").stat().st_size<=12000000,"export budget")
+require(6000<=export["triangles"]<=15000 and (out/"atlas.glb").stat().st_size<=12000000,"export budget")
 (out/"blender-report.json").write_text(json.dumps({"rigs":len(rigs),"bones":sum(len(r.data.bones) for r in rigs),"weighted_meshes":len(weighted),"motion":motion,"visual_approval":False},indent=2))
 (out/"export-preflight.json").write_text(json.dumps(export,indent=2))
 
@@ -98,8 +101,8 @@ light("Key",(1,-2,2),75,(1,.87,.74));light("Fill",(-2,-1,1),40,(.72,.85,1));ligh
 bpy.ops.mesh.primitive_plane_add(size=height*200,location=(center.x,center.y,lo.z-.003*height))
 floor=bpy.data.materials.new("Studio floor");floor.diffuse_color=(.11,.15,.17,1);bpy.context.object.data.materials.append(floor)
 d=bpy.data.cameras.new("Review camera");cam=bpy.data.objects.new("Review camera",d);scene.collection.objects.link(cam);scene.camera=cam;d.type="ORTHO"
-scene.render.engine="CYCLES";scene.cycles.device="CPU";scene.cycles.samples=40;scene.cycles.use_denoising=True
-scene.render.resolution_x=900;scene.render.resolution_y=1100;scene.render.resolution_percentage=100;scene.render.image_settings.file_format="PNG"
+scene.render.engine="CYCLES";scene.cycles.device="CPU";scene.cycles.samples=48;scene.cycles.use_denoising=True
+scene.render.resolution_x=1000;scene.render.resolution_y=1250;scene.render.resolution_percentage=100;scene.render.image_settings.file_format="PNG"
 def render(name,angle,portrait=False):
     target=center.copy(); target.z=lo.z+height*(.87 if portrait else .5)
     cam.location=target+Vector((math.sin(angle)*3,-math.cos(angle)*3,.10 if portrait else .24))*height
@@ -108,6 +111,8 @@ def render(name,angle,portrait=False):
     scene.render.filepath=str(out/(name+".png"));bpy.ops.render.render(write_still=True)
 for name,angle in [("front",0),("three-quarter",math.pi/4),("side",math.pi/2),("back",math.pi)]:render(name,angle)
 render("portrait",math.pi/8,True)
+render("face-front",0,True)
+render("face-profile",math.pi/2,True)
 render("portrait-opposite",math.pi+math.pi/8,True)
 end=select_clip("walk_short")
 for i,f in enumerate((1,max(2,end//4),max(2,end//2),max(2,3*end//4))):
@@ -115,5 +120,7 @@ for i,f in enumerate((1,max(2,end//4),max(2,end//2),max(2,3*end//4))):
 if "seated_idle" in clip_names:
     end=select_clip("seated_idle");scene.frame_set(max(2,end//2));render("seated-pose",math.pi/4)
 end=select_clip("idle_standing");scene.frame_set(max(1,end//2))
+# Separate review file includes the lighting/camera, but GLB is still character-only.
+bpy.ops.wm.save_as_mainfile(filepath=str(out/"atlas-studio.blend"))
 (out/"blender-report.json").write_text(json.dumps({"rigs":len(rigs),"bones":sum(len(r.data.bones) for r in rigs),"weighted_meshes":len(weighted),"motion":motion,"visual_approval":False},indent=2))
 print("Rigged asset exported and preview rendered")

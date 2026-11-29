@@ -1,4 +1,4 @@
-name: v0.7 Rigged Character Preview
+name: v0.8 Character Craft Preview
 on:
   push:
     branches: [v0.7-rigged-characters]
@@ -25,7 +25,7 @@ jobs:
   blender:
     needs: source
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       BLENDER_VERSION: '4.5.0'
     steps:
