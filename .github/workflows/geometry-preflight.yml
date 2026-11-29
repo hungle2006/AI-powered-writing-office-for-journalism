@@ -14,6 +14,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: bash -n scripts/blender/install_blender.sh
       - run: python -m unittest discover -s scripts/blender -p test_preflight.py -v
       - run: python scripts/blender/preflight.py
       - uses: actions/upload-artifact@v4
@@ -24,7 +25,7 @@ jobs:
   hero:
     needs: preflight
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       BLENDER_VERSION: '4.5.0'
     steps:
@@ -33,18 +34,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgl1 libx11-6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6
-      - name: Install pinned Blender
-        run: |
-          set -euo pipefail
-          base=https://download.blender.org/release/Blender4.5
-          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          mkdir -p "$RUNNER_TEMP/blender"
-          cd "$RUNNER_TEMP/blender"
-          curl --fail --location --retry 3 "$base/$archive" -o "$archive"
-          curl --fail --location --retry 3 "$base/blender-${BLENDER_VERSION}.sha256" -o SHA256SUMS
-          grep -F "$archive" SHA256SUMS | sha256sum --check -
-          tar -xJf "$archive"
-          echo "$RUNNER_TEMP/blender/blender-${BLENDER_VERSION}-linux-x64" >> "$GITHUB_PATH"
+      - name: Restore Blender archive cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-downloads
+          key: blender-archive-${{ runner.os }}-${{ runner.arch }}-${{ env.BLENDER_VERSION }}-v1
+      - name: Install pinned Blender with verified mirror fallback
+        run: bash scripts/blender/install_blender.sh
       - name: G1 build and validate only one hero
         run: blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_hero.py -- --output-dir build/hero
       - name: G2 render candidate views only after G1
