@@ -1,4 +1,4 @@
-"""Creative Campus v0.4: original procedural architecture and static posed characters."""
+"""Creative Campus v0.5: seamless garment meshes and custom sculpted facial topology."""
 import argparse, sys, math, random
 from pathlib import Path
 import bpy
@@ -30,7 +30,7 @@ olive=mat("Olive textile",(.22,.29,.17),.8)
 linen=mat("Ivory fabric",(.7,.63,.48),.86)
 brass=mat("Brushed brass",(.6,.34,.10),.3,.65)
 terra=mat("Terracotta",(.53,.19,.10))
-leaf=[mat("Leaf %d"%i,(.045+i*.025,.18+i*.038,.09+i*.014)) for i in range(4)]
+leaf=[mat("Leaf %d"%i,(.025+i*.022,.12+i*.038,.055+i*.014)) for i in range(4)]
 paper=mat("Paper",(.91,.86,.73))
 glass=mat("Window dusk",(.075,.18,.27),.35,0,.45)
 city=mat("City silhouette",(.028,.075,.12),.65,0,.18)
@@ -179,7 +179,7 @@ def plant(x,y,h=1.1,r=.27):
             tip=(math.cos(a)*spread,math.sin(a)*spread,.5+h*rng.uniform(.38,1.0))
             rod("Stem",(0,0,.47),tip,.012,green)
             d=Vector((math.cos(a)*.55,math.sin(a)*.55,.6))
-            o=ell("Leaf blade",Vector(tip)+d*.12,(.075*h,.025*h,.23*h),leaf[i%4])
+            o=ell("Leaf blade",Vector(tip)+d*.12,(.10*h,.012*h,.24*h),leaf[i%4])
             o.rotation_euler=d.to_track_quat("Z","Y").to_euler()
 
 def shelf(x,y,width=2.6,angle=0):
@@ -225,76 +225,184 @@ def chair(x=0,y=0,m=green):
 
 # Modular static characters: local axes +Y forward. Individual root empties
 # are included in glTF for selection/positioning; they are not skeleton rigs.
+# v0.5: continuous swept surfaces and fused clothing, with distinct silhouettes.
 agents=[]
+
+def mesh_obj(name,verts,faces,m):
+    mesh=bpy.data.meshes.new(name); mesh.from_pydata(verts,[],faces); mesh.update()
+    o=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(o)
+    mesh.materials.append(m)
+    for f in mesh.polygons: f.use_smooth=True
+    return o
+
+def loft(name,sections,m,segments=32):
+    # sections: center and elliptical cross section in XY
+    verts=[]; faces=[]
+    for x,y,z,rx,ry in sections:
+        for k in range(segments):
+            a=k*math.tau/segments
+            verts.append((x+rx*math.cos(a),y+ry*math.sin(a),z))
+    for j in range(len(sections)-1):
+        for k in range(segments):
+            a=j*segments+k; b=j*segments+(k+1)%segments
+            faces.append((a,b,b+segments,a+segments))
+    faces.extend([tuple(reversed(range(segments))),tuple(range((len(sections)-1)*segments,len(sections)*segments))])
+    return mesh_obj(name,verts,faces,m)
+
+def tube(name,points,radii,m,segments=20):
+    # Smooth ring interpolation around a continuous curved limb, no overlapping joint balls.
+    pts=[Vector(p) for p in points]; verts=[]; faces=[]
+    for i,p in enumerate(pts):
+        direction=(pts[min(i+1,len(pts)-1)]-pts[max(i-1,0)]).normalized()
+        ref=Vector((1,0,0)) if abs(direction.x)<.85 else Vector((0,1,0))
+        u=direction.cross(ref).normalized(); vv=direction.cross(u).normalized()
+        for k in range(segments):
+            a=k*math.tau/segments
+            verts.append(tuple(p+radii[i]*(u*math.cos(a)+vv*math.sin(a))))
+    for j in range(len(pts)-1):
+        for k in range(segments):
+            a=j*segments+k; b=j*segments+(k+1)%segments
+            faces.append((a,b,b+segments,a+segments))
+    faces.extend([tuple(reversed(range(segments))),tuple(range((len(pts)-1)*segments,len(pts)*segments))])
+    o=mesh_obj(name,verts,faces,m)
+    return o
+
+def blend_parts(name,parts,m,voxel=.012):
+    # Union overlapping garment sections into one seamless watertight mesh.
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in parts: obj.select_set(True)
+    bpy.context.view_layer.objects.active=parts[0]
+    bpy.ops.object.join()
+    o=bpy.context.object; o.name=name
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    o.data.remesh_voxel_size=voxel
+    bpy.ops.object.voxel_remesh()
+    o.data.materials.clear(); o.data.materials.append(m)
+    smooth=o.modifiers.new("Surface relaxation","SMOOTH"); smooth.factor=.55; smooth.iterations=4
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
+    for f in o.data.polygons: f.use_smooth=True
+    return o
+
+def stroke(name,points,r,m):
+    c=bpy.data.curves.new(name,"CURVE"); c.dimensions="3D"; c.resolution_u=12
+    c.bevel_depth=r; c.bevel_resolution=2
+    spline=c.splines.new("BEZIER"); spline.bezier_points.add(len(points)-1)
+    for bp,p in zip(spline.bezier_points,points):
+        bp.co=p; bp.handle_left_type="AUTO"; bp.handle_right_type="AUTO"
+    o=bpy.data.objects.new(name,c); bpy.context.collection.objects.link(o); c.materials.append(m)
+    return o
+
+def face(name,z,st,hr,idx):
+    # Shaped head: narrower jaw, full cheeks, flatter frontal face, built-in nose bridge.
+    verts=[]; faces=[]; n=48; rings=32
+    for j in range(1,rings):
+        t=math.pi*j/rings
+        zz=math.cos(t); radial=math.sin(t)
+        jaw=.80+.20*(zz+1)/2
+        for k in range(n):
+            a=k*math.tau/n
+            xx=.162*radial*math.cos(a)*jaw
+            yy=.145*radial*math.sin(a)
+            if math.sin(a)>0:
+                yy+=.022*math.exp(-((xx/.028)**2+((zz+.08)/.21)**2))
+                yy-=.006*math.exp(-(((abs(xx)-.056)/.027)**2+((zz-.12)/.11)**2))
+            verts.append((xx,.008+yy,z+.202*zz))
+    top=len(verts); verts.append((0,.008,z+.202)); bottom=len(verts); verts.append((0,.008,z-.202))
+    for k in range(n):
+        faces.append((top,k,(k+1)%n))
+    for j in range(rings-2):
+        for k in range(n):
+            a=j*n+k; b=j*n+(k+1)%n
+            faces.append((a,a+n,b+n,b))
+    for k in range(n):
+        a=(rings-2)*n+k; b=(rings-2)*n+(k+1)%n
+        faces.append((a,bottom,b))
+    o=mesh_obj(name+" face",verts,faces,st)
+    # Recalculate normals for robust render and glTF.
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active=o
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
+    for side in (-1,1):
+        ell(name+" ear",(side*.147,.004,z-.035),(.027,.029,.043),st)
+        ell(name+" eye",(side*.055,.137,z+.026),(.020,.009,.012),cream)
+        ell(name+" iris",(side*.055,.145,z+.026),(.009,.004,.009),black)
+        ell(name+" highlight",(side*.055-.003,.149,z+.030),(.0025,.002,.0025),cream)
+        stroke(name+" brow",[(side*.032,.143,z+.057),(side*.056,.139,z+.064),(side*.078,.127,z+.055)],.004,hr)
+        stroke(name+" upper eyelid",[(side*.036,.139,z+.028),(side*.055,.147,z+.038),(side*.073,.135,z+.028)],.0025,hr)
+    stroke(name+" lips",[(-.025,.134,z-.075),(0,.145,z-.079),(.025,.134,z-.075)],.0035,rose)
+    # Hair is a single curved cap with asymmetric hairline and subtle strand ridges.
+    hv=[]; hf=[]; hn=48; hrings=18
+    for j in range(1,hrings+1):
+        for k in range(hn):
+            a=k*math.tau/hn
+            front=max(0,math.sin(a))
+            limit=1.99-.77*front+.13*math.sin(a*2+idx)
+            if idx%4==2: limit+=.35*(1-front)
+            t=limit*j/hrings
+            wave=1+.025*math.sin(9*a+2*t)
+            hv.append((.172*math.sin(t)*math.cos(a)*wave,-.006+.156*math.sin(t)*math.sin(a)*wave,z+.212*math.cos(t)+.023))
+    ht=len(hv); hv.append((0,-.006,z+.235))
+    for k in range(hn): hf.append((ht,k,(k+1)%hn))
+    for j in range(hrings-1):
+        for k in range(hn):
+            a=j*hn+k; b=j*hn+(k+1)%hn; hf.append((a,b,b+hn,a+hn))
+    cap=mesh_obj(name+" hair cap",hv,hf,hr)
+    solid=cap.modifiers.new("Hair thickness","SOLIDIFY"); solid.thickness=.008
+    if idx%4==1: ell(name+" tied bun",(0,-.145,z+.095),(.079,.076,.084),hr)
+    if idx in (1,5,8):
+        for side in (-1,1):
+            pts=[(side*.055+.030*math.cos(a*math.tau/16),.157,z+.027+.021*math.sin(a*math.tau/16)) for a in range(17)]
+            stroke(name+" spectacles",pts,.003,dark)
+        stroke(name+" bridge",[(-.025,.157,z+.030),(0,.159,z+.035),(.025,.157,z+.030)],.003,dark)
+
 def person(name,x,y,angle,idx,pose="seated",activity="writing"):
     before=set(bpy.context.scene.objects)
     st=skin[idx%len(skin)]; hr=hair[idx%3]; cloth=shirts[idx%len(shirts)]
     pants=sand if idx%3==1 else navy
-    seated=pose=="seated"
-    hip=.63 if seated else .87
+    seated=pose=="seated"; hip=.63 if seated else .87
     headz=1.37 if seated else 1.66
-    shoulder=hip+.38
-    # rounded jacket silhouette; smooth capsule legs with shoes
-    ell(name+" hips",(0,0,hip),(.185,.125,.12),pants)
-    ell(name+" jacket",(0,0,hip+.24),(.205,.137,.245),cloth)
-    ell(name+" shoulders",(0,0,shoulder-.015),(.235,.135,.105),cloth)
-    ell(name+" neck",(0,.015,headz-.205),(.069,.063,.091),st)
-    ell(name+" head",(0,.015,headz),(.165,.149,.205),st)
-    # small sculpted ears, narrow eyes rather than protruding eyeballs
+    shoulder=hip+.39
+    # Tailored body, varied shoulder width and waist. Neck and torso connect.
+    width=.171+(idx%3)*.009
+    jacket=[loft(name+" jacket core",[(0,0,hip-.06,width*.91,.11),(0,0,hip+.02,width,.122),(0,0,hip+.14,width*.86,.116),(0,.003,hip+.27,width*.99,.124),(0,0,shoulder-.035,width*1.16,.118),(0,0,shoulder+.015,width*.90,.09),(0,0,shoulder+.065,.075,.064)],cloth)]
+    trousers=[ell(name+" pelvis",(0,0,hip-.015),(.174,.119,.115),pants)]
+    ell(name+" neck",(0,.012,headz-.204),(.061,.058,.096),st)
+    face(name,headz,st,hr,idx)
     for side in (-1,1):
-        ell(name+" ear",(side*.158,.005,headz-.025),(.033,.036,.052),st)
-        ell(name+" eye",(side*.060,.151,headz+.027),(.022,.008,.013),cream)
-        ell(name+" pupil",(side*.060,.158,headz+.027),(.010,.005,.010),black)
-        ell(name+" brow",(side*.06,.145,headz+.061),(.028,.007,.007),hr)
-        o=ell(name+" lapel",(side*.064,.122,shoulder-.065),(.048,.018,.092),linen)
-        o.rotation_euler[1]=side*.32
-    ell(name+" nose",(0,.155,headz-.018),(.020,.025,.031),st)
-    ell(name+" smile",(0,.144,headz-.085),(.026,.006,.005),rose)
-    # different hair silhouettes, sweeping strands
-    ell(name+" hair crown",(0,-.032,headz+.108),(.173,.151,.116),hr)
-    for j in range(5):
-        o=ell(name+" hair sweep",(-.115+j*.047,.032,headz+.151-.008*j),(.049,.105,.052),hr); o.rotation_euler[1]=-.33
-    if idx%4==1:
-        ell(name+" bun",(0,-.15,headz+.10),(.095,.083,.09),hr)
-    if idx%4==2:
-        ell(name+" long hair",(0,-.09,headz-.055),(.168,.10,.22),hr)
-    if idx in (1,5,8):
-        for side in (-1,1):
-            for k in range(12):
-                a=k*math.tau/12; b=(k+1)*math.tau/12
-                rod(name+" spectacle",(side*.060+.033*math.cos(a),.169,headz+.027+.024*math.sin(a)),(side*.060+.033*math.cos(b),.169,headz+.027+.024*math.sin(b)),.0035,dark)
-        rod(name+" bridge",(-.027,.169,headz+.033),(.027,.169,headz+.033),.004,dark)
-    for side in (-1,1):
+        if seated: knee=Vector((side*.105,.25,.53)); ankle=Vector((side*.106,.30,.13))
+        elif pose=="walking": knee=Vector((side*.10,side*.12,.49)); ankle=Vector((side*.11,side*.25,.115))
+        else: knee=Vector((side*.105,.012,.49)); ankle=Vector((side*.11,.025,.115))
+        start=Vector((side*.086,0,hip+.025))
+        trousers.append(tube(name+" trouser leg",[start,start.lerp(knee,.46),knee,knee.lerp(ankle,.4),ankle],[.082,.079,.066,.059,.042],pants))
+        ell(name+" loafer",(ankle.x,ankle.y+.055,.078),(.075,.129,.055),shoe)
+        box(name+" shoe sole",(ankle.x,ankle.y+.05,.035),(.143,.23,.026),dark,.012)
+        a=Vector((side*width,0,shoulder-.015))
         if seated:
-            knee=(side*.115,.245,.52); ankle=(side*.115,.29,.13)
-        elif pose=="walking":
-            knee=(side*.105,side*.12,.49); ankle=(side*.11,side*.26,.115)
-        else:
-            knee=(side*.105,.012,.49); ankle=(side*.11,.025,.115)
-        capsule(name+" thigh",(side*.10,0,hip),knee,.084,.073,pants)
-        capsule(name+" calf",knee,ankle,.070,.044,pants)
-        ell(name+" shoe",(ankle[0],ankle[1]+.052,.075),(.073,.13,.065),shoe)
-        a=(side*.202,.005,shoulder)
-        if seated:
-            elbow=(side*.22,.12,.91); hand=(side*.14,.38,.94)
-            if activity=="reading": hand=(side*.105,.30,1.07)
+            elbow=Vector((side*.218,.13,.91)); hand=Vector((side*.13,.39,.949))
+            if activity=="reading": hand=Vector((side*.105,.30,1.07))
         elif pose=="presenting" and side==1:
-            elbow=(.33,.11,1.27); hand=(.44,.29,1.47)
+            elbow=Vector((.30,.12,1.27)); hand=Vector((.43,.29,1.47))
         elif pose=="reading":
-            elbow=(side*.22,.12,1.11); hand=(side*.13,.30,1.18)
+            elbow=Vector((side*.21,.12,1.11)); hand=Vector((side*.12,.30,1.18))
         else:
-            elbow=(side*.22,-side*.05,1.00); hand=(side*.19,side*.10,.84)
-        capsule(name+" sleeve",a,elbow,.065,.052,cloth)
-        capsule(name+" forearm",elbow,hand,.043,.030,st)
-        ell(name+" hand",hand,(.038,.048,.027),st)
-    if pose=="reading":
-        box("Held folder",(0,.33,1.18),(.27,.035,.32),paper,.009)
-    if seated and activity=="reading":
-        box("Open document",(0,.32,1.04),(.27,.20,.025),paper,.005)
-    box("Staff badge",(.11,.13,shoulder-.09),(.060,.012,.038),brass,.005)
+            elbow=Vector((side*.21,-side*.05,1.00)); hand=Vector((side*.18,side*.10,.84))
+        cuff=elbow.lerp(hand,.82)
+        jacket.append(tube(name+" continuous sleeve",[a,a.lerp(elbow,.48),elbow,elbow.lerp(cuff,.55),cuff],[.066,.064,.052,.047,.034],cloth))
+        jacket.append(ell(name+" shoulder blend",a,(.065,.068,.069),cloth))
+        tube(name+" wrist",[cuff,hand],[.028,.024],st)
+        handobj=ell(name+" hand",hand,(.034,.047,.023),st)
+        handobj.rotation_euler=(hand-cuff).to_track_quat("Y","Z").to_euler()
+        # cuff, lapel seam and restrained garment stitching
+        stroke(name+" lapel",[(side*.047,.075,shoulder+.048),(side*.105,.113,shoulder-.044),(side*.048,.125,shoulder-.135)],.008,linen)
+    blend_parts(name+" garment seamless",jacket,cloth,.010)
+    blend_parts(name+" trousers seamless",trousers,pants,.010)
+    for j in range(3):
+        ell(name+" button",(0,.125,hip+.115+j*.055),(.008,.005,.008),brass)
+    box(name+" badge",(.105,.115,shoulder-.092),(.048,.009,.027),brass,.004)
+    if pose=="reading": box("Held folder",(0,.33,1.18),(.27,.035,.32),paper,.009)
+    if seated and activity=="reading": box("Open document",(0,.32,1.04),(.27,.20,.025),paper,.005)
     root=group_since(before,"Agent_"+name,(x,y,0),math.radians(angle))
     root["agent_id"]=name.lower(); root["pose"]=pose
-    agents.append({"id":name.lower(),"node":root.name,"position":[x,y,0],"pose":pose,"activity":activity})
+    agents.append({"id":name.lower(),"node":root.name,"position":[x,y,0],"pose":pose,"activity":activity,"mesh":"continuous_static"})
 
 def station(name,x,y,angle,idx,style="writer"):
     with group("Station_"+name,(x,y,0),math.radians(angle)):
@@ -307,7 +415,7 @@ def station(name,x,y,angle,idx,style="writer"):
             box("Brass pull",(-.55,.387,z+.07),(.12,.022,.022),brass,.005)
         chair()
         # Offset and low-profile monitors keep character face visible.
-        monitor(.28,.92,1.16,.66,style=="data")
+        monitor(.32,.94,1.13,.64,style=="data")
         if style=="data": monitor(-.43,.92,1.12,.56,True)
         box("Keyboard",(0,.42,.924),(.47,.16,.025),dark,.012)
         for j in range(3):
@@ -320,6 +428,11 @@ def station(name,x,y,angle,idx,style="writer"):
             box("Lamp diffuser",(-.57,.95,1.375),(.21,.10,.014),glow,.004)
         mug(.68,.56,.91)
         box("Desk pad",(.0,.49,.911),(.59,.32,.01),carpet,.005)
+        ell("Wireless mouse",(.33,.45,.939),(.037,.065,.025),dark)
+        if style=="reading":
+            for j in range(3): book("Source dossier",(-.63,.78,.951+j*.045),(.22,.24,.04),[paper,green,terra][j])
+        elif style=="writer":
+            box("Sticky memo",(-.32,.78,.934),(.12,.12,.008),paper,.004)
         box("Nameplate",(.57,.21,.948),(.40,.10,.08),dark,.012)
         label(name.upper(),.57,.152,.928,.065)
     person(name,x,y,angle,idx,"seated",style)
@@ -392,18 +505,18 @@ label("EDITORIAL REVIEW",4.76,4.553,1.95,.15,white)
 for k in range(5):
     box("Review list",(4.76,4.553,1.73-k*.12),(1.52,.008,.025),mint if k%2 else white,.003)
 # Foreground: writing studio and verification studio; fewer identical rows.
-box("Writing rug",(-4.99,-2.88,.04),(4.65,3.70,.025),carpet,.10)
+box("Writing rug",(-4.99,-2.88,.04),(4.20,3.30,.025),carpet,.10)
 station("Mia",-5.8,-2.55,-55,6,"writer")
 station("Noah",-3.68,-3.55,145,7,"writer")
 person("Emma",-4.70,-1.56,35,8,"reading","editing")
 box("Editorial noticeboard",(-7.34,-.95,1.85),(.10,1.60,1.1),walnut,.035)
 for j in range(6):
     box("Pinned note",(-7.275,-1.48+j*.21,1.75+(j%2)*.21),(.014,.17,.23),paper,.004)
-box("Verification rug",(-.07,-2.86,.04),(4.1,3.70,.025),green,.10)
+box("Verification rug",(-.07,-2.86,.04),(3.8,3.28,.025),green,.10)
 station("Eva",-.96,-2.04,-80,9,"reading")
 station("Hugo",.91,-3.67,115,10,"data")
 # Publishing / lounge / cafe zone.
-box("Lounge rug",(4.91,-3.1,.04),(4.45,3.55,.025),carpet,.09)
+box("Lounge rug",(4.91,-3.1,.04),(4.10,3.25,.025),carpet,.09)
 box("Sofa base",(6.20,-3.55,.30),(.85,2.55,.35),leather,.10)
 box("Sofa back",(6.58,-3.55,.74),(.20,2.55,.72),leather,.10)
 for yy in (-4.55,-3.55,-2.55):
@@ -440,16 +553,16 @@ def area(name,loc,target,power,size,color):
     d=bpy.data.lights.new(name,"AREA"); d.energy=power; d.shape="DISK"; d.size=size; d.color=color
     o=bpy.data.objects.new(name,d); scene.collection.objects.link(o); o.location=loc
     o.rotation_euler=(Vector(target)-o.location).to_track_quat("-Z","Y").to_euler()
-area("Softbox key",(1,-8,12),(0,0,0),3500,8,(1,.84,.68))
+area("Softbox key",(1,-8,12),(0,0,0),3000,6,(1,.85,.70))
 area("Cool window light",(-3,5,7),(-1,0,0),2700,6,(.68,.80,1))
 area("Rim", (8,2,7),(0,0,0),1900,5,(1,.70,.45))
-area("Fill",(-8,-4,5),(0,0,1),900,5,(.78,.88,1))
+area("Fill",(-8,-4,5),(0,0,1),550,5,(.78,.88,1))
 for x,y in [(-4.8,2.8),(-.8,2.8),(4.6,2.66),(-4.9,-2.8),(-.1,-2.8)]:
     area("Pendant pool",(x,y,2.82),(x,y,.1),50,1.1,(1,.74,.44))
 ground=box("Render backdrop",(0,0,-.57),(200,200,.1),mat("Backdrop",(.028,.045,.06),.85),0)
 d=bpy.data.cameras.new("Campus camera"); cam=bpy.data.objects.new("Campus camera",d); scene.collection.objects.link(cam)
 d.type="ORTHO"; scene.camera=cam
-scene.render.engine="CYCLES"; scene.cycles.device="CPU"; scene.cycles.samples=40
+scene.render.engine="CYCLES"; scene.cycles.device="CPU"; scene.cycles.samples=48
 scene.cycles.use_denoising=True; scene.cycles.use_adaptive_sampling=True
 scene.cycles.adaptive_threshold=.035
 scene.render.resolution_percentage=100; scene.render.image_settings.file_format="PNG"
@@ -464,15 +577,20 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/"office.blend"))
 # Text conversion and export all authored geometry + meaningful root empties.
 bpy.ops.object.select_all(action="DESELECT")
 for obj in list(scene.objects):
-    if obj.type=="FONT":
+    if obj.type in ("FONT","CURVE"):
         bpy.context.view_layer.objects.active=obj; obj.select_set(True)
         bpy.ops.object.convert(target="MESH"); bpy.ops.object.select_all(action="DESELECT")
 for obj in scene.objects:
     if obj!=ground and obj.type in ("MESH","EMPTY"): obj.select_set(True)
 bpy.ops.export_scene.gltf(filepath=str(out/"office.glb"),export_format="GLB",use_selection=True)
-(out/"agents.json").write_text(json.dumps({"version":"0.4","rigged":False,"coordinate_system":"Blender Z-up; glTF Y-up","agents":agents},indent=2),encoding="utf-8")
+(out/"agents.json").write_text(json.dumps({"version":"0.5","rigged":False,"coordinate_system":"Blender Z-up; glTF Y-up","agents":agents},indent=2),encoding="utf-8")
 bpy.ops.render.render(write_still=True)
-frame((-2,-5.5,4.1),(-4.9,-2.7,1.0),5.8,1200,900,"character-detail.png")
+frame((-2,-1.9,3.3),(-4.9,-2.7,1.05),5.4,1200,900,"character-detail.png")
 bpy.ops.render.render(write_still=True)
 frame((10,-3,6),(4.6,2.5,1.0),6.4,1200,900,"meeting-detail.png")
+bpy.ops.render.render(write_still=True)
+
+# Additional camera deliberately faces Emma (local +Y, rotated 35 degrees).
+# Render the character at close range with eye-level perspective.
+frame((-5.65,-.18,1.80),(-4.70,-1.56,1.35),1.85,1000,1200,"portrait.png")
 bpy.ops.render.render(write_still=True)

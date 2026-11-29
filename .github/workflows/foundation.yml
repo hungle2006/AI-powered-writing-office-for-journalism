@@ -35,7 +35,7 @@ jobs:
           retention-days: 7
   blender:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       BLENDER_VERSION: '4.5.0'
     steps:
