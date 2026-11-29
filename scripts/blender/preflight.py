@@ -44,7 +44,8 @@ def check_closed_mesh(vertices,faces):
 def check_proportions(p):
     require(p.neck_bottom<=p.collar_top-.015,"neck/collar gap")
     require(p.neck_top>=p.head_center-p.head_height+.02,"neck/head gap")
-    require(.035<=p.neck_top-p.neck_bottom<=.25,"invalid neck length")
+    require(.035<=p.neck_top-p.neck_bottom<=.17,"invalid neck length")
+    require(.025<=p.head_center-p.head_height-p.collar_top<=.075,"visible neck proportion")
     require(.015<=p.trouser_waist-p.jacket_hem<=.10,"waist overlap out of range")
 
 def main():
@@ -56,7 +57,7 @@ def main():
         check_proportions(p)
         head=check_closed_mesh(*head_surface(p.head_center,variant))
         hair=check_closed_mesh(*hair_surface(p.head_center,variant))
-        require(head+hair<=3500,"candidate head/hair budget exceeded")
+        require(head+hair<=4000,"candidate head/hair budget exceeded")
         checks.append({"variant":variant,"head_triangles":head,"hair_triangles":hair})
     result={"status":"pass","scope":"candidate geometry only; not Blender or full office",
             "variants":checks,"full_scene_budget":{"triangles_target":250000,"glb_bytes_target":12000000,"draw_calls_target":200},

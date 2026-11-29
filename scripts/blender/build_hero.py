@@ -116,9 +116,14 @@ def stroke(name,points,r,m):
 
 
 # The old primitive helpers are reused; the sample does not import the office build.
-skin=mat("Warm skin",(.58,.32,.19),.67)
+skin=mat("Warm skin",(.63,.36,.23),.55)
+skin.node_tree.nodes.get("Principled BSDF").inputs["Subsurface Weight"].default_value=.06
 hair=mat("Chestnut",(.055,.026,.014),.55)
-coat=mat("Forest wool",(.055,.14,.12),.82)
+coat=mat("Forest wool",(.065,.17,.145),.82)
+n=coat.node_tree.nodes; l=coat.node_tree.links; bs=n.get("Principled BSDF")
+tex=n.new("ShaderNodeTexNoise");tex.inputs["Scale"].default_value=190
+bump=n.new("ShaderNodeBump");bump.inputs["Strength"].default_value=.18;bump.inputs["Distance"].default_value=.003
+l.new(tex.outputs["Fac"],bump.inputs["Height"]);l.new(bump.outputs["Normal"],bs.inputs["Normal"])
 pants=mat("Charcoal",(.045,.06,.075),.78)
 linen=mat("Ivory collar",(.78,.73,.62),.83)
 dark=mat("Black leather",(.025,.028,.035),.55)
@@ -129,22 +134,23 @@ brass=mat("Brass",(.48,.29,.12),.4,.6)
 p=proportions(False,1); z=p.head_center; hip=p.hip; sh=p.collar_top-.065
 head=mesh_obj("Hero head",*head_surface(z,1),skin)
 cap=mesh_obj("Hero hair",*hair_surface(z,1),hair)
-neck=loft("Hero neck",[(0,.008,p.neck_bottom,.058,.052),(0,.008,(p.neck_bottom+p.neck_top)/2,.054,.049),(0,.008,p.neck_top,.061,.055)],skin,24)
+neck=loft("Hero neck",[(0,.008,p.neck_bottom,.054,.048),(0,.008,(p.neck_bottom+p.neck_top)/2,.050,.046),(0,.008,p.neck_top,.056,.050)],skin,24)
 # Face details placed relative to the actual analytic head surface.
 for side in (-1,1):
-    x=side*.055; yy=head_front_y(x,.026,1)
-    ell("Eye",(x,yy-.003,z+.026),(.023,.010,.013),white)
-    ell("Iris",(x,yy+.007,z+.026),(.010,.004,.010),iris)
-    ell("Catchlight",(x-.003,yy+.011,z+.029),(.003,.002,.003),white)
-    stroke("Upper lid",[(xx,head_front_y(xx,dz,1)+.004,z+dz) for xx,dz in [(x-.019,.027),(x,.039),(x+.019,.027)]],.0025,hair)
-    stroke("Brow",[(xx,head_front_y(xx,dz,1)+.002,z+dz) for xx,dz in [(x-.024,.055),(x,.062),(x+.024,.054)]],.0038,hair)
-    ell("Ear",(side*.146,.001,z-.025),(.029,.027,.046),skin)
-stroke("Lips",[(x,head_front_y(x,dz,1)+.001,z+dz) for x,dz in [(-.025,-.074),(0,-.079),(.025,-.074)]],.003,rose)
+    x=side*.043; yy=head_front_y(x,.026,1)
+    ell("Eye",(x,yy-.003,z+.026),(.020,.007,.011),white)
+    ell("Iris",(x,yy+.004,z+.026),(.009,.003,.009),iris)
+    ell("Catchlight",(x-.003,yy+.007,z+.029),(.003,.002,.003),white)
+    stroke("Upper lid",[(xx,head_front_y(xx,dz,1)+.004,z+dz) for xx,dz in [(x-.018,.027),(x,.036),(x+.018,.027)]],.0025,hair)
+    stroke("Brow",[(xx,head_front_y(xx,dz,1)+.002,z+dz) for xx,dz in [(x-.019,.048),(x,.053),(x+.019,.047)]],.0038,hair)
+    ell("Ear",(side*.106,.001,z-.018),(.018,.021,.033),skin)
+    stroke("Lower lid",[(xx,head_front_y(xx,dz,1)+.002,z+dz) for xx,dz in [(x-.017,.025),(x,.017),(x+.017,.025)]],.0018,skin)
+stroke("Lips",[(x,head_front_y(x,dz,1)+.001,z+dz) for x,dz in [(-.025,-.056),(0,-.059),(.025,-.056)]],.003,rose)
 # Tailored garment and continuous sleeves.
 jacket=[loft("Torso",[(0,0,p.jacket_hem,.165,.118),(0,0,hip+.02,.175,.132),(0,0,hip+.16,.152,.111),(0,0,sh-.03,.202,.119),(0,0,sh+.018,.158,.088),(0,.008,p.collar_top,.075,.065)],coat)]
 trousers=[ell("Pelvis",(0,0,hip-.06),(.161,.112,.085),pants)]
 for side in (-1,1):
-    a=Vector((side*.165,0,sh-.025)); e=Vector((side*.225,.035,1.02)); hand=Vector((side*.195,.075,.806))
+    a=Vector((side*.165,0,sh-.025)); e=Vector((side*.231,.035+(side+1)*.025,1.02)); hand=Vector((side*.213,.075+(side+1)*.035,.806+(side+1)*.015))
     cuff=e.lerp(hand,.84)
     jacket.append(tube("Sleeve",[a,a.lerp(e,.5),e,e.lerp(cuff,.6),cuff],[.067,.061,.052,.044,.034],coat))
     jacket.append(ell("Shoulder",a,(.065,.065,.064),coat))
@@ -157,9 +163,16 @@ for side in (-1,1):
     ell("Thumb",(hand.x-side*.029,hand.y+.014,hand.z-.021),(.012,.013,.024),skin)
     start=Vector((side*.086,0,hip-.02)); knee=Vector((side*.106,.014,.49)); ankle=Vector((side*.109,.024,.135))
     trousers.append(tube("Trouser leg",[start,start.lerp(knee,.45),knee,knee.lerp(ankle,.55),ankle],[.082,.075,.065,.052,.042],pants))
-    ell("Loafer",(ankle.x,ankle.y+.055,.078),(.073,.128,.055),dark)
-    box("Sole",(ankle.x,ankle.y+.05,.027),(.143,.23,.026),dark,.012)
-    stroke("Lapel",[(side*.048,.057,p.collar_top-.02),(side*.105,.108,sh-.057),(side*.045,.12,sh-.17)],.007,linen)
+    ell("Loafer",(ankle.x,ankle.y+.055,.078),(.064,.126,.047),dark)
+    box("Sole",(ankle.x,ankle.y+.05,.027),(.132,.235,.023),dark,.008)
+    # Broad folded fabric panels rather than cylindrical white piping.
+    pts=[(side*.048,.066,p.collar_top-.02),(side*.100,.105,sh-.044),(side*.071,.123,sh-.090),(side*.035,.120,sh-.170),(side*.024,.102,sh-.044)]
+    panel=mesh_obj("Folded lapel",pts,[(0,1,2,3,4)],coat)
+    solid=panel.modifiers.new("Fabric thickness","SOLIDIFY");solid.thickness=.004
+    stroke("Lapel edge",[(side*.048,.069,p.collar_top-.02),(side*.100,.108,sh-.044),(side*.035,.123,sh-.170)],.0018,coat)
+    # Shirt insert near collar, not a raised white cord.
+    insert=mesh_obj("Shirt collar",[(side*.007,.066,p.collar_top),(side*.047,.064,p.collar_top-.018),(side*.025,.104,sh-.105),(side*.003,.108,sh-.11)],[(0,1,2,3)],linen)
+    insert.modifiers.new("Collar thickness","SOLIDIFY").thickness=.003
 jacket=blend_parts("Hero jacket",jacket,coat,.012)
 trousers=blend_parts("Hero trousers",trousers,pants,.012)
 for obj in (jacket,trousers):
@@ -199,7 +212,7 @@ for obj in bpy.context.scene.objects:
     if obj.type in ("MESH","CURVE"):
         v,f=evaluated(obj); tris+=sum(len(poly)-2 for poly in f)
 if tris>45000: raise ValueError("Hero preview exceeds 45000 triangles: "+str(tris))
-(out/"geometry-report.json").write_text(json.dumps({"status":"pass","scope":"one standing static hero; local contacts only","meshes":report,"contacts":[x[0] for x in contacts],"triangles":tris,"rigged":False},indent=2))
+(out/"geometry-report.json").write_text(json.dumps({"status":"pass","version":"0.6.1","scope":"one standing static hero; local contacts only","meshes":report,"contacts":[x[0] for x in contacts],"triangles":tris,"rigged":False},indent=2))
 # Save validated geometry before adding lights or rendering.
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"hero.blend"))
 print("G1 PASS",tris)

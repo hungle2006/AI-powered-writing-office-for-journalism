@@ -9,7 +9,7 @@ class CandidateTests(unittest.TestCase):
             for seated in (True,False):
                 p=proportions(seated,i)
                 check_proportions(p)
-                self.assertLessEqual(check_closed_mesh(*head_surface(p.head_center,i))+check_closed_mesh(*hair_surface(p.head_center,i)),3500)
+                self.assertLessEqual(check_closed_mesh(*head_surface(p.head_center,i))+check_closed_mesh(*hair_surface(p.head_center,i)),4000)
     def test_missing_face_fails(self):
         v,f=head_surface(1.6)
         with self.assertRaises(ValueError): check_closed_mesh(v,f[:-1])
@@ -35,7 +35,17 @@ class CandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"disconnected"): check_closed_mesh(v+v2,f+[tuple(i+len(v) for i in p) for p in f])
     def test_feature_anchors(self):
         for variant in range(12):
-            for x,z in [(-.055,.026),(.055,.026),(-.025,-.075),(0,-.075),(.025,-.075)]:
-                self.assertTrue(.08<head_front_y(x,z,variant)<.19)
+            for x,z in [(-.043,.026),(.043,.026),(-.025,-.058),(0,-.058),(.025,-.058)]:
+                self.assertTrue(.055<head_front_y(x,z,variant)<.18)
+    def test_nose_projection(self):
+        for i in range(12):
+            self.assertGreater(head_front_y(0,-.016,i)-head_front_y(.043,-.016,i),.025)
+    def test_visible_neck_proportion(self):
+        for i in range(12):
+            for seated in (True,False):
+                p=proportions(seated,i)
+                self.assertGreaterEqual(p.head_center-p.head_height-p.collar_top,.025)
+                self.assertLessEqual(p.head_center-p.head_height-p.collar_top,.075)
 if __name__=="__main__": unittest.main()
+
 

@@ -21,28 +21,44 @@ class Proportions:
 def proportions(seated: bool, variant: int = 0):
     hip = .63 if seated else .87
     collar = hip + .39 + .065
-    center = (1.37 if seated else 1.66) + .005 * (variant % 3 - 1)
-    half_height = .202
+    center = (1.28 if seated else 1.52) + .004 * (variant % 3 - 1)
+    half_height = .145
     # Intentional insertion into each adjacent volume, not a visible gap.
     return Proportions(seated, hip, collar, center, half_height,
                        collar - .025, center - half_height + .045,
                        hip - .055, hip + .012)
 
-def head_surface(z, variant=0, segments=32, rings=24):
+HEAD_HALF=.145
+
+def facial_profile(zz,variant):
+    rr=math.sqrt(max(0.,1-zz*zz))
+    return (.113+.002*(variant%3))*rr*(.83+.17*(zz+1)/2), .106*rr
+
+def front_relief(x,zz):
+    def gauss(cx,cz,sx,sz):
+        return math.exp(-(((x-cx)/sx)**2+((zz-cz)/sz)**2))
+    bridge=.013*gauss(0,.13,.017,.32)
+    tip=.036*gauss(0,-.11,.017,.16)
+    wings=.009*(gauss(.019,-.16,.012,.12)+gauss(-.019,-.16,.012,.12))
+    sockets=.008*(gauss(.043,.18,.020,.16)+gauss(-.043,.18,.020,.16))
+    cheeks=.008*(gauss(.061,-.08,.024,.22)+gauss(-.061,-.08,.024,.22))
+    muzzle=.006*gauss(0,-.43,.036,.14)
+    chin=.008*gauss(0,-.72,.038,.18)
+    return (bridge+tip+wings-sockets+cheeks+muzzle+chin)*math.sqrt(max(0.,1-zz*zz))
+
+def head_surface(z, variant=0, segments=40, rings=30):
     vertices=[]; faces=[]
     for j in range(1,rings):
         t=math.pi*j/rings
         zz=math.cos(t); rr=math.sin(t)
-        jaw=.83+.17*(zz+1)/2
+        width,depth=facial_profile(zz,variant)
         for k in range(segments):
             a=math.tau*k/segments
-            x=(.158+.002*(variant%3))*rr*math.cos(a)*jaw
-            y=.145*rr*math.sin(a)
-            if math.sin(a)>0:
-                y += .022*math.exp(-((x/.028)**2+((zz+.08)/.21)**2))*rr
-            vertices.append((x,.008+y,z+.202*zz))
-    top=len(vertices); vertices.append((0,.008,z+.202))
-    bottom=len(vertices); vertices.append((0,.008,z-.202))
+            x=width*math.cos(a); y=depth*math.sin(a)
+            if math.sin(a)>0: y+=front_relief(x,zz)*min(1.,math.sin(a)*3)
+            vertices.append((x,.008+y,z+HEAD_HALF*zz))
+    top=len(vertices); vertices.append((0,.008,z+HEAD_HALF))
+    bottom=len(vertices); vertices.append((0,.008,z-HEAD_HALF))
     for k in range(segments):
         faces.append((top,k,(k+1)%segments))
     for j in range(rings-2):
@@ -64,13 +80,14 @@ def hair_surface(z, variant=0, segments=32, rings=12):
             for k in range(segments):
                 a=math.tau*k/segments
                 front=max(0,math.sin(a))
-                limit=2.04-.78*front+.09*math.sin(a*2+variant)
+                limit=2.03-.90*front+.16*math.sin(a*2+.5+variant*.15)*front
                 t=limit*j/rings
-                wave=1+.012*math.sin(7*a+2*t)
-                vertices.append(((.181-inset)*math.sin(t)*math.cos(a)*wave,
-                                 -.003+(.165-inset)*math.sin(t)*math.sin(a)*wave,
-                                 z+.025+(.220-inset)*math.cos(t)))
-        vertices.append((0,-.003,z+.245-inset))
+                wave=1+.045*math.sin(9*a+3*t)*math.sin(t)
+                crown=.018*math.sin(t)*math.cos(a+.6)*front
+                vertices.append(((.125-inset)*math.sin(t)*math.cos(a)*wave,
+                                 .001+(.121-inset)*math.sin(t)*math.sin(a)*wave,
+                                 z+.016+(.161-inset)*math.cos(t)+crown))
+        vertices.append((0,.001,z+.177-inset))
     stride=rings*segments+1
     def add(face,layer):
         f=tuple(i+layer*stride for i in face)
@@ -90,11 +107,9 @@ def hair_surface(z, variant=0, segments=32, rings=12):
 
 def head_front_y(x, dz, variant=0):
     """Analytic +Y facial surface at a given local x and relative z."""
-    zz=dz/.202
+    zz=dz/HEAD_HALF
     if abs(zz)>=1: raise ValueError("Outside head height")
-    rr=math.sqrt(1-zz*zz)
-    width=(.158+.002*(variant%3))*rr*(.83+.17*(zz+1)/2)
+    width,depth=facial_profile(zz,variant)
     if abs(x)>=width: raise ValueError("Outside head width")
-    y=.145*rr*math.sqrt(1-(x/width)**2)
-    y+=.022*math.exp(-((x/.028)**2+((zz+.08)/.21)**2))*rr
-    return .008+y
+    sine=math.sqrt(1-(x/width)**2)
+    return .008+depth*sine+front_relief(x,zz)*min(1.,sine*3)
