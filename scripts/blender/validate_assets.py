@@ -14,5 +14,8 @@ with (root/"office.glb").open("rb") as f:
     assert len(gltf.get("meshes",[]))>=10
 with (root/"office.png").open("rb") as f:
     assert f.read(8)==b"\x89PNG\r\n\x1a\n"
-    assert struct.unpack(">I4sII",f.read(16))==(13,b"IHDR",800,600)
-print("PASS: asset smoke checks")
+    assert struct.unpack(">I4sII",f.read(16))==(13,b"IHDR",1440,1080)
+with (root/"character-detail.png").open("rb") as f:
+    assert f.read(8)==b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">I4sII",f.read(16))==(13,b"IHDR",1200,900)
+print("PASS: both rendered images and GLB smoke checks")
