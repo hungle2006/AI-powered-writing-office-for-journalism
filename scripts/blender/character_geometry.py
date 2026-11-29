@@ -87,3 +87,14 @@ def hair_surface(z, variant=0, segments=32, rings=12):
         a=last+k; b=last+(k+1)%segments
         faces.append((a,a+stride,b+stride,b))
     return vertices,faces
+
+def head_front_y(x, dz, variant=0):
+    """Analytic +Y facial surface at a given local x and relative z."""
+    zz=dz/.202
+    if abs(zz)>=1: raise ValueError("Outside head height")
+    rr=math.sqrt(1-zz*zz)
+    width=(.158+.002*(variant%3))*rr*(.83+.17*(zz+1)/2)
+    if abs(x)>=width: raise ValueError("Outside head width")
+    y=.145*rr*math.sqrt(1-(x/width)**2)
+    y+=.022*math.exp(-((x/.028)**2+((zz+.08)/.21)**2))*rr
+    return .008+y
