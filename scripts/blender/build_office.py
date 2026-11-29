@@ -1,97 +1,242 @@
-"""Procedural room geometry for headless CI, not final artwork."""
-import argparse
-import sys
+"""Living Newsroom v0.2: original procedural 3D art preview, not rigged production assets."""
+import argparse, sys, math, random
 from pathlib import Path
 import bpy
 from mathutils import Vector
-
-parser=argparse.ArgumentParser()
-parser.add_argument("--output-dir",required=True)
-args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+p=argparse.ArgumentParser()
+p.add_argument("--output-dir",required=True)
+args=p.parse_args(sys.argv[sys.argv.index("--")+1:])
 out=Path(args.output_dir).resolve()
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
+rng=random.Random(42)
 
-def material(name,color):
-    m=bpy.data.materials.new(name)
-    m.diffuse_color=(*color,1)
-    m.use_nodes=True
-    m.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=(*color,1)
+def mat(name,rgb,rough=.5,metal=0,emit=0):
+    m=bpy.data.materials.new(name); m.use_nodes=True; m.diffuse_color=(*rgb,1)
+    b=m.node_tree.nodes.get("Principled BSDF")
+    b.inputs["Base Color"].default_value=(*rgb,1)
+    b.inputs["Roughness"].default_value=rough
+    b.inputs["Metallic"].default_value=metal
+    b.inputs["Emission Color"].default_value=(*rgb,1)
+    b.inputs["Emission Strength"].default_value=emit
     return m
 
-wood=material("Oak",(0.58,0.35,0.19))
-sage=material("Sage",(0.20,0.38,0.29))
-ivory=material("Ivory",(0.83,0.79,0.68))
-ink=material("Ink",(0.04,0.07,0.09))
-screen=material("Screen",(0.17,0.43,0.5))
+walnut=mat("Walnut",(.24,.115,.055))
+oak=[mat("Oak plank %d"%i,(.43+i*.022,.27+i*.013,.145+i*.007)) for i in range(5)]
+ivory=mat("Limestone",(.82,.76,.65))
+dark=mat("Graphite",(.035,.048,.052),.33,.2)
+green=mat("Forest textile",(.055,.16,.13),.75)
+olive=mat("Olive textile",(.22,.29,.17),.8)
+linen=mat("Ivory fabric",(.7,.63,.48),.86)
+brass=mat("Brushed brass",(.6,.34,.10),.3,.65)
+terra=mat("Terracotta",(.53,.19,.10))
+leaf=[mat("Leaf %d"%i,(.045+i*.025,.18+i*.038,.09+i*.014)) for i in range(4)]
+paper=mat("Paper",(.91,.86,.73))
+glass=mat("Window blue",(.34,.55,.65),.25,0,.35)
+glow=mat("Warm light",(.97,.68,.34),.3,0,3)
+display=mat("Screen dark blue",(.025,.10,.15),.3,0,.45)
+mint=mat("Screen teal",(.15,.72,.62),.4,0,1.5)
+blue=mat("Screen blue",(.25,.48,.88),.4,0,1)
+white=mat("Screen white",(.75,.86,.84),.4,0,.8)
+black=mat("Pupil",(.025,.02,.018))
+skin=[mat("Skin %d"%i,c,.63) for i,c in enumerate([(.72,.43,.28),(.47,.24,.13),(.86,.60,.40),(.62,.34,.21)])]
+hair=[mat("Hair %d"%i,c,.68) for i,c in enumerate([(.045,.025,.015),(.14,.065,.028),(.27,.13,.045)])]
+shirts=[green,terra,olive,mat("Slate",(.15,.23,.35)),mat("Mustard",(.63,.37,.10)),linen]
 
-def box(name,loc,size,mat):
+def finish(o,name,m):
+    o.name=name; o.data.materials.append(m); return o
+
+def box(name,loc,size,m,bevel=.035):
     bpy.ops.mesh.primitive_cube_add(size=1,location=loc)
-    o=bpy.context.object
-    o.name=name
-    o.dimensions=size
+    o=finish(bpy.context.object,name,m); o.dimensions=size
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    o.data.materials.append(mat)
-    bevel=o.modifiers.new("Soft edges","BEVEL")
-    bevel.width=0.025
-    bevel.segments=2
-    o.modifiers.new("Normals","WEIGHTED_NORMAL")
+    if bevel:
+        b=o.modifiers.new("Rounded edges","BEVEL"); b.width=bevel; b.segments=3
+        o.modifiers.new("Weighted normals","WEIGHTED_NORMAL")
     return o
 
-box("Floor",(0,0,-0.12),(8,6,0.24),wood)
-box("Back wall",(0,3,1.35),(8,0.15,2.7),ivory)
-box("Left wall",(-4,0,1.35),(0.15,6,2.7),ivory)
-for i,x in enumerate((-2.4,0,2.4)):
-    box(f"Desk_{i}",(x,1.2,0.82),(1.8,0.9,0.10),wood)
-    for dx in (-0.76,0.76):
-        for dy in (-0.34,0.34):
-            box(f"Leg_{i}",(x+dx,1.2+dy,0.39),(0.08,0.08,0.78),ink)
-    box(f"Monitor_{i}",(x,1.5,1.22),(0.75,0.12,0.46),ink)
-    box(f"Display_{i}",(x,1.433,1.22),(0.67,0.012,0.38),screen)
-    box(f"MonitorStand_{i}",(x,1.5,0.98),(0.10,0.12,0.24),ink)
-    box(f"Chair_{i}",(x,0.18,0.46),(0.55,0.55,0.12),sage)
-    box(f"ChairBack_{i}",(x,-0.08,0.75),(0.55,0.12,0.62),sage)
-    box(f"ChairBase_{i}",(x,0.18,0.24),(0.18,0.18,0.48),ink)
-box("Meeting table",(0,-1.65,0.76),(2.5,0.95,0.13),wood)
-for x in (-0.9,0.9):
-    box("Meeting leg",(x,-1.65,0.35),(0.14,0.65,0.7),ink)
+def ell(name,loc,scale,m):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,location=loc)
+    o=finish(bpy.context.object,name,m); o.scale=scale
+    for f in o.data.polygons: f.use_smooth=True
+    return o
+
+def rod(name,a,b,r,m):
+    a,b=Vector(a),Vector(b); d=b-a
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16,radius=r,depth=d.length,location=(a+b)/2)
+    o=finish(bpy.context.object,name,m)
+    o.rotation_euler=d.to_track_quat("Z","Y").to_euler()
+    for f in o.data.polygons: f.use_smooth=True
+    return o
+
+def text(name,body,loc,size,m,rot=(math.pi/2,0,0)):
+    c=bpy.data.curves.new(name,"FONT"); c.body=body; c.size=size
+    c.align_x="CENTER"; c.extrude=.003
+    o=bpy.data.objects.new(name,c); bpy.context.collection.objects.link(o)
+    o.location=loc; o.rotation_euler=rot; c.materials.append(m)
+    return o
+
+def plant(x,y,h=.95):
+    bpy.ops.mesh.primitive_cone_add(vertices=24,radius1=.19,radius2=.26,depth=.42,location=(x,y,.21))
+    finish(bpy.context.object,"Ceramic planter",terra)
+    for i in range(7):
+        a=i*2.399; end=(x+math.cos(a)*.27,y+math.sin(a)*.27,.43+h*rng.uniform(.52,1))
+        rod("Stem",(x,y,.4),end,.012,green)
+        o=ell("Leaf",end,(.105,.045,.23),leaf[i%4]); o.rotation_euler=(.55*math.sin(a),.55*math.cos(a),a)
+
+# Open-front cutaway architectural diorama.
+box("Floating plinth",(0,0,-.33),(12.8,9.6,.45),dark,.15)
+box("Floor slab",(0,0,-.095),(12.4,9.2,.16),walnut,.035)
+for j in range(19):
+    y=-4.5+j*.48
+    for i in range(7):
+        x=-5.3+i*1.76
+        box("Parquet",(x,y,.003),(1.74,.463,.035),rng.choice(oak),.005)
+box("Rear wall",(0,4.56,1.56),(12.4,.18,3.1),ivory)
+box("West wall",(-6.13,1.15,1.56),(.18,6.65,3.1),ivory)
+box("Rear dark wainscot",(0,4.44,.39),(12.2,.08,.78),green)
+for x in (-4.65,-2.0,0.65):
+    box("Window recess",(x,4.43,2.0),(2.3,.06,1.73),dark)
+    box("Sky glass",(x,4.38,2.0),(2.16,.035,1.59),glass,.009)
+    for dx in (-1.08,0,1.08):
+        box("Window mullion",(x+dx,4.35,2.0),(.055,.07,1.62),dark,.006)
+    box("Window crossbar",(x,4.35,2.0),(2.17,.07,.055),dark,.006)
+box("Brand feature wall",(4.02,4.41,2.02),(3.45,.08,1.86),green,.04)
+for x in [2.45+i*.16 for i in range(21)]:
+    box("Walnut accent slat",(x,4.34,2.02),(.045,.045,1.73),walnut,.008)
+box("Brand plaque",(4.02,4.26,2.03),(2.85,.08,.86),dark,.07)
+text("Brand","THE NEWSROOM",(4.02,4.20,2.17),.22,paper)
+text("Brand subtitle","AI  /  EDITORIAL STUDIO",(4.02,4.20,1.91),.105,mint)
+# Desk faces toward positive Y; staff visible from front.
+def chair(x,y,m=green):
+    box("Chair seat",(x,y,.47),(.58,.58,.13),m,.09)
+    box("Chair back",(x,y-.27,.79),(.58,.13,.62),m,.09)
+    rod("Chair pedestal",(x,y,.12),(x,y,.43),.065,dark)
+    for i in range(5):
+        a=i*math.tau/5; rod("Chair spoke",(x,y,.15),(x+.26*math.cos(a),y+.26*math.sin(a),.08),.027,dark)
+
+def staff(name,x,y,idx):
+    s=skin[idx%4]; h=hair[idx%3]; shirt=shirts[idx%6]
+    # Separate meshes for initial character art; future versions replace with skinned rigs.
+    ell(name+" torso",(x,y,.84),(.21,.135,.30),shirt)
+    ell(name+" neck",(x,y,1.105),(.07,.065,.09),s)
+    ell(name+" head",(x,y+.012,1.30),(.165,.145,.207),s)
+    ell(name+" hair",(x,y-.037,1.40),(.172,.149,.143),h)
+    if idx%2:
+        ell(name+" swept hair",(x-.10,y-.05,1.26),(.085,.10,.19),h)
+    for side in (-1,1):
+        ell(name+" ear",(x+side*.16,y,1.29),(.038,.044,.058),s)
+        ell(name+" eye",(x+side*.056,y+.143,1.325),(.015,.010,.019),black)
+        # upper arms and forearms resting on desk
+        a=(x+side*.18,y,.99); b=(x+side*.23,y+.23,.82); c=(x+side*.14,y+.48,.91)
+        rod(name+" sleeve",a,b,.067,shirt)
+        rod(name+" forearm",b,c,.046,s); ell(name+" hand",c,(.052,.072,.032),s)
+        rod(name+" thigh",(x+side*.11,y,.63),(x+side*.12,y+.26,.52),.084,dark)
+        rod(name+" shin",(x+side*.12,y+.26,.52),(x+side*.12,y+.30,.14),.06,dark)
+        ell(name+" shoe",(x+side*.12,y+.35,.10),(.08,.15,.055),dark)
+    ell(name+" nose",(x,y+.151,1.28),(.024,.027,.036),s)
+
+def desk(x,y,i,name):
+    box("Desk top",(x,y+.62,.84),(1.85,.94,.10),walnut,.055)
+    for dx in (-.79,.79):
+        for dy in (.25,.99):
+            rod("Desk legs",(x+dx,y+dy,.05),(x+dx,y+dy,.79),.034,dark)
+    box("Monitor",(x,y+.94,1.19),(.76,.09,.45),dark,.025)
+    box("Screen",(x,y+.885,1.19),(.69,.012,.38),display,.008)
+    for k in range(4):
+        box("Text UI",(x-.13+rng.uniform(-.02,.02),y+.873,1.30-k*.07),(.33-rng.random()*.09,.008,.017),white,.002)
+    for k in range(4):
+        h=.035+k*.027
+        box("Chart bar",(x+.08+k*.057,y+.872,1.02+h/2),(.033,.009,h),mint if k%2 else blue,.002)
+    rod("Monitor support",(x,y+.94,.91),(x,y+.94,1.03),.045,dark)
+    box("Keyboard",(x,y+.40,.905),(.54,.19,.022),dark,.01)
+    for a in range(3):
+        for b in range(12):
+            box("Keycap",(x-.245+b*.044,y+.34+a*.055,.922),(.035,.039,.014),linen,.004)
+    box("Notebook",(x-.65,y+.58,.91),(.26,.33,.045),paper,.01)
+    box("Desk nameplate",(x+.59,y+.2,.94),(.47,.10,.08),dark,.015)
+    text("Name "+name,name.upper(),(x+.59,y+.145,.92),.068,paper)
+    chair(x,y); staff(name,x,y,i)
+for i,(x,y,n) in enumerate([(-3.7,2.25,"Sofia"),(-1.35,2.25,"Leo"),(1.0,2.25,"Noah"),(-3.7,.05,"Mia"),(-1.35,.05,"Eva"),(1.0,.05,"Emma")]):
+    desk(x,y,i,n)
+# right boardroom
+box("Meeting rug",(4.25,.78,.04),(3.15,4.1,.045),linen,.12)
+box("Conference table",(4.25,.8,.83),(1.52,2.55,.14),walnut,.15)
+for yy in (-.08,1.68):
+    box("Table support",(4.25,yy,.42),(.70,.20,.80),dark,.04)
+for xx in (3.17,5.33):
+    for yy in (.2,1.4):
+        box("Meeting chair",(xx,yy,.45),(.55,.55,.13),green,.1)
+        box("Meeting chair back",(xx+(-.24 if xx<4 else .24),yy,.78),(.13,.55,.62),green,.09)
+        rod("Meeting chair base",(xx,yy,.08),(xx,yy,.42),.065,dark)
+for yy in (.2,1.0,1.6):
+    box("Meeting papers",(4.25,yy,.925),(.31,.25,.035),paper,.006)
+box("Meeting screen",(4.23,3.30,1.76),(2.15,.12,1.19),dark,.065)
+box("Meeting dashboard",(4.23,3.23,1.76),(2.02,.02,1.05),display,.02)
+for j in range(6):
+    h=.13+j*.09
+    box("Dashboard bar",(3.65+j*.19,3.212,1.3+h/2),(.115,.009,h),mint if j%2 else blue,.005)
+text("Dashboard label","EDITORIAL REVIEW",(4.23,3.21,2.10),.12,white)
+# lounge and library in foreground left
+box("Lounge rug",(-3.65,-3.10,.045),(3.9,2.35,.055),green,.13)
+box("Sofa seat",(-3.7,-3.78,.43),(2.65,.8,.34),linen,.13)
+box("Sofa back",(-3.7,-4.10,.85),(2.65,.24,.79),linen,.13)
+for x in (-4.94,-2.46):
+    box("Sofa arm",(x,-3.77,.67),(.23,.76,.46),linen,.09)
+for x,m in [(-4.45,terra),(-3.7,green),(-2.95,olive)]:
+    box("Cushion",(x,-3.91,.84),(.43,.19,.4),m,.09)
+box("Coffee table",(-3.7,-2.85,.43),(1.45,.65,.12),walnut,.13)
+for x in (-4.15,-3.25):
+    rod("Coffee table foot",(x,-2.85,.06),(x,-2.85,.37),.06,dark)
+box("Book on coffee table",(-3.7,-2.85,.52),(.33,.24,.06),terra,.01)
+# Low bookshelf at front-right.
+for z in (.19,.67,1.15):
+    box("Bookcase shelf",(3.98,-3.86,z),(3.1,.56,.10),walnut)
+for x in (2.43,5.53):
+    box("Bookcase end",(x,-3.86,.67),(.10,.56,1.20),walnut)
+for row,z in enumerate((.25,.73)):
+    for i in range(17):
+        h=rng.uniform(.22,.39)
+        box("Book",(2.64+i*.16,-3.86,z+h/2),(.13,.33,h),rng.choice(shirts+[paper]),.008)
+for x,y in [(-5.62,3.9),(-5.60,-1.9),(2.18,3.9),(5.76,-1.8),(1.15,-3.95)]:
+    plant(x,y)
+# suspended lights represented with actual emissive diffusers
+for x,y in [(-2.5,1.8),(.65,1.8),(4.25,.8)]:
+    rod("Pendant cable",(x,y,3.45),(x,y,2.78),.018,dark)
+    box("Pendant frame",(x,y,2.72),(1.3,.22,.12),dark,.04)
+    box("Pendant diffuser",(x,y,2.65),(1.19,.16,.035),glow,.015)
 scene=bpy.context.scene
-scene.world=bpy.data.worlds.new("Office World")
+scene.world=bpy.data.worlds.new("Studio atmosphere")
 scene.world.use_nodes=True
-scene.world.node_tree.nodes["Background"].inputs[0].default_value=(0.22,0.27,0.30,1)
-scene.world.node_tree.nodes["Background"].inputs[1].default_value=0.5
-def area(name,location,energy,size):
-    data=bpy.data.lights.new(name,"AREA")
-    data.energy=energy
-    data.shape="DISK"
-    data.size=size
-    obj=bpy.data.objects.new(name,data)
-    scene.collection.objects.link(obj)
-    obj.location=location
-    obj.rotation_euler=(Vector((0,0,0))-obj.location).to_track_quat("-Z","Y").to_euler()
-area("Key",(2,-4,8),1800,6)
-area("Fill",(-3,1,6),900,5)
-camera_data=bpy.data.cameras.new("Camera")
-camera=bpy.data.objects.new("Camera",camera_data)
-scene.collection.objects.link(camera)
-camera.location=(10,-12,10)
-camera.rotation_euler=(Vector((0,0,0.8))-camera.location).to_track_quat("-Z","Y").to_euler()
-camera_data.type="ORTHO"
-camera_data.ortho_scale=12
-scene.camera=camera
-scene.render.engine="CYCLES"
-scene.cycles.device="CPU"
-scene.cycles.samples=16
-scene.cycles.use_denoising=True
-scene.render.resolution_x=800
-scene.render.resolution_y=600
-scene.render.resolution_percentage=100
-scene.render.image_settings.file_format="PNG"
-scene.render.filepath=str(out/"office.png")
+scene.world.node_tree.nodes["Background"].inputs[0].default_value=(.30,.40,.52,1)
+scene.world.node_tree.nodes["Background"].inputs[1].default_value=.45
+
+def area(name,loc,target,power,size,color):
+    d=bpy.data.lights.new(name,"AREA"); d.energy=power; d.shape="DISK"; d.size=size; d.color=color
+    o=bpy.data.objects.new(name,d); scene.collection.objects.link(o)
+    o.location=loc; o.rotation_euler=(Vector(target)-o.location).to_track_quat("-Z","Y").to_euler()
+area("Window daylight",(-5,1,8),(0,0,0),2400,7,(.79,.87,1))
+area("Warm key",(5,-6,8),(0,0,0),2800,7,(1,.82,.61))
+area("Rim light",(3,7,6),(0,1,0),2200,6,(1,.71,.47))
+area("Soft fill",(0,-7,5),(0,0,0),900,5,(.74,.85,1))
+# ground only used in render, not exported
+ground=box("Studio backdrop",(0,0,-.64),(200,200,.1),mat("Backdrop",(.055,.085,.10),.85),0)
+d=bpy.data.cameras.new("Editorial camera"); cam=bpy.data.objects.new("Editorial camera",d)
+scene.collection.objects.link(cam); cam.location=(15,-20,16)
+cam.rotation_euler=(Vector((0,0,.65))-cam.location).to_track_quat("-Z","Y").to_euler()
+d.type="ORTHO"; d.ortho_scale=19.1; scene.camera=cam
+scene.render.engine="CYCLES"; scene.cycles.device="CPU"; scene.cycles.samples=32; scene.cycles.use_denoising=True
+scene.render.resolution_x=800; scene.render.resolution_y=600; scene.render.resolution_percentage=100
+scene.render.image_settings.file_format="PNG"; scene.render.filepath=str(out/"office.png")
+scene.view_settings.view_transform="AgX"
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"office.blend"))
+# Convert text to mesh for glTF and include all designed geometry, excluding render stage.
 bpy.ops.object.select_all(action="DESELECT")
+for obj in list(scene.objects):
+    if obj.type=="FONT":
+        bpy.context.view_layer.objects.active=obj; obj.select_set(True)
+        bpy.ops.object.convert(target="MESH"); bpy.ops.object.select_all(action="DESELECT")
 for obj in scene.objects:
-    if obj.type=="MESH":
-        obj.select_set(True)
+    if obj.type=="MESH" and obj!=ground: obj.select_set(True)
 bpy.ops.export_scene.gltf(filepath=str(out/"office.glb"),export_format="GLB",use_selection=True)
 bpy.ops.render.render(write_still=True)
