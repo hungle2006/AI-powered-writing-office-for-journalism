@@ -1,0 +1,47 @@
+{
+  "id": "atlas",
+  "display_name": "Atlas",
+  "role": "coordinator",
+  "source": {
+    "creator": "Quaternius",
+    "title": "Man in Suit",
+    "license": "CC0-1.0",
+    "license_url": "https://poly.pizza/m/mQnGoME1ez",
+    "url": "https://raw.githubusercontent.com/nishit47/Blender-Pre-vis-Pipeline---Screenplay-to-Animatic/6d6de54a1d7143cf5487462d147bbef039de4837/assets/Animated%20Men%20Pack-glb/Man%20in%20Suit.glb",
+    "git_blob_sha": "d5309cdc6ace341f308ee7525637701587926c59",
+    "bytes": 583416
+  },
+  "style": {
+    "suit": [
+      0.055,
+      0.16,
+      0.13,
+      1
+    ],
+    "hair": [
+      0.075,
+      0.035,
+      0.019,
+      1
+    ],
+    "tie": [
+      0.45,
+      0.24,
+      0.08,
+      1
+    ]
+  },
+  "budgets": {
+    "triangles": 35000,
+    "glb_bytes": 12000000
+  },
+  "animation_required": [
+    "idle_standing",
+    "walk_short"
+  ],
+  "animation_optional": [
+    "seated_read",
+    "greeting",
+    "present_point"
+  ]
+}
