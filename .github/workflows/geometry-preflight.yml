@@ -1,0 +1,23 @@
+name: v0.6 Geometry Preflight
+on:
+  push:
+    branches: [v0.6-preflight]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s scripts/blender -p test_preflight.py -v
+      - run: python scripts/blender/preflight.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geometry-preflight
+          path: build/preflight/report.json
+          if-no-files-found: error
