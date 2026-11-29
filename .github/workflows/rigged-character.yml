@@ -1,4 +1,4 @@
-name: v0.8 Character Craft Preview
+name: v0.9 Detailed Atlas Review
 on:
   push:
     branches: [v0.7-rigged-characters]
