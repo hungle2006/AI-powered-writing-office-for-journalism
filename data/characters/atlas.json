@@ -37,7 +37,8 @@
   },
   "animation_required": [
     "idle_standing",
-    "walk_short"
+    "walk_short",
+    "seated_idle"
   ],
   "animation_optional": [
     "seated_read",

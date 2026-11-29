@@ -10,7 +10,9 @@ names={a["name"] for a in report["animations"] if a["bone_channels"]>0 and a["du
 require(set(source["clip_mapping"])<=names,"export missing named animated clips: "+str(names))
 require(len(names)>=3,"fewer than three animated clips")
 require(all(v["max_sample_displacement"]>1e-5 for v in blender["motion"].values()),"deformation missing")
-for f in ("front","three-quarter","side","back","portrait","portrait-opposite","walk-pose"):
+views=["front","three-quarter","side","back","portrait","portrait-opposite","walk-pose","walk-phase-1","walk-phase-2","walk-phase-3"]
+if "seated_idle" in names: views.append("seated-pose")
+for f in views:
     require((out/(f+".png")).read_bytes()[:8]==b"\x89PNG\r\n\x1a\n","missing preview "+f)
 report["glb_bytes"]=(out/"atlas.glb").stat().st_size;report["status"]="pass";report["visual_approval"]=False
 (out/"export-report.json").write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))

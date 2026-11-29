@@ -1,0 +1,158 @@
+[
+  {
+    "id": "atlas",
+    "display_name": "Atlas",
+    "role": "coordinator",
+    "zone": "strategy",
+    "asset_status": "candidate",
+    "asset": "atlas.glb",
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "sofia",
+    "display_name": "Sofia",
+    "role": "research",
+    "zone": "research",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "leo",
+    "display_name": "Leo",
+    "role": "data",
+    "zone": "data",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "mia",
+    "display_name": "Mia",
+    "role": "journalist",
+    "zone": "writing",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "noah",
+    "display_name": "Noah",
+    "role": "academic_writer",
+    "zone": "writing",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "eva",
+    "display_name": "Eva",
+    "role": "fact_checker",
+    "zone": "verification",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "oliver",
+    "display_name": "Oliver",
+    "role": "citations",
+    "zone": "research",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "emma",
+    "display_name": "Emma",
+    "role": "editor",
+    "zone": "writing",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "kai",
+    "display_name": "Kai",
+    "role": "reviewer",
+    "zone": "strategy",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "luna",
+    "display_name": "Luna",
+    "role": "design",
+    "zone": "data",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "hugo",
+    "display_name": "Hugo",
+    "role": "qa",
+    "zone": "verification",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  },
+  {
+    "id": "iris",
+    "display_name": "Iris",
+    "role": "publisher",
+    "zone": "lounge",
+    "asset_status": "not_built",
+    "asset": null,
+    "preferred_actions": [
+      "idle_standing",
+      "walk_short",
+      "seated_idle"
+    ]
+  }
+]

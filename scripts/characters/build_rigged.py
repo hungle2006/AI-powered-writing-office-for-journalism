@@ -2,7 +2,9 @@
 import argparse,json,math,sys
 from pathlib import Path
 import bpy
-from mathutils import Vector
+from mathutils import Vector, Matrix
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from motion_checks import sample_collection, displacement
 p=argparse.ArgumentParser();p.add_argument("--output-dir",required=True);a=p.parse_args(sys.argv[sys.argv.index("--")+1:])
 out=Path(a.output_dir).resolve();source=json.loads((out/"source-report.json").read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -14,7 +16,12 @@ if not rigs or not meshes: raise RuntimeError("Imported rig or mesh missing")
 weighted=[o for o in meshes if any(m.type=="ARMATURE" and m.object in rigs for m in o.modifiers)]
 if not weighted: raise RuntimeError("No actual armature modifier")
 for obj in weighted:
-    if any(not v.groups for v in obj.data.vertices): raise RuntimeError("Unweighted vertices: "+obj.name)
+    deform_names={b.name for r in rigs for b in r.data.bones if b.use_deform}
+    valid_groups={g.index for g in obj.vertex_groups if g.name in deform_names}
+    for v in obj.data.vertices:
+        total=sum(g.weight for g in v.groups if g.group in valid_groups)
+        if not math.isfinite(total) or abs(total-1)>0.025:
+            raise RuntimeError("Invalid normalized deform weights: "+obj.name+" vertex "+str(v.index)+" total "+str(total))
 tracks=[]
 for obj in rigs:
     ad=obj.animation_data
@@ -28,6 +35,7 @@ def select_clip(name):
         ad=obj.animation_data
         if not ad: continue
         ad.action=None
+        for bone in obj.pose.bones: bone.matrix_basis=Matrix.Identity(4)
         for t in ad.nla_tracks:
             good=t.name==name or t.name.startswith(name+".") or any(s.action and (s.action.name==name or s.action.name.startswith(name+".")) for s in t.strips)
             t.mute=not good;t.is_solo=False
@@ -43,8 +51,7 @@ def sample_vertices():
     for obj in weighted:
         eo=obj.evaluated_get(deps);m=eo.to_mesh()
         try:
-            step=max(1,len(m.vertices)//256)
-            points.extend(tuple(eo.matrix_world@v.co) for v in m.vertices[::step])
+            points.extend(sample_collection(m.vertices,lambda v: eo.matrix_world@v.co))
         finally:eo.to_mesh_clear()
     return points
 motion={}
@@ -53,15 +60,23 @@ for name in clip_names:
     maximum=0.
     for f in (max(2,end//4),max(2,end//2),max(2,3*end//4),end):
         scene.frame_set(f);pts=sample_vertices()
-        if len(pts)!=len(base): raise RuntimeError("Topology changed during animation")
-        maximum=max(maximum,max((math.dist(x,y) for x,y in zip(base,pts)),default=0))
+        maximum=max(maximum,displacement(base,pts))
     if maximum<=1e-5: raise RuntimeError("No evaluated deformation: "+name)
     motion[name]={"frames":end,"max_sample_displacement":maximum}
-# Export all imported NLA tracks, before introducing cameras/lights/floor.
+# Export before expensive renders. Every track remains independently addressable.
 for obj,t in tracks:t.mute=False;t.is_solo=False
+for rig in rigs: rig["agent_id"]="atlas"
 scene.frame_set(1)
 bpy.ops.export_scene.gltf(filepath=str(out/"atlas.glb"),export_format="GLB",export_animation_mode="NLA_TRACKS",export_animations=True,export_skins=True,export_extras=True)
-rigs[0]["agent_id"]="atlas"
+from prepare_asset import parse_glb,inspect,require
+export_doc,_=parse_glb(out/"atlas.glb")
+export=inspect(export_doc)
+names={a["name"] for a in export["animations"] if a["bone_channels"]>0 and a["duration"]>0}
+require(set(clip_names)<=names,"missing exported clips: "+str(names))
+require(export["triangles"]<=35000 and (out/"atlas.glb").stat().st_size<=12000000,"export budget")
+(out/"blender-report.json").write_text(json.dumps({"rigs":len(rigs),"bones":sum(len(r.data.bones) for r in rigs),"weighted_meshes":len(weighted),"motion":motion,"visual_approval":False},indent=2))
+(out/"export-preflight.json").write_text(json.dumps(export,indent=2))
+
 end=select_clip("idle_standing");scene.frame_set(max(1,end//2))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"atlas.blend"))
 # Bounds from evaluated meshes, so camera fitting does not depend on source units.
@@ -94,6 +109,11 @@ def render(name,angle,portrait=False):
 for name,angle in [("front",0),("three-quarter",math.pi/4),("side",math.pi/2),("back",math.pi)]:render(name,angle)
 render("portrait",math.pi/8,True)
 render("portrait-opposite",math.pi+math.pi/8,True)
-end=select_clip("walk_short");scene.frame_set(max(2,end//3));render("walk-pose",math.pi/4)
+end=select_clip("walk_short")
+for i,f in enumerate((1,max(2,end//4),max(2,end//2),max(2,3*end//4))):
+    scene.frame_set(f);render("walk-pose" if i==0 else "walk-phase-"+str(i),math.pi/4)
+if "seated_idle" in clip_names:
+    end=select_clip("seated_idle");scene.frame_set(max(2,end//2));render("seated-pose",math.pi/4)
+end=select_clip("idle_standing");scene.frame_set(max(1,end//2))
 (out/"blender-report.json").write_text(json.dumps({"rigs":len(rigs),"bones":sum(len(r.data.bones) for r in rigs),"weighted_meshes":len(weighted),"motion":motion,"visual_approval":False},indent=2))
 print("Rigged asset exported and preview rendered")

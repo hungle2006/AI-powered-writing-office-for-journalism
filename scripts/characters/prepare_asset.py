@@ -57,9 +57,7 @@ def choose(doc):
     # No invented seated/read clip. If no matching third office clip exists,
     # preserve another original motion under its original name for inspection.
     if len(output)<3:
-        for i,a in enumerate(src):
-            if i not in used and a.get("name") and a["name"] not in mapping:
-                output.append(a); mapping[a["name"]]=a["name"]; break
+        raise ValueError("Fewer than three office-relevant source animations; no unrelated fallback")
     require(len(output)>=3,"source has fewer than three usable animations")
     doc["animations"]=output
     return mapping
@@ -97,6 +95,7 @@ def main():
     source=manifest["source"]; require(source["license"]=="CC0-1.0","unapproved license")
     sha=download(source,out/"source.glb")
     doc,tail=parse_glb(out/"source.glb"); before=inspect(doc); mapping=choose(doc)
+    require(set(manifest["animation_required"])<=set(mapping),"required office clips unavailable")
     changed=recolor(doc,manifest["style"])
     doc.setdefault("extras",{})["agent_id"]=manifest["id"]
     write_glb(out/"curated.glb",doc,tail); after=inspect(doc)
