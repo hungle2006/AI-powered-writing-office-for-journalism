@@ -1,0 +1,27 @@
+name: v0.17 Browser Visual QA
+on:
+  push:
+    branches: [v0.17-office-quality]
+permissions:
+  contents: read
+jobs:
+  webgl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check web/vercel-office/public/app.mjs
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory web/vercel-office/public > /tmp/office-http.log 2>&1 &
+          node scripts/webqa/office-visual.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v017-browser-screenshots
+          path: build/visual-qa/
+          if-no-files-found: warn
