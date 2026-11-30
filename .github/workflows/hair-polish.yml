@@ -1,4 +1,4 @@
-name: v0.14 Atlas Hair Polish and Web Optimization
+name: v0.14.1 Atlas Rig Import Repair
 on:
   push:
     branches: [v0.14-hair-polish]
@@ -29,6 +29,8 @@ jobs:
           echo 'bbd4df568d4a76f5413563c203b889fcbdbe21e4f66649638cdab8a59fffa198  build/base/atlas-base.glb' | sha256sum -c -
           mkdir -p build/polished
           python scripts/characters/refine_glb.py build/base/atlas-base.glb build/polished/atlas-polished.glb build/polished/report.json
+      - name: Verify all nine skin meshes and joint weights before Blender
+        run: python scripts/characters/verify_polished_skin.py build/base/atlas-base.glb build/polished/atlas-polished.glb build/polished/skin-report.json
       - run: sudo apt-get update && sudo apt-get install -y libgl1 libx11-6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6
       - uses: actions/cache@v4
         with:
@@ -40,6 +42,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: atlas-v014-polished
+          name: atlas-v0141-polished
           path: build/polished/
           if-no-files-found: warn

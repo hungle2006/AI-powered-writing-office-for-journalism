@@ -1,22 +1,59 @@
 """Import the optimized rigged GLB in Blender, validate and render real previews."""
-import bpy,sys,math,json,argparse
+import bpy,sys,math,json,argparse,struct
+from mathutils import Matrix
 from pathlib import Path
 from mathutils import Vector
 p=argparse.ArgumentParser();p.add_argument("--out",required=True);a=p.parse_args(sys.argv[sys.argv.index("--")+1:]);out=Path(a.out).resolve()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(out/"atlas-polished.glb"))
 scene=bpy.context.scene
-rigs=[o for o in scene.objects if o.type=="ARMATURE"];meshes=[o for o in scene.objects if o.type=="MESH"]
+expected=json.loads((out/"skin-report.json").read_text())
+rigs=[o for o in scene.objects if o.type=="ARMATURE"];all_meshes=[o for o in scene.objects if o.type=="MESH"]
 def require(ok,msg):
     if not ok:raise ValueError(msg)
+diagnostic={"status":"checking","scene_meshes":[{"name":o.name,"data":o.data.name,"type":o.get("MhObjectType"),"modifiers":[{"type":m.type,"target":m.object.name if m.type=="ARMATURE" and m.object else None} for m in o.modifiers]} for o in all_meshes],"rigs":[{"name":o.name,"bones":len(o.data.bones)} for o in rigs]}
+(out/"import-diagnostics.json").write_text(json.dumps(diagnostic,indent=2))
+print(json.dumps(diagnostic,indent=2))
 require(len(rigs)==1 and len(rigs[0].data.bones)==53,"Rig count")
-weighted=[o for o in meshes if any(m.type=="ARMATURE" and m.object==rigs[0] for m in o.modifiers)]
-require(len(weighted)==len(meshes)==9,"Weighted mesh count")
-for o in weighted:
-    bones={b.name for b in rigs[0].data.bones};ids={g.index for g in o.vertex_groups if g.name in bones}
-    require(all(abs(sum(g.weight for g in v.groups if g.group in ids)-1)<.025 for v in o.data.vertices),"Weight normalization: "+o.name)
+rig=rigs[0];require({b.name for b in rig.data.bones}==set(expected["joints"]),"Bone names differ")
+# Blender may add a mesh object used only as an armature's custom display shape.
+# Only ignore proven bone-display shapes, never ignore an unweighted character mesh.
+helpers={b.custom_shape for b in rig.pose.bones if b.custom_shape}
+meshes=[];used=set()
+for name,info in expected["meshes"].items():
+    exact=[o for o in all_meshes if o.name==name]
+    if not exact:
+        exact=[o for o in all_meshes if o.name.startswith(name+".") and o.name[len(name)+1:].isdigit()]
+    require(len(exact)==1,"Missing or ambiguous imported character mesh: "+name)
+    o=exact[0];require(o not in used,"Duplicate mesh mapping")
+    used.add(o);meshes.append(o)
+    require(any(m.type=="ARMATURE" and m.object==rig for m in o.modifiers),"Missing armature modifier: "+name)
+    ids={g.index for g in o.vertex_groups if g.name in expected["joints"]}
+    require(bool(ids) and len(o.data.vertices)>0,"Empty deform groups: "+name)
+    require(all(abs(sum(g.weight for g in v.groups if g.group in ids)-1)<.025 for v in o.data.vertices),"Weight normalization: "+name)
+    o.data.calc_loop_triangles();require(len(o.data.loop_triangles)==info["triangles"],"Triangle count: "+name)
+extras=[o for o in all_meshes if o not in used]
+require(all(o in helpers for o in extras),"Unexpected non-character meshes: "+str([o.name for o in extras if o not in helpers]))
+for o in extras:o.hide_render=True
+weighted=meshes
 hair=[o for o in meshes if "short01" in o.name];require(len(hair)==1,"Hair missing")
-hair[0].data.calc_loop_triangles();require(len(hair[0].data.loop_triangles)==2272,"Hair triangle count")
+# Confirm actual deformation of fitted hair when rotating the head.
+def sample_hair():
+    dg=bpy.context.evaluated_depsgraph_get();eo=hair[0].evaluated_get(dg);me=eo.to_mesh()
+    try:return [eo.matrix_world@v.co for v in me.vertices]
+    finally:eo.to_mesh_clear()
+bpy.context.view_layer.update();before=sample_hair()
+head=rig.pose.bones["head"];original=head.matrix_basis.copy()
+try:
+    head.matrix_basis=original@Matrix.Rotation(math.radians(12),4,"Z")
+    bpy.context.view_layer.update();after=sample_hair()
+    require(len(before)==len(after),"Hair topology changed with pose")
+    movement=max((a-b).length for a,b in zip(before,after))
+    require(movement>.001,"No evaluated hair movement")
+finally:
+    head.matrix_basis=original;bpy.context.view_layer.update()
+diagnostic.update({"status":"pass","character_meshes":len(meshes),"display_helpers":[o.name for o in extras],"hair_pose_displacement_m":movement})
+(out/"import-diagnostics.json").write_text(json.dumps(diagnostic,indent=2))
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"atlas-polished.blend"))
 deps=bpy.context.evaluated_depsgraph_get();pts=[o.evaluated_get(deps).matrix_world@Vector(v) for o in meshes for v in o.evaluated_get(deps).bound_box]
@@ -36,4 +73,4 @@ for name,angle in [("hair-front",0),("hair-three-quarter",math.pi/4),("hair-prof
 render("hair-crown",math.pi/4,focus+Vector((0,0,.035*height)),.23,1.6)
 render("full-body",math.pi/4,center,1.2)
 bpy.ops.file.pack_all();bpy.ops.wm.save_as_mainfile(filepath=str(out/"atlas-studio.blend"))
-(out/"blender-report.json").write_text(json.dumps({"status":"pass","rigs":1,"bones":53,"weighted_meshes":len(weighted),"hair_triangles":2272,"renders":6,"visual_approval":False,"animation_retargeted":False},indent=2))
+(out/"blender-report.json").write_text(json.dumps({"status":"pass","rigs":1,"bones":53,"weighted_meshes":len(weighted),"hair_triangles":2272,"hair_pose_displacement_m":movement,"display_helpers":[o.name for o in extras],"renders":6,"visual_approval":False,"animation_retargeted":False},indent=2))
