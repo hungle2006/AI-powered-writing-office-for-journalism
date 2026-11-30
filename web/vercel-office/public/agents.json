@@ -1,5 +1,5 @@
 {
-  "version": "0.18",
+  "version": "0.19",
   "rigged": true,
   "coordinate_system": "Blender Z-up; glTF Y-up",
   "agents": [
@@ -15,8 +15,10 @@
       "activity": "reading",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "sofia_idle_head",
-      "asset": "characters/sofia.glb"
+      "animation": "sofia_read",
+      "asset": "characters/sofia.glb",
+      "motion": "read",
+      "motion_label": "Đọc tài liệu (cử chỉ)"
     },
     {
       "id": "oliver",
@@ -30,8 +32,10 @@
       "activity": "reading",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "oliver_idle_head",
-      "asset": "characters/oliver.glb"
+      "animation": "oliver_reach",
+      "asset": "characters/oliver.glb",
+      "motion": "reach",
+      "motion_label": "Vươn tay lấy tài liệu (cử chỉ)"
     },
     {
       "id": "leo",
@@ -45,8 +49,10 @@
       "activity": "data",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "leo_idle_head",
-      "asset": "characters/leo.glb"
+      "animation": "leo_stand_work",
+      "asset": "characters/leo.glb",
+      "motion": "stand_work",
+      "motion_label": "Thao tác tay khi đứng"
     },
     {
       "id": "luna",
@@ -60,8 +66,10 @@
       "activity": "data",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "luna_idle_head",
-      "asset": "characters/luna.glb"
+      "animation": "luna_tablet",
+      "asset": "characters/luna.glb",
+      "motion": "tablet",
+      "motion_label": "Thao tác thiết bị (cử chỉ)"
     },
     {
       "id": "atlas",
@@ -75,8 +83,10 @@
       "activity": "coordination",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "atlas_idle_head",
-      "asset": "characters/atlas.glb"
+      "animation": "atlas_present",
+      "asset": "characters/atlas.glb",
+      "motion": "present",
+      "motion_label": "Thuyết trình"
     },
     {
       "id": "kai",
@@ -90,8 +100,10 @@
       "activity": "reviewing",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "kai_idle_head",
-      "asset": "characters/kai.glb"
+      "animation": "kai_discuss",
+      "asset": "characters/kai.glb",
+      "motion": "discuss",
+      "motion_label": "Trao đổi"
     },
     {
       "id": "mia",
@@ -105,8 +117,10 @@
       "activity": "writer",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "mia_idle_head",
-      "asset": "characters/mia.glb"
+      "animation": "mia_idle",
+      "asset": "characters/mia.glb",
+      "motion": "idle",
+      "motion_label": "Đứng chờ"
     },
     {
       "id": "noah",
@@ -120,8 +134,10 @@
       "activity": "writer",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "noah_idle_head",
-      "asset": "characters/noah.glb"
+      "animation": "noah_stand_work",
+      "asset": "characters/noah.glb",
+      "motion": "stand_work",
+      "motion_label": "Thao tác tay khi đứng"
     },
     {
       "id": "emma",
@@ -135,8 +151,10 @@
       "activity": "editing",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "emma_idle_head",
-      "asset": "characters/emma.glb"
+      "animation": "emma_think",
+      "asset": "characters/emma.glb",
+      "motion": "think",
+      "motion_label": "Suy nghĩ"
     },
     {
       "id": "eva",
@@ -150,8 +168,10 @@
       "activity": "reading",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "eva_idle_head",
-      "asset": "characters/eva.glb"
+      "animation": "eva_read",
+      "asset": "characters/eva.glb",
+      "motion": "read",
+      "motion_label": "Đọc tài liệu (cử chỉ)"
     },
     {
       "id": "hugo",
@@ -165,8 +185,10 @@
       "activity": "data",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "hugo_idle_head",
-      "asset": "characters/hugo.glb"
+      "animation": "hugo_look",
+      "asset": "characters/hugo.glb",
+      "motion": "look",
+      "motion_label": "Quan sát"
     },
     {
       "id": "iris",
@@ -174,14 +196,16 @@
       "position": [
         3.380000114440918,
         -2.0799999237060547,
-        0.07421829551458359
+        0.07155925035476685
       ],
       "pose": "standing",
       "activity": "publishing",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "iris_idle_head",
-      "asset": "characters/iris.glb"
+      "animation": "iris_walk",
+      "asset": "characters/iris.glb",
+      "motion": "walk",
+      "motion_label": "Đi bộ ngắn"
     }
   ],
   "rigged_agents": [
@@ -198,5 +222,17 @@
     "hugo",
     "iris"
   ],
-  "split_assets": true
+  "split_assets": true,
+  "motion_library": [
+    "discuss",
+    "idle",
+    "look",
+    "present",
+    "reach",
+    "read",
+    "stand_work",
+    "tablet",
+    "think",
+    "walk"
+  ]
 }
