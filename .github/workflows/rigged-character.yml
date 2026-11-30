@@ -1,4 +1,4 @@
-name: v0.10 Atlas Regional Sculpt and Connected Chair
+name: v0.11 Atlas Fine Character Refinement
 on:
   push:
     branches: [v0.7-rigged-characters]
@@ -44,7 +44,10 @@ jobs:
           key: blender-archive-${{ runner.os }}-${{ runner.arch }}-${{ env.BLENDER_VERSION }}-v1
       - run: bash scripts/blender/install_blender.sh
       - run: blender --background --factory-startup --python-exit-code 1 --python scripts/characters/build_rigged.py -- --output-dir build/rigged
-      - run: python3 scripts/characters/validate_export.py --manifest data/characters/atlas.json --output-dir build/rigged
+      - name: Validate character independently
+        run: python3 scripts/characters/validate_export.py --manifest data/characters/atlas.json --output-dir build/rigged --character-only
+      - name: Validate chair and complete review
+        run: python3 scripts/characters/validate_export.py --manifest data/characters/atlas.json --output-dir build/rigged
       - uses: actions/upload-artifact@v4
         if: always()
         with:
