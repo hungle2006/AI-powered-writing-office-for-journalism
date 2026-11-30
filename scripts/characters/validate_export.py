@@ -17,6 +17,9 @@ views=["front","three-quarter","side","back","portrait","portrait-opposite","fac
 if "seated_idle" in names:
     views.extend(["seated-pose","seated-chair-review","seated-chair-side"])
     seat=json.loads((out/"seat-report.json").read_text());require(seat["status"]=="pass" and seat["thigh_samples"]>=6 and seat["seat_surface_intersections"]==0 and seat["support_gap_ratio"]<=.037,"seat triangle clearance gate")
+    require(seat["backrest_connected"] and seat["checked_part_count"]>=8 and seat["chair_part_surface_intersections"]==0,"connected chair collision gate")
+require(craft["regional_sculpt"]["hem_reweighted"]>0 and craft["regional_sculpt"]["hand_vertices"]>0 and craft["regional_sculpt"]["added_faces"]==0,"regional sculpt gate")
+require(craft["regional_sculpt"]["max_vertex_displacement_ratio"]<=.016,"regional sculpt displacement")
 require(craft["garment"]["added_garment_faces"]==0 and craft["garment"]["surface_vertices_adjusted"]>0,"garment must be integrated")
 require(craft["garment"]["max_displacement_ratio"]<=.0012+1e-8,"garment drift")
 require(craft["regional_details"]["detail_triangles"]=={"iris":24,"pupil":24,"catchlight":24},"unexpected overlay geometry")

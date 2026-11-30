@@ -1,4 +1,4 @@
-name: v0.9.2 Atlas Seat Collision Repair
+name: v0.10 Atlas Regional Sculpt and Connected Chair
 on:
   push:
     branches: [v0.7-rigged-characters]

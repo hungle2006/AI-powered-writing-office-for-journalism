@@ -3,7 +3,7 @@ import math
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from seat_geometry import search_seat
+from seat_geometry import search_seat,footprint_intervals,intersects_slab
 
 def fit_chair(obj,rig,height,floor_z):
     deps=bpy.context.evaluated_depsgraph_get();eo=obj.evaluated_get(deps);mesh=eo.to_mesh()
@@ -37,20 +37,54 @@ def fit_chair(obj,rig,height,floor_z):
         seat_center=hip+f*((front+rear)/2);seat_center.z=seat_z
         report={"status":"pass","thigh_samples":len(samples),"seat_top_z":seat_z,"floor_z":floor_z,"seat_height_ratio":fit["top"],"max_sampled_seat_penetration_ratio":0.0,"seat_surface_intersections":fit["surface_intersections"],"support_gap_ratio":fit["support_gap"],"fit_frame":bpy.context.scene.frame_current,"search":fit,"scope":"evaluated body triangle surface versus seat slab at one seated frame; not solid containment or animated chair collision"}
     finally:eo.to_mesh_clear()
-    mat=bpy.data.materials.new("Review chair warm walnut");mat.diffuse_color=(.18,.095,.05,1)
+    mat=bpy.data.materials.new("Review chair warm walnut");mat.diffuse_color=(.22,.12,.065,1)
     pad=bpy.data.materials.new("Review chair upholstery");pad.diffuse_color=(.075,.095,.09,1)
-    objects=[];angle=math.atan2(side.y,side.x)
-    def box(name,pos,dim,material):
+    objects=[];angle=math.atan2(side.y,side.x);parts=[]
+    def box(name,x,y,z,dim,material,bevel=.003):
+        pos=hip+side*(x*height)+f*(y*height);pos.z=floor_z+z*height
+        # Conservative bounding-box vs clipped triangles before rounded bevel.
+        wx,dy,hz=dim
+        intervals=footprint_intervals(tris,x-wx/2,x+wx/2,y-dy/2,y+dy/2)
+        if intersects_slab(intervals,z+hz/2,hz,.0004):
+            raise ValueError("Chair part intersects evaluated body: "+name)
         bpy.ops.mesh.primitive_cube_add(size=1,location=pos)
-        ob=bpy.context.object;ob.name=name;ob.dimensions=dim;ob.rotation_euler.z=angle
-        ob.data.materials.append(material);objects.append(ob)
+        ob=bpy.context.object;ob.name=name;ob.dimensions=tuple(k*height for k in dim);ob.rotation_euler.z=angle
+        bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+        mod=ob.modifiers.new("Rounded joinery","BEVEL");mod.width=min(bevel,min(dim)*.23)*height;mod.segments=3
+        mod=ob.modifiers.new("Weighted normals","WEIGHTED_NORMAL")
+        ob.data.materials.append(material);objects.append(ob);parts.append(name)
         return ob
-    box("Seat fitted",seat_center-Vector((0,0,thickness/2)),(width,depth,thickness),pad)
-    back=hip+f*(rear-.06*height);back.z=seat_z+.14*height
-    box("Backrest review",back,(width,.025*height,.22*height),pad)
-    leg_h=max(.03*height,seat_z-floor_z-thickness)
-    for x in (-width*.40,width*.40):
-        for dy in (rear+.018*height,front-.018*height):
-            pos=hip+side*x+f*dy;pos.z=floor_z+leg_h/2
-            box("Chair leg",pos,(.018*height,.018*height,leg_h),mat)
+    # Connected frame. Choose backrest clearance using the full evaluated body,
+    # then connect to rear legs and seat rails. All dimensions are normalized.
+    width=fit["width"];rear=fit["rear"];front=fit["front"];top=fit["top"];thick=fit["thickness"]
+    cy=(front+rear)/2;depth=front-rear
+    box("Upholstered seat",0,cy,top-thick/2,(width,depth,thick),pad,.004)
+    bottom=top-thick
+    leg_z=bottom/2
+    # Rear legs extend to support backrest, on either side of the body.
+    # Search safe common back support location instead of unattached floating slab.
+    back_y=None
+    for k in range(19):
+        y=rear-.013-k*.006
+        check=footprint_intervals(tris,-width/2,width/2,y-.012,y+.012)
+        if not intersects_slab(check,top+.225,.205,.001):
+            back_y=y;break
+    if back_y is None:raise ValueError("No clearance for connected backrest")
+    lx=width*.43
+    # Search supports at the edges; preserve seat dimensions and collision gate.
+    for sign in (-1,1):
+        x=sign*lx
+        box("Front leg",x,front-.012,leg_z,(.014,.014,bottom),mat)
+        box("Rear upright",x,back_y,(top+.225)/2,(.014,.014,top+.225),mat)
+        span=cy-back_y
+        box("Continuous side rail",x,(cy+back_y)/2,bottom-.008,(.014,span+.014,.016),mat)
+    box("Connected back cushion",0,back_y,top+.1225,(width,.024,.205),pad,.006)
+    report["chair_parts"]=parts
+    report["checked_part_count"]=len(parts)
+    report["backrest_connected"]=True
+    report["chair_part_surface_intersections"]=0
+    # Report exact static clearance metric separately from support sample gap.
+    intervals=footprint_intervals(tris,-width/2,width/2,rear,front)
+    above=[z0-top for z0,z1 in intervals if z0>=top]
+    report["closest_surface_gap_ratio"]=min(above,default=None)
     return objects,report

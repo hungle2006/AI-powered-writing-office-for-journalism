@@ -21,8 +21,10 @@ from detail_character import finish
 from tailor_surface import refine_garment
 if len(weighted)!=1 or len(rigs)!=1:raise RuntimeError("Expected pinned Atlas rig and mesh")
 polish["garment"]=refine_garment(weighted[0])
+from regional_sculpt import sculpt
+polish["regional_sculpt"]=sculpt(weighted[0],rigs[0])
 detail,detail_report=finish(weighted[0],rigs[0]);weighted.append(detail);meshes.append(detail)
-polish["version"]="0.9.2";polish["base_revision"]="cf98d92f296fb8d12dc8655ac1520b81f8b1f426";polish["regional_details"]=detail_report
+polish["version"]="0.10.0";polish["base_revision"]="cf98d92f296fb8d12dc8655ac1520b81f8b1f426";polish["regional_details"]=detail_report
 (out/"craft-report.json").write_text(json.dumps(polish,indent=2))
 for obj in weighted:
     deform_names={b.name for r in rigs for b in r.data.bones if b.use_deform}

@@ -25,8 +25,8 @@ def finish(obj,rig):
     sclera=material("Eye porcelain",(.61,.59,.53),.38)
     shoe=material("Leather upper",(.035,.029,.024),.51)
     sole=material("Leather sole",(.019,.017,.016),.79)
-    beard=material("Beard chestnut",(.065,.035,.021),.82)
-    lip=material("Lip natural",(.24,.102,.072),.64)
+    beard=material("Beard chestnut",(.045,.026,.014),.88)
+    lip=material("Lip natural",(.29,.145,.095),.73)
     mats=[sclera,shoe,sole,beard,lip]
     ids={}
     for mat in mats:
@@ -39,7 +39,7 @@ def finish(obj,rig):
         if name=="Eyes":
             target=sclera if z>4.2 else (sole if z<.045 else shoe)
         elif name=="Hair" and z<4.40 and y<-.035:target=beard
-        elif name=="Skin" and 4.235<z<4.275 and abs((p.x-cx)/scale)<.085 and y<-.205:target=lip
+        elif name=="Skin" and 4.245<z<4.270 and abs((p.x-cx)/scale)<.085 and y<-.205:target=lip
         if target:
             face.material_index=ids[target.name];counts[target.name]=counts.get(target.name,0)+1
     # Build independent ray trees using original material assignments before
