@@ -1,4 +1,4 @@
-name: v0.15 Licensed Character Factory
+name: v0.15.1 Character Factory Sparse GLB Repair
 on:
   push:
     branches: [v0.15-character-factory]
@@ -44,7 +44,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install Pillow==11.2.1
-      - run: python -m py_compile scripts/characters/{select_profile,acquire_factory,build_factory,optimize_factory}.py
+      - run: python -m py_compile scripts/characters/{select_profile,acquire_factory,build_factory,optimize_factory,test_optimize_factory}.py
+      - name: Regression test sparse GLB and preserved alpha before Blender
+        run: python scripts/characters/test_optimize_factory.py
       - run: python scripts/characters/select_profile.py --registry data/characters/factory.json --profile "$PROFILE" --out build/profile.json
       - uses: actions/cache@v4
         with:
@@ -61,6 +63,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v015-${{ matrix.profile }}
+          name: v0151-${{ matrix.profile }}
           path: build/character/
           if-no-files-found: warn
