@@ -18,9 +18,11 @@ if not weighted: raise RuntimeError("No actual armature modifier")
 from polish_character import refine
 polish=refine(weighted,rigs)
 from detail_character import finish
+from tailor_surface import refine_garment
 if len(weighted)!=1 or len(rigs)!=1:raise RuntimeError("Expected pinned Atlas rig and mesh")
+polish["garment"]=refine_garment(weighted[0])
 detail,detail_report=finish(weighted[0],rigs[0]);weighted.append(detail);meshes.append(detail)
-polish["version"]="0.9.0";polish["regional_details"]=detail_report
+polish["version"]="0.9.1";polish["base_revision"]="cf98d92f296fb8d12dc8655ac1520b81f8b1f426";polish["regional_details"]=detail_report
 (out/"craft-report.json").write_text(json.dumps(polish,indent=2))
 for obj in weighted:
     deform_names={b.name for r in rigs for b in r.data.bones if b.use_deform}
@@ -106,7 +108,8 @@ def light(name,offset,power,color):
     d=bpy.data.lights.new(name,"AREA");d.energy=power*height**2;d.size=height*1.4;d.color=color
     o=bpy.data.objects.new(name,d);scene.collection.objects.link(o);o.location=center+Vector(offset)*height;o.rotation_euler=(center-o.location).to_track_quat("-Z","Y").to_euler()
 light("Key",(1,-2,2),75,(1,.87,.74));light("Fill",(-2,-1,1),40,(.72,.85,1));light("Rim",(0,2,2),90,(1,.82,.65))
-bpy.ops.mesh.primitive_plane_add(size=height*200,location=(center.x,center.y,min(motion["idle_standing"]["lowest_z_samples"])-.001*height))
+floor_z=min(motion["idle_standing"]["lowest_z_samples"])-.001*height
+bpy.ops.mesh.primitive_plane_add(size=height*200,location=(center.x,center.y,floor_z))
 floor=bpy.data.materials.new("Studio floor");floor.diffuse_color=(.11,.15,.17,1);bpy.context.object.data.materials.append(floor)
 d=bpy.data.cameras.new("Review camera");cam=bpy.data.objects.new("Review camera",d);scene.collection.objects.link(cam);scene.camera=cam;d.type="ORTHO"
 scene.render.engine="CYCLES";scene.cycles.device="CPU";scene.cycles.samples=48;scene.cycles.use_denoising=True
@@ -127,21 +130,12 @@ for i,f in enumerate((1,max(2,end//4),max(2,end//2),max(2,3*end//4))):
     scene.frame_set(f);render("walk-pose" if i==0 else "walk-phase-"+str(i),math.pi/4)
 if "seated_idle" in clip_names:
     end=select_clip("seated_idle");scene.frame_set(max(2,end//2));render("seated-pose",math.pi/4)
-    # Review-only chair proxy aligned to evaluated pelvis, never exported in character GLB.
-    hip=rigs[0].matrix_world@rigs[0].pose.bones["Hips"].head
-    seat_z=hip.z-.05*height
-    chair_parts=[]
-    def chair_box(name,location,dimensions):
-        bpy.ops.mesh.primitive_cube_add(size=1,location=location)
-        ob=bpy.context.object;ob.name=name;ob.dimensions=dimensions
-        ob.data.materials.append(floor);chair_parts.append(ob)
-    chair_box("Seat proxy",(hip.x,hip.y-.025*height,seat_z-.015*height),(.29*height,.25*height,.03*height))
-    chair_box("Backrest proxy",(hip.x,hip.y+.10*height,seat_z+.10*height),(.29*height,.025*height,.22*height))
-    leg_height=max(.03*height,seat_z-lo.z)
-    for x in (-.11,.11):
-        for y in (-.10,.07):chair_box("Chair leg",(hip.x+x*height,hip.y+y*height,lo.z+leg_height/2),(.02*height,.02*height,leg_height))
+    from seat_fit import fit_chair
+    parts,seat=fit_chair(weighted[0],rigs[0],height,floor_z)
+    (out/"seat-report.json").write_text(json.dumps(seat,indent=2))
     render("seated-chair-review",math.pi/4)
-    for ob in chair_parts:bpy.data.objects.remove(ob,do_unlink=True)
+    render("seated-chair-side",math.pi/2)
+    for ob in parts:bpy.data.objects.remove(ob,do_unlink=True)
 end=select_clip("idle_standing");scene.frame_set(max(1,end//2))
 # Separate review file includes the lighting/camera, but GLB is still character-only.
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"atlas-studio.blend"))

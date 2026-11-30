@@ -1,4 +1,4 @@
-"""Detailed region-specific finishing for the pinned Quaternius Atlas asset.
+"""Eye and material regions only; no garment overlays.
 Rest-space coordinates derived from source geometry inspection, scaled by height.
 Surface-projected details inherit actual base skin weights, not static accessories.
 """
@@ -89,34 +89,16 @@ def finish(obj,rig):
     iris=material("Iris warm brown",(.065,.030,.012),.42)
     pupil=material("Pupil",(.008,.006,.005),.25)
     glint=material("Eye catchlight",(.91,.87,.77),.25)
-    strand=material("Hair strand highlights",(.075,.040,.023),.75)
-    whisker=material("Beard strand",(.085,.044,.026),.85)
-    lapel=material("Forest folded lapel",(.030,.087,.069),.82)
-    seam=material("Tailor edge stitch",(.084,.145,.115),.88)
-    collar=material("Ivory collar",(.77,.74,.65),.82)
-    button=material("Horn button",(.035,.026,.017),.5)
     for side in (-1,1):
         x=side*.107
         disk("iris",x,4.468,.022,.025,eye_tree,iris,.003)
         disk("pupil",x,4.468,.010,.014,eye_tree,pupil,.005)
         disk("catchlight",x-.006,4.479,.004,.005,eye_tree,glint,.007)
-        ribbon("lapel",[(side*.13,3.99),(side*.27,3.82),(side*.20,3.68),(side*.12,3.39)],.055,cloth_tree,lapel,.008)
-        ribbon("lapel seam",[(side*.16,3.96),(side*.29,3.82),(side*.23,3.66),(side*.14,3.40)],.008,cloth_tree,seam,.012)
-        patch("shirt collar",[(side*.025,4.005),(side*.15,3.98),(side*.095,3.81)],[(0,1,2)],cloth_tree,collar,.011)
-    for z in (3.30,3.10,2.90):disk("buttons",.13,z,.019,.019,cloth_tree,button,.011)
-    ribbon("breast pocket",[(.24,3.57),(.40,3.56)],.025,cloth_tree,lapel,.012)
-    ribbon("pocket stitching",[(.24,3.55),(.40,3.54)],.007,cloth_tree,seam,.013)
-    # Swept scalp strokes and short beard strands: actual projected micro geometry.
-    for i in range(9):
-        x=-.19+i*.041
-        ribbon("scalp strands",[(x,4.63),(x+.026,4.70),(x+.043,4.77)],.009,hair_tree,strand,.004)
-    for i in range(9):
-        x=-.13+i*.032
-        ribbon("beard strands",[(x,4.19),(x+.006,4.15)],.006,hair_tree,whisker,.004)
+    if stats!={"iris":24,"pupil":24,"catchlight":24}:raise ValueError("Incomplete eye details: "+str(stats))
     if not faces:raise ValueError("No surface details produced")
-    detail_mesh=bpy.data.meshes.new("Atlas tailored detail mesh")
+    detail_mesh=bpy.data.meshes.new("Atlas eye detail mesh")
     detail_mesh.from_pydata(verts,[],faces);detail_mesh.update()
-    detail=bpy.data.objects.new("Atlas tailored skinned details",detail_mesh);bpy.context.collection.objects.link(detail)
+    detail=bpy.data.objects.new("Atlas skinned eye details",detail_mesh);bpy.context.collection.objects.link(detail)
     for mat in detail_mats:detail_mesh.materials.append(mat)
     for f,mi in zip(detail_mesh.polygons,material_indices):f.material_index=mi;f.use_smooth=True
     for g in obj.vertex_groups:detail.vertex_groups.new(name=g.name)
