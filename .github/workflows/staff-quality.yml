@@ -1,4 +1,4 @@
-name: v0.17.1 Full Staff Rig Repair
+name: v0.17.2 Full Staff RNA Weight Repair
 on:
   push:
     branches: [v0.17-office-quality]
@@ -54,6 +54,8 @@ jobs:
           key: blender-archive-${{ runner.os }}-${{ runner.arch }}-${{ env.BLENDER_VERSION }}-v1
       - run: sudo apt-get update && sudo apt-get install -y libgl1 libx11-6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6
       - run: bash scripts/blender/install_blender.sh
+      - name: Real Blender RNA regression test
+        run: blender --background --factory-startup --python-exit-code 1 --python scripts/characters/test_normalize_weights.py
       - run: python scripts/characters/acquire_factory.py --manifest build/profile.json --out "$RUNNER_TEMP/mpfb-assets"
       - run: blender --command extension install-file --repo user_default --enable "$RUNNER_TEMP/mpfb-assets/mpfb.zip"
       - name: Build licensed character and eight review views
@@ -63,6 +65,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v0171-${{ matrix.profile }}
+          name: v0172-${{ matrix.profile }}
           path: build/character/
           if-no-files-found: warn

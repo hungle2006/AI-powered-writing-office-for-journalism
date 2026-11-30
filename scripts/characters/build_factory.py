@@ -51,47 +51,15 @@ for o in export_objects:o.hide_render=False
 weighted=[o for o in meshes if any(mod.type=="ARMATURE" and mod.object in rigs for mod in o.modifiers)]
 require(len(weighted)==len(meshes),"Unweighted character mesh")
 require(len(rigs)==1 and len(rigs[0].data.bones)==53,"Unexpected rig")
-# Fix only deform weights, preserving existing bone influences. Hair may have
-# isolated zero-weight vertices in the authored proxy; use nearest weighted
-# hair vertex, not a global head weight that would break long hair at shoulders.
-from mathutils.kdtree import KDTree
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from normalize_weights import normalize_deform_weights
 hair_stem=Path(next(i["file"] for i in m["assets"] if i["type"]=="Hair")).stem.lower()
+bones={b.name for b in rigs[0].data.bones}
 weight_repairs=[]
 for o in weighted:
-    bones={b.name for b in rigs[0].data.bones}
-    ids={g.index for g in o.vertex_groups if g.name in bones}
-    require(bool(ids),"No deform groups: "+o.name)
     is_hair=hair_stem in o.name.lower() or o.get("MhObjectType")=="Hair"
-    records=[[(g.group,float(g.weight)) for g in v.groups if g.group in ids and g.weight>1e-8] for v in o.data.vertices]
-    require(all(math.isfinite(w) and w>=0 for v in o.data.vertices for g in v.groups if g.group in ids for w in [g.weight]),"Nonfinite weight")
-    valid=[i for i,r in enumerate(records) if sum(w for _,w in r)>1e-8]
-    missing=[i for i,r in enumerate(records) if not r]
-    require(bool(valid),"No weighted vertices: "+o.name)
-    require(not missing or is_hair,"Unweighted non-hair vertices: "+o.name)
-    distances=[]
-    if missing:
-        kd=KDTree(len(valid))
-        for i in valid:kd.insert(o.data.vertices[i].co,i)
-        kd.balance()
-        for i in missing:
-            _,near,dist=kd.find(o.data.vertices[i].co)
-            # Physical distance in world space, accounting for source object scale.
-            metres=(o.matrix_world.to_3x3()@(o.data.vertices[i].co-o.data.vertices[near].co)).length
-            require(metres<=.08,"Missing hair weight too far from donor: "+o.name)
-            distances.append(metres);records[i]=list(records[near])
-    repaired=0;missing_set=set(missing)
-    for i,r in enumerate(records):
-        total=sum(w for _,w in r)
-        if i in missing_set or abs(total-1)>1e-5 or len(r)>4:
-            top=sorted(r,key=lambda x:x[1],reverse=True)[:4]
-            total=sum(w for _,w in top)
-            require(total>1e-8,"Zero repaired weight")
-            for g in list(o.data.vertices[i].groups):
-                if g.group in ids:o.vertex_groups[g.group].remove([i])
-            for gi,w in top:o.vertex_groups[gi].add([i],w/total,"REPLACE")
-            repaired+=1
-    require(all(abs(sum(g.weight for g in v.groups if g.group in ids)-1)<1e-4 for v in o.data.vertices),"Invalid weights after repair: "+o.name)
-    weight_repairs.append({"mesh":o.name,"normalized_vertices":repaired,"zero_vertices_repaired":len(missing),"max_donor_distance_m":max(distances,default=0)})
+    weight_repairs.append(normalize_deform_weights(o,bones,is_hair))
+(out/"weight-repairs.json").write_text(json.dumps(weight_repairs,indent=2))
 tri=0
 for o in meshes:
     o.data.calc_loop_triangles();tri+=len(o.data.loop_triangles)
