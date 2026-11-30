@@ -9,3 +9,7 @@ build/
 *.sqlite-*
 *.db
 *.blend1
+
+node_modules/
+
+/node_modules
