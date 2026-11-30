@@ -1,5 +1,5 @@
 {
-  "version": "0.19",
+  "version": "0.20.1",
   "rigged": true,
   "coordinate_system": "Blender Z-up; glTF Y-up",
   "agents": [
@@ -9,16 +9,16 @@
       "position": [
         -5.839099884033203,
         1.7252981662750244,
-        0.06585385650396347
+        0.04085385799407959
       ],
       "pose": "standing",
       "activity": "reading",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "sofia_read",
+      "animation": "sofia_idle",
       "asset": "characters/sofia.glb",
-      "motion": "read",
-      "motion_label": "Đọc tài liệu (cử chỉ)"
+      "motion": "idle",
+      "motion_label": "Đứng chờ"
     },
     {
       "id": "oliver",
@@ -26,16 +26,16 @@
       "position": [
         -3.330899953842163,
         4.07470178604126,
-        0.05857333540916443
+        0.03357333689928055
       ],
       "pose": "standing",
       "activity": "reading",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "oliver_reach",
+      "animation": "oliver_idle",
       "asset": "characters/oliver.glb",
-      "motion": "reach",
-      "motion_label": "Vươn tay lấy tài liệu (cử chỉ)"
+      "motion": "idle",
+      "motion_label": "Đứng chờ"
     },
     {
       "id": "leo",
@@ -43,16 +43,16 @@
       "position": [
         -2.249619245529175,
         1.3303805589675903,
-        0.05760161206126213
+        0.03260161355137825
       ],
       "pose": "standing",
       "activity": "data",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "leo_stand_work",
+      "animation": "leo_idle",
       "asset": "characters/leo.glb",
-      "motion": "stand_work",
-      "motion_label": "Thao tác tay khi đứng"
+      "motion": "idle",
+      "motion_label": "Đứng chờ"
     },
     {
       "id": "luna",
@@ -60,7 +60,7 @@
       "position": [
         0.5496193766593933,
         3.9596192836761475,
-        0.06547372043132782
+        0.04047372192144394
       ],
       "pose": "standing",
       "activity": "data",
@@ -77,7 +77,7 @@
       "position": [
         5.71999979019165,
         3.740000009536743,
-        0.05810007080435753
+        0.03310007229447365
       ],
       "pose": "standing",
       "activity": "coordination",
@@ -94,7 +94,7 @@
       "position": [
         4.619999885559082,
         0.690000057220459,
-        0.05777294188737869
+        0.03277294337749481
       ],
       "pose": "standing",
       "activity": "reviewing",
@@ -111,7 +111,7 @@
       "position": [
         -6.332448959350586,
         -2.9228246212005615,
-        0.06576213240623474
+        0.04076213389635086
       ],
       "pose": "standing",
       "activity": "writer",
@@ -128,16 +128,16 @@
       "position": [
         -3.307175397872925,
         -3.0175511837005615,
-        0.08042432367801666
+        0.05542432516813278
       ],
       "pose": "standing",
       "activity": "writer",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "noah_stand_work",
+      "animation": "noah_idle",
       "asset": "characters/noah.glb",
-      "motion": "stand_work",
-      "motion_label": "Thao tác tay khi đứng"
+      "motion": "idle",
+      "motion_label": "Đứng chờ"
     },
     {
       "id": "emma",
@@ -145,7 +145,7 @@
       "position": [
         -4.699999809265137,
         -1.559999942779541,
-        0.07425376027822495
+        0.049253761768341064
       ],
       "pose": "standing",
       "activity": "editing",
@@ -162,16 +162,16 @@
       "position": [
         -1.6001249551773071,
         -2.1528713703155518,
-        0.0657607838511467
+        0.04076078534126282
       ],
       "pose": "standing",
       "activity": "reading",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "eva_read",
+      "animation": "eva_idle",
       "asset": "characters/eva.glb",
-      "motion": "read",
-      "motion_label": "Đọc tài liệu (cử chỉ)"
+      "motion": "idle",
+      "motion_label": "Đứng chờ"
     },
     {
       "id": "hugo",
@@ -179,7 +179,7 @@
       "position": [
         1.4991000890731812,
         -3.3952982425689697,
-        0.05800727382302284
+        0.03300727531313896
       ],
       "pose": "standing",
       "activity": "data",
@@ -196,7 +196,7 @@
       "position": [
         3.380000114440918,
         -2.0799999237060547,
-        0.07155925035476685
+        0.039218295365571976
       ],
       "pose": "standing",
       "activity": "publishing",
@@ -205,7 +205,7 @@
       "animation": "iris_walk",
       "asset": "characters/iris.glb",
       "motion": "walk",
-      "motion_label": "Đi bộ ngắn"
+      "motion_label": "Bước tới và lùi"
     }
   ],
   "rigged_agents": [
@@ -228,9 +228,6 @@
     "idle",
     "look",
     "present",
-    "reach",
-    "read",
-    "stand_work",
     "tablet",
     "think",
     "walk"
