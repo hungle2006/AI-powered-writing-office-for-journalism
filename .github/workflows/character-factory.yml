@@ -1,0 +1,66 @@
+name: v0.15 Licensed Character Factory
+on:
+  push:
+    branches: [v0.15-character-factory]
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'atlas: three review candidates; staff: eleven additional review candidates'
+        type: choice
+        options: [atlas, staff]
+        default: atlas
+permissions:
+  contents: read
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      profiles: ${{ steps.matrix.outputs.profiles }}
+    steps:
+      - id: matrix
+        env:
+          SCOPE: ${{ inputs.scope || 'atlas' }}
+        run: |
+          if [ "$SCOPE" = staff ]; then
+            echo 'profiles=["sofia","leo","mia","noah","eva","oliver","emma","kai","luna","hugo","iris"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'profiles=["atlas-maxwell","atlas-side","atlas-control"]' >> "$GITHUB_OUTPUT"
+          fi
+  candidate:
+    needs: matrix
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        profile: ${{ fromJSON(needs.matrix.outputs.profiles) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BLENDER_VERSION: '4.5.0'
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow==11.2.1
+      - run: python -m py_compile scripts/characters/{select_profile,acquire_factory,build_factory,optimize_factory}.py
+      - run: python scripts/characters/select_profile.py --registry data/characters/factory.json --profile "$PROFILE" --out build/profile.json
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-downloads
+          key: blender-archive-${{ runner.os }}-${{ runner.arch }}-${{ env.BLENDER_VERSION }}-v1
+      - run: sudo apt-get update && sudo apt-get install -y libgl1 libx11-6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6
+      - run: bash scripts/blender/install_blender.sh
+      - run: python scripts/characters/acquire_factory.py --manifest build/profile.json --out "$RUNNER_TEMP/mpfb-assets"
+      - run: blender --command extension install-file --repo user_default --enable "$RUNNER_TEMP/mpfb-assets/mpfb.zip"
+      - name: Build licensed character and eight review views
+        run: blender --background --python-exit-code 1 --python scripts/characters/build_factory.py -- --manifest build/profile.json --cache "$RUNNER_TEMP/mpfb-assets" --out build/character
+      - name: Create web GLB without altering skin or mesh payload
+        run: python scripts/characters/optimize_factory.py build/character
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v015-${{ matrix.profile }}
+          path: build/character/
+          if-no-files-found: warn
