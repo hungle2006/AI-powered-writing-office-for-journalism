@@ -1,4 +1,4 @@
-name: v0.19 Living Studio Blender rebuild
+name: v0.19.1 Living Studio web recovery
 on:
   push:
     branches: [v0.19-living-studio]
@@ -21,25 +21,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4
+      - name: Restore verified Blender outputs from v0.19
+        uses: actions/download-artifact@v4
         with:
-          name: v018-integrated-blender
-          path: build/source
-          run-id: '46425893531'
+          name: v019-blender-studio
+          path: build/studio
+          run-id: '46430753836'
           github-token: ${{ github.token }}
-      - uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/blender-downloads
-          key: blender-archive-${{ runner.os }}-${{ runner.arch }}-${{ env.BLENDER_VERSION }}-v1
-      - run: sudo apt-get update && sudo apt-get install -y libgl1 libx11-6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6
-      - run: bash scripts/blender/install_blender.sh
-      - name: Rebuild actual Blender room and animate existing skeletons
-        run: blender --background --factory-startup --python-exit-code 1 --python scripts/blender/rebuild_studio.py -- --source build/source --out build/studio
       - run: python scripts/blender/validate_studio.py build/studio
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v019-blender-studio
+          name: v0191-verified-studio
           path: build/studio/
           if-no-files-found: warn
       - name: Assemble real web candidate
@@ -63,12 +56,28 @@ jobs:
           sed -i 's|https://cdn.jsdelivr.net/npm/three@0.180.0/|./vendor/three/|g' web/vercel-office/public/index.html
       - name: Verify actual web app on desktop and mobile
         run: |
-          (cd web/vercel-office && python test_server.py) > /tmp/office-http.log 2>&1 &
+          set -euo pipefail
+          mkdir -p build/visual-qa
+          LOG="$PWD/build/visual-qa/server.log"
+          (cd web/vercel-office && exec python -u test_server.py) > "$LOG" 2>&1 &
+          SERVER_PID=$!
+          trap 'code=$?; kill "$SERVER_PID" 2>/dev/null || true; if [ "$code" -ne 0 ]; then tail -n 100 "$LOG"; fi' EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then echo "Test server terminated during startup"; cat "$LOG"; exit 1; fi
+            if curl -fsS --max-time 2 http://127.0.0.1:8765/agents.json -o /tmp/office-agents.json; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          python -c 'import json; d=json.load(open("/tmp/office-agents.json")); assert len(d["agents"])==12 and d["version"]=="0.19"'
+          curl -fsS --max-time 30 -H 'Content-Type: application/json' -d '{"topic":"Server readiness","kind":"journalism","sources":[{"title":"QA source","text":"This supplied document contains enough text to test server readiness.","url":""}]}' http://127.0.0.1:8765/api/editorial -o /tmp/office-api.json
+          python -c 'import json; d=json.load(open("/tmp/office-api.json")); assert d["status"]=="awaiting_approval" and len(d["notes"])==12'
+          echo "PASS: static assets and editorial API reachable before browser launch"
           node web/studio-v019/visual-qa.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v019-browser-qa
+          name: v0191-browser-qa
           path: build/visual-qa/
           if-no-files-found: warn
       - name: Commit verified assets to preview branch
@@ -78,5 +87,5 @@ jobs:
           rm -rf web/vercel-office/public/vendor web/vercel-office/test_editorial.py web/vercel-office/test_server.py
           cp web/studio-v019/index.html web/vercel-office/public/index.html
           git add -f web/vercel-office/public
-          git commit -m 'Publish tested v0.19 living studio preview'
+          git commit -m 'Publish tested v0.19.1 living studio preview'
           git push origin HEAD:v0.19-living-studio
