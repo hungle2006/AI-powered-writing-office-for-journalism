@@ -1,0 +1,2 @@
+# Vercel preview
+Separate project root web/vercel-office. CI copies verified binary and frontend from successful run 46409935668, tests fixed synthetic LangGraph fixture. No persistent DB, no live LLM, no private data. Approval endpoint reconstructs identical fixed sample, not persistent approval of arbitrary documents. Do not treat as production editorial workflow. Main unchanged. No credentials committed.
