@@ -1,0 +1,51 @@
+name: v0.20 Workflow Motion QA
+on:
+  push:
+    branches: [v0.20-workflow-motion]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/replay.test.mjs
+      - run: node --check web/vercel-office/public/app.mjs && node --check web/vercel-office/public/editor.mjs
+      - run: |
+          cp web/office-v018/{test_editorial.py,test_server.py} web/vercel-office/
+          pip install -r web/vercel-office/requirements.txt
+          cd web/vercel-office && python -m unittest test_editorial -v
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.56.1 three@0.180.0
+          npx playwright install --with-deps chromium
+          mkdir -p web/vercel-office/public/vendor/three/examples
+          cp -r node_modules/three/build web/vercel-office/public/vendor/three/
+          cp -r node_modules/three/examples/jsm web/vercel-office/public/vendor/three/examples/
+          sed -i 's|https://cdn.jsdelivr.net/npm/three@0.180.0/|./vendor/three/|g' web/vercel-office/public/index.html
+      - run: |
+          set -euo pipefail
+          mkdir -p build/visual-qa
+          LOG="$PWD/build/visual-qa/server.log"
+          (cd web/vercel-office && exec python -u test_server.py) > "$LOG" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 60); do
+            kill -0 "$PID" || { cat "$LOG"; exit 1; }
+            if curl -fsS --max-time 2 http://127.0.0.1:8765/agents.json -o /tmp/agents.json; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          node web/studio-v020/visual-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v020-workflow-motion-qa
+          path: build/visual-qa/
