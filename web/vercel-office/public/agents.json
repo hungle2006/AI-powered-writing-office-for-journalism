@@ -1,167 +1,202 @@
 {
-  "version": "0.16-preview",
-  "rigged": false,
+  "version": "0.18",
+  "rigged": true,
   "coordinate_system": "Blender Z-up; glTF Y-up",
   "agents": [
     {
       "id": "sofia",
       "node": "Agent_Sofia",
       "position": [
-        -5.25,
-        2.0,
-        0
+        -5.839099884033203,
+        1.7252981662750244,
+        0.06585385650396347
       ],
-      "pose": "seated",
+      "pose": "standing",
       "activity": "reading",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "sofia_idle_head",
+      "asset": "characters/sofia.glb"
     },
     {
       "id": "oliver",
       "node": "Agent_Oliver",
       "position": [
-        -3.92,
-        3.8,
-        0
+        -3.330899953842163,
+        4.07470178604126,
+        0.05857333540916443
       ],
-      "pose": "seated",
+      "pose": "standing",
       "activity": "reading",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "oliver_idle_head",
+      "asset": "characters/oliver.glb"
     },
     {
       "id": "leo",
       "node": "Agent_Leo",
       "position": [
-        -1.79,
-        1.79,
-        0
+        -2.249619245529175,
+        1.3303805589675903,
+        0.05760161206126213
       ],
-      "pose": "seated",
+      "pose": "standing",
       "activity": "data",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "leo_idle_head",
+      "asset": "characters/leo.glb"
     },
     {
       "id": "luna",
       "node": "Agent_Luna",
       "position": [
-        0.09,
-        3.5,
-        0
+        0.5496193766593933,
+        3.9596192836761475,
+        0.06547372043132782
       ],
-      "pose": "seated",
+      "pose": "standing",
       "activity": "data",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "luna_idle_head",
+      "asset": "characters/luna.glb"
     },
     {
       "id": "atlas",
       "node": "Agent_Atlas",
       "position": [
-        6.079999923706055,
-        3.700000047683716,
+        5.71999979019165,
+        3.740000009536743,
         0.05810007080435753
       ],
       "pose": "standing",
       "activity": "coordination",
       "mesh": "mpfb_skinned",
       "rigged": true,
-      "animation": "atlas_idle_head"
+      "animation": "atlas_idle_head",
+      "asset": "characters/atlas.glb"
     },
     {
       "id": "kai",
       "node": "Agent_Kai",
       "position": [
-        4.62,
-        1.34,
-        0
+        4.619999885559082,
+        0.690000057220459,
+        0.05777294188737869
       ],
-      "pose": "seated",
+      "pose": "standing",
       "activity": "reviewing",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "kai_idle_head",
+      "asset": "characters/kai.glb"
     },
     {
       "id": "mia",
       "node": "Agent_Mia",
       "position": [
-        -5.8,
-        -2.55,
-        0
+        -6.332448959350586,
+        -2.9228246212005615,
+        0.06576213240623474
       ],
-      "pose": "seated",
+      "pose": "standing",
       "activity": "writer",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "mia_idle_head",
+      "asset": "characters/mia.glb"
     },
     {
       "id": "noah",
       "node": "Agent_Noah",
       "position": [
-        -3.68,
-        -3.55,
-        0
+        -3.307175397872925,
+        -3.0175511837005615,
+        0.08042432367801666
       ],
-      "pose": "seated",
+      "pose": "standing",
       "activity": "writer",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "noah_idle_head",
+      "asset": "characters/noah.glb"
     },
     {
       "id": "emma",
       "node": "Agent_Emma",
       "position": [
-        -4.7,
-        -1.56,
-        0
+        -4.699999809265137,
+        -1.559999942779541,
+        0.07425376027822495
       ],
-      "pose": "reading",
+      "pose": "standing",
       "activity": "editing",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "emma_idle_head",
+      "asset": "characters/emma.glb"
     },
     {
       "id": "eva",
       "node": "Agent_Eva",
       "position": [
-        -0.96,
-        -2.04,
-        0
+        -1.6001249551773071,
+        -2.1528713703155518,
+        0.0657607838511467
       ],
-      "pose": "seated",
+      "pose": "standing",
       "activity": "reading",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "eva_idle_head",
+      "asset": "characters/eva.glb"
     },
     {
       "id": "hugo",
       "node": "Agent_Hugo",
       "position": [
-        0.91,
-        -3.67,
-        0
+        1.4991000890731812,
+        -3.3952982425689697,
+        0.05800727382302284
       ],
-      "pose": "seated",
+      "pose": "standing",
       "activity": "data",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "hugo_idle_head",
+      "asset": "characters/hugo.glb"
     },
     {
       "id": "iris",
       "node": "Agent_Iris",
       "position": [
-        3.38,
-        -2.08,
-        0
+        3.380000114440918,
+        -2.0799999237060547,
+        0.07421829551458359
       ],
-      "pose": "walking",
+      "pose": "standing",
       "activity": "publishing",
-      "mesh": "continuous_static",
-      "rigged": false
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "iris_idle_head",
+      "asset": "characters/iris.glb"
     }
   ],
   "rigged_agents": [
-    "atlas"
-  ]
+    "sofia",
+    "oliver",
+    "leo",
+    "luna",
+    "atlas",
+    "kai",
+    "mia",
+    "noah",
+    "emma",
+    "eva",
+    "hugo",
+    "iris"
+  ],
+  "split_assets": true
 }
