@@ -22,7 +22,7 @@ from tailor_surface import refine_garment
 if len(weighted)!=1 or len(rigs)!=1:raise RuntimeError("Expected pinned Atlas rig and mesh")
 polish["garment"]=refine_garment(weighted[0])
 detail,detail_report=finish(weighted[0],rigs[0]);weighted.append(detail);meshes.append(detail)
-polish["version"]="0.9.1";polish["base_revision"]="cf98d92f296fb8d12dc8655ac1520b81f8b1f426";polish["regional_details"]=detail_report
+polish["version"]="0.9.2";polish["base_revision"]="cf98d92f296fb8d12dc8655ac1520b81f8b1f426";polish["regional_details"]=detail_report
 (out/"craft-report.json").write_text(json.dumps(polish,indent=2))
 for obj in weighted:
     deform_names={b.name for r in rigs for b in r.data.bones if b.use_deform}
@@ -120,6 +120,19 @@ def render(name,angle,portrait=False):
     cam.rotation_euler=(target-cam.location).to_track_quat("-Z","Y").to_euler()
     d.ortho_scale=height*(.42 if portrait else 1.25)
     scene.render.filepath=str(out/(name+".png"));bpy.ops.render.render(write_still=True)
+# Fit before the expensive portrait and motion renders. Persist failure diagnostics.
+seat_parts=[]
+if "seated_idle" in clip_names:
+    end=select_clip("seated_idle");scene.frame_set(max(2,end//2))
+    from seat_fit import fit_chair
+    try:
+        seat_parts,seat=fit_chair(weighted[0],rigs[0],height,floor_z)
+    except ValueError as error:
+        (out/"seat-report.json").write_text(json.dumps({"status":"failed","reason":str(error)},indent=2))
+        raise
+    (out/"seat-report.json").write_text(json.dumps(seat,indent=2))
+    for ob in seat_parts:ob.hide_render=True
+    end=select_clip("idle_standing");scene.frame_set(max(1,end//2))
 for name,angle in [("front",0),("three-quarter",math.pi/4),("side",math.pi/2),("back",math.pi)]:render(name,angle)
 render("portrait",math.pi/8,True)
 render("face-front",0,True)
@@ -130,12 +143,10 @@ for i,f in enumerate((1,max(2,end//4),max(2,end//2),max(2,3*end//4))):
     scene.frame_set(f);render("walk-pose" if i==0 else "walk-phase-"+str(i),math.pi/4)
 if "seated_idle" in clip_names:
     end=select_clip("seated_idle");scene.frame_set(max(2,end//2));render("seated-pose",math.pi/4)
-    from seat_fit import fit_chair
-    parts,seat=fit_chair(weighted[0],rigs[0],height,floor_z)
-    (out/"seat-report.json").write_text(json.dumps(seat,indent=2))
+    for ob in seat_parts:ob.hide_render=False
     render("seated-chair-review",math.pi/4)
     render("seated-chair-side",math.pi/2)
-    for ob in parts:bpy.data.objects.remove(ob,do_unlink=True)
+    for ob in seat_parts:bpy.data.objects.remove(ob,do_unlink=True)
 end=select_clip("idle_standing");scene.frame_set(max(1,end//2))
 # Separate review file includes the lighting/camera, but GLB is still character-only.
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"atlas-studio.blend"))

@@ -37,4 +37,24 @@ class TestPipeline(unittest.TestCase):
         with self.assertRaises(ValueError):displacement([(0,0,0)],[(float("nan"),0,0)])
     def test_reject_unrelated_third_clip(self):
         with self.assertRaises(ValueError):choose({"animations":[{"name":"Idle"},{"name":"Walk"},{"name":"Punch"}]})
+    def test_triangle_crosses_footprint_without_inside_vertex(self):
+        from seat_geometry import footprint_intervals,intersects_slab
+        tri=[((-2,-2,.4),(2,-2,.4),(0,3,.4))]
+        intervals=footprint_intervals(tri,-.1,.1,-.1,.1)
+        self.assertTrue(intersects_slab(intervals,.41,.02))
+        self.assertFalse(intersects_slab(intervals,.38,.02))
+    def test_triangle_disjoint(self):
+        from seat_geometry import footprint_intervals
+        self.assertEqual(footprint_intervals([((2,2,0),(3,2,0),(2,3,0))],-.1,.1,-.1,.1),[])
+    def test_search_avoids_lower_obstruction(self):
+        from seat_geometry import search_seat
+        support=[((-.2,-.2,.3),(.2,-.2,.3),(0,.3,.3))]
+        obstruction=[((-.2,-.2,.293),(.2,-.2,.293),(0,.3,.293))]
+        samples=[(x,y,.3) for x in (-.05,-.025,.025,.05) for y in (-.035,0,.04)]
+        fit=search_seat(support+obstruction,samples,.2,0.)
+        self.assertLess(fit["top"],.293)
+        self.assertEqual(fit["surface_intersections"],0)
+    def test_search_rejects_unphysical_height(self):
+        from seat_geometry import search_seat
+        with self.assertRaises(ValueError):search_seat([((-.2,-.2,.1),(.2,-.2,.1),(0,.3,.1))],[(x,y,.1) for x in (-.05,-.025,.025,.05) for y in (-.035,0,.04)],.2,0.)
 if __name__=="__main__":unittest.main()

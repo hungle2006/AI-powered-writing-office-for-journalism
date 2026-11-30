@@ -16,7 +16,7 @@ require(all(v["max_sample_displacement"]>1e-5 for v in blender["motion"].values(
 views=["front","three-quarter","side","back","portrait","portrait-opposite","face-front","face-profile","walk-pose","walk-phase-1","walk-phase-2","walk-phase-3"]
 if "seated_idle" in names:
     views.extend(["seated-pose","seated-chair-review","seated-chair-side"])
-    seat=json.loads((out/"seat-report.json").read_text());require(seat["thigh_samples"]>=6 and seat["max_sampled_seat_penetration_ratio"]<=.012,"seat fit gate")
+    seat=json.loads((out/"seat-report.json").read_text());require(seat["status"]=="pass" and seat["thigh_samples"]>=6 and seat["seat_surface_intersections"]==0 and seat["support_gap_ratio"]<=.037,"seat triangle clearance gate")
 require(craft["garment"]["added_garment_faces"]==0 and craft["garment"]["surface_vertices_adjusted"]>0,"garment must be integrated")
 require(craft["garment"]["max_displacement_ratio"]<=.0012+1e-8,"garment drift")
 require(craft["regional_details"]["detail_triangles"]=={"iris":24,"pupil":24,"catchlight":24},"unexpected overlay geometry")
