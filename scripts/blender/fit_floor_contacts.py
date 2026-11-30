@@ -47,3 +47,9 @@ for e in manifest['agents']:
  bpy.ops.export_scene.gltf(filepath=str(out/'characters'/(aid+'.glb')),export_format='GLB',use_selection=True,export_skins=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_extras=True)
  report.append(row);print('FLOOR_FIT',json.dumps(row),flush=True)
 (out/'floor-fit.json').write_text(json.dumps(report,indent=2));scene.frame_set(25);bpy.ops.wm.save_as_mainfile(filepath=str((out/'office.blend').resolve()))
+
+people={o for e in manifest['agents'] for o in [bpy.data.objects[e['node']],*bpy.data.objects[e['node']].children_recursive]}
+bpy.ops.object.select_all(action='DESELECT')
+for o in scene.objects:
+ if o not in people and o.type in ('MESH','EMPTY') and not o.name.startswith('Render backdrop'):o.select_set(True)
+bpy.ops.export_scene.gltf(filepath=str(out/'office.glb'),export_format='GLB',use_selection=True,export_animations=False,export_extras=True)

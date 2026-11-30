@@ -41,6 +41,7 @@ jobs:
       - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/fit_contacts.py -- build/interaction
       - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/refine_contact_constraints.py -- build/interaction
       - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/fit_floor_contacts.py -- build/interaction
+      - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/validate_identity.py -- build/source build/interaction
       - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/render_interactions.py -- build/interaction
       - id: physics
         continue-on-error: true
@@ -48,7 +49,7 @@ jobs:
       - id: physics_phase
         continue-on-error: true
         run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/validate_interactions.py -- build/interaction --phase-offset
-      - run: npm install --no-save --no-package-lock three@0.180.0 playwright@1.56.1 @gltf-transform/cli@4.2.1
+      - run: npm install --no-save --no-package-lock three@0.180.0 playwright@1.56.1 @gltf-transform/cli@4.2.1 esbuild@0.25.12
       - run: |
           node --test tests/replay.test.mjs
           node --check web/vercel-office/public/app.mjs
