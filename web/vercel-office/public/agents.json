@@ -1,0 +1,167 @@
+{
+  "version": "0.16-preview",
+  "rigged": false,
+  "coordinate_system": "Blender Z-up; glTF Y-up",
+  "agents": [
+    {
+      "id": "sofia",
+      "node": "Agent_Sofia",
+      "position": [
+        -5.25,
+        2.0,
+        0
+      ],
+      "pose": "seated",
+      "activity": "reading",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "oliver",
+      "node": "Agent_Oliver",
+      "position": [
+        -3.92,
+        3.8,
+        0
+      ],
+      "pose": "seated",
+      "activity": "reading",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "leo",
+      "node": "Agent_Leo",
+      "position": [
+        -1.79,
+        1.79,
+        0
+      ],
+      "pose": "seated",
+      "activity": "data",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "luna",
+      "node": "Agent_Luna",
+      "position": [
+        0.09,
+        3.5,
+        0
+      ],
+      "pose": "seated",
+      "activity": "data",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "atlas",
+      "node": "Agent_Atlas",
+      "position": [
+        6.079999923706055,
+        3.700000047683716,
+        0.05810007080435753
+      ],
+      "pose": "standing",
+      "activity": "coordination",
+      "mesh": "mpfb_skinned",
+      "rigged": true,
+      "animation": "atlas_idle_head"
+    },
+    {
+      "id": "kai",
+      "node": "Agent_Kai",
+      "position": [
+        4.62,
+        1.34,
+        0
+      ],
+      "pose": "seated",
+      "activity": "reviewing",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "mia",
+      "node": "Agent_Mia",
+      "position": [
+        -5.8,
+        -2.55,
+        0
+      ],
+      "pose": "seated",
+      "activity": "writer",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "noah",
+      "node": "Agent_Noah",
+      "position": [
+        -3.68,
+        -3.55,
+        0
+      ],
+      "pose": "seated",
+      "activity": "writer",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "emma",
+      "node": "Agent_Emma",
+      "position": [
+        -4.7,
+        -1.56,
+        0
+      ],
+      "pose": "reading",
+      "activity": "editing",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "eva",
+      "node": "Agent_Eva",
+      "position": [
+        -0.96,
+        -2.04,
+        0
+      ],
+      "pose": "seated",
+      "activity": "reading",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "hugo",
+      "node": "Agent_Hugo",
+      "position": [
+        0.91,
+        -3.67,
+        0
+      ],
+      "pose": "seated",
+      "activity": "data",
+      "mesh": "continuous_static",
+      "rigged": false
+    },
+    {
+      "id": "iris",
+      "node": "Agent_Iris",
+      "position": [
+        3.38,
+        -2.08,
+        0
+      ],
+      "pose": "walking",
+      "activity": "publishing",
+      "mesh": "continuous_static",
+      "rigged": false
+    }
+  ],
+  "rigged_agents": [
+    "atlas"
+  ]
+}
