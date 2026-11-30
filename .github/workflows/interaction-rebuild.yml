@@ -2,14 +2,14 @@ name: Measured interaction candidate
 on:
   push:
     branches: [v0.20.2-interaction-rebuild]
-    paths: ['scripts/blender/*interact*.py','scripts/blender/fit_contacts.py','scripts/blender/refine_contact_constraints.py','scripts/characters/*lossless*','scripts/characters/compress_geometry.mjs','.github/workflows/interaction-rebuild.yml']
+    paths: ['scripts/blender/*interact*.py','scripts/blender/fit_contacts.py','scripts/blender/refine_contact_constraints.py','scripts/blender/fit_floor_contacts.py','scripts/characters/*lossless*','scripts/characters/compress_geometry.mjs','.github/workflows/interaction-rebuild.yml']
   workflow_dispatch:
 permissions:
   contents: write
   actions: read
 concurrency:
   group: measured-interaction-candidate
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   validate:
     runs-on: ubuntu-24.04
@@ -40,6 +40,7 @@ jobs:
       - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/standing_interactions.py -- build/interaction
       - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/fit_contacts.py -- build/interaction
       - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/refine_contact_constraints.py -- build/interaction
+      - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/fit_floor_contacts.py -- build/interaction
       - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/render_interactions.py -- build/interaction
       - id: physics
         continue-on-error: true

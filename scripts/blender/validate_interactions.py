@@ -27,12 +27,17 @@ for o in scene.objects:
  if o in people or o.type!='MESH' or o.name.startswith('Render backdrop'):continue
  bb,t=geom(o)
  if bb[1][2]>.07 and bb[0][2]<2.1:obstacles.append((o.name,bb,t))
-stats={e['id']:{'environment_hits':{},'agent_hits':{},'max_foot_error_m':0,'max_wrist_error_m':0,'min_mesh_z_m':10,'max_bone_scale_error':0,'max_motion_m':0,'max_joint_step_m':0,'loop_seam_m':0} for e in m['agents']};starts={};foot_starts={};previous={};failures=[];frames=list(range(1,98,a.step))
+floor_fit={row['id']:row for row in json.loads((d/'floor-fit.json').read_text())} if (d/'floor-fit.json').exists() else {}
+stats={e['id']:{'environment_hits':{},'agent_hits':{},'max_foot_error_m':0,'max_wrist_error_m':0,'min_mesh_z_m':10,'max_bone_scale_error':0,'max_motion_m':0,'max_joint_step_m':0,'loop_seam_m':0,'min_sole_clearance_m':10,'max_sole_clearance_m':-10} for e in m['agents']};starts={};foot_starts={};previous={};failures=[];frames=list(range(1,98,a.step))
 if frames[-1]!=97:frames.append(97)
 for frame in frames:
  scene.frame_set(frame);bpy.context.view_layer.update();dynamic={}
  for entry in m['agents']:
   aid=entry['id'];s=stats[aid];r=rigs[aid];dynamic[aid]=[(o.name,*geom(o)) for o in skins[aid]]
+  if aid in floor_fit:
+   shoe=next(o for o in skins[aid] if 'shoes' in o.name);dg=bpy.context.evaluated_depsgraph_get();eo=shoe.evaluated_get(dg);me=eo.to_mesh();verts=[eo.matrix_world@v.co for v in me.vertices];eo.to_mesh_clear();feet={side:r.matrix_world@r.pose.bones['foot_'+side].head for side in ('l','r')}
+   for side in ('l','r'):
+    other='r' if side=='l' else 'l';near=[v for v in verts if (v-feet[side]).xy.length<=(v-feet[other]).xy.length];gap=min(v.z for v in near)-floor_fit[aid]['feet'][side]['floor_z_m'];s['min_sole_clearance_m']=min(s['min_sole_clearance_m'],gap);s['max_sole_clearance_m']=max(s['max_sole_clearance_m'],gap)
   points=[r.matrix_world@b.head for b in r.pose.bones]
   if aid not in starts:starts[aid]=points
   if aid in previous:s['max_joint_step_m']=max(s['max_joint_step_m'],max((v-w).length for v,w in zip(points,previous[aid])))
@@ -62,6 +67,6 @@ for frame in frames:
       stats[aid]['agent_hits'].setdefault(bid,[]).append(frame);stats[bid]['agent_hits'].setdefault(aid,[]).append(frame)
  print('FRAME',frame,flush=True)
 for aid,s in stats.items():
- if s['environment_hits'] or s['agent_hits'] or s['max_foot_error_m']>.018 or s['max_wrist_error_m']>.012 or s['max_bone_scale_error']>.005 or s['min_mesh_z_m']<.018 or s['max_motion_m']<.005 or s['loop_seam_m']>.012 or (a.step==1 and s['max_joint_step_m']>.04):failures.append(aid)
+ if s['environment_hits'] or s['agent_hits'] or s['max_foot_error_m']>.018 or s['max_wrist_error_m']>.012 or s['max_bone_scale_error']>.005 or s['min_mesh_z_m']<.018 or s['max_motion_m']<.005 or s['loop_seam_m']>.012 or (aid in floor_fit and (s['min_sole_clearance_m']<-.002 or s['max_sole_clearance_m']>.006)) or (a.step==1 and s['max_joint_step_m']>.04):failures.append(aid)
 report={'status':'fail' if failures else 'pass','frames_checked':len(frames),'frame_step':a.step,'simultaneous_agents':12,'phase_offsets':a.phase_offset,'failed_agents':failures,'agents':stats,'visual_approval':False,'limitations':['No self collision check','Surface intersections do not detect full containment','No real-device FPS benchmark']};(d/('interaction-qa-phase.json' if a.phase_offset else 'interaction-qa.json')).write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
 if failures:sys.exit(1)

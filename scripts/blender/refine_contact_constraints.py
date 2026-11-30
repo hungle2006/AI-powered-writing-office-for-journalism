@@ -14,6 +14,10 @@ def solve(r,upper,lower,target,pole):
 for e in m['agents']:
  if e['pose']!='seated':continue
  aid=e['id'];root=bpy.data.objects[e['node']];r=next(o for o in root.children_recursive if o.type=='ARMATURE');st=bpy.data.objects[e['station']];invst=st.matrix_world.inverted();desk=rows[aid]['desk_height_m'];seat=bpy.data.objects[aid+' seat'];seat.location.z=rows[aid]['seat_height_m']-.05-.004;bpy.data.objects[e['interaction']['SeatAnchor']].location.z=seat.location.z+.05
+ # Hide mesh evaluation while solving bone matrices; restore before skin QA/export.
+ hidden=[(o,o.hide_get()) for o in scene.objects if o.type=='MESH']
+ for o,_ in hidden:o.hide_set(True)
+ bpy.context.view_layer.update()
  poses={}
  for frame in range(1,98,2):
   scene.frame_set(frame);bpy.context.view_layer.update();poses[frame]={b.name:b.matrix_basis.copy() for b in r.pose.bones}
@@ -36,6 +40,7 @@ for e in m['agents']:
   for b in r.pose.bones:
    b.keyframe_insert(data_path='location',frame=frame,group=b.name);b.keyframe_insert(data_path='rotation_quaternion',frame=frame,group=b.name);b.keyframe_insert(data_path='scale',frame=frame,group=b.name)
  act=r.animation_data.action;act.name=e['animation'];track=r.animation_data.nla_tracks.new();track.name=e['animation'];track.strips.new(e['animation'],1,act);r.animation_data.action=None
+ for o,was_hidden in hidden:o.hide_set(was_hidden)
  scene.frame_set(25);bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get();corrected=0
  for o in root.children_recursive:
   if o.type!='MESH' or 'suit' not in o.name:continue
@@ -47,7 +52,7 @@ for e in m['agents']:
   if not o.data.shape_keys:o.shape_key_add(name='Basis')
   old=o.data.shape_keys.key_blocks.get('SeatedClothDrape')
   if old:o.shape_key_remove(old)
-  key=o.shape_key_add(name='SeatedClothDrape');eo=o.evaluated_get(dg);me=eo.to_mesh();points=[v.co.copy() for v in me.vertices];eo.to_mesh_clear();o_to_r=r.matrix_world.inverted()@o.matrix_world;r_to_o=o.matrix_world.inverted()@r.matrix_world
+  key=o.shape_key_add(name='SeatedClothDrape');bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get();eo=o.evaluated_get(dg);me=eo.to_mesh();points=[v.co.copy() for v in me.vertices];eo.to_mesh_clear();o_to_r=r.matrix_world.inverted()@o.matrix_world;r_to_o=o.matrix_world.inverted()@r.matrix_world
   for v,co in zip(o.data.vertices,points):
    world=o.matrix_world@co;p=invst@world;top=seat.location.z+.05
    if not(abs(p.x)<.30 and -.34<p.y<.21 and .24<p.z<top+.012):continue
@@ -76,7 +81,9 @@ chair=bpy.data.objects.get('Back cushion.007')
 if chair:
  # Imported meeting-chair parts retain their authored parent.
  parent=chair.parent
- if parent:parent.location.y+=.45
+ if parent:
+  if 'interaction_original_y' not in parent:parent['interaction_original_y']=parent.location.y
+  parent.location.y=parent['interaction_original_y']+.45
 scene.frame_set(25);bpy.context.view_layer.update();(out/'contact-refinement.json').write_text(json.dumps(report,indent=2));bpy.ops.wm.save_as_mainfile(filepath=str((out/'office.blend').resolve()));people={o for e in m['agents'] for o in [bpy.data.objects[e['node']],*bpy.data.objects[e['node']].children_recursive]};bpy.ops.object.select_all(action='DESELECT')
 for o in scene.objects:
  if o not in people and o.type in ('MESH','EMPTY') and not o.name.startswith('Render backdrop'):o.select_set(True)
