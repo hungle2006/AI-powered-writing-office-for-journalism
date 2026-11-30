@@ -1,0 +1,77 @@
+name: v0.16 Living Office Preview
+on:
+  push:
+    branches: [v0.16-living-office]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ai-fixture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r services/ai/requirements.txt
+      - run: python -m unittest discover -s services/ai/tests -v
+      - run: node --check web/office/app.mjs
+  office:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BLENDER_VERSION: '4.5.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==11.2.1
+      - run: python scripts/characters/test_optimize_factory.py
+      - run: python scripts/characters/select_profile.py --registry data/characters/factory.json --profile atlas-office --out build/profile.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: blender-office
+          path: build/original-office
+          run-id: '46264692950'
+          github-token: ${{ github.token }}
+      - run: echo 'a12e9cf1d532e732573efeb16cd4dc6b0f9a3d8a18e96aa6ca5a12eee54826f8  build/original-office/office.glb' | sha256sum -c -
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-downloads
+          key: blender-archive-${{ runner.os }}-${{ runner.arch }}-${{ env.BLENDER_VERSION }}-v1
+      - run: sudo apt-get update && sudo apt-get install -y libgl1 libx11-6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6
+      - run: bash scripts/blender/install_blender.sh
+      - run: python scripts/characters/acquire_factory.py --manifest build/profile.json --out "$RUNNER_TEMP/mpfb-assets"
+      - run: blender --command extension install-file --repo user_default --enable "$RUNNER_TEMP/mpfb-assets/mpfb.zip"
+      - name: Rebuild Control with verified male morph and no beard
+        run: blender --background --python-exit-code 1 --python scripts/characters/build_factory.py -- --manifest build/profile.json --cache "$RUNNER_TEMP/mpfb-assets" --out build/atlas
+      - run: python scripts/characters/optimize_factory.py build/atlas
+      - name: Integrate Atlas into the real original office
+        run: blender --background --factory-startup --python-exit-code 1 --python scripts/blender/integrate_living_office.py -- --office build/original-office --atlas build/atlas --out build/living-office
+      - run: python scripts/blender/validate_living_office.py build/living-office
+      - name: Package local web preview and fixture server
+        run: |
+          mkdir -p build/preview/web build/preview/services/ai
+          cp web/office/* build/preview/web/
+          cp build/living-office/{office.glb,agents.json,ATTRIBUTION.md} build/preview/web/
+          cp services/ai/{preview_server.py,office_graph.py,requirements.txt} build/preview/services/ai/
+          cp docs/v0.16-living-office.md build/preview/README.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-office-v016
+          path: build/living-office/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-office-v016
+          path: build/atlas/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-ai-office-preview-v016
+          path: build/preview/
+          if-no-files-found: error
