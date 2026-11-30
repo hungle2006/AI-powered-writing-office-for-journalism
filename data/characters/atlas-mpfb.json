@@ -1,0 +1,51 @@
+{
+  "revision": "0.13.0",
+  "addon": {
+    "id": "mpfb",
+    "version": "2.0.18",
+    "repository": "https://extensions.blender.org/api/v1/extensions/",
+    "upstream_commit": "d0a32e57a7f915cb2f2b95410e2117648c7bbb7e",
+    "license": "GPL-3.0"
+  },
+  "core_assets": {
+    "url": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+    "license": "CC0-1.0",
+    "evidence": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html"
+  },
+  "skin": "young_caucasian_male.mhmat",
+  "rig": "game_engine",
+  "assets": [
+    {
+      "file": "low-poly.mhclo",
+      "type": "Eyes"
+    },
+    {
+      "file": "eyebrow001.mhclo",
+      "type": "Eyebrows"
+    },
+    {
+      "file": "eyelashes01.mhclo",
+      "type": "Eyelashes"
+    },
+    {
+      "file": "tongue01.mhclo",
+      "type": "Tongue"
+    },
+    {
+      "file": "teeth_base.mhclo",
+      "type": "Teeth"
+    },
+    {
+      "file": "short01.mhclo",
+      "type": "Hair"
+    },
+    {
+      "file": "male_casualsuit05.mhclo",
+      "type": "Clothes"
+    },
+    {
+      "file": "shoes01.mhclo",
+      "type": "Clothes"
+    }
+  ]
+}
