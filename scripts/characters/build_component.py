@@ -2,7 +2,9 @@
 import bpy,math,sys,json,argparse
 from pathlib import Path
 from mathutils import Vector
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"blender"))
+SCRIPT_DIR=Path(__file__).resolve().parent
+sys.path.insert(0,str(SCRIPT_DIR))
+sys.path.insert(0,str(SCRIPT_DIR.parent/"blender"))
 from preflight import check_closed_mesh
 from refined_anatomy import head as new_head,hair as new_hair,front as head_front_y
 p=argparse.ArgumentParser();p.add_argument("--component",choices=["head","hand"],required=True);p.add_argument("--out",required=True);a=p.parse_args(sys.argv[sys.argv.index("--")+1:])
@@ -45,7 +47,7 @@ def fuse(parts,name,voxel):
     return o
 def check(o):
     me=o.data;return check_closed_mesh([tuple(v.co) for v in me.vertices],[tuple(f.vertices) for f in me.polygons])
-report={"revision":"0.12.1","component":a.component,"visual_approval":False,"integrated_into_atlas":False}
+report={"revision":"0.12.2","component":a.component,"visual_approval":False,"integrated_into_atlas":False}
 if a.component=="head":
     vs,fs=new_head()
     head=mesh("Continuous sculpted head",vs,fs,skin)

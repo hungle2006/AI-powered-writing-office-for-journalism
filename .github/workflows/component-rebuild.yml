@@ -1,4 +1,4 @@
-name: v0.12.1 Anatomy and Hand Optimization
+name: v0.12.2 Component Import Repair
 on:
   push:
     branches: [v0.12-component-rebuild]
@@ -18,6 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m py_compile scripts/characters/build_component.py scripts/characters/refined_anatomy.py
+      - name: Check module imports and head geometry before Blender
+        run: python3 scripts/characters/component_preflight.py
       - run: sudo apt-get update && sudo apt-get install -y libgl1 libx11-6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6
       - uses: actions/cache@v4
         with:
@@ -28,6 +30,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: atlas-v0121-${{ matrix.part }}
+          name: atlas-v0122-${{ matrix.part }}
           path: build/components/${{ matrix.part }}/
           if-no-files-found: warn
