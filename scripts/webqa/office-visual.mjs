@@ -1,7 +1,20 @@
 import { chromium } from 'playwright';import { mkdir,writeFile } from 'node:fs/promises';
-const out='build/visual-qa';await mkdir(out,{recursive:true});const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-let report=[];
-try{for(const [name,viewport] of [['desktop',{width:1440,height:960}],['mobile',{width:390,height:844}]]){
-const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
-try{await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});await page.waitForSelector('#status[data-state="ready"]',{timeout:120000});await page.waitForTimeout(2000);await page.screenshot({path:out+'/'+name+'-office.png',fullPage:true});if(await page.locator('#agents button').count()!==12)throw Error('Agent list mismatch');await page.locator('[data-id="atlas"]').click();await page.waitForTimeout(700);await page.screenshot({path:out+'/'+name+'-atlas.png',fullPage:true});if(!await page.locator('#detail').textContent().then(x=>x.includes('Atlas')))throw Error('Selection failed');await page.locator('#reset').click();await page.locator('#light').click();await page.waitForTimeout(500);await page.screenshot({path:out+'/'+name+'-night.png',fullPage:true});if(errors.length)throw Error(errors.join('; '));report.push({name,ok:true,errors})}catch(e){await page.screenshot({path:out+'/'+name+'-failure.png',fullPage:true});report.push({name,ok:false,error:e.message,errors})}finally{await page.close()}}
-}finally{await browser.close();await writeFile(out+'/report.json',JSON.stringify(report,null,2))}if(report.some(r=>!r.ok))process.exit(1);
+const out='build/visual-qa';await mkdir(out,{recursive:true});
+const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+const report=[];
+async function capture(page,name){await page.screenshot({path:out+'/'+name+'.png',timeout:120000,animations:'disabled'});}
+try{for(const [name,viewport] of [['desktop',{width:1280,height:800}],['mobile',{width:390,height:844}]]){
+ const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'reduce'});const errors=[];const entry={name,ok:false,errors,steps:[]};report.push(entry);page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ try{
+  await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:90000});
+  await page.waitForSelector('#status[data-state="ready"]',{timeout:180000});await page.waitForSelector('#viewport[data-rendered="true"]');entry.steps.push('WebGL frame rendered');
+  await capture(page,name+'-office');entry.steps.push('overview screenshot');
+  if(await page.locator('#agents button').count()!==12)throw Error('Agent list mismatch');
+  await page.locator('[data-id="atlas"]').click();if(!(await page.locator('#detail').textContent()).includes('Atlas'))throw Error('Selection failed');
+  await page.waitForTimeout(1000);await capture(page,name+'-atlas');entry.steps.push('Atlas screenshot');
+  await page.locator('#reset').click();await page.locator('#light').click();if(await page.locator('#light').getAttribute('aria-pressed')!=='true')throw Error('Night control failed');
+  await page.waitForTimeout(1000);await capture(page,name+'-night');entry.steps.push('night screenshot');
+  if(errors.length)throw Error(errors.join('; '));entry.ok=true;
+ }catch(e){entry.error=e.message;try{await capture(page,name+'-failure')}catch(s){entry.screenshotError=s.message}}
+ finally{await writeFile(out+'/report.json',JSON.stringify(report,null,2));await page.close()}
+}}finally{await browser.close()}if(report.some(r=>!r.ok))process.exit(1);

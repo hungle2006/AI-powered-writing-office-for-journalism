@@ -1,4 +1,4 @@
-name: v0.17 Full Staff Character Build
+name: v0.17.1 Full Staff Rig Repair
 on:
   push:
     branches: [v0.17-office-quality]
@@ -63,6 +63,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v017-${{ matrix.profile }}
+          name: v0171-${{ matrix.profile }}
           path: build/character/
           if-no-files-found: warn
