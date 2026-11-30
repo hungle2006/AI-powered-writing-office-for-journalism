@@ -4,7 +4,7 @@ from pathlib import Path
 from mathutils import Vector
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"blender"))
 from preflight import check_closed_mesh
-from character_geometry import head_surface,hair_surface,head_front_y
+from refined_anatomy import head as new_head,hair as new_hair,front as head_front_y
 p=argparse.ArgumentParser();p.add_argument("--component",choices=["head","hand"],required=True);p.add_argument("--out",required=True);a=p.parse_args(sys.argv[sys.argv.index("--")+1:])
 out=Path(a.out).resolve();out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -45,54 +45,68 @@ def fuse(parts,name,voxel):
     return o
 def check(o):
     me=o.data;return check_closed_mesh([tuple(v.co) for v in me.vertices],[tuple(f.vertices) for f in me.polygons])
-report={"component":a.component,"visual_approval":False,"integrated_into_atlas":False}
+report={"revision":"0.12.1","component":a.component,"visual_approval":False,"integrated_into_atlas":False}
 if a.component=="head":
-    # New higher density continuous skull, sculpted jaw, nose, brow and recessed sockets.
-    vs,fs=head_surface(0,0,segments=96,rings=64)
-    # Increase jaw definition without distorting upper facial anchors.
-    vs=[(x*(1+.13*math.exp(-((z+.087)/.035)**2)),y,z) for x,y,z in vs]
-    head=mesh("Continuous head",vs,fs,skin)
-    # Closed cap and broad swept volume. Locks are sculpted into the outer cap itself.
-    hv,hf=hair_surface(0,0,segments=96,rings=30)
-    stride=30*96+1
-    for i,(x,y,z) in enumerate(hv[:stride]):
-        if i==stride-1:continue
-        ang=math.atan2(y-.001,x);t=(z+.04)/.23
-        d=.0035*math.sin(15*ang+7*t+2*math.sin(ang))*min(1,max(0,t*2))
-        hv[i]=(x*(1+d/.125),.001+(y-.001)*(1+d/.125),z+d*.45)
-    scalp=mesh("Swept continuous hair shell",hv,hf,hair)
-    ell("Neck",(0,-.006,-.169),(.055,.050,.068),skin)
+    vs,fs=new_head()
+    head=mesh("Continuous sculpted head",vs,fs,skin)
+    hv,hf=new_hair()
+    scalp=mesh("Swept hair shell",hv,hf,hair)
+    # Tapered neck instead of a sphere. A closed loft bridges the lower skull.
+    nv=[];nf=[];n=32
+    for z,rx,ry in [(-.228,.049,.041),(-.205,.045,.039),(-.17,.041,.038),(-.132,.048,.045)]:
+        nv.extend((rx*math.cos(i*math.tau/n),-.012+ry*math.sin(i*math.tau/n),z) for i in range(n))
+    nf.append(tuple(reversed(range(n))))
+    for j in range(3):
+        for i in range(n):
+            k=(i+1)%n;nf.append((j*n+i,j*n+k,(j+1)*n+k,(j+1)*n+i))
+    nf.append(tuple(range(3*n,4*n)))
+    neck=mesh("Tapered neck",nv,nf,skin)
     for sign in (-1,1):
         x=sign*.043;z=.027;y=head_front_y(x,z)
-        ell("Recessed eyeball",(x,y-.014,z),(.024,.021,.018),white)
-        ell("Iris",(x,y+.0055,z),(.0095,.0032,.0105),iris)
-        ell("Pupil",(x,y+.008,z),(.0046,.0019,.0052),black)
+        ell("Recessed eyeball",(x,y-.011,z),(.020,.016,.014),white)
+        ell("Iris",(x,y+.004,z),(.008,.0028,.0085),iris)
+        ell("Pupil",(x,y+.006,z),(.0038,.0015,.0042),black)
         for upper in (True,False):
             pts=[]
             for j in range(13):
-                t=-1+2*j/12;xx=x+.023*t;zz=z+(.012 if upper else -.009)*math.sqrt(max(0,1-t*t));yy=head_front_y(xx,zz)
-                pts.append((xx,max(yy+.001,y+.0025+.006*(1-t*t)),zz,.48+.52*(1-t*t)))
-            curve("Upper lid" if upper else "Lower lid",pts,.0028,skin)
-        curve("Brow",[(sign*.024,head_front_y(sign*.024,.054)+.002,.054,.5),(x,head_front_y(x,.062)+.002,.062,1),(sign*.065,head_front_y(sign*.065,.053)+.002,.053,.4)],.004,hair)
+                t=-1+2*j/12;xx=x+.019*t;zz=z+(.010 if upper else -.007)*math.sqrt(max(0,1-t*t));yy=head_front_y(xx,zz)
+                pts.append((xx,max(yy+.001,y+.0015+.003*(1-t*t)),zz,.48+.52*(1-t*t)))
+            curve("Upper lid" if upper else "Lower lid",pts,.0023,skin)
+        curve("Brow",[(sign*.024,head_front_y(sign*.024,.054)+.002,.054,.5),(x,head_front_y(x,.062)+.002,.062,1),(sign*.065,head_front_y(sign*.065,.053)+.002,.053,.4)],.0048,hair)
         ell("Ear outer",(sign*.106,-.005,-.007),(.020,.026,.040),skin)
         ell("Ear concha",(sign*.119,.007,-.006),(.006,.016,.025),inner)
         curve("Helix",[(sign*.122,-.006,-.032,.65),(sign*.125,-.022,.007,1),(sign*.122,-.003,.029,1),(sign*.123,.014,.011,.6)],.0038,skin)
-    # Beard coloration follows existing facial mesh; no detached beard panel.
-    head.data.materials.append(beard)
-    for f in head.data.polygons:
-        x,y,z=f.center
-        boundary=-.037-.022*math.exp(-(x/.031)**2)
-        if y>.014 and z<boundary and z>-.145:f.material_index=1
-    pts=[]
-    for j in range(17):
-        t=-1+2*j/16;x=.030*t;z=-.057+.003*t*t;pts.append((x,head_front_y(x,z)+.002,z,.35+.65*(1-t*t)))
-    curve("Soft mouth line",pts,.0022,lip)
-    report["validated_closed_meshes"]={"head":check(head),"hair":check(scalp)}
+    # Continuous beard transition in a vertex color attribute, not jagged face IDs.
+    colors=head.data.color_attributes.new(name="FaceTone",type="FLOAT_COLOR",domain="POINT")
+    def smooth(v):
+        v=max(0,min(1,v));return v*v*(3-2*v)
+    for v in head.data.vertices:
+        x,y,z=v.co;boundary=-.029-.025*math.exp(-(x/.034)**2)
+        amount=smooth((boundary-z)/.013)*smooth((y+.010)/.034)
+        # Leave a softer bare strip around the lips.
+        amount*=1-.88*math.exp(-(x/.031)**4-((z+.057)/.011)**4)
+        strand=.93+.07*math.sin(260*x+35*z)
+        c=tuple(a*(1-amount)+b*strand*amount for a,b in zip((.48,.255,.135),(.060,.031,.017)))
+        colors.data[v.index].color=(*c,1)
+    face_mat=skin.copy();face_mat.name="Face with blended beard"
+    head.data.materials[0]=face_mat;nodes=face_mat.node_tree.nodes;links=face_mat.node_tree.links
+    vc=nodes.new("ShaderNodeVertexColor");vc.layer_name=colors.name
+    links.new(vc.outputs["Color"],nodes["Principled BSDF"].inputs["Base Color"])
+    # Two tapered lip contours aligned to the actual adjusted head surface.
+    for upper in (True,False):
+        pts=[]
+        for j in range(21):
+            t=-1+2*j/20;x=.029*t
+            z=-.057+.0025*t*t+(.0018 if upper else -.0025)*(1-t*t)
+            pts.append((x,head_front_y(x,z)+.0015,z,.15+.85*(1-t*t)))
+        curve("Upper lip" if upper else "Lower lip",pts,.0018 if upper else .0022,lip)
+    report["validated_closed_meshes"]={"head":check(head),"hair":check(scalp),"neck":check(neck)}
+    if report["validated_closed_meshes"]["head"]+report["validated_closed_meshes"]["hair"]>12500:raise ValueError("Head and hair triangle budget")
     report["facial_rig"]=False
     center=Vector((0,0,.014));size=.43
 else:
     # Palm + four independently shaped fingers + opposing thumb; union into one skin.
-    parts=[ell("Palm",(0,0,0),(.039,.018,.054),skin),ell("Wrist",(0,0,-.055),(.025,.015,.036),skin)]
+    parts=[ell("Palm",(0,0,0),(.038,.0145,.051),skin),ell("Wrist",(0,0,-.052),(.024,.0135,.039),skin)]
     digits=[]
     for i,(x,length,r) in enumerate([(-.028,.059,.009),(-.010,.071,.0095),(.009,.066,.009),(.027,.051,.0077)]):
         pts=[Vector((x,0,.037)),Vector((x*1.12,.003,.037+length*.49)),Vector((x*1.19,.008,.037+length*.78)),Vector((x*1.22,.012,.037+length))]
@@ -100,9 +114,30 @@ else:
     digits.append(("thumb",[Vector((-.027,.002,-.018)),Vector((-.048,.012,.005)),Vector((-.058,.020,.026)),Vector((-.061,.022,.039))],.010))
     for name,pts,r in digits:
         for j,(u,v) in enumerate(zip(pts,pts[1:])):
-            o=ell(name+str(j),(u+v)/2,(r*(1-.14*j),r*(1-.14*j),(v-u).length/2+r*.68),skin)
+            o=ell(name+str(j),(u+v)/2,(r*(1-.16*j),r*(.84-.10*j),(v-u).length/2+r*.64),skin)
             o.rotation_euler=(v-u).to_track_quat("Z","Y").to_euler();parts.append(o)
-    hand=fuse(parts,"Continuous five-digit hand",.0013);report["validated_closed_meshes"]={"hand":check(hand)}
+    hand=fuse(parts,"Continuous five-digit hand",.0018)
+    before=check(hand)
+    # Decimate BEFORE assigning weights; verify connectivity and positive volume.
+    dec=hand.modifiers.new("Web mesh reduction","DECIMATE");dec.ratio=min(1,9500/before)
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    after=check(hand)
+    if after>10500:raise ValueError("Hand triangle budget")
+    report["validated_closed_meshes"]={"hand":after};report["hand_triangles_before_decimation"]=before
+    # Dorsal nail region is cut into the surface material, so it deforms with the skin.
+    hand.data.materials.append(nail);nail_index=len(hand.data.materials)-1
+    count={name:0 for name,_,_ in digits}
+    for face in hand.data.polygons:
+        p=hand.matrix_world@face.center
+        for name,pts,r in digits:
+            tip=pts[-1];axis=(tip-pts[-2]).normalized()
+            dorsal=Vector((0,-1,0));dorsal=(dorsal-axis*dorsal.dot(axis)).normalized()
+            lateral=axis.cross(dorsal).normalized()
+            q=p-(tip-axis*.006)
+            if (q.dot(axis)/.009)**2+(q.dot(lateral)/(r*.65))**2<1 and q.dot(dorsal)>r*.33:
+                face.material_index=nail_index;count[name]+=1;break
+    report["nail_face_counts"]=count
+    if any(v==0 for v in count.values()):raise ValueError("Missing nail region: "+str(count))
     # Independent finger-chain armature; nearest segments with normalized blends.
     arm=bpy.data.armatures.new("Hand rig");rig=bpy.data.objects.new("Hand rig",arm);scene.collection.objects.link(rig)
     bpy.ops.object.select_all(action="DESELECT");rig.select_set(True);bpy.context.view_layer.objects.active=rig;bpy.ops.object.mode_set(mode="EDIT")
@@ -120,7 +155,11 @@ else:
         pos=hand.matrix_world@vert.co;ds=[]
         for name,u,v in segments:
             d=v-u;t=max(0,min(1,(pos-u).dot(d)/d.length_squared));ds.append(((pos-u-t*d).length,name))
-        ws=[(1/max(.002,d)**4,n) for d,n in sorted(ds)[:3]];total=sum(w for w,n in ws)
+        ds.sort();nearest=ds[0][1]
+        digit=nearest.split(".")[0]
+        # Avoid cross-finger influence on distal vertices.
+        eligible=ds if nearest=="Palm" else [(d,n) for d,n in ds if n=="Palm" or n.startswith(digit+".")]
+        ws=[(1/max(.002,d)**4,n) for d,n in eligible[:3]];total=sum(w for w,n in ws)
         for w,n in ws:hand.vertex_groups[n].add([vert.index],w/total,"REPLACE")
     mod=hand.modifiers.new("Hand deformation","ARMATURE");mod.object=rig
     report["bones"]=len(arm.bones);report["digits"]=5
