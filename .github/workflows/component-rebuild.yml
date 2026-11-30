@@ -1,0 +1,33 @@
+name: v0.12 Component Rebuild
+on:
+  push:
+    branches: [v0.12-component-rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  component:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [head, hand]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      BLENDER_VERSION: '4.5.0'
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m py_compile scripts/characters/build_component.py
+      - run: sudo apt-get update && sudo apt-get install -y libgl1 libx11-6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-downloads
+          key: blender-archive-${{ runner.os }}-${{ runner.arch }}-${{ env.BLENDER_VERSION }}-v1
+      - run: bash scripts/blender/install_blender.sh
+      - run: blender --background --factory-startup --python-exit-code 1 --python scripts/characters/build_component.py -- --component ${{ matrix.part }} --out build/components/${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-v012-${{ matrix.part }}
+          path: build/components/${{ matrix.part }}/
+          if-no-files-found: warn
