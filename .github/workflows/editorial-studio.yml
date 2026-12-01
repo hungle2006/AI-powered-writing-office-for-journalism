@@ -1,8 +1,8 @@
-name: v0.22 Mirror Studio QA
+name: v0.22.1 Mirror Craft QA
 on:
   push:
     branches: [v0.21.1-cloudflare-backend]
-    paths: ['web/vercel-office/public/index.html','web/vercel-office/public/editorial-studio.css','web/vercel-office/public/studio-ui.mjs','web/studio-editorial/**','web/studio-natural/**','web/vercel-office/public/mirror-studio.css','web/vercel-office/public/details/**','web/vercel-office/public/fonts/**','web/vercel-office/public/room/**','web/vercel-office/public/app.mjs','tests/mirror-assets.test.mjs','.github/workflows/editorial-studio.yml']
+    paths: ['web/vercel-office/public/index.html','web/vercel-office/public/editorial-studio.css','web/vercel-office/public/studio-ui.mjs','web/studio-editorial/**','web/studio-natural/**','web/vercel-office/public/mirror-studio.css','web/vercel-office/public/craft-studio.css','web/vercel-office/public/cloud.html','web/vercel-office/public/cloud.mjs','web/vercel-office/public/details/**','web/vercel-office/public/fonts/**','web/vercel-office/public/room/**','web/vercel-office/public/app.mjs','tests/mirror-assets.test.mjs','.github/workflows/editorial-studio.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,7 @@ jobs:
       - run: pip install -r web/vercel-office/requirements.txt
       - run: |
           node --check web/vercel-office/public/studio-ui.mjs
+          node --check web/vercel-office/public/cloud.mjs
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Preserve the accepted 3D and existing editor, API and backend
@@ -39,6 +40,7 @@ jobs:
           trap 'kill "$PID" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8765/agents.json -o /tmp/manifest.json && break; sleep 1; done
           node web/studio-editorial/visual-qa.mjs
+          node web/studio-editorial/cloud-ui-qa.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
