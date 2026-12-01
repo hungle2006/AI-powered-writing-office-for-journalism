@@ -1,0 +1,42 @@
+name: v0.21.4 Warm Editorial Studio QA
+on:
+  push:
+    branches: [v0.21.1-cloudflare-backend]
+    paths: ['web/vercel-office/public/index.html','web/vercel-office/public/editorial-studio.css','web/vercel-office/public/studio-ui.mjs','web/studio-editorial/**','.github/workflows/editorial-studio.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r web/vercel-office/requirements.txt
+      - run: |
+          node --check web/vercel-office/public/studio-ui.mjs
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Preserve the accepted 3D and existing editor, API and backend
+        run: |
+          git fetch --no-tags origin 190019f790190f8fdf504bac74e1d8b68ce9a8ee
+          git diff --exit-code 190019f790190f8fdf504bac74e1d8b68ce9a8ee HEAD -- web/vercel-office/public/characters web/vercel-office/public/room web/vercel-office/public/textures web/vercel-office/public/app.mjs web/vercel-office/public/editor.mjs web/vercel-office/public/replay.mjs web/vercel-office/public/agents.json web/vercel-office/api backend/cloudflare
+      - name: Desktop and mobile real WebGL and editorial workflow
+        run: |
+          cp web/office-v018/test_server.py web/vercel-office/
+          (cd web/vercel-office && exec python -u test_server.py) > /tmp/editorial-server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8765/agents.json -o /tmp/manifest.json && break; sleep 1; done
+          node web/studio-editorial/visual-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v0214-editorial-review
+          path: build/editorial-qa/
