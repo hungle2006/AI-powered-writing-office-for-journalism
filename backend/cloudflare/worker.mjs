@@ -1,0 +1,66 @@
+const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const fail=(status,message)=>{throw {status,message}};
+const validId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x);
+const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const userView=u=>({id:u.id,email:u.email});
+const project=r=>({...JSON.parse(r.payload),id:r.id,revision:r.revision,created_at:r.created_at,updated_at:r.updated_at});
+async function authorized(req,env){
+ const a=req.headers.get('Authorization')||'',b='Bearer '+(env.OFFICE_BRIDGE_SECRET||'');
+ if(!env.OFFICE_BRIDGE_SECRET||env.OFFICE_BRIDGE_SECRET.length<43)return false;
+ const enc=new TextEncoder();const [x,y]=await Promise.all([crypto.subtle.digest('SHA-256',enc.encode(a)),crypto.subtle.digest('SHA-256',enc.encode(b))]);
+ const l=new Uint8Array(x),r=new Uint8Array(y);let diff=0;for(let i=0;i<32;i++)diff|=l[i]^r[i];return diff===0;
+}
+async function dispatch(d,db){
+ const q=(sql,...args)=>db.prepare(sql).bind(...args);
+ const now=Math.floor(Date.now()/1000),action=d.action;
+ if(action==='health'){await q('SELECT 1 FROM projects LIMIT 1').all();return {configured:true,version:'0.21.1',provider:'cloudflare-d1'}}
+ if(action==='rate'){
+  if(!Array.isArray(d.keys)||d.keys.length!==2||!d.keys.every(hex))fail(400,'Invalid limit keys');
+  const window=Math.floor(now/900);
+  for(let i=0;i<2;i++){const row=await q('INSERT INTO rate_limits(key,window,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN window=excluded.window THEN count+1 ELSE 1 END,window=excluded.window RETURNING count',d.keys[i],window).first();if(row.count>(i===0?8:30))fail(429,'Quá nhiều yêu cầu, thử lại sau 15 phút');}
+  await q('DELETE FROM rate_limits WHERE window<?',window-4).run();return {ok:true};
+ }
+ if(action==='lookup'){const u=await q('SELECT id,email,password_hash FROM users WHERE email=?',d.email).first();return {user:u||null}}
+ if(action==='register'){
+  if(!validId(d.id)||typeof d.email!=='string'||d.email.length>254||typeof d.password_hash!=='string'||d.password_hash.length!==97)fail(400,'Invalid account');
+  const r=await q('INSERT INTO users(id,email,password_hash) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING RETURNING id,email',d.id,d.email,d.password_hash).first();
+  if(!r)fail(409,'Không thể đăng ký tài khoản này');return {user:userView(r)}
+ }
+ if(action==='issue'){
+  if(!validId(d.user_id)||!hex(d.token_hash))fail(400,'Invalid session');
+  await db.batch([q('DELETE FROM sessions WHERE user_id=? AND expires<=?',d.user_id,now),q('INSERT INTO sessions(token_hash,user_id,expires) VALUES(?,?,?)',d.token_hash,d.user_id,now+604800)]);return {ok:true}
+ }
+ if(!hex(d.token_hash))fail(401,'Cần đăng nhập');
+ if(action==='logout'){await q('DELETE FROM sessions WHERE token_hash=?',d.token_hash).run();return {ok:true}}
+ const u=await q('SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?',d.token_hash,now).first();
+ if(!u)fail(401,'Cần đăng nhập');const owner=u.id;
+ if(action==='status')return {user:userView(u),configured:true};
+ if(action==='list'){const rows=await q("SELECT id,json_extract(payload,'$.topic') topic,json_extract(payload,'$.kind') kind,json_extract(payload,'$.status') status,revision,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100",owner).all();return {projects:rows.results}}
+ if(action==='create'){
+  const r=await q('INSERT INTO projects(id,owner_id,payload) SELECT ?,?,? WHERE (SELECT count(*) FROM projects WHERE owner_id=?)<100 RETURNING *',crypto.randomUUID(),owner,JSON.stringify(d.project),owner).first();
+  if(!r)fail(409,'Đạt giới hạn 100 dự án');return {project:project(r)}
+ }
+ if(!validId(d.id))fail(400,'ID không hợp lệ');
+ const p=await q('SELECT * FROM projects WHERE id=? AND owner_id=?',d.id,owner).first();if(!p)fail(404,'Không tìm thấy dự án');
+ if(action==='get')return {project:project(p)};
+ if(action==='history')return {revisions:(await q('SELECT revision,created_at FROM revisions WHERE project_id=? ORDER BY revision DESC LIMIT 100',p.id).all()).results};
+ if(action==='version'){const r=await q('SELECT payload,revision,created_at FROM revisions WHERE project_id=? AND revision=?',p.id,d.revision).first();if(!r)fail(404,'Không tìm thấy phiên bản');return {snapshot:{...JSON.parse(r.payload),id:p.id,revision:r.revision,created_at:r.created_at}}}
+ if(!Number.isInteger(d.revision)||d.revision!==p.revision)fail(409,'Phiên bản đã thay đổi; không ghi đè');
+ if(action==='delete'){const r=await q('DELETE FROM projects WHERE id=? AND owner_id=? AND revision=?',p.id,owner,p.revision).run();if(r.meta.changes!==1)fail(409,'Phiên bản đã thay đổi');return {ok:true}}
+ if(p.revision>=1000)fail(409,'Đạt giới hạn 1000 phiên bản');
+ let payload=JSON.parse(p.payload);
+ if(action==='save'||action==='run_result')payload=d.project;
+ else if(action==='approve'||action==='reject'){if(payload.status!=='awaiting_approval')fail(409,'Bản thảo chưa sẵn sàng để duyệt');payload.status=action==='approve'?'approved':'rejected'}
+ else fail(400,'Thao tác không hợp lệ');
+ const r=await q("UPDATE projects SET payload=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND owner_id=? AND revision=? RETURNING *",JSON.stringify(payload),p.id,owner,p.revision).first();
+ if(!r)fail(409,'Phiên bản đã thay đổi; không ghi đè');return {project:project(r)}
+}
+export default {async fetch(req,env){
+ try{if(new URL(req.url).pathname!=='/internal'||req.method!=='POST')return json({error:'Not found'},404);
+ if(!await authorized(req,env))return json({error:'Forbidden'},403);
+ if(!req.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'JSON required'},415);
+ const raw=await req.text();if(new TextEncoder().encode(raw).length>600000)return json({error:'Too large'},413);
+ const d=JSON.parse(raw);if(!d||typeof d!=='object'||Array.isArray(d))return json({error:'Invalid JSON'},400);
+ return json(await dispatch(d,env.DB));
+ }catch(e){return json({error:e.status?e.message:'Cloud database error'},e.status||500)}
+}};
