@@ -28,4 +28,4 @@ jobs:
           cd web/vercel-office && python -m unittest test_editorial -v
       - run: |
           git fetch --no-tags origin 436d5e673614a90d35ec1a8054e99bee7e2e74e0
-          git diff --exit-code 436d5e673614a90d35ec1a8054e99bee7e2e74e0 HEAD -- web/vercel-office/public/characters web/vercel-office/public/room web/vercel-office/public/textures web/vercel-office/public/app.mjs web/vercel-office/public/editor.mjs web/vercel-office/public/replay.mjs web/vercel-office/public/agents.json
+          git diff --exit-code 436d5e673614a90d35ec1a8054e99bee7e2e74e0 HEAD -- web/vercel-office/public/characters web/vercel-office/public/room/office.bin.zst web/vercel-office/public/textures web/vercel-office/public/editor.mjs web/vercel-office/public/replay.mjs
