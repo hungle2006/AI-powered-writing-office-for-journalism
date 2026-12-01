@@ -35,7 +35,12 @@ def bridge(action,**data):
    raise Problem(502,"Cloudflare edge từ chối hoặc trả phản hồi không hợp lệ")
   try:msg=json.loads(raw).get("error","Cloud lỗi")
   except Exception:msg="Cloud lỗi"
-  if e.code==403:raise Problem(502,"Worker từ chối danh tính dịch vụ OIDC")
+  if e.code==403:
+   try:stage=json.loads(raw).get("verification","unknown")
+   except Exception:stage="unknown"
+   if stage not in ("missing","format","issuer","algorithm","audience","subject","owner","project","environment","lifetime","jwks_http","jwks_format","key","signature","verification_error"):stage="unknown"
+   print("office OIDC verification stage",stage,flush=True)
+   raise Problem(502,"Worker từ chối danh tính dịch vụ OIDC")
   raise Problem(e.code if e.code in (400,401,404,409,429) else 502,msg)
  except (URLError,TimeoutError) as e:
   print("office upstream transport",type(e).__name__,flush=True)
