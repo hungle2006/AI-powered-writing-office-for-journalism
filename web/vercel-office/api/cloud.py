@@ -9,7 +9,7 @@ from urllib.request import Request,build_opener,HTTPRedirectHandler
 class NoRedirect(HTTPRedirectHandler):
  def redirect_request(self,req,fp,code,msg,headers,newurl):return None
 opener=build_opener(NoRedirect())
-USER_AGENT='AI-Writing-Office/0.21.2 (+https://ai-writing-office.vercel.app/)'
+USER_AGENT='AI-Writing-Office/0.21.3 (+https://ai-writing-office.vercel.app/)'
 from urllib.error import HTTPError,URLError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from editorial import execute
@@ -38,7 +38,7 @@ def bridge(action,**data):
   if e.code==403:
    try:stage=json.loads(raw).get("verification","unknown")
    except Exception:stage="unknown"
-   if stage not in ("missing","format","issuer","algorithm","audience","subject","owner","project","environment","lifetime","jwks_http","jwks_format","key","signature","verification_error"):stage="unknown"
+   if stage not in ("missing","format","issuer","algorithm","audience","subject","owner","project","environment","lifetime","lifetime_format","expired","not_yet_valid","lifetime_span","jwks_http","jwks_format","key","signature","verification_error"):stage="unknown"
    print("office OIDC verification stage",stage,flush=True)
    raise Problem(502,"Worker từ chối danh tính dịch vụ OIDC")
   raise Problem(e.code if e.code in (400,401,404,409,429) else 502,msg)

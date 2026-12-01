@@ -1,4 +1,4 @@
-name: v0.21.2 Cloudflare connection recovery
+name: v0.21.3 OIDC lifetime compatibility
 on:
   push:
     branches: [v0.21.1-cloudflare-backend]
