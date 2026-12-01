@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {facialSample,FACE_UNITS,bindFace} from './face.mjs';
+test('bounded units and nonzero blink',()=>{let peak=0;for(let i=0;i<2000;i++){const s=facialSample(i*.01,.7,'seated_work',true);for(const n of FACE_UNITS)assert.ok(s[n]>=0&&s[n]<=1);peak=Math.max(peak,s.FaceBlinkL);assert.equal(s.FaceBlinkL,s.FaceBlinkR)}assert.ok(peak>.99)});
+test('identity morph not altered',()=>{const o={morphTargetDictionary:{bodyShape:0,FaceBlinkL:1},morphTargetInfluences:[.8,0]};const f=bindFace({traverse(cb){cb(o)}});f.apply({FaceBlinkL:1});assert.deepEqual(o.morphTargetInfluences,[.8,1])});

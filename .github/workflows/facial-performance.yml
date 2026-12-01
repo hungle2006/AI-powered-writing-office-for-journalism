@@ -1,0 +1,101 @@
+name: Facial performance candidate
+on:
+  push:
+    branches: [v0.20.3-facial-performance]
+    paths: ['scripts/blender/facial_performance.py','web/studio-face/**','.github/workflows/facial-performance.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  face:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: makehumancommunity/mpfb2
+          ref: v2.0.18
+          path: build/mpfb
+          sparse-checkout: |
+            LICENSE.ASSETS.md
+            src/mpfb/data/3dobjs/base.obj
+            src/mpfb/data/targets/expression/units
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: measured-interaction-candidate
+          path: build/review
+          run-id: '46460008715'
+          github-token: ${{ github.token }}
+      - run: sudo apt-get update && sudo apt-get install -y libgl1 libx11-6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libsm6 libice6
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-downloads
+          key: blender-archive-${{ runner.os }}-${{ runner.arch }}-4.5.0-v1
+      - run: bash scripts/blender/install_blender.sh
+        env:
+          BLENDER_VERSION: '4.5.0'
+      - name: Transfer expression assets and render actual face closeups
+        run: |
+          SOURCE="$(find build/review -name office.blend -print -quit)"
+          test -n "$SOURCE"
+          echo "FACE_SOURCE=$(dirname "$SOURCE")" >> "$GITHUB_ENV"
+          blender -b -t 4 --python-exit-code 1 --python scripts/blender/facial_performance.py -- "$(dirname "$SOURCE")" build/mpfb build/face
+      - run: blender -b -t 4 --python-exit-code 1 --python scripts/blender/validate_identity.py -- "$FACE_SOURCE" build/face
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: facial-blender-review
+          path: build/face/
+          if-no-files-found: warn
+      - run: npm install --no-save --no-package-lock three@0.180.0 playwright@1.56.1 @gltf-transform/cli@4.2.1 esbuild@0.25.12
+      - run: |
+          node --test web/studio-face/face.test.mjs
+          node scripts/characters/optimize_lossless.mjs build/face/characters build/face-shared/characters
+          node scripts/characters/compress_geometry.mjs build/face-shared/characters build/face-optimized/characters
+          python web/studio-face/assemble.py build/face build/face-optimized
+          node_modules/.bin/esbuild web/studio-face/app.mjs --bundle --format=esm --target=es2022 --minify --outfile=web/vercel-office/public/app.mjs
+          cp web/studio-face/index.html web/vercel-office/public/index.html
+          cp web/office-v018/{test_editorial.py,test_server.py} web/vercel-office/
+          pip install -r web/vercel-office/requirements.txt
+          cd web/vercel-office && python -m unittest test_editorial -v
+      - run: npx playwright install --with-deps chromium
+      - name: Browser closeup and workflow QA
+        run: |
+          set -euo pipefail
+          mkdir -p build/face-qa
+          LOG="$PWD/build/face-qa/server.log"
+          (cd web/vercel-office && exec python -u test_server.py) > "$LOG" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8765/agents.json -o /tmp/face-agents.json; then ready=1; break; fi
+            kill -0 "$PID"; sleep 1
+          done
+          test "$ready" -eq 1
+          node web/studio-v020/visual-qa.mjs
+          node web/studio-face/visual-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: facial-web-review
+          path: |
+            build/face-qa/
+            build/visual-qa/
+      - name: Publish candidate only after checks
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          rm -f web/vercel-office/test_editorial.py web/vercel-office/test_server.py
+          git add -f web/vercel-office/public
+          git commit -m 'Publish verified facial performance candidate'
+          git push origin HEAD:v0.20.3-facial-performance
