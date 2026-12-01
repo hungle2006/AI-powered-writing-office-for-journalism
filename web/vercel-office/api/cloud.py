@@ -22,10 +22,13 @@ def bridge(action,**data):
   with urlopen(Request(u+"/internal",data=json.dumps({"action":action,**data},ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+k,"Content-Type":"application/json"},method="POST"),timeout=20) as r:
    return json.loads(r.read(2_000_000))
  except HTTPError as e:
+  print("office upstream HTTP",e.code,"content-type",e.headers.get_content_type(),flush=True)
   try:msg=json.loads(e.read(16000)).get("error","Cloud lỗi")
   except Exception:msg="Cloud lỗi"
   raise Problem(e.code if e.code in (400,401,404,409,429) else 502,msg)
- except (URLError,TimeoutError):raise Problem(503,"Không kết nối được Cloudflare")
+ except (URLError,TimeoutError) as e:
+  print("office upstream transport",type(e).__name__,flush=True)
+  raise Problem(503,"Không kết nối được Cloudflare")
 def digest(v):return hashlib.sha256(v.encode()).hexdigest()
 def password_hash(password,salt):
  return salt.hex()+":"+hashlib.scrypt(password.encode(),salt=salt,n=32768,r=8,p=3,dklen=32,maxmem=64*1024*1024).hex()
