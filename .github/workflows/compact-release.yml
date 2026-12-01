@@ -1,8 +1,8 @@
-name: v0.20.6 Compact release - preserve design and function
+name: v0.20.6.1 Compact recovery - lossless asset packing
 on:
   push:
     branches: [v0.20.6-compact-release]
-    paths: ['scripts/characters/compact_textures.py','web/studio-compact/**','.github/workflows/compact-release.yml']
+    paths: ['scripts/characters/compact_textures.py','web/studio-compact/**','web/studio-natural/app.mjs','.github/workflows/compact-release.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,24 +18,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: pip install pillow==11.3.0 numpy==2.2.6 scikit-image==0.25.2 brotli==1.1.0 -r web/vercel-office/requirements.txt
+      - run: pip install pillow==11.3.0 numpy==2.2.6 scikit-image==0.25.2 brotli==1.1.0 zstandard==0.23.0 -r web/vercel-office/requirements.txt
       - name: Preserve accepted baseline and optimize textures
         run: |
           mkdir -p build/compact-qa
           cp -a web/vercel-office/public build/baseline-public
           python scripts/characters/compact_textures.py web/vercel-office/public build/compact-qa
+          python web/studio-compact/pack_assets.py web/vercel-office/public build/compact-qa
       - name: Minify delivered code without removing source or features
         run: |
-          npm install --no-save --no-package-lock three@0.180.0 playwright@1.56.1 esbuild@0.25.12 terser@5.44.1
-          node --test tests/replay.test.mjs web/studio-natural/behavior.test.mjs web/studio-natural/natural-layer.test.mjs
-          for file in app.mjs editor.mjs replay.mjs; do
+          npm install --no-save --no-package-lock three@0.180.0 playwright@1.56.1 esbuild@0.25.12 terser@5.44.1 fzstd@0.1.1 fflate@0.8.2
+          node --test tests/replay.test.mjs web/studio-natural/behavior.test.mjs web/studio-natural/natural-layer.test.mjs web/studio-compact/packed.test.mjs
+          node_modules/.bin/esbuild web/studio-natural/app.mjs --bundle --format=esm --target=es2022 --minify --outfile=web/vercel-office/public/app.mjs
+          for file in editor.mjs replay.mjs; do
             node_modules/.bin/terser "web/vercel-office/public/$file" --module --compress passes=2 --mangle -o "build/$file"
             cp "build/$file" "web/vercel-office/public/$file"
             node --check "web/vercel-office/public/$file"
           done
           node_modules/.bin/esbuild web/vercel-office/public/style.css --minify --outfile=build/style.css
           cp build/style.css web/vercel-office/public/style.css
-          python -c "import json; from pathlib import Path; p=Path('web/vercel-office/public/agents.json'); d=json.loads(p.read_text()); d['version']='0.20.6-compact'; p.write_text(json.dumps(d,ensure_ascii=False,separators=(',',':'))); p=Path('web/vercel-office/public/index.html'); p.write_text(p.read_text().replace('V0.20.5.1 · Natural Behavior','V0.20.6 · Compact'))"
+          python -c "import json; from pathlib import Path; p=Path('web/vercel-office/public/agents.json'); d=json.loads(p.read_text()); d['version']='0.20.6.1-compact'; p.write_text(json.dumps(d,ensure_ascii=False,separators=(',',':'))); p=Path('web/vercel-office/public/index.html'); p.write_text(p.read_text().replace('V0.20.5.1 · Natural Behavior','V0.20.6.1 · Compact'))"
           cp web/office-v018/{test_editorial.py,test_server.py} web/vercel-office/
           cd web/vercel-office && python -m unittest test_editorial -v
       - name: Measure total and code size; enforce 50 percent total budget
@@ -64,7 +66,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v0206-compact-review
+          name: v02061-compact-review
           path: |
             build/compact-qa/
             build/visual-qa/
@@ -77,5 +79,5 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           rm -f web/vercel-office/test_editorial.py web/vercel-office/test_server.py
           git add -A -f web/vercel-office/public
-          git commit -m 'Publish verified compact release assets'
+          git commit -m 'Publish verified compact recovery assets'
           git push origin HEAD:v0.20.6-compact-release
