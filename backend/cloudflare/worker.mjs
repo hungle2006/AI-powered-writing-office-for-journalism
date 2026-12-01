@@ -4,11 +4,21 @@ const validId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x);
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const userView=u=>({id:u.id,email:u.email});
 const project=r=>({...JSON.parse(r.payload),id:r.id,revision:r.revision,created_at:r.created_at,updated_at:r.updated_at});
+const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+let keys=null,expires=0;
 async function authorized(req,env){
- const a=req.headers.get('Authorization')||'',b='Bearer '+(env.OFFICE_BRIDGE_SECRET||'');
- if(!env.OFFICE_BRIDGE_SECRET||env.OFFICE_BRIDGE_SECRET.length<43)return false;
- const enc=new TextEncoder();const [x,y]=await Promise.all([crypto.subtle.digest('SHA-256',enc.encode(a)),crypto.subtle.digest('SHA-256',enc.encode(b))]);
- const l=new Uint8Array(x),r=new Uint8Array(y);let diff=0;for(let i=0;i<32;i++)diff|=l[i]^r[i];return diff===0;
+ try{
+  const header=req.headers.get('Authorization')||'';
+  if(!header.startsWith('Bearer ')||header.length>12000)return false;
+  const parts=header.slice(7).split('.');if(parts.length!==3||!parts.every(p=>/^[A-Za-z0-9_-]+$/.test(p)))return false;
+  const [a,b,c]=parts,parse=s=>JSON.parse(new TextDecoder().decode(decode(s))),h=parse(a),p=parse(b),now=Math.floor(Date.now()/1000);
+  const iss='https://oidc.vercel.com/hope-1091';
+  if(h.alg!=='RS256'||typeof h.kid!=='string'||p.iss!==iss||p.aud!=='https://vercel.com/hope-1091'||p.sub!=='owner:hope-1091:project:ai-writing-office:environment:preview'||p.owner_id!=='team_cDwNiFXDx3DH7rwCumJBDIFz'||p.project_id!=='prj_mWPPq0uKhE0ku4H43NXEksHrl8Nt'||p.environment!=='preview'||!Number.isFinite(p.exp)||!Number.isFinite(p.iat)||p.exp<=now||p.iat>now+30||p.exp-p.iat>3660||(p.nbf!==undefined&&(!Number.isFinite(p.nbf)||p.nbf>now+30)))return false;
+  if(!keys||expires<now){const r=await fetch(iss+'/.well-known/jwks',{redirect:'error'});if(!r.ok)return false;keys=(await r.json()).keys;expires=now+300}
+  const jwk=keys.find(x=>x.kid===h.kid&&x.kty==='RSA'&&(!x.alg||x.alg==='RS256')&&(!x.use||x.use==='sig'));if(!jwk)return false;
+  const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+  return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(c),new TextEncoder().encode(a+'.'+b));
+ }catch{return false}
 }
 async function dispatch(d,db){
  const q=(sql,...args)=>db.prepare(sql).bind(...args);

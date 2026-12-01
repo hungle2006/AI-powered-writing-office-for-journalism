@@ -2,6 +2,8 @@
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import sys,os,json,re,uuid,hashlib,hmac,secrets
+from contextvars import ContextVar
+identity=ContextVar('office_identity',default='')
 from http.cookies import SimpleCookie
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError,URLError
@@ -11,8 +13,8 @@ COOKIE="office_d1_session"
 class Problem(Exception):
  def __init__(self,status,message):self.status=status;self.message=message
 def settings():
- u=os.getenv("OFFICE_WORKER_URL","").rstrip("/");k=os.getenv("OFFICE_BRIDGE_SECRET","")
- if not re.fullmatch(r"https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev",u) or len(k)<43:raise Problem(503,"Cloud chưa được cấu hình")
+ u=os.getenv("OFFICE_WORKER_URL","").rstrip("/");k=identity.get()
+ if not re.fullmatch(r"https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev",u) or not k or len(k)>12000:raise Problem(503,"Cloud chưa được cấu hình")
  return u,k
 def bridge(action,**data):
  u,k=settings()
@@ -99,11 +101,13 @@ class handler(BaseHTTPRequestHandler):
  def set_session(self,v):self.cookies.append(f"{COOKIE}={v}; Path=/api/cloud; Max-Age=604800; Secure; HttpOnly; SameSite=Strict")
  def clear_session(self):self.cookies.append(f"{COOKIE}=; Path=/api/cloud; Max-Age=0; Secure; HttpOnly; SameSite=Strict")
  def do_GET(self):
+  identity.set(self.headers.get('x-vercel-oidc-token',''))
   try:
    r=bridge("health");status=200
   except Problem as e:r={"configured":False,"error":e.message};status=e.status
   raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(raw)
  def do_POST(self):
+  identity.set(self.headers.get('x-vercel-oidc-token',''))
   self.cookies=[];status=200
   try:
    host=self.headers.get("Host","");origin=self.headers.get("Origin","")
