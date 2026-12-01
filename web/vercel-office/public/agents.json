@@ -1,5 +1,5 @@
 {
-  "version": "0.20.4-surface-integrity",
+  "version": "0.20.5.1-natural-behavior",
   "rigged": true,
   "coordinate_system": "Blender Z-up; glTF Y-up",
   "agents": [
@@ -379,5 +379,6 @@
     "seated_work",
     "standing_discussion"
   ],
-  "office_asset": "room/office.gltf"
+  "office_asset": "room/office.gltf",
+  "behavior_overlay": "head-neck-role-scheduler"
 }
