@@ -1,0 +1,42 @@
+name: v0.21 Backend foundation tests
+on:
+  push:
+    branches: [v0.21-backend-foundation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r web/vercel-office/requirements.txt
+      - name: Real Postgres schema and isolation tests
+        env:
+          PGPASSWORD: test-only
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f backend/tests/auth_stub.sql -f backend/sql/office_foundation.sql -f backend/tests/isolation.sql
+      - run: |
+          python -m py_compile web/vercel-office/api/cloud.py
+          node --check web/vercel-office/public/cloud.mjs
+          cp web/office-v018/test_editorial.py web/vercel-office/
+          cd web/vercel-office && python -m unittest test_editorial -v
+      - name: Verify all 3D assets unchanged from accepted production
+        run: |
+          git fetch --no-tags origin 436d5e673614a90d35ec1a8054e99bee7e2e74e0
+          git diff --exit-code 436d5e673614a90d35ec1a8054e99bee7e2e74e0 HEAD -- web/vercel-office/public/characters web/vercel-office/public/room web/vercel-office/public/textures web/vercel-office/public/app.mjs web/vercel-office/public/editor.mjs web/vercel-office/public/replay.mjs web/vercel-office/public/agents.json
