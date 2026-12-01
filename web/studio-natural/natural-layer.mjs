@@ -7,7 +7,7 @@ export function createNaturalLayer(root,id,standing){
  if(!head?.isBone||!neck?.isBone)throw Error('Missing head/neck '+id);
  const nodes=[{bone:neck,share:.30},{bone:head,share:.70}];
  const facial=bindFace(root);
- let applied=false,last=null;
+ let applied=false,last=sampleBehavior(id,0,standing,false);
  // Keep base pose separate. Restore it before every mixer update, even when
  // an animation action is paused; no quaternion drift/accumulation.
  for(const n of nodes){n.base=n.bone.quaternion.clone();n.delta=new THREE.Quaternion()}
@@ -18,7 +18,7 @@ export function createNaturalLayer(root,id,standing){
  }
  return {
    facialCount:facial.count,
-   restore(){if(applied){for(const n of nodes)n.bone.quaternion.copy(n.base);applied=false;root.updateMatrixWorld(true)}},
+   restore(){if(applied){for(const n of nodes)n.bone.quaternion.copy(n.base);facial.apply({});applied=false;root.updateMatrixWorld(true)}},
    apply(t,active,enabled=true){
     last=sampleBehavior(id,t,standing,active);
     if(!enabled)return last;
