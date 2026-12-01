@@ -38,7 +38,7 @@ def bridge(action,**data):
   if e.code==403:
    try:stage=json.loads(raw).get("verification","unknown")
    except Exception:stage="unknown"
-   if stage not in ("missing","format","issuer","algorithm","audience","subject","owner","project","environment","lifetime","lifetime_format","expired","not_yet_valid","lifetime_span","jwks_http","jwks_format","key","signature","verification_error"):stage="unknown"
+   if stage not in ("missing","format","issuer","algorithm","audience","subject","owner","project","environment","lifetime","lifetime_format","expired","not_yet_valid","lifetime_span","jwks_http","jwks_format","key","signature","verification_error","parse_error","jwks_fetch_error","jwks_parse_error","key_lookup_error","key_import_error","signature_verify_error"):stage="unknown"
    print("office OIDC verification stage",stage,flush=True)
    raise Problem(502,"Worker từ chối danh tính dịch vụ OIDC")
   raise Problem(e.code if e.code in (400,401,404,409,429) else 502,msg)

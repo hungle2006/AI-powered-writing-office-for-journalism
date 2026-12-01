@@ -7,6 +7,7 @@ const project=r=>({...JSON.parse(r.payload),id:r.id,revision:r.revision,created_
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 const jwksCache=new Map();
 async function authorized(req,env){
+ let phase='parse';
  try{
   const header=req.headers.get('Authorization')||'';
   if(!header.startsWith('Bearer ')||header.length>12000)return 'missing';
@@ -25,17 +26,22 @@ async function authorized(req,env){
   if(p.exp<=now)return 'expired';
   if(p.iat>now+30||p.nbf>now+30)return 'not_yet_valid';
   if(p.exp<=p.iat||p.nbf>=p.exp||p.exp-p.iat>7200)return 'lifetime_span';
+  phase='jwks_fetch';
   let cached=jwksCache.get(iss);
   if(!cached||cached.expires<now||!cached.keys.some(x=>x.kid===h.kid)){
-   const r=await fetch(iss+'/.well-known/jwks',{redirect:'error',headers:{Accept:'application/json'}});
+   const r=await fetch(iss+'/.well-known/jwks',{redirect:'error',headers:{Accept:'application/json','User-Agent':'AI-Writing-Office/0.21.3'},signal:AbortSignal.timeout(8000)});
    if(!r.ok)return 'jwks_http';
+   phase='jwks_parse';
    const body=await r.json();if(!Array.isArray(body.keys))return 'jwks_format';
    cached={keys:body.keys,expires:now+300};jwksCache.set(iss,cached)
   }
+  phase='key_lookup';
   const jwk=cached.keys.find(x=>x.kid===h.kid&&x.kty==='RSA'&&(!x.alg||x.alg==='RS256')&&(!x.use||x.use==='sig'));if(!jwk)return 'key';
+  phase='key_import';
   const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+  phase='signature_verify';
   return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(c),new TextEncoder().encode(a+'.'+b))?'ok':'signature';
- }catch{return 'verification_error'}
+ }catch{return phase+'_error'}
 }
 async function dispatch(d,db){
  const q=(sql,...args)=>db.prepare(sql).bind(...args);
