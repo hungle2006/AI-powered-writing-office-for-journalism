@@ -1,0 +1,20 @@
+{
+  "name": "ai-writing-office-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "python web/vercel-office/preview_server.py",
+    "build:3d": "esbuild web/studio-natural/app.mjs --bundle --format=esm --target=es2022 --minify --outfile=web/vercel-office/public/app.mjs",
+    "test": "node --test tests/replay.test.mjs web/studio-natural/behavior.test.mjs web/studio-natural/natural-layer.test.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.3.0",
+    "@gltf-transform/extensions": "4.3.0",
+    "@gltf-transform/functions": "4.3.0",
+    "esbuild": "0.25.12",
+    "fflate": "0.8.2",
+    "fzstd": "0.1.1",
+    "meshoptimizer": "0.24.0",
+    "three": "0.180.0"
+  }
+}

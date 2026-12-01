@@ -1,8 +1,8 @@
-name: v0.21.4 Warm Editorial Studio QA
+name: v0.22 Mirror Studio QA
 on:
   push:
     branches: [v0.21.1-cloudflare-backend]
-    paths: ['web/vercel-office/public/index.html','web/vercel-office/public/editorial-studio.css','web/vercel-office/public/studio-ui.mjs','web/studio-editorial/**','.github/workflows/editorial-studio.yml']
+    paths: ['web/vercel-office/public/index.html','web/vercel-office/public/editorial-studio.css','web/vercel-office/public/studio-ui.mjs','web/studio-editorial/**','web/studio-natural/**','web/vercel-office/public/mirror-studio.css','web/vercel-office/public/details/**','web/vercel-office/public/fonts/**','web/vercel-office/public/room/**','web/vercel-office/public/app.mjs','tests/mirror-assets.test.mjs','.github/workflows/editorial-studio.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,11 @@ jobs:
       - name: Preserve the accepted 3D and existing editor, API and backend
         run: |
           git fetch --no-tags origin 190019f790190f8fdf504bac74e1d8b68ce9a8ee
-          git diff --exit-code 190019f790190f8fdf504bac74e1d8b68ce9a8ee HEAD -- web/vercel-office/public/characters web/vercel-office/public/room web/vercel-office/public/textures web/vercel-office/public/app.mjs web/vercel-office/public/editor.mjs web/vercel-office/public/replay.mjs web/vercel-office/public/agents.json web/vercel-office/api backend/cloudflare
+          git diff --exit-code 190019f790190f8fdf504bac74e1d8b68ce9a8ee HEAD -- web/vercel-office/public/characters web/vercel-office/public/textures web/vercel-office/public/room/office.bin.zst web/vercel-office/public/editor.mjs web/vercel-office/public/replay.mjs web/vercel-office/api backend/cloudflare
+      - run: |
+          git fetch --no-tags origin 532936418ac942eba3b2c68ddf71027270f55a88
+          npm test
+          node --test tests/mirror-assets.test.mjs
       - name: Desktop and mobile real WebGL and editorial workflow
         run: |
           cp web/office-v018/test_server.py web/vercel-office/
@@ -38,5 +42,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v0214-editorial-review
+          name: v022-mirror-review
           path: build/editorial-qa/
