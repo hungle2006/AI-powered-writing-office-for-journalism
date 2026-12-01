@@ -5,7 +5,11 @@ import sys,os,json,re,uuid,hashlib,hmac,secrets
 from contextvars import ContextVar
 identity=ContextVar('office_identity',default='')
 from http.cookies import SimpleCookie
-from urllib.request import Request,urlopen
+from urllib.request import Request,build_opener,HTTPRedirectHandler
+class NoRedirect(HTTPRedirectHandler):
+ def redirect_request(self,req,fp,code,msg,headers,newurl):return None
+opener=build_opener(NoRedirect())
+USER_AGENT='AI-Writing-Office/0.21.2 (+https://ai-writing-office.vercel.app/)'
 from urllib.error import HTTPError,URLError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from editorial import execute
@@ -19,12 +23,19 @@ def settings():
 def bridge(action,**data):
  u,k=settings()
  try:
-  with urlopen(Request(u+"/internal",data=json.dumps({"action":action,**data},ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+k,"Content-Type":"application/json"},method="POST"),timeout=20) as r:
-   return json.loads(r.read(2_000_000))
+  with opener.open(Request(u+"/internal",data=json.dumps({"action":action,**data},ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+k,"Content-Type":"application/json","Accept":"application/json","User-Agent":USER_AGENT},method="POST"),timeout=20) as r:
+   raw=r.read(2_000_001)
+   if len(raw)>2_000_000 or r.headers.get_content_type()!="application/json":raise Problem(502,"Phản hồi cloud không hợp lệ")
+   return json.loads(raw)
  except HTTPError as e:
   print("office upstream HTTP",e.code,"content-type",e.headers.get_content_type(),flush=True)
-  try:msg=json.loads(e.read(16000)).get("error","Cloud lỗi")
+  raw=e.read(16000)
+  if e.headers.get_content_type()!="application/json":
+   print("office upstream edge rejected",e.code,"cf1010",b"1010" in raw,flush=True)
+   raise Problem(502,"Cloudflare edge từ chối hoặc trả phản hồi không hợp lệ")
+  try:msg=json.loads(raw).get("error","Cloud lỗi")
   except Exception:msg="Cloud lỗi"
+  if e.code==403:raise Problem(502,"Worker từ chối danh tính dịch vụ OIDC")
   raise Problem(e.code if e.code in (400,401,404,409,429) else 502,msg)
  except (URLError,TimeoutError) as e:
   print("office upstream transport",type(e).__name__,flush=True)
@@ -104,13 +115,13 @@ class handler(BaseHTTPRequestHandler):
  def set_session(self,v):self.cookies.append(f"{COOKIE}={v}; Path=/api/cloud; Max-Age=604800; Secure; HttpOnly; SameSite=Strict")
  def clear_session(self):self.cookies.append(f"{COOKIE}=; Path=/api/cloud; Max-Age=0; Secure; HttpOnly; SameSite=Strict")
  def do_GET(self):
-  identity.set(self.headers.get('x-vercel-oidc-token',''))
+  identity.set(self.headers.get('x-vercel-oidc-token','') or os.getenv('VERCEL_OIDC_TOKEN',''))
   try:
    r=bridge("health");status=200
   except Problem as e:r={"configured":False,"error":e.message};status=e.status
   raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(raw)
  def do_POST(self):
-  identity.set(self.headers.get('x-vercel-oidc-token',''))
+  identity.set(self.headers.get('x-vercel-oidc-token','') or os.getenv('VERCEL_OIDC_TOKEN',''))
   self.cookies=[];status=200
   try:
    host=self.headers.get("Host","");origin=self.headers.get("Origin","")

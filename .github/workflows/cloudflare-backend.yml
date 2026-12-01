@@ -1,4 +1,4 @@
-name: v0.21.1 Cloudflare backend QA
+name: v0.21.2 Cloudflare connection recovery
 on:
   push:
     branches: [v0.21.1-cloudflare-backend]
@@ -22,6 +22,8 @@ jobs:
           node --check backend/cloudflare/worker.mjs
           node --check web/vercel-office/public/cloud.mjs
           python backend/cloudflare/test_schema.py
+          python backend/cloudflare/test_bridge.py
+          node --test backend/cloudflare/oidc.test.mjs
           cp web/office-v018/test_editorial.py web/vercel-office/
           cd web/vercel-office && python -m unittest test_editorial -v
       - run: |

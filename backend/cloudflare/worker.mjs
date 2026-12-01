@@ -23,7 +23,7 @@ async function authorized(req,env){
 async function dispatch(d,db){
  const q=(sql,...args)=>db.prepare(sql).bind(...args);
  const now=Math.floor(Date.now()/1000),action=d.action;
- if(action==='health'){await q('SELECT 1 FROM projects LIMIT 1').all();return {configured:true,version:'0.21.1',provider:'cloudflare-d1'}}
+ if(action==='health'){await q('SELECT 1 FROM projects LIMIT 1').all();return {configured:true,version:'0.21.2',provider:'cloudflare-d1'}}
  if(action==='rate'){
   if(!Array.isArray(d.keys)||d.keys.length!==2||!d.keys.every(hex))fail(400,'Invalid limit keys');
   const window=Math.floor(now/900);
@@ -66,7 +66,7 @@ async function dispatch(d,db){
  if(!r)fail(409,'Phiên bản đã thay đổi; không ghi đè');return {project:project(r)}
 }
 export default {async fetch(req,env){
- try{if(new URL(req.url).pathname==='/health'&&req.method==='GET'){await env.DB.prepare('SELECT 1 FROM projects LIMIT 1').all();return json({ok:true,version:'0.21.1',provider:'d1'})}if(new URL(req.url).pathname!=='/internal'||req.method!=='POST')return json({error:'Not found'},404);
+ try{if(new URL(req.url).pathname==='/health'&&req.method==='GET'){await env.DB.prepare('SELECT 1 FROM projects LIMIT 1').all();return json({ok:true,version:'0.21.2',provider:'d1'})}if(new URL(req.url).pathname!=='/internal'||req.method!=='POST')return json({error:'Not found'},404);
  if(!await authorized(req,env))return json({error:'Forbidden'},403);
  if(!req.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'JSON required'},415);
  const raw=await req.text();if(new TextEncoder().encode(raw).length>600000)return json({error:'Too large'},413);
