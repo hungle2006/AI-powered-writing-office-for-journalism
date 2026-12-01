@@ -6,6 +6,9 @@ const userView=u=>({id:u.id,email:u.email});
 const project=r=>({...JSON.parse(r.payload),id:r.id,revision:r.revision,created_at:r.created_at,updated_at:r.updated_at});
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 const jwksCache=new Map();
+// Public, issuer-pinned emergency cache. Expires strictly after six hours.
+const OUTAGE_SNAPSHOT={"issuer":"https://oidc.vercel.com/hope-1091","source":"https://oidc.vercel.com/hope-1091/.well-known/jwks","notBefore":1796115600,"expiresAt":1796137200,"keys":[{"kty":"RSA","n":"nKs4FyU8v2eAjTI6G55lcla1POIARYRDV84dYQ74V7g-c_CjT-3t8jV0kdyntWKfSIjDw8HnlOOIYE3kXcpvNGA9Shx6DUqpqxP5bx6JQN_GogAzsOqmcWzr71-rkoRbbBCwVlEydsSUfQAITTxDg9t5iRnZfIOHu8Yy9aIv9L_eILqWNrWblilDdUj1qlJz5ekxnGFGkQ2ld1IMpeXQmpdxb7OoqXOy8lO1jIlkGtixLb278siSKyx8nZFOWCKX1lC9gr83Zg6LqRWau0UpaZxphyA4mqUaSItkBtphNKr0V_JZeZ-ktGHda9Pvyxzxj_Uvp5fPGRuO4_4VNWzNoQ","e":"AQAB","kid":"mrk-4302ec1b670f48a98ad61dade4a23be7","use":"sig","alg":"RS256"},{"kty":"RSA","n":"ykCYF2a9BD36fGCK0O4TAYTE-wv2ZvE89BBEUJDgfIx02r6b_pAi9-95fV1I2Vdi56WCtWEGZfkQeH5k136NH5x1ZLSToGP5mvvOWH5Dehi6R9UAygVhfB6qNqTYfcvHDYP5pXmcTBp1qseVH5nIIjR_vGLHiu11f1FLM2DQynrLr6o5IpsgbbVSC51x-ce0tHc3Lo_PXVgSSRh_d_UDbZJIMj8SzvBuon1AeHDrtuwfug4WeCxmFsEAGpaXMjmmxEojNxIgWyEiqa-fezVTuPDmmxv28cJsJEoGDZbZiAuTXu7RlYiJNeC50XjJ5JsgFSh55QfK7NTPIsCe5Lx4kw","e":"AQAB","kid":"c0fdbe68-8811-47a0-8cd4-6b7a2ffbc905","use":"sig","alg":"RS256"}]};
+export function outageKeys(iss,now,snapshot=OUTAGE_SNAPSHOT){return iss===snapshot.issuer&&Number.isSafeInteger(now)&&now>=snapshot.notBefore&&now<snapshot.expiresAt&&snapshot.expiresAt-snapshot.notBefore<=21600?snapshot.keys:null;}
 async function authorized(req,env){
  let phase='parse';
  try{
@@ -29,11 +32,23 @@ async function authorized(req,env){
   phase='jwks_fetch';
   let cached=jwksCache.get(iss);
   if(!cached||cached.expires<now||!cached.keys.some(x=>x.kid===h.kid)){
-   const r=await fetch(iss+'/.well-known/jwks',{redirect:'error',headers:{Accept:'application/json','User-Agent':'AI-Writing-Office/0.21.3'},signal:AbortSignal.timeout(8000)});
-   if(!r.ok)return 'jwks_http';
-   phase='jwks_parse';
-   const body=await r.json();if(!Array.isArray(body.keys))return 'jwks_format';
-   cached={keys:body.keys,expires:now+300};jwksCache.set(iss,cached)
+   let r;
+   try{r=await fetch(iss+'/.well-known/jwks',{redirect:'error',headers:{Accept:'application/json','User-Agent':'AI-Writing-Office/0.21.3'},signal:AbortSignal.timeout(8000)})}catch{
+    const fallback=outageKeys(iss,now);
+    if(!fallback)return 'jwks_fetch_error';
+    cached={keys:fallback,expires:now,source:'outage_snapshot'};
+   }
+   if(r){
+    if(!r.ok){
+     if(r.status<500)return 'jwks_http';
+     const fallback=outageKeys(iss,now);if(!fallback)return 'jwks_http';
+     cached={keys:fallback,expires:now,source:'outage_snapshot'};
+    }else{
+     phase='jwks_parse';
+     const body=await r.json();if(!Array.isArray(body.keys))return 'jwks_format';
+     cached={keys:body.keys,expires:now+300,source:'live'};jwksCache.set(iss,cached)
+    }
+   }
   }
   phase='key_lookup';
   const jwk=cached.keys.find(x=>x.kid===h.kid&&x.kty==='RSA'&&(!x.alg||x.alg==='RS256')&&(!x.use||x.use==='sig'));if(!jwk)return 'key';

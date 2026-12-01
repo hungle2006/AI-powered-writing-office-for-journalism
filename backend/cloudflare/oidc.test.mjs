@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import worker from './worker.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import worker,{outageKeys} from './worker.mjs';
 const enc=new TextEncoder(),b64=x=>Buffer.from(x).toString('base64url');
 test('OIDC requires a valid signature and exact preview project identity',async()=>{
  const {publicKey,privateKey}=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
@@ -10,3 +10,5 @@ test('OIDC requires a valid signature and exact preview project identity',async(
  async function call(token){return worker.fetch(new Request('https://worker.example/internal',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'health'})}),env)}
  try{assert.equal((await call(await jwt(claims))).status,200);assert.equal((await call(await jwt({...claims,exp:now+7200}))).status,200);for(const p of [{...claims,environment:'production'},{...claims,project_id:'another'},{...claims,exp:now-1},{...claims,aud:'wrong'},{...claims,exp:now+7201},{...claims,iat:now+120,nbf:now+120,exp:now+3600},{...claims,nbf:now+120},{...claims,nbf:undefined},{...claims,iat:now+1,exp:now+1},{...claims,nbf:now+3600}])assert.equal((await call(await jwt(p))).status,403);assert.equal((await call(await jwt(claims,true))).status,403);assert.equal((await call('invalid')).status,403)}finally{globalThis.fetch=old}
 });
+
+test('emergency public keys are issuer-bound and expire, never accepted from request',()=>{const snapshot={issuer:'https://oidc.vercel.com/hope-1091',notBefore:100,expiresAt:200,keys:[{kid:'test'}]};assert.deepEqual(outageKeys(snapshot.issuer,100,snapshot),snapshot.keys);assert.equal(outageKeys(snapshot.issuer,200,snapshot),null);assert.equal(outageKeys(snapshot.issuer,99,snapshot),null);assert.equal(outageKeys('https://oidc.vercel.com/other',150,snapshot),null);assert.equal(outageKeys(snapshot.issuer,150,{...snapshot,expiresAt:50000}),null)});
