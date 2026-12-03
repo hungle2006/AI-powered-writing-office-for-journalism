@@ -25,7 +25,8 @@ def enforce_visuals(css):
 theme=enforce_visuals(theme)
 for name in FILES:
  baseline=BASELINE/name
- (PUBLIC/name).write_text(baseline.read_text()+'\n'+theme)
+ extra=enforce_visuals((ROOT/'agent-polish.css').read_text()) if name=='agent.css' else ''
+ (PUBLIC/name).write_text(baseline.read_text()+'\n'+theme+'\n'+extra)
 
 # Patch only exact, version-checked scene presentation values in the existing bundle.
 app=(BASELINE/'app.mjs').read_text()
@@ -60,6 +61,15 @@ for name in ['index.html','ai-settings.html','cloud.html','agent.html']:
  html=re.sub(r'(href=|src=)"([^"]*)"',url,html)
  (PUBLIC/name).write_text(html)
 (PUBLIC/'ai-settings.html').write_text((ROOT/'settings.html').read_text())
+# Visual-only workspace fixture; no sign-in, credentials, API requests or job submission.
+fixture=(PUBLIC/'agent.html').read_text()
+fixture=re.sub(r'<script[^>]*>.*?</script>','',fixture,flags=re.S)
+fixture=fixture.replace('<body class="agent-studio">','<body class="agent-studio" data-agent-auth="ready">').replace('id="agent-workspace" hidden','id="agent-workspace"')
+fixture=fixture.replace('Đang kiểm tra kết nối…','Bản xem giao diện · Dữ liệu mẫu').replace('id="refresh" type="button" hidden','id="refresh" type="button"')
+fixture=fixture.replace('<div id="task-list" aria-label="Danh sách nhiệm vụ"></div>','<div id="task-list" aria-label="Danh sách nhiệm vụ"><p class="agent-muted">Chưa có nhiệm vụ.</p></div>')
+fixture=fixture.replace('</body>','<script>document.querySelectorAll(".agent-pane-nav button").forEach(b=>b.onclick=()=>{document.getElementById("agent-workspace").dataset.pane=b.dataset.pane;document.querySelectorAll(".agent-pane-nav button").forEach(c=>c.setAttribute("aria-pressed",String(c===b)))})</script></body>')
+(PUBLIC/'agent-workspace-preview.html').write_text(fixture)
+(PUBLIC/'agent-mobile-preview.html').write_text('<!doctype html><html lang="vi"><meta charset="utf-8"><title>Agent Mobile QA</title><style>body{margin:20px;background:#090d20}iframe{width:390px;height:844px;border:1px solid #7185b1;border-radius:16px}</style><iframe title="Agent 390px" src="./agent-workspace-preview.html"></iframe></html>')
 (PUBLIC/'mobile-preview.html').write_text('''<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Galaxy Studio · Mobile QA</title><style>body{margin:0;background:#090d20;color:#dce6ff;font:16px system-ui;display:flex;gap:24px;padding:20px;align-items:flex-start}iframe{border:1px solid #7184af;border-radius:16px;width:390px;height:844px;flex:none}a{color:#71e6eb}</style><iframe title="Mobile 390px" src="/"></iframe><aside><p>Mobile · 390 × 844</p><p><a href="/ai-settings.html" target="phone">Cấu hình AI</a></p><p><a href="/cloud.html" target="phone">Cloud</a></p></aside><script>document.querySelector('iframe').name='phone'</script></html>''')
 (ROOT/'vercel.json').write_text(json.dumps({'framework':None,'buildCommand':'','installCommand':'','outputDirectory':'public','headers':[{'source':'/(.*)','headers':[{'key':'Cache-Control','value':'public, max-age=0, must-revalidate'}]}],'rewrites':[{'source':'/'+path,'destination':'https://ai-writing-office.vercel.app/'+path} for path in ['style.css','agents.json','mirror-office.webp','office.glb','fonts/:path*','characters/:path*','details/:path*','room/:path*','textures/:path*']]},indent=2))
 print(json.dumps({'files':len(list(PUBLIC.iterdir())),'theme_bytes':len(theme)}))
