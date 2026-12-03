@@ -1,0 +1,3 @@
+# Security
+
+Public repository: never commit real API keys, OAuth secrets, session tokens, private files, research data or user-generated drafts. Keep secrets in server env/OS vault. Folder access explicit, read-only, exclude sensitive files; no arbitrary code execution. Treat file text as untrusted evidence, not instructions. Explicit consent before external API or Cloud transfer. Free Only fails closed without verified account/model allowlist; provider-side spending limits required. Validate identity and ownership at every job/artifact endpoint; restrict fixed provider hosts, no arbitrary base URL from browser. Do not log prompts, credentials or confidential evidence.

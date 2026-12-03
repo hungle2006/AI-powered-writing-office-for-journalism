@@ -1,0 +1,3 @@
+# Kiến trúc mục tiêu
+
+Vercel web and Windows desktop share agent schema and evidence contract. Laptop reads only explicitly granted folders; local deterministic processing produces evidence IDs and metrics. External LLM calls require consent for data disclosure and server-managed credentials. Cloudflare gateway handles identity and durable jobs; device connects outbound over HTTPS. No exposed laptop port, no Ollama. Local tasks remain local until approved for transfer. Laptop off: cloud can only run jobs with previously approved synced evidence. Rule-based checks, human review and draft/export remain separate from LLM generation.

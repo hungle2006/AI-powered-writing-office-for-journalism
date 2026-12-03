@@ -1,0 +1,198 @@
+{
+  "deployment": "dpl_5SEgzKWUrCg4kpyGGyoaFkG6qcik",
+  "origin": "https://ai-writing-office.vercel.app/",
+  "source_tree": [
+    {
+      "path": "web/vercel-office/api/approval.py",
+      "sha1": "dd489d13332f6d4aa30031469eb5172f200f49ad"
+    },
+    {
+      "path": "web/vercel-office/api/cloud.py",
+      "sha1": "70274b28ee948f6ba5c2a55324d2b55588b66aac"
+    },
+    {
+      "path": "web/vercel-office/api/editorial.py",
+      "sha1": "c4ea12382cdfadf2697b0cb6deacf60c4b39b091"
+    },
+    {
+      "path": "web/vercel-office/api/run.py",
+      "sha1": "14bca54b55d40a2a47370b65607af874c512a109"
+    },
+    {
+      "path": "web/vercel-office/build_ui.py",
+      "sha1": "e291ed336691f2c10bf8312ea192e3fff5115776"
+    },
+    {
+      "path": "web/vercel-office/editorial.py",
+      "sha1": "04c1484c385087fa408c090d3fee5d5dc1555d58"
+    },
+    {
+      "path": "web/vercel-office/fixture_workflow.py",
+      "sha1": "fcbe5cc027d16d2222426cf181b293e1d2910479"
+    },
+    {
+      "path": "web/vercel-office/hydrate_assets.py",
+      "sha1": "2c1704224df4bfafd88e4269647d1dcb36acef91"
+    },
+    {
+      "path": "web/vercel-office/office_graph.py",
+      "sha1": "56d65857380c7af05b33f905f99d1fe2fceb4120"
+    },
+    {
+      "path": "web/vercel-office/public/agent.mjs",
+      "sha1": "4e9ec788875209c6f63483efa30d66bc3115384a"
+    },
+    {
+      "path": "web/vercel-office/public/ai-settings-glassy.css",
+      "sha1": "fb4d3075434a7625b4dd3087bd74f6c273d3918d"
+    },
+    {
+      "path": "web/vercel-office/public/ai-settings-nav.js",
+      "sha1": "0683e0210a5bd25e94b15d0ed2225106e527733b"
+    },
+    {
+      "path": "web/vercel-office/public/cloud-google.mjs",
+      "sha1": "e6136de854d6e310d82e4381c829456c468aa7bf"
+    },
+    {
+      "path": "web/vercel-office/public/sky-studio.css",
+      "sha1": "9727c59064444690f1114d77cb2f1eba9bdbbf20"
+    },
+    {
+      "path": "web/vercel-office/requirements.txt",
+      "sha1": "e0c15d499abf00c19607af1440fabde33c53c0fd"
+    },
+    {
+      "path": "web/vercel-office/test_hybrid.mjs",
+      "sha1": "79ee42d7c3800ee99e756e13d6ac0d9fa36466bf"
+    },
+    {
+      "path": "web/vercel-office/ui-manifest.json",
+      "sha1": "e47ff8f7035f3c5d63bf6f3d3b9872fb6864256f"
+    },
+    {
+      "path": "web/vercel-office/ui/hybrid-desk.css",
+      "sha1": "17426133b485a17f6c38ea3e3fd7ccf4e9731776"
+    },
+    {
+      "path": "web/vercel-office/ui/hybrid-desk.mjs",
+      "sha1": "62ee1ba58ffed7c6095a0e794312dd357e420fdf"
+    },
+    {
+      "path": "web/vercel-office/vercel.json",
+      "sha1": "5e7c6da7d07a9d161ed3a9962971f75e6f795ca6"
+    }
+  ],
+  "public_assets": [
+    {
+      "path": "ai-settings.html",
+      "size": 6480,
+      "sha1": "5079900bded45db0522b86433b697249753e98c5"
+    },
+    {
+      "path": "cloud.html",
+      "size": 8991,
+      "sha1": "618de6023246d7ef58db3d0df270820c025fbc45"
+    },
+    {
+      "path": "agent.html",
+      "size": 7191,
+      "sha1": "f000e496d1dbb8eddfacc37f7e04742d22a787cc"
+    },
+    {
+      "path": "index.html",
+      "size": 12205,
+      "sha1": "2b795ff64d684202c52c147f4594a97f2043e62f"
+    },
+    {
+      "path": "app.mjs",
+      "size": 664080,
+      "sha1": "471550477ebaa71c25545f6e8ffa580ba0b7503d"
+    },
+    {
+      "path": "cloud-workspace.css",
+      "size": 73915,
+      "sha1": "922283558d39fc91248f642e84ed4f41c91bb55d"
+    },
+    {
+      "path": "agent.css",
+      "size": 70743,
+      "sha1": "3fbf0a4d952288a2183f074b4f58256f1e2bffc9"
+    },
+    {
+      "path": "glassy-ui.mjs",
+      "size": 8475,
+      "sha1": "272cdee1d6d012004cb7961be887f56b31425fde"
+    },
+    {
+      "path": "settings-studio.css",
+      "size": 42559,
+      "sha1": "5d400f66941f182dfc1ad95298054af134182511"
+    },
+    {
+      "path": "settings-studio.mjs",
+      "size": 5788,
+      "sha1": "e65768b60fd31d944412a38c9bf4fb15ae0373cf"
+    },
+    {
+      "path": "glassy-studio.css",
+      "size": 181626,
+      "sha1": "5ca4922378353c7d7ac378b396bf63ad08854f16"
+    },
+    {
+      "path": "hybrid.css",
+      "size": 6112,
+      "sha1": "c361d782c7832c90116a43ec64f6d85a1e1b4b01"
+    },
+    {
+      "path": "hybrid-studio.css",
+      "size": 5989,
+      "sha1": "e9ec5603c62e9c001d47a8d9bab01393a144be8c"
+    },
+    {
+      "path": "office-hybrid-unified.css",
+      "size": 13011,
+      "sha1": "1d70763e4c46a50d76e33f7605d9a3e19ec7cf97"
+    },
+    {
+      "path": "hybrid.mjs",
+      "size": 6062,
+      "sha1": "54087efe18e3c34dd42a1a4fb22d801a59d7cee3"
+    },
+    {
+      "path": "hybrid-core.mjs",
+      "size": 2661,
+      "sha1": "9f575a9463732a8da0b9735bbd97e00c76144ab5"
+    },
+    {
+      "path": "hybrid-nav.css",
+      "size": 665,
+      "sha1": "2c37c05001f8d1640855dd4696923cc921bf9130"
+    },
+    {
+      "path": "hybrid.html",
+      "size": 7059,
+      "sha1": "dec30fab8ed8a4dbd08793ba3011c95f9ee61446"
+    },
+    {
+      "path": "hybrid-desk.css",
+      "size": 12697,
+      "sha1": "17426133b485a17f6c38ea3e3fd7ccf4e9731776"
+    },
+    {
+      "path": "hybrid-viewport.css",
+      "size": 10513,
+      "sha1": "e964518968104daff873944f74c515fd10936e92"
+    },
+    {
+      "path": "hybrid-desk.mjs",
+      "size": 1485,
+      "sha1": "62ee1ba58ffed7c6095a0e794312dd357e420fdf"
+    },
+    {
+      "path": "hybrid-deeplink.js",
+      "size": 197,
+      "sha1": "58c1ebe369286911d0ae37ec1fedb59b84ab7196"
+    }
+  ]
+}
