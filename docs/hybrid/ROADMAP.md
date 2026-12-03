@@ -1,5 +1,10 @@
 # Lộ trình Hybrid
 
+## Account quota + PDF checkpoint
+
+Implemented PDF text extraction, account AI gateway with D1 quota migration source, and local 12-role preparation DAG. Remaining: reconcile current cloud source with deployed worker, review and apply migration only in approved isolated environment, provision free-model account configuration, test deployed OAuth and end-to-end quota, integrate external DAG execution with durable cloud state, device pairing and Windows installer. Do not promote before acceptance.
+
+
 ## Evidence integration checkpoint — 2026-12-03
 
 Implemented bounded DOCX/XLSX extraction and local-only Evidence Pack review/draft export for journalism and academic workflows. Check CI and preview logs for verification; no claim of live AI, PDF, Windows or Cloud sync. Source parity and account auth remain release gates.

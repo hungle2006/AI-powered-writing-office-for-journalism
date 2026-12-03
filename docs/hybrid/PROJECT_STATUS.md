@@ -1,5 +1,13 @@
 # Trạng thái dự án — 03/12/2026
 
+## Account quota + PDF + DAG integration development checkpoint
+
+- PDF text extraction in resource-limited POSIX subprocess, pypdf pinned; no OCR or encrypted PDF support.
+- Account-scoped AI gateway through existing `/api/cloud` session, expiring approval and owner allowlist. Atomic D1 request ledger code + migration and SQLite fixtures; migration not applied to Cloudflare, no deployed Worker auth claim. No live keys. Default disabled.
+- Local 12-role DAG template performs three deterministic preparation steps and pauses before external AI, exports status without checkpoints or source content. No live device sync.
+- Preview replaces operator token UI with account-scoped route; previous production remains unchanged. See CI and Vercel logs for test status.
+
+
 ## Current verified checkpoint: local evidence + durable DAG primitives
 
 - Development head before this milestone: `ba5e1a8a421cd8072e674f9f8d3a04f4c3350406`, branch `hybrid/source-stabilization-v30`.
