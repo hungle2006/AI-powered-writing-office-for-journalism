@@ -4,20 +4,18 @@ Production website: https://ai-writing-office.vercel.app/ .
 
 This directory contains the authored production UI. Preview HTML copies, mobile test pages, Agent fixtures and the obsolete settings stylesheet have been removed from the build.
 
-## Runtime
+## Runtime — consolidated 2026-12-03
 
-Production requires both Vercel projects:
-
-- ai-writing-office: application HTML, authenticated APIs, fonts and 3D assets. Keep deployment dpl_4YCJ1qTvhbue4f6sWKA9nGD63QUf while the production alias points to it.
-- ai-office-galaxy-theme: eight production UI assets, a dependency of the main website. Current clean deployment: dpl_4x3VHNATriSAh7DM9bqnDqMGtdt3. This is not a redundant preview project.
-
-The main project's Production UI assets route serves these eight paths from the asset project: glassy-studio.css, cloud-workspace.css, agent.css, settings-studio.css, app.mjs, glassy-ui.mjs, settings-studio.mjs and ai-settings.html.
-
-Preview deployments are disabled for both projects. This project's vercel.json also disables Git-triggered deployments. Production publication is explicit.
+- Production uses **ai-writing-office** only, deployment `dpl_FQAscL4d66eYjvpL92YtiNGq9yAU`.
+- All eight UI artifacts are present in the main deployment, alongside the original four Python APIs and verified 3D/public assets.
+- Vercel project routing has zero rules after removal of the external UI rewrite (version `1949208f-041a-496e-952d-3ba32090909e`).
+- The former ai-office-galaxy-theme project is no longer a runtime dependency. Retain it temporarily for rollback until authenticated and device QA completes; owner can delete it in Vercel.
+- Build source is the previous main Vercel source snapshot plus `merge_ui.py`; the main build verifies the production UI SHA-1 manifest before copying assets. The exact deployed backend source snapshot is not fully represented in Git, so this repository is not yet a standalone reproduction of the full production release.
+- Do not deploy this theme directory as a separate Vercel project. Future UI releases must be integrated into the main application's build.
 
 ## Build
 
-Run python3 build.py. Only the eight artifacts above may remain in generated public/. Other generated files are pruned. Ignored baseline/ retains only the five CSS/JS inputs required by the current build, without HTML snapshots. Both generated outputs and baseline snapshots are excluded from Git.
+For authoring the theme locally, run python3 build.py. Its generated UI artifacts must be included in the main application, not deployed separately. Only the eight artifacts above may remain in generated public/. Other generated files are pruned. Ignored baseline/ retains only the five CSS/JS inputs required by the current build, without HTML snapshots. Both generated outputs and baseline snapshots are excluded from Git.
 
 The builder applies count-checked presentation edits to the existing 3D bundle and appends the authored UI refinements. Geometry, workflow, authentication and database behavior retain their implementations. AI settings preserve the awo-v29-preview-config storage key for compatibility with saved configurations; this historical key does not cause preview deployments.
 
