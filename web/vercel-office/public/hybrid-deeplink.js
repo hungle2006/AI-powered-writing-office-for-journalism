@@ -1,0 +1,1 @@
+(()=>{const open=()=>{if(location.hash==='#writing')document.getElementById('writing-tab')?.click()};window.addEventListener('load',open,{once:true});window.addEventListener('hashchange',open)})();
