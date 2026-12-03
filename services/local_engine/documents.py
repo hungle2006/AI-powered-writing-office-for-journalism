@@ -26,6 +26,9 @@ def xml(z,name):
   return ET.fromstring(text)
  except (KeyError,UnicodeError,ET.ParseError,zipfile.BadZipFile):raise Denied("Invalid or missing XML") from None
 def extract(grant,name):
+ if PurePosixPath(name).suffix.lower()=='.pdf':
+  from .pdf_evidence import extract_pdf
+  return extract_pdf(grant,name)
  raw=grant.read_document(name);sha=hashlib.sha256(raw).hexdigest();facts=[];chars=0
  def add(location,value):
   nonlocal chars

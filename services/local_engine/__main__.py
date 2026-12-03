@@ -12,7 +12,7 @@ def main():
     parser.add_argument('--folder', required=True, help='Explicit grant to this folder for this invocation')
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--csv', help='Relative CSV path')
-    group.add_argument('--document', help='Relative DOCX or XLSX path')
+    group.add_argument('--document', help='Relative DOCX, XLSX or PDF path')
     parser.add_argument('--split', choices=('training', 'validation', 'test', 'unspecified'), default='unspecified')
     parser.add_argument('--output', required=True, help='New JSON file outside the granted folder')
     args = parser.parse_args()

@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 
 TEXT = frozenset(('.txt', '.md', '.csv', '.json', '.xml', '.yaml', '.yml',
                   '.py', '.js', '.ts', '.c', '.cpp', '.h', '.log'))
-DOCUMENTS = frozenset(('.docx', '.xlsx'))
+DOCUMENTS = frozenset(('.docx', '.xlsx', '.pdf'))
 DENY = frozenset(('node_modules', '__pycache__', 'credentials', 'secrets',
                   'id_rsa', 'id_ed25519', 'credentials.json', 'secrets.json'))
 
