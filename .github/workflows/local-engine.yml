@@ -2,7 +2,7 @@ name: Local engine and AI safety
 on:
   push:
     branches: ['hybrid/source-stabilization-v30']
-    paths: ['services/local_engine/**', 'tests/local_engine/**', 'services/ai/**', 'web/vercel-office/live_ai.py', 'web/vercel-office/test_live_ai.py', 'scripts/prepare_offline_preview.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
+    paths: ['services/local_engine/**', 'tests/local_engine/**', 'services/ai/**', 'web/vercel-office/public/evidence-review*', 'web/vercel-office/test_evidence_review.mjs', 'web/vercel-office/live_ai.py', 'web/vercel-office/test_live_ai.py', 'scripts/prepare_offline_preview.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   pull_request:
     paths: ['services/local_engine/**', 'tests/local_engine/**', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   workflow_dispatch:
@@ -33,5 +33,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node web/vercel-office/test_evidence_review.mjs
       - run: npm test
       - run: node --test backend/cloudflare/oidc.test.mjs

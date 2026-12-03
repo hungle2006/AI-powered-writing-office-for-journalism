@@ -1,5 +1,10 @@
 # Lộ trình Hybrid
 
+## Evidence integration checkpoint — 2026-12-03
+
+Implemented bounded DOCX/XLSX extraction and local-only Evidence Pack review/draft export for journalism and academic workflows. Check CI and preview logs for verification; no claim of live AI, PDF, Windows or Cloud sync. Source parity and account auth remain release gates.
+
+
 ## Resume checkpoint — 2026-12-03
 
 Completed this milestone (development only): read-only bounded POSIX file grant; deterministic CSV Evidence Pack + real JSON export CLI; SQLite DAG primitives with fan-out/fan-in, checkpoints, fenced leases, owner isolation, input-aware idempotency and external-task fail-closed; uncertain fallback fix; offline asset CI; dependency lock.
