@@ -21,10 +21,11 @@ def enforce_visuals(css):
  return re.sub(r'(?P<start>[{;]\s*)(?P<key>color|background(?:-color|-image|-size|-attachment)?|border(?:-color|-top(?:-color)?)?|box-shadow|text-shadow)\s*:(?P<value>[^;{}]+)(?=[;}])',
   lambda m:m['start']+m['key']+':'+m['value'].replace('!important','').strip()+'!important',css)
 theme=enforce_visuals(theme)
+contrast=(ROOT/'editorial-contrast.css').read_text()
 for name in FILES:
  baseline=BASELINE/name
  extra=enforce_visuals((ROOT/'agent-polish.css').read_text()) if name=='agent.css' else ''
- (PUBLIC/name).write_text(baseline.read_text()+'\n'+theme+'\n'+extra+'\n'+enforce_visuals((ROOT/'aurora.css').read_text()))
+ (PUBLIC/name).write_text(baseline.read_text()+'\n'+theme+'\n'+extra+'\n'+enforce_visuals((ROOT/'aurora.css').read_text())+'\n'+contrast)
 
 # Patch only exact, version-checked scene presentation values in the existing bundle.
 app=(BASELINE/'app.mjs').read_text()
@@ -42,7 +43,7 @@ if marker not in app:
 (PUBLIC/'app.mjs').write_text(app)
 polish=(ROOT/'studio-polish.mjs').read_text()
 (PUBLIC/'glassy-ui.mjs').write_text((BASELINE/'glassy-ui.mjs').read_text().split('// Presentation-only refinements.')[0]+'\n'+polish)
-(PUBLIC/'settings-studio.css').write_text(enforce_visuals((ROOT/'settings.css').read_text()+'\n'+(ROOT/'aurora.css').read_text()))
+(PUBLIC/'settings-studio.css').write_text(enforce_visuals((ROOT/'settings.css').read_text()+'\n'+(ROOT/'aurora.css').read_text())+'\n'+contrast)
 (PUBLIC/'settings-studio.mjs').write_text((ROOT/'settings.mjs').read_text())
 
 (PUBLIC/'ai-settings.html').write_text((ROOT/'settings.html').read_text())
