@@ -3,9 +3,14 @@ from pathlib import Path
 import shutil,struct,zlib
 root=Path(__file__).resolve().parent
 out=root/"dist";out.mkdir(exist_ok=True)
-for name in ("index.html","desktop.mjs","desktop.css"):shutil.copyfile(root/"ui"/name,out/name)
+for name in ("index.html","desktop.mjs","desktop.css","research-core.mjs","research-parsers.mjs","research.mjs"):shutil.copyfile(root/"ui"/name,out/name)
 web=root.parent/"web/vercel-office/public"
 for name in ("evidence-review-core.mjs","hybrid-core.mjs"):shutil.copyfile(web/name,out/name)
+# Bundle pinned PDF.js locally, no CDN at runtime.
+pdf=root/"node_modules/pdfjs-dist"
+vendor=out/"vendor";vendor.mkdir(exist_ok=True)
+for name in ("pdf.mjs","pdf.worker.mjs"):shutil.copyfile(pdf/"legacy/build"/name,vendor/name)
+shutil.copyfile(pdf/"LICENSE",vendor/"PDFJS-LICENSE.txt")
 # Original simple geometric brand mark, no external icon assets.
 n=32
 pixels=bytearray()

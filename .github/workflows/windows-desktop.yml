@@ -22,7 +22,11 @@ jobs:
         with:
           node-version: '24'
       - uses: dtolnay/rust-toolchain@stable
+      - run: npm install --ignore-scripts --omit=optional --no-audit --no-fund
       - run: python prepare.py
+      - run: node test_research.mjs
+      - run: node --check dist/research-parsers.mjs
+      - run: node --check dist/research.mjs
       - run: node --check dist/desktop.mjs
       - run: node ../web/vercel-office/test_evidence_review.mjs
       - run: cargo test --manifest-path src-tauri/Cargo.toml
@@ -35,7 +39,7 @@ jobs:
           $files | Get-FileHash -Algorithm SHA256 | Format-List | Out-String | Set-Content installer-sha256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ai-writing-office-windows-x64-preview
+          name: ai-writing-office-windows-x64-research-preview
           path: |
             desktop/src-tauri/target/release/bundle/nsis/*.exe
             desktop/installer-sha256.txt
