@@ -1,0 +1,1 @@
+document.getElementById('ai-settings-tab')?.addEventListener('click',()=>{location.assign('./ai-settings.html')});

@@ -1,7 +1,7 @@
 // UI-only layer, original modules retained.
 const $=id=>document.getElementById(id);
 const team=$('team-drawer'),teamToggle=$('team-toggle'),settings=document.querySelector('.dock-settings');
-function showTeam(show,focus=false){team.hidden=!show;teamToggle.setAttribute('aria-expanded',String(show));if(show&&focus&&!matchMedia('(prefers-reduced-motion: reduce)').matches)team.animate([{opacity:0,transform:'translateX(8px)'},{opacity:1,transform:'translateX(0)'}],{duration:220,easing:'cubic-bezier(0.32,0.72,0,1)'});if(focus)(show?$('team-close'):teamToggle).focus()}
+function showTeam(show,focus=false){team.hidden=!show;teamToggle.setAttribute('aria-expanded',String(show));if(focus)(show?$('team-close'):teamToggle).focus()}
 teamToggle.addEventListener('click',()=>showTeam(team.hidden,true));$('team-close').addEventListener('click',()=>showTeam(false,true));
 $('view-replay').addEventListener('click',()=>showTeam(true));$('writing-tab').addEventListener('click',()=>{settings.open=false;showTeam(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const open=[...document.querySelectorAll('.about-menu[open],.draft-menu[open],.dock-settings[open]')].at(-1);if(open){open.open=false;open.querySelector('summary').focus()}else if(!team.hidden&&!$('office-panel').hidden)showTeam(false,true)}});
@@ -9,7 +9,7 @@ document.addEventListener('click',e=>{for(const menu of document.querySelectorAl
 const hint=$('scene-hint'),hideHint=()=>hint.classList.add('is-hidden');setTimeout(hideHint,4000);$('viewport').addEventListener('pointerdown',hideHint,{once:true});$('viewport').addEventListener('wheel',hideHint,{once:true,passive:true});
 const indicator=$('project-indicator');function updateIndicator(){const v=indicator.textContent;if(v==='Đã lưu trên trình duyệt')indicator.textContent='Lưu cục bộ';indicator.dataset.error=String(v.startsWith('Không lưu'))}
 new MutationObserver(updateIndicator).observe(indicator,{childList:true,characterData:true,subtree:true});updateIndicator();
-const projectList=$('project-list');$('projects-toggle').addEventListener('click',()=>{projectList.hidden=!projectList.hidden;$('projects-toggle').setAttribute('aria-expanded',String(!projectList.hidden));$('projects-toggle').textContent=projectList.hidden?'+':'−';$('projects-toggle').setAttribute('aria-label',projectList.hidden?'Mở danh sách dự án':'Thu gọn dự án')});
+const projectList=$('project-list');$('projects-toggle').addEventListener('click',()=>{projectList.hidden=!projectList.hidden;$('projects-toggle').setAttribute('aria-expanded',String(!projectList.hidden));$('projects-toggle').textContent=projectList.hidden?'+':'−'});
 const kind=$('kind'),cards=$('kind-cards');cards.hidden=false;kind.hidden=true;
 function syncKind(){for(const b of cards.querySelectorAll('button')){b.setAttribute('aria-pressed',String(b.dataset.kind===kind.value));b.disabled=kind.disabled}}
 for(const b of cards.querySelectorAll('button'))b.addEventListener('click',()=>{kind.value=b.dataset.kind;kind.dispatchEvent(new Event('input',{bubbles:true}));syncKind()});
@@ -25,7 +25,7 @@ function renderMarkdown(value){if(value===lastDraft)return;lastDraft=value;previ
  }}
 function showEditor(edit){editing=edit;wrap.hidden=!edit;preview.hidden=edit;$('draft-read').setAttribute('aria-pressed',String(!edit));$('draft-edit').setAttribute('aria-pressed',String(edit));if(!edit)renderMarkdown(draft.value)}
 $('draft-read').addEventListener('click',()=>showEditor(false));$('draft-edit').addEventListener('click',()=>{showEditor(true);draft.focus()});
-function sync(){syncKind();const value=draft.value.trim();document.querySelector('.editor-actions').hidden=!value;renderMarkdown(draft.value);$('draft-count').textContent=value?new Intl.NumberFormat('vi-VN').format(value.split(/\s+/).length)+' từ':''}
+function sync(){syncKind();document.querySelector('.editor-actions').hidden=!draft.value.trim();renderMarkdown(draft.value)}
 draft.addEventListener('input',sync);for(const id of ['editor-title','editor-status','review-status','editor-events','project-list'])new MutationObserver(sync).observe($(id),{childList:true,characterData:true,subtree:true});
 $('new-project').addEventListener('click',()=>{showEditor(false);sync()});$('delete-project').addEventListener('click',()=>{document.querySelector('.draft-menu').open=false;showEditor(false);sync()});$('project-list').addEventListener('click',()=>{showEditor(false);sync()});$('writing-tab').addEventListener('click',sync);
 sync();showEditor(false);
