@@ -14,42 +14,7 @@
       ]
     }
   ],
-  "rewrites": [
-    {
-      "source": "/style.css",
-      "destination": "https://ai-writing-office.vercel.app/style.css"
-    },
-    {
-      "source": "/agents.json",
-      "destination": "https://ai-writing-office.vercel.app/agents.json"
-    },
-    {
-      "source": "/mirror-office.webp",
-      "destination": "https://ai-writing-office.vercel.app/mirror-office.webp"
-    },
-    {
-      "source": "/office.glb",
-      "destination": "https://ai-writing-office.vercel.app/office.glb"
-    },
-    {
-      "source": "/fonts/:path*",
-      "destination": "https://ai-writing-office.vercel.app/fonts/:path*"
-    },
-    {
-      "source": "/characters/:path*",
-      "destination": "https://ai-writing-office.vercel.app/characters/:path*"
-    },
-    {
-      "source": "/details/:path*",
-      "destination": "https://ai-writing-office.vercel.app/details/:path*"
-    },
-    {
-      "source": "/room/:path*",
-      "destination": "https://ai-writing-office.vercel.app/room/:path*"
-    },
-    {
-      "source": "/textures/:path*",
-      "destination": "https://ai-writing-office.vercel.app/textures/:path*"
-    }
-  ]
+  "git": {
+    "deploymentEnabled": false
+  }
 }
