@@ -302,3 +302,92 @@ html body .dashboard-heading>div>p:empty {display:none;}
  html body.editorial-studio .stage .campus-label p {font-size:11px;}
  html body.editorial-studio .stage #team-toggle {font-size:12px;padding:10px 12px;min-width:86px;}
 }
+
+/* Mobile editorial repair 20261203 — preserve the existing compact navigation state. */
+@media (max-width:1050px) {
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane="projects"] > .editor-main,
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane="prepare"] > .projects,
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane="draft"] > .projects,
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane="prepare"] > .editor-main > .draft-pane,
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane="draft"] > .editor-main > .prepare-pane {
+    display:none!important;
+  }
+  html body.editorial-studio #writing-panel .editor-shell [hidden] {display:none!important;}
+}
+@media (max-width:800px) {
+  html body.editorial-studio .studio-header {
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+    grid-template-rows:auto auto!important;height:auto!important;min-height:0!important;
+    width:calc(100% - 16px)!important;max-width:none!important;margin:8px auto 0!important;
+    padding:10px!important;gap:8px!important;position:relative!important;top:auto!important;
+    box-sizing:border-box;align-items:center!important;
+  }
+  html body.editorial-studio .studio-header .brand {grid-column:1;grid-row:1;min-width:0;gap:7px;}
+  html body.editorial-studio .studio-header .brand h1 {font-size:16px;white-space:normal;line-height:1.2;}
+  html body.editorial-studio .studio-header .topright {grid-column:2;grid-row:1;margin:0;gap:4px;}
+  html body.editorial-studio .studio-header .workspace-nav,
+  html body.editorial-studio .studio-header .workspace-nav:has(#agent-tab) {
+    grid-column:1/-1;grid-row:2;display:flex!important;flex-wrap:nowrap!important;
+    width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+    min-width:0;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important;
+    justify-content:flex-start!important;align-items:center;gap:4px;padding:4px;
+    scrollbar-width:none;box-sizing:border-box;
+  }
+  html body.editorial-studio .studio-header .workspace-nav::-webkit-scrollbar {display:none;}
+  html body.editorial-studio .studio-header .workspace-nav button {
+    flex:0 0 auto!important;min-height:44px!important;height:auto!important;max-height:none!important;
+    font-size:12px;white-space:nowrap!important;padding:8px 10px;
+  }
+  html body.editorial-studio:has(#writing-panel:not([hidden])) {
+    height:auto!important;min-height:100dvh;max-width:100%;overflow-y:auto!important;overflow-x:hidden;
+  }
+  html body.editorial-studio #writing-panel:not([hidden]) {
+    display:block!important;flex:none!important;width:calc(100% - 16px)!important;max-width:none!important;
+    height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+    padding:0!important;margin:8px auto 0!important;box-sizing:border-box;
+  }
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane] {
+    display:flex!important;flex-direction:column!important;gap:10px!important;
+    width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;
+    max-height:none!important;overflow:visible!important;padding:0!important;margin:0!important;
+  }
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane] > .compact-editor-nav {
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    position:relative!important;inset:auto!important;height:auto!important;min-height:52px;flex:none;
+    padding:4px;gap:4px;border-radius:13px;
+  }
+  html body.editorial-studio #writing-panel .compact-editor-nav button {
+    min-height:44px;font-size:13px;min-width:0;width:100%;white-space:nowrap;
+    background:#202e46!important;color:#c8d3e6!important;border:1px solid #53658055!important;
+  }
+  html body.editorial-studio #writing-panel .compact-editor-nav button[aria-pressed=true] {
+    background:#ff987b!important;color:#241c26!important;border-color:#ffb29b!important;
+  }
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane] > .editor-main {
+    display:block;position:static!important;width:100%!important;min-width:0!important;
+    height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+    padding:0!important;margin:0!important;
+  }
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane] :is(.projects,.prepare-pane,.draft-pane) {
+    position:relative!important;inset:auto!important;transform:none!important;width:100%!important;
+    min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;
+    overflow:visible!important;padding:14px!important;gap:12px!important;margin:0!important;
+    box-sizing:border-box;isolation:isolate;flex:none!important;opacity:1;visibility:visible;
+  }
+  html body.editorial-studio #writing-panel .editor-shell[data-compact-pane] .paper {
+    display:block;min-height:0!important;height:auto!important;max-height:none!important;
+    overflow:visible!important;padding:16px!important;box-sizing:border-box;
+  }
+  html body.editorial-studio #writing-panel .paper:has(.empty-draft):not(:has(#draft-edit-wrap:not([hidden]))) {
+    min-height:clamp(180px,32dvh,280px)!important;display:grid;place-items:center;
+  }
+  html body.editorial-studio #writing-panel .empty-draft {margin:0 auto!important;padding:16px 6px!important;max-width:32ch;line-height:1.6;}
+  html body.editorial-studio #writing-panel .draft-pane #draft {min-height:240px!important;max-width:100%;font-size:16px;}
+  html body.editorial-studio #writing-panel .prepare-action {position:static!important;inset:auto!important;flex:none!important;}
+  html body.editorial-studio #writing-panel #editor-run {width:100%;min-height:48px;}
+  html body.editorial-studio #writing-panel .editor-main :is(input,textarea,select) {font-size:16px!important;min-width:0;max-width:100%;}
+  html body.editorial-studio #writing-panel :is(.prepare-pane,.draft-pane) :is(pre,table) {max-width:100%;overflow-x:auto;}
+  html body.editorial-studio #writing-panel .draft-footer {flex:none;min-height:0!important;}
+  html body.editorial-studio #writing-panel #editor-activity {flex:none;}
+  html body.editorial-studio #writing-panel {padding-bottom:max(12px,env(safe-area-inset-bottom))!important;}
+}
