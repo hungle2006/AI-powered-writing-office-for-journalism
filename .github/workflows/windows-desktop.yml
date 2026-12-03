@@ -1,0 +1,43 @@
+name: Windows Desktop Preview
+on:
+  push:
+    branches: ['hybrid/source-stabilization-v30']
+    paths: ['desktop/**', '.github/workflows/windows-desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: python prepare.py
+      - run: node --check dist/desktop.mjs
+      - run: node ../web/vercel-office/test_evidence_review.mjs
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: npx --yes --package=@tauri-apps/cli@2 tauri build --bundles nsis
+      - name: Verify installer and record checksum
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*.exe')
+          if ($files.Count -ne 1 -or $files[0].Length -lt 100000) { throw 'Missing NSIS installer' }
+          $files | Get-FileHash -Algorithm SHA256 | Format-List | Out-String | Set-Content installer-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-writing-office-windows-x64-preview
+          path: |
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/installer-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
