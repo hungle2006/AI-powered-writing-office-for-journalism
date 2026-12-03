@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 
 TEXT = frozenset(('.txt', '.md', '.csv', '.json', '.xml', '.yaml', '.yml',
                   '.py', '.js', '.ts', '.c', '.cpp', '.h', '.log'))
+DOCUMENTS = frozenset(('.docx', '.xlsx'))
 DENY = frozenset(('node_modules', '__pycache__', 'credentials', 'secrets',
                   'id_rsa', 'id_ed25519', 'credentials.json', 'secrets.json'))
 
@@ -85,8 +86,14 @@ class FolderGrant:
             raise
 
     def read(self, name):
+        return self._read(name, binary=False)
+
+    def read_document(self, name):
+        return self._read(name, binary=True)
+
+    def _read(self, name, *, binary):
         components = parts(name)
-        if PurePosixPath(name).suffix.lower() not in TEXT:
+        if PurePosixPath(name).suffix.lower() not in (DOCUMENTS if binary else TEXT):
             raise Denied('Parser not supported; binary/archive/code execution prohibited')
         parent = self._directory(components[:-1])
         try:
@@ -104,9 +111,10 @@ class FolderGrant:
                         or (before.st_mtime_ns, before.st_ctime_ns, before.st_size)
                         != (after.st_mtime_ns, after.st_ctime_ns, after.st_size)):
                     raise Denied('File changed while reading; retry after completion')
-                if b'\x00' in raw:
-                    raise Denied('Binary text rejected')
-                raw.decode('utf-8-sig')  # Reject undecodable evidence, no silent replacement.
+                if not binary:
+                    if b'\x00' in raw:
+                        raise Denied('Binary text rejected')
+                    raw.decode('utf-8-sig')  # Reject undecodable evidence, no silent replacement.
                 return raw
         finally:
             os.close(parent)
@@ -137,7 +145,7 @@ class FolderGrant:
                         elif entry.is_file(follow_symlinks=False):
                             s = entry.stat(follow_symlinks=False)
                             found.append({'path': name, 'bytes': s.st_size,
-                                          'readable': Path(name).suffix.lower() in TEXT
+                                          'readable': Path(name).suffix.lower() in TEXT | DOCUMENTS
                                           and s.st_size <= self.max_bytes and s.st_nlink == 1})
             finally:
                 os.close(fd)
