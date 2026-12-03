@@ -1,0 +1,37 @@
+name: Local engine and AI safety
+on:
+  push:
+    branches: ['hybrid/source-stabilization-v30']
+    paths: ['services/local_engine/**', 'tests/local_engine/**', 'services/ai/**', 'web/vercel-office/live_ai.py', 'web/vercel-office/test_live_ai.py', 'scripts/prepare_offline_preview.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
+  pull_request:
+    paths: ['services/local_engine/**', 'tests/local_engine/**', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deterministic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m compileall -q services/local_engine services/ai/api_router_foundation.py
+      - run: python -m unittest discover -s tests/local_engine -v
+      - run: python -m unittest discover -s services/ai -p test_api_router_foundation.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_live_ai.py -v
+      - run: python scripts/recover_production_ui.py --verify
+      - run: python scripts/prepare_offline_preview.py --output build/offline-office
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: node --test backend/cloudflare/oidc.test.mjs

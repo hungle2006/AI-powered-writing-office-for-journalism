@@ -1,5 +1,19 @@
 # Trạng thái dự án — 03/12/2026
 
+## Current verified checkpoint: local evidence + durable DAG primitives
+
+- Development head before this milestone: `ba5e1a8a421cd8072e674f9f8d3a04f4c3350406`, branch `hybrid/source-stabilization-v30`.
+- Production observed READY: `dpl_HCgpCwWmevHYwirZz8WxTMnWvGvs`, `https://ai-writing-office.vercel.app/`. Its metadata supplies no Git SHA. No deployment was created/promoted in this milestone.
+- GET `/api/ai-live` returned HTTP 200, `enabled:false`, `freeOnly:true`. No live AI task was sent. No AI credential/allowlist names were present in the environment inventory; only names/scopes were inspected.
+- 126 older pinned public assets verify offline. This is not proof of parity with latest production. Six files in the older source inventory are missing; cloud.py/requirements/vercel.json differ. Latest source inventory and environment-name audit: `baseline-audit-20261203.json`.
+- Cloudflare metadata confirms existing `ai-writing-office-api-preview` Worker and `ai-writing-office-preview` D1. Deployed source, bindings and authenticated operation remain unverified; no Cloudflare resources/data changed.
+- Implemented runnable POSIX local evidence CLI, bounded read-only folder capability, CSV Decimal summaries with SHA256/record/column/split, JSON export, SQLite DAG dependency scheduling, owner predicates, leases, checkpoint/resume, idempotency and approval hold. See `LOCAL_ENGINE.md` and `MILESTONE_LOCAL_EVIDENCE.md`.
+- This is a development library/CLI, not a connected desktop or cloud service. External DAG tasks fail closed. Existing 3D/public assets are unchanged. No Windows support/installer claim.
+- Router foundation no longer switches providers after ambiguous 408/500/502/504 failures. Existing real adapter tests still use fixtures.
+- CI now verifies committed assets offline; it does not recover from the moving production website or auto-commit assets.
+
+## Historical recovery baseline (retained for checksum provenance)
+
 Production baseline: dpl_5SEgzKWUrCg4kpyGGyoaFkG6qcik (READY). GitHub base: ui/galaxy-contrast-20261203 at b1e823da45fc83fa4e058fd3b553dda90f42518e. This branch is a recovery and development branch, not a production release.
 
 - Vercel: 22 public UI assets have verified SHA1/size in production build logs; 99 additional assets were verified by the existing hydration script. Complete private/source archive has not been recovered. The deployment source inventory is recorded separately.

@@ -1,5 +1,7 @@
 # Release gate
 
+Milestone-specific executed checks and blockers are in `MILESTONE_LOCAL_EVIDENCE.md`. Local queue/evidence fixture passes do not satisfy Cloud, real API, browser or Windows acceptance. Production asset checks are against the historical recovery manifest only.
+
 - [ ] Full source and binary asset inventory matches production.
 - [ ] GitHub build works without fetching the current website.
 - [ ] Browser desktop/mobile navigation and 3D rendering tested.

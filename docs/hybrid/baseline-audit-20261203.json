@@ -1,0 +1,209 @@
+{
+  "checked_at": "2026-12-03",
+  "branch": "hybrid/source-stabilization-v30",
+  "branch_head": "ba5e1a8a421cd8072e674f9f8d3a04f4c3350406",
+  "default_branch_head": "694f63f0146dbe9ce1612400c7134a9b02893493",
+  "production": {
+    "id": "dpl_HCgpCwWmevHYwirZz8WxTMnWvGvs",
+    "url": "https://ai-writing-office.vercel.app/",
+    "deployment_url": "https://ai-writing-office-ozmmwvc85-hope-1091.vercel.app/",
+    "state": "READY",
+    "git_source": "not supplied by deployment metadata",
+    "source_inventory": [
+      {
+        "path": "src/web/vercel-office/api/ai-live.py",
+        "uid": "17a96fbcc80e6d259c9e2e200ffe82dc0a90e9e2"
+      },
+      {
+        "path": "src/web/vercel-office/api/approval.py",
+        "uid": "dd489d13332f6d4aa30031469eb5172f200f49ad"
+      },
+      {
+        "path": "src/web/vercel-office/api/cloud.py",
+        "uid": "70274b28ee948f6ba5c2a55324d2b55588b66aac"
+      },
+      {
+        "path": "src/web/vercel-office/api/editorial.py",
+        "uid": "c4ea12382cdfadf2697b0cb6deacf60c4b39b091"
+      },
+      {
+        "path": "src/web/vercel-office/api/run.py",
+        "uid": "14bca54b55d40a2a47370b65607af874c512a109"
+      },
+      {
+        "path": "src/web/vercel-office/build_pinned_nav.py",
+        "uid": "23642d33504941bf609c1da723b11ca484d02aa4"
+      },
+      {
+        "path": "src/web/vercel-office/build_ui.py",
+        "uid": "e291ed336691f2c10bf8312ea192e3fff5115776"
+      },
+      {
+        "path": "src/web/vercel-office/editorial.py",
+        "uid": "04c1484c385087fa408c090d3fee5d5dc1555d58"
+      },
+      {
+        "path": "src/web/vercel-office/fixture_workflow.py",
+        "uid": "fcbe5cc027d16d2222426cf181b293e1d2910479"
+      },
+      {
+        "path": "src/web/vercel-office/hydrate_assets.py",
+        "uid": "2c1704224df4bfafd88e4269647d1dcb36acef91"
+      },
+      {
+        "path": "src/web/vercel-office/live_ai.py",
+        "uid": "878df260154cca976d53b6deb1efcde65feff53e"
+      },
+      {
+        "path": "src/web/vercel-office/office_graph.py",
+        "uid": "56d65857380c7af05b33f905f99d1fe2fceb4120"
+      },
+      {
+        "path": "src/web/vercel-office/patch_live_ai.py",
+        "uid": "bdc15421b8df9034a73a98c1f07e988289227e82"
+      },
+      {
+        "path": "src/web/vercel-office/public/agent.mjs",
+        "uid": "4e9ec788875209c6f63483efa30d66bc3115384a"
+      },
+      {
+        "path": "src/web/vercel-office/public/ai-settings-glassy.css",
+        "uid": "fb4d3075434a7625b4dd3087bd74f6c273d3918d"
+      },
+      {
+        "path": "src/web/vercel-office/public/ai-settings-nav.js",
+        "uid": "0683e0210a5bd25e94b15d0ed2225106e527733b"
+      },
+      {
+        "path": "src/web/vercel-office/public/cloud-google.mjs",
+        "uid": "e6136de854d6e310d82e4381c829456c468aa7bf"
+      },
+      {
+        "path": "src/web/vercel-office/public/galaxy-nav-fix.css",
+        "uid": "6ff32a66f3162cae3b40574741d55b56e73d3e3b"
+      },
+      {
+        "path": "src/web/vercel-office/public/live-ai.css",
+        "uid": "8c74907717b4914ffa77d3f02ab5ee288ba39d10"
+      },
+      {
+        "path": "src/web/vercel-office/public/live-ai.mjs",
+        "uid": "0bd9957b6ccddbcccd64c6dd00672d42dc6e096e"
+      },
+      {
+        "path": "src/web/vercel-office/public/sky-studio.css",
+        "uid": "9727c59064444690f1114d77cb2f1eba9bdbbf20"
+      },
+      {
+        "path": "src/web/vercel-office/requirements.txt",
+        "uid": "e0c15d499abf00c19607af1440fabde33c53c0fd"
+      },
+      {
+        "path": "src/web/vercel-office/test_hybrid.mjs",
+        "uid": "79ee42d7c3800ee99e756e13d6ac0d9fa36466bf"
+      },
+      {
+        "path": "src/web/vercel-office/test_live_ai.py",
+        "uid": "c424a3c6438b0ecc4a1218aed066a3c8f3c4cbd5"
+      },
+      {
+        "path": "src/web/vercel-office/ui-manifest.json",
+        "uid": "e47ff8f7035f3c5d63bf6f3d3b9872fb6864256f"
+      },
+      {
+        "path": "src/web/vercel-office/ui/hybrid-desk.css",
+        "uid": "17426133b485a17f6c38ea3e3fd7ccf4e9731776"
+      },
+      {
+        "path": "src/web/vercel-office/ui/hybrid-desk.mjs",
+        "uid": "62ee1ba58ffed7c6095a0e794312dd357e420fdf"
+      },
+      {
+        "path": "src/web/vercel-office/vercel.json",
+        "uid": "7eedd99f0d6ebf9aae0c233cb91c5e8ef724f113"
+      },
+      {
+        "path": "out/api/ai-live",
+        "uid": "team_cDwNiFXDx3DH7rwCumJBDIFz-1b6e0c4b3d31a519da54af7410f043598c",
+        "type": "lambda"
+      },
+      {
+        "path": "out/api/approval",
+        "uid": "team_cDwNiFXDx3DH7rwCumJBDIFz-ddac6b04ab52780f0f93cbfa1f2949e049",
+        "type": "lambda"
+      },
+      {
+        "path": "out/api/cloud",
+        "uid": "team_cDwNiFXDx3DH7rwCumJBDIFz-067e2989a241fe7d3759acdbec122a1fdf",
+        "type": "lambda"
+      },
+      {
+        "path": "out/api/editorial",
+        "uid": "team_cDwNiFXDx3DH7rwCumJBDIFz-c7ee17bdd8315d4595b8316a01b4c0077b",
+        "type": "lambda"
+      },
+      {
+        "path": "out/api/run",
+        "uid": "team_cDwNiFXDx3DH7rwCumJBDIFz-df1238306215aa1c01ba382c37f06cc912",
+        "type": "lambda"
+      }
+    ],
+    "source_inventory_scope": "Connector-reported entries only; not proof of complete private source"
+  },
+  "environment_names_and_scopes": [
+    {
+      "key": "OFFICE_HMAC_KEY_V1",
+      "target": [
+        "production"
+      ],
+      "gitBranch": null,
+      "type": "sensitive"
+    },
+    {
+      "key": "GOOGLE_CLIENT_SECRET",
+      "target": [
+        "production"
+      ],
+      "gitBranch": null,
+      "type": "sensitive"
+    },
+    {
+      "key": "GOOGLE_CLIENT_ID",
+      "target": [
+        "production"
+      ],
+      "gitBranch": null,
+      "type": "plain"
+    },
+    {
+      "key": "OFFICE_WORKER_URL",
+      "target": [
+        "production"
+      ],
+      "gitBranch": null,
+      "type": "plain"
+    },
+    {
+      "key": "OFFICE_WORKER_URL",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "v0.21.1-cloudflare-backend",
+      "type": "plain"
+    }
+  ],
+  "cloudflare": {
+    "worker": "ai-writing-office-api-preview",
+    "modified_on": "2026-12-02T03:03:37.831754Z",
+    "database": "ai-writing-office-preview",
+    "database_id": "95d596c3-af80-4a96-a446-047a7f846a93",
+    "scope": "Metadata read only; deployed code, bindings, authentication and D1 data not accessed or verified"
+  },
+  "assets": {
+    "count": 126,
+    "result": "offline checksum verification passed",
+    "baseline": "docs/hybrid/production-baseline.json",
+    "scope": "Older pinned recovery baseline; not parity with latest production"
+  },
+  "release_gate": "BLOCKED: source parity, account auth, real API and browser/Windows acceptance remain open"
+}

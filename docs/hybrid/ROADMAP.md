@@ -1,5 +1,23 @@
 # Lộ trình Hybrid
 
+## Resume checkpoint — 2026-12-03
+
+Completed this milestone (development only): read-only bounded POSIX file grant; deterministic CSV Evidence Pack + real JSON export CLI; SQLite DAG primitives with fan-out/fan-in, checkpoints, fenced leases, owner isolation, input-aware idempotency and external-task fail-closed; uncertain fallback fix; offline asset CI; dependency lock.
+
+Next actions, in order:
+
+1. Reconcile latest production source inventory and recover the six missing historical build/UI files through complete source artifacts (connector file-content response was truncated). Keep older checksum manifest separate. Replace network hydration with repository build; prove visual equivalence. Rebuilding current 3D sources succeeds but changes app.mjs bytes, so do not replace the preserved bundle without browser acceptance.
+2. Integrate AI with existing account/session/owner authorization. Current session cookie is scoped to `/api/cloud`; do not blindly reuse it on `/api/ai-live`. Verify deployed OAuth and OIDC source/claims before changing production. Add authenticated quota limits and CSRF tests; remove experimental operator-token flow only after compatibility is proven.
+3. Add account/model Free Only verification with expiry, token/quota reservation, persistent circuits, idempotent AI results and explicit ambiguous-completion review. Recheck official provider docs and account limits; no default live model approval. No valid keys are provisioned in this audit.
+4. Wire real AI executor to durable DAG and approved evidence transfer. Local queue currently executes no external tasks, has no network auth layer, no device registry and no Cloudflare D1 sync. Keep SQLite in an application-owned private state folder.
+5. Add safe PDF/DOCX/XLSX/Notebook/image/ONNX parsers with decompression budgets and untrusted-text isolation. Current text/code/XML/YAML support means UTF-8 reading, not format-specific parsing or execution. Large files above the read budget are rejected, not streamed.
+6. Build shared UI integration, device pairing, consent grants, revision conflicts and offline recovery. Then implement Windows reparse-point-safe file access, Tauri packaging, verified updater and clean-machine tests. Windows currently fails closed.
+7. Connect journalism and experiment-to-paper workflows, citation verification and real DOCX/PDF/LaTeX/BibTeX export; then browser widths, Windows and rollback acceptance before Official release.
+
+Do not mark any entire product phase complete based on this milestone. Production remains unchanged.
+
+## Product roadmap
+
 1. Recover exact public UI and reconcile production backend, 3D assets and licenses. Validate full build without requests to production. Do not mark complete until verified.
 2. Real AI: 12 role configurations, primary/fallback per role, provider-specific adapters, server-side secrets, rate limits, free-only policy, tests with controlled fixtures and explicit live test.
 3. Local engine: explicit folders, read-only by default, PDF/DOCX/XLSX, CSV, code/logs, evidence pack. No automatic execution of found code.

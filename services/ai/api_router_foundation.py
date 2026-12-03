@@ -51,7 +51,8 @@ class Router:
                 return {"status":"completed","role":role,"provider":slot.provider,"model":slot.model,"text":result}
             except ProviderFailure as error:
                 # Authentication and malformed requests should not silently route to another provider.
-                if error.code not in {408,429,500,502,503,504}: raise
+                # An uncertain completion must never be replayed through another slot.
+                if error.code not in {429,503}: raise
                 with self.lock:
                     self.cooldown[key]=self.clock()+min(86400,max(30,error.retry_after))
         raise Paused("No approved free connection available; persist checkpoint and retry later.")

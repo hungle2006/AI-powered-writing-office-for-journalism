@@ -30,4 +30,13 @@ class TestRouter(unittest.TestCase):
         with self.assertRaises(ProviderFailure):r.run("atlas","draft")
     def test_incomplete_roles(self):
         with self.assertRaises(ValueError):Router({},set(),lambda s,p:"ok")
+    def test_uncertain_result_never_replayed(self):
+        for code in (408,500,502,504):
+            calls=[]
+            def adapter(s,p):
+                calls.append(s)
+                raise ProviderFailure(code)
+            with self.subTest(code=code), self.assertRaises(ProviderFailure):
+                Router(CONFIG,{A,B},adapter).run("atlas","draft")
+            self.assertEqual(calls,[A])
 if __name__=="__main__":unittest.main()

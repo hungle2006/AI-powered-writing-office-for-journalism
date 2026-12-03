@@ -1,3 +1,5 @@
 # Kiến trúc mục tiêu
 
+Implemented development boundary: `services/local_engine/files.py` supplies in-process read-only POSIX folder capabilities and deterministic CSV evidence; `queue.py` supplies local SQLite DAG claims/checkpoints. The CLI only exports inventory/evidence JSON. These modules are not deployed to Vercel or connected to the 3D UI. External tasks cannot be claimed. Cloud/device authenticated transport and permissioned evidence sync remain future integration work. See `LOCAL_ENGINE.md`.
+
 Vercel web and Windows desktop share agent schema and evidence contract. Laptop reads only explicitly granted folders; local deterministic processing produces evidence IDs and metrics. External LLM calls require consent for data disclosure and server-managed credentials. Cloudflare gateway handles identity and durable jobs; device connects outbound over HTTPS. No exposed laptop port, no Ollama. Local tasks remain local until approved for transfer. Laptop off: cloud can only run jobs with previously approved synced evidence. Rule-based checks, human review and draft/export remain separate from LLM generation.
