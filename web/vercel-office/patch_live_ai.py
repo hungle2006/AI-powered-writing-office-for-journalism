@@ -1,0 +1,10 @@
+from pathlib import Path
+p=Path("public/ai-settings.html");s=p.read_text(encoding="utf-8")
+assert 'id="settings-form"' in s and 'id="person-name"' in s
+panel='''<section class="live-ai-panel" aria-labelledby="live-heading"><h3 id="live-heading">Kết nối AI thật · kiểm thử riêng</h3><p id="live-health" role="status">Đang kiểm tra máy chủ…</p><p>Chỉ Groq, Google Gemini và OpenRouter Free. Tên kết nối phải khớp danh sách do quản trị viên duyệt. Không nhập khóa API vào đây.</p><label for="live-token">Mã truy cập AI riêng (không lưu)</label><input id="live-token" type="password" autocomplete="off" maxlength="512" placeholder="Mã OFFICE_AI_ACCESS_TOKEN"><label for="live-mode">Loại yêu cầu</label><select id="live-mode"><option value="test">Kiểm tra kết nối bằng dữ liệu mẫu</option><option value="task">Giao một nhiệm vụ AI</option></select><textarea id="live-task" hidden maxlength="6000" rows="4" aria-label="Nhiệm vụ" placeholder="Nhập yêu cầu và bằng chứng đã được phép chia sẻ"></textarea><label><input id="live-consent" type="checkbox"> Tôi cho phép gửi nội dung yêu cầu tới nhà cung cấp AI đã chọn.</label><button id="live-run" type="button">Thực hiện API thật</button><pre id="live-result" role="status">Chưa chạy. Kết quả chỉ là bản nháp, cần duyệt.</pre></section>'''
+assert '</form>' in s
+s=s.replace('</form>','</form>'+panel,1).replace('</head>','<link rel="stylesheet" href="./live-ai.css?v=1"></head>',1).replace('</body>','<script type="module" src="./live-ai.mjs?v=1"></script></body>',1)
+s=s.replace('Cấu hình hiện lưu trên trình duyệt; chưa gọi API hay chuyển nguồn trên máy chủ. Tên kết nối là tên tham chiếu, không phải khóa API.','Cấu hình 24 vị trí lưu trên trình duyệt. Khu vực Kết nối AI thật sử dụng danh sách đã duyệt phía máy chủ; quy trình biên tập cũ vẫn chưa nối AI. Tên kết nối là tên tham chiếu, không phải khóa API.')
+p.write_text(s,encoding="utf-8")
+for ident in ["live-token","live-mode","live-consent","live-run","live-result","live-task","live-health"]:assert s.count('id="'+ident+'"')==1
+print("Live AI UI: settings preserved; gated single-agent panel added")
