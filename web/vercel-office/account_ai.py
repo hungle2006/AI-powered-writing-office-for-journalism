@@ -1,0 +1,74 @@
+"""Account-bound AI execution via the existing same-origin Cloud gateway.
+Disabled unless explicit allowlist, expiring free approval and D1 reservations are ready.
+"""
+import os,json,re,time,uuid,hashlib,secrets
+import live_ai
+class Problem(Exception):
+ def __init__(self,status,message):super().__init__(message);self.status=status
+def owner_for(bridge,token):
+ r=bridge("status",token_hash=token)
+ u=r.get("user") if isinstance(r,dict) else None
+ if not isinstance(u,dict) or not isinstance(u.get("id"),str):raise Problem(401,"Cần đăng nhập")
+ try:return str(uuid.UUID(u["id"]))
+ except ValueError:raise Problem(401,"Phiên đăng nhập không hợp lệ") from None
+def approved_env(env,owner,now):
+ if env.get("OFFICE_AI_ACCOUNT_ENABLED")!="1":return None
+ try:owners={str(uuid.UUID(x.strip())) for x in env.get("OFFICE_AI_ACCOUNT_OWNERS","").split(",") if x.strip()}
+ except ValueError:raise Problem(503,"Danh sách tài khoản chưa hợp lệ") from None
+ if owner not in owners:raise Problem(403,"Tài khoản chưa được cấp quyền AI")
+ try:
+  entries=json.loads(env.get("OFFICE_AI_FREE_CONNECTIONS","[]"))
+  if not isinstance(entries,list) or len(entries)>100:raise ValueError()
+  allowed=[]
+  for x in entries:
+   if not isinstance(x,dict):raise ValueError()
+   expiry=x.get("approved_until")
+   if type(expiry) is int and now<expiry<=now+31*86400 and x.get("free_confirmed") is True:allowed.append(x)
+  clean=dict(env);clean["OFFICE_AI_FREE_CONNECTIONS"]=json.dumps(allowed)
+  return clean if live_ai.catalog(clean) else None
+ except (ValueError,TypeError,live_ai.Problem):raise Problem(503,"Cấu hình Free Only chưa hợp lệ") from None
+def request_id(d):
+ try:
+  v=d.get("request_id")
+  if not isinstance(v,str) or str(uuid.UUID(v))!=v:raise ValueError()
+  return v
+ except (ValueError,TypeError):raise Problem(400,"ID yêu cầu không hợp lệ") from None
+def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider):
+ owner=owner_for(bridge,token);action=d.get("action")
+ allowed=approved_env(env,owner,int(clock()))
+ if action=="ai_account_status":
+  if allowed is None:return {"enabled":False,"reason":"Chưa bật hoặc chưa có kết nối Free Only được duyệt"}
+  return {"enabled":True,"quota":bridge("ai_quota_status",token_hash=token)}
+ if action=="ai_account_get":
+  return bridge("ai_quota_get",token_hash=token,request_id=request_id(d))
+ if action!="ai_account_run":raise Problem(400,"Thao tác không hợp lệ")
+ if allowed is None:raise Problem(503,"Chưa có cấu hình AI được duyệt")
+ req=request_id(d);payload=d.get("payload")
+ if not isinstance(payload,dict) or payload.get("role") not in live_ai.ROLES or payload.get("mode") not in ("test","task") or payload.get("free") is not True or payload.get("consent") is not True:raise Problem(400,"Cần cấu hình và xác nhận gửi dữ liệu")
+ if payload["mode"]=="task" and (not isinstance(payload.get("task"),str) or not 1<=len(payload["task"].strip())<=6000):raise Problem(400,"Nhiệm vụ cần từ 1 đến 6000 ký tự")
+ try:
+  primary=live_ai.validate_slot(payload.get("primary"))
+  fallback=live_ai.validate_slot(payload.get("fallback")) if payload.get("auto") is True else None
+  available=live_ai.catalog(allowed)
+ except live_ai.Problem as e:raise Problem(e.status,str(e)) from None
+ if primary not in available and fallback not in available:raise Problem(503,"Không có kết nối đã duyệt")
+ fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False,allow_nan=False).encode()).hexdigest()
+ lease=secrets.token_hex(32);args={"token_hash":token,"request_id":req,"fingerprint":fingerprint,"lease":lease}
+ reservation=bridge("ai_quota_reserve",**args)
+ if reservation.get("granted") is not True:return {"status":"paused","request_id":req,"message":"Quota hết hoặc yêu cầu đã được ghi nhận; không gọi lại.","reservation":reservation.get("status")}
+ # Never replay an ambiguous upstream failure. Only an explicit 429 can fall back.
+ def bounded(slot,key,role,task,mode):
+  try:return adapter(slot,key,role,task,mode)
+  except live_ai.Problem as e:
+   if e.status==503:raise live_ai.Problem(502,"Kết quả chưa xác định; cần kiểm tra thủ công") from None
+   raise
+ try:
+  result=live_ai.execute(payload,env=allowed,adapter=bounded)
+  terminal=result.get("status","review")
+  if terminal=="failed" and any(x.get("code") in (502,504) for x in result.get("attempts",[])):terminal="review"
+  if terminal not in ("completed","paused","failed","review"):terminal="review"
+ except Exception:
+  result={"status":"review","message":"Không xác định được kết quả; không tự gửi lại"};terminal="review"
+ try:bridge("ai_quota_finish",**args,status=terminal)
+ except Exception:return {"status":"review","request_id":req,"message":"Chưa ghi nhận kết quả; không gửi lại yêu cầu."}
+ return {**result,"status":terminal,"request_id":req}

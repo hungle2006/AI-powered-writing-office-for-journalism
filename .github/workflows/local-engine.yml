@@ -2,7 +2,7 @@ name: Local engine and AI safety
 on:
   push:
     branches: ['hybrid/source-stabilization-v30']
-    paths: ['services/local_engine/**', 'tests/local_engine/**', 'services/ai/**', 'web/vercel-office/public/evidence-review*', 'web/vercel-office/test_evidence_review.mjs', 'web/vercel-office/live_ai.py', 'web/vercel-office/test_live_ai.py', 'scripts/prepare_offline_preview.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
+    paths: ['backend/cloudflare/**', 'web/vercel-office/account_ai.py', 'web/vercel-office/test_account_ai.py', 'services/local_engine/**', 'tests/local_engine/**', 'services/ai/**', 'web/vercel-office/public/evidence-review*', 'web/vercel-office/test_evidence_review.mjs', 'web/vercel-office/live_ai.py', 'web/vercel-office/test_live_ai.py', 'scripts/prepare_offline_preview.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   pull_request:
     paths: ['services/local_engine/**', 'tests/local_engine/**', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   workflow_dispatch:
@@ -22,6 +22,7 @@ jobs:
       - run: python -m unittest discover -s tests/local_engine -v
       - run: python -m unittest discover -s services/ai -p test_api_router_foundation.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_live_ai.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_account_ai.py -v
       - run: python scripts/recover_production_ui.py --verify
       - run: python scripts/prepare_offline_preview.py --output build/offline-office
   regression:
@@ -36,4 +37,4 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node web/vercel-office/test_evidence_review.mjs
       - run: npm test
-      - run: node --test backend/cloudflare/oidc.test.mjs
+      - run: node --test backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs

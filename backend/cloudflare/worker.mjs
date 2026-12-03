@@ -1,3 +1,4 @@
+import {aiQuota} from './ai-quota.mjs';
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(status,message)=>{throw {status,message}};
 const validId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x);
@@ -83,6 +84,7 @@ async function dispatch(d,db){
  const u=await q('SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?',d.token_hash,now).first();
  if(!u)fail(401,'Cần đăng nhập');const owner=u.id;
  if(action==='status')return {user:userView(u),configured:true};
+ if(['ai_quota_status','ai_quota_get','ai_quota_reserve','ai_quota_finish'].includes(action))return aiQuota(db,owner,d,now);
  if(action==='list'){const rows=await q("SELECT id,json_extract(payload,'$.topic') topic,json_extract(payload,'$.kind') kind,json_extract(payload,'$.status') status,revision,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100",owner).all();return {projects:rows.results}}
  if(action==='create'){
   const r=await q('INSERT INTO projects(id,owner_id,payload) SELECT ?,?,? WHERE (SELECT count(*) FROM projects WHERE owner_id=?)<100 RETURNING *',crypto.randomUUID(),owner,JSON.stringify(d.project),owner).first();
