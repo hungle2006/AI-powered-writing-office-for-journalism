@@ -1,3 +1,4 @@
+import {deviceAction} from './devices.mjs';
 import {aiQuota} from './ai-quota.mjs';
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(status,message)=>{throw {status,message}};
@@ -79,11 +80,13 @@ async function dispatch(d,db){
   if(!validId(d.user_id)||!hex(d.token_hash))fail(400,'Invalid session');
   await db.batch([q('DELETE FROM sessions WHERE user_id=? AND expires<=?',d.user_id,now),q('INSERT INTO sessions(token_hash,user_id,expires) VALUES(?,?,?)',d.token_hash,d.user_id,now+604800)]);return {ok:true}
  }
+ if(['device_redeem','device_heartbeat','device_disconnect'].includes(action))return deviceAction(db,null,d,now);
  if(!hex(d.token_hash))fail(401,'Cần đăng nhập');
  if(action==='logout'){await q('DELETE FROM sessions WHERE token_hash=?',d.token_hash).run();return {ok:true}}
  const u=await q('SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?',d.token_hash,now).first();
  if(!u)fail(401,'Cần đăng nhập');const owner=u.id;
  if(action==='status')return {user:userView(u),configured:true};
+ if(['device_begin','device_list','device_revoke'].includes(action))return deviceAction(db,owner,d,now);
  if(['ai_quota_status','ai_quota_get','ai_quota_reserve','ai_quota_finish'].includes(action))return aiQuota(db,owner,d,now);
  if(action==='list'){const rows=await q("SELECT id,json_extract(payload,'$.topic') topic,json_extract(payload,'$.kind') kind,json_extract(payload,'$.status') status,revision,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100",owner).all();return {projects:rows.results}}
  if(action==='create'){

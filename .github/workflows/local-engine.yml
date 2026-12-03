@@ -23,6 +23,7 @@ jobs:
       - run: python -m unittest discover -s services/ai -p test_api_router_foundation.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_live_ai.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_account_ai.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_device_gateway.py -v
       - run: python scripts/recover_production_ui.py --verify
       - run: python scripts/prepare_offline_preview.py --output build/offline-office
   regression:
@@ -37,4 +38,4 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node web/vercel-office/test_evidence_review.mjs
       - run: npm test
-      - run: node --test backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs
+      - run: node --test backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs
