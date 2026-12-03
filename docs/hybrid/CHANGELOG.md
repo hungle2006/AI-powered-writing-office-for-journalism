@@ -1,5 +1,11 @@
 # Changes
 
+## Hybrid Device & Windows preview
+- Added D1 device registry source, single-use pairing, token expiry, owner revoke, status-only heartbeat and gateway tests.
+- Added web device management and Tauri 2 desktop local picker / evidence review / restricted connection command.
+- Triggered Windows NSIS x64 workflow; no installer or signing claim without artifact and acceptance. No production or Cloud migration changes.
+
+
 ## 2026-12-03 — Local evidence and durable DAG milestone (development)
 - Audited current production deployment, source inventory, environment names/scopes and existing Cloudflare resource metadata; retained historical pinned manifest separately.
 - Added bounded read-only POSIX folder grants, inventory, CSV Decimal Evidence Packs and actual private JSON CLI export.

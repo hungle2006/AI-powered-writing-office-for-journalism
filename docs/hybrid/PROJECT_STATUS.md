@@ -1,5 +1,13 @@
 # Trạng thái dự án — 03/12/2026
 
+## Device & desktop development checkpoint
+
+- Device Registry: migration-devices.sql, owner-scoped registry, one-use pairing hash, 7-day scoped token and 120-second online window, revoke/expiry, no raw source transfer. Gateway and SQL fixture CI successful (run 47148584643).
+- Device web preview deployment dpl_7Br3cRZR5H6S3KH66ec23GkbLjNr, https://ai-writing-office-qci8bptpt-hope-1091.vercel.app/devices.html. Build tests passed; actual Cloud migration/feature flag intentionally not applied.
+- Desktop: Tauri 2 local assets, CSV and existing Evidence Pack review; restricted native pair/heartbeat/disconnect only, token memory, no filesystem or shell plugin. Windows build workflow run 47149065117; check its live job status and artifact before calling an installer available. No signed installer or clean machine acceptance claim.
+- Production remains dpl_HCgpCwWmevHYwirZz8WxTMnWvGvs, unchanged. No cloud data/credential change, no Ollama.
+
+
 ## Account quota + PDF + DAG integration development checkpoint
 
 - PDF text extraction in resource-limited POSIX subprocess, pypdf pinned; no OCR or encrypted PDF support.

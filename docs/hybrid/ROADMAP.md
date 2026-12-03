@@ -1,5 +1,10 @@
 # Lộ trình Hybrid
 
+## Hybrid device and Windows checkpoint — 2026-12-03
+
+Added D1 pairing registry, owner list/revoke, expiry, heartbeat, guarded gateway and web device management preview. Windows Tauri 2 NSIS build workflow and local-only CSV/Evidence Pack UI with narrowly scoped HTTPS device command. Device migration not applied; feature disabled by default; desktop fixed to production origin which is not yet compatible. Next: verify installer artifact and install/uninstall on clean Windows, verify file picker and revoke, pin dependencies/sign build, test isolated deployed Worker/OAuth/migrations, then enable device pairing and verify actual heartbeat. Native folder capability, PDF/DOCX/XLSX parsing on Windows, task lease sync, approved evidence transfer, multi-device revision handling and 12-agent real AI remain outstanding. Do not promote until tested.
+
+
 ## Account quota + PDF checkpoint
 
 Implemented PDF text extraction, account AI gateway with D1 quota migration source, and local 12-role preparation DAG. Remaining: reconcile current cloud source with deployed worker, review and apply migration only in approved isolated environment, provision free-model account configuration, test deployed OAuth and end-to-end quota, integrate external DAG execution with durable cloud state, device pairing and Windows installer. Do not promote before acceptance.
