@@ -98,3 +98,68 @@ html body.agent-studio .result-paper #result-empty svg {color:var(--ec-cyan)!imp
  html body:is(.editorial-studio,.agent-studio,.settings-studio,.mirror-cloud) :is(input,textarea,select) {font-size:16px;}
 }
 @media(prefers-reduced-motion:reduce) {html body:is(.editorial-studio,.agent-studio,.settings-studio,.mirror-cloud) button {transition:none!important;}}
+
+/* Mobile Markdown and navigation repair v2 — 20261203 */
+@media (max-width:800px) {
+ html body.editorial-studio .studio-header .workspace-nav,
+ html body.editorial-studio .studio-header .workspace-nav:has(#agent-tab) {
+   display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+   grid-template-rows:none!important;grid-auto-rows:minmax(44px,auto)!important;
+   grid-auto-flow:row!important;align-content:start!important;justify-items:stretch!important;
+   width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+   overflow:visible!important;gap:4px!important;padding:4px!important;
+ }
+ html body.editorial-studio .studio-header .workspace-nav > :is(button,a) {
+   grid-column:span 2!important;grid-row:auto!important;width:100%!important;min-width:0!important;
+   max-width:none!important;height:auto!important;min-height:44px!important;max-height:none!important;
+   white-space:normal!important;line-height:1.25!important;font-size:clamp(10px,3.1vw,13px)!important;
+   padding:7px 3px!important;box-sizing:border-box!important;
+ }
+ html body.editorial-studio .studio-header .workspace-nav > :is(button,a):nth-child(4),
+ html body.editorial-studio .studio-header .workspace-nav > :is(button,a):nth-child(5) {grid-column:span 3!important;}
+ html body.editorial-studio #writing-panel .editor-shell[data-compact-pane="draft"] > .editor-main > .draft-pane {
+   display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+   height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+   grid-template-rows:none!important;gap:12px!important;contain:none!important;
+ }
+ html body.editorial-studio #writing-panel .editor-shell[data-compact-pane="draft"] .draft-pane > :is(.draft-heading,.draft-toolbar,.paper,.draft-footer,#editor-activity) {
+   flex:0 0 auto!important;position:relative!important;inset:auto!important;transform:none!important;
+   width:100%!important;min-width:0!important;max-width:100%!important;
+   height:auto!important;max-height:none!important;box-sizing:border-box!important;
+ }
+ html body.editorial-studio #writing-panel .editor-shell[data-compact-pane="draft"] .draft-pane .paper {
+   display:block!important;flex:0 0 auto!important;min-height:0!important;height:auto!important;max-height:none!important;
+   overflow:visible!important;padding:12px!important;align-items:stretch!important;justify-content:flex-start!important;
+ }
+ html body.editorial-studio #writing-panel .draft-pane .paper:has(#draft-preview:not([hidden]) .empty-draft) {
+   display:grid!important;place-items:center!important;min-height:clamp(180px,32dvh,280px)!important;
+ }
+ html body.editorial-studio #writing-panel .draft-pane .paper:has(#draft-edit-wrap:not([hidden])) {
+   display:block!important;min-height:0!important;height:auto!important;max-height:none!important;
+ }
+ html body.editorial-studio #writing-panel .draft-pane #draft-edit-wrap:not([hidden]) {
+   display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:stretch!important;
+   position:static!important;height:auto!important;min-height:0!important;max-height:none!important;
+   width:100%!important;min-width:0!important;max-width:100%!important;gap:8px!important;overflow:visible!important;
+ }
+ html body.editorial-studio #writing-panel .draft-pane #draft-edit-wrap label {
+   display:block!important;position:static!important;flex:none!important;margin:0!important;
+ }
+ html body.editorial-studio #writing-panel .draft-pane #draft {
+   display:block!important;position:static!important;flex:0 0 auto!important;width:100%!important;
+   min-width:0!important;max-width:100%!important;height:clamp(220px,38dvh,340px)!important;
+   min-height:220px!important;max-height:none!important;box-sizing:border-box!important;
+   margin:0!important;padding:12px!important;overflow:auto!important;resize:vertical!important;
+   font-size:16px!important;line-height:1.65!important;
+ }
+ html body.editorial-studio #writing-panel .draft-pane #draft:focus-visible {
+   outline:2px solid #70E1DC!important;outline-offset:1px!important;
+ }
+ html body.editorial-studio #writing-panel .draft-pane > .draft-footer,
+ html body.editorial-studio #writing-panel .draft-pane > #editor-activity {
+   min-height:0!important;overflow:visible!important;z-index:auto!important;margin:0!important;
+ }
+ html body.editorial-studio #writing-panel .editor-shell[data-compact-pane="prepare"] .prepare-fields {
+   flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding-right:0!important;
+ }
+}
