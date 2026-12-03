@@ -1,0 +1,48 @@
+/* Original CSS artwork inspired by Aurora UI and ambient nebula backgrounds. */
+:root {--galaxy-lime:#d6ff80;--galaxy-bg:#080c1d;}
+html body:is(.editorial-studio,.mirror-cloud,.agent-studio,.settings-studio) {
+ position:relative;isolation:isolate;
+ background:radial-gradient(ellipse at -8% 20%,#6738b05c,transparent 47%),radial-gradient(ellipse at 91% -10%,#20608a69,transparent 45%),radial-gradient(ellipse at 110% 95%,#365a4259,transparent 45%),radial-gradient(ellipse at 45% 115%,#713d633d,transparent 58%),#080c1d;
+ background-attachment:fixed;
+}
+html body:is(.editorial-studio,.mirror-cloud,.agent-studio,.settings-studio)::before {
+ content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;filter:none;opacity:.6;
+ background-image:radial-gradient(1px 1px at 19px 31px,#eef4ffb8 90%,transparent),radial-gradient(1px 1px at 111px 85px,#bbd7ff96 90%,transparent),radial-gradient(1.4px 1.4px at 192px 132px,#d6ff8080 80%,transparent),radial-gradient(ellipse 48vw 21vw at 91% -5%,transparent 64%,#c5a4ff33 64.2%,transparent 64.6%);
+ background-size:257px 211px,343px 283px,619px 431px,100% 100%;
+}
+html body:is(.editorial-studio,.mirror-cloud,.agent-studio,.settings-studio)::after {
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.88;
+ background:radial-gradient(ellipse 57% 24% at 21% -1%,#9961ef66,transparent 75%),radial-gradient(ellipse 51% 18% at 69% -1%,#a8f2af45,transparent 72%),radial-gradient(ellipse 27% 50% at -7% 67%,#7040cd4a,transparent 73%),radial-gradient(ellipse 21% 47% at 106% 66%,#d6ff8033,transparent 73%);
+ animation:aurora-breathe 22s ease-in-out infinite alternate;
+}
+@keyframes aurora-breathe {from{opacity:.55}to{opacity:1}}
+html body :is(button,a,summary,input,select,textarea):focus-visible {outline-color:var(--galaxy-lime)!important;}
+html body :is(.mark,.cloud-mark,.agent-mark) {background:linear-gradient(140deg,#a989f22b,#d6ff801a);color:#d6ff80;border-color:#d6ff8054;box-shadow:inset 0 1px #d6ff801a,0 0 24px #d6ff8008;}
+html body .hero-label {background:#d6ff800c;color:#d6ff80;border-color:#d6ff8054;}
+html body .welcome-card {background:radial-gradient(ellipse at 85% 12%,#bdfb7836,transparent 48%),radial-gradient(ellipse at 100% 110%,#ff987b5e,transparent 64%),linear-gradient(115deg,#262347,#2d2b4d 52%,#3d4652);}
+html body .team-orbit {border-color:#d6ff804a;}
+html body .orbit-center {border-color:#d6ff80;border-left-color:#d6ff802a;background:#222b3d;box-shadow:0 0 42px #d6ff801b,inset 0 0 28px #d6ff8007;}
+html body .orbit-center span {color:#dceabc;}
+html body .dashboard-stats article:nth-child(4) {background:linear-gradient(135deg,#e1ff9c,#c7ed7c);border-color:#e6ffad;box-shadow:0 8px 32px #bfe07712;}
+html body .dashboard-stats article:nth-child(4) :is(strong,.stat-label,small) {color:#263329;}
+html body .dashboard-stats article:nth-child(4) .stat-icon {background:#293c2012;border-color:#3046202e;color:#354b2b;}
+html body .calendar-week .is-today {background:#d6ff80;color:#233124;box-shadow:0 0 18px #d6ff800c;}
+html body .backup-connection {border-color:#d6ff804f;box-shadow:inset 0 3px #d6ff80a6;}
+html body .backup-connection .connection-symbol {background:#d6ff8010;color:#d6ff80;border-color:#d6ff8033;}
+html body .settings-count {background:#d6ff800b;border-color:#d6ff8036;}
+html body .count-graphic {background:#d6ff8012;color:#d6ff80;}
+html body .settings-count strong {color:#d6ff80;}
+html body.agent-studio[data-agent-auth=ready] #agent-status {background:#d6ff800a;color:#dcf3b5;border-color:#d6ff8033;}
+html body.agent-studio[data-agent-auth=ready] #agent-status::before {background:#d6ff80;box-shadow:0 0 10px #d6ff8033;}
+html body .agent-panel #task-list button[aria-current=true] {background:#d6ff8009;border-color:#d6ff8066;box-shadow:inset 3px 0 #d6ff80;}
+html body .result-paper #result-empty svg {color:#d6ff80;background:#d6ff800a;border-color:#d6ff802b;}
+/* The transparent WebGL canvas reveals this sky without tinting the 3D model. */
+html body.editorial-studio .stage #viewport[data-graphics=webgl] {
+ background:radial-gradient(ellipse at 80% 0%,#b7e99121,transparent 55%),radial-gradient(ellipse at 10% 12%,#9d71f62e,transparent 50%),radial-gradient(1px 1px at 24px 37px,#f0eaff60 80%,transparent),radial-gradient(1px 1px at 136px 94px,#d6ff8040 80%,transparent),linear-gradient(160deg,#18243e,#101b30 55%,#172737);
+ background-size:auto,auto,293px 241px,467px 353px,auto;
+}
+html body.editorial-studio .stage[data-night=true] #viewport[data-graphics=webgl] {background-color:#080f20;}
+html body .stage .campus-label::before {background:#d6ff80;box-shadow:0 0 12px #d6ff8020;}
+@media(max-width:800px),(prefers-reduced-motion:reduce){
+ html body:is(.editorial-studio,.mirror-cloud,.agent-studio,.settings-studio)::after {animation:none;opacity:.7;}
+}

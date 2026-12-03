@@ -26,7 +26,7 @@ theme=enforce_visuals(theme)
 for name in FILES:
  baseline=BASELINE/name
  extra=enforce_visuals((ROOT/'agent-polish.css').read_text()) if name=='agent.css' else ''
- (PUBLIC/name).write_text(baseline.read_text()+'\n'+theme+'\n'+extra)
+ (PUBLIC/name).write_text(baseline.read_text()+'\n'+theme+'\n'+extra+'\n'+enforce_visuals((ROOT/'aurora.css').read_text()))
 
 # Patch only exact, version-checked scene presentation values in the existing bundle.
 app=(BASELINE/'app.mjs').read_text()
@@ -36,14 +36,15 @@ if marker not in app:
   global app
   if app.count(old)!=1:raise RuntimeError('Renderer snapshot changed; review patch: '+old)
   app=app.replace(old,new)
- replace_once('En.background=new De("#e9e3d9")','En.background=new De("#141d32")')
- replace_once('En.background.set(u?"#142137":"#e9e3d9")','En.background.set(u?"#0b1223":"#141d32")')
+ replace_once('En.background=new De("#e9e3d9")','En.background=null')
+ replace_once('new Oo({antialias:!0,powerPreference:"high-performance"})','new Oo({antialias:!0,alpha:!0,powerPreference:"high-performance"})')
+ replace_once('En.background.set(u?"#142137":"#e9e3d9")','et.setClearColor(u?"#0b1223":"#141d32",0)')
  replace_once('Math.max(22,23.5/Math.min(1,n.aspect)):20.4/Math.min(1,n.aspect/1.4)','Math.max(24,25.5/Math.min(1,n.aspect)):22.8/Math.min(1,n.aspect/1.4)')
  app+='\n'+marker+'\n'
 (PUBLIC/'app.mjs').write_text(app)
 polish=(ROOT/'studio-polish.mjs').read_text()
 (PUBLIC/'glassy-ui.mjs').write_text((BASELINE/'glassy-ui.mjs').read_text().split('// Presentation-only refinements.')[0]+'\n'+polish)
-(PUBLIC/'settings-studio.css').write_text(enforce_visuals((ROOT/'settings.css').read_text()))
+(PUBLIC/'settings-studio.css').write_text(enforce_visuals((ROOT/'settings.css').read_text()+'\n'+(ROOT/'aurora.css').read_text()))
 (PUBLIC/'settings-studio.mjs').write_text((ROOT/'settings.mjs').read_text())
 
 # Read-only preview copies use the production modules and assets, with our CSS.
