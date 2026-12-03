@@ -4,5 +4,8 @@
   "type": "module",
   "dependencies": {
     "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1"
   }
 }

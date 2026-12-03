@@ -27,6 +27,8 @@ jobs:
       - run: node test_research.mjs
       - run: node --check dist/research-parsers.mjs
       - run: node --check dist/research.mjs
+      - run: python make_research_fixtures.py
+      - run: node test_research_browser.mjs
       - run: node --check dist/desktop.mjs
       - run: node ../web/vercel-office/test_evidence_review.mjs
       - run: cargo test --manifest-path src-tauri/Cargo.toml
@@ -43,5 +45,6 @@ jobs:
           path: |
             desktop/src-tauri/target/release/bundle/nsis/*.exe
             desktop/installer-sha256.txt
+            desktop/research-preview.png
           if-no-files-found: error
           retention-days: 14

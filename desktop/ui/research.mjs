@@ -12,8 +12,8 @@ function renderFolders(){
 function reset(){generation++;folders=[];docs=[];selected.clear();skips=0;totalRead=0;busy=false;$('research-folder').value='';$('research-output').value='';$('research-status').textContent='Đã thu hồi toàn bộ thư mục trong phiên này.';renderFolders();render()}
 $('research-clear').onclick=reset;
 $('research-folder').onchange=async e=>{
- if(busy)return;const files=e.target.files;const limit=Math.min(files.length,MAX_FILES),chosen=Array.from({length:limit},(_,i)=>files[i]);e.target.value='';if(!chosen.length)return;
- const gen=++generation,id=++serial,root=chosen[0].webkitRelativePath?.split('/')[0]||'Thư mục được chọn';const folder={id,name:root,count:0,read:0,skips:files.length-limit};folders.push(folder);skips+=folder.skips;busy=true;renderFolders();
+ if(busy)return;const files=e.target.files,fileCount=files.length;const limit=Math.min(fileCount,MAX_FILES),chosen=Array.from({length:limit},(_,i)=>files[i]);e.target.value='';if(!chosen.length)return;
+ const gen=++generation,id=++serial,root=chosen[0].webkitRelativePath?.split('/')[0]||'Thư mục được chọn';const folder={id,name:root,count:0,read:0,skips:fileCount-limit};folders.push(folder);skips+=folder.skips;busy=true;renderFolders();
  try{for(let i=0;i<chosen.length;i++){
   if(gen!==generation)return;
   const file=chosen[i],path=file.webkitRelativePath||file.name;
