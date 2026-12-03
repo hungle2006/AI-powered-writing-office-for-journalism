@@ -270,3 +270,35 @@ html body pre,html body code {background:#0b1326;color:#cde8f2;border-color:var(
   html body .agent-nav {order:3;flex-basis:100%;justify-content:center;}
 }
 @media(prefers-reduced-motion:reduce) {html {scroll-behavior:auto;}html body *,html body *::before,html body *::after {animation:none!important;transition:none!important;}}
+
+/* Craft pass: larger coral surfaces, quieter typography and a fitted 3D frame. */
+html body .welcome-card {background:radial-gradient(ellipse at 96% 20%,#d67a6660,transparent 58%),linear-gradient(115deg,#242342 12%,#2a2748 54%,#76434b 100%);}
+html body .team-orbit {border-color:#ffb29b80;}
+html body .orbit-center {border-color:#ffaf96;border-left-color:#ffaf9633;background:#30253c;box-shadow:0 0 48px #ff987b25;}
+html body .orbit-center span {color:#f1c4b9;}
+html body .dashboard-stats .stat-accent {background:linear-gradient(135deg,#ffa58a,#f28b7a);border-color:#ffb39c;}
+html body .dashboard-stats .stat-accent :is(strong,.stat-label,small) {color:#302035;}
+html body .dashboard-stats article.stat-accent .stat-icon {color:#4e2938;background:#43223714;border-color:#43223726;}
+html body .workspace-nav button[aria-pressed=true] {background:#ff987b;color:#2b1d2d;box-shadow:0 4px 18px #ff987b1a;}
+html body .stage {background:#141d32;border-color:#b68d934d;box-shadow:0 16px 64px #0004,inset 0 1px #ffb89d20;}
+html body.editorial-studio .stage .scene-top {position:relative;top:auto;left:auto;right:auto;bottom:auto;grid-row:1;grid-column:1;align-self:stretch;align-items:center;padding:14px 24px;gap:20px;background:#141d32;border-bottom:1px solid #8b9bbb22;box-sizing:border-box;}
+html body .campus-label {position:relative;padding-left:14px;}
+html body.editorial-studio .stage .scene-top .campus-label {padding-left:14px;}
+html body.editorial-studio .stage .scene-top .campus-label h2 {font-size:21px;line-height:1.25;margin:0 0 4px;}
+html body .campus-label::before {content:"";position:absolute;left:0;top:3px;bottom:3px;width:3px;border-radius:4px;background:#ff987b;}
+html body .campus-label>.eyebrow {display:none;}
+html body .campus-label h2 {font-size:21px;line-height:1.25;margin:0 0 4px;}
+html body .campus-label p {font-size:12px;line-height:1.4;margin:0;color:#b1bdd6;}
+html body .stage #team-toggle {background:#ff987b;color:#2b1d2d;border-color:#ff987b;box-shadow:0 4px 20px #ff987b14;}
+html body .stage #team-toggle:disabled {background:#ff987b33;color:#ffb89f;border-color:#ff987b55;opacity:.7;}
+html body.editorial-studio .stage #viewport {background:linear-gradient(#111c3277,#111c3299),url('./mirror-office.webp') center/cover no-repeat;}
+html body .studio-dock {border-color:#ff987b3d;background:#17213a;}
+html body .studio-dock #light {color:#ffd0bf;}
+html body .studio-dock #light[aria-pressed=true] {background:#ff987b1a;color:#ffb29b;}
+html body .dashboard-heading>div>p:empty {display:none;}
+@media(max-width:800px){
+ html body.editorial-studio .stage .scene-top {padding:12px 14px;gap:12px;}
+ html body.editorial-studio .stage .campus-label h2 {font-size:18px;}
+ html body.editorial-studio .stage .campus-label p {font-size:11px;}
+ html body.editorial-studio .stage #team-toggle {font-size:12px;padding:10px 12px;min-width:86px;}
+}

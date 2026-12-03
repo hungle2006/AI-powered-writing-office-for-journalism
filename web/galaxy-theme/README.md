@@ -22,21 +22,23 @@ The general design-system search suggested a light teal productivity layout; the
 Production application source is deployment `dpl_4YCJ1qTvhbue4f6sWKA9nGD63QUf`.
 Its Python backend and UI modules are newer than the GitHub branch, especially Google authentication in `api/cloud.py`. This visual-only release retains that deployment to avoid replacing current backend code with stale repository files.
 
-Only newly authored CSS, the builder, and documentation are stored in this branch. Local `baseline/` contains public HTML/CSS downloaded from production; it and generated `public/` are excluded from Git. `galaxy.css` is the authored source; `python3 build.py` downloads the baseline when missing and generates the complete CSS assets. Preview HTML copies load existing public application modules and assets. They are layout previews; application API calls belong to the original production origin.
+Only newly authored code and documentation are stored in this branch. Local `baseline/` contains public HTML/CSS/JS downloaded from production; it and generated `public/` are excluded from Git. `galaxy.css` is the shared authored theme. `settings.html`, `settings.css` and `settings.mjs` rebuild AI settings with the existing `awo-v29-preview-config` schema. `studio-polish.mjs` adds concise copy and navigation deep links. `python3 build.py` builds the presentation assets. Layout previews reuse existing public modules; application API calls belong to the original production origin.
 
-The generated theme assets are hosted in Vercel project `ai-office-galaxy-theme` (`prj_wn76DhYXVVz6jCTCsb8MePyCCcLH`). A single project-level rewrite in the original project serves only these four CSS paths from this theme host:
+The generated presentation assets are hosted in Vercel project `ai-office-galaxy-theme` (`prj_wn76DhYXVVz6jCTCsb8MePyCCcLH`). A single project-level rewrite in the original project serves these explicit presentation paths:
 
 ```json
 {
-  "src": "^/(glassy-studio|ai-settings-glassy|cloud-workspace|agent)\\.css$",
-  "dest": "https://ai-office-galaxy-theme.vercel.app/$1.css"
+  "src": "^/(glassy-studio\\.css|ai-settings-glassy\\.css|cloud-workspace\\.css|agent\\.css|settings-studio\\.css|app\\.mjs|glassy-ui\\.mjs|settings-studio\\.mjs|ai-settings\\.html)$",
+  "dest": "https://ai-office-galaxy-theme.vercel.app/$1"
 }
 ```
 
-The browser still requests the original CSS URL, so existing relative font paths resolve on the original production origin. No API, HTML, module, authorization or storage route changes. Keep the theme project while this rewrite is enabled. To roll back, disable this one route or restore the previous Vercel project route version.
+The browser still requests the original URLs, preserving relative assets and local settings. API, authorization and database routes retain their original deployment. The existing 3D bundle receives three exact, count-checked presentation substitutions: initial background, day/night background and default camera distance. No lighting, geometry, animation or workflow edits. Keep the theme project while this rewrite is enabled. To roll back, restore the previous Vercel project route version.
 
 ## Validation
 
 Reviewed the live layout previews for the dashboard, office fallback, editor, AI settings and Cloud sign-in; mobile rendering is checked in a 390px iframe. Addressed clipped mobile navigation, pale calendar backgrounds, editor empty-state contrast, and old warm surfaces. Primary text contrast 15.77:1; secondary 9.08:1; coral button 8.30:1; cyan navigation 9.16:1 against their opaque base colors.
 
 The QA cloud browser fails to initialize WebGL on the original production version too. It shows the existing 3D fallback; rendering and animation of the 3D scene are not verified by this visual release. No Google sign-in or AI calls were submitted.
+
+Craft pass: reviewed rebuilt settings on desktop and at 390px with no horizontal overflow. Tested save/reload, independent person selection, and reset of the test-only Code option. Verified syntax of the patched bundle and both UI modules with `node --check`. Increased coral across navigation, dashboard hero, approval card, and settings; reduced descriptive copy; fixed office header spacing. The configuration UI remains browser-local and the failover check remains explicitly simulated.
