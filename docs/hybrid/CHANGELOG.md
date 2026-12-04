@@ -1,5 +1,14 @@
 # Changes
 
+## 2026-12-04 — Unified Preview and authenticated build downloads
+
+- Merged UI Preview aa25971 and readiness04d1418 with both histories retained; PR3 supersedes PR2.
+- Recovered exact deployed Google/HMAC gateway source (SHA170274b28ee948f6ba5c2a55324d2b55588b66aac) and restored its google-auth dependency, then added authenticated download catalog without changing existing identity scope/configuration.
+- Added Cloud Desktop shortcut and responsive Download center for actual Releases, Actions files, expiry/checksums and build status.
+- Windows artifacts now carry version/commit/SHA256 metadata and publish immutable prerelease assets through a separate restricted job. General publisher watches all workflow names after default-branch adoption.
+- Active reviewed asset pins now support intentional UI overlays; historical Production pins remain unchanged. Verified Git-built Preview and Windows Edge Download fixture; packaging/publication tracked separately.
+
+
 ## 2026-12-04 — readiness and reviewed evidence export (development)
 
 - Audited live branch/deployment metadata, Worker bindings/schema and latest Windows artifact; corrected stale acceptance claims.

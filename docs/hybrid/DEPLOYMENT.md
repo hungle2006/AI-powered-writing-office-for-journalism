@@ -1,5 +1,16 @@
 # GitHub / Vercel recovery
 
+## Unified source deployment — 2026-12-04
+
+The current integration is PR3, work/unified-downloads-20261204. It combines Preview aa25971 and readiness04d1418; Production Google/HMAC gateway recovery is now verified exactly before route integration. See UNIFIED_DOWNLOADS.md for hashes and release evidence. Historical blockers below describe the prior checkpoint.
+
+Preview dpl_B9mNcwffCdaWMRU9nCxByHUXV5yq was explicitly created in the Vercel UI as Preview from Git70f673b, avoiding an ambiguous API target. It is READY and source-bound; no Production alias was changed. Preview does not receive the existing Production OAuth secrets, and the callback remains fixed to the Production host. Test identity boundaries with fixtures; only test real account login on an explicitly approved Production rollout.
+
+Windows workflow47257234844 has published actual prerelease installer assets and checksums. Generic all-workflow publisher activates after adoption on default main; catalog already lists all public build metadata. Public Release URLs are public, while website listing validates the current Cloud session.
+
+Promote only a reviewed tested integration with user authorization; retain dpl_HCgpCwWmevHYwirZz8WxTMnWvGvs as Production rollback. No Worker/D1/OAuth migration is part of this change. Publishing is separate from promoting the website.
+
+
 ## Checkpoint 04/12/2026
 
 Development base f7f88cfe74d667f0944e60b59016514c7320ee63; working branch work/v1-readiness-20261204. Production remains dpl_HCgpCwWmevHYwirZz8WxTMnWvGvs. Latest read audit: baseline-audit-20261204.json. No Production mutation, OAuth configuration change or D1 migration performed.

@@ -293,13 +293,13 @@
     },
     {
       "path": "downloads.html",
-      "size": 4277,
-      "sha1": "8fc4565e236d52146b14b07d6936eba80eeba10b"
+      "size": 4565,
+      "sha1": "35e6bdde443a092cfcc381b4f2ed6935d23ca7d4"
     },
     {
       "path": "downloads.mjs",
-      "size": 6299,
-      "sha1": "de8bbd318b5096e94e6de72e08a0abd76a25bcd1"
+      "size": 6332,
+      "sha1": "83578d289596a8331d66cdf6b25cc7b49f6e030a"
     },
     {
       "path": "editor.mjs",

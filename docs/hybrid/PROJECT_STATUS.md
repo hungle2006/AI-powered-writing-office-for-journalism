@@ -1,5 +1,16 @@
 # Trạng thái dự án — 04/12/2026
 
+## Bản hợp nhất UI + Backend + Download
+
+Trạng thái mới nhất nằm trong UNIFIED_DOWNLOADS.md. Nhánh work/unified-downloads-20261204 đã gộp 04d1418 với aa25971 và khôi phục gateway Google/HMAC Production đúng SHA1 trước khi thêm routes. Điều kiện đối chiếu gateway đã được giải quyết; các ghi chú thiếu gateway bên dưới thuộc checkpoint trước.
+
+- Preview dpl_B9mNcwffCdaWMRU9nCxByHUXV5yq tại https://ai-writing-office-ojdkqg393-hope-1091.vercel.app từ code `70f673b`: READY, build offline 141 assets. Đã quan sát trang Download và login gate trên trình duyệt.
+- 144 Python tests trong Safety CI và Source recovery CI tại `70f673b` đạt. Windows Edge fixture Download đạt; Windows build/publisher đều SUCCESS; bản0.30.1 có bộ cài EXE thật, checksum và Release tải trực tiếp (xem UNIFIED_DOWNLOADS.md).
+- Có Download center theo phiên Google đang dùng, shortcut Desktop sau đăng nhập, liệt kê Releases/Actions thực tế với checksum/hạn sử dụng/lịch sử build.
+- Pipeline Windows xuất bản bộ cài thật và catalog bất biến; generic all-workflow publisher cần được đưa lên default main để tự kích hoạt cho mọi workflow. Catalog API vẫn đọc artifact của tất cả workflow.
+- [PR #3](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/3) là ứng viên tích hợp duy nhất, thay PR #2 đã đóng; không xóa nhánh hay deployment lịch sử. Production chưa promote, Worker/D1/OAuth config không thay đổi. Luồng AI thật và nghiệm thu Windows sạch vẫn chưa hoàn tất.
+
+
 Đây là checkpoint phát triển, chưa phải V1.0 Official. Các báo cáo MILESTONE cũ là lịch sử; trạng thái hiện tại dưới đây được ưu tiên.
 
 ## Đã kiểm tra thực tế
