@@ -33,7 +33,7 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
   if(!task)fail(404,'Không tìm thấy nhiệm vụ');
   if(task.status!=='completed'||!task.draft||await reviewDigest(owner,d.request_id,task.draft)!==d.review_sha256)fail(409,'Bản nháp chưa sẵn sàng hoặc đã thay đổi');
   const row=await q("INSERT INTO ai_task_reviews(owner_id,request_id,draft_sha256,decision,decided_at) SELECT t.owner_id,t.request_id,?,?,? FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) WHERE t.owner_id=? AND t.request_id=? AND t.draft=? AND l.status='completed' ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING decision,decided_at",d.review_sha256,d.decision,now,owner,d.request_id,task.draft).first();
-  if(row)return row;
+  if(row)return {decision:row.decision,decided_at:row.decided_at};
   const prior=await q("SELECT decision,decided_at,draft_sha256 FROM ai_task_reviews WHERE owner_id=? AND request_id=?",owner,d.request_id).first();
   if(prior?.decision===d.decision&&prior.draft_sha256===d.review_sha256)return {decision:prior.decision,decided_at:prior.decided_at};
   fail(409,'Đã có quyết định hoặc bản nháp thay đổi');
