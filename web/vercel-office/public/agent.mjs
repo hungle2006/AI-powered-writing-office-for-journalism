@@ -41,10 +41,11 @@ async function overview(){
  }
 }
 const reviewLabels={approved:'Đã phê duyệt',rejected:'Đã từ chối',revision_requested:'Yêu cầu sửa'};
-function clearReview(){review=null;$('agent-review').hidden=true;$('review-confirm').checked=false}
+function clearReview(){$('edit-saved-draft').hidden=true;$('edit-saved-draft').href='./#writing';review=null;$('agent-review').hidden=true;$('review-confirm').checked=false}
 function setReview(task){
  clearReview();if(task.status!=='completed'||!task.draft||!/^[a-f0-9]{64}$/.test(task.review_sha256||''))return;
  review={id:task.request_id,sha:task.review_sha256,decision:task.review_decision||null};
+ if(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(task.request_id||'')){$('edit-saved-draft').href='./?importTask='+encodeURIComponent(task.request_id)+'#writing';$('edit-saved-draft').hidden=false}
  $('agent-review').hidden=false;$('review-status').textContent=reviewLabels[review.decision]||'Bản nháp đang chờ duyệt';controls();
 }
 function controls(){

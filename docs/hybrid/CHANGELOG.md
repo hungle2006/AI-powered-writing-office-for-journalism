@@ -1,3 +1,8 @@
+## V1 candidate — local smart editor (04/12/2026)
+
+- Explicit Agent handoff by saved task ID; authenticated read from existing gateway, user consent to local browser copy, fresh project and approval. No cloud decision inherited. Existing local project storage is browser-profile scoped, not account-isolated.
+- Bounded manual draft snapshots (8, aggregate 200k characters), compare changed line region, restore, exact local approval content binding, Markdown and passive escaped HTML export. Existing rule-based workflow preserved. No automatic publication, cloud revision sync, real DOCX/PDF export from editor, or live AI acceptance.
+
 ## V1 candidate — AI Command Center (04/12/2026)
 
 - Added authenticated owner-scoped aggregate endpoint for all saved V1 tasks, review decisions and 12-role counts, separate from 30-item history. No prompt/draft or other-account data returned. Reservation is explicitly not evidence of live inference.

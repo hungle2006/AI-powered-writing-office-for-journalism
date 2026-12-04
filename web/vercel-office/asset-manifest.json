@@ -18,13 +18,13 @@
     },
     {
       "path": "agent.html",
-      "size": 9877,
-      "sha1": "89d630c0beb0569466c7ec10e5e00e0fc9c764a7"
+      "size": 9978,
+      "sha1": "6f29e368eb22ccc87b074ceef080907a9bbf3c2a"
     },
     {
       "path": "agent.mjs",
-      "size": 15817,
-      "sha1": "2111ca742f0ac35272883e4af8429353b8f070e6"
+      "size": 16097,
+      "sha1": "95c344d1b5dbb50b017e3671ff2e062a2e86395b"
     },
     {
       "path": "agents.json",
@@ -317,9 +317,14 @@
       "sha1": "b97b09d54ae91eea948f35761ae39f212d93d2d6"
     },
     {
+      "path": "editor-versions.mjs",
+      "sha1": "20d937a4715647096fded64d484214721386d090",
+      "size": 2805
+    },
+    {
       "path": "editor.mjs",
-      "size": 8577,
-      "sha1": "d3b495afa471b7c085d4838f11dfc9b6d0fb93e8"
+      "size": 13843,
+      "sha1": "c26ee43dbedbfa410419f41be3beef3c1cde7f39"
     },
     {
       "path": "editorial-palette.css",
@@ -328,8 +333,8 @@
     },
     {
       "path": "editorial-studio.css",
-      "size": 15870,
-      "sha1": "9c11cb40c27b311f46e85c96a75b802c518dda77"
+      "size": 16425,
+      "sha1": "0980ee2d677855ec9e76cac4608b4d82e84b0140"
     },
     {
       "path": "evidence-review-core.mjs",
@@ -433,8 +438,8 @@
     },
     {
       "path": "index.html",
-      "size": 12639,
-      "sha1": "4e700c77f9ddf5ecc7efb8d0929dfa0971199541"
+      "size": 13421,
+      "sha1": "e79b3d76873fc374f0a6e51c007283eabf656a5f"
     },
     {
       "path": "live-ai.css",
