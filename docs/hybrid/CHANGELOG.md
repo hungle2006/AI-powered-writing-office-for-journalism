@@ -1,3 +1,8 @@
+## V1 candidate — Office saved-task state (04/12/2026)
+
+- Added explicit authenticated snapshot in existing 3D team drawer, validated owner-saved V1 aggregates, per-character badges and selected-role details. Clear on close/hidden/pagehide; no polling, storage, per-frame work or changes to pinned 3D bundle, camera, navigation or palette. Existing replay remains clearly simulated. Reservation/recorded status is not proof of live activity.
+- Tests cover malformed/empty aggregate states and real WebGL renderer with mocked summary. Live OAuth/D1 acceptance, per-run progress/streaming, actual animation mapping and local multi-agent event integration remain open. No production changes.
+
 ## V1 candidate — local smart editor (04/12/2026)
 
 - Explicit Agent handoff by saved task ID; authenticated read from existing gateway, user consent to local browser copy, fresh project and approval. No cloud decision inherited. Existing local project storage is browser-profile scoped, not account-isolated.

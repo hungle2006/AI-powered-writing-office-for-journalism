@@ -333,8 +333,8 @@
     },
     {
       "path": "editorial-studio.css",
-      "size": 16425,
-      "sha1": "0980ee2d677855ec9e76cac4608b4d82e84b0140"
+      "size": 17459,
+      "sha1": "f55129ee66821e0c9176a03ecbdb58b2fd7c16b8"
     },
     {
       "path": "evidence-review-core.mjs",
@@ -438,8 +438,8 @@
     },
     {
       "path": "index.html",
-      "size": 13421,
-      "sha1": "e79b3d76873fc374f0a6e51c007283eabf656a5f"
+      "size": 14097,
+      "sha1": "abc4d99d127b19734f68045ffa7c690193a01098"
     },
     {
       "path": "live-ai.css",
@@ -480,6 +480,16 @@
       "path": "office-navigation.css",
       "size": 18174,
       "sha1": "c7d47179a8177bc5efc2fbf27b3c19d60890d8ba"
+    },
+    {
+      "path": "office-task-state.mjs",
+      "sha1": "1f2d96a6ef30a4e4f44be45752d70c115cac8c54",
+      "size": 2234
+    },
+    {
+      "path": "office-task-status.mjs",
+      "sha1": "4512ead50d0dec9388744ef85d2d8c16c2066aed",
+      "size": 3650
     },
     {
       "path": "performance.css",

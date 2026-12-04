@@ -46,7 +46,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node web/vercel-office/test_evidence_review.mjs
-      - run: node --test web/vercel-office/test_account_ui.mjs web/vercel-office/test_agent_account_ui.mjs web/vercel-office/test_editor_versions.mjs
+      - run: node --test web/vercel-office/test_account_ui.mjs web/vercel-office/test_agent_account_ui.mjs web/vercel-office/test_editor_versions.mjs web/vercel-office/test_office_task_state.mjs
       - run: npm test
       - run: node --check web/vercel-office/public/app.mjs && node --check web/vercel-office/public/office-bootstrap.mjs && node --check web/vercel-office/public/editor.mjs
       - run: node --test backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs backend/cloudflare/ai-tasks.test.mjs

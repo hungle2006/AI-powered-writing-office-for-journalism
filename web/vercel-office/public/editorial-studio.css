@@ -14,3 +14,8 @@
 
 /* Bounded local draft history. */
 #draft-versions{margin-top:10px;overflow-wrap:anywhere}#draft-versions summary{cursor:pointer;min-height:36px;padding:8px 0}#draft-versions button,#draft-versions select{margin:4px 4px 4px 0;max-width:100%;min-height:36px}#draft-version-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;padding:10px;border:1px solid currentColor;border-radius:8px;font:inherit}#draft-version-status,#import-draft-status{font-size:12px;line-height:1.5;margin:6px 0}#draft-origin{overflow-wrap:anywhere}
+
+/* Saved-task indicators are separate from renderer replay classes. */
+.editorial-studio .office-task-panel{padding:9px;border:1px solid #8499b76b;border-radius:10px;background:#26364c90;display:grid;gap:6px;overflow-wrap:anywhere}
+.editorial-studio .office-task-panel p,.editorial-studio .office-task-panel a{font-size:11px;line-height:1.5;color:inherit;margin:0}.editorial-studio .office-task-panel a{text-decoration:underline}.editorial-studio .office-task-panel button{min-height:36px;white-space:nowrap;font-size:11px}.editorial-studio .office-task-note{opacity:.85}
+.editorial-studio .stage .agent .cloud-role-status{display:block;font-size:10px;line-height:1.35;margin-top:3px;color:#c6d5ef;white-space:normal;overflow-wrap:anywhere}.editorial-studio .stage .agent[data-cloud-task-state=attention] .cloud-role-status{color:#ffccae}.editorial-studio .stage .agent[data-cloud-task-state=approval] .cloud-role-status{color:#e8d2ff}.editorial-studio .stage .agent[data-cloud-task-state=recorded] .cloud-role-status{color:#c3e8cc}
