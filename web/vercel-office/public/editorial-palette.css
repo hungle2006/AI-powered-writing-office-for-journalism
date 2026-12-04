@@ -1,0 +1,136 @@
+/* Editorial palette — single shared, static background layer.
+ * Preserve page geometry, forms, status colors and the 3D canvas.
+ * Warm/cool accents distinguish tasks rather than decorating every surface. */
+html body[data-office-palette] {
+  --accent-violet:#BEAAFF;
+  --accent-coral:#FF9B7E;
+  --accent-teal:#70E1DC;
+  --accent-blue:#8CBAFF;
+  --accent-lime:#D1ED8C;
+  --surface-base:#10182A;
+  --surface-violet:linear-gradient(145deg,#302B4B 0%,#202A43 48%,#172238 100%);
+  --surface-warm:linear-gradient(145deg,#403044 0%,#2A2C44 48%,#172238 100%);
+  --surface-teal:linear-gradient(145deg,#23414A 0%,#203448 48%,#172238 100%);
+  --surface-blue:linear-gradient(145deg,#2B3F5E 0%,#23324B 48%,#172238 100%);
+  background:radial-gradient(ellipse at 4% 4%,#39304D 0%,transparent 42%),
+             radial-gradient(ellipse at 100% 94%,#243F49 0%,transparent 43%),
+             #10182A!important;
+  background-attachment:scroll!important;
+}
+/* Replace old animated, full-viewport aurora layers with the single background above. */
+html body[data-office-palette]:is(.editorial-studio,.mirror-cloud,.agent-studio,.settings-studio)::before,
+html body[data-office-palette]:is(.editorial-studio,.mirror-cloud,.agent-studio,.settings-studio)::after{
+  content:none!important;animation:none!important;
+}
+/* Dashboard: a warmer hero opposite a cooler calendar; retain existing high-contrast metric cards. */
+html body[data-office-palette].editorial-studio .dashboard-overview .welcome-card{
+  background:linear-gradient(125deg,#493348,#34304D 55%,#23414A)!important;
+  border-color:#A18AB4!important;
+}
+html body[data-office-palette].editorial-studio .dashboard-overview .today-card{
+  background:var(--surface-teal)!important;border-color:#58828B!important;
+}
+html body[data-office-palette].editorial-studio .dashboard-stats article:nth-child(1):not(.stat-accent){
+  background:var(--surface-violet)!important;border-color:#756B9A!important;
+}
+html body[data-office-palette].editorial-studio .dashboard-stats article:nth-child(2):not(.stat-accent){
+  background:var(--surface-blue)!important;border-color:#617FA6!important;
+}
+/* 3D surround: color only the stationary header, never the WebGL viewport. */
+html body[data-office-palette].editorial-studio #office-panel>.stage .scene-top{
+  background:linear-gradient(105deg,#34304D,#213B48 78%,#172238)!important;
+  border-bottom-color:#6C7098!important;
+}
+/* Writing: tint the section surfaces, leave all editable fields and actual paper neutral. */
+html body[data-office-palette].editorial-studio #writing-panel .projects{
+  background:var(--surface-violet)!important;border-color:#70668E!important;
+}
+html body[data-office-palette].editorial-studio #writing-panel .prepare-pane{
+  background:var(--surface-warm)!important;border-color:#795F76!important;
+}
+html body[data-office-palette].editorial-studio #writing-panel .draft-pane{
+  background:var(--surface-teal)!important;border-color:#547C86!important;
+}
+html body[data-office-palette].editorial-studio #draft-preview:has(.empty-draft){
+  background:radial-gradient(ellipse at 50% 15%,#283D52,transparent 74%),#101A2B!important;
+}
+/* Connection workspace: keep provider cards and their semantic primary/fallback colors. */
+html body[data-office-palette].settings-studio .settings-people{
+  background:var(--surface-violet)!important;border-color:#756B9A!important;
+}
+html body[data-office-palette].settings-studio .live-ai-panel{
+  background:var(--surface-blue)!important;border-color:#617FA6!important;
+}
+html body[data-office-palette].settings-studio .live-ai-panel .live-ai-status{
+  background:#142337!important;
+}
+/* Cloud: highlight the welcome story, library and empty editing surface. */
+html body[data-office-palette].mirror-cloud .cloud .sign-in-story{
+  background:linear-gradient(135deg,#493449,#35324D 56%,#263C4B)!important;
+}
+html body[data-office-palette].mirror-cloud #workspace #cloud-downloads:not([hidden]){
+  background:linear-gradient(105deg,#34304D,#263E52)!important;border-color:#7B85A9!important;
+}
+html body[data-office-palette].mirror-cloud #workspace .cloud-library{
+  background:var(--surface-violet)!important;border-color:#756B9A!important;
+}
+html body[data-office-palette].mirror-cloud #workspace #cloud-empty:not([hidden]){
+  background:radial-gradient(ellipse at 50% 22%,#34485F,transparent 72%),#172238!important;
+  border-color:#627E9A!important;
+}
+html body[data-office-palette].mirror-cloud #workspace #cloud-empty .empty-icon{
+  background:#34465D!important;border-color:#95AFD1!important;color:#D5E5FF!important;
+}
+/* Agent: workflow colors only on outer panels, not status or task output. */
+html body[data-office-palette].agent-studio #agent-auth .auth-story{
+  background:linear-gradient(135deg,#493449,#35324D 56%,#263C4B)!important;
+}
+html body[data-office-palette].agent-studio #pane-compose{
+  background:var(--surface-warm)!important;border-color:#795F76!important;
+}
+html body[data-office-palette].agent-studio #pane-history{
+  background:var(--surface-violet)!important;border-color:#756B9A!important;
+}
+html body[data-office-palette].agent-studio #pane-result{
+  background:var(--surface-teal)!important;border-color:#547C86!important;
+}
+html body[data-office-palette].agent-studio .result-paper:has(#result-empty:not([hidden])){
+  background:radial-gradient(ellipse at 50% 20%,#294652,transparent 76%),#101A2B!important;
+}
+/* Research: three clearly differentiated work stages; the privacy notice and controls stay intact. */
+html body[data-office-palette].hybrid-workspace .layout>.desk-files{
+  background:var(--surface-violet)!important;border-color:#756B9A!important;
+}
+html body[data-office-palette].hybrid-workspace .layout>.desk-task{
+  background:var(--surface-warm)!important;border-color:#795F76!important;
+}
+html body[data-office-palette].hybrid-workspace .layout>.desk-results{
+  background:var(--surface-teal)!important;border-color:#547C86!important;
+}
+html body[data-office-palette].hybrid-workspace #output.empty{
+  background:radial-gradient(ellipse at 50% 15%,#294652,transparent 76%),#101A2B!important;
+}
+/* Single Desktop download and two utility pages. */
+html body[data-office-palette="downloads"]{min-height:100dvh}
+html body[data-office-palette="downloads"] .desktop-card{
+  background:linear-gradient(120deg,#302B4B,#27354F 55%,#23414A)!important;border-color:#7B85A9!important;
+}
+html body[data-office-palette="downloads"] .auth-card{
+  background:var(--surface-violet)!important;border-color:#756B9A!important;
+}
+html body[data-office-palette="downloads"] .mini-cards i:nth-child(1){background:#BEAAFF42}
+html body[data-office-palette="downloads"] .mini-cards i:nth-child(2){background:#FF9B7E42}
+html body[data-office-palette="downloads"] .mini-cards i:nth-child(3){background:#70E1DC42}
+html body[data-office-palette]:is([data-office-palette="devices"],[data-office-palette="evidence"]) main .layout>section:first-child{
+  background:var(--surface-violet)!important;border-color:#756B9A!important;
+}
+html body[data-office-palette]:is([data-office-palette="devices"],[data-office-palette="evidence"]) main .layout>section:nth-child(2){
+  background:var(--surface-teal)!important;border-color:#547C86!important;
+}
+/* Small screens: fewer painted background layers, same readable surfaces. */
+@media(max-width:800px){
+  html body[data-office-palette]{background:linear-gradient(155deg,#302B43,#10182A 44%,#203741)!important}
+}
+@media(forced-colors:active){
+  html body[data-office-palette],html body[data-office-palette] *{forced-color-adjust:auto}
+}

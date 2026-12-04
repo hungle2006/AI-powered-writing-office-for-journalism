@@ -2,7 +2,7 @@ name: Local engine and AI safety
 on:
   push:
     branches: ['main', 'work/**']
-    paths: &safety_paths ['backend/cloudflare/**', 'web/vercel-office/**', 'web/studio-natural/**', 'tests/runtime-performance.test.mjs', 'desktop/test_performance_browser.mjs', 'desktop/test_real_3d_browser.mjs', 'services/local_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
+    paths: &safety_paths ['backend/cloudflare/**', 'web/vercel-office/**', 'web/studio-natural/**', 'tests/runtime-performance.test.mjs', 'desktop/test_performance_browser.mjs', 'desktop/test_real_3d_browser.mjs', 'desktop/test_palette_browser.mjs', 'services/local_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   pull_request:
     paths: *safety_paths
   workflow_dispatch:
@@ -65,4 +65,6 @@ jobs:
       - run: node test_performance_browser.mjs
         working-directory: desktop
       - run: node test_real_3d_browser.mjs
+        working-directory: desktop
+      - run: node test_palette_browser.mjs
         working-directory: desktop
