@@ -1,3 +1,8 @@
+## V1 candidate — bounded multi-agent pipeline (04/12/2026)
+
+- Added local POSIX DAG orchestrator for Sofia research → Mia draft → Eva critique using the existing verified account gateway and queue. Each stage has an exact consent digest, stable request ID, dependency checkpoint and non-replayable lease. Explicit human approval is still required. Citation checks validate structure only, not facts. Shared approved model references, no new provider routes.
+- This is a library integration with injected provider tests; not yet exposed through web/Desktop, not a live multi-agent service, not a LangGraph replacement. Full 12-role execution, parallel scheduling, Windows storage and isolated cloud/provider acceptance remain open. No production changes.
+
 ## V1 candidate — human draft review (04/12/2026)
 
 - Owner-bound review of exact persisted draft (SHA-256), explicit approval/rejection/revision request, immutable idempotent decision and timestamp. No publishing, new inference or quota consumption on review. Agent page shows review actions for saved completed drafts. Revision request is a recorded decision; creation of a revised task is manual, not automatic.

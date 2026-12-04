@@ -180,7 +180,7 @@ class Queue:
                         'checkpoint': json.loads(t['checkpoint']), 'input': json.loads(t['input_json'])}
             return None
 
-    def claim_external(self, owner, job, task, authorization_sha256, *, lease_seconds=120):
+    def claim_external(self, owner, job, task, authorization_sha256, *, lease_seconds=120, transfer=None):
         """Explicit in-process consent boundary, not remote authentication.
 
         Reserve once before dispatch. Neither resume nor an expired lease can erase
@@ -197,6 +197,23 @@ class Queue:
             if t is None or t['kind'] != 'external':
                 raise ValueError('External task unavailable')
             payload = json.loads(t['input_json'])
+            if isinstance(payload, dict) and payload.get('handoff') == 'office.multi-stage.v1':
+                # Only the trusted embedding orchestrator may construct a resolved
+                # transfer. The immutable plan and exact content are both bound.
+                if not isinstance(transfer, dict):
+                    raise PermissionError('Resolved transfer required')
+                unsigned = {k: v for k, v in transfer.items() if k != 'authorization_sha256'}
+                if (transfer.get('schema') != 'office.multi-transfer.v1'
+                        or transfer.get('owner') != owner or transfer.get('job') != job
+                        or transfer.get('stage') != task
+                        or transfer.get('plan_sha256') != hashlib.sha256(encoded(payload).encode()).hexdigest()
+                        or not isinstance(transfer.get('payload'), dict)
+                        or transfer['payload'].get('role') != t['role']
+                        or hashlib.sha256(encoded(unsigned).encode()).hexdigest() != authorization_sha256):
+                    raise PermissionError('Resolved transfer does not match plan and consent')
+                payload = transfer
+            elif transfer is not None:
+                raise PermissionError('Unexpected resolved transfer')
             if (not isinstance(payload, dict)
                     or payload.get('authorization_sha256') != authorization_sha256):
                 raise PermissionError('Exact-content external consent required')
@@ -283,6 +300,14 @@ class Queue:
                             (job, review_sha256, int(approved), self.clock()))
             self.db.execute('UPDATE local_jobs SET status=? WHERE id=?', (status, job))
             return status
+
+    def task_input(self, owner, job, task):
+        self._job(owner, job)
+        row = self.db.execute('SELECT input_json FROM local_tasks WHERE job=? AND id=?',
+                              (job, identifier(task))).fetchone()
+        if row is None:
+            raise PermissionError('Task unavailable')
+        return json.loads(row['input_json'])
 
     def snapshot(self, owner, job):
         j = self._job(owner, job)
