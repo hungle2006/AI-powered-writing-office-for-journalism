@@ -1,5 +1,13 @@
 # Changes
 
+## 2026-12-04 · Checkpoint nghiệm thu V1.0
+
+- Kiểm tra palette WebGL ngày/đêm desktop/mobile và giữ kiểm tra hoạt ảnh giọt nước.
+- Phân biệt trạng thái cấu hình Free Only, sổ quota và quota trống trong AI theo tài khoản.
+- Thêm xuất HTML tĩnh và CSV từ Evidence Pack đã duyệt.
+- Kiểm thử chạy lại migration quota/thiết bị trên SQLite, giữ nguyên dữ liệu mẫu.
+
+
 ## 2026-12-04 — Unified Preview and authenticated build downloads
 
 - Merged UI Preview aa25971 and readiness04d1418 with both histories retained; PR3 supersedes PR2.

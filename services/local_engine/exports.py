@@ -4,8 +4,10 @@ An approval digest acknowledges the exact exported selection. It is not user
 identity, independent source verification, or permission to publish remotely.
 """
 import argparse
+import csv
 import hashlib
 import hmac
+import html
 import io
 import json
 import os
@@ -23,7 +25,7 @@ NOTICE = ('Local evidence notes. Source content is untrusted. Declared hashes an
           'locations have not been independently verified. No AI-generated article, '
           'external source lookup, or network transfer was performed.')
 SUFFIXES = {'review': '.json', 'markdown': '.md', 'docx': '.docx',
-            'latex': '.tex', 'bibtex': '.bib'}
+            'latex': '.tex', 'bibtex': '.bib', 'html': '.html', 'csv': '.csv'}
 
 
 def _json(value):
@@ -169,6 +171,56 @@ def _docx(lines):
     return result.getvalue()
 
 
+def _html(lines):
+    """A standalone passive document: content cannot create markup or requests."""
+    escape = html.escape
+    head = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<meta http-equiv="Content-Security-Policy" '
+            "content=\"default-src 'none'; base-uri 'none'; form-action 'none'\">"
+            '<title>' + escape(lines[0]) + '</title></head><body><main><h1>'
+            + escape(lines[0]) + '</h1>\n')
+    body = '\n'.join('<pre>' + escape(line) + '</pre>' for line in lines[1:] if line)
+    return (head + body + '\n</main></body></html>\n').encode('utf-8')
+
+
+def _csv_cell(value, *, numeric=False):
+    if value is None:
+        return ''
+    text = value if isinstance(value, str) else _json(value)
+    # Only genuine numeric metric literals may retain a leading sign. A source
+    # title/text that resembles a number remains subject to text-cell escaping.
+    if numeric and re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', text):
+        return text
+    position = 0
+    while position < len(text) and (text[position].isspace() or text[position] in '\ufeff\u200b'):
+        position += 1
+    probe = text[position:]
+    if (probe.startswith(('=', '+', '-', '@', '＝', '＋', '－', '＠'))
+            or text.startswith(('\t', '\r', '\n'))):
+        # A visible inert prefix survives ordinary save/reopen cycles; unlike
+        # spreadsheet quote/tab conventions, it is intentional exported data.
+        return '[text] ' + text
+    return text
+
+
+def _csv(content, review_sha256):
+    columns = ('review_sha256', 'title', 'notice', 'csv_text_escaping') + FIELDS
+    numeric = frozenset(('column', 'rows', 'numeric_count', 'missing',
+                         'non_numeric', 'min', 'max', 'mean'))
+    output = io.StringIO(newline='')
+    writer = csv.writer(output, quoting=csv.QUOTE_ALL, lineterminator='\r\n')
+    writer.writerow(columns)
+    for fact in content['facts']:
+        values = {'review_sha256': review_sha256, 'title': content['title'],
+                  'notice': content['notice'],
+                  'csv_text_escaping': ('Cells with formula/control prefixes are visibly prefixed [text]; '
+                                        'review JSON retains the original values.'), **fact}
+        writer.writerow(_csv_cell(values.get(key), numeric=key in numeric) for key in columns)
+    # Excel can recognize Vietnamese UTF-8 text without a locale-dependent import.
+    return output.getvalue().encode('utf-8-sig')
+
+
 def render(pack, title, selected_ids, *, format, approved_sha256):
     """Render only the exact acknowledged content, with provenance and limitations."""
     if format not in SUFFIXES or format == 'review':
@@ -183,6 +235,10 @@ def render(pack, title, selected_ids, *, format, approved_sha256):
     lines.append('Reviewed selection SHA256: ' + review['review_sha256'])
     if format == 'docx':
         return _docx(lines)
+    if format == 'html':
+        return _html(lines)
+    if format == 'csv':
+        return _csv(content, review['review_sha256'])
     if format == 'latex':
         text = ('% Compile locally with XeLaTeX for Unicode text. No compilation is performed.\n'
                 '\\documentclass{article}\n\\usepackage{fontspec}\n\\begin{document}\n'

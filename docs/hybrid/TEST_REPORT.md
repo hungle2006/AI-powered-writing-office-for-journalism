@@ -1,3 +1,12 @@
+# Checkpoint V1.0 · 04/12/2026
+
+Theo dõi SHA, GitHub Actions và deployment trên [PR #4](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/4). Các báo cáo cũ ở dưới dành cho việc đối chiếu.
+
+- Baseline 97d30d9: deterministic, Node regression, Download browser và Performance browser đạt. [Safety CI](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47308511889) lỗi màu WebGL cũ; [Source recovery](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47308511724) đạt.
+- Commit 17ded8f: [Windows Edge CI](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47310716402) đã đi qua WebGL, palette, hình học 12 nhân vật, dừng render và tiếp tục, rồi phát hiện test giọt nước đòi độ nâng cũ. Test giọt nước tiếp theo đo theo tâm ở 20px desktop / 12px mobile, vẫn yêu cầu 1080ms, dừng ở đỉnh và trở lại trục.
+- Kiểm tra cục bộ: 149 Python test, 22 Node test và 20 assertion evidence/retrieval. SQLite chạy lại hai migration, giữ dữ liệu project và không có lỗi integrity/foreign key. Build offline pin 151 tài nguyên. QA AI và export dùng dữ liệu thử, không gọi provider.
+- WebGL chạy bằng renderer phần mềm Edge, có 12 nhân vật và không tăng frame khi bàn biên tập mở. Chưa đo INP/LCP/CLS trên thiết bị thật.
+
 # Kết quả kiểm thử — 04/12/2026
 
 Nhánh `work/v1-readiness-20261204`, base `f7f88cfe74d667f0944e60b59016514c7320ee63`. Commit checkpoint và CI được liên kết trong draft PR; không dùng base SHA làm SHA của mã mới.
