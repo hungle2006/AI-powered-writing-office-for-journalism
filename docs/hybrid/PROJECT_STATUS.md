@@ -22,6 +22,6 @@
 - Không có cấu hình provider/account AI được duyệt trên Vercel. Không gọi AI thật, không bật cờ, không chứng minh quota nhà cung cấp hay luồng AI end-to-end.
 - Mã Cloud/OAuth trong Git khác bản Production HMAC/Google; không được thay thế Production bằng nhánh này. Một số nguồn build lịch sử còn thiếu/truncated và bundle 3D rebuild khác bytes.
 - DAG mới chạy chuẩn bị cục bộ rồi dừng trước tác vụ bên ngoài. Chưa có orchestration 12 AI thật, đồng bộ task/evidence giữa thiết bị, semantic research hay PDF export.
-- Chưa tạo hoặc promote deployment cho checkpoint này; trạng thái Preview/CI mới phải cập nhật từ kết quả công cụ, không suy ra từ test local.
+- Code commit `2b30052` đã vượt qua Safety CI (push và PR) và Source recovery CI; đã xác minh build/package từ checkout riêng. Chưa tạo Preview cho checkpoint vì automatic approval review yêu cầu target ngoài Production tường minh nhưng API không nhận target=preview. Không promote Production; chi tiết trong TEST_REPORT.md.
 
 Bằng chứng audit: baseline-audit-20261204.json. Rollback và tiêu chí phát hành: DEPLOYMENT.md và RELEASE_CHECKLIST.md.

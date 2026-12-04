@@ -7,7 +7,7 @@
 | Replay/output/legacy live guards | Đã kiểm thử tự động | Provider transport fixtures, không inference |
 | Export DOCX/MD/LaTeX/BibTeX | Đã kiểm thử tự động | 6 export tests, DOCX round-trip; notes only |
 | Build offline và package private-file exclusion | Đã kiểm thử tự động | 126 asset checks; 3 package tests |
-| CI branch/PR path coverage | Có cấu hình | Trạng thái run mới xem TEST_REPORT.md/PR |
+| CI branch/PR path coverage | Đã kiểm thử CI | Push/PR safety và source recovery tại code commit 2b30052 SUCCESS |
 | Production exact source/OAuth parity | Bị chặn | Thiếu nguồn, khác gateway, metadata không Git SHA |
 | Free provider credential/account approval | Bị chặn cấu hình | Không có cấu hình đã duyệt; không yêu cầu dán secret |
 | Isolated remote migration + login E2E | Chưa thực hiện | Không thay D1/OAuth đang hoạt động |

@@ -4,7 +4,7 @@
 - [x] Kiểm tra local source/build/regression cho checkpoint.
 - [x] Không bật AI, migration, trả phí hoặc promote Production.
 - [ ] Đối chiếu đầy đủ nguồn Production và Cloud Google/HMAC/OIDC.
-- [ ] GitHub CI cho đúng commit mới thành công.
+- [x] GitHub CI tại code commit 2b30052 thành công; cập nhật tài liệu sau đó không thay đổi mã ứng dụng.
 - [ ] Preview từ nguồn commit mới build và kiểm tra HTTP/browser.
 - [ ] Isolated deployed OAuth, owner isolation, quota/device migration acceptance.
 - [ ] Provider account Free Only đã duyệt, secret an toàn, inference thật có consent.

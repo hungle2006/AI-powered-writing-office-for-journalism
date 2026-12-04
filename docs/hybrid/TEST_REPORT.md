@@ -34,3 +34,16 @@ Windows: workflow [47152593262](https://github.com/hungle2006/AI-powered-writing
 - Source recovery push run [47253263371](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47253263371): PASS.
 - Safety push run [47253263416](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47253263416): regression PASS; deterministic FAIL because the new graph test step lacked langgraph-checkpoint-sqlite. Corrected CI to install the existing services/ai/requirements.txt as well. This was a CI environment issue, not a passed run.
 - Vercel Preview creation did not execute: target=preview was rejected by the API; retry without explicit target was rejected by automatic approval review as potentially Production. No new deployment or project configuration change resulted.
+
+## Verified correction — code commit 2b30052d97844aff9e588c038acd0e04db7078c8
+
+- [Safety push 47253611485](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47253611485): SUCCESS.
+- [Safety PR 47253617611](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47253617611): SUCCESS; deterministic and regression jobs both passed.
+- [Source recovery 47253617653](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47253617653): SUCCESS.
+- Fresh separate checkout of 2b30052: canonical build, 126 pinned asset checks, 167-file Git-only source package and standalone package build all passed.
+- Latest inventory comparison: 17 identical source entries, 4 missing historical entries, 7 different (including deliberate security/build changes), 0 unverifiable hashes. Missing: build_pinned_nav.py, hydrate_assets.py, public/galaxy-nav-fix.css, test_hybrid.mjs. This is still a release blocker, not a failed development build.
+- Production rechecked after work: dpl_HCgpCwWmevHYwirZz8WxTMnWvGvs remains READY on both existing domains.
+- A separately observed READY preview dpl_2dALFESzgLLJ9vh6fTRHYmR7RU1Q has no Git SHA metadata; it was not created by this checkpoint and is not validation of this PR.
+- Official API docs state omitted target defaults to preview (https://vercel.com/docs/rest-api/deployments/create-a-new-deployment#body-target). After consulting that evidence, automatic approval review still rejected the request because it requires an explicit non-Production target. No further deployment attempt was made. Preview creation remains blocked pending approval or an independently verified explicit non-Production environment. No Production promotion/configuration change was performed.
+
+Draft PR: https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/2. These closing documentation edits do not modify the tested application code.
