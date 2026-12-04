@@ -18,4 +18,18 @@ try{
  await page.locator('#office-tab').click();await page.waitForFunction(()=>window.fixtureOfficeLoaded===true);assert.equal(requests,1);
  await page.locator('#writing-tab').click();await page.locator('#office-tab').click();assert.equal(requests,1);
  assert.deepEqual(errors,[]);console.log('PERFORMANCE_FIXTURE PASS: writing route skips heavy 3D bundle, draft persisted, single lazy import, no page errors');
+ // Browser-only acceptance of the editor handoff; mocked authorized HTTP, no provider.
+ const editor=await browser.newPage({viewport:{width:1366,height:900},acceptDownloads:true});const editorErrors=[];editor.on('pageerror',e=>editorErrors.push(e.message));editor.on('dialog',d=>d.accept());
+ const id='aaaaaaaa-1111-1111-1111-111111111111';let imports=0;
+ await editor.route('**/api/cloud',async route=>{imports++;assert.deepEqual(route.request().postDataJSON(),{action:'ai_account_task',request_id:id});await route.fulfill({contentType:'application/json',body:JSON.stringify({task:{request_id:id,status:'completed',draft:'# Bản nháp Agent',role:'mia',model:'fixture',review_decision:'approved'}})})});
+ await editor.goto(origin+'/?importTask='+id+'#writing');await editor.locator('#writing-panel').waitFor({state:'visible'});
+ assert.equal(imports,0);const count=await editor.locator('.project-entry').count();
+ await editor.locator('#import-agent-draft').click();await editor.waitForFunction(()=>document.getElementById('draft').value==='# Bản nháp Agent');assert.equal(imports,1);assert.equal(await editor.locator('.project-entry').count(),count+1);assert.equal(await editor.locator('#export-draft').isDisabled(),true);
+ await editor.locator('#draft-versions summary').click();await editor.locator('#save-draft-version').click();
+ await editor.locator('#draft-edit').click();await editor.locator('#draft').fill('# Đã chỉnh sửa');
+ await editor.locator('#draft-version-list').selectOption('0');await editor.locator('#restore-draft-version').click();assert.equal(await editor.locator('#draft').inputValue(),'# Bản nháp Agent');
+ await editor.locator('#request-draft-review').click();await editor.locator('#approve-draft').click();assert.equal(await editor.locator('#export-draft-html').isEnabled(),true);
+ const download=editor.waitForEvent('download');await editor.locator('#export-draft-html').click();assert.match((await download).suggestedFilename(),/\.html$/);
+ await editor.locator('#draft').fill('# Sau duyệt');assert.equal(await editor.locator('#export-draft-html').isDisabled(),true);
+ assert.deepEqual(editorErrors,[]);console.log('EDITOR_FIXTURE PASS: explicit authenticated import fixture, versions, local approval, HTML download and approval invalidation');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
