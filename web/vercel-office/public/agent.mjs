@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const labels={queued:'Chờ thực thi',running:'Đang tạo nội dung',completed:'Đã có bản nháp',failed:'Thất bại',interrupted:'Gián đoạn',reserved:'Đã giữ quota',review:'Cần kiểm tra',paused:'Tạm dừng',unknown:'Chưa xác định'};
 const pendingKey='awo-ai-account-pending-v1';
-let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null;
+let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null,historyReady=false;
 try{const v=sessionStorage.getItem(pendingKey);if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v||''))last=v}catch{}
 function remember(id){last=id;try{if(id)sessionStorage.setItem(pendingKey,id);else sessionStorage.removeItem(pendingKey)}catch{}}
 const pane=name=>{ $('agent-workspace').dataset.pane=name;document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===name)));if(matchMedia('(max-width:800px)').matches)document.querySelector('.agent-shell').scrollTop=0 };
@@ -20,6 +20,7 @@ function controls(){
  $('submit-task').textContent=busy?'Đang xử lý…':last?'Cần kiểm tra yêu cầu trước':'Giao nhiệm vụ';
  $('agent-check').disabled=busy||checking||!authenticated||!last;
  $('refresh').disabled=busy||checking;
+ $('agent-save-history').disabled=busy||checking||!historyReady;
  $('provider').disabled=busy||checking;$('fallback').disabled=busy||checking;
 }
 function invalidate(){ $('agent-consent').checked=false;controls() }
@@ -47,8 +48,22 @@ async function details(id){
   $('events').replaceChildren(...events.map(e=>{const li=document.createElement('li');li.textContent=(labels[e.state]||e.state)+' · '+new Date(e.created_at*1000).toLocaleString('vi-VN');return li}));
  }catch(e){deny(e)}
 }
+async function savedDetail(id){
+ try{const {task}=await api('ai_account_task',{request_id:id});if(selected!==id)return;
+  if(!task){show('Không tìm thấy','Không có bản ghi nội dung được lưu.');return}
+  show('V1 · '+(labels[task.status]||task.status)+(task.model?' · '+task.model:''),task.draft||task.prompt,!!task.draft);
+ }catch(e){deny(e)}
+}
 async function history(){
- const list=$('task-list');list.replaceChildren();
+ const list=$('task-list');list.replaceChildren();historyReady=false;
+ try{
+  const data=await api('ai_account_history');
+  if(!Array.isArray(data.tasks))throw Error('Lịch sử V1 chưa sẵn sàng');
+  historyReady=true;
+  const heading=document.createElement('p');heading.textContent=data.tasks.length?'Nhiệm vụ V1 đã lưu':'Chưa có nhiệm vụ V1 đã lưu.';list.append(heading);
+  for(const t of data.tasks){const b=document.createElement('button'),strong=document.createElement('strong'),small=document.createElement('small');b.type='button';strong.textContent=t.title||t.request_id;small.textContent=labels[t.status]||t.status;b.append(strong,small);b.onclick=()=>{if(busy||checking)return;selected=t.request_id;savedDetail(t.request_id)};list.append(b)}
+ }catch(e){$('agent-save-history').checked=false;if(e.status===401){deny(e);return}const p=document.createElement('p');p.textContent='Chưa thể lưu lịch sử V1 trên Cloud.';list.append(p)}
+
  try{const data=await api('agent_list');if(!Array.isArray(data.tasks))throw Error('Lịch sử cũ chưa sẵn sàng');
   if(!data.tasks.length){const p=document.createElement('p');p.textContent='Chưa có nhiệm vụ cũ.';list.append(p)}
   for(const t of data.tasks){const b=document.createElement('button'),strong=document.createElement('strong'),small=document.createElement('small');b.type='button';strong.textContent=String(t.prompt||'').slice(0,100);small.textContent=labels[t.state]||t.state;b.append(strong,small);b.onclick=()=>{if(busy)return;selected=t.id;pane('result');details(t.id)};list.append(b)}
@@ -75,16 +90,16 @@ async function refresh(){
  finally{checking=false;invalidate()}
 }
 $('prompt').addEventListener('input',()=>{$('counter').textContent=$('prompt').value.length+' / 4000';invalidate()});
-$('provider').onchange=invalidate;$('fallback').onchange=invalidate;$('agent-consent').addEventListener('change',controls);
+$('provider').onchange=invalidate;$('fallback').onchange=invalidate;$('agent-save-history').onchange=invalidate;$('agent-consent').addEventListener('change',controls);
 $('refresh').onclick=refresh;
 $('copy').onclick=async()=>{if(output)try{await navigator.clipboard.writeText(output);status('Đã sao chép kết quả.')}catch{status('Không thể sao chép tự động; hãy chọn văn bản.')}};
 $('task-form').onsubmit=async e=>{
  e.preventDefault();if($('submit-task').disabled||busy||checking||last)return;
- const primary=slot('provider'),fallback=slot('fallback'),task=$('prompt').value.trim();
+ const primary=slot('provider'),fallback=slot('fallback'),task=$('prompt').value.trim(),saveHistory=historyReady&&$('agent-save-history').checked;
  if(!primary||!task||!$('agent-consent').checked)return;
  remember(crypto.randomUUID());busy=true;invalidate();show('Đang gửi yêu cầu','Yêu cầu '+last);
  try{
-  const r=await api('ai_account_run',{request_id:last,payload:{role:'atlas',mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true}});
+  const r=await api('ai_account_run',{request_id:last,payload:{role:'atlas',mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});
   if(r.status==='completed')show('Bản nháp · '+r.provider+' / '+r.model,r.text,true);
   else show(labels[r.status]||'Chưa hoàn tất',r.message||'Yêu cầu '+last);
   const terminal=['completed','failed','paused'];
@@ -96,7 +111,8 @@ $('task-form').onsubmit=async e=>{
 $('agent-check').onclick=async()=>{
  if(!last||busy||checking||!authenticated)return;
  busy=true;controls();
- try{const r=await api('ai_account_get',{request_id:last});show(labels[r.status]||'Chưa xác định','Yêu cầu '+last+' · '+r.status+(r.status==='completed'?' — ledger không lưu nội dung bản nháp.':' — không tự gửi lại.'));
+ try{const r=await api('ai_account_get',{request_id:last});show(labels[r.status]||'Chưa xác định','Yêu cầu '+last+' · '+r.status+' — không tự gửi lại.');
+  if(r.status==='completed'){try{const {task}=await api('ai_account_task',{request_id:last});if(task?.draft)show('Bản nháp đã lưu · '+task.model,task.draft,true)}catch(e){if(e.status===401)throw e}}
   if(['completed','failed','paused'].includes(r.status))remember(null)
  }catch(e){show('Chưa xác định',e.message+' · '+last);if(e.status===401)deny(e)}
  finally{busy=false;await refresh()}

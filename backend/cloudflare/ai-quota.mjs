@@ -12,19 +12,46 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
   const row=await q('SELECT COALESCE(SUM(CASE WHEN owner_id=? THEN reserved ELSE 0 END),0) AS own, COALESCE(SUM(reserved),0) AS total FROM ai_request_ledger WHERE created_at>?',owner,cutoff).first();
   return {own:row.own,ownCap,total:row.total,totalCap,windowSeconds:86400};
  }
+ if(d.action==='ai_task_list'){
+  const rows=await q("SELECT t.request_id,t.role,substr(t.prompt,1,100) AS title,l.status,l.created_at,t.finished_at FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) WHERE t.owner_id=? ORDER BY l.created_at DESC,t.request_id DESC LIMIT 30",owner).all();
+  return {tasks:rows.results};
+ }
  if(!uuid(d.request_id))fail(400,'ID yêu cầu không hợp lệ');
+ if(d.action==='ai_task_get'){
+  const task=await q("SELECT t.request_id,t.role,t.prompt,t.draft,t.provider,t.model,t.finished_at,l.status,l.created_at FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) WHERE t.owner_id=? AND t.request_id=?",owner,d.request_id).first();
+  return {task:task||null};
+ }
  if(d.action==='ai_quota_get'){
   const row=await q('SELECT status FROM ai_request_ledger WHERE owner_id=? AND request_id=?',owner,d.request_id).first();
   return {status:row?.status||'unknown'};
  }
  if(!hex(d.fingerprint)||!hex(d.lease))fail(400,'Reservation không hợp lệ');
- if(d.action==='ai_quota_reserve'){
+ if(['ai_quota_reserve','ai_task_reserve'].includes(d.action)){
   // One conditional atomic write, never authorize an existing reservation on retry.
-  const row=await q("INSERT INTO ai_request_ledger(owner_id,request_id,fingerprint,lease,created_at,reserved,status) SELECT ?,?,?,?,?,2,'reserved' WHERE (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE owner_id=? AND created_at>?)<=? AND (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE created_at>?)<=? ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING status",owner,d.request_id,d.fingerprint,d.lease,now,owner,cutoff,ownCap-2,cutoff,totalCap-2).first();
+  const reservation=q("INSERT INTO ai_request_ledger(owner_id,request_id,fingerprint,lease,created_at,reserved,status) SELECT ?,?,?,?,?,2,'reserved' WHERE (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE owner_id=? AND created_at>?)<=? AND (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE created_at>?)<=? ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING status",owner,d.request_id,d.fingerprint,d.lease,now,owner,cutoff,ownCap-2,cutoff,totalCap-2);
+  let row;
+  if(d.action==='ai_task_reserve'){
+   if(!['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].includes(d.role)||typeof d.prompt!=='string'||!d.prompt.trim()||d.prompt.length>6000)fail(400,'Nhiệm vụ không hợp lệ');
+   // Batch is transactional on D1. Missing task schema must roll back quota before inference.
+   const record=q("INSERT INTO ai_task_records(owner_id,request_id,role,prompt) SELECT owner_id,request_id,?,? FROM ai_request_ledger WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' AND changes()=1 RETURNING request_id",d.role,d.prompt,owner,d.request_id,d.fingerprint,d.lease);
+   const [a,b]=await db.batch([reservation,record]);
+   row=a.results?.[0];
+   if(row&&!b.results?.[0])fail(503,'Chưa xác minh được bản ghi nhiệm vụ');
+  }else row=await reservation.first();
   if(row)return {granted:true,status:row.status};
   const existing=await q('SELECT status,fingerprint FROM ai_request_ledger WHERE owner_id=? AND request_id=?',owner,d.request_id).first();
   if(existing&&existing.fingerprint!==d.fingerprint)fail(409,'ID yêu cầu đã dùng cho nội dung khác');
   return {granted:false,status:existing?.status||'quota_exhausted'};
+ }
+ if(d.action==='ai_task_finish'){
+  if(!['completed','paused','failed','review'].includes(d.status))fail(400,'Trạng thái không hợp lệ');
+  const completed=d.status==='completed';
+  if(completed&&(typeof d.draft!=='string'||!d.draft.trim()||d.draft.length>12000||!['Groq','Google Gemini','OpenRouter Free'].includes(d.provider)||typeof d.model!=='string'||!d.model||d.model.length>160))fail(400,'Bản nháp không hợp lệ');
+  const record=q("UPDATE ai_task_records SET draft=?,provider=?,model=?,finished_at=? WHERE owner_id=? AND request_id=? AND finished_at IS NULL AND EXISTS(SELECT 1 FROM ai_request_ledger l WHERE l.owner_id=? AND l.request_id=? AND l.fingerprint=? AND l.lease=? AND l.status='reserved') RETURNING request_id",completed?d.draft:null,completed?d.provider:null,completed?d.model:null,now,owner,d.request_id,owner,d.request_id,d.fingerprint,d.lease);
+  const finish=q("UPDATE ai_request_ledger SET status=? WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' AND changes()=1 RETURNING status",d.status,owner,d.request_id,d.fingerprint,d.lease);
+  const [a,b]=await db.batch([record,finish]);
+  if(!a.results?.[0]||!b.results?.[0])fail(409,'Reservation không còn hợp lệ');
+  return {status:b.results[0].status};
  }
  if(d.action==='ai_quota_finish'){
   if(!['completed','paused','failed','review'].includes(d.status))fail(400,'Trạng thái không hợp lệ');

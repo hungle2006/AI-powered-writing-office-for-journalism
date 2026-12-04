@@ -11,8 +11,9 @@ class Account(unittest.TestCase):
  def bridge(self,action,**kw):
   self.calls.append(action)
   if action=="status":return {"user":{"id":OWNER}}
-  if action=="ai_quota_reserve":return {"granted":self.granted,"status":"reserved"}
-  if action=="ai_quota_finish":
+  if action in ("ai_task_list","ai_task_get","ai_quota_get"):return {"status":"completed","tasks":[]}
+  if action in ("ai_quota_reserve","ai_task_reserve"):return {"granted":self.granted,"status":"reserved"}
+  if action in ("ai_quota_finish","ai_task_finish"):
    if self.finish_error:raise RuntimeError()
    return {"status":kw["status"]}
   raise AssertionError(action)
@@ -22,6 +23,24 @@ class Account(unittest.TestCase):
  def test_duplicate_no_provider(self):
   self.granted=False
   self.assertEqual(self.run_req(adapter=lambda *a:self.fail("unexpected call"))["status"],"paused")
+ def test_saved_task_uses_atomic_task_reservation_and_finish(self):
+  calls=[]
+  def bridge(action,**kw):
+   calls.append((action,kw));return self.bridge(action,**kw)
+  payload={**REQ["payload"],"mode":"task","task":"fixture","save_history":True}
+  result=dispatch_account({**REQ,"payload":payload},"session",bridge,ENV,lambda:NOW,lambda *args:"draft")
+  self.assertEqual(result["status"],"completed")
+  self.assertEqual([x[0] for x in calls],["status","ai_task_reserve","ai_task_finish"])
+  self.assertEqual(calls[1][1]["prompt"],"fixture");self.assertEqual(calls[2][1]["draft"],"draft")
+ def test_history_available_without_provider_approval(self):
+  result=dispatch_account({"action":"ai_account_history"},"session",self.bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
+  self.assertEqual(result["tasks"],[]);self.assertEqual(self.calls,["status","ai_task_list"])
+ def test_no_inference_when_persistent_reservation_unavailable(self):
+  def bridge(action,**kw):
+   if action=="ai_task_reserve":raise RuntimeError("migration missing")
+   return self.bridge(action,**kw)
+  payload={**REQ["payload"],"mode":"task","task":"fixture","save_history":True}
+  with self.assertRaises(RuntimeError):dispatch_account({**REQ,"payload":payload},"session",bridge,ENV,lambda:NOW,lambda *a:self.fail("provider"))
  def test_disabled(self):
   with self.assertRaises(Problem):self.run_req(env={},adapter=lambda *a:self.fail("unexpected call"))
   self.assertEqual(self.calls,["status"])

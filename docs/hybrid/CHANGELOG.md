@@ -1,3 +1,8 @@
+## V1 candidate — persistent tasks (04/12/2026)
+
+- Explicit opt-in saves task prompt and completed draft in additive D1 table, alongside the existing ledger. Transactional reservation and completion, owner-scoped list/detail, no replay after uncertain result. Reads remain available after provider approval expires. No keys or browser task persistence.
+- Migration-ai-tasks.sql requires ledger migration. Existing Worker source has new routes, but deployed Google/HMAC Worker compatibility and D1 transaction semantics must be verified on isolated infrastructure before any deployment. No production migration or provider inference. History is currently limited to latest 30; review approval, retention/delete policy, multi-Agent workflow remain open.
+
 ## V1 candidate — shared Agent gateway (04/12/2026)
 
 - Agent page now uses the account-approved catalog and quota, with explicit consent for a single Atlas task. Legacy Agent creation blocked at the Vercel gateway; old history remains read-only. Both settings and Agent share unresolved request IDs in the same tab.

@@ -70,14 +70,21 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  owner=owner_for(bridge,token);action=d.get("action")
  if action=="ai_account_status":
   return account_status(owner,token,bridge,env,int(clock()))
- allowed=approved_env(env,owner,int(clock()))
+ # Read-only recovery stays available to the verified owner after AI approval expires.
  if action=="ai_account_get":
   return bridge("ai_quota_get",token_hash=token,request_id=request_id(d))
+ if action=="ai_account_history":
+  return bridge("ai_task_list",token_hash=token)
+ if action=="ai_account_task":
+  return bridge("ai_task_get",token_hash=token,request_id=request_id(d))
+ allowed=approved_env(env,owner,int(clock()))
  if action!="ai_account_run":raise Problem(400,"Thao tác không hợp lệ")
  if allowed is None:raise Problem(503,"Chưa có cấu hình AI được duyệt")
  req=request_id(d);payload=d.get("payload")
  if not isinstance(payload,dict) or payload.get("role") not in live_ai.ROLES or payload.get("mode") not in ("test","task") or payload.get("free") is not True or payload.get("consent") is not True:raise Problem(400,"Cần cấu hình và xác nhận gửi dữ liệu")
  if payload["mode"]=="task" and (not isinstance(payload.get("task"),str) or not payload["task"].strip() or not 1<=len(payload["task"])<=6000):raise Problem(400,"Nhiệm vụ cần từ 1 đến 6000 ký tự")
+ persist=payload.get("save_history",False)
+ if type(persist) is not bool or (persist and payload["mode"]!="task"):raise Problem(400,"Lưu lịch sử cần xác nhận riêng cho nhiệm vụ")
  try:
   primary=live_ai.validate_slot(payload.get("primary"))
   fallback=live_ai.validate_slot(payload.get("fallback")) if payload.get("auto") is True else None
@@ -86,7 +93,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  if primary not in available and fallback not in available:raise Problem(503,"Không có kết nối đã duyệt")
  fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False,allow_nan=False).encode()).hexdigest()
  lease=secrets.token_hex(32);args={"token_hash":token,"request_id":req,"fingerprint":fingerprint,"lease":lease}
- reservation=bridge("ai_quota_reserve",**args)
+ reservation=bridge("ai_task_reserve",**args,role=payload["role"],prompt=payload["task"]) if persist else bridge("ai_quota_reserve",**args)
  if reservation.get("granted") is not True:return {"status":"paused","request_id":req,"message":"Quota hết hoặc yêu cầu đã được ghi nhận; không gọi lại.","reservation":reservation.get("status")}
  # Never replay an ambiguous upstream failure. Only an explicit 429 can fall back.
  def bounded(slot,key,role,task,mode):
@@ -108,6 +115,10 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   if terminal not in ("completed","paused","failed","review"):terminal="review"
  except Exception:
   result={"status":"review","message":"Không xác định được kết quả; không tự gửi lại"};terminal="review"
- try:bridge("ai_quota_finish",**args,status=terminal)
+ try:
+  if persist:
+   saved={"draft":result.get("text"),"provider":result.get("provider"),"model":result.get("model")} if terminal=="completed" else {}
+   bridge("ai_task_finish",**args,status=terminal,**saved)
+  else:bridge("ai_quota_finish",**args,status=terminal)
  except Exception:return {"status":"review","request_id":req,"message":"Chưa ghi nhận kết quả; không gửi lại yêu cầu."}
  return {**result,"status":terminal,"request_id":req}
