@@ -72,6 +72,16 @@ class CloudRoutes(unittest.TestCase):
   os.environ.update({"OFFICE_AI_ACCOUNT_ENABLED":"1","OFFICE_AI_ACCOUNT_OWNERS":"22222222-2222-2222-2222-222222222222"})
   status,_,_=self.post({"action":"ai_account_run","owner_id":"22222222-2222-2222-2222-222222222222"})
   self.assertEqual(status,403);self.assertEqual(self.calls,[("status",{"token_hash":HASH})])
+ def test_legacy_agent_creation_is_closed_before_any_upstream_call(self):
+  for provider in ("workers-ai","openai"):
+   status,body,_=self.post({"action":"agent_create","provider":provider,"prompt":"fixture","environment":"cloud"})
+   self.assertEqual(status,403);self.assertIn("lịch sử",body["error"])
+  self.assertEqual(self.calls,[])
+ def test_legacy_agent_history_still_uses_authenticated_session(self):
+  with patch.object(cloud,"bridge",return_value={"tasks":[]}) as bridge:
+   status,body,_=self.post({"action":"agent_list"})
+   self.assertEqual(status,200);self.assertEqual(body,{"tasks":[]})
+   bridge.assert_called_once_with("agent_list",token_hash=HASH)
  def test_device_route_disabled_without_upstream(self):
   status,_,_=self.post({"action":"device_list"})
   self.assertEqual(status,503);self.assertEqual(self.calls,[])

@@ -1,3 +1,8 @@
+## V1 candidate — shared Agent gateway (04/12/2026)
+
+- Agent page now uses the account-approved catalog and quota, with explicit consent for a single Atlas task. Legacy Agent creation blocked at the Vercel gateway; old history remains read-only. Both settings and Agent share unresolved request IDs in the same tab.
+- New draft is only displayed in the current page; ledger tracks status, not draft contents. Durable multi-agent workflow, persisted new task history, Worker-side migration, isolated OAuth and real provider tests remain open. No production deployment, migration or provider request.
+
 ## V1 candidate — account AI wiring (04/12/2026)
 
 - Canonical settings page uses Google-session account gateway rather than the operator-token UI. Approved model references only; never expose credentials. Direct operator POST locked in candidate.

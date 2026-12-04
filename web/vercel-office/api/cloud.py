@@ -119,10 +119,7 @@ def dispatch(h,d):
  if action in ("agent_status","agent_list"):return bridge(action,token_hash=t)
  if action=="agent_get":return bridge(action,token_hash=t,id=uid(d.get("id")))
  if action=="agent_create":
-  if h.headers.get("Host")!="ai-writing-office.vercel.app":raise Problem(403,"Chỉ sử dụng Production")
-  prompt=d.get("prompt");provider=d.get("provider");environment=d.get("environment")
-  if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>4000 or provider not in ("workers-ai","openai") or environment!="cloud":raise Problem(400,"Nhiệm vụ không hợp lệ")
-  return bridge(action,token_hash=t,id=uid(d.get("id")),prompt=prompt,provider=provider,environment=environment)
+  raise Problem(403,"Luồng Agent cũ chỉ cho xem lịch sử. Giao nhiệm vụ qua AI theo tài khoản đã duyệt.")
  if action=="list":return bridge("list",token_hash=t)
  if action=="create":return bridge("create",token_hash=t,project=editable(d.get("project",{})))
  pid=uid(d.get("id"));args={"token_hash":t,"id":pid}
