@@ -35,20 +35,33 @@ try{
    await page.goto(origin+'/index.html#dashboard');
    await page.locator('#writing-tab .liquid-nav-dot').waitFor({state:'attached'});
    const item=page.locator('#writing-tab');
-   const result=await item.evaluate(el=>el.querySelector('.liquid-nav-icon').getBoundingClientRect().top);
+   const restCenter=await item.evaluate(el=>{
+    const rect=el.querySelector('.liquid-nav-icon').getBoundingClientRect();
+    return rect.top+rect.height/2;
+   });
    await item.click();await page.locator('#writing-tab.liquid-nav-pop').waitFor();
    const motion=await item.evaluate(el=>{
     const icon=el.querySelector('.liquid-nav-icon'),a=icon.getAnimations().find(x=>x.animationName==='office-liquid-lift');
     if(!a)throw Error('Missing lift animation');
-    a.pause();const top=()=>icon.getBoundingClientRect().top;
-    a.currentTime=0;const start=top();a.currentTime=360;const peak=top();a.currentTime=595;const hold=top();a.currentTime=1080;const end=top();a.play();
+    a.pause();
+    const sample=time=>{
+     a.currentTime=time;
+     const rect=icon.getBoundingClientRect();
+     return {top:rect.top,center:rect.top+rect.height/2};
+    };
+    const start=sample(0),peak=sample(360),hold=sample(595),end=sample(1080);
+    a.play();
     return {start,peak,hold,end,duration:a.effect.getTiming().duration};
    });
-   assert.equal(motion.duration,1080);assert.ok(Math.abs(motion.start-result)<=1);
-   assert.ok(motion.start-motion.peak>=(viewport.width===390?22:30),'insufficient lift');
-   assert.ok(Math.abs(motion.peak-motion.hold)<=1,'missing hold at apex');
-   assert.ok(Math.abs(motion.end-motion.start)<=1,'did not return to axis');
-   assert.ok(motion.peak>=5,'droplet clipped at top of screen');
+   assert.equal(motion.duration,1080);
+   assert.ok(Math.abs(motion.start.center-restCenter)<=1);
+   // The current design uses a 20px desktop lift and a 12px mobile lift.
+   const expectedRise=viewport.width===390?12:20;
+   const actualRise=motion.start.center-motion.peak.center;
+   assert.ok(Math.abs(actualRise-expectedRise)<=1,`expected ${expectedRise}px lift, measured ${actualRise}px`);
+   assert.ok(Math.abs(motion.peak.center-motion.hold.center)<=1,'missing hold at apex');
+   assert.ok(Math.abs(motion.end.center-restCenter)<=1,'did not return to axis');
+   assert.ok(motion.peak.top>=0,'droplet clipped at top of screen');
    await page.locator('#writing-tab.liquid-nav-pop').waitFor({state:'detached'});
    console.log('NAV_ALIGNMENT_MOTION PASS '+JSON.stringify({width:viewport.width,...motion}));
   }

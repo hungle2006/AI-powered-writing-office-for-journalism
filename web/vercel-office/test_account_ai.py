@@ -50,3 +50,74 @@ class Account(unittest.TestCase):
   self.assertEqual(self.calls,["status"])
  def test_not_logged_in(self):
   with self.assertRaises(Problem):dispatch_account(REQ,"session",lambda *a,**k:{"user":None},ENV,lambda:NOW,lambda *a:self.fail("unexpected call"))
+
+class Availability(unittest.TestCase):
+ def setUp(self):
+  self.calls=[];self.quota={"own":0,"ownCap":6,"total":0,"totalCap":24,"windowSeconds":86400}
+ def bridge(self,action,**kwargs):
+  self.calls.append((action,kwargs))
+  if action=="status":return {"user":{"id":OWNER}}
+  if action=="ai_quota_status":
+   if isinstance(self.quota,Exception):raise self.quota
+   return self.quota
+  self.fail("Availability check must not reserve quota or perform work")
+ def status(self,env=ENV):
+  return dispatch_account({"action":"ai_account_status"},"verified-session",self.bridge,env,lambda:NOW,lambda *args:self.fail("Availability must not probe a provider"))
+ def connections(self,**changes):
+  entries=json.loads(ENV["OFFICE_AI_FREE_CONNECTIONS"])
+  for entry in entries:entry.update(changes)
+  return {**ENV,"OFFICE_AI_FREE_CONNECTIONS":json.dumps(entries)}
+ def test_disabled_does_not_query_missing_cloud_ledger(self):
+  result=self.status({})
+  self.assertFalse(result["enabled"]);self.assertFalse(result["configured"])
+  self.assertEqual(result["code"],"account_disabled");self.assertTrue(result["freeOnly"])
+  self.assertEqual(self.calls,[("status",{"token_hash":"verified-session"})])
+ def test_configuration_reasons_distinguish_missing_approval_expiry_and_keys(self):
+  cases=[({**ENV,"OFFICE_AI_FREE_CONNECTIONS":"[]"},"connections_missing"),(self.connections(free_confirmed=False),"free_approval_required"),(self.connections(approved_until=NOW),"approval_expired"),(self.connections(approved_until=NOW+32*86400),"approval_invalid"),(self.connections(approved_until=True),"approval_invalid"),({**ENV,"OFFICE_AI_KEY_A":"","OFFICE_AI_KEY_B":""},"credentials_missing")]
+  for env,code in cases:
+   self.calls=[]
+   with self.subTest(code=code):
+    result=self.status(env);self.assertEqual(result["code"],code);self.assertFalse(result["enabled"])
+    self.assertEqual([call[0] for call in self.calls],["status"])
+ def test_invalid_configuration_is_safe_diagnostic_not_ready(self):
+  for raw in ("not-json",'[{"private_key":"do-not-expose"}]',"{}"):
+   with self.subTest(raw=raw):
+    result=self.status({**ENV,"OFFICE_AI_FREE_CONNECTIONS":raw})
+    self.assertFalse(result["enabled"])
+    self.assertNotIn("do-not-expose",json.dumps(result))
+ def test_ready_requires_valid_quota_and_does_not_claim_provider_connectivity(self):
+  result=self.status()
+  self.assertTrue(result["enabled"]);self.assertTrue(result["configured"])
+  self.assertEqual(result["code"],"ready");self.assertEqual(result["remainingRequests"],3)
+  self.assertEqual(result["approvedConnectionCount"],2)
+  self.assertEqual([call[0] for call in self.calls],["status","ai_quota_status"])
+  self.assertIn("chưa xác minh kết nối",result["reason"])
+ def test_one_valid_connection_remains_available_when_other_approval_expires(self):
+  entries=json.loads(ENV["OFFICE_AI_FREE_CONNECTIONS"]);entries[0]["approved_until"]=NOW
+  result=self.status({**ENV,"OFFICE_AI_FREE_CONNECTIONS":json.dumps(entries)})
+  self.assertTrue(result["enabled"]);self.assertEqual(result["approvedConnectionCount"],1)
+ def test_missing_ledger_and_invalid_quota_never_report_ready(self):
+  for quota in (RuntimeError("private SQL/table details"),None,{}, {**self.quota,"own":True},{**self.quota,"own":-1},{**self.quota,"ownCap":0},{**self.quota,"windowSeconds":"86400"},{**self.quota,"own":2,"total":1}):
+   with self.subTest(quota=quota):
+    self.quota=quota;result=self.status()
+    self.assertFalse(result["enabled"]);self.assertTrue(result["configured"])
+    self.assertEqual(result["code"],"quota_unavailable");self.assertNotIn("private",json.dumps(result))
+ def test_two_reserved_attempts_required_for_account_or_global_quota(self):
+  for own,total,remaining in ((4,4,1),(5,5,0),(6,6,0),(0,23,0),(0,24,0),(0,22,1)):
+   self.quota={"own":own,"ownCap":6,"total":total,"totalCap":24,"windowSeconds":86400}
+   with self.subTest(own=own,total=total):
+    result=self.status();self.assertEqual(result["remainingRequests"],remaining)
+    self.assertEqual(result["enabled"],remaining>0)
+    self.assertEqual(result["code"],"ready" if remaining else "quota_exhausted")
+ def test_auth_errors_are_not_downgraded_to_configuration_diagnostics(self):
+  for code in (401,403):
+   self.quota=Problem(code,"auth failure")
+   with self.subTest(code=code),self.assertRaises(Problem) as error:self.status()
+   self.assertEqual(error.exception.status,code)
+  with self.assertRaises(Problem) as error:self.status({**ENV,"OFFICE_AI_ACCOUNT_OWNERS":""})
+  self.assertEqual(error.exception.status,403)
+ def test_status_exposes_only_quota_fields_not_unknown_metadata_or_credentials(self):
+  self.quota["unexpected_secret"]="never-return-this"
+  result=self.status();encoded=json.dumps(result)
+  self.assertNotIn("never-return-this",encoded);self.assertNotIn("OFFICE_AI_KEY",encoded)
+  self.assertEqual(set(result["quota"]),{"own","ownCap","total","totalCap","windowSeconds"})

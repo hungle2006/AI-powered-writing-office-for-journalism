@@ -2,11 +2,10 @@
 
 ## Mốc Production hiện hành
 
-- Website: https://ai-writing-office.vercel.app/ — Deployment `dpl_AjPfptXr2jqokvSAAyjXmAj8k8Xf`, READY.
-- Commit Production: `f2c0eb51b221ce55117c326aa5ac85f6ccc13190`, nhánh `ui/cloud-workspace-polish-20261204`. Build Vercel ngày 04/12 xác minh offline 142/142 tài nguyên public; có liên kết Download, Cloud UI mới, cấu hình AI và Hybrid.
-- Các checkpoint main cũ, Hybrid, Live AI, V1 readiness và Download đều là tổ tiên của commit này. Repo cleanup kế thừa chính xác commit Production; toàn bộ cây `web/vercel-office/` và `desktop/`, `backend/`, `services/` được bảo toàn byte-for-byte.
-- Luồng AI thật còn khóa (enabled:false trong kiểm tra ngày 04/12), các giới hạn và phê duyệt vẫn bắt buộc. Không đánh đồng build thành công với nghiệm thu đăng nhập, cài Windows sạch hoặc orchestration AI thật.
-- Xem REPOSITORY_CLEANUP.md để biết phạm vi dọn, nguồn build, phục hồi và những phần còn giữ.
+- GitHub `main` và Production cùng ở `97d30d972434d86d1dc2ba230115b1b8d901b191`. Deployment `dpl_E85yDcsPFj8sZ84BGGP3FuLAKBxg` READY. Build offline xác minh 151 tài nguyên.
+- Safety CI baseline [47308511889](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47308511889) lỗi ở assertion màu WebGL cũ. Source recovery [47308511724](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47308511724) đạt.
+- Endpoint AI đang tắt và Vercel chưa có cấu hình `OFFICE_AI_*`. D1 có schema Google/project/agent hiện hành, thiếu migration quota/thiết bị. Hai migration đã qua thử nghiệm SQLite cục bộ trên dữ liệu mẫu và chạy lại an toàn.
+- Theo dõi thay đổi, phụ thuộc và điều kiện nghiệm thu tại [TASK_BOARD.md](TASK_BOARD.md) và [PR #4](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/4).
 
 ## Các báo cáo dưới đây là lịch sử, không phải trạng thái deployment hiện tại.
 

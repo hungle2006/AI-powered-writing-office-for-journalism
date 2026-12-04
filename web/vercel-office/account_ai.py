@@ -11,22 +11,53 @@ def owner_for(bridge,token):
  if not isinstance(u,dict) or not isinstance(u.get("id"),str):raise Problem(401,"Cần đăng nhập")
  try:return str(uuid.UUID(u["id"]))
  except ValueError:raise Problem(401,"Phiên đăng nhập không hợp lệ") from None
-def approved_env(env,owner,now):
- if env.get("OFFICE_AI_ACCOUNT_ENABLED")!="1":return None
+def configuration(env,owner,now):
+ """Local policy diagnostics only: never probe keys or return their names/values."""
+ if env.get("OFFICE_AI_ACCOUNT_ENABLED")!="1":return None,"account_disabled","AI theo tài khoản chưa được bật"
  try:owners={str(uuid.UUID(x.strip())) for x in env.get("OFFICE_AI_ACCOUNT_OWNERS","").split(",") if x.strip()}
  except ValueError:raise Problem(503,"Danh sách tài khoản chưa hợp lệ") from None
  if owner not in owners:raise Problem(403,"Tài khoản chưa được cấp quyền AI")
  try:
   entries=json.loads(env.get("OFFICE_AI_FREE_CONNECTIONS","[]"))
   if not isinstance(entries,list) or len(entries)>100:raise ValueError()
+  if not entries:return None,"connections_missing","Chưa có kết nối Free Only được cấu hình"
   allowed=[]
+  confirmed=[]
   for x in entries:
    if not isinstance(x,dict):raise ValueError()
    expiry=x.get("approved_until")
-   if type(expiry) is int and now<expiry<=now+31*86400 and x.get("free_confirmed") is True:allowed.append(x)
+   if x.get("free_confirmed") is True:
+    confirmed.append(x)
+    if type(expiry) is int and now<expiry<=now+31*86400:allowed.append(x)
+  if not confirmed:return None,"free_approval_required","Chưa có kết nối được xác nhận Free Only"
+  if not allowed:
+   expired=all(type(x.get("approved_until")) is int and x["approved_until"]<=now for x in confirmed)
+   return (None,"approval_expired","Phê duyệt Free Only đã hết hạn") if expired else (None,"approval_invalid","Phê duyệt Free Only cần thời hạn hợp lệ trong 31 ngày")
   clean=dict(env);clean["OFFICE_AI_FREE_CONNECTIONS"]=json.dumps(allowed)
-  return clean if live_ai.catalog(clean) else None
+  if not live_ai.catalog(clean):return None,"credentials_missing","Kết nối đã duyệt chưa có thông tin xác thực hợp lệ trên máy chủ"
+  return clean,"configured","Cấu hình Free Only hợp lệ; chưa kiểm tra kết nối nhà cung cấp"
  except (ValueError,TypeError,live_ai.Problem):raise Problem(503,"Cấu hình Free Only chưa hợp lệ") from None
+def approved_env(env,owner,now):
+ return configuration(env,owner,now)[0]
+def account_status(owner,token,bridge,env,now):
+ try:allowed,code,reason=configuration(env,owner,now)
+ except Problem as error:
+  if error.status!=503:raise
+  return {"enabled":False,"configured":False,"freeOnly":True,"code":"configuration_invalid","reason":str(error)}
+ result={"enabled":False,"configured":allowed is not None,"freeOnly":True,"code":code,"reason":reason}
+ if allowed is None:return result
+ result["approvedConnectionCount"]=len(live_ai.catalog(allowed))
+ try:
+  quota=bridge("ai_quota_status",token_hash=token)
+  if not isinstance(quota,dict) or any(type(quota.get(k)) is not int or quota[k]<0 for k in ("own","ownCap","total","totalCap","windowSeconds")) or min(quota["ownCap"],quota["totalCap"],quota["windowSeconds"])<=0 or quota["total"]<quota["own"]:raise ValueError()
+  quota={k:quota[k] for k in ("own","ownCap","total","totalCap","windowSeconds")}
+ except Exception as error:
+  if getattr(error,"status",None) in (401,403):raise
+  return {**result,"code":"quota_unavailable","reason":"Chưa xác minh được sổ hạn mức AI trên Cloud; chưa thể chạy AI"}
+ # The D1 ledger conservatively reserves two attempts for each request.
+ remaining=min(max(0,quota["ownCap"]-quota["own"]),max(0,quota["totalCap"]-quota["total"]))//2
+ result.update({"quota":quota,"remainingRequests":remaining,"code":"ready" if remaining else "quota_exhausted","enabled":remaining>0,"reason":"Sẵn sàng gửi yêu cầu đã được người dùng cho phép; chưa xác minh kết nối nhà cung cấp" if remaining else "Đã hết hạn mức yêu cầu của ứng dụng; không gọi thêm API"})
+ return result
 def request_id(d):
  try:
   v=d.get("request_id")
@@ -35,10 +66,9 @@ def request_id(d):
  except (ValueError,TypeError):raise Problem(400,"ID yêu cầu không hợp lệ") from None
 def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider):
  owner=owner_for(bridge,token);action=d.get("action")
- allowed=approved_env(env,owner,int(clock()))
  if action=="ai_account_status":
-  if allowed is None:return {"enabled":False,"reason":"Chưa bật hoặc chưa có kết nối Free Only được duyệt"}
-  return {"enabled":True,"quota":bridge("ai_quota_status",token_hash=token)}
+  return account_status(owner,token,bridge,env,int(clock()))
+ allowed=approved_env(env,owner,int(clock()))
  if action=="ai_account_get":
   return bridge("ai_quota_get",token_hash=token,request_id=request_id(d))
  if action!="ai_account_run":raise Problem(400,"Thao tác không hợp lệ")
