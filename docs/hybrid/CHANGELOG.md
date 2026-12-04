@@ -1,3 +1,8 @@
+## V1 candidate — Desktop evidence handoff (04/12/2026)
+
+- Desktop folder research can now preview and explicitly export up to 30 selected excerpts from multiple files as bounded JSON. Stable excerpt IDs, source hashes and locations, no folder handles or unselected text. Revoking/changing selection clears the prepared export and consent. Website and Desktop share the same backward-compatible bundle validator. Export is manual, unencrypted and does not upload, pair or invoke AI. Hash declarations are not source verification.
+- Added regression and Windows Edge browser fixture including downloaded JSON round-trip, consent and revocation. Existing device pairing and installer unchanged; no native Windows clean-install, live pairing or Cloud sync acceptance. No production changes.
+
 ## V1 candidate — Office saved-task state (04/12/2026)
 
 - Added explicit authenticated snapshot in existing 3D team drawer, validated owner-saved V1 aggregates, per-character badges and selected-role details. Clear on close/hidden/pagehide; no polling, storage, per-frame work or changes to pinned 3D bundle, camera, navigation or palette. Existing replay remains clearly simulated. Reservation/recorded status is not proof of live activity.

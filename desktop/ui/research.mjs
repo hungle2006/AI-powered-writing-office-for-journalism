@@ -1,8 +1,8 @@
 import {allowed,indexDoc,search,evidence,MAX_FILES,MAX_DOCS,MAX_TOTAL} from './research-core.mjs';
 import {parseFile} from './research-parsers.mjs';
-import {draft} from './evidence-review-core.mjs';
+import {draft,buildEvidenceBundle} from './evidence-review-core.mjs';
 const $=id=>document.getElementById(id);
-let folders=[],docs=[],selected=new Map(),generation=0,busy=false,serial=0,skips=0,totalRead=0;
+let folders=[],docs=[],selected=new Map(),generation=0,busy=false,serial=0,skips=0,totalRead=0,packVersion=0,packText='';
 function renderFolders(){
  const out=$('research-folders');out.replaceChildren();
  for(const f of folders){const row=document.createElement('div'),name=document.createElement('span'),btn=document.createElement('button');row.className='folder-row';name.textContent=f.name+' · '+f.count+' tệp có nội dung';btn.textContent='Thu hồi';btn.type='button';btn.disabled=busy;btn.onclick=()=>{folders=folders.filter(x=>x.id!==f.id);docs=docs.filter(x=>x.folder!==f.id);for(const [id,x] of selected)if(x.folder===f.id)selected.delete(id);totalRead=folders.reduce((n,x)=>n+x.read,0);skips=folders.reduce((n,x)=>n+x.skips,0);renderFolders();render();};row.append(name,btn);out.append(row)}
@@ -13,7 +13,7 @@ function reset(){generation++;folders=[];docs=[];selected.clear();skips=0;totalR
 $('research-clear').onclick=reset;
 $('research-folder').onchange=async e=>{
  if(busy)return;const files=e.target.files,fileCount=files.length;const limit=Math.min(fileCount,MAX_FILES),chosen=Array.from({length:limit},(_,i)=>files[i]);e.target.value='';if(!chosen.length)return;
- const gen=++generation,id=++serial,root=chosen[0].webkitRelativePath?.split('/')[0]||'Thư mục được chọn';const folder={id,name:root,count:0,read:0,skips:fileCount-limit};folders.push(folder);skips+=folder.skips;busy=true;renderFolders();
+ const gen=++generation,id=++serial,root=chosen[0].webkitRelativePath?.split('/')[0]||'Thư mục được chọn';const folder={id,name:root,count:0,read:0,skips:fileCount-limit};folders.push(folder);skips+=folder.skips;busy=true;invalidatePack();renderFolders();
  try{for(let i=0;i<chosen.length;i++){
   if(gen!==generation)return;
   const file=chosen[i],path=file.webkitRelativePath||file.name;
@@ -38,7 +38,9 @@ function render(){
  if(!results.length)out.append(node('p',q?'Không có kết quả phù hợp trong chỉ mục hiện tại.':'Nhập chủ đề hoặc từ khóa để tìm tài liệu.'));
  $('research-count').textContent=results.length+' kết quả (tối đa 50)';renderSelection();
 }
+function invalidatePack(){packVersion++;packText='';$('research-pack-json').value='';$('research-pack-json').hidden=true;$('research-pack-consent').checked=false;$('research-pack-consent').disabled=true;$('research-pack-export').disabled=true;$('research-pack-preview').disabled=busy||!selected.size;$('research-pack-status').textContent='Chưa chuẩn bị gói.'}
 function renderSelection(){
+ invalidatePack();
  const out=$('research-selected');out.replaceChildren();let i=0;
  for(const [key,v] of selected){const row=node('div');row.className='folder-row';const label=node('span',(++i)+'. '+v.source+' · '+v.location),btn=node('button','Bỏ');btn.type='button';btn.onclick=()=>{selected.delete(key);render()};row.append(label,btn);out.append(row)}
  $('research-selected-count').textContent=selected.size+' đoạn đã chọn';$('research-draft').disabled=!selected.size;$('research-output').value='';
@@ -48,4 +50,22 @@ $('research-draft').onclick=()=>{
  try{const q=$('research-query').value.trim(),facts=[...selected.values()].map((f,i)=>({...f,id:'local-'+(i+1)}));$('research-output').value=draft(facts,$('research-kind').value,q,new Set(facts.map(f=>f.id)));}catch(e){$('research-status').textContent=e.message}
 };
 $('research-kind').onchange=()=>{$('research-output').value=''};
+$('research-pack-preview').onclick=async()=>{
+ if(busy||!selected.size)return;
+ invalidatePack();const version=packVersion;$('research-pack-preview').disabled=true;
+ try{
+  const bundle=await buildEvidenceBundle([...selected.values()]);
+  if(version!==packVersion||busy)return;
+  packText=JSON.stringify(bundle,null,2);$('research-pack-json').value=packText;$('research-pack-json').hidden=false;$('research-pack-consent').disabled=false;
+  $('research-pack-status').textContent='Kiểm tra toàn bộ gói trước khi đồng ý lưu. Không có dữ liệu gửi qua mạng.';
+ }catch(e){if(version===packVersion)$('research-pack-status').textContent=e.message}
+ finally{if(version===packVersion)$('research-pack-preview').disabled=busy||!selected.size}
+};
+$('research-pack-consent').onchange=()=>{$('research-pack-export').disabled=busy||!packText||!$('research-pack-consent').checked};
+$('research-pack-export').onclick=()=>{
+ if(busy||!packText||!$('research-pack-consent').checked)return;
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([packText],{type:'application/json;charset=utf-8'}));
+ a.href=url;a.download='office-evidence-bundle.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $('research-pack-consent').checked=false;$('research-pack-export').disabled=true;$('research-pack-status').textContent='Đã yêu cầu lưu tệp; kiểm tra thư mục tải xuống. Không gửi Cloud.';
+};
 renderFolders();render();

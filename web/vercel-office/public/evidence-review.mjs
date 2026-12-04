@@ -1,4 +1,4 @@
-import {validatePack,draft} from './evidence-review-core.mjs';
+import {validatePack,draft} from './evidence-review-core.mjs?v=bundle-1';
 const $=id=>document.getElementById(id);let facts=[],selected=new Set(),result='',generation=0;
 function invalidate(){result='';$('ev-output').textContent='';$('ev-export').disabled=true}
 function clear(){facts=[];selected.clear();invalidate();$('ev-list').replaceChildren();$('ev-status').textContent='Chưa chọn tệp.'}

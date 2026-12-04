@@ -338,8 +338,8 @@
     },
     {
       "path": "evidence-review-core.mjs",
-      "size": 3320,
-      "sha1": "9b3da56129e27329be551cb8d1242d167fcc8889"
+      "size": 5746,
+      "sha1": "5a736435dfde4c843889bd580620db6808236bb8"
     },
     {
       "path": "evidence-review.css",
@@ -348,13 +348,13 @@
     },
     {
       "path": "evidence-review.html",
-      "size": 2205,
-      "sha1": "26fe0a9aec53aa5272f58cc1b3a2d159f00c9a3d"
+      "size": 2265,
+      "sha1": "5962ba45cfed3cf77d28f8979cfd45ff6e4244f5"
     },
     {
       "path": "evidence-review.mjs",
-      "size": 2002,
-      "sha1": "9bb94a6cec0a75a3c7f9c3a848eb9545d96c85c6"
+      "size": 2013,
+      "sha1": "a3c1d2f7989af895cc8e3d55d5df0a9ad5258dd6"
     },
     {
       "path": "fonts/LICENSE-Open-Sans.txt",
