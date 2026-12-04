@@ -1,0 +1,884 @@
+{
+  "repository": "hungle2006/AI-powered-writing-office-for-journalism",
+  "scope": "obsolete-desktop-and-3d-build-artifacts-only",
+  "production_verified": {
+    "deployment": "dpl_CFkZETLawjRLBvaHC9BQz94RnVoB",
+    "commit": "b083dcf557e361804aba7c140053bee5b40f74a9"
+  },
+  "keep_artifact_id": 15819827042,
+  "keep_release_id": 468824267,
+  "keep_release_asset_id": 831019167,
+  "retained": [
+    {
+      "id": 15819827042,
+      "name": "ai-writing-office-windows-x64-research-preview",
+      "reason": "selected desktop build"
+    },
+    {
+      "id": 15343703844,
+      "name": "rigged-source",
+      "reason": "authoring source, distinct digest"
+    },
+    {
+      "id": 15340441039,
+      "name": "rigged-source",
+      "reason": "authoring source, distinct digest"
+    },
+    {
+      "id": 15339031382,
+      "name": "rigged-source",
+      "reason": "authoring source, distinct digest"
+    },
+    {
+      "id": 15338774228,
+      "name": "rigged-source",
+      "reason": "authoring source, distinct digest"
+    },
+    {
+      "id": 15316971110,
+      "name": "rigged-source",
+      "reason": "authoring source, distinct digest"
+    },
+    {
+      "id": 15316713057,
+      "name": "rigged-source",
+      "reason": "authoring source, distinct digest"
+    },
+    {
+      "id": 15315391379,
+      "name": "rigged-source",
+      "reason": "authoring source, distinct digest"
+    },
+    {
+      "id": 15314113169,
+      "name": "rigged-source",
+      "reason": "authoring source, distinct digest"
+    },
+    {
+      "id": 15311054964,
+      "name": "ai-foundation",
+      "reason": "AI test artifact outside requested scope"
+    },
+    {
+      "id": 15310649870,
+      "name": "ai-foundation",
+      "reason": "AI test artifact outside requested scope"
+    },
+    {
+      "id": 15310207627,
+      "name": "ai-foundation",
+      "reason": "AI test artifact outside requested scope"
+    },
+    {
+      "id": 15310128089,
+      "name": "ai-foundation",
+      "reason": "AI test artifact outside requested scope"
+    },
+    {
+      "id": 15309812796,
+      "name": "ai-foundation",
+      "reason": "AI test artifact outside requested scope"
+    }
+  ],
+  "delete_artifacts": [
+    {
+      "id": 15805688388,
+      "name": "ai-writing-office-windows-x64-research-preview",
+      "size": 3922941,
+      "run_id": 47257234844,
+      "commit": "70f673bd0266f74dec00f01f1165de7a3f6dc847",
+      "digest": "sha256:888c3c9becb6d9ae8477aeac091fffdaad2c28ae001f652a3263797180f2be70"
+    },
+    {
+      "id": 15751565198,
+      "name": "ai-writing-office-windows-x64-research-preview",
+      "size": 3542973,
+      "run_id": 47152374467,
+      "commit": "39b763e43ac09def445c9c46b518fbe5c979bb5f",
+      "digest": "sha256:47e3f0f6b4e436ec1ca8065bd3c68b90fccb3ef5251a49712a2dc8d17f5de6d0"
+    },
+    {
+      "id": 15751540568,
+      "name": "ai-writing-office-windows-x64-research-preview",
+      "size": 3709954,
+      "run_id": 47152593262,
+      "commit": "f7f88cfe74d667f0944e60b59016514c7320ee63",
+      "digest": "sha256:135dc40ff378e691aa1eaa939916b0115bec5b6a7983e07028fb4e1cdd596fed"
+    },
+    {
+      "id": 15746319524,
+      "name": "ai-writing-office-windows-x64-preview",
+      "size": 2863678,
+      "run_id": 47149065117,
+      "commit": "f2910cf6f676a6eb1118fc6b94a108476b7dda00",
+      "digest": "sha256:0ec2ee5baa71f0ad22340c6df711bf13a5fba1b33811c90601d5ab9cb91a08cd"
+    },
+    {
+      "id": 15491865845,
+      "name": "v022-mirror-review",
+      "size": 2792258,
+      "run_id": 46652750927,
+      "commit": "e35683aea12709ec045cb46345a7a3f35224caa7",
+      "digest": "sha256:9da0987f70b4afa26caf8d9638bb3aff1ed794cd18ac59a2d7153fb1c29adc2a"
+    },
+    {
+      "id": 15481150746,
+      "name": "v022-mirror-review",
+      "size": 2833121,
+      "run_id": 46632593969,
+      "commit": "b09ae73ff1115db4ba90db3bef9da02043a2ef49",
+      "digest": "sha256:4c871c7c60ab277a4307102659d4f70f36cc81c902856e748b0f23006179302f"
+    },
+    {
+      "id": 15479609373,
+      "name": "v022-mirror-review",
+      "size": 2888089,
+      "run_id": 46631638286,
+      "commit": "698d5baf71f50a0b72047d148ab319d0fd01ca8e",
+      "digest": "sha256:1106daeaa048fddc04b7af1b4a7c20d3c910dca3240fc2a29e0f09dd2807b974"
+    },
+    {
+      "id": 15468888296,
+      "name": "v0214-editorial-review",
+      "size": 2117831,
+      "run_id": 46613973596,
+      "commit": "532936418ac942eba3b2c68ddf71027270f55a88",
+      "digest": "sha256:a9869d7a0618d0fc6b832470c59e17ca0b26b6d66851497553c28ee32dce56c5"
+    },
+    {
+      "id": 15452669949,
+      "name": "v02061-compact-review",
+      "size": 84653021,
+      "run_id": 46575765659,
+      "commit": "95bf3f94818112d638c28daa44b59cd180316ccd",
+      "digest": "sha256:69a7a7c533addfc6fbe870ae03c5e26f8316be5a755ff4f9275c1ba2504e3279"
+    },
+    {
+      "id": 15451382792,
+      "name": "v0206-compact-review",
+      "size": 6313,
+      "run_id": 46574567381,
+      "commit": "219072a37a992c01aa5cff67193af498772927e1",
+      "digest": "sha256:00bf5fb809c14b077c103c2e784f541d21fab81f4deaf6d49a485a8dd9309a77"
+    },
+    {
+      "id": 15443471980,
+      "name": "v02051-natural-review",
+      "size": 67740840,
+      "run_id": 46553611975,
+      "commit": "1a1b2c022ef4ee534f6586fb83b733fcb60acb69",
+      "digest": "sha256:8802d16c33727556e7861a0d94147746559f477eb9d599bdd1546c065428474c"
+    },
+    {
+      "id": 15442471293,
+      "name": "v0205-natural-review",
+      "size": 55779416,
+      "run_id": 46551186482,
+      "commit": "f107a214ae57e06682ce05d7c606e24d2c1c95cb",
+      "digest": "sha256:7f258ceede0b61860c39df4f7a283f56d42d54893407e7ae13daaf39707e4eef"
+    },
+    {
+      "id": 15438922888,
+      "name": "v0204-surface-review",
+      "size": 56140515,
+      "run_id": 46545332965,
+      "commit": "65daa1a31414589b0d7b3c446688dd518272e15c",
+      "digest": "sha256:fafe088a9d78b3c80bdec7a6de7691f48d73890ed82a703887c326e9906ab377"
+    },
+    {
+      "id": 15399477306,
+      "name": "measured-interaction-candidate",
+      "size": 428498812,
+      "run_id": 46460008715,
+      "commit": "99707fb2fcac795835e99d9619b3257e4b6b2471",
+      "digest": "sha256:90d8fac19aa3af37dfd0af09d880e61a73c6640d017ee04e3b1d1599227a331c"
+    },
+    {
+      "id": 15397504277,
+      "name": "measured-interaction-candidate",
+      "size": 354362004,
+      "run_id": 46458021975,
+      "commit": "eddcda6e40d59f1b045d0284d8f912e0bc658739",
+      "digest": "sha256:4cb005d8e734dcdae3d8f88b91e2860b459a3dc3efc61eb1a3b0291ec04f3d13"
+    },
+    {
+      "id": 15396369099,
+      "name": "measured-interaction-candidate",
+      "size": 259322395,
+      "run_id": 46457022684,
+      "commit": "27912412358fbddf79a03b7b569938862624f3ce",
+      "digest": "sha256:086f1d1d0ac142075658fb33a02400681866550d15396005c1b0d296756d4225"
+    },
+    {
+      "id": 15391155422,
+      "name": "v0201-coordinated-browser-qa",
+      "size": 1847308,
+      "run_id": 46439590824,
+      "commit": "79772d0f01a87535d7a32d1994c88381e21b1e53",
+      "digest": "sha256:85e20d6353f50d88b36e67fa71d5096bfe551b8b93af4e8a01f7e02813579504"
+    },
+    {
+      "id": 15390561349,
+      "name": "v0201-coordinated-blender",
+      "size": 266177306,
+      "run_id": 46439590824,
+      "commit": "79772d0f01a87535d7a32d1994c88381e21b1e53",
+      "digest": "sha256:04e259eb0e4df235a9cf97dbd667c3128a3eafebbe90e5fbc08a16e5d0440511"
+    },
+    {
+      "id": 15388552334,
+      "name": "v020-workflow-motion-qa",
+      "size": 1853536,
+      "run_id": 46438353815,
+      "commit": "5efc08b8731a42b5038cdfe36882c57183ac6a4d",
+      "digest": "sha256:75737d2fc575802cd1c1de1d3cce3bd5a64f6852ab0c231660178f0c6bedeb74"
+    },
+    {
+      "id": 15386559870,
+      "name": "v0191-browser-qa",
+      "size": 1877063,
+      "run_id": 46436166286,
+      "commit": "ae07b251037a9dfcd4874883cf69bbb457d8b1c2",
+      "digest": "sha256:13a4d8d488b5b62329bae9fb3b07e0e244a7414504fe135f74a753a308016732"
+    },
+    {
+      "id": 15386393816,
+      "name": "v0191-verified-studio",
+      "size": 263951380,
+      "run_id": 46436166286,
+      "commit": "ae07b251037a9dfcd4874883cf69bbb457d8b1c2",
+      "digest": "sha256:c12e8807044ed7fe26144b9290c43ca1410c9537479933dde78e6ec3262e957c"
+    },
+    {
+      "id": 15385341420,
+      "name": "v019-browser-qa",
+      "size": 751,
+      "run_id": 46430753836,
+      "commit": "a7409521a7d19ee409390eba46d87dc5f3661820",
+      "digest": "sha256:6b8f81c7f2c39c0209297f0e483fef7cd493ce7456caee931a39fd8a6e5a27d9"
+    },
+    {
+      "id": 15384914407,
+      "name": "v019-blender-studio",
+      "size": 263951380,
+      "run_id": 46430753836,
+      "commit": "a7409521a7d19ee409390eba46d87dc5f3661820",
+      "digest": "sha256:ed74a6bdee9b4cc3dcf06fc33865679c7002e42c90361b14451ddf762e8d2238"
+    },
+    {
+      "id": 15382077222,
+      "name": "v018-browser-qa",
+      "size": 1437860,
+      "run_id": 46425893531,
+      "commit": "87c38904cfa01ceb002995031339fe649005bd49",
+      "digest": "sha256:41fa75b4d67efd1d438a098982a364bbf0538d8c793638a69283454ea9423c7c"
+    },
+    {
+      "id": 15381338125,
+      "name": "v018-integrated-blender",
+      "size": 264332010,
+      "run_id": 46425893531,
+      "commit": "87c38904cfa01ceb002995031339fe649005bd49",
+      "digest": "sha256:30ba87cef39f6916c57f93dee00caf86325af158cbb8d4b2a662ef26a6f481fa"
+    },
+    {
+      "id": 15380360025,
+      "name": "v0172-sofia",
+      "size": 68818354,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:66b8ad6ceeed6b91000eb4e22c829119a6b508a0ab67959704091320207a61cc"
+    },
+    {
+      "id": 15380115113,
+      "name": "v0171-browser-screenshots",
+      "size": 1281404,
+      "run_id": 46421171888,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:3e1b5b9fbc1d68b4270ed67491c5fe54411a4ac8616da24e80fc6558dfe903a4"
+    },
+    {
+      "id": 15380110505,
+      "name": "v0172-leo",
+      "size": 88227720,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:fb48b8fc98dc14fa0e83106c783a41d3b2a17ba242c1225d18716130cb714567"
+    },
+    {
+      "id": 15379971699,
+      "name": "v0172-eva",
+      "size": 70812790,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:673bdf3f456c995ab3aee79a8d431cdd357adcba7140d17f59d34bc26b7b253e"
+    },
+    {
+      "id": 15379827478,
+      "name": "v0172-oliver",
+      "size": 72078636,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:012a784a2866fa1f0216780ec568fd8cbbc7b0367d939a5c416a71398812e4c4"
+    },
+    {
+      "id": 15379819071,
+      "name": "v0172-hugo",
+      "size": 105559482,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:5ba06c52d60c92f6786beb741617579f679a2f72f47806c005af7b18527ca1be"
+    },
+    {
+      "id": 15379625939,
+      "name": "v017-hugo",
+      "size": 105552596,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:df9d7d1ab2d41e77061c02f36f6f99d9c4d4422f28df196f0b8c39f0f4ca0a18"
+    },
+    {
+      "id": 15379465879,
+      "name": "v017-iris",
+      "size": 83360248,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:fe20ce410c67d1d593cd414d0b5d1d763cbfe0e3db522f11747177d54b2debc9"
+    },
+    {
+      "id": 15379410074,
+      "name": "v0171-iris",
+      "size": 23049656,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:5bdbc47778906a94adbc1259ec9247a0762321ce1a8cefdfa15969c8648da8a3"
+    },
+    {
+      "id": 15379210045,
+      "name": "v017-emma",
+      "size": 67909051,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:261739ff2915cde6cc8687f4d06b572c4179c546eef25fb6f3852a2a74bfcbf4"
+    },
+    {
+      "id": 15379119902,
+      "name": "v0172-iris",
+      "size": 83358632,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:a9ec044ca569b746e6b114566e1ae14b8b0a06b6a342c6f3bc11b4020fdd4e4a"
+    },
+    {
+      "id": 15379010175,
+      "name": "v0171-oliver",
+      "size": 19135228,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:1aa4702409c302623a9e095f67127f4001b7607e62d93dab752d31147d2be83f"
+    },
+    {
+      "id": 15378874497,
+      "name": "v0172-luna",
+      "size": 77902224,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:5172a1051dc2e4c89f183b37f1aa7be30929a21820c7181d62dfc88aec25ebcf"
+    },
+    {
+      "id": 15378654558,
+      "name": "v0172-emma",
+      "size": 67910808,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:d504582205c988a215ff067454e1f84a03f5324c91d5681a7cc58ccec4a9ec91"
+    },
+    {
+      "id": 15378639640,
+      "name": "v0172-kai",
+      "size": 67121309,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:6dd3354f9b0e27f4f6986f0813a0e252eaf8de8985212ba24da88065ef645d9b"
+    },
+    {
+      "id": 15378610678,
+      "name": "v0171-eva",
+      "size": 18772098,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:a04aca1336c93c7f0f00bbde5cd08d1d86a216a94d8c7c7654a7d3896d4598f1"
+    },
+    {
+      "id": 15378571017,
+      "name": "v0171-luna",
+      "size": 20876801,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:3a8ed934c68a05ca94299e027cf532009b539e7c77bba4caae1a8b7b707b9646"
+    },
+    {
+      "id": 15378501554,
+      "name": "v017-kai",
+      "size": 67120119,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:f20ec674c955cfbb55b0267c65b7c50dfb82fc76a130154cc6a7aa96ca1e8103"
+    },
+    {
+      "id": 15378465317,
+      "name": "v017-noah",
+      "size": 78057041,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:34bc75b936c7fd9e4f10bd3d319e371250fedef96ff74d396dba29dc392f3459"
+    },
+    {
+      "id": 15378369209,
+      "name": "v0172-noah",
+      "size": 78056277,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:147de2112cc06cd5e497532298a11450d466aa24527c7d509dbe0ee79c5e3d82"
+    },
+    {
+      "id": 15378348876,
+      "name": "v0172-mia",
+      "size": 89097940,
+      "run_id": 46421172375,
+      "commit": "0d7941391dc32d4fd301128c2567dc05e3003b0a",
+      "digest": "sha256:de9d2a68a1020907508f2f2c6b3ad1df03f467fa3d9ed5ef05826758e17ced9f"
+    },
+    {
+      "id": 15378278244,
+      "name": "v0171-hugo",
+      "size": 29667272,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:56b4a76d3ac30b2ac085c6ccc6dd0680e76c1382d3da951e9651010ffc67d253"
+    },
+    {
+      "id": 15378263436,
+      "name": "v017-luna",
+      "size": 20873820,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:87dd66e58348438512eaa9e7d6a225bc462a90cb630fe7c52cb17bc9fc50ff0c"
+    },
+    {
+      "id": 15378253306,
+      "name": "v0171-sofia",
+      "size": 18266944,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:579649dfc962b5a24a5ce6c0f5485c8baab23a38d6d1fd76921dade97272e7f2"
+    },
+    {
+      "id": 15378054335,
+      "name": "v0171-kai",
+      "size": 17742198,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:2ed1da3e63e7b31f60b1d98831effa5f8b515b8d53ad3069926da2399db1c227"
+    },
+    {
+      "id": 15377988497,
+      "name": "v017-mia",
+      "size": 89099826,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:1ea2b4dc00388b2a5ec974b13cfc04af11d337930e2f67f975894f0dfb3da3a4"
+    },
+    {
+      "id": 15377958059,
+      "name": "v0171-browser-screenshots",
+      "size": 1281306,
+      "run_id": 46419273713,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:59d2d961e258ea63e6a728bf201faafc2f2466824302018977de1e879e867dc2"
+    },
+    {
+      "id": 15377948264,
+      "name": "v017-eva",
+      "size": 70816848,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:469a4c18ee48a179ffc836bde9954d1d09f6e393364f7682d5cc7cef00274240"
+    },
+    {
+      "id": 15377679267,
+      "name": "v0171-noah",
+      "size": 21478693,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:e74c567148341a0589c7035639715ae15c6c829dc2e727f754e586bc6df03e3b"
+    },
+    {
+      "id": 15377528922,
+      "name": "v0171-emma",
+      "size": 18020659,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:6d493288d54eb24631a78ef0f3e721abad8e71c00caf8f60fec21607e7d92be6"
+    },
+    {
+      "id": 15377464405,
+      "name": "v0171-leo",
+      "size": 24508952,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:a30f89d9c780fdc6f06b0f0dcb4cd1c86ad4042d4f7e8bb53e53945f5c54ab46"
+    },
+    {
+      "id": 15377393538,
+      "name": "v017-leo",
+      "size": 88235122,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:5e0c6f6c9d958a84da61f89ecd8d8752119537d21cedbcea25ec9e82ef9772bc"
+    },
+    {
+      "id": 15377349994,
+      "name": "v017-oliver",
+      "size": 72082145,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:e3fa9e9b664a0a552a151c918d4c90de95bae7f58cc9383ce88aab75f8e3733b"
+    },
+    {
+      "id": 15377283548,
+      "name": "v017-sofia",
+      "size": 18265276,
+      "run_id": 46418404728,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:dfff60d80b33ac892e2118a584b28a0619acd331d8dcb544bd896f634eb0a9b1"
+    },
+    {
+      "id": 15377034812,
+      "name": "v0171-mia",
+      "size": 24910971,
+      "run_id": 46419273780,
+      "commit": "c44f052f47bab2cbaae566b4082beca71d4797ce",
+      "digest": "sha256:57fd567fb5d474c3159b67e0b209d1a5f9bc231b46ed36617381319cb0bf287c"
+    },
+    {
+      "id": 15377028502,
+      "name": "v017-browser-screenshots",
+      "size": 140,
+      "run_id": 46418404763,
+      "commit": "41dada7043a253b3d66d2d5b68610f81bacf1ded",
+      "digest": "sha256:acb1162f77eb6e40635125feb657a8ecd95b7a56fed17bb9af7094160d372fdc"
+    },
+    {
+      "id": 15375430172,
+      "name": "atlas-office-v016",
+      "size": 64509920,
+      "run_id": 46409935668,
+      "commit": "99b3b2539162e449d74b5998274cecea0132d9f8",
+      "digest": "sha256:935cb4aa712dbafefe9c3fa922f5c57dfd067ae6bee1f721273575a37ccecd8f"
+    },
+    {
+      "id": 15373839556,
+      "name": "local-ai-office-preview-v016",
+      "size": 19956712,
+      "run_id": 46409935668,
+      "commit": "99b3b2539162e449d74b5998274cecea0132d9f8",
+      "digest": "sha256:e41e56e8e67d760bbf8c177bd6a8ec63093eea8b9f22a0797493eddc6e28c0fb"
+    },
+    {
+      "id": 15373819584,
+      "name": "living-office-v016",
+      "size": 43735986,
+      "run_id": 46409935668,
+      "commit": "99b3b2539162e449d74b5998274cecea0132d9f8",
+      "digest": "sha256:20e37570a51ba8fd446573f370557d08c29efea66911357d75d4856a0a8b4e29"
+    },
+    {
+      "id": 15373790925,
+      "name": "v0151-atlas-side",
+      "size": 69669164,
+      "run_id": 46406929022,
+      "commit": "1fae67c4289c3a1919138f13f85e2cd0a83336c5",
+      "digest": "sha256:d32c24024de952db8813cb58381674df4ab2817dbcdb3794f97a0c29dc998e4a"
+    },
+    {
+      "id": 15373676141,
+      "name": "v0151-atlas-control",
+      "size": 67667003,
+      "run_id": 46406929022,
+      "commit": "1fae67c4289c3a1919138f13f85e2cd0a83336c5",
+      "digest": "sha256:6306194949385d25090f087682969b942fdc7c7c196a951561b56360d9894cef"
+    },
+    {
+      "id": 15373465526,
+      "name": "v015-atlas-maxwell",
+      "size": 51221137,
+      "run_id": 46406059696,
+      "commit": "1b71255accde80ddb50c091e55fe25cdaf2a4d3c",
+      "digest": "sha256:6a79203551543a5fe84830132f96bf4e06e172715db039f104addc58e30ac66d"
+    },
+    {
+      "id": 15373465310,
+      "name": "v015-atlas-control",
+      "size": 60860638,
+      "run_id": 46406059696,
+      "commit": "1b71255accde80ddb50c091e55fe25cdaf2a4d3c",
+      "digest": "sha256:7989b73616e10f22a5b930709799058534bdfb9abf1ff8ade473f2dc16740d23"
+    },
+    {
+      "id": 15372386139,
+      "name": "v015-atlas-side",
+      "size": 61652451,
+      "run_id": 46406059696,
+      "commit": "1b71255accde80ddb50c091e55fe25cdaf2a4d3c",
+      "digest": "sha256:28c9e80cdcf42df1c5ccc13af64aaba100329e80f9c39eda5180995030c91e84"
+    },
+    {
+      "id": 15372057474,
+      "name": "v0151-atlas-maxwell",
+      "size": 57841839,
+      "run_id": 46406929022,
+      "commit": "1fae67c4289c3a1919138f13f85e2cd0a83336c5",
+      "digest": "sha256:c6900247c695063955f1a257f63d0cc86c6f8d466a97b82482e2b5441411d267"
+    },
+    {
+      "id": 15369857160,
+      "name": "atlas-v0141-polished",
+      "size": 30384345,
+      "run_id": 46401643700,
+      "commit": "a151908f204232433dc01843aed3b12affc91436",
+      "digest": "sha256:33fb64c83b6d58b0d66f1f3abca1e0fa9a6276dfb085cf49004d836d782634f1"
+    },
+    {
+      "id": 15368524685,
+      "name": "atlas-v014-polished",
+      "size": 6604129,
+      "run_id": 46400549583,
+      "commit": "1a750ec79610879d62f3c3c39a9f883340c15878",
+      "digest": "sha256:b20bd6c69b2653fa35e8b4c12d83ea76f86618df32ba00f0b074296b3fb1b4a9"
+    },
+    {
+      "id": 15365971429,
+      "name": "atlas-v013-mpfb-review",
+      "size": 86745181,
+      "run_id": 46395574274,
+      "commit": "113ab4e234d45661644204e20804dbe8deed609b",
+      "digest": "sha256:5790c86a0bf449c7bd45d0ec0da725ebed045af692d0b50e2d98e0f4fd2c083f"
+    },
+    {
+      "id": 15354320309,
+      "name": "atlas-v0122-hand",
+      "size": 3973034,
+      "run_id": 46369255558,
+      "commit": "56bb9d8353c098537aaba5eda450e068fe66fa13",
+      "digest": "sha256:fbd4d7ff1c2e835f482a0f7205e6dfcd3c6e9af893f3e52a75593c27383c3535"
+    },
+    {
+      "id": 15353976879,
+      "name": "atlas-v0122-head",
+      "size": 3718394,
+      "run_id": 46369255558,
+      "commit": "56bb9d8353c098537aaba5eda450e068fe66fa13",
+      "digest": "sha256:b6e1ea9f6586c56ed5bc60a135125ba303263d029d7c2afdf9f57db822190575"
+    },
+    {
+      "id": 15345973405,
+      "name": "atlas-v012-head",
+      "size": 4016731,
+      "run_id": 46350549868,
+      "commit": "614ca03f1728bca88b451a72454babc6948f6add",
+      "digest": "sha256:aa7476d69c51695c5aa355b539e5423c13da75f356c99d88ff4bacf64f4876b8"
+    },
+    {
+      "id": 15345499812,
+      "name": "atlas-v012-hand",
+      "size": 5208058,
+      "run_id": 46350549868,
+      "commit": "614ca03f1728bca88b451a72454babc6948f6add",
+      "digest": "sha256:43be10f79e058da956c22616b31ab411ee970f494c66565c5cd2ab3540a25a5b"
+    },
+    {
+      "id": 15344313723,
+      "name": "atlas-rigged-review",
+      "size": 25113394,
+      "run_id": 46346147559,
+      "commit": "893e2bfab996a5e08c1f4283ba8fac4ef30b7d38",
+      "digest": "sha256:f22b21538a3f64b23805fc19ec417d459894fb759f284ced82c8c3085fc37bf3"
+    },
+    {
+      "id": 15340233440,
+      "name": "atlas-rigged-review",
+      "size": 21272185,
+      "run_id": 46336886291,
+      "commit": "032f0aafbe1a83fcfcd89d2519df702bb460485b",
+      "digest": "sha256:06bc077dc963b4bf06e84a1702e29798c49b0f67b7f0cf17fe87e2fba9685faf"
+    },
+    {
+      "id": 15340156264,
+      "name": "atlas-rigged-review",
+      "size": 21266507,
+      "run_id": 46334953612,
+      "commit": "a67381d553da9a9db75b36f59afdb7fd56d854b6",
+      "digest": "sha256:6c9aac8df375ae94b383a34cc85eb0767f5a8e6acfb3694a53c0fb4a3b1c19d7"
+    },
+    {
+      "id": 15339746328,
+      "name": "atlas-rigged-review",
+      "size": 17937115,
+      "run_id": 46333444314,
+      "commit": "3fce7ff71aa140273cedcf2e7995fc8cb5011ec1",
+      "digest": "sha256:e96970f956fa61af579fc5357e7d64af2eedcdb3ee69711becd079e98a698c34"
+    },
+    {
+      "id": 15317422033,
+      "name": "atlas-rigged-review",
+      "size": 20257043,
+      "run_id": 46278531349,
+      "commit": "5074328f886b166aee3182d171a3786f1c2f6660",
+      "digest": "sha256:95003ed3470f695278b3273f4f5ebf3551b9f0a9d9cf99ea0c6523890470ff02"
+    },
+    {
+      "id": 15316708760,
+      "name": "atlas-rigged-review",
+      "size": 18840998,
+      "run_id": 46277095834,
+      "commit": "cf98d92f296fb8d12dc8655ac1520b81f8b1f426",
+      "digest": "sha256:29bb19d2c376c72d1d92dd098266c48585dbdf2c2d062fa6d0c87188af2ea3cc"
+    },
+    {
+      "id": 15314783203,
+      "name": "atlas-rigged-review",
+      "size": 12257356,
+      "run_id": 46273469183,
+      "commit": "53141c7da673bf54d78b04d7152edb3097e5d65b",
+      "digest": "sha256:386f867d1b5cbe5cae1eeaaf1882c08328efb82ea72ff3719554144f4b699a42"
+    },
+    {
+      "id": 15313745739,
+      "name": "geometry-preflight",
+      "size": 406,
+      "run_id": 46269226501,
+      "commit": "bff474e8875e543bc6c18557a69e66bfacaa4055",
+      "digest": "sha256:269ce5044cff8f1d4000eb9e860e1497627a3d404ce00eb224b9c8d96858ccab"
+    },
+    {
+      "id": 15313374918,
+      "name": "atlas-rigged-review",
+      "size": 379280,
+      "run_id": 46271606290,
+      "commit": "02b1c60e722b04e612ad15599a0d6505e7cdbf64",
+      "digest": "sha256:bde4e28018f31be6726338ed5d8da39e8b1e03bbe543752f3c2cfe1851c68f80"
+    },
+    {
+      "id": 15313198522,
+      "name": "geometry-preflight",
+      "size": 406,
+      "run_id": 46269503157,
+      "commit": "8e633f405f61b01d5fd46e5d325199997e3b3bb5",
+      "digest": "sha256:c40596aeab04982c5f6ac6e0044d3941fd95f1ff865387dcd6b6fdac3df72a0c"
+    },
+    {
+      "id": 15313169136,
+      "name": "hero-review",
+      "size": 4663813,
+      "run_id": 46269503157,
+      "commit": "8e633f405f61b01d5fd46e5d325199997e3b3bb5",
+      "digest": "sha256:4a3ad8466e0f3ea8c1dc5e5b25122a1c2fb191d4d5dd2525ef3e1e43e6602ab5"
+    },
+    {
+      "id": 15312197653,
+      "name": "geometry-preflight",
+      "size": 407,
+      "run_id": 46266258368,
+      "commit": "2a8ec5f59799b732e7f61a734fb043305cc6b6ab",
+      "digest": "sha256:fc64f7c31067b86b6cc8e14700ff3a0fab6380fe810cd631bbd5f0335beb3c2d"
+    },
+    {
+      "id": 15312042711,
+      "name": "geometry-preflight",
+      "size": 407,
+      "run_id": 46266775255,
+      "commit": "c089739c8bea588666c3c5a0d25f563742a6522d",
+      "digest": "sha256:ef82455c7ddb143bf3c55074bd92a649d170d7d307e68a6c1403da56bd9a8f72"
+    },
+    {
+      "id": 15311808380,
+      "name": "hero-review",
+      "size": 4561582,
+      "run_id": 46266775255,
+      "commit": "c089739c8bea588666c3c5a0d25f563742a6522d",
+      "digest": "sha256:5d9975cd3382d40271e256a99f01e41d849183c9aedc52820f06016388d5b763"
+    },
+    {
+      "id": 15311566094,
+      "name": "blender-office",
+      "size": 9186562,
+      "run_id": 46263438905,
+      "commit": "5f962373c5626f9a584b4f53e9bf5270bd7b90ff",
+      "digest": "sha256:12b3eebe52c7937df40a184636583bc15270db050466756108cf6bc004737060"
+    },
+    {
+      "id": 15311474676,
+      "name": "blender-office",
+      "size": 26759204,
+      "run_id": 46264692950,
+      "commit": "694f63f0146dbe9ce1612400c7134a9b02893493",
+      "digest": "sha256:d770c730dbae2253a0cdbe672e99cbed12efb59911cb11c6addc9115f8f60933"
+    },
+    {
+      "id": 15310792818,
+      "name": "blender-office",
+      "size": 5039651,
+      "run_id": 46262389655,
+      "commit": "17a1319ea85f1239288e49d0196672ac0622ef23",
+      "digest": "sha256:6bfa81308e324b4fe7803a72c0c0150cdebb7594766069363855abe7d3cded68"
+    },
+    {
+      "id": 15310766256,
+      "name": "blender-office",
+      "size": 1627231,
+      "run_id": 46261685571,
+      "commit": "60de0e2b4b233fb805ca9bb04f9afc17b1733a20",
+      "digest": "sha256:338bc3f543b45000d215b2c8faeeea6a3d698112e680c37750b17b59fbe0ca4e"
+    },
+    {
+      "id": 15310485517,
+      "name": "blender-office",
+      "size": 638251,
+      "run_id": 46260888656,
+      "commit": "37692512f0a5f70e06df96ae5bc67e6603252d5e",
+      "digest": "sha256:d900772795d22b90a8397b957afa49cd799d3a79b982083a460f1b456ddc12dc"
+    }
+  ],
+  "delete_release": {
+    "id": 468643147,
+    "tag": "build-47257234844-1-70f673bd0266",
+    "commit": "70f673bd0266f74dec00f01f1165de7a3f6dc847",
+    "assets": [
+      {
+        "id": 830243427,
+        "name": "artifact-15805688388-ai-writing-office-windows-x64-research-preview.zip",
+        "size": 3922941,
+        "digest": "sha256:888c3c9becb6d9ae8477aeac091fffdaad2c28ae001f652a3263797180f2be70"
+      },
+      {
+        "id": 830243556,
+        "name": "downloads.json",
+        "size": 1644,
+        "digest": "sha256:01667a5542b9417d2ec779dacdad58232fae919d3953f743d4a20fa409663620"
+      },
+      {
+        "id": 830243498,
+        "name": "installer-15805688388-AI-Writing-Office-Desktop_0.30.1_x64-setup.exe",
+        "size": 3559510,
+        "digest": "sha256:7fe9ba5f5b9f89193a91d224a8b047b25932fa14a824ba2bb2fc26538730bd28"
+      },
+      {
+        "id": 830243582,
+        "name": "SHA256SUMS.txt",
+        "size": 354,
+        "digest": "sha256:6665e59c5c0a772596eefcc00bb9d83175c19fc2be35b105e8820150b75a3675"
+      }
+    ]
+  }
+}
