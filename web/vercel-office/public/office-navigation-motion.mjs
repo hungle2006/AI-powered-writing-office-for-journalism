@@ -29,14 +29,20 @@ if(nav){
   nav.classList.add('liquid-ready');
  }
 
+ function setBusy(value){
+  if(value)document.body.dataset.officeNavBusy='true';else delete document.body.dataset.officeNavBusy;
+  window.dispatchEvent(new Event('office-nav-motion'));
+ }
  function stop(){
   if(timer!==null)clearTimeout(timer);timer=null;
   last?.classList.remove('liquid-nav-pop');last=null;
+  if(document.body.dataset.officeNavBusy==='true')setBusy(false);
  }
  function pop(item){
   if(reduced.matches||!item?.querySelector('.liquid-nav-icon')||last===item)return;
-  stop();last=item;item.classList.add('liquid-nav-pop');
-  timer=setTimeout(stop,380);
+  if(timer!==null)clearTimeout(timer);
+  last?.classList.remove('liquid-nav-pop');last=item;setBusy(true);item.classList.add('liquid-nav-pop');
+  timer=setTimeout(stop,1150);
  }
  // Read once on arrival, not on every ARIA mutation or local tab click.
  function restore(){

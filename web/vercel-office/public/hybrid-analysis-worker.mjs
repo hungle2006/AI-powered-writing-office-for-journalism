@@ -1,0 +1,2 @@
+import {summarizeCSV,summarizeJSON} from './hybrid-core.mjs';
+self.onmessage=async({data:{id,file,kind,excerpt}})=>{try{const text=await file.text();const value=kind==='csv'?summarizeCSV(text):kind==='json'?summarizeJSON(text):{kind:'text',characters:text.length};if(excerpt&&kind==='text')value.excerpt=text.slice(0,4000);self.postMessage({id,value})}catch(error){self.postMessage({id,error:String(error.message)})}};

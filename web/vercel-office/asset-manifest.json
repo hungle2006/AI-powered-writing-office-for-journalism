@@ -2,6 +2,11 @@
   "scope": "Unified reviewed release inputs; historical Production manifest remains in docs/hybrid/production-baseline.json",
   "public_assets": [
     {
+      "path": "ATTRIBUTION.md",
+      "size": 6464,
+      "sha1": "74faeac915629682db961458fa049f531d4e9406"
+    },
+    {
       "path": "account-ai.mjs",
       "size": 3056,
       "sha1": "88312ff577b216022f01bb29ba82e4263e284690"
@@ -14,7 +19,7 @@
     {
       "path": "agent.html",
       "size": 7637,
-      "sha1": "6215b20b052df9fe5b42db6360862d526acfcb34"
+      "sha1": "9fdb4e66ed5550d9bc4131a9a47a454b7190e418"
     },
     {
       "path": "agent.mjs",
@@ -39,22 +44,22 @@
     {
       "path": "ai-settings.html",
       "size": 9566,
-      "sha1": "29561ea1f0a60ee040956ce0e8d13e66c881167e"
+      "sha1": "4543a7ba337b046481138d52a25cded005653086"
     },
     {
       "path": "app.mjs",
-      "size": 664602,
-      "sha1": "4084ecbca15e70c1cb289bd5e0004e0192c19f28"
+      "size": 664766,
+      "sha1": "a5bbbb15a48fb7ae0bde7dff56b018d8d95c2fc0"
+    },
+    {
+      "path": "asset-decode-worker.mjs",
+      "sha1": "a5684b467a27ee21541e1ea88f292727c6adf52e",
+      "size": 8453
     },
     {
       "path": "atlas-portrait.webp",
       "size": 137340,
       "sha1": "bb67ab7f99bd05e7e24de748ebe519fb52b3560c"
-    },
-    {
-      "path": "ATTRIBUTION.md",
-      "size": 6464,
-      "sha1": "74faeac915629682db961458fa049f531d4e9406"
     },
     {
       "path": "characters/atlas.bin.zst",
@@ -199,7 +204,7 @@
     {
       "path": "cloud.html",
       "size": 10393,
-      "sha1": "e739d8c9c75e49f11b004cfc1200d411ad073f1a"
+      "sha1": "5fe4fc52691aeb804d5c5d8c903041eb13801ffd"
     },
     {
       "path": "cloud.mjs",
@@ -299,7 +304,7 @@
     {
       "path": "downloads.html",
       "size": 3848,
-      "sha1": "5b300722263ecb6ffe433395dbfea0d91b4ae6c7"
+      "sha1": "4f7e4648f3f2a1475ba847f4ca20fdeb69c96280"
     },
     {
       "path": "downloads.mjs",
@@ -372,6 +377,11 @@
       "sha1": "b91eb4e821f9d3e16f45f4bcf0dd64dc5453b919"
     },
     {
+      "path": "hybrid-analysis-worker.mjs",
+      "sha1": "26f3fb6541b619a38180fa470dc37c9bbc8a2407",
+      "size": 419
+    },
+    {
       "path": "hybrid-core.mjs",
       "size": 2661,
       "sha1": "9f575a9463732a8da0b9735bbd97e00c76144ab5"
@@ -413,18 +423,18 @@
     },
     {
       "path": "hybrid.html",
-      "size": 7389,
-      "sha1": "a2a262f0e188964c2dc34ae330c4c844d3c71fa6"
+      "size": 7393,
+      "sha1": "fd88f02bae8cd300b7be48949e142525e6144a87"
     },
     {
       "path": "hybrid.mjs",
-      "size": 6062,
-      "sha1": "54087efe18e3c34dd42a1a4fb22d801a59d7cee3"
+      "size": 6374,
+      "sha1": "229f665fca524b5b77908110e27adfe5350c4585"
     },
     {
       "path": "index.html",
       "size": 12639,
-      "sha1": "ea9dc06d4d5b5645d601e77369b2ee7dac6f0380"
+      "sha1": "b764cf9e3278c6ac1eef7799fbee539f8a287663"
     },
     {
       "path": "live-ai.css",
@@ -448,8 +458,8 @@
     },
     {
       "path": "office-bootstrap.mjs",
-      "size": 1472,
-      "sha1": "6da6a65b19e0e8a07ca30202135ecd8516fb7b1f"
+      "size": 1518,
+      "sha1": "d1b0a991b3429e727d314784836a37df8bea4e1c"
     },
     {
       "path": "office-hybrid-unified.css",
@@ -458,13 +468,13 @@
     },
     {
       "path": "office-navigation-motion.mjs",
-      "size": 3813,
-      "sha1": "994da8ae835f9d41d090fe970527edd6496692fb"
+      "size": 4155,
+      "sha1": "06210977893b104fa23a0734fcba81963a6317f7"
     },
     {
       "path": "office-navigation.css",
-      "size": 18167,
-      "sha1": "cbd39a7b13b6fe1a717bbb1bbce59e2e3b2ed41c"
+      "size": 18174,
+      "sha1": "c7d47179a8177bc5efc2fbf27b3c19d60890d8ba"
     },
     {
       "path": "performance.css",
@@ -488,8 +498,8 @@
     },
     {
       "path": "runtime-performance.mjs",
-      "size": 2647,
-      "sha1": "71160f7f42c7348bc2c8e50ba7eea9a7fb0b7f05"
+      "size": 4611,
+      "sha1": "4dce456f6a93252a38de8782a9f038ac18b9e24c"
     },
     {
       "path": "settings-studio.css",

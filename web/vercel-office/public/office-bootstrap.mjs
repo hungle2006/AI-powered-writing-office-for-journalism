@@ -1,12 +1,13 @@
 /** Start the heavy WebGL module only when the office is requested. */
-import {officeVisible} from './runtime-performance.mjs?v=1';
+import {officeVisible,waitForNavIdle} from './runtime-performance.mjs?v=2';
 const $=id=>document.getElementById(id);
 let pending=null,loaded=false,replayRequested=false,scheduled=false;
 const panel=$('office-panel');
-function start(){
+async function start(){
+ await waitForNavIdle();
  scheduled=false;
  if(!officeVisible(panel,document.body)||pending||loaded)return;
- pending=import('./app.mjs?v=performance-1').then(()=>{
+ pending=import('./app.mjs?v=performance-3').then(()=>{
   loaded=true;
   if(replayRequested){replayRequested=false;$('replay-start').click()}
  }).catch(error=>{
