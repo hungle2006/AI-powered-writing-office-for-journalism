@@ -33,3 +33,7 @@ Current production app.mjs contains historical presentation and camera patches a
 ## Safe release
 
 Run npm ci && npm test, Python safety suite, offline manifest verification, browser fixtures, then Preview and production verification. Check that 3D asset paths and existing API behavior are unchanged. Maintain a rollback commit; do not delete model source or rebuild Windows for web-only optimization.
+
+## Follow-up safeguards
+
+No new character fetch or scene integration starts while writing/dashboard/background is active; an already in-flight request may finish. Economy mode also disables live backdrop blur on the 3D overlay. Build checks the complete public inventory and requires each immutable texture filename to match SHA256 of its actual bytes. Real WebGL smoke on headless software Edge checks 12 agents, finite rig transforms, zero new renders while writing, and resume. It reports timings but does not establish a speedup on physical hardware.

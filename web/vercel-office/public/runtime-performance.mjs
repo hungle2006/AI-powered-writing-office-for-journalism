@@ -38,3 +38,14 @@ export function bindOfficeLoop(renderer,frame,viewport,onTransition=()=>{}){
  reconcile();
  return ()=>{observer.disconnect();intersection?.disconnect();document.removeEventListener('visibilitychange',reconcile);lost=true;reconcile()};
 }
+
+/** Pause new model requests and scene integration while writing or viewing overview. */
+export function waitForOfficeVisible(){
+ const panel=document.getElementById('office-panel');
+ if(officeVisible(panel,document.body))return Promise.resolve();
+ return new Promise(resolve=>{
+  const observer=new MutationObserver(check);
+  function check(){if(!officeVisible(panel,document.body))return;observer.disconnect();document.removeEventListener('visibilitychange',check);resolve()}
+  observer.observe(panel,{attributes:true,attributeFilter:['hidden']});observer.observe(document.body,{attributes:true,attributeFilter:['data-v24-view']});document.addEventListener('visibilitychange',check);check();
+ });
+}

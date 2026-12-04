@@ -43,8 +43,8 @@
     },
     {
       "path": "app.mjs",
-      "size": 664380,
-      "sha1": "674c98a5b5262f172f5c5f15924f6c8105a73cbd"
+      "size": 664602,
+      "sha1": "4084ecbca15e70c1cb289bd5e0004e0192c19f28"
     },
     {
       "path": "atlas-portrait.webp",
@@ -418,8 +418,8 @@
     },
     {
       "path": "index.html",
-      "size": 12270,
-      "sha1": "b61031cf297c2e47517d63563d9348abe97a2e23"
+      "size": 12322,
+      "sha1": "b1b02a7b2fd8bc2732d75e407010fb654ccb6878"
     },
     {
       "path": "live-ai.css",
@@ -452,6 +452,11 @@
       "sha1": "1d70763e4c46a50d76e33f7605d9a3e19ec7cf97"
     },
     {
+      "path": "performance.css",
+      "size": 627,
+      "sha1": "c68685166970108c3875f4272d1c11c1a1a4eb7e"
+    },
+    {
       "path": "replay.mjs",
       "size": 1535,
       "sha1": "4ea8d6ff30dec2f1bf4da3b6f081e86405070e02"
@@ -468,8 +473,8 @@
     },
     {
       "path": "runtime-performance.mjs",
-      "size": 1945,
-      "sha1": "db4f30495721f695cb04edd8f80c7f05fd9be292"
+      "size": 2647,
+      "sha1": "71160f7f42c7348bc2c8e50ba7eea9a7fb0b7f05"
     },
     {
       "path": "settings-studio.css",

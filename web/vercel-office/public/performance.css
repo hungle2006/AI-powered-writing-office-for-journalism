@@ -1,0 +1,5 @@
+/* GPU economy: preserve the dark visual theme without live backdrop blur over the canvas. */
+html body.editorial-studio[data-office-economy="true"] :is(.studio-dock,#team-drawer,#scene-hint,.loading){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+html body.editorial-studio[data-office-economy="true"] #team-drawer{background:#172238!important;}
+html body.editorial-studio[data-office-economy="true"] #scene-hint{background:#172238!important;}
+@media(prefers-reduced-motion:reduce){html body.editorial-studio :is(.stage,.studio-dock,#team-drawer){animation:none!important;transition:none!important;}}
