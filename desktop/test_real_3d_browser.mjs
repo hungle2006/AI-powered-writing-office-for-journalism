@@ -19,6 +19,12 @@ try{
   assert.equal(await page.locator('#status').getAttribute('data-state'),'ready');
   assert.equal(await page.locator('#viewport').getAttribute('data-agents'),'12');
   await page.waitForFunction(()=>window.officeDiagnostics?.().renderedFrames>0,{},{timeout:30000});
+  const background=()=>page.locator('#viewport').evaluate(el=>getComputedStyle(el).backgroundImage);
+  const day=await background();assert.match(day,/rgb\(96, 70, 117\)/);assert.match(day,/rgb\(41, 100, 102\)/);
+  await page.locator('#light').click();assert.equal(await page.locator('.stage').getAttribute('data-night'),'true');
+  const night=await background();assert.match(night,/rgb\(65, 52, 89\)/);assert.notEqual(day,night);
+  await page.locator('#light').click();assert.equal(await background(),day);
+  console.log('SCENE_BACKGROUND PASS: day and night static CSS palette');
   const before=await page.evaluate(()=>window.officeDiagnostics());const surfaces=await page.evaluate(()=>window.officeSurfaceDiagnostics());
   assert.equal(surfaces.length,12);assert.ok(surfaces.every(s=>s.meshes.length>0&&s.meshes.every(m=>m.finite)));
   await page.locator('#writing-tab').click();await page.locator('#writing-panel').waitFor({state:'visible'});await page.waitForTimeout(500);

@@ -318,8 +318,8 @@
     },
     {
       "path": "editorial-palette.css",
-      "size": 7530,
-      "sha1": "b1ac93679557feab71effa12607a7d1991d873f0"
+      "size": 8971,
+      "sha1": "ab817bb58d695ad023f1a3908ea6c90e4c40d363"
     },
     {
       "path": "editorial-studio.css",
@@ -424,7 +424,7 @@
     {
       "path": "index.html",
       "size": 12567,
-      "sha1": "d1a842dd0d7a03a15a48f557c1e0a5d946fb9409"
+      "sha1": "883239a14e0283fa4428be4ea1a3dca60c4f5028"
     },
     {
       "path": "live-ai.css",

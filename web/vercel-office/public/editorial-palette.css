@@ -1,5 +1,5 @@
 /* Editorial palette — single shared, static background layer.
- * Preserve page geometry, forms, status colors and the 3D canvas.
+ * Preserve page geometry, forms, status colors and 3D scene rendering.
  * Warm/cool accents distinguish tasks rather than decorating every surface. */
 html body[data-office-palette] {
   --accent-violet:#BEAAFF;
@@ -36,7 +36,7 @@ html body[data-office-palette].editorial-studio .dashboard-stats article:nth-chi
 html body[data-office-palette].editorial-studio .dashboard-stats article:nth-child(2):not(.stat-accent){
   background:var(--surface-blue)!important;border-color:#617FA6!important;
 }
-/* 3D surround: color only the stationary header, never the WebGL viewport. */
+/* 3D surround: static color behind the transparent WebGL canvas. */
 html body[data-office-palette].editorial-studio #office-panel>.stage .scene-top{
   background:linear-gradient(105deg,#34304D,#213B48 78%,#172238)!important;
   border-bottom-color:#6C7098!important;
@@ -133,4 +133,27 @@ html body[data-office-palette]:is([data-office-palette="devices"],[data-office-p
 }
 @media(forced-colors:active){
   html body[data-office-palette],html body[data-office-palette] *{forced-color-adjust:auto}
+}
+
+/* Office stage — stronger but restrained violet/teal accents around the model.
+   Only the CSS background changes. No new textures, lights, shaders or animation. */
+html body[data-office-palette="office"].editorial-studio #office-panel>.stage #viewport[data-graphics="webgl"]{
+  background:
+    radial-gradient(ellipse at 13% 18%,#604675 0%,transparent 56%),
+    radial-gradient(ellipse at 89% 80%,#296466 0%,transparent 55%),
+    radial-gradient(ellipse at 50% 46%,#486388 0%,#293D59 42%,#142035 85%)!important;
+}
+html body[data-office-palette="office"].editorial-studio #office-panel>.stage[data-night="true"] #viewport[data-graphics="webgl"]{
+  background:
+    radial-gradient(ellipse at 13% 18%,#413459 0%,transparent 56%),
+    radial-gradient(ellipse at 89% 80%,#20494F 0%,transparent 55%),
+    radial-gradient(ellipse at 50% 46%,#344C71 0%,#21314B 42%,#101A2B 85%)!important;
+}
+@media(max-width:800px){
+  html body[data-office-palette="office"].editorial-studio #office-panel>.stage #viewport[data-graphics="webgl"]{
+    background:radial-gradient(ellipse at 50% 47%,#496587,transparent 74%),linear-gradient(135deg,#4B395E,#18283D 53%,#28565A)!important;
+  }
+  html body[data-office-palette="office"].editorial-studio #office-panel>.stage[data-night="true"] #viewport[data-graphics="webgl"]{
+    background:radial-gradient(ellipse at 50% 47%,#344C71,transparent 74%),linear-gradient(135deg,#392D4F,#121D31 53%,#20434A)!important;
+  }
 }
