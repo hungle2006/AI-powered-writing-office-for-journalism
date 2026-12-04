@@ -1,0 +1,55 @@
+/** Shared liquid navigation presentation; never intercept actual navigation. */
+const nav=document.getElementById('office-global-nav');
+if(nav){
+ const icons={
+  'Tổng quan':['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  'Văn phòng 3D':['M12 2 3 7v10l9 5 9-5V7L12 2z','m3 7 9 5 9-5M12 12v10'],
+  'Bàn biên tập':['M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8','m16 3 5 5M10 14l-1 4 4-1 8-8-3-3-8 8z'],
+  'Cấu hình AI':['M4 6h16M4 12h16M4 18h16','M9 3v6M15 9v6M9 15v6'],
+  'Agent':['M12 3v3M4 9h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z','M8 13v2M16 13v2M9 17h6'],
+  'Không gian tệp':['M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
+  'Cloud':['M7 18a5 5 0 1 1 .8-9.94 6 6 0 0 1 11.5 2.5A3.8 3.8 0 0 1 18 18z'],
+  'Download':['M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5']
+ };
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const activeSelector='[aria-pressed="true"],[aria-current="page"],[aria-current="location"]';
+ const storageKey='office-nav-pop-v1';
+ const svgNS='http://www.w3.org/2000/svg';
+ let last=null, timer=null;
+ function decorate(){
+  for(const item of nav.querySelectorAll(':scope > :is(a,button)')){
+   if(item.querySelector('.liquid-nav-icon'))continue;
+   const name=item.textContent.trim(),paths=icons[name];if(!paths)continue;
+   item.dataset.navLabel=name;
+   const icon=document.createElement('span');icon.className='liquid-nav-icon';icon.setAttribute('aria-hidden','true');
+   const svg=document.createElementNS(svgNS,'svg');for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.65','stroke-linecap':'round','stroke-linejoin':'round',focusable:'false'}))svg.setAttribute(k,v);
+   for(const d of paths){const p=document.createElementNS(svgNS,'path');p.setAttribute('d',d);svg.append(p)}
+   icon.append(svg);const label=document.createElement('span');label.className='liquid-nav-label';label.textContent=name;item.replaceChildren(icon,label);
+  }
+ }
+ function stop(){if(timer!==null)clearTimeout(timer);timer=null;last?.classList.remove('liquid-nav-pop');last=null}
+ function pop(item){
+  stop();if(reduced.matches||!item?.querySelector('.liquid-nav-icon'))return;
+  last=item;item.classList.add('liquid-nav-pop');timer=setTimeout(stop,650);
+ }
+ function restore(){
+  try{
+   const raw=sessionStorage.getItem(storageKey);if(!raw)return;
+   const data=JSON.parse(raw);
+   if(!data||Date.now()-data.time>8000){sessionStorage.removeItem(storageKey);return}
+   const active=nav.querySelector(activeSelector);
+   if(active?.dataset.navLabel===data.label){sessionStorage.removeItem(storageKey);pop(active)}
+  }catch{}
+ }
+ decorate();restore();
+ new MutationObserver(()=>{decorate();restore()}).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-current']});
+ nav.addEventListener('click',event=>{
+  if(!event.isTrusted||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const item=event.target.closest('a,button');if(!item||item.parentElement!==nav||!item.dataset.navLabel)return;
+  const local=['dashboard-tab','office-tab','writing-tab'].includes(item.id);
+  if(local){try{sessionStorage.removeItem(storageKey)}catch{}pop(item);return}
+  // Keep native cross-page navigation immediate. Replay the pulse on arrival.
+  if(!reduced.matches)try{sessionStorage.setItem(storageKey,JSON.stringify({label:item.dataset.navLabel,time:Date.now()}))}catch{}
+ });
+ reduced.addEventListener('change',()=>{if(reduced.matches)stop()});
+}
