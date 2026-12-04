@@ -61,7 +61,7 @@ jobs:
           node-version: '24'
       - run: npm install --ignore-scripts --omit=optional --no-audit --no-fund
         working-directory: desktop
-      - run: python prepare.py
+      - run: python prepare.py && python make_research_fixtures.py
         working-directory: desktop
       - run: node test_research.mjs && node test_research_browser.mjs
         working-directory: desktop
