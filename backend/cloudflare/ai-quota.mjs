@@ -33,7 +33,7 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
   if(d.action==='ai_task_reserve'){
    if(!['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].includes(d.role)||typeof d.prompt!=='string'||!d.prompt.trim()||d.prompt.length>6000)fail(400,'Nhiệm vụ không hợp lệ');
    // Batch is transactional on D1. Missing task schema must roll back quota before inference.
-   const record=q("INSERT INTO ai_task_records(owner_id,request_id,role,prompt) SELECT owner_id,request_id,?,? FROM ai_request_ledger WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' AND changes()=1 RETURNING request_id",d.role,d.prompt,owner,d.request_id,d.fingerprint,d.lease);
+   const record=q("INSERT INTO ai_task_records(owner_id,request_id,role,prompt) SELECT owner_id,request_id,?,? FROM ai_request_ledger WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING request_id",d.role,d.prompt,owner,d.request_id,d.fingerprint,d.lease);
    const [a,b]=await db.batch([reservation,record]);
    row=a.results?.[0];
    if(row&&!b.results?.[0])fail(503,'Chưa xác minh được bản ghi nhiệm vụ');
@@ -48,7 +48,7 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
   const completed=d.status==='completed';
   if(completed&&(typeof d.draft!=='string'||!d.draft.trim()||d.draft.length>12000||!['Groq','Google Gemini','OpenRouter Free'].includes(d.provider)||typeof d.model!=='string'||!d.model||d.model.length>160))fail(400,'Bản nháp không hợp lệ');
   const record=q("UPDATE ai_task_records SET draft=?,provider=?,model=?,finished_at=? WHERE owner_id=? AND request_id=? AND finished_at IS NULL AND EXISTS(SELECT 1 FROM ai_request_ledger l WHERE l.owner_id=? AND l.request_id=? AND l.fingerprint=? AND l.lease=? AND l.status='reserved') RETURNING request_id",completed?d.draft:null,completed?d.provider:null,completed?d.model:null,now,owner,d.request_id,owner,d.request_id,d.fingerprint,d.lease);
-  const finish=q("UPDATE ai_request_ledger SET status=? WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' AND changes()=1 RETURNING status",d.status,owner,d.request_id,d.fingerprint,d.lease);
+  const finish=q("UPDATE ai_request_ledger SET status=? WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' AND EXISTS(SELECT 1 FROM ai_task_records t WHERE t.owner_id=? AND t.request_id=? AND t.finished_at=?) RETURNING status",d.status,owner,d.request_id,d.fingerprint,d.lease,owner,d.request_id,now);
   const [a,b]=await db.batch([record,finish]);
   if(!a.results?.[0]||!b.results?.[0])fail(409,'Reservation không còn hợp lệ');
   return {status:b.results[0].status};
