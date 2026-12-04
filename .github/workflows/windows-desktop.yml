@@ -1,8 +1,8 @@
 name: Windows Desktop Preview
 on:
   push:
-    branches: ['main', 'hybrid/source-stabilization-v30', 'work/unified-downloads-20261204']
-    paths: ['desktop/**', 'scripts/desktop_build_metadata.py', 'scripts/publish_downloads.py', '.github/workflows/windows-desktop.yml']
+    branches: ['main']
+    paths: ['desktop/ui/**', 'desktop/src-tauri/**', 'desktop/prepare.py', 'desktop/package.json', 'web/vercel-office/public/evidence-review-core.mjs', 'web/vercel-office/public/hybrid-core.mjs', 'scripts/desktop_build_metadata.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,7 +56,7 @@ jobs:
     needs: windows-x64
     if: >-
       success() && github.repository == 'hungle2006/AI-powered-writing-office-for-journalism' &&
-      contains(fromJSON('["main","hybrid/source-stabilization-v30","work/unified-downloads-20261204"]'), github.ref_name) &&
+      github.ref_name == 'main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Publish actual successful Windows artifacts as a preview release
+      - name: Publish only verified Windows installer as a preview release
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN_ID: ${{ github.run_id }}

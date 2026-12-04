@@ -1,4 +1,4 @@
-"""Publish trusted CI artifacts as immutable preview download releases.
+"""Publish only verified Windows Desktop installers as immutable preview releases.
 
 The publisher runs trusted repository code only. Artifact ZIPs are never extracted
 into the workspace, executed, imported, or used to set runner environment values.
@@ -16,7 +16,8 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-TRUSTED_BRANCHES = frozenset(('main', 'hybrid/source-stabilization-v30', 'work/unified-downloads-20261204'))
+TRUSTED_BRANCHES = frozenset(('main',))
+DESKTOP_ARTIFACT = 'ai-writing-office-windows-x64-research-preview'
 MAX_ARCHIVE = 512 * 1024 * 1024
 MAX_TOTAL = 1536 * 1024 * 1024
 
@@ -26,7 +27,9 @@ class Refused(ValueError):
 
 
 def validate_run(run, repository, *, build_job=None, jobs=()):
-    if ((run.get('head_repository') or {}).get('full_name') != repository
+    if (run.get('name') != 'Windows Desktop Preview'
+            or run.get('path', '.github/workflows/windows-desktop.yml') != '.github/workflows/windows-desktop.yml'
+            or (run.get('head_repository') or {}).get('full_name') != repository
             or run.get('repository', {}).get('full_name', repository) != repository
             or run.get('event') not in ('push', 'workflow_dispatch')
             or run.get('head_branch') not in TRUSTED_BRANCHES
@@ -167,7 +170,7 @@ def collect_artifacts(client, run, output):
     artifacts = client.list(f'/repos/{client.repository}/actions/runs/{run["id"]}/artifacts', 'artifacts')
     assets, total = [], 0
     for artifact in artifacts:
-        if artifact.get('expired') is not False:
+        if artifact.get('name') != DESKTOP_ARTIFACT or artifact.get('expired') is not False:
             continue
         artifact_id = artifact.get('id')
         if type(artifact_id) is not int or artifact_id < 1:
@@ -186,8 +189,8 @@ def collect_artifacts(client, run, output):
         if expected and expected != 'sha256:' + sha:
             raise Refused('GitHub artifact SHA256 mismatch')
         installers, metadata = inspect_archive(archive)
-        assets.append({'name': name, 'kind': 'artifact', 'platform': None,
-                       'artifact_id': artifact_id, 'size': archive.stat().st_size, 'sha256': sha})
+        if len(installers) != 1 or metadata is None:
+            raise Refused('Exactly one Desktop installer and verified metadata required')
         with zipfile.ZipFile(archive) as z:
             for member in installers:
                 filename = f'installer-{artifact_id}-{safe_name(PurePosixPath(member).name)}'
@@ -217,6 +220,8 @@ def collect_artifacts(client, run, output):
                     item['version'] = version
                     item['platform'] = 'windows-x64'
                 assets.append(item)
+    if len(assets) > 1:
+        raise Refused('Multiple Desktop installers; refuse ambiguous release')
     return assets
 
 
@@ -246,7 +251,7 @@ def publish(client, run_id, *, build_job=None):
         release = existing or client.request('POST', root + '/releases', {
             'tag_name': tag, 'target_commitish': run['head_sha'],
             'name': f'Build {run["id"]}.{run["run_attempt"]} · {run["head_sha"][:12]}',
-            'body': ('Automated preview artifacts from ' + run['html_url']
+            'body': ('Verified Windows Desktop installer from ' + run['html_url']
                      + '\n\nCommit: `' + run['head_sha'] + '`'
                      + '\n\nPreview build; Windows installers are unsigned and have not passed clean-machine acceptance.'),
             'draft': True, 'prerelease': True, 'make_latest': 'false'})

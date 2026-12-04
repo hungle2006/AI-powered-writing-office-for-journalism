@@ -48,3 +48,16 @@ jobs:
       - run: node web/vercel-office/test_evidence_review.mjs
       - run: npm test
       - run: node --test backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs
+
+  desktop-download-browser:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --ignore-scripts --omit=optional --no-audit --no-fund
+        working-directory: desktop
+      - run: node test_downloads_browser.mjs
+        working-directory: desktop

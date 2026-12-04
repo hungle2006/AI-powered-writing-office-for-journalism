@@ -1,0 +1,17 @@
+{
+  "schema": "office.desktop-release.v1",
+  "version": "0.30.1",
+  "platform": "windows-x64",
+  "tag": "build-47289481391-1-c7bf7c50835b",
+  "release_id": 468824267,
+  "asset_id": 831019167,
+  "artifact_id": 15819827042,
+  "run_id": 47289481391,
+  "commit": "c7bf7c50835b558b43319768fd91b7ca3f84318a",
+  "name": "installer-15819827042-AI-Writing-Office-Desktop_0.30.1_x64-setup.exe",
+  "size_bytes": 3559010,
+  "sha256": "b2afdd96cc1fe8ec3500da08834ce4229bc4114717e2214f2448bf79f9fbf5af",
+  "download_url": "https://github.com/hungle2006/AI-powered-writing-office-for-journalism/releases/download/build-47289481391-1-c7bf7c50835b/installer-15819827042-AI-Writing-Office-Desktop_0.30.1_x64-setup.exe",
+  "signed": false,
+  "clean_machine_verified": false
+}

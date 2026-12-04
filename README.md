@@ -27,7 +27,7 @@ npm test
 
 Vercel: root `web/vercel-office`, build `python build_ui.py`, output `public`. Build không tải tài nguyên từ Production. Khi chỉnh sửa public assets, cập nhật manifest có chủ đích bằng `python scripts/update_asset_manifest.py` sau khi stage các file mới; không tự tạo lại manifest trong build.
 
-Desktop: xem [desktop/README.md](desktop/README.md). CI hiện hành: Local engine and AI safety, Hybrid source recovery, Windows Desktop Preview, Publish build downloads. Lịch sử các workflow/preview cũ vẫn nằm trong Git.
+Desktop: xem [desktop/README.md](desktop/README.md). CI hiện hành: Local engine and AI safety, Hybrid source recovery, Windows Desktop Preview (publisher chỉ nhận Windows từ main). Download chỉ cung cấp một bộ cài được pin trong web/vercel-office/desktop-release.json. Lịch sử các workflow/preview cũ vẫn nằm trong Git.
 
 ## Bảo mật và giới hạn
 

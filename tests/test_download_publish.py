@@ -15,7 +15,7 @@ REPO = 'hungle2006/AI-powered-writing-office-for-journalism'
 SHA = 'a' * 40
 RUN = {'id': 123, 'run_attempt': 1, 'head_sha': SHA,
        'head_repository': {'full_name': REPO}, 'event': 'push',
-       'head_branch': 'work/unified-downloads-20261204', 'status': 'completed',
+       'head_branch': 'main', 'status': 'completed',
        'conclusion': 'success', 'name': 'Windows Desktop Preview',
        'html_url': f'https://github.com/{REPO}/actions/runs/123',
        'updated_at': '2026-12-04T10:00:00Z'}
@@ -45,7 +45,7 @@ class FakeGitHub:
             return self.prior_assets
         if key == 'jobs':
             return [{'name': 'windows-x64', 'conclusion': 'success', 'status': 'completed'}]
-        return [{'id': 50, 'name': 'windows-x64', 'expired': self.expired,
+        return [{'id': 50, 'name': 'ai-writing-office-windows-x64-research-preview', 'expired': self.expired,
                  'size_in_bytes': len(self.raw), 'digest': 'sha256:' + hashlib.sha256(self.raw).hexdigest(),
                  'workflow_run': {'head_sha': SHA}}]
 
@@ -91,6 +91,10 @@ class Downloads(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_non_desktop_workflow_rejected(self):
+        with self.assertRaises(Refused):
+            validate_run({**RUN, 'name': '3D preview'}, REPO)
+
     def test_actual_installer_identity_and_checksum(self):
         self.assertEqual(self.meta['sha256'], hashlib.sha256(self.installer.read_bytes()).hexdigest())
         self.assertEqual(self.meta['version'], '0.30.1')
@@ -113,10 +117,10 @@ class Downloads(unittest.TestCase):
         with self.assertRaises(Refused):
             validate_run(active, REPO, build_job='windows-x64', jobs=[])
 
-    def test_all_actual_artifact_archives_and_installer_are_catalogued(self):
+    def test_only_verified_installer_is_published(self):
         client = FakeGitHub(self.raw)
         result = collect_artifacts(client, RUN, self.root)
-        self.assertEqual(len(result), 2)
+        self.assertEqual(len(result), 1)
         installer = next(x for x in result if x['kind'] == 'installer')
         self.assertEqual(installer['sha256'], self.meta['sha256'])
         self.assertEqual(installer['platform'], 'windows-x64')
@@ -154,7 +158,7 @@ class Downloads(unittest.TestCase):
         catalog = json.loads(client.uploaded['downloads.json'])
         self.assertEqual(catalog['schema'], 'office.downloads.v1')
         self.assertEqual(catalog['commit_sha'], SHA)
-        self.assertEqual(len(catalog['assets']), 2)
+        self.assertEqual(len(catalog['assets']), 1)
         sums = client.uploaded['SHA256SUMS.txt'].decode()
         for name, raw in client.uploaded.items():
             if name != 'SHA256SUMS.txt':
@@ -190,10 +194,10 @@ class Downloads(unittest.TestCase):
         # An interrupted draft resumes only when retained assets match exact bytes.
         client.existing = {'id': 22, 'target_commitish': SHA, 'prerelease': True, 'draft': True,
                            'upload_url': f'https://uploads.github.com/repos/{REPO}/releases/22/assets{{?name,label}}'}
-        client.prior_assets = [{'name': 'artifact-50-windows-x64.zip', 'size': len(self.raw),
-                                'digest': 'sha256:' + hashlib.sha256(self.raw).hexdigest()}]
+        client.prior_assets = [{'name': 'installer-50-'+self.installer.name, 'size': self.installer.stat().st_size,
+                                'digest': 'sha256:' + self.meta['sha256']}]
         publish(client, 123)
-        self.assertNotIn('artifact-50-windows-x64.zip', client.uploaded)
+        self.assertNotIn('installer-50-'+self.installer.name, client.uploaded)
         client.prior_assets[0]['digest'] = 'sha256:' + '0'*64
         with self.assertRaises(Refused):
             publish(client, 123)

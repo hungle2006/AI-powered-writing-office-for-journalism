@@ -198,8 +198,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 9998,
-      "sha1": "5fcbd15988af4aea46ae311bfafa40198f9bb575"
+      "size": 9989,
+      "sha1": "bc5e142ab3f869d9304410480deb111f9f48b5aa"
     },
     {
       "path": "cloud.mjs",
@@ -293,18 +293,18 @@
     },
     {
       "path": "downloads.css",
-      "size": 6572,
-      "sha1": "99ae7386421adf2101e6fca0e9343dbf9d0b189c"
+      "size": 6827,
+      "sha1": "d90bb3f28589b0b70e15134cc7ca84cea57f38d4"
     },
     {
       "path": "downloads.html",
-      "size": 4565,
-      "sha1": "35e6bdde443a092cfcc381b4f2ed6935d23ca7d4"
+      "size": 3394,
+      "sha1": "6e10940a0ef48a5e39401ed61c548963ac5804c7"
     },
     {
       "path": "downloads.mjs",
-      "size": 6332,
-      "sha1": "83578d289596a8331d66cdf6b25cc7b49f6e030a"
+      "size": 2985,
+      "sha1": "5eedff8e6fba38f899e7830d97fdb25fb18a85da"
     },
     {
       "path": "editor.mjs",

@@ -1,9 +1,8 @@
-"""Authenticated catalog of public build metadata; never proxies or executes binaries."""
-from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
+"""One explicitly approved Windows installer; never enumerate CI artifacts."""
 from copy import deepcopy
 from datetime import datetime, timezone
 import json
+from pathlib import Path
 import re
 from threading import Lock
 import time
@@ -15,7 +14,7 @@ REPOSITORY="hungle2006/AI-powered-writing-office-for-journalism"
 WEB="https://github.com/"+REPOSITORY
 API="https://api.github.com/repos/"+REPOSITORY
 CACHE_SECONDS=300
-MAX_PAGE=10
+MAX_PAGE=1
 
 class Problem(Exception):
  def __init__(self,status,message):super().__init__(message);self.status=status
@@ -64,104 +63,55 @@ def _release_url(value,tag,name):
   return value
  except ValueError:return None
 
-def fetch_metadata(section,page):
- """Only these fixed GitHub metadata endpoints are reachable; no credential forwarded."""
- paths={"releases":"releases?per_page=30","artifacts":"actions/artifacts?per_page=100","runs":"actions/runs?per_page=100"}
- if section not in paths or type(page) is not int or not 1<=page<=MAX_PAGE:raise Problem(400,"Trang tải xuống không hợp lệ")
- request=Request(API+"/"+paths[section]+"&page="+str(page),headers={"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"AI-Writing-Office-Downloads/1.0"},method="GET")
+
+PIN=json.loads((Path(__file__).resolve().parent/"desktop-release.json").read_text(encoding="utf-8"))
+
+def fetch_metadata():
+ """One fixed public release endpoint; do not follow redirects or accept user URLs."""
+ request=Request(API+"/releases/tags/"+PIN["tag"],headers={"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"AI-Writing-Office-Desktop/2.0"},method="GET")
  try:
   with build_opener(NoRedirect()).open(request,timeout=5) as response:
    if response.headers.get_content_type()!="application/json":raise Problem(502,"GitHub trả dữ liệu không hợp lệ")
    raw=response.read(2_000_001)
-   if len(raw)>2_000_000:raise Problem(502,"Danh mục GitHub vượt giới hạn")
+   if len(raw)>2_000_000:raise Problem(502,"Phản hồi GitHub vượt giới hạn")
    return json.loads(raw)
  except HTTPError as error:
   code=error.code;error.close()
-  if code in (403,429):raise Problem(503,"GitHub từ chối hoặc đang giới hạn truy cập; hãy thử lại sau") from None
-  raise Problem(502,"Chưa đọc được danh mục GitHub") from None
+  raise Problem(503 if code in (403,429) else 502,"Chưa xác minh được bộ cài Desktop trên GitHub") from None
  except (URLError,TimeoutError,OSError):raise Problem(503,"Tạm thời không kết nối được GitHub") from None
  except (ValueError,TypeError):raise Problem(502,"GitHub trả dữ liệu không hợp lệ") from None
 
-def _list(response,key,limit):
- values=response if key is None else response.get(key) if isinstance(response,dict) else None
- if not isinstance(values,list) or len(values)>limit or any(not isinstance(item,dict) for item in values):raise Problem(502,"Danh mục GitHub không đúng định dạng")
- return values
-
-def normalize(releases,artifacts,runs,now,page):
- items=[];run_rows=[];by_run={};warnings=[]
- for run in runs:
-  run_id=_id(run.get("id"))
-  if not run_id:continue
-  row={"id":run_id,"name":_text(run.get("name")),"commit":_sha(run.get("head_sha")),"branch":_text(run.get("head_branch")),"created_at":_date(run.get("created_at")),"status":_text(run.get("status"),40) or "unknown","conclusion":_text(run.get("conclusion"),40),"details_url":WEB+"/actions/runs/"+str(run_id)}
-  by_run[run_id]=row;run_rows.append(row)
- for release in releases:
-  if release.get("draft") is not False:continue
-  release_id=_id(release.get("id"));tag=_text(release.get("tag_name"));assets=release.get("assets")
-  if not release_id or not tag or not isinstance(assets,list) or len(assets)>100:
-   warnings.append("Một bản phát hành có metadata thiếu hoặc vượt giới hạn.");continue
-  for asset in assets:
-   if not isinstance(asset,dict):continue
-   asset_id=_id(asset.get("id"));name=_text(asset.get("name"))
-   if not asset_id or not name:continue
-   url=_release_url(asset.get("browser_download_url"),tag,name)
-   available=asset.get("state")=="uploaded" and url is not None
-   items.append({"id":"release-"+str(asset_id),"source":"release","name":name,"version":tag,"commit":_sha(release.get("target_commitish")),"commit_ref":_text(release.get("target_commitish")),"branch":None,"created_at":_date(release.get("published_at")) or _date(asset.get("created_at")),"expires_at":None,"status":"available" if available else "unavailable","download_url":url if available else None,"details_url":WEB+"/releases","size_bytes":_number(asset.get("size")),"requires_github_login":False,"prerelease":release.get("prerelease") is True,"digest":asset.get("digest") if isinstance(asset.get("digest"),str) and re.fullmatch(r"sha256:[a-fA-F0-9]{64}",asset["digest"]) else None,"run_status":None,"run_conclusion":None})
- for artifact in artifacts:
-  artifact_id=_id(artifact.get("id"));name=_text(artifact.get("name"));workflow=artifact.get("workflow_run")
-  if not artifact_id or not name or not isinstance(workflow,dict):continue
-  run_id=_id(workflow.get("id"));run=by_run.get(run_id,{})
-  expires=_date(artifact.get("expires_at"));expiration=_epoch(expires)
-  expired=artifact.get("expired") is True or expiration is not None and expiration<=now
-  available=artifact.get("expired") is False and expiration is not None and expiration>now and run_id is not None
-  details=WEB+"/actions/runs/"+str(run_id) if run_id else WEB+"/actions"
-  items.append({"id":"artifact-"+str(artifact_id),"source":"artifact","name":name,"version":None,"commit":_sha(workflow.get("head_sha")) or run.get("commit"),"commit_ref":None,"branch":_text(workflow.get("head_branch")) or run.get("branch"),"created_at":_date(artifact.get("created_at")),"expires_at":expires,"status":"expired" if expired else "available" if available else "unavailable","download_url":details+"/artifacts/"+str(artifact_id) if available else None,"details_url":details,"size_bytes":_number(artifact.get("size_in_bytes")),"requires_github_login":True,"prerelease":True,"digest":artifact.get("digest") if isinstance(artifact.get("digest"),str) and re.fullmatch(r"sha256:[a-fA-F0-9]{64}",artifact["digest"]) else None,"run_status":run.get("status","unknown"),"run_conclusion":run.get("conclusion")})
- # Public releases are the preferred download source; preserve all artifact states.
- items.sort(key=lambda item:(item["source"]!="release",item["status"]!="available",-( _epoch(item["created_at"]) or 0)))
- return {"schema":"office.downloads.v1","repository":REPOSITORY,"checked_at":_stamp(now),"cache_seconds":CACHE_SECONDS,"page":page,"items":items,"runs":run_rows,"warnings":warnings,"limited":False,"has_more":False,"stale":False}
+def selected_installer(release):
+ p=PIN
+ if not isinstance(release,dict) or release.get("id")!=p["release_id"] or release.get("tag_name")!=p["tag"] or release.get("target_commitish")!=p["commit"] or release.get("draft") is not False:
+  raise Problem(503,"Bản Desktop được duyệt chưa xác minh được")
+ assets=release.get("assets")
+ if not isinstance(assets,list) or len(assets)>100:raise Problem(502,"Metadata bộ cài không hợp lệ")
+ matches=[a for a in assets if isinstance(a,dict) and a.get("id")==p["asset_id"]]
+ if len(matches)!=1:raise Problem(503,"Không tìm thấy bộ cài Desktop được duyệt")
+ a=matches[0]
+ url=_release_url(a.get("browser_download_url"),p["tag"],p["name"])
+ if (a.get("name")!=p["name"] or a.get("state")!="uploaded" or a.get("size")!=p["size_bytes"] or a.get("digest")!="sha256:"+p["sha256"] or url!=p["download_url"] or not p["name"].endswith("_x64-setup.exe")):
+  raise Problem(503,"Bộ cài không khớp bản được duyệt; đã khóa tải")
+ return {"id":"release-"+str(p["asset_id"]),"source":"release","status":"available","name":p["name"],"version":p["version"],"platform":p["platform"],"commit":p["commit"],"run_id":p["run_id"],"created_at":_date(release.get("published_at")),"size_bytes":p["size_bytes"],"digest":"sha256:"+p["sha256"],"download_url":url,"requires_github_login":False,"signed":p["signed"],"clean_machine_verified":p["clean_machine_verified"]}
 
 class Catalog:
- """Bounded public-only cache. Authentication occurs before every read, including hits."""
  def __init__(self,fetcher=fetch_metadata,clock=time.time):
-  self.fetcher=fetcher;self.clock=clock;self.cache=OrderedDict();self.lock=Lock()
- def list(self,page):
+  self.fetcher=fetcher;self.clock=clock;self.lock=Lock();self.entry=None;self.until=0
+ def list(self,page=1):
+  if type(page) is not int or page!=1:raise Problem(400,"Chỉ có một bản Desktop hiện hành")
   with self.lock:
-   now=self.clock();entry=self.cache.get(page)
-   if entry and now<entry["retry_at"]:
-    if entry.get("data") is None:raise Problem(503,"Danh mục GitHub tạm thời chưa sẵn sàng")
-    return self._view(entry["data"],now)
-   sources={};errors=[]
-   with ThreadPoolExecutor(max_workers=3) as workers:
-    futures={source:workers.submit(self.fetcher,source,page) for source in ("releases","artifacts","runs")}
-    for source,future in futures.items():
-     try:
-      raw=future.result();values=_list(raw,None if source=="releases" else "artifacts" if source=="artifacts" else "workflow_runs",30 if source=="releases" else 100)
-      total=None if source=="releases" else _number(raw.get("total_count"))
-      sources[source]=(values,total)
-     except Exception:
-      errors.append(source)
-   if len(errors)==3:
-    if entry and entry.get("data") is not None and now-entry["stored_at"]<=3600:
-     data=deepcopy(entry["data"]);data["stale"]=True;data["warnings"]=["GitHub tạm thời chưa sẵn sàng; đang hiển thị danh mục đã kiểm tra trước đó."]
-     self._store(page,{"data":data,"retry_at":now+60,"stored_at":entry["stored_at"]})
-     return self._view(data,now)
-    self._store(page,{"data":None,"retry_at":now+60,"stored_at":now})
-    raise Problem(503,"Danh mục GitHub tạm thời chưa sẵn sàng")
-   data=normalize(*(sources.get(source,([],None))[0] for source in ("releases","artifacts","runs")),now,page)
-   data["warnings"].extend("Chưa đọc được danh mục "+source+" từ GitHub." for source in errors)
-   more=any(len(values)==(30 if source=="releases" else 100) if total is None else total>page*100 for source,(values,total) in sources.items())
-   data["has_more"]=more and page<MAX_PAGE;data["limited"]=bool(errors) or more
-   if more:data["warnings"].append("Danh mục còn trang tiếp theo." if page<MAX_PAGE else "Đã đạt giới hạn tra cứu; xem lịch sử đầy đủ trên GitHub.")
-   self._store(page,{"data":data,"retry_at":now+(60 if errors else CACHE_SECONDS),"stored_at":now})
-   return self._view(data,now)
- def _store(self,page,entry):
-  self.cache[page]=entry;self.cache.move_to_end(page)
-  while len(self.cache)>5:self.cache.popitem(last=False)
- def _view(self,data,now):
-  result=deepcopy(data)
-  for item in result["items"]:
-   if item["source"]=="artifact" and (_epoch(item.get("expires_at")) or float("inf"))<=now:
-    item["status"]="expired";item["download_url"]=None
-  return result
+   now=self.clock()
+   if now<self.until:
+    if self.entry is None:raise Problem(503,"Chưa xác minh được bộ cài Desktop")
+    return deepcopy(self.entry)
+   self.entry=None;self.until=now+60
+   try:item=selected_installer(self.fetcher())
+   except Problem:raise
+   except Exception:raise Problem(503,"Chưa xác minh được bộ cài Desktop") from None
+   self.entry={"schema":"office.downloads.v2","repository":REPOSITORY,"checked_at":_stamp(now),"items":[item],"warnings":[],"page":1,"has_more":False}
+   self.until=now+CACHE_SECONDS
+   return deepcopy(self.entry)
 
 _catalog=Catalog()
 
@@ -172,5 +122,5 @@ def dispatch_downloads(data,session,bridge,*,catalog=None):
  user=identity.get("user") if isinstance(identity,dict) else None
  if not isinstance(user,dict) or not _text(user.get("id"),128):raise Problem(401,"Cần đăng nhập")
  page=data.get("page",1)
- if type(page) is not int or not 1<=page<=MAX_PAGE:raise Problem(400,"Trang tải xuống cần từ 1 đến 10")
+ if type(page) is not int or page!=1:raise Problem(400,"Chỉ có một bản Desktop hiện hành")
  return (catalog or _catalog).list(page)
