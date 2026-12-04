@@ -170,6 +170,18 @@ class GoogleOwnerLogin(unittest.TestCase):
                 self.assertEqual(handler.cookies, [])
                 bridge.assert_not_called()
 
+    def test_duplicate_callback_parameters_rejected(self):
+        for params in ({"state":["state","other"],"code":["code"]},{"state":["state"],"code":["code","other"]}):
+            with patch.object(cloud.opener,"open") as transport, self.assertRaises(cloud.Problem):
+                cloud.oauth_callback(self.callback_handler(),params)
+            transport.assert_not_called()
+
+    def test_strict_json_rejects_ambiguous_or_invalid_inputs(self):
+        for body in (b'{"action":"status","action":"logout"}',b'{"action":"status","v":NaN}',b'{"action":[]}',b'{"action":"status","v":{"x":1,"x":2}}',b'{"action":"status","v":"\\ud800"}',b'{"action":"status","v":"\xff"}',b'[]'):
+            with self.subTest(body=body),self.assertRaises((ValueError,UnicodeError)):
+                cloud.strict_json(body)
+        self.assertEqual(cloud.strict_json(b'{"action":"status"}'),{"action":"status"})
+
     def test_google_signature_verification_failure_does_not_create_session(self):
         with patch.object(cloud.opener, "open", return_value=Response({"id_token": "fixture"})), \
                 patch("google.oauth2.id_token.verify_oauth2_token", side_effect=ValueError("invalid signature")), \

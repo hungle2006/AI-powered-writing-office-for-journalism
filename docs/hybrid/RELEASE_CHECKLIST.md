@@ -10,6 +10,14 @@
 
 Đây là merge bản sửa đã kiểm thử theo yêu cầu người dùng, không phải chứng nhận V1.0 Official. Những cập nhật dọn tài liệu sau merge không thay cây mã ứng dụng đã được CI xác minh. P0.2 giữ public bundle hiện tại; xem SOURCE_PARITY.md.
 
+## PR #5 — candidate scope
+
+- Candidate adds unified gateway, saved tasks/reviews, dashboard, local DAG/memory/research libraries, editor, 3D status and manual Desktop evidence bundle. Feature-level tests are not live acceptance.
+- [ ] Verify exact final head CI and Preview; confirm security regressions and browser fixtures.
+- [ ] Reconcile Worker source with Google/HMAC serving contract; candidate intentionally rejects issuance, cannot replace deployed Worker.
+- [ ] Re-run isolated D1 acceptance for saved task/review migrations and actual HTTP gateway, not just earlier 27 checks.
+- [ ] Add durable request recovery, retention/deletion policy, account-scoped editor storage, Web/Desktop pipeline integration and native Windows acceptance.
+
 ## V1.0 Official: chưa đạt
 
 - [x] Có baseline/rollback Production 97d30d9, deployment dpl_E85yDcsPFj8sZ84BGGP3FuLAKBxg.
