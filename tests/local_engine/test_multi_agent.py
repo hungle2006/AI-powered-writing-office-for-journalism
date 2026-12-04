@@ -104,3 +104,23 @@ class MultiAgent(unittest.TestCase):
         with self.assertRaises(PermissionError):
             run_stage(self.q,self.gateway,job,'01-research',approved_sha256=transfer['authorization_sha256'])
         self.assertEqual(self.calls,[])
+
+    def test_memory_selected_for_one_stage_is_not_automatically_retrieved_by_next(self):
+        memory=Memory(self.q,self.gateway)
+        p=memory.prepare_note('p','sofia','Context','selected prior note')
+        key=memory.save(p,approved_sha256=p['approval_sha256'])
+        unrelated=memory.prepare_note('p','shared','Other','unselected private text')
+        memory.save(unrelated,approved_sha256=unrelated['approval_sha256'])
+        job=start(self.q,self.gateway,'selected-memory-pipeline',self.pack,'Kết quả',self.ids,
+                  primary=SLOT,project='p',memory_ids={'01-research':[key]})['id']
+        self.assertEqual(self.calls,[])
+        transfer=preview(self.q,self.gateway,job,'01-research')
+        self.assertIn('selected prior note',transfer['payload']['task'])
+        self.assertNotIn('unselected private text',transfer['payload']['task'])
+        run_stage(self.q,self.gateway,job,'01-research',approved_sha256=transfer['authorization_sha256'])
+        self.assertEqual(len(self.calls),1)
+        self.assertIn('selected prior note',self.calls[0][1])
+        following=preview(self.q,self.gateway,job,'02-draft')
+        self.assertNotIn('unverified_prior_memory',following['payload']['task'])
+        self.assertNotIn('selected prior note',following['payload']['task'])
+        self.assertIn('sofia candidate',following['payload']['task'])
