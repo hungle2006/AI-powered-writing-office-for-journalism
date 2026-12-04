@@ -6,7 +6,7 @@ const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8')
 const ids=['agent-workspace','agent-status','provider','fallback','submit-task','agent-consent','agent-check','refresh','prompt','task-state','task-output','result-empty','copy','events','agent-auth','task-list','provider-note','quota','counter','task-form'];
 const tick=()=>new Promise(r=>setImmediate(r));
 function fixture({enabled=true,pending=null,logged=true}={}){
- const make=()=>({value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},replaceChildren(...c){this.children=c},append(...c){this.children.push(...c)}});
+ const make=()=>({value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},replaceChildren(...c){this.children=c},append(...c){this.children.push(...c)},add(c){this.children.push(c)}});
  const n=Object.fromEntries(ids.map(id=>[id,make()]));const calls=[],storage=new Map(pending?[['awo-ai-account-pending-v1',pending]]:[]);
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);const j=d.action==='status'?{user:logged?{id:'fixture'}:null}:d.action==='ai_account_status'?{enabled,freeOnly:true,code:enabled?'ready':'account_disabled',remainingRequests:enabled?2:0,approvedConnections:enabled?[{provider:'Groq',model:'test-model',connection:'one'}]:[]}:d.action==='agent_list'?{tasks:[]}:d.action==='ai_account_get'?{status:'completed'}:{status:'review',message:'unknown'};return {ok:true,json:async()=>j}};
  const document={getElementById:id=>n[id],querySelectorAll:()=>[],body:{dataset:{}},createElement:make};
