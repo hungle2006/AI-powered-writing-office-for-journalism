@@ -8,7 +8,8 @@ s=s.replace(old,'<p>Đăng nhập bằng tài khoản Cloud được cấp quy�
 s=s.replace('Kết nối AI thật · kiểm thử riêng','Kết nối AI theo tài khoản · Preview',1)
 s=s.replace('id="live-run" type="button"','id="live-run" type="button" disabled',1)
 s=s.replace('</button><pre id="live-result"', '</button><button id="live-check" type="button" disabled>Kiểm tra trạng thái yêu cầu</button><pre id="live-result"',1)
-s=s.replace('./live-ai.mjs?v=1','./account-ai.mjs?v=1',1)
+assert s.count('./live-ai.mjs?v=20261204')==1
+s=s.replace('./live-ai.mjs?v=20261204','./account-ai.mjs?v=1',1)
 for x in ('live-refresh','live-check','live-run'):assert s.count('id="'+x+'"')==1
 assert 'id="live-token"' not in s
 p.write_text(s,encoding="utf-8")
