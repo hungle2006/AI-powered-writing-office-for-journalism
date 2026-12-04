@@ -1,5 +1,10 @@
 # Trạng thái dự án — 04/12/2026
 
+## Production V1.0 RC
+
+- Production now serves `f4e29fff5d25b02a7ace7c4617fbdb1620d8070a`; PR #5 merged, all three main workflows passed. Worker `1.0-rc-google` deployed, four additive D1 tables installed, quick_check ok. See RELEASE_CHECKLIST.md for rollback and acceptance scope.
+- RC2 branch adds manual 12-role selection/handoff without automatic inference. Official remains blocked: no `OFFICE_AI_*` configuration, no live provider/OAuth workflow, native Windows clean-install and full integration pending. Do not claim official release.
+
 ## Checkpoint sau merge và dọn dẹp
 
 - Người dùng yêu cầu merge PR #4 và dọn dẹp. PR đã merged tại `ea6fa1d33b7b8c61f555ed3c5c2565a133273b28`; nhánh `work/v1-p0-recovery-20261204` đã xóa trên GitHub, có thể Restore branch tại PR.
