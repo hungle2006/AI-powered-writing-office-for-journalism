@@ -8,16 +8,49 @@ const routes=[['/index.html#dashboard','Tổng quan'],['/index.html#writing','B�
 const expected=['Tổng quan','Văn phòng 3D','Bàn biên tập','Cấu hình AI','Agent','Không gian tệp','Cloud','Download'];
 try{
  browser=await chromium.launch({channel:'msedge',headless:true});
- for(const viewport of [{width:1530,height:864},{width:1366,height:900},{width:1024,height:768},{width:390,height:844}]){
+ for(const viewport of [{width:1530,height:864},{width:1366,height:900},{width:1024,height:768},{width:768,height:1024},{width:390,height:844},{width:360,height:800}]){
   const page=await browser.newPage({viewport});
   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for nav QA'}));
   for(const [path,active] of routes){
-   await page.goto(origin+path,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('#office-global-nav > :is(a,button) .liquid-nav-icon svg').length===8);
+   await page.goto(origin+path,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('#office-global-nav > :is(a,button) .liquid-nav-dot').length===8);
    const actual=await page.evaluate(()=>{const nav=document.getElementById('office-global-nav'),header=nav.parentElement;const items=[...nav.children];const rects=items.map(x=>x.getBoundingClientRect());const bounds=nav.getBoundingClientRect(),head=header.getBoundingClientRect();return {labels:items.map(x=>x.textContent.trim()),active:items.filter(x=>x.getAttribute('aria-pressed')==='true'||['page','location'].includes(x.getAttribute('aria-current'))).map(x=>x.textContent.trim()),rows:new Set(rects.map(r=>Math.round(r.top))).size,allInside:rects.every(r=>r.width>0&&r.height>0&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),headerHeight:head.height,overflow:document.documentElement.scrollWidth>innerWidth+2}});
+   const alignment=await page.evaluate(()=>{
+    const items=[...document.querySelectorAll('#office-global-nav > :is(a,button)')];
+    const center=r=>r.left+r.width/2;
+    return items.map(el=>{
+     const cell=el.getBoundingClientRect(),icon=el.querySelector('.liquid-nav-icon').getBoundingClientRect(),label=el.querySelector('.liquid-nav-label').getBoundingClientRect(),dotEl=el.querySelector('.liquid-nav-dot'),dot=dotEl.getBoundingClientRect();
+     return {width:cell.width,top:cell.top,iconTop:icon.top,labelTop:label.top,dotTop:dot.top,iconError:Math.abs(center(cell)-center(icon)),labelError:Math.abs(center(cell)-center(label)),dotError:Math.abs(center(cell)-center(dot)),dotBelow:dot.top>=label.bottom-.5,visible:getComputedStyle(dotEl).visibility==='visible',oldDot:getComputedStyle(el,'::after').display,oldIcon:getComputedStyle(el,'::before').display};
+    });
+   });
+   assert.ok(Math.max(...alignment.map(x=>x.width))-Math.min(...alignment.map(x=>x.width))<=1.5,path+' unequal cells');
+   for(const row of alignment){assert.ok(row.iconError<=1&&row.labelError<=1&&row.dotError<=1,path+' center error '+JSON.stringify(row));assert.ok(row.dotBelow,path+' indicator overlaps label');assert.equal(row.oldDot,'none');assert.equal(row.oldIcon,'none')}
+   assert.equal(alignment.filter(x=>x.visible).length,1,path+' wrong visible indicator count');
+   for(const row of alignment){for(const other of alignment.filter(x=>Math.abs(x.top-row.top)<1)){assert.ok(Math.abs(other.iconTop-row.iconTop)<=1&&Math.abs(other.labelTop-row.labelTop)<=1&&Math.abs(other.dotTop-row.dotTop)<=1,path+' vertical misalignment')}}
    assert.deepEqual(actual.labels,expected,path);assert.deepEqual(actual.active,[active],path);
    assert.equal(actual.rows,viewport.width<=800?2:1,path+' nav row count');assert.equal(actual.allInside,true,path+' clipped nav');assert.equal(actual.overflow,false,path+' page overflow');
-   if(viewport.width>=1200)assert.ok(actual.headerHeight<=85,path+' desktop header too tall: '+actual.headerHeight);
+   if(viewport.width>=1200)assert.ok(actual.headerHeight<=100,path+' desktop header too tall: '+actual.headerHeight);
    console.log('NAV PASS '+JSON.stringify({path,viewport:viewport.width,rows:actual.rows,height:actual.headerHeight,active}));
+  }
+  if(viewport.width===1366||viewport.width===390){
+   await page.goto(origin+'/index.html#dashboard');
+   await page.locator('#writing-tab .liquid-nav-dot').waitFor({state:'attached'});
+   const item=page.locator('#writing-tab');
+   const result=await item.evaluate(el=>el.querySelector('.liquid-nav-icon').getBoundingClientRect().top);
+   await item.click();await page.locator('#writing-tab.liquid-nav-pop').waitFor();
+   const motion=await item.evaluate(el=>{
+    const icon=el.querySelector('.liquid-nav-icon'),a=icon.getAnimations().find(x=>x.animationName==='office-liquid-lift');
+    if(!a)throw Error('Missing lift animation');
+    a.pause();const top=()=>icon.getBoundingClientRect().top;
+    a.currentTime=0;const start=top();a.currentTime=360;const peak=top();a.currentTime=595;const hold=top();a.currentTime=1080;const end=top();a.play();
+    return {start,peak,hold,end,duration:a.effect.getTiming().duration};
+   });
+   assert.equal(motion.duration,1080);assert.ok(Math.abs(motion.start-result)<=1);
+   assert.ok(motion.start-motion.peak>=(viewport.width===390?22:30),'insufficient lift');
+   assert.ok(Math.abs(motion.peak-motion.hold)<=1,'missing hold at apex');
+   assert.ok(Math.abs(motion.end-motion.start)<=1,'did not return to axis');
+   assert.ok(motion.peak>=5,'droplet clipped at top of screen');
+   await page.locator('#writing-tab.liquid-nav-pop').waitFor({state:'detached'});
+   console.log('NAV_ALIGNMENT_MOTION PASS '+JSON.stringify({width:viewport.width,...motion}));
   }
   if(viewport.width===1366){
    await page.goto(origin+'/index.html#dashboard');

@@ -24,13 +24,15 @@ if(nav){
    const icon=document.createElement('span');icon.className='liquid-nav-icon';icon.setAttribute('aria-hidden','true');
    const svg=document.createElementNS(svgNS,'svg');for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.65','stroke-linecap':'round','stroke-linejoin':'round',focusable:'false'}))svg.setAttribute(k,v);
    for(const d of paths){const p=document.createElementNS(svgNS,'path');p.setAttribute('d',d);svg.append(p)}
-   icon.append(svg);const label=document.createElement('span');label.className='liquid-nav-label';label.textContent=name;item.replaceChildren(icon,label);
+   icon.append(svg);const label=document.createElement('span');label.className='liquid-nav-label';label.textContent=name;const dot=document.createElement('span');dot.className='liquid-nav-dot';dot.setAttribute('aria-hidden','true');item.replaceChildren(icon,label,dot);
   }
+  nav.classList.add('liquid-ready');
  }
  function stop(){if(timer!==null)clearTimeout(timer);timer=null;last?.classList.remove('liquid-nav-pop');last=null}
  function pop(item){
-  stop();if(reduced.matches||!item?.querySelector('.liquid-nav-icon'))return;
-  last=item;item.classList.add('liquid-nav-pop');timer=setTimeout(stop,650);
+  const repeat=last===item;stop();if(reduced.matches||!item?.querySelector('.liquid-nav-icon'))return;
+  if(repeat)void item.offsetWidth; // restart a deliberate repeated tap only
+  last=item;item.classList.add('liquid-nav-pop');timer=setTimeout(stop,1120);
  }
  function restore(){
   try{
