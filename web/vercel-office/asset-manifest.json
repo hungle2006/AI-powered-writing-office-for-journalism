@@ -18,13 +18,13 @@
     },
     {
       "path": "agent.html",
-      "size": 9978,
-      "sha1": "6f29e368eb22ccc87b074ceef080907a9bbf3c2a"
+      "size": 10740,
+      "sha1": "368539ad8c04b03c38ae66773441ec6fcac39f0b"
     },
     {
       "path": "agent.mjs",
-      "size": 16097,
-      "sha1": "95c344d1b5dbb50b017e3671ff2e062a2e86395b"
+      "size": 17707,
+      "sha1": "48a99dfaf6d0584991fd0e8dc5f1c9c19810c86f"
     },
     {
       "path": "agents.json",

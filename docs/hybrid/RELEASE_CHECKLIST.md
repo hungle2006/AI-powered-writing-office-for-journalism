@@ -10,13 +10,19 @@
 
 Đây là merge bản sửa đã kiểm thử theo yêu cầu người dùng, không phải chứng nhận V1.0 Official. Những cập nhật dọn tài liệu sau merge không thay cây mã ứng dụng đã được CI xác minh. P0.2 giữ public bundle hiện tại; xem SOURCE_PARITY.md.
 
-## PR #5 — candidate scope
+## Production V1.0 RC — 04/12/2026
+
+- PR #5 merged with explicit owner authorization at `f4e29fff5d25b02a7ace7c4617fbdb1620d8070a`. Vercel deployment `dpl_CWVUdhJgKFBahXUMaeY8cJWcDtq9` READY, official domain mapped, root/Agent/settings/devices/evidence/downloads and health HTTP 200. All three main workflows succeeded (47373508093, 47373507941, 47373507661).
+- Worker Google version 16 (`f33f2d0e-f977-46ff-a966-0aa3d66d5be7`) active 100%, Cloud health `1.0-rc-google`. Four additive D1 migrations applied after isolated acceptance; existing schema preserved, foreign key check zero, quick_check ok. Previous Worker version 15 (`30b5f354-7211-47ae-a442-8f2191507e5e`) and Vercel deployment `dpl_6GXwRhD6daQypzAWXzK3Y8WBFMwi` retained. Do not restore DB over new user data.
+- RC2 candidate: 12 selectable roles and manual draft handoff, explicit fresh consent per call, no autonomous orchestration. Missing provider credentials, live OAuth/AI acceptance and native Windows acceptance remain release blockers for Official.
+
+## PR #5 — historical candidate scope
 
 - Recovered Google/HMAC contract into separate `worker-google.mjs` (production/preview explicit environment and owner email allowlist; no secrets or live identity copied into code). Existing Worker remains deployed. Candidate disables legacy AI creation at both gateways and preserves history. Additive `migration-google-contract.sql` and synthetic contract tests; actual OAuth/provider/native Windows acceptance remains open.
 
 - Candidate adds unified gateway, saved tasks/reviews, dashboard, local DAG/memory/research libraries, editor, 3D status and manual Desktop evidence bundle. Feature-level tests are not live acceptance.
 - [ ] Verify exact final head CI and Preview; confirm security regressions and browser fixtures.
-- [x] Recovered serving Google/HMAC contract in separate candidate `worker-google.mjs`; explicit environment/allowlist and no legacy inference. Not yet deployed.
+- [x] Recovered serving Google/HMAC contract in separate candidate `worker-google.mjs`; explicit environment/allowlist and no legacy inference. Deployed later as above.
 - [x] 23 remote D1 checks using candidate dispatch, synthetic Google assertions, persisted tasks/reviews, ownership and migration reapplication. [Report](d1-rc-acceptance-20261204.json). Disposable DB deleted.
 - [ ] Actual deployed HTTP/OAuth acceptance using separate preview credentials and database. Existing Vercel Preview has no scoped Worker/Google config; no OFFICE_AI_* environment configured. Do not promote an incomplete workflow.
 - [ ] Add durable request recovery, retention/deletion policy, account-scoped editor storage, Web/Desktop pipeline integration and native Windows acceptance.
@@ -36,4 +42,4 @@
 - [ ] Profiling thiết bị thật, kiểm tra bảo mật và diễn tập rollback.
 - [ ] Người dùng chấp thuận phát hành sau nghiệm thu; không tự promote Preview.
 
-Không áp migration lên D1 đang phục vụ. Revert commit trong PR hoặc dùng deployment rollback; không reset/xóa tài nguyên đang chạy.
+Migration bổ sung đã áp dụng theo yêu cầu triển khai RC; không áp thêm migration nếu chưa có nghiệm thu và quyền. Revert commit trong PR hoặc dùng deployment rollback; không reset/xóa tài nguyên đang chạy.

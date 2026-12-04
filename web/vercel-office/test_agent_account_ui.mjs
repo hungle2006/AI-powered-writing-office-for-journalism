@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const source=await readFile(new URL('./public/agent.mjs',import.meta.url),'utf8');
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
-const ids=['agent-workspace','agent-status','provider','fallback','submit-task','agent-consent','agent-save-history','agent-check','refresh','prompt','task-state','task-output','result-empty','copy','events','agent-auth','task-list','provider-note','quota','counter','task-form','agent-review','review-status','review-confirm','review-approve','review-revise','review-reject','command-status','command-metrics','command-roles','command-provider','edit-saved-draft'];
+const ids=['agent-workspace','agent-status','provider','fallback','submit-task','agent-consent','agent-save-history','agent-check','refresh','prompt','task-state','task-output','result-empty','copy','events','agent-auth','task-list','provider-note','quota','counter','task-form','agent-review','review-status','review-confirm','review-approve','review-revise','review-reject','command-status','command-metrics','command-roles','command-provider','edit-saved-draft','agent-role','handoff-draft','handoff-note'];
 const tick=()=>new Promise(r=>setImmediate(r));
 function fixture({enabled=true,pending=null,logged=true,saved=false,overviewReady=false}={}){
  const make=()=>({value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},replaceChildren(...c){this.children=c},append(...c){this.children.push(...c)},add(c){this.children.push(c)}});
- const n=Object.fromEntries(ids.map(id=>[id,make()]));const calls=[],storage=new Map(pending?[['awo-ai-account-pending-v1',pending]]:[]);
+ const n=Object.fromEntries(ids.map(id=>[id,make()]));n['agent-role'].value='atlas';const calls=[],storage=new Map(pending?[['awo-ai-account-pending-v1',pending]]:[]);
  const savedTask={request_id:'bbbbbbbb-1111-1111-1111-111111111111',title:'Saved',status:'completed',draft:'Bản nháp thử nghiệm',model:'fixture',review_sha256:'a'.repeat(64),review_decision:null};
  const counts={total:1,reserved:0,completed:1,failed:0,paused:0,review:0,waiting_approval:1,approved:0,rejected:0,revision_requested:0};
  const overview={schema:'office.command-summary.v1',scope:'saved_v1_tasks',as_of:1796300000,totals:counts,roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map((role,i)=>({role,...Object.fromEntries(Object.entries(counts).map(([k,v])=>[k,i?0:v]))}))};
@@ -16,7 +16,7 @@ function fixture({enabled=true,pending=null,logged=true,saved=false,overviewRead
  new Function('document','fetch','sessionStorage','crypto','Option','matchMedia','navigator',source)(document,fetch,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{randomUUID:()=> 'aaaaaaaa-1111-1111-1111-111111111111'},function(t,v){this.text=t;this.value=v},()=>({matches:false}),{});
  return {n,calls,storage};
 }
-test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=6'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
+test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=7'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
 test('only approved account inference with fresh consent; ambiguous result cannot replay',async()=>{const {n,calls,storage}=fixture();await tick();assert.equal(n['submit-task'].disabled,true);n.provider.value='0';n.provider.onchange();n.prompt.value='fixture';n.prompt.events.input();n['agent-consent'].checked=true;n['agent-consent'].events.change();assert.equal(n['submit-task'].disabled,false);await n['task-form'].onsubmit({preventDefault(){}});const requests=calls.filter(x=>x.action==='ai_account_run');assert.equal(requests.length,1);assert.equal(requests[0].payload.role,'atlas');assert.equal(requests[0].payload.free,true);assert.equal(requests[0].payload.consent,true);assert.equal(storage.size,1);assert.equal(n['submit-task'].disabled,true);await n['task-form'].onsubmit({preventDefault(){}});assert.equal(calls.filter(x=>x.action==='ai_account_run').length,1);await n['agent-check'].onclick();assert.equal(storage.size,0)});
 test('disabled account and absent login never run inference',async()=>{for(const options of [{enabled:false},{logged:false}]){const {n,calls}=fixture(options);await tick();assert.equal(n['submit-task'].disabled,true);await n['task-form'].onsubmit({preventDefault(){}});assert.equal(calls.filter(x=>x.action==='ai_account_run').length,0)}});
 test('pending ID shared with settings blocks new work on reload',async()=>{const {n,calls}=fixture({pending:'aaaaaaaa-1111-1111-1111-111111111111'});await tick();assert.equal(n['submit-task'].disabled,true);assert.equal(n['agent-check'].disabled,false);assert.equal(calls.filter(x=>x.action==='ai_account_run').length,0)});
@@ -25,3 +25,23 @@ test('saved draft review requires fresh confirmation and does not dispatch AI',a
 test('command center renders only validated real aggregates and no inference',async()=>{const {n,calls}=fixture({overviewReady:true});await tick();assert.equal(n['command-metrics'].children.length,10);assert.equal(n['command-roles'].children.length,12);assert.equal(n['command-metrics'].children[0].children[1].textContent,'1');assert.equal(calls.filter(x=>x.action==='ai_account_run').length,0);const missing=fixture();await tick();assert.equal(missing.n['command-metrics'].children.length,0);assert.match(missing.n['command-status'].textContent,/Chưa có dữ liệu/)});
 
 test('saved draft exposes only task ID in editor handoff link',async()=>{const {n}=fixture({saved:true});await tick();n['task-list'].children.find(x=>typeof x.onclick==='function').onclick();await tick();assert.equal(n['edit-saved-draft'].hidden,false);assert.equal(n['edit-saved-draft'].href,'./?importTask=bbbbbbbb-1111-1111-1111-111111111111#writing')});
+
+test('all 12 roles selectable; changing role invalidates previous consent',async()=>{
+ const {n,calls}=fixture();await tick();
+ for(const role of ['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'])assert.ok(html.includes('value="'+role+'"'));
+ n.provider.value='0';n.provider.onchange();n.prompt.value='fixture';n.prompt.events.input();n['agent-consent'].checked=true;n['agent-consent'].events.change();
+ n['agent-role'].value='eva';n['agent-role'].onchange();assert.equal(n['agent-consent'].checked,false);
+ await n['task-form'].onsubmit({preventDefault(){}});assert.equal(calls.filter(x=>x.action==='ai_account_run').length,0);
+ n['agent-consent'].checked=true;n['agent-consent'].events.change();await n['task-form'].onsubmit({preventDefault(){}});
+ assert.equal(calls.find(x=>x.action==='ai_account_run').payload.role,'eva');
+});
+test('manual saved draft handoff requires a new consent and never sends automatically',async()=>{
+ const {n,calls}=fixture({saved:true});await tick();
+ n['task-list'].children.find(x=>typeof x.onclick==='function').onclick();await tick();
+ assert.equal(n['handoff-draft'].disabled,false);
+ n['handoff-draft'].onclick();assert.match(n.prompt.value,/Bản nháp thử nghiệm/);assert.match(n.prompt.value,/chưa kiểm chứng/);
+ assert.equal(n['agent-consent'].checked,false);assert.equal(calls.filter(x=>x.action==='ai_account_run').length,0);
+ n['agent-role'].value='mia';n['agent-role'].onchange();n.provider.value='0';n.provider.onchange();
+ n['agent-consent'].checked=true;n['agent-consent'].events.change();await n['task-form'].onsubmit({preventDefault(){}});
+ const sent=calls.find(x=>x.action==='ai_account_run');assert.equal(sent.payload.role,'mia');assert.match(sent.payload.task,/Bản nháp thử nghiệm/);
+});
