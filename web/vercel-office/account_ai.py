@@ -88,6 +88,13 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  if reservation.get("granted") is not True:return {"status":"paused","request_id":req,"message":"Quota hết hoặc yêu cầu đã được ghi nhận; không gọi lại.","reservation":reservation.get("status")}
  # Never replay an ambiguous upstream failure. Only an explicit 429 can fall back.
  def bounded(slot,key,role,task,mode):
+  # Approval can expire while the request waits for its reservation or primary.
+  # Recheck every attempt; a cached allowlist must not authorize an expired fallback.
+  try:
+   current=approved_env(env,owner,int(clock()))
+   current_catalog=live_ai.catalog(current) if current is not None else {}
+  except (Problem,live_ai.Problem):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu") from None
+  if slot not in current_catalog or not secrets.compare_digest(key.encode(),current_catalog[slot].encode()):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu")
   try:return adapter(slot,key,role,task,mode)
   except live_ai.Problem as e:
    if e.status==503:raise live_ai.Problem(502,"Kết quả chưa xác định; cần kiểm tra thủ công") from None

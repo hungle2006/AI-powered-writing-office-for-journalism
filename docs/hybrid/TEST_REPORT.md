@@ -1,3 +1,18 @@
+# Cầu nối một Agent và cấu hình Free Only
+
+- 13 integration test mới đạt trên mã ghép: consent đúng SHA, adapter/gateway thật qua HTTP giả, checkpoint/restart, lease/concurrency/idempotency, kết quả chưa rõ không replay, citation IDs lạ bị giữ, kiểm tra phiên và duyệt/reject theo SHA. Không gọi provider thật.
+- Account 24/live 17/HTTP 13 tests đạt sau sửa duyệt hết hạn/thu hồi khóa trước primary và fallback. Tổng bộ Python tăng từ 149 lên 166; CI head mới sẽ là nguồn nghiệm thu đầy đủ.
+- Mẫu 3 provider được kiểm tra ở trạng thái tắt, khóa/owner trống, chưa phê duyệt miễn phí. Không đổi cấu hình Cloud/Google.
+
+# Nghiệm thu D1 biệt lập · tiếp tục từ b5a929b
+
+- Safety push 47311249579 SUCCESS đúng b5a929b; PR #4 Draft, mergeable. Không chạy lại test đã xanh.
+- Preview dpl_7psZ7kAFy4mMKN8sJc6zV6wAVtcw vẫn READY đúng b5a929b. /api/ai-live HTTP 200 enabled=false; /api/cloud HTTP 503 configured=false nên READY chưa phải nghiệm thu Cloud.
+- **27 remote D1 checks PASS**: migration chạy lại giữ project cũ, quick_check/foreign keys, hai session tổng hợp/expired/logout/owner forgery, stale revision, concurrent owner/global quota, idempotency/lease/no refund, pairing/revoke/cascade. Chạy actual module code bằng D1 API adapter; không dùng deployed Worker HTTP hoặc Google OAuth. [Chi tiết và SHA nguồn](d1-acceptance-20261204.json).
+- D1 riêng với replication disabled đã xóa và xác minh vắng mặt. D1/Worker đang phục vụ không đổi. Không gọi provider.
+- Lặp lại: tạo D1 trống đúng tên trong script, chạy python scripts/build_d1_acceptance_probe.py NEW_UUID, thực thi output qua Cloudflare connector cùng account; thu report rồi xóa D1 riêng. Script từ chối UUID D1 đang phục vụ và database khác tên/không trống.
+- Source camera/alpha/ngày-đêm/scheduler đã port từ pinned runtime; 2 kiểm thử camera đạt. Candidate be189d22… dựng hai lần trong RAM giống bytes. Strict byte parity vẫn FAIL có chủ đích; job Windows candidate mới là bước kiểm tra render, chưa thay public. Tổng Node24 test; xem SOURCE_PARITY.md.
+
 # Checkpoint V1.0 · 04/12/2026
 
 Theo dõi SHA, GitHub Actions và deployment trên [PR #4](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/4). Các báo cáo cũ ở dưới dành cho việc đối chiếu.

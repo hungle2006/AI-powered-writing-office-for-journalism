@@ -2,7 +2,7 @@ name: Local engine and AI safety
 on:
   push:
     branches: ['main', 'work/**']
-    paths: &safety_paths ['backend/cloudflare/**', 'web/vercel-office/**', 'web/studio-natural/**', 'tests/runtime-performance.test.mjs', 'desktop/test_performance_browser.mjs', 'desktop/test_real_3d_browser.mjs', 'desktop/test_palette_browser.mjs', 'desktop/test_navigation_browser.mjs', 'services/local_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
+    paths: &safety_paths ['backend/cloudflare/**', 'web/vercel-office/**', 'web/studio-natural/**', 'tests/runtime-performance.test.mjs', 'tests/room-camera.test.mjs', 'scripts/3d_build_options.mjs', 'scripts/build_3d*.mjs', 'scripts/audit_3d_build.mjs', 'scripts/build_d1_acceptance_probe.py', 'desktop/test_performance_browser.mjs', 'desktop/test_real_3d_browser.mjs', 'desktop/test_palette_browser.mjs', 'desktop/test_navigation_browser.mjs', 'services/local_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   pull_request:
     paths: *safety_paths
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r services/local_engine/requirements.txt -r web/vercel-office/requirements.txt -r services/ai/requirements.txt
-      - run: python -m compileall -q services/local_engine services/ai/api_router_foundation.py
+      - run: python -m compileall -q services/local_engine services/ai/api_router_foundation.py scripts/build_d1_acceptance_probe.py
       - run: python -m unittest discover -s tests/local_engine -v
       - run: python -m unittest discover -s tests/source_package -v
       - run: python -m unittest discover -s tests -p test_download_publish.py -v
@@ -72,3 +72,34 @@ jobs:
         working-directory: desktop
       - run: node test_navigation_browser.mjs
         working-directory: desktop
+
+  authoring-renderer-candidate:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --ignore-scripts --omit=optional --no-audit --no-fund --no-package-lock
+        working-directory: desktop
+      - run: node --test tests/room-camera.test.mjs
+      - run: npm run build:3d
+      - run: npm run audit:3d -- --output build/authoring/source-audit.json
+      - name: Exercise candidate via HTTP without replacing pinned assets
+        run: node test_real_3d_browser.mjs
+        working-directory: desktop
+        env:
+          OFFICE_REQUIRE_WEBGL: '1'
+          OFFICE_3D_CANDIDATE_PATH: '../build/authoring/app.mjs'
+      - name: Verify pinned renderer and identities are unchanged
+        if: always()
+        run: git diff --exit-code -- web/vercel-office/public web/vercel-office/asset-manifest.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unaccepted-authoring-renderer-candidate
+          path: build/authoring/
+          retention-days: 14
+          if-no-files-found: warn

@@ -50,6 +50,34 @@ class Account(unittest.TestCase):
   self.assertEqual(self.calls,["status"])
  def test_not_logged_in(self):
   with self.assertRaises(Problem):dispatch_account(REQ,"session",lambda *a,**k:{"user":None},ENV,lambda:NOW,lambda *a:self.fail("unexpected call"))
+ def test_approval_expiring_after_reservation_blocks_primary(self):
+  moments=iter((NOW,NOW+1001))
+  result=dispatch_account(REQ,"session",self.bridge,ENV,lambda:next(moments),lambda *args:self.fail("expired approval must not invoke a provider"))
+  self.assertEqual(result["status"],"failed");self.assertEqual(result["attempts"],[{"slot":"primary","status":"failed","code":403}])
+  self.assertEqual(self.calls,["status","ai_quota_reserve","ai_quota_finish"])
+ def test_fallback_approval_rechecked_after_primary_rate_limit(self):
+  moments=iter((NOW,NOW,NOW+1001));attempted=[]
+  def adapter(slot,*args):attempted.append(slot);raise Upstream(429,"limit")
+  result=dispatch_account(REQ,"session",self.bridge,ENV,lambda:next(moments),adapter)
+  self.assertEqual(len(attempted),1);self.assertEqual(result["status"],"failed")
+  self.assertEqual(result["attempts"][-1],{"slot":"fallback","status":"failed","code":403})
+ def test_key_change_after_reservation_blocks_stale_credential(self):
+  env=dict(ENV)
+  def bridge(action,**kwargs):
+   if action=="ai_quota_reserve":env["OFFICE_AI_KEY_A"]=""
+   return self.bridge(action,**kwargs)
+  result=dispatch_account(REQ,"session",bridge,env,lambda:NOW,lambda *args:self.fail("revoked key must not be sent"))
+  self.assertEqual(result["status"],"failed");self.assertEqual(result["attempts"][0]["code"],403)
+ def test_atlas_routes_each_supported_provider_with_an_expiring_approval(self):
+  gemini={"provider":"Google Gemini","model":"fixture-gemini-model","connection":"gemini-fixture"}
+  env={**ENV,"OFFICE_AI_KEY_C":"fixture-only","OFFICE_AI_FREE_CONNECTIONS":json.dumps(json.loads(ENV["OFFICE_AI_FREE_CONNECTIONS"])+[{**gemini,"key_env":"OFFICE_AI_KEY_C","free_confirmed":True,"approved_until":NOW+1000}])}
+  for slot in (A,B,gemini):
+   invoked=[]
+   def adapter(selected,*args):invoked.append(selected);return "OK"
+   payload={**REQ["payload"],"primary":slot,"fallback":None,"auto":False}
+   with self.subTest(provider=slot["provider"]):
+    result=self.run_req(env=env,req={**REQ,"payload":payload},adapter=adapter)
+    self.assertEqual(result["status"],"completed");self.assertEqual(invoked,[tuple(slot[k] for k in ("provider","model","connection"))])
 
 class Availability(unittest.TestCase):
  def setUp(self):

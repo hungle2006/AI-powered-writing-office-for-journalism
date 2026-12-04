@@ -1,5 +1,18 @@
 # Changes
 
+## 2026-12-04 · Một Agent và ba provider Free Only
+
+- Nối thư viện một Agent với account gateway, consent SHA, giữ lượt thực thi bền vững và duyệt bản thảo đúng hash; 13 integration test dùng HTTP giả.
+- Kiểm tra lại phê duyệt/hạn/khóa trước mỗi primary hoặc fallback; thêm 4 ca hồi quy.
+- Mẫu và checklist Gemini/Groq/OpenRouter Free giữ mọi cờ tắt; không tự tạo khóa hoặc gọi provider.
+
+## 2026-12-04 · D1 isolated acceptance và nguồn renderer
+
+- Probe có guard database identity chạy module Worker/quota/device thật qua remote D1; 27 kiểm tra đạt, database disposable đã xóa.
+- Audit build 3D lặp lại, hashes nguồn/lock/12 nhân vật; giữ bundle và ghi rõ drift.
+- Cập nhật merge/release gates, Preview Cloud503, phạm vi cấu hình và mô tả Desktop theo bằng chứng.
+
+
 ## 2026-12-04 · Checkpoint nghiệm thu V1.0
 
 - Kiểm tra palette WebGL ngày/đêm desktop/mobile và giữ kiểm tra hoạt ảnh giọt nước.

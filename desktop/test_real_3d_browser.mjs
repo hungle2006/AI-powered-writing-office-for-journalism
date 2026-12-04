@@ -1,9 +1,13 @@
 /** Real WebGL smoke in a headless software renderer. No physical-device FPS claim. */
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';import {readFile} from 'node:fs/promises';import {resolve,extname,sep,dirname} from 'node:path';import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
 const {chromium}=await import(process.env.OFFICE_PLAYWRIGHT_MODULE||'playwright-core');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
-const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.glb':'model/gltf-binary'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
+// Substitute only the HTTP response for app.mjs; never modify the pinned file on disk.
+const candidate=process.env.OFFICE_3D_CANDIDATE_PATH?await readFile(resolve(process.env.OFFICE_3D_CANDIDATE_PATH)):null;
+if(candidate)console.log('UNACCEPTED_3D_CANDIDATE '+JSON.stringify({bytes:candidate.length,sha256:createHash('sha256').update(candidate).digest('hex')}));
+const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=candidate&&pathname==='/app.mjs'?candidate:await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.glb':'model/gltf-binary'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
 try{
  const args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'];

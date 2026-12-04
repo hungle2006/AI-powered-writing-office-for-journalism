@@ -1,0 +1,31 @@
+{
+  "schema": "office.ai.setup.v1",
+  "warning": "Disabled template only. Empty values are deliberate; no provider account or model has been approved by this file.",
+  "environment": {
+    "OFFICE_AI_ACCOUNT_ENABLED": "0",
+    "OFFICE_AI_ACCOUNT_OWNERS": "",
+    "OFFICE_AI_KEY_GEMINI": "",
+    "OFFICE_AI_KEY_GROQ": "",
+    "OFFICE_AI_KEY_OPENROUTER": "",
+    "OFFICE_AI_FREE_CONNECTIONS": ""
+  },
+  "connections_to_serialize_after_review": [
+    {"provider": "Google Gemini", "model": "gemini-2.5-flash-lite", "connection": "gemini-atlas", "key_env": "OFFICE_AI_KEY_GEMINI", "free_confirmed": false, "approved_until": null},
+    {"provider": "Groq", "model": "openai/gpt-oss-20b", "connection": "groq-atlas", "key_env": "OFFICE_AI_KEY_GROQ", "free_confirmed": false, "approved_until": null},
+    {"provider": "OpenRouter Free", "model": "openrouter/free", "connection": "openrouter-atlas", "key_env": "OFFICE_AI_KEY_OPENROUTER", "free_confirmed": false, "approved_until": null}
+  ],
+  "atlas": {
+    "role": "atlas",
+    "mode": "test",
+    "primary": {"provider": "Google Gemini", "model": "gemini-2.5-flash-lite", "connection": "gemini-atlas"},
+    "fallback": {"provider": "Groq", "model": "openai/gpt-oss-20b", "connection": "groq-atlas"},
+    "auto": false,
+    "free": true,
+    "consent": false
+  },
+  "approval_review": [
+    {"connection": "gemini-atlas", "account_or_project_reference": "", "billing_plan_verified_free": false, "model_access_verified": false, "limits_checked_at": null, "data_use_reviewed": false, "approved_until": null},
+    {"connection": "groq-atlas", "account_or_project_reference": "", "billing_plan_verified_free": false, "model_access_verified": false, "limits_checked_at": null, "data_use_reviewed": false, "approved_until": null},
+    {"connection": "openrouter-atlas", "account_or_project_reference": "", "billing_plan_verified_free": false, "model_access_verified": false, "limits_checked_at": null, "data_use_reviewed": false, "approved_until": null}
+  ]
+}

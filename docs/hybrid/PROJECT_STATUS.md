@@ -7,6 +7,17 @@
 - Endpoint AI đang tắt và Vercel chưa có cấu hình `OFFICE_AI_*`. D1 có schema Google/project/agent hiện hành, thiếu migration quota/thiết bị. Hai migration đã qua thử nghiệm SQLite cục bộ trên dữ liệu mẫu và chạy lại an toàn.
 - Theo dõi thay đổi, phụ thuộc và điều kiện nghiệm thu tại [TASK_BOARD.md](TASK_BOARD.md) và [PR #4](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/4).
 
+## Tiếp tục từ b5a929b
+
+- Xác minh lại Safety push 47311249579 thành công, PR #4 Draft không xung đột. Preview đúng b5a929b vẫn READY; Production giữ 97d30d9.
+- D1 disposable 0c445cdc-ca4b-46ab-a337-9d8324485e0b đạt 27 kiểm tra bằng module dispatch/quota/device thật với phiên giả lập, rồi đã xóa. Không tạo public Worker, không thay OAuth, không gọi provider. Bằng chứng d1-acceptance-20261204.json.
+- Preview /api/cloud trả 503: Cloud preview gắn nhánh lịch sử, secrets Google chỉ ở Production. Đây là blocker tích hợp dù Preview build READY.
+- Người dùng chọn Gemini Free, Groq Free và OpenRouter :free. Chưa có khóa/account/model được xác nhận nên không bật AI.
+- Đã port camera, alpha, ngày/đêm và scheduler từ runtime sang authoring. Candidate dựng lặp lại, 2 kiểm thử camera đạt; CI riêng sẽ kiểm tra render. Giữ nguyên public bundle, chưa chấp nhận candidate để phát hành; xem SOURCE_PARITY.md.
+
+- Thêm thư viện một Agent qua account gateway, giữ lượt thực thi SQLite, draft/provenance và duyệt đúng hash. 13 integration test với HTTP giả đạt trên mã ghép; chưa gắn API/UI hay gọi provider thật.
+- Sửa kiểm tra thời hạn/khóa ngay trước primary và fallback; 4 ca mới đạt trong nhóm account 24. Mẫu cấu hình cả 3 provider giữ tắt; xem FREE_PROVIDER_SETUP.md.
+
 ## Các báo cáo dưới đây là lịch sử, không phải trạng thái deployment hiện tại.
 
 

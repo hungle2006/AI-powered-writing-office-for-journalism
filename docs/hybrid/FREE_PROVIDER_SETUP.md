@@ -1,0 +1,51 @@
+# Cấu hình ba provider và nghiệm thu Atlas
+
+Ngày kiểm tra tài liệu chính thức: 04/12/2026. Mốc mã nguồn: `b5a929b`. Đây là checklist chuẩn bị, chưa phê duyệt tài khoản hay gọi AI. Không sửa Vercel, Worker, D1 hoặc Production trong thay đổi này.
+
+Mẫu [ai-provider-config.template.json](ai-provider-config.template.json) chứa tên biến chính xác, ba kết nối và cấu hình Atlas. Khóa, chủ sở hữu và thời hạn cố ý để trống; cờ bật AI, xác nhận miễn phí và đồng ý gửi dữ liệu đều tắt. Tệp mẫu không thể dùng làm bằng chứng API đã hoạt động.
+
+## Đúng provider, model và tài khoản
+
+| Provider trong ứng dụng | Model ứng viên trong mẫu | Điều phải xác minh trước khi phê duyệt |
+| --- | --- | --- |
+| `Google Gemini` | `gemini-2.5-flash-lite` | Project/tài khoản cụ thể ở Free Tier, model còn được cấp quyền và có giá Free Tier; đọc điều kiện sử dụng dữ liệu. Không liên kết billing hoặc nâng cấp tier. |
+| `Groq` | `openai/gpt-oss-20b` | Organization cụ thể vẫn ở Free tier; model xuất hiện trong quyền truy cập và bảng hạn mức của organization. Không nâng cấp Developer hoặc thêm phương thức thanh toán. |
+| `OpenRouter Free` | `openrouter/free` | Tài khoản/khóa đúng, còn hạn mức miễn phí và chấp nhận chính sách dữ liệu của model được chọn. Muốn cố định model thì dùng ID đang có biến thể `:free`; không dùng `openrouter/auto` hoặc danh sách fallback trả phí. |
+
+Các ID trên là ứng viên dựa trên tài liệu công khai, chưa chứng minh quyền truy cập của tài khoản người dùng. Gemini mô tả free tier cho một số model và khác biệt sử dụng dữ liệu giữa free/paid. Groq công bố hạn mức theo organization; bảng hiện tại liệt kê GPT OSS trong Free Plan Limits. Các model Llama cũ đang được gắn Enterprise trên trang model nên không lấy chúng làm mặc định miễn phí.
+
+`openrouter/free` chọn trong các model miễn phí hiện có; model thực tế có thể thay đổi. Để tái lập nghiên cứu, ưu tiên một ID `:free` còn hoạt động và ghi nhận model phục vụ thực tế khi nghiệm thu. Hạn mức có thể đổi theo tài khoản, không hardcode số dư từ tài liệu vào UI. Không mua credit để tăng giới hạn.
+
+Nguồn: [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing), [Gemini billing](https://ai.google.dev/gemini-api/docs/billing), [Groq rate limits](https://console.groq.com/docs/rate-limits), [Groq billing](https://console.groq.com/docs/billing-faqs), [Groq models](https://console.groq.com/docs/models), [OpenRouter Free Router](https://openrouter.ai/docs/guides/routing/routers/free-router), [OpenRouter limits](https://openrouter.ai/docs/api_reference/limits).
+
+## Checklist cấu hình server
+
+1. Giữ `OFFICE_AI_ACCOUNT_ENABLED=0` khi chuẩn bị. Không đặt `OFFICE_AI_ACCESS_TOKEN`: đó là kênh operator `/api/ai-live`, hiện không có sổ D1 quota và thời hạn phê duyệt như kênh theo tài khoản. Nghiệm thu Atlas dùng Google session và POST `/api/cloud`.
+2. Xác minh Google session thực tế, chủ sở hữu D1 và quyền của Worker trên môi trường biệt lập. Các kiểm tra dispatch/quota/device trên D1 dùng một lần không thay thế kiểm thử OAuth/HTTP đầu cuối. Không áp migration lên D1 đang hoạt động chỉ để làm UI báo sẵn sàng.
+3. Lấy UUID người dùng từ phiên đã xác thực phía server để điền `OFFICE_AI_ACCOUNT_OWNERS`. Đây là owner của ứng dụng, khác với Google project, Groq organization và tài khoản OpenRouter. Giữ hồ sơ đối chiếu tài khoản/provider riêng tư; không đưa UUID thật hay thông tin tài khoản vào mẫu công khai.
+4. Đặt ba khóa thật vào đúng biến bí mật server `OFFICE_AI_KEY_GEMINI`, `OFFICE_AI_KEY_GROQ`, `OFFICE_AI_KEY_OPENROUTER` trong phạm vi Preview được kiểm soát. Không dùng biến public/frontend, ô tên kết nối, localStorage hoặc GitHub. Không ghi khóa vào `approval_review`.
+5. Sau khi xác minh từng tài khoản, cập nhật model ID nếu cần; đặt `free_confirmed=true` cho đúng kết nối và `approved_until` là Unix timestamp theo **giây**, kiểu số nguyên. Phải thỏa `now < approved_until <= now + 31*86400`; chọn thời gian ngắn cho lượt nghiệm thu. Không dùng mili giây, chuỗi ngày hay boolean. Ghi ngày kiểm tra, hạn mức, model, tài khoản và điều kiện dữ liệu vào hồ sơ riêng.
+6. Serialize riêng mảng `connections_to_serialize_after_review` thành chuỗi JSON cho `OFFICE_AI_FREE_CONNECTIONS`. Toàn bộ tệp mẫu không phải giá trị biến này; `approval_review` chỉ là checklist, server không coi nó là cơ chế phê duyệt. Không đưa tên/model kết nối chưa xác minh vào allowlist hoạt động.
+7. Chỉ bật cờ theo tài khoản ở môi trường nghiệm thu sau khi kiểm tra độc lập cấu hình và sổ quota. `ai_account_status` phải báo `ready`; đọc `remainingRequests`, `approvedConnectionCount`, `freeOnly` và hạn mức D1. `ready` không chứng minh khóa hoặc kết nối provider đã được kiểm tra.
+
+## Một Agent, ba kiểm tra độc lập
+
+Atlas hiện có một slot chính và một slot dự phòng. Có thể duyệt ba kết nối ở server, nhưng không có chuỗi fallback ba provider. Trước hết giữ `auto=false`, chọn lần lượt ba hàng sau làm primary và để fallback trống. Vai trò luôn là `atlas`, `mode=test`; chỉ gửi dữ liệu mẫu, với đồng ý gửi dữ liệu riêng cho từng yêu cầu.
+
+| Lượt | Provider | Model ứng viên | Tên kết nối |
+| --- | --- | --- | --- |
+| 1 | Google Gemini | `gemini-2.5-flash-lite` | `gemini-atlas` |
+| 2 | Groq | `openai/gpt-oss-20b` | `groq-atlas` |
+| 3 | OpenRouter Free | `openrouter/free` hoặc ID `:free` đã duyệt | `openrouter-atlas` |
+
+Mỗi yêu cầu dùng UUID `request_id` mới và được D1 giữ hai lượt thử ngay từ đầu. Với cap hiện tại 6 lượt giữ cho mỗi owner trong 24 giờ, ba yêu cầu đơn lẻ đã dùng toàn bộ ngân sách của owner; đừng tăng cap hay tạo tài khoản để lách giới hạn. Không gửi lại ID cũ sau lỗi không rõ kết quả. Ghi mã yêu cầu, trạng thái ledger, provider/model, kết quả đã khử dữ liệu riêng tư và thời gian; kiểm tra dashboard provider không phát sinh phí.
+
+Yêu cầu test hiện giới hạn đầu ra 64 token; nhiệm vụ 700 token. Model reasoning có thể dùng hết ngân sách trước khi tạo câu trả lời. `finish_reason=length` phải vào kiểm tra thay vì coi là hoàn thành; nó không tự chứng minh khóa sai hay mạng hỏng. Không tăng ngân sách hoặc thử lại tự động để ép test đạt.
+
+Sau ba lượt độc lập, kiểm tra fallback bằng fixture 429 có kiểm soát. Chỉ chuyển provider khi bị từ chối 429 rõ ràng; 503, timeout, kết quả thiếu và lỗi chưa xác định không được tự phát lại. Bản sửa đi kèm kiểm tra lại owner, phê duyệt, thời hạn và khóa ngay trước mỗi lần gọi, gồm lần dự phòng. Khi thay cấu hình/model/key hoặc hết thời hạn, phải phê duyệt lại; không tự gia hạn.
+
+## Trạng thái và rollback
+
+`account_disabled`, `connections_missing`, `free_approval_required`, `approval_expired`, `approval_invalid`, `credentials_missing`, `configuration_invalid`, `quota_unavailable`, `quota_exhausted` đều chưa cho phép chạy. Chỉ `ready` nghĩa là vượt các điều kiện cấu hình và quota ứng dụng hiện có. Nó chưa xác minh miễn phí theo số dư provider hoặc nghiệm thu 12 Agent.
+
+Nếu cần dừng nghiệm thu, tắt cờ theo tài khoản và bỏ kết nối khỏi allowlist môi trường đó; không xóa ledger hoặc dữ liệu người dùng. Chỉ thu hồi khóa tại provider khi người sở hữu đã cho phép. Không promote Preview lên Production. Không coi mẫu/checklist hoặc fixture thành bằng chứng lượt AI thật đã thành công.
