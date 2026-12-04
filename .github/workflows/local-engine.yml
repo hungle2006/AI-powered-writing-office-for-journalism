@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r services/local_engine/requirements.txt -r web/vercel-office/requirements.txt
+      - run: python -m pip install -r services/local_engine/requirements.txt -r web/vercel-office/requirements.txt -r services/ai/requirements.txt
       - run: python -m compileall -q services/local_engine services/ai/api_router_foundation.py
       - run: python -m unittest discover -s tests/local_engine -v
       - run: python -m unittest discover -s tests/source_package -v

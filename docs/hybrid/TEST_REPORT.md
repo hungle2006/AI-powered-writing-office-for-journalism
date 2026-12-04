@@ -28,3 +28,9 @@ Production read-only: `/`, `/hybrid.html`, `/api/ai-live`, `/api/cloud` HTTP 200
 Windows: workflow [47152593262](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47152593262) succeeded at base f7f88cf. Windows Edge synthetic folder/PDF/DOCX/XLSX/revoke checks and 2 Rust tests passed. NSIS x64 artifact 15751540568 expires 2026-12-17; ZIP digest `135dc40ff378e691aa1eaa939916b0115bec5b6a7983e07028fb4e1cdd596fed`. This digest is not the installer EXE checksum. No clean install/uninstall or signing evidence.
 
 3D source esbuild succeeds but differs from preserved Production app.mjs; generated candidate was kept outside source and not substituted. Browser rendering/performance, live AI end-to-end, remote recovery, quota exhaustion at provider, PDF export and clean Windows installation remain unverified.
+
+## Remote checks for checkpoint 3cfe1d2
+
+- Source recovery push run [47253263371](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47253263371): PASS.
+- Safety push run [47253263416](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47253263416): regression PASS; deterministic FAIL because the new graph test step lacked langgraph-checkpoint-sqlite. Corrected CI to install the existing services/ai/requirements.txt as well. This was a CI environment issue, not a passed run.
+- Vercel Preview creation did not execute: target=preview was rejected by the API; retry without explicit target was rejected by automatic approval review as potentially Production. No new deployment or project configuration change resulted.
