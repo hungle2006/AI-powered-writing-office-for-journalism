@@ -1,0 +1,52 @@
+{
+  "databaseId": "0c445cdc-ca4b-46ab-a337-9d8324485e0b",
+  "name": "ai-writing-office-v1-acceptance-20261204",
+  "checks": [
+    "migrations preserve existing project after reapplication",
+    "foreign keys valid",
+    "D1 quick_check",
+    "session resolves owner A",
+    "session resolves owner B",
+    "missing session rejected",
+    "expired session rejected",
+    "forged owner cannot read project",
+    "other owner cannot write project",
+    "stale revision rejected",
+    "concurrent D1 reservations respect owner cap",
+    "duplicate reservation never reauthorizes inference",
+    "ledger isolated by authenticated owner",
+    "stale completion lease rejected",
+    "failure never refunds quota",
+    "durable quota status",
+    "device list owner isolation",
+    "cross-owner device revoke denied",
+    "pairing code single use",
+    "paired heartbeat",
+    "device token cannot access account data",
+    "revocation immediately rejects heartbeat",
+    "logged-out session rejected",
+    "concurrent D1 reservations respect global cap",
+    "user delete cascades project",
+    "user delete cascades device",
+    "post-test foreign keys valid"
+  ],
+  "count": 27,
+  "providerCalls": 0,
+  "deployedWorkerChanged": false,
+  "scope": "actual dispatch/quota/device modules over isolated remote D1; synthetic sessions, not Google OAuth or public HTTP",
+  "cleanup": {
+    "deletedDisposableDatabase": "0c445cdc-ca4b-46ab-a337-9d8324485e0b",
+    "confirmedAbsent": true,
+    "existingOfficeDatabasePresent": true
+  },
+  "sourceCommit": "b5a929b83ff641fe1c52e31c7aca7f957cfccdd9",
+  "recordedAt": "2026-12-04T10:11:50.435Z",
+  "sourceSHA256": {
+    "backend/cloudflare/worker.mjs": "a7585a434515583f7bcc68825f60da9d9039d1b63206107c486a1ca2a2b3aff8",
+    "backend/cloudflare/ai-quota.mjs": "164bab8b1da10eafc9be0228e38094ce685ea500a67737e184330ddfafba102e",
+    "backend/cloudflare/devices.mjs": "a80013547c0f980aa4b6d912fa1c3d8f715efa7afea28a19a19e2db26ac7ab39",
+    "backend/cloudflare/schema.sql": "ff43f4f98b01a541c3ac7d8717d7a1f776616571c7284951e6ed85ab62201b54",
+    "backend/cloudflare/migration-ai-ledger.sql": "bf1a50e4651d391c5df4ede45f19816d481929edfd755aaad70e9e8130071926",
+    "backend/cloudflare/migration-devices.sql": "2696f14dc94ece5351b311418e9ae8c6821e389280c77e3268d072251f9d53bb"
+  }
+}

@@ -1,11 +1,13 @@
-"""Local durable DAG primitives. No web listener or external execution is enabled.
+"""Local durable DAG primitives. No web listener; default external claims fail closed.
 
 Callers must authenticate before using owner-scoped methods. Lease tokens fence stale
 workers; expired external tasks pause for review rather than replay uncertain effects.
 """
 import hashlib
+import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import stat
@@ -94,6 +96,13 @@ class Queue:
             status TEXT NOT NULL, lease TEXT, expires REAL, attempts INTEGER NOT NULL DEFAULT 0,
             checkpoint TEXT NOT NULL DEFAULT '{}', input_json TEXT NOT NULL,
             PRIMARY KEY(job,id));
+          CREATE TABLE IF NOT EXISTS local_external_attempts(
+            job TEXT NOT NULL, task TEXT NOT NULL, request_id TEXT NOT NULL,
+            authorization_sha256 TEXT NOT NULL, status TEXT NOT NULL, started REAL NOT NULL,
+            PRIMARY KEY(job,task), FOREIGN KEY(job,task) REFERENCES local_tasks(job,id));
+          CREATE TABLE IF NOT EXISTS local_approvals(
+            job TEXT PRIMARY KEY REFERENCES local_jobs(id), review_sha256 TEXT NOT NULL,
+            approved INTEGER NOT NULL, decided REAL NOT NULL);
         ''')
 
     def close(self):
@@ -171,6 +180,56 @@ class Queue:
                         'checkpoint': json.loads(t['checkpoint']), 'input': json.loads(t['input_json'])}
             return None
 
+    def claim_external(self, owner, job, task, authorization_sha256, *, lease_seconds=120):
+        """Explicit in-process consent boundary, not remote authentication.
+
+        Reserve once before dispatch. Neither resume nor an expired lease can erase
+        this reservation and replay an external effect. Default claim stays closed.
+        """
+        if (not isinstance(authorization_sha256, str)
+                or not re.fullmatch('[a-f0-9]{64}', authorization_sha256)
+                or type(lease_seconds) is not int or not 1 <= lease_seconds <= 300):
+            raise ValueError('Invalid external authorization or lease')
+        with self.transaction():
+            j = self._job(owner, job)
+            t = self.db.execute('SELECT * FROM local_tasks WHERE job=? AND id=?',
+                                (job, identifier(task))).fetchone()
+            if t is None or t['kind'] != 'external':
+                raise ValueError('External task unavailable')
+            payload = json.loads(t['input_json'])
+            if (not isinstance(payload, dict)
+                    or payload.get('authorization_sha256') != authorization_sha256):
+                raise PermissionError('Exact-content external consent required')
+            request_id = identifier(payload.get('request_id'))
+            if t['status'] == 'running' and t['expires'] <= self.clock():
+                self.db.execute("UPDATE local_tasks SET status='paused',lease=NULL,expires=NULL WHERE job=? AND id=?", (job, task))
+                self.db.execute("UPDATE local_jobs SET status='paused' WHERE id=?", (job,))
+                return None
+            if j['status'] not in ('queued', 'running') or t['status'] != 'queued':
+                return None
+            if self.db.execute('SELECT 1 FROM local_external_attempts WHERE job=? AND task=?',
+                               (job, task)).fetchone():
+                self.db.execute("UPDATE local_tasks SET status='paused' WHERE job=? AND id=?", (job, task))
+                self.db.execute("UPDATE local_jobs SET status='paused' WHERE id=?", (job,))
+                return None
+            completed = {row['id'] for row in self.db.execute(
+                "SELECT id FROM local_tasks WHERE job=? AND status='completed'", (job,))}
+            if not set(json.loads(t['deps'])) <= completed:
+                return None
+            lease = secrets.token_hex(32)
+            now = self.clock()
+            checkpoint = {'status': 'dispatch_reserved', 'request_id': request_id,
+                          'authorization_sha256': authorization_sha256}
+            self.db.execute('INSERT INTO local_external_attempts VALUES(?,?,?,?,?,?)',
+                            (job, task, request_id, authorization_sha256, 'reserved', now))
+            self.db.execute("""UPDATE local_tasks SET status='running',lease=?,expires=?,
+                attempts=attempts+1,checkpoint=? WHERE job=? AND id=?""",
+                (lease, now + lease_seconds, encoded(checkpoint), job, task))
+            self.db.execute("UPDATE local_jobs SET status='running' WHERE id=?", (job,))
+            return {**dict(t), 'status': 'running', 'lease': lease,
+                    'expires': now + lease_seconds, 'attempts': t['attempts'] + 1,
+                    'checkpoint': checkpoint, 'input': payload}
+
     def save(self, owner, job, task, lease, checkpoint, *, status='running'):
         if status not in STATES - {'queued', 'waiting_approval'}:
             raise ValueError('Invalid worker state')
@@ -185,6 +244,8 @@ class Queue:
                 (raw, status, status, job, identifier(task), lease, self.clock())).rowcount
             if changed != 1:
                 raise PermissionError('Expired or stale task lease')
+            self.db.execute('UPDATE local_external_attempts SET status=? WHERE job=? AND task=?',
+                            (status, job, task))
             if status in ('paused', 'failed'):
                 self.db.execute('UPDATE local_jobs SET status=? WHERE id=?', (status, job))
             elif not self.db.execute("SELECT 1 FROM local_tasks WHERE job=? AND status!='completed'", (job,)).fetchone():
@@ -197,6 +258,31 @@ class Queue:
                 raise ValueError('Only paused jobs can resume')
             self.db.execute("UPDATE local_tasks SET status='queued',attempts=0 WHERE job=? AND status='paused'", (job,))
             self.db.execute("UPDATE local_jobs SET status='queued' WHERE id=?", (job,))
+
+    def review_digest(self, owner, job):
+        """Bind an explicit human decision to the exact stored local result."""
+        if self._job(owner, job)['status'] != 'waiting_approval':
+            raise ValueError('Only completed jobs can be reviewed')
+        return hashlib.sha256(encoded({'owner': owner, 'result': self.snapshot(owner, job)}).encode()).hexdigest()
+
+    def decide(self, owner, job, review_sha256, *, approved):
+        if (type(approved) is not bool or not isinstance(review_sha256, str)
+                or not re.fullmatch('[a-f0-9]{64}', review_sha256)):
+            raise ValueError('Explicit approval and result digest required')
+        with self.transaction():
+            self._job(owner, job)
+            previous = self.db.execute('SELECT * FROM local_approvals WHERE job=?', (job,)).fetchone()
+            if previous:
+                if previous['review_sha256'] != review_sha256 or bool(previous['approved']) != approved:
+                    raise ValueError('A conflicting approval decision already exists')
+                return 'approved' if approved else 'rejected'
+            if not hmac.compare_digest(self.review_digest(owner, job), review_sha256):
+                raise PermissionError('Stored result changed; review it before deciding')
+            status = 'approved' if approved else 'rejected'
+            self.db.execute('INSERT INTO local_approvals VALUES(?,?,?,?)',
+                            (job, review_sha256, int(approved), self.clock()))
+            self.db.execute('UPDATE local_jobs SET status=? WHERE id=?', (status, job))
+            return status
 
     def snapshot(self, owner, job):
         j = self._job(owner, job)

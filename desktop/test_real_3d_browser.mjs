@@ -1,9 +1,13 @@
 /** Real WebGL smoke in a headless software renderer. No physical-device FPS claim. */
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';import {readFile} from 'node:fs/promises';import {resolve,extname,sep,dirname} from 'node:path';import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
 const {chromium}=await import(process.env.OFFICE_PLAYWRIGHT_MODULE||'playwright-core');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
-const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.glb':'model/gltf-binary'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
+// Substitute only the HTTP response for app.mjs; never modify the pinned file on disk.
+const candidate=process.env.OFFICE_3D_CANDIDATE_PATH?await readFile(resolve(process.env.OFFICE_3D_CANDIDATE_PATH)):null;
+if(candidate)console.log('UNACCEPTED_3D_CANDIDATE '+JSON.stringify({bytes:candidate.length,sha256:createHash('sha256').update(candidate).digest('hex')}));
+const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=candidate&&pathname==='/app.mjs'?candidate:await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.glb':'model/gltf-binary'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
 try{
  const args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'];
@@ -12,6 +16,7 @@ try{
  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.getElementById('viewport').dataset.graphics!==undefined||document.getElementById('status').dataset.state==='error',{},{timeout:90000});
  const graphics=await page.locator('#viewport').getAttribute('data-graphics');
  if(graphics==='unavailable'){
+  assert.notEqual(process.env.OFFICE_REQUIRE_WEBGL,'1','CI must exercise real WebGL');
   await page.locator('#writing-tab').click();await page.locator('#writing-panel').waitFor({state:'visible'});assert.deepEqual(errors,[]);console.log('REAL_3D_SMOKE SKIPPED: runner has no WebGL; editor fallback passed');
  }else{
   assert.equal(graphics,'webgl');
@@ -20,11 +25,25 @@ try{
   assert.equal(await page.locator('#viewport').getAttribute('data-agents'),'12');
   await page.waitForFunction(()=>window.officeDiagnostics?.().renderedFrames>0,{},{timeout:30000});
   const background=()=>page.locator('#viewport').evaluate(el=>getComputedStyle(el).backgroundImage);
-  const day=await background();assert.match(day,/rgb\(96, 70, 117\)/);assert.match(day,/rgb\(41, 100, 102\)/);
-  await page.locator('#light').click();assert.equal(await page.locator('.stage').getAttribute('data-night'),'true');
-  const night=await background();assert.match(night,/rgb\(65, 52, 89\)/);assert.notEqual(day,night);
-  await page.locator('#light').click();assert.equal(await background(),day);
-  console.log('SCENE_BACKGROUND PASS: day and night static CSS palette');
+  async function checkPalette(width, height, expected) {
+   await page.setViewportSize({width,height});
+   const day=await background();
+   assert.match(day,/radial-gradient/,`${width}px day blush must be a gradient`);
+   assert.match(day,/rgba\(217, 152, 180, [^)]+\)/,`${width}px day blush`);
+   assert.ok(day.includes(expected.dayBase),`${width}px day navy: ${day}`);
+   await page.locator('#light').click();
+   assert.equal(await page.locator('.stage').getAttribute('data-night'),'true');
+   const night=await background();
+   assert.match(night,/rgba\(185, 122, 157, [^)]+\)/,`${width}px night blush`);
+   assert.ok(night.includes(expected.nightBase),`${width}px night navy: ${night}`);
+   assert.notEqual(day,night);
+   await page.locator('#light').click();
+   assert.equal(await background(),day,`${width}px restores the day palette`);
+  }
+  await checkPalette(1024,700,{dayBase:'rgb(36, 55, 79)',nightBase:'rgb(18, 30, 50)'});
+  await checkPalette(390,844,{dayBase:'rgb(44, 70, 95)',nightBase:'rgb(30, 50, 75)'});
+  await page.setViewportSize({width:1024,height:700});
+  console.log('SCENE_BACKGROUND PASS: desktop and mobile blush/navy day and night palettes');
   const before=await page.evaluate(()=>window.officeDiagnostics());const surfaces=await page.evaluate(()=>window.officeSurfaceDiagnostics());
   assert.equal(surfaces.length,12);assert.ok(surfaces.every(s=>s.meshes.length>0&&s.meshes.every(m=>m.finite)));
   await page.locator('#writing-tab').click();await page.locator('#writing-panel').waitFor({state:'visible'});await page.waitForTimeout(500);

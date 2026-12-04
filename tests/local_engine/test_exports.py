@@ -1,7 +1,9 @@
 import copy
+import csv
 import hashlib
 import io
 import json
+from html.parser import HTMLParser
 from pathlib import Path
 import stat
 import subprocess
@@ -104,6 +106,118 @@ class Exports(unittest.TestCase):
         for ids in ([], self.ids*2, ['ev-'+'b'*64]):
             with self.assertRaises(Denied):
                 prepare_review(self.pack, self.title, ids)
+
+
+    def test_html_is_standalone_passive_document_with_exact_evidence(self):
+        class Document(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.tags, self.attributes, self.text = [], [], []
+            def handle_starttag(self, tag, attrs):
+                self.tags.append(tag)
+                self.attributes.extend(attrs)
+            def handle_data(self, data):
+                self.text.append(data)
+        attack = '</pre><img src="https://bad.invalid" onerror="alert(1)"><script>alert(1)</script>'
+        title = '</title><iframe src="https://bad.invalid"> Kết quả'
+        pack = copy.deepcopy(self.pack)
+        pack['facts'][0]['text'] = attack
+        pack['facts'][0]['method'] = '<a href="javascript:alert(1)">fake</a>'
+        pack['facts'][0]['location']['document'] = '</pre><object data="https://bad.invalid">'
+        approval = prepare_review(pack, title, self.ids)['review_sha256']
+        raw = render(pack, title, self.ids, format='html', approved_sha256=approval)
+        document = Document()
+        document.feed(raw.decode('utf-8'))
+        self.assertEqual(set(document.tags), {'html', 'head', 'meta', 'title', 'body', 'main', 'h1', 'pre'})
+        attributes = dict(document.attributes)
+        self.assertEqual(attributes['http-equiv'], 'Content-Security-Policy')
+        self.assertTrue(any(name == 'content' and "default-src 'none'" in value
+                            and "base-uri 'none'" in value and "form-action 'none'" in value
+                            for name, value in document.attributes))
+        self.assertFalse(any(name in ('src', 'href', 'onerror', 'onclick') for name, _ in document.attributes))
+        visible = '\n'.join(document.text)
+        for value in (attack, title, self.ids[0], self.pack['source_sha256'], approval, 'mean: 1.7'):
+            self.assertIn(value, visible)
+        self.assertEqual(raw, render(pack, title, self.ids, format='html', approved_sha256=approval))
+
+    def test_csv_roundtrip_preserves_unicode_metrics_and_declared_provenance(self):
+        raw = self.export('csv')
+        self.assertTrue(raw.startswith(b'\xef\xbb\xbf'))
+        rows = list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'), newline='')))
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        for key in ('id', 'source', 'sha256', 'header', 'split', 'mean'):
+            self.assertEqual(row[key], self.pack['facts'][0][key])
+        self.assertEqual(row['title'], self.title)
+        self.assertEqual(row['review_sha256'], self.review['review_sha256'])
+        self.assertEqual(json.loads(row['location']), self.pack['facts'][0]['location'])
+        self.assertIn('not been independently verified', row['notice'])
+        self.assertIn('[text]', row['csv_text_escaping'])
+        self.assertEqual(raw, self.export('csv'))
+
+    def test_csv_neutralizes_formula_and_control_prefixes_without_changing_review(self):
+        dangerous = ('=1+1', '+SUM(1,2)', '-1+2', '@SUM(1,2)', '\t=1+1', '\r=1+1',
+                     '\n=1+1', '  =1+1', '＝1+1', '＋SUM(1,2)', '－1+2', '＠SUM(1,2)',
+                     '\ufeff =1+1', '\u200b=1+1')
+        for text in dangerous:
+            with self.subTest(text=text):
+                pack = copy.deepcopy(self.pack)
+                pack['facts'][0]['text'] = text
+                pack['facts'][0]['mean'] = '-1.70e-2'
+                pack['facts'][0]['max'] = '-1+2'
+                title = '=HYPERLINK("https://bad.invalid")'
+                review = prepare_review(pack, title, self.ids)
+                raw = render(pack, title, self.ids, format='csv', approved_sha256=review['review_sha256'])
+                row = next(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'), newline='')))
+                self.assertEqual(row['text'], '[text] ' + text)
+                self.assertEqual(row['title'], '[text] ' + title)
+                self.assertEqual(row['mean'], '-1.70e-2')
+                self.assertEqual(row['max'], '[text] -1+2')
+                self.assertEqual(review['content']['facts'][0]['text'], text)
+                self.assertEqual(pack['facts'][0]['text'], text)
+        # Commas, quotes and newlines cannot inject extra spreadsheet cells/rows.
+        pack = copy.deepcopy(self.pack)
+        pack['facts'][0]['text'] = 'quote ",;\n=1+1'
+        review = prepare_review(pack, self.title, self.ids)
+        raw = render(pack, self.title, self.ids, format='csv', approved_sha256=review['review_sha256'])
+        rows = list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'), newline='')))
+        self.assertEqual(len(rows), 1)
+        self.assertNotIn(None, rows[0])
+        self.assertEqual(rows[0]['text'], pack['facts'][0]['text'])
+
+    def test_html_and_csv_only_include_explicitly_selected_evidence(self):
+        pack = copy.deepcopy(self.pack)
+        omitted = copy.deepcopy(pack['facts'][0])
+        omitted['id'] = 'ev-' + 'c' * 64
+        omitted['text'] = 'Private excerpt outside the selected set'
+        pack['facts'].append(omitted)
+        approval = prepare_review(pack, self.title, self.ids)['review_sha256']
+        for format in ('html', 'csv'):
+            raw = render(pack, self.title, self.ids, format=format, approved_sha256=approval)
+            self.assertNotIn(omitted['id'].encode(), raw)
+            self.assertNotIn(omitted['text'].encode(), raw)
+            self.assertIn(self.ids[0].encode(), raw)
+
+    def test_new_formats_require_exact_approval_and_cli_writes_actual_files(self):
+        pack_path = self.root / 'evidence.json'
+        pack_path.write_text(json.dumps(self.pack), encoding='utf-8')
+        for format, suffix in (('html', '.html'), ('csv', '.csv')):
+            with self.subTest(format=format):
+                with self.assertRaises(Denied):
+                    render(self.pack, self.title, self.ids, format=format, approved_sha256=None)
+                changed = copy.deepcopy(self.pack)
+                changed['facts'][0]['mean'] = '99'
+                with self.assertRaises(Denied):
+                    self.export(format, pack=changed)
+                target = self.root / ('evidence-notes' + suffix)
+                command = [sys.executable, '-m', 'services.local_engine.exports', '--pack', str(pack_path),
+                           '--title', self.title, '--evidence', self.ids[0], '--format', format,
+                           '--approve-review-sha', self.review['review_sha256'], '--output', str(target)]
+                result = subprocess.run(command, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(target.read_bytes(), self.export(format))
+                self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
+                self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
 
     def test_cli_review_then_export_and_exclusive_private_output(self):
         pack_path = self.root / 'evidence.json'

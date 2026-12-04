@@ -1,3 +1,27 @@
+# Cầu nối một Agent và cấu hình Free Only
+
+- 13 integration test mới đạt trên mã ghép: consent đúng SHA, adapter/gateway thật qua HTTP giả, checkpoint/restart, lease/concurrency/idempotency, kết quả chưa rõ không replay, citation IDs lạ bị giữ, kiểm tra phiên và duyệt/reject theo SHA. Không gọi provider thật.
+- Account 24/live 17/HTTP 13 tests đạt sau sửa duyệt hết hạn/thu hồi khóa trước primary và fallback. Tổng bộ Python tăng từ 149 lên 166; CI head mới sẽ là nguồn nghiệm thu đầy đủ.
+- Mẫu 3 provider được kiểm tra ở trạng thái tắt, khóa/owner trống, chưa phê duyệt miễn phí. Không đổi cấu hình Cloud/Google.
+
+# Nghiệm thu D1 biệt lập · tiếp tục từ b5a929b
+
+- Safety push 47311249579 SUCCESS đúng b5a929b; PR #4 Draft, mergeable. Không chạy lại test đã xanh.
+- Preview dpl_7psZ7kAFy4mMKN8sJc6zV6wAVtcw vẫn READY đúng b5a929b. /api/ai-live HTTP 200 enabled=false; /api/cloud HTTP 503 configured=false nên READY chưa phải nghiệm thu Cloud.
+- **27 remote D1 checks PASS**: migration chạy lại giữ project cũ, quick_check/foreign keys, hai session tổng hợp/expired/logout/owner forgery, stale revision, concurrent owner/global quota, idempotency/lease/no refund, pairing/revoke/cascade. Chạy actual module code bằng D1 API adapter; không dùng deployed Worker HTTP hoặc Google OAuth. [Chi tiết và SHA nguồn](d1-acceptance-20261204.json).
+- D1 riêng với replication disabled đã xóa và xác minh vắng mặt. D1/Worker đang phục vụ không đổi. Không gọi provider.
+- Lặp lại: tạo D1 trống đúng tên trong script, chạy python scripts/build_d1_acceptance_probe.py NEW_UUID, thực thi output qua Cloudflare connector cùng account; thu report rồi xóa D1 riêng. Script từ chối UUID D1 đang phục vụ và database khác tên/không trống.
+- Source camera/alpha/ngày-đêm/scheduler đã port từ pinned runtime; 2 kiểm thử camera đạt. Candidate be189d22… dựng hai lần trong RAM giống bytes. Strict byte parity vẫn FAIL có chủ đích; job Windows candidate mới là bước kiểm tra render, chưa thay public. Tổng Node24 test; xem SOURCE_PARITY.md.
+
+# Checkpoint V1.0 · 04/12/2026
+
+Theo dõi SHA, GitHub Actions và deployment trên [PR #4](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/4). Các báo cáo cũ ở dưới dành cho việc đối chiếu.
+
+- Baseline 97d30d9: deterministic, Node regression, Download browser và Performance browser đạt. [Safety CI](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47308511889) lỗi màu WebGL cũ; [Source recovery](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47308511724) đạt.
+- Commit 17ded8f: [Windows Edge CI](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47310716402) đã đi qua WebGL, palette, hình học 12 nhân vật, dừng render và tiếp tục, rồi phát hiện test giọt nước đòi độ nâng cũ. Test giọt nước tiếp theo đo theo tâm ở 20px desktop / 12px mobile, vẫn yêu cầu 1080ms, dừng ở đỉnh và trở lại trục.
+- Kiểm tra cục bộ: 149 Python test, 22 Node test và 20 assertion evidence/retrieval. SQLite chạy lại hai migration, giữ dữ liệu project và không có lỗi integrity/foreign key. Build offline pin 151 tài nguyên. QA AI và export dùng dữ liệu thử, không gọi provider.
+- WebGL chạy bằng renderer phần mềm Edge, có 12 nhân vật và không tăng frame khi bàn biên tập mở. Chưa đo INP/LCP/CLS trên thiết bị thật.
+
 # Kết quả kiểm thử — 04/12/2026
 
 Nhánh `work/v1-readiness-20261204`, base `f7f88cfe74d667f0944e60b59016514c7320ee63`. Commit checkpoint và CI được liên kết trong draft PR; không dùng base SHA làm SHA của mã mới.

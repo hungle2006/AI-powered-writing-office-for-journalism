@@ -1,16 +1,37 @@
-# Bảng công việc — 04/12/2026
+# Bảng công việc V1.0 · 04/12/2026
 
-| Công việc | Trạng thái | Bằng chứng/giới hạn |
-| --- | --- | --- |
-| Audit GitHub/Vercel/Cloudflare/Windows | Đã kiểm tra đọc | baseline-audit-20261204.json |
-| Routes account/device canonical | Đã kiểm thử tự động | 12 HTTP/patch tests; remote chưa bật |
-| Replay/output/legacy live guards | Đã kiểm thử tự động | Provider transport fixtures, không inference |
-| Export DOCX/MD/LaTeX/BibTeX | Đã kiểm thử tự động | 6 export tests, DOCX round-trip; notes only |
-| Build offline và package private-file exclusion | Đã kiểm thử tự động | 126 asset checks; 3 package tests |
-| CI branch/PR path coverage | Đã kiểm thử CI | Push/PR safety và source recovery tại code commit 2b30052 SUCCESS |
-| Production exact source/OAuth parity | Bị chặn | Thiếu nguồn, khác gateway, metadata không Git SHA |
-| Free provider credential/account approval | Bị chặn cấu hình | Không có cấu hình đã duyệt; không yêu cầu dán secret |
-| Isolated remote migration + login E2E | Chưa thực hiện | Không thay D1/OAuth đang hoạt động |
-| Live AI DAG/device sync/PDF export | Chưa thực hiện | Local prep/notes không đáp ứng nghiệp vụ này |
-| Windows install/uninstall/signing/native grants | Chưa nghiệm thu | Có build artifact và Windows Edge fixture |
-| Production promotion | Cần nghiệm thu và chấp thuận | Không thực hiện |
+Baseline GitHub `main` và [Production](https://ai-writing-office.vercel.app/) cùng ở `97d30d972434d86d1dc2ba230115b1b8d901b191`. Vercel `dpl_E85yDcsPFj8sZ84BGGP3FuLAKBxg` READY. Mọi thay đổi của đợt này đi qua [PR #4](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/4). SHA và CI theo từng lần cập nhật PR.
+
+```mermaid
+flowchart TD
+    P0["P0 Ổn định nguồn và CI"] --> P1["P1 Kết nối AI miễn phí"]
+    P0 --> P3["P3 Cloud và phân quyền"]
+    P3 --> P4["P4 Desktop và thiết bị"]
+    P3 --> P1
+    P1 --> P2["P2 Điều phối Agent"]
+    P4 --> P5["P5 Bằng chứng và biên tập"]
+    P2 --> P5
+    P2 --> P6["P6 Trạng thái thật trên 3D"]
+    P0 --> P7["P7 Hiệu năng và giao diện"]
+    P3 --> P8["P8 Kiểm tra bảo mật"]
+    P5 --> P9["P9 Nghiệm thu xuyên suốt"]
+    P6 --> P9
+    P7 --> P9
+    P8 --> P9
+```
+
+| ID | Phụ thuộc | Trạng thái và bằng chứng | Tệp chính | Tiêu chí nghiệm thu còn lại |
+| --- | --- | --- | --- | --- |
+| P0.1 | — | Đạt tại b5a929b: Safety push 47311249579 và PR 47311258927 thành công, gồm WebGL, hồng/navy ngày/đêm desktop/mobile, 12 nhân vật, pause/resume và giọt nước 1080ms. Main và Production khớp SHA; 151 tài nguyên qua checksum | `desktop/test_real_3d_browser.mjs`, `.github/workflows/local-engine.yml` | Giữ các bằng chứng đã đạt; CI tại head thay đổi tiếp theo phải thành công trước merge |
+| P0.2 | P0.1 | Đã port camera, alpha, ngày/đêm và scheduler sang authoring. Candidate `be189d22…` dựng lặp lại ổn định; 2 kiểm thử camera khớp helper đã pin; public bundle `8b184f23…` giữ nguyên | `web/studio-natural`, `web/vercel-office/public/app.mjs` | CI candidate riêng và so sánh render trước khi thay bundle; bytes vẫn khác nên không khẳng định tương đương. Xem SOURCE_PARITY.md |
+| P1.1 | P0, P3 | Production `/api/ai-live` trả HTTP 200, `enabled:false`, `freeOnly:true`. Không có biến `OFFICE_AI_*` trong danh mục Vercel đã đọc. Adapter Gemini/Groq/OpenRouter có sẵn. PR thêm chẩn đoán cấu hình Free Only, sổ quota và quota còn lại | `web/vercel-office/live_ai.py`, `account_ai.py` | Tài khoản/model miễn phí được duyệt, cấu hình kín và chạy một Agent thật |
+| P2.1 | P1, P3 | DAG cục bộ có checkpoint/lease/idempotency, phần chuẩn bị chạy trong kiểm thử. Default claim Agent bên ngoài vẫn khóa; thư viện một Agent có consent/checkpoint/review và 13 integration test | `services/local_engine`, `services/ai` | Gắn thư viện vào dịch vụ/API/UI; nghiệm thu provider thật và đồng bộ. Yêu cầu chưa rõ kết quả giữ để kiểm tra, không tự replay |
+| P3.1 | P0 | Gateway Google hiện có. Cả hai migration qua SQLite cục bộ, gồm chạy lại và giữ project cũ. D1 đang phục vụ chưa có bảng ledger và thiết bị; D1 riêng đạt 27 kiểm tra rồi đã xóa | `api/cloud.py`, `backend/cloudflare` | Worker biệt lập tương thích và kiểm thử OAuth/public HTTP với hai tài khoản thật; probe D1 chỉ dùng phiên giả lập |
+| P4.1 | P3 | Bộ cài thử Windows x64 0.30.1 có Release, SHA256. Bộ đọc thư mục File API có PDF/DOCX/XLSX và văn bản | `desktop`, `desktop-release.json` | Cài/gỡ Windows sạch, native NTFS, thu hồi và đồng bộ có phép |
+| P5.1 | P2, P4 | Evidence Pack có truy vết SHA và duyệt, xuất DOCX/Markdown/LaTeX/BibTeX và thêm HTML/CSV cục bộ trong PR | `services/local_engine` | Tìm nguồn trực tuyến thật, liên kết quy trình báo chí/khoa học/thí nghiệm và xuất PDF |
+| P6.1 | P2 | Bộ kiểm thử kiểm tra 12 nhân vật, rig hữu hạn và render dừng/tiếp tục | `public/office-bootstrap.mjs`, `public/app.mjs` | Dùng sự kiện tác vụ thật cho trạng thái, thông tin nhân sự và chỉ số |
+| P7.1 | P0 | Lazy load 3D, worker giải nén và truy vấn dữ liệu, giữ thời gian dừng của giọt nước | `public/runtime-performance.mjs`, `desktop/test_performance_browser.mjs` | Profiling trên thiết bị thật, p75 INP/LCP/CLS và nghiệm thu cảm ứng |
+| P8.1 | P1, P3, P4 | Có kiểm thử phòng thủ cho phiên, origin, quota, đường dẫn cục bộ và replay | `backend/cloudflare/*test*`, `web/vercel-office/test_*.py` | Đo và kiểm chứng cách ly hai tài khoản và thao tác có duyệt trên môi trường biệt lập |
+| P9.1 | P1–P8 | Chưa đạt. 166 Python test gồm 13 integration một Agent, 4 ca duyệt provider bổ sung cùng các kiểm thử trước, 24 Node test, 20 assertion evidence/retrieval | `.github/workflows`, `docs/hybrid/QA_CHECKLIST.md` | Đăng nhập → Evidence Pack → Agent thật → bản thảo → duyệt → xuất → đồng bộ → thu hồi |
+
+Rollback mỗi thay đổi trong PR bằng cách revert commit tương ứng. Bản rollback Vercel đang phục vụ là `dpl_E85yDcsPFj8sZ84BGGP3FuLAKBxg`. Migration đã chạy trên SQLite tạm và D1 disposable riêng, không áp lên D1 đang phục vụ. Xem d1-acceptance-20261204.json và RELEASE_CHECKLIST.md.
