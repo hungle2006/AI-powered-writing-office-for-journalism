@@ -1,3 +1,9 @@
+## V1 candidate — public research metadata (04/12/2026)
+
+- Added consent-bound Crossref works and PubMed ESearch/ESummary discovery, fixed HTTPS hosts, no redirects/proxies/retry, bounded JSON and query size, normalized DOI, registry IDs, access date and response SHA256. Bibliography is explicitly selected and remains separate from verified evidence when transferred to the three-agent pipeline. No invented DOI, full text claim or AI request.
+- Offline fixtures cover query approval, normalization, missing DOI, malformed IDs, no retry and pipeline integration. Registry metadata digest protects accidental change, not authenticity of caller-supplied catalogs. No live API acceptance, UI, OpenAlex/arXiv, full-text fetching, independent fact checking or cross-request rate limiter yet; local trusted caller only. Do not expose as public endpoint. No production changes.
+- References: https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/ ; https://www.ncbi.nlm.nih.gov/books/NBK25499/ .
+
 ## V1 candidate — local agent memory (04/12/2026)
 
 - Added owner-local project namespaces, shared/12-role retrieval scopes, explicit hash-bound save of user notes or selected human-approved local job results, Vietnamese accent-insensitive keyword search, bounded context, logical deletion and 1–90 day retention (default 30). No background worker or external embedding call.

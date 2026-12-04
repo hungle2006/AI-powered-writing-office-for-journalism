@@ -124,3 +124,16 @@ class MultiAgent(unittest.TestCase):
         self.assertNotIn('unverified_prior_memory',following['payload']['task'])
         self.assertNotIn('selected prior note',following['payload']['task'])
         self.assertIn('sofia candidate',following['payload']['task'])
+
+    def test_research_metadata_remains_separate_from_evidence(self):
+        from services.local_engine.research import prepare_search,search
+        p=prepare_search('crossref','public subject')
+        catalog=search(p,approved_sha256=p['approval_sha256'],fetch=lambda *a:(
+            {'message':{'items':[{'DOI':'10.1234/test','title':['Reference title']}]}} ,'a'*64))
+        job=start(self.q,self.gateway,'research-pipeline',self.pack,'Kết quả',self.ids,primary=SLOT,
+            research_catalog=catalog,research_ids=[catalog['records'][0]['id']])['id']
+        transfer=preview(self.q,self.gateway,job,'01-research')
+        self.assertIn('bibliographic_metadata_only',transfer['payload']['task'])
+        self.assertIn('Reference title',transfer['payload']['task'])
+        self.assertEqual(transfer['evidence_ids'],self.ids)
+        self.assertEqual(self.calls,[])
