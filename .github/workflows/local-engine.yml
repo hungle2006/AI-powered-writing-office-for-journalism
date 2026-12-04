@@ -2,7 +2,7 @@ name: Local engine and AI safety
 on:
   push:
     branches: ['main', 'work/**']
-    paths: &safety_paths ['backend/cloudflare/**', 'web/vercel-office/**', 'services/local_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
+    paths: &safety_paths ['backend/cloudflare/**', 'web/vercel-office/**', 'web/studio-natural/**', 'tests/runtime-performance.test.mjs', 'desktop/test_performance_browser.mjs', 'services/local_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   pull_request:
     paths: *safety_paths
   workflow_dispatch:
@@ -47,6 +47,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node web/vercel-office/test_evidence_review.mjs
       - run: npm test
+      - run: node --check web/vercel-office/public/app.mjs && node --check web/vercel-office/public/office-bootstrap.mjs && node --check web/vercel-office/public/editor.mjs
       - run: node --test backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs
 
   desktop-download-browser:
@@ -60,4 +61,6 @@ jobs:
       - run: npm install --ignore-scripts --omit=optional --no-audit --no-fund
         working-directory: desktop
       - run: node test_downloads_browser.mjs
+        working-directory: desktop
+      - run: node test_performance_browser.mjs
         working-directory: desktop

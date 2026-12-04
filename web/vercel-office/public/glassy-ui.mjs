@@ -6,10 +6,9 @@ $('calendar-weekday').textContent=new Intl.DateTimeFormat('vi-VN',{weekday:'long
 $('calendar-month').textContent=new Intl.DateTimeFormat('vi-VN',{month:'long',year:'numeric'}).format(now);
 $('calendar-week').replaceChildren();
 for(let i=-3;i<=3;i++){const day=new Date(now);day.setDate(now.getDate()+i);const el=document.createElement('span');const label=document.createElement('small');label.textContent=['CN','T2','T3','T4','T5','T6','T7'][day.getDay()];const num=document.createElement('b');num.textContent=day.getDate();el.append(label,num);if(i===0){el.className='is-today';el.setAttribute('aria-current','date')} $('calendar-week').append(el)}
-$('dashboard-write').onclick=()=>{$('writing-tab').click();$('topic').focus()};
-$('dashboard-explore').onclick=()=>document.querySelector('.stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});
 function stats(){try{const data=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');const projects=Array.isArray(data)?data:[];$('stat-drafts').textContent=projects.filter(p=>p.topic?.trim()||p.draft?.trim()).length;$('stat-sources').textContent=projects.reduce((n,p)=>n+(Array.isArray(p.sources)?p.sources.filter(s=>s.title?.trim()||s.text?.trim()).length:0),0);$('stat-approved').textContent=projects.filter(p=>p.status==='approved').length}catch{for(const id of ['stat-drafts','stat-sources','stat-approved'])$(id).textContent='—'}}
-stats();new MutationObserver(stats).observe($('project-list'),{childList:true});new MutationObserver(stats).observe($('review-status'),{childList:true});window.addEventListener('storage',stats);
+let statsQueued=false;function queueStats(){if(statsQueued||document.body.dataset.v24View!=='dashboard')return;statsQueued=true;requestAnimationFrame(()=>{statsQueued=false;stats()})}
+window.addEventListener('office-projects-saved',queueStats);window.addEventListener('storage',queueStats);
 for(const id of ['office-tab','writing-tab'])$(id).addEventListener('click',()=>window.scrollTo({top:0,behavior:'instant'}));
 $('dashboard-write').onclick=()=>{$('writing-tab').click();$('topic').focus({preventScroll:true})};
 $('view-replay').addEventListener('click',()=>requestAnimationFrame(()=>document.querySelector('.stage').scrollIntoView({block:'start',behavior:'instant'})));

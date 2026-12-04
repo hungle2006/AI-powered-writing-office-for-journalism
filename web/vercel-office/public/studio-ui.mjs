@@ -23,9 +23,10 @@ function renderMarkdown(value){if(value===lastDraft)return;lastDraft=value;previ
  if(line.startsWith('>')){if(!quote){quote=document.createElement('blockquote');preview.append(quote)}const p=document.createElement('p');inline(p,line.replace(/^>\s?/,''));quote.append(p);continue}quote=null;
  const m=line.match(/^(#{1,6})\s+(.+)$/);const e=document.createElement(m?'h'+Math.min(m[1].length,3):'p');inline(e,m?m[2]:line);preview.append(e)
  }}
-function showEditor(edit){editing=edit;wrap.hidden=!edit;preview.hidden=edit;$('draft-read').setAttribute('aria-pressed',String(!edit));$('draft-edit').setAttribute('aria-pressed',String(edit));if(!edit)renderMarkdown(draft.value)}
+function showEditor(edit){editing=edit;wrap.hidden=!edit;preview.hidden=edit;$('draft-read').setAttribute('aria-pressed',String(!edit));$('draft-edit').setAttribute('aria-pressed',String(edit));if(!edit&&!$('writing-panel').hidden)renderMarkdown(draft.value)}
 $('draft-read').addEventListener('click',()=>showEditor(false));$('draft-edit').addEventListener('click',()=>{showEditor(true);draft.focus()});
-function sync(){syncKind();document.querySelector('.editor-actions').hidden=!draft.value.trim();renderMarkdown(draft.value)}
-draft.addEventListener('input',sync);for(const id of ['editor-title','editor-status','review-status','editor-events','project-list'])new MutationObserver(sync).observe($(id),{childList:true,characterData:true,subtree:true});
+function sync(){syncKind();document.querySelector('.editor-actions').hidden=!draft.value.trim();if(!editing&&!$('writing-panel').hidden)renderMarkdown(draft.value)}
+let syncQueued=false;function queueSync(){if(syncQueued)return;syncQueued=true;requestAnimationFrame(()=>{syncQueued=false;sync()})}
+draft.addEventListener('input',queueSync);for(const id of ['editor-title','editor-status','review-status','editor-events','project-list'])new MutationObserver(queueSync).observe($(id),{childList:true,characterData:true,subtree:true});
 $('new-project').addEventListener('click',()=>{showEditor(false);sync()});$('delete-project').addEventListener('click',()=>{document.querySelector('.draft-menu').open=false;showEditor(false);sync()});$('project-list').addEventListener('click',()=>{showEditor(false);sync()});$('writing-tab').addEventListener('click',sync);
 sync();showEditor(false);

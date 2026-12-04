@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "python web/vercel-office/preview_server.py",
-    "build:3d": "esbuild web/studio-natural/app.mjs --bundle --format=esm --target=es2022 --minify --outfile=web/vercel-office/public/app.mjs",
-    "test": "node --test tests/replay.test.mjs web/studio-natural/behavior.test.mjs web/studio-natural/natural-layer.test.mjs"
+    "build:3d": "esbuild web/studio-natural/app.mjs --bundle --format=esm --target=es2022 --minify --outfile=build/authoring/app.mjs",
+    "test": "node --test tests/replay.test.mjs web/studio-natural/behavior.test.mjs web/studio-natural/natural-layer.test.mjs tests/runtime-performance.test.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.3.0",

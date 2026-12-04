@@ -43,8 +43,8 @@
     },
     {
       "path": "app.mjs",
-      "size": 664080,
-      "sha1": "471550477ebaa71c25545f6e8ffa580ba0b7503d"
+      "size": 664380,
+      "sha1": "674c98a5b5262f172f5c5f15924f6c8105a73cbd"
     },
     {
       "path": "atlas-portrait.webp",
@@ -307,9 +307,14 @@
       "sha1": "5eedff8e6fba38f899e7830d97fdb25fb18a85da"
     },
     {
+      "path": "editor-storage.mjs",
+      "size": 450,
+      "sha1": "b97b09d54ae91eea948f35761ae39f212d93d2d6"
+    },
+    {
       "path": "editor.mjs",
-      "size": 5496,
-      "sha1": "412bec405f5a9f3fc70a765f0ad8d2edc036eaec"
+      "size": 7920,
+      "sha1": "3e6a6ef4aece8ed1ec19952269a1aa7fa351a855"
     },
     {
       "path": "editorial-studio.css",
@@ -358,8 +363,8 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 8475,
-      "sha1": "272cdee1d6d012004cb7961be887f56b31425fde"
+      "size": 8308,
+      "sha1": "0e4e712bd49e514c6c5371d871a4de9d60455e28"
     },
     {
       "path": "hybrid-core.mjs",
@@ -413,8 +418,8 @@
     },
     {
       "path": "index.html",
-      "size": 12205,
-      "sha1": "2b795ff64d684202c52c147f4594a97f2043e62f"
+      "size": 12270,
+      "sha1": "b61031cf297c2e47517d63563d9348abe97a2e23"
     },
     {
       "path": "live-ai.css",
@@ -437,6 +442,11 @@
       "sha1": "faa39d8b7ca37476b1383bb7a143ffcaefbc283b"
     },
     {
+      "path": "office-bootstrap.mjs",
+      "size": 1331,
+      "sha1": "3a4c2e88d8f7984f401d5811b050e4f31f32a851"
+    },
+    {
       "path": "office-hybrid-unified.css",
       "size": 13011,
       "sha1": "1d70763e4c46a50d76e33f7605d9a3e19ec7cf97"
@@ -455,6 +465,11 @@
       "path": "room/office.gltf.zst",
       "size": 57253,
       "sha1": "6c926df395df9722a6597190f0de46af2abae202"
+    },
+    {
+      "path": "runtime-performance.mjs",
+      "size": 1945,
+      "sha1": "db4f30495721f695cb04edd8f80c7f05fd9be292"
     },
     {
       "path": "settings-studio.css",
@@ -478,8 +493,8 @@
     },
     {
       "path": "studio-ui.mjs",
-      "size": 5661,
-      "sha1": "ef9094d1588dc96703e4919b5e243a05c9e85768"
+      "size": 5872,
+      "sha1": "f0721838a70a8b0abb5c5236647c541730384061"
     },
     {
       "path": "style.css",

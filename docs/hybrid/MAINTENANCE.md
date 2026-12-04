@@ -1,0 +1,35 @@
+# Maintenance and performance — 2026-12-04
+
+Canonical release root: web/vercel-office. Baseline Production 5fe2b76c70367178f479dbc748d22d516f17a53f (dpl_G9FQYDxueYoxFdQicESsxBCd4iK2). Keep API paths, login, project storage key, Desktop pin, and packed 3D assets stable.
+
+## Source map
+
+| Area | Entry point | Responsibility |
+| --- | --- | --- |
+| Web shell | public/index.html | Navigation and accessible DOM |
+| Lazy 3D | public/office-bootstrap.mjs | Load once only for office view; replay handoff |
+| Frame policy | public/runtime-performance.mjs | 60/30 update cap, suspend hidden/dashboard/offscreen loop, low device policy |
+| Pinned 3D bundle | public/app.mjs | Current deployed renderer, camera fitting, Galaxy Craft; do not rebuild in place from historical authoring |
+| Authoring | web/studio-natural, web/studio-compact | Editable Three.js behavior and asset loading |
+| Editor | public/editor.mjs, editor-storage.mjs | Project state, bounded write batching, UI rendering and API calls |
+| Presentation | public/studio-ui.mjs, glassy-ui.mjs | Coalesced preview and dashboard updates |
+| Cloud / API | api/cloud.py, public/cloud-google.mjs | Authenticated data, existing OAuth unchanged |
+| AI / desktop | services/, backend/, desktop/ | Existing separate layers, unchanged runtime |
+| Download | desktop-release.json, downloads.py | Explicit approved installer |
+| Build | build_ui.py, asset-manifest.json, vercel.json | Offline validation, reviewed asset cache headers |
+| Tests | tests/, desktop/test_performance_browser.mjs | Safety and deterministic performance fixtures |
+
+Current production app.mjs contains historical presentation and camera patches absent in authoring app.mjs. Do not blindly bundle and overwrite. Source-level frame/natural-layer changes mirrored in the exact existing production bundle using unique checked anchors; full authoring-to-runtime parity remains a separate migration. npm run build:3d now stages authoring output under build/authoring. Keep previous sources and Git history. Do not automatically deduplicate CSS selectors with unknown cascade effects.
+
+## Changes and measurements
+
+- Direct writing/dashboard navigation no longer fetches the ~664 KB uncompressed 3D JS bundle or begins the 3D model requests. Normal office still progressively loads the room and 12 characters.
+- Frame gate caps simulation and renders together. At synthetic 120Hz, 121 callbacks become 61 updates in normal mode or 31 in economy mode, including initial tick; no claim about physical FPS. Clock reset prevents elapsed time jump. Intersection/visibility/view changes stop the GPU animation loop.
+- Head/neck rotation reuses a parent quaternion and agent world frame per apply; no per-axis clone, same pose math. Keep rig tests.
+- Local editor batches writes at most once per 180ms burst, flushes on focusout/pagehide/hidden and explicit actions; preserves the storage key/schema. No repeated full project-list rebuild on input; Markdown preview updates only when visible/read mode. Dashboard stats update on persisted state and opening.
+- Cache hashed texture filenames for one year, named model assets for one hour with revalidation. No auth/API caching change. File sizes/asset integrity pinned.
+- No measured 1000x speedup. Browser fixture validates lazy-loading and persistence using a stub renderer, not a physical GPU benchmark. Full real GPU profiling, shader compile/texture VRAM budgets, compressed GPU textures and CSS cascade consolidation require dedicated device-level tests.
+
+## Safe release
+
+Run npm ci && npm test, Python safety suite, offline manifest verification, browser fixtures, then Preview and production verification. Check that 3D asset paths and existing API behavior are unchanged. Maintain a rollback commit; do not delete model source or rebuild Windows for web-only optimization.

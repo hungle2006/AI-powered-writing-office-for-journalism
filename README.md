@@ -5,8 +5,8 @@ Văn phòng AI phục vụ báo chí, nghiên cứu và soạn thảo. **Product
 ## Nguồn chuẩn và phạm vi
 
 - `main` là nhánh chuẩn cho phát triển mới sau khi đồng bộ với Production và dọn lịch sử khỏi cây làm việc.
-- Production đã được xác minh ở commit `f2c0eb51b221ce55117c326aa5ac85f6ccc13190`, deployment `dpl_AjPfptXr2jqokvSAAyjXmAj8k8Xf`. Bản dọn repository giữ nguyên cây ứng dụng đã triển khai.
-- `web/vercel-office/`: duy nhất một gốc triển khai web, gồm API Python và 142 tài nguyên public được kiểm tra checksum.
+- Production được triển khai từ `main`; xem Vercel để lấy commit đang phục vụ chính xác.
+- `web/vercel-office/`: duy nhất một gốc triển khai web, gồm API Python và tài nguyên public được kiểm tra checksum.
 - `desktop/`: Windows Tauri 2, tìm kiếm thư mục cục bộ và Evidence Pack; bộ cài có tại [Download](https://ai-writing-office.vercel.app/downloads.html).
 - `backend/cloudflare/`: Worker, D1 schema, migration và kiểm thử; không chạy migration tự động.
 - `services/ai/`, `services/local_engine/`: AI router, workflow và local engine.
@@ -34,3 +34,7 @@ Desktop: xem [desktop/README.md](desktop/README.md). CI hiện hành: Local engi
 Không commit API key, token, dữ liệu cá nhân, kết quả nghiên cứu riêng tư hoặc thông tin phiên đăng nhập. AI thật vẫn cần tài khoản, nhà cung cấp và cấu hình miễn phí được phê duyệt; hiện chưa có bằng chứng nghiệm thu toàn bộ 12 Agent. Build không chứng minh hoạt động đăng nhập Google hay cài đặt Windows trên máy sạch.
 
 [Trạng thái hiện tại](docs/hybrid/PROJECT_STATUS.md) · [Triển khai](docs/hybrid/DEPLOYMENT.md) · [Dọn repository và khôi phục](docs/hybrid/REPOSITORY_CLEANUP.md)
+
+## Bảo trì và hiệu năng
+
+Xem [bản đồ mã nguồn và quy tắc build](docs/hybrid/MAINTENANCE.md). `npm run build:3d` chỉ tạo bản authoring trong `build/authoring/`, không tự ghi đè bundle Production đã pin.

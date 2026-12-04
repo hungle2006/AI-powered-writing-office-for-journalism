@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';import {readFile} from 'node:fs/promises';import {resolve,extname,sep,dirname} from 'node:path';import {fileURLToPath} from 'node:url';
+const {chromium}=await import(process.env.OFFICE_PLAYWRIGHT_MODULE||'playwright-core');
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
+const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
+try{
+ browser=await chromium.launch(process.env.OFFICE_BROWSER_PATH?{executablePath:process.env.OFFICE_BROWSER_PATH,headless:true,args:['--no-sandbox']}:{channel:'msedge',headless:true});
+ const page=await browser.newPage({viewport:{width:1366,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));let requests=0;
+ // Fixture proves lazy loading and UI isolation; it is not a real GPU benchmark.
+ await page.route('**/app.mjs?*',async route=>{requests++;await route.fulfill({contentType:'text/javascript',body:'window.fixtureOfficeLoaded=true;'})});
+ await page.goto(origin+'/#writing');await page.locator('#writing-panel').waitFor({state:'visible'});
+ await page.waitForTimeout(300);assert.equal(requests,0);
+ await page.locator('#topic').fill('Kiểm thử lưu bản thảo');const before=await page.locator('.project-entry').count();
+ await page.locator('#draft-edit').click();await page.locator('#draft').fill('# Nội dung kiểm thử');
+ await page.locator('#draft-read').click();assert.match(await page.locator('#draft-preview').innerText(),/Nội dung kiểm thử/);assert.equal(await page.locator('.project-entry').count(),before);
+ await page.reload();await page.locator('#writing-panel').waitFor({state:'visible'});assert.equal(await page.locator('#topic').inputValue(),'Kiểm thử lưu bản thảo');assert.equal(await page.locator('#draft').inputValue(),'# Nội dung kiểm thử');assert.equal(requests,0);
+ await page.locator('#office-tab').click();await page.waitForFunction(()=>window.fixtureOfficeLoaded===true);assert.equal(requests,1);
+ await page.locator('#writing-tab').click();await page.locator('#office-tab').click();assert.equal(requests,1);
+ assert.deepEqual(errors,[]);console.log('PERFORMANCE_FIXTURE PASS: writing route skips heavy 3D bundle, draft persisted, single lazy import, no page errors');
+}finally{await browser?.close();await new Promise(r=>server.close(r))}
