@@ -1,3 +1,9 @@
+## V1 candidate — account AI wiring (04/12/2026)
+
+- Canonical settings page uses Google-session account gateway rather than the operator-token UI. Approved model references only; never expose credentials. Direct operator POST locked in candidate.
+- Consent reset on edits, validated slots, unresolved request ID held for status review across tab reload. No automatic replay. Added HTTP adapter policy and client fixture tests.
+- Existing Cloud Agent route remains a separate release blocker; no provider calls, remote migrations, OAuth edits or production promotion. Preview authentication still needs isolated configuration. Test results must be verified in CI.
+
 # Changes
 
 ## 2026-12-04 · Merge và dọn dẹp theo yêu cầu

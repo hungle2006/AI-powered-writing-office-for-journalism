@@ -1,42 +1,72 @@
-// Same-origin /api/cloud; session is scoped to that route. Never persist credentials or prompts.
+// Account-scoped AI: no browser credentials, prompt persistence or automatic replay.
 const $=id=>document.getElementById(id);
-const out=$('live-result'),go=$('live-run'),task=$('live-task'),consent=$('live-consent'),check=$('live-check');
-let ready=false,last=null,busy=false;
+const out=$('live-result'),go=$('live-run'),task=$('live-task'),consent=$('live-consent'),check=$('live-check'),refresh=$('live-refresh'),health=$('live-health'),approved=$('live-approved'),modeControl=$('live-mode');
+const pendingKey='awo-ai-account-pending-v1';
+let ready=false,last=null,busy=false,checking=false,catalog=[];
+try{const v=sessionStorage.getItem(pendingKey);if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v||''))last=v}catch{}
+function remember(id){last=id;try{if(id)sessionStorage.setItem(pendingKey,id);else sessionStorage.removeItem(pendingKey)}catch{}}
+function result(state,message){out.dataset.state=state;out.textContent=message}
+function setHealth(state,message){health.dataset.state=state;health.textContent=message}
 async function post(data){
  const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
  const j=await r.json();if(!r.ok)throw Error(j.error||'Cloud chưa sẵn sàng');return j;
 }
-function controls(){go.disabled=!ready||busy||!!last;check.disabled=!last||busy;}
-async function status(){
- ready=false;controls();
- try{const j=await post({action:'ai_account_status'});ready=j.enabled===true;$('live-health').textContent=ready?'Đã xác thực · Free Only · '+j.quota.own+'/'+j.quota.ownCap+' lượt đã giữ trong 24 giờ':(j.reason||'AI chưa được bật.')}
- catch(e){$('live-health').textContent=e.message+' — kiểm tra đăng nhập Cloud và cấu hình.'}
- controls();
-}
 function slot(name){return Object.fromEntries(['provider','model','connection'].map(f=>[f,$(name+'-'+f).value.trim()]))}
+const same=(a,b)=>a.provider===b.provider&&a.model===b.model&&a.connection===b.connection;
+const empty=s=>!s.provider&&!s.model&&!s.connection;
+function validSlots(){
+ const p=slot('primary'),f=slot('fallback'),auto=$('auto').checked;
+ return catalog.some(x=>same(x,p))&&(!auto||empty(f)||catalog.some(x=>same(x,f)));
+}
+function controls(){
+ go.disabled=!ready||busy||checking||!!last||!validSlots()||!consent.checked||!$('free').checked||(modeControl.value==='task'&&!task.value.trim());
+ check.disabled=!last||busy||checking;refresh.disabled=busy||checking;
+}
+async function status(){
+ if(busy||checking)return;
+ checking=true;ready=false;catalog=[];controls();setHealth('pending','Đang kiểm tra tài khoản và hạn mức…');
+ try{
+  const j=await post({action:'ai_account_status'});
+  if(j.freeOnly!==true||typeof j.enabled!=='boolean')throw Error('Trạng thái AI không hợp lệ');
+  catalog=Array.isArray(j.approvedConnections)?j.approvedConnections.filter(x=>x&&['provider','model','connection'].every(k=>typeof x[k]==='string')):[];
+  ready=j.enabled===true&&j.code==='ready'&&catalog.length>0&&Number.isInteger(j.remainingRequests)&&j.remainingRequests>0;
+  setHealth(ready?'ready':'locked',ready?'Đã xác thực · '+j.remainingRequests+' yêu cầu còn lại theo hạn mức ứng dụng; chưa kiểm chứng provider.':(j.reason||'AI chưa được bật.'));
+  approved.textContent=catalog.length?'Kết nối được duyệt: '+catalog.map(x=>x.provider+' / '+x.model+' / '+x.connection).join(' · '):'Chưa có kết nối được duyệt cho tài khoản.';
+ }catch(e){setHealth('error',e.message+' — kiểm tra đăng nhập Cloud và cấu hình.');approved.textContent='Không xác minh được kết nối.'}
+ finally{checking=false;controls()}
+}
 go.addEventListener('click',async()=>{
- if(!ready||busy||last)return;
- if(!consent.checked||!$('free').checked){out.textContent='Cần xác nhận gửi dữ liệu và bật Free Only.';return}
- const mode=$('live-mode').value;
- if(mode==='task'&&!task.value.trim()){out.textContent='Nhập nhiệm vụ.';return}
- const payload={role:$('person-name').textContent.trim().toLowerCase(),mode,primary:slot('primary'),fallback:slot('fallback'),auto:$('auto').checked,free:true,consent:true,task:mode==='task'?task.value:''};
- last=crypto.randomUUID();busy=true;controls();out.textContent='Đang gửi yêu cầu có giới hạn…';
+ if(go.disabled||busy||checking||last||!validSlots()||!consent.checked||!$('free').checked)return;
+ const mode=modeControl.value,role=$('person-name').textContent.trim().toLowerCase();
+ const payload={role,mode,primary:slot('primary'),fallback:slot('fallback'),auto:$('auto').checked,free:true,consent:true,task:mode==='task'?task.value:''};
+ remember(crypto.randomUUID());busy=true;consent.checked=false;controls();result('pending','Đang gửi yêu cầu có giới hạn…');
  try{
   const j=await post({action:'ai_account_run',request_id:last,payload});
-  out.textContent=j.status==='completed'?'API thật · '+j.provider+' · '+j.model+'\n\n'+j.text:(j.message||j.status||'Không hoàn tất');
-  if(['completed','failed','paused'].includes(j.status))last=null;
-  else out.textContent+='\nYêu cầu '+last+' cần kiểm tra; không tự gửi lại.';
- }catch(e){out.textContent=e.message+'\nYêu cầu '+last+' chưa xác định. Kiểm tra trạng thái, không gửi lại.'}
+  result(j.status==='completed'?'success':'error',j.status==='completed'?'API thật · '+j.provider+' · '+j.model+'\n\n'+j.text+'\n\nBản nháp · cần người dùng duyệt.':(j.message||j.status||'Không hoàn tất'));
+  const terminal=['completed','failed','paused'];
+  if(terminal.includes(j.status)&&(!j.reservation||terminal.includes(j.reservation)||j.reservation==='quota_exhausted'))remember(null);
+  else result('error',out.textContent+'\nYêu cầu '+last+' cần kiểm tra; không tự gửi lại.');
+ }catch(e){result('error',e.message+'\nYêu cầu '+last+' chưa xác định. Kiểm tra trạng thái, không gửi lại.')}
  finally{busy=false;consent.checked=false;await status()}
 });
 check.addEventListener('click',async()=>{
- if(!last||busy)return;
+ if(!last||busy||checking)return;
  busy=true;controls();
- try{const j=await post({action:'ai_account_get',request_id:last});out.textContent='Yêu cầu '+last+' · '+j.status+(j.status==='completed'?' — đã ghi nhận hoàn tất; nội dung không lưu trên ledger.':' — không tự gửi lại.');
-  if(['completed','failed','paused'].includes(j.status))last=null;
- }catch(e){out.textContent=e.message}
- finally{busy=false;controls()}
+ try{
+  const j=await post({action:'ai_account_get',request_id:last});
+  result(j.status==='completed'?'success':'pending','Yêu cầu '+last+' · '+j.status+(j.status==='completed'?' — đã ghi nhận hoàn tất; nội dung không lưu trên ledger.':' — không tự gửi lại.'));
+  if(['completed','failed','paused'].includes(j.status))remember(null);
+ }catch(e){result('error',e.message+' · Yêu cầu '+last)}
+ finally{busy=false;await status()}
 });
-$('live-mode').addEventListener('change',()=>{task.hidden=$('live-mode').value!=='task'});
-$('live-refresh').addEventListener('click',()=>{if(!busy)status()});
-status();
+function invalidateConsent(){consent.checked=false;controls()}
+modeControl.addEventListener('change',()=>{task.hidden=modeControl.value!=='task';invalidateConsent()});
+task.addEventListener('input',invalidateConsent);
+$('settings-form').addEventListener('input',invalidateConsent);
+$('settings-form').addEventListener('change',invalidateConsent);
+$('people').addEventListener('click',e=>{if(!e.target.closest('button[data-index]'))return;task.value='';invalidateConsent();if(!busy&&!last)result('idle','Chưa chạy. Kết quả chỉ là bản nháp, cần duyệt.')});
+consent.addEventListener('change',controls);
+refresh.addEventListener('click',status);
+task.hidden=modeControl.value!=='task';
+if(last)result('pending','Yêu cầu '+last+' chưa xác định; hãy kiểm tra trạng thái, không tự gửi lại.');
+controls();status();

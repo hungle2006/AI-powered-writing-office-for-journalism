@@ -46,7 +46,9 @@ def account_status(owner,token,bridge,env,now):
   return {"enabled":False,"configured":False,"freeOnly":True,"code":"configuration_invalid","reason":str(error)}
  result={"enabled":False,"configured":allowed is not None,"freeOnly":True,"code":code,"reason":reason}
  if allowed is None:return result
- result["approvedConnectionCount"]=len(live_ai.catalog(allowed))
+ connections=sorted(live_ai.catalog(allowed))
+ result["approvedConnectionCount"]=len(connections)
+ result["approvedConnections"]=[dict(zip(("provider","model","connection"),slot)) for slot in connections]
  try:
   quota=bridge("ai_quota_status",token_hash=token)
   if not isinstance(quota,dict) or any(type(quota.get(k)) is not int or quota[k]<0 for k in ("own","ownCap","total","totalCap","windowSeconds")) or min(quota["ownCap"],quota["totalCap"],quota["windowSeconds"])<=0 or quota["total"]<quota["own"]:raise ValueError()

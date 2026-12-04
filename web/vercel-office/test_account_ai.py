@@ -118,6 +118,8 @@ class Availability(unittest.TestCase):
   self.assertTrue(result["enabled"]);self.assertTrue(result["configured"])
   self.assertEqual(result["code"],"ready");self.assertEqual(result["remainingRequests"],3)
   self.assertEqual(result["approvedConnectionCount"],2)
+  self.assertEqual(result["approvedConnections"],[A,B])
+  self.assertNotIn("key_env",json.dumps(result["approvedConnections"]))
   self.assertEqual([call[0] for call in self.calls],["status","ai_quota_status"])
   self.assertIn("chưa xác minh kết nối",result["reason"])
  def test_one_valid_connection_remains_available_when_other_approval_expires(self):

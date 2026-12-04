@@ -79,4 +79,17 @@ class ProviderTransport(unittest.TestCase):
     self.assertEqual(err.exception.status,code)
     self.assertNotIn("private-test-key",str(err.exception));self.assertNotIn("private-source",str(err.exception))
     self.assertEqual(opener.return_value.open.call_count,1)
+class OperatorEndpoint(unittest.TestCase):
+ def test_direct_route_disabled_even_with_operator_token(self):
+  import importlib.util,os
+  from pathlib import Path
+  from types import SimpleNamespace
+  spec=importlib.util.spec_from_file_location("legacy_operator",Path(__file__).resolve().parent/"api/ai-live.py")
+  module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+  replies=[];h=SimpleNamespace(reply=lambda status,body:replies.append((status,body)))
+  with patch.dict(os.environ,ENV,clear=True),patch("live_ai.build_opener") as opener:
+   module.handler.do_GET(h);module.handler.do_POST(h);opener.assert_not_called()
+  self.assertEqual(replies[0][0],200);self.assertFalse(replies[0][1]["enabled"])
+  self.assertEqual(replies[1][0],403)
+
 if __name__=="__main__":unittest.main()
