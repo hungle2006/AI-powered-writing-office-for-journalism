@@ -77,6 +77,10 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   return bridge("ai_task_list",token_hash=token)
  if action=="ai_account_task":
   return bridge("ai_task_get",token_hash=token,request_id=request_id(d))
+ if action=="ai_account_decide":
+  digest=d.get("review_sha256");decision=d.get("decision")
+  if not isinstance(digest,str) or not re.fullmatch("[a-f0-9]{64}",digest) or decision not in ("approved","rejected","revision_requested"):raise Problem(400,"Quyết định không hợp lệ")
+  return bridge("ai_task_decide",token_hash=token,request_id=request_id(d),review_sha256=digest,decision=decision)
  allowed=approved_env(env,owner,int(clock()))
  if action!="ai_account_run":raise Problem(400,"Thao tác không hợp lệ")
  if allowed is None:raise Problem(503,"Chưa có cấu hình AI được duyệt")

@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const labels={queued:'Chờ thực thi',running:'Đang tạo nội dung',completed:'Đã có bản nháp',failed:'Thất bại',interrupted:'Gián đoạn',reserved:'Đã giữ quota',review:'Cần kiểm tra',paused:'Tạm dừng',unknown:'Chưa xác định'};
 const pendingKey='awo-ai-account-pending-v1';
-let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null,historyReady=false;
+let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null,historyReady=false,review=null,ownerId=null;
 try{const v=sessionStorage.getItem(pendingKey);if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v||''))last=v}catch{}
 function remember(id){last=id;try{if(id)sessionStorage.setItem(pendingKey,id);else sessionStorage.removeItem(pendingKey)}catch{}}
 const pane=name=>{ $('agent-workspace').dataset.pane=name;document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===name)));if(matchMedia('(max-width:800px)').matches)document.querySelector('.agent-shell').scrollTop=0 };
@@ -14,6 +14,13 @@ async function api(action,data={}){
  const result=await response.json();if(!response.ok){const e=new Error(result.error||'Không kết nối được');e.status=response.status;throw e}return result;
 }
 function slot(id){const v=$(id).value;return v===''?null:catalog[Number(v)]||null}
+const reviewLabels={approved:'Đã phê duyệt',rejected:'Đã từ chối',revision_requested:'Yêu cầu sửa'};
+function clearReview(){review=null;$('agent-review').hidden=true;$('review-confirm').checked=false}
+function setReview(task){
+ clearReview();if(task.status!=='completed'||!task.draft||!/^[a-f0-9]{64}$/.test(task.review_sha256||''))return;
+ review={id:task.request_id,sha:task.review_sha256,decision:task.review_decision||null};
+ $('agent-review').hidden=false;$('review-status').textContent=reviewLabels[review.decision]||'Bản nháp đang chờ duyệt';controls();
+}
 function controls(){
  const primary=slot('provider'),fallback=slot('fallback'),valid=primary&&(!fallback||primary!==fallback);
  $('submit-task').disabled=busy||checking||!authenticated||!ready||!!last||!valid||!$('agent-consent').checked||!$('prompt').value.trim();
@@ -22,10 +29,13 @@ function controls(){
  $('refresh').disabled=busy||checking;
  $('agent-save-history').disabled=busy||checking||!historyReady;
  $('provider').disabled=busy||checking;$('fallback').disabled=busy||checking;
+ const locked=busy||checking||!authenticated||!review||!!review.decision;
+ $('review-confirm').disabled=locked;
+ for(const id of ['review-approve','review-revise','review-reject'])$(id).disabled=locked||!$('review-confirm').checked;
 }
 function invalidate(){ $('agent-consent').checked=false;controls() }
 function show(state,text,copyable=false){
- selected=null;output=copyable?text:'';
+ clearReview();selected=null;output=copyable?text:'';
  $('task-state').textContent=state;$('task-output').textContent=text;$('task-output').hidden=false;$('result-empty').hidden=true;$('copy').disabled=!output;$('events').replaceChildren();pane('result');
 }
 function applyCatalog(values){
@@ -38,10 +48,11 @@ function applyCatalog(values){
  }
 }
 function deny(e){
- if(e.status===401){authenticated=false;ready=false;output='';selected=null;$('task-output').textContent='';$('task-output').hidden=true;$('task-list').replaceChildren();$('events').replaceChildren();$('copy').disabled=true;$('result-empty').hidden=false;document.body.dataset.agentAuth='required';$('agent-auth').hidden=false;$('agent-workspace').hidden=true;status('Cần đăng nhập Google.')}
+ if(e.status===401){clearReview();ownerId=null;authenticated=false;ready=false;output='';selected=null;$('task-output').textContent='';$('task-output').hidden=true;$('task-list').replaceChildren();$('events').replaceChildren();$('copy').disabled=true;$('result-empty').hidden=false;document.body.dataset.agentAuth='required';$('agent-auth').hidden=false;$('agent-workspace').hidden=true;status('Cần đăng nhập Google.')}
  else{status(e.message);$('refresh').hidden=false}
 }
 async function details(id){
+ clearReview();controls();
  try{const {task,events}=await api('agent_get',{id});if(selected!==id)return;
   $('task-state').textContent='Lịch sử cũ · '+(labels[task.state]||task.state)+' · '+task.model;
   output=task.output||'';$('task-output').textContent=output||task.error||task.prompt;$('task-output').hidden=false;$('result-empty').hidden=true;$('copy').disabled=!output;
@@ -49,9 +60,10 @@ async function details(id){
  }catch(e){deny(e)}
 }
 async function savedDetail(id){
+ clearReview();controls();
  try{const {task}=await api('ai_account_task',{request_id:id});if(selected!==id)return;
   if(!task){show('Không tìm thấy','Không có bản ghi nội dung được lưu.');return}
-  show('V1 · '+(labels[task.status]||task.status)+(task.model?' · '+task.model:''),task.draft||task.prompt,!!task.draft);
+  show('V1 · '+(labels[task.status]||task.status)+(task.model?' · '+task.model:''),task.draft||task.prompt,!!task.draft);setReview(task);
  }catch(e){deny(e)}
 }
 async function history(){
@@ -61,7 +73,7 @@ async function history(){
   if(!Array.isArray(data.tasks))throw Error('Lịch sử V1 chưa sẵn sàng');
   historyReady=true;
   const heading=document.createElement('p');heading.textContent=data.tasks.length?'Nhiệm vụ V1 đã lưu':'Chưa có nhiệm vụ V1 đã lưu.';list.append(heading);
-  for(const t of data.tasks){const b=document.createElement('button'),strong=document.createElement('strong'),small=document.createElement('small');b.type='button';strong.textContent=t.title||t.request_id;small.textContent=labels[t.status]||t.status;b.append(strong,small);b.onclick=()=>{if(busy||checking)return;selected=t.request_id;savedDetail(t.request_id)};list.append(b)}
+  for(const t of data.tasks){const b=document.createElement('button'),strong=document.createElement('strong'),small=document.createElement('small');b.type='button';strong.textContent=t.title||t.request_id;small.textContent=reviewLabels[t.review_decision]||labels[t.status]||t.status;b.append(strong,small);b.onclick=()=>{if(busy||checking)return;selected=t.request_id;savedDetail(t.request_id)};list.append(b)}
  }catch(e){$('agent-save-history').checked=false;if(e.status===401){deny(e);return}const p=document.createElement('p');p.textContent='Chưa thể lưu lịch sử V1 trên Cloud.';list.append(p)}
 
  try{const data=await api('agent_list');if(!Array.isArray(data.tasks))throw Error('Lịch sử cũ chưa sẵn sàng');
@@ -75,7 +87,8 @@ async function refresh(){
  try{
   const session=await api('status');
   if(!session.user){const e=Error('Cần đăng nhập');e.status=401;throw e}
-  authenticated=true;document.body.dataset.agentAuth='ready';$('agent-auth').hidden=true;$('agent-workspace').hidden=false;$('refresh').hidden=false;
+  if(ownerId!==null&&ownerId!==session.user.id){clearReview();selected=null;output='';$('task-output').textContent='';$('task-output').hidden=true;$('result-empty').hidden=false;$('copy').disabled=true}
+  ownerId=session.user.id;authenticated=true;document.body.dataset.agentAuth='ready';$('agent-auth').hidden=true;$('agent-workspace').hidden=false;$('refresh').hidden=false;
   try{
    const data=await api('ai_account_status');
    if(data.freeOnly!==true||typeof data.enabled!=='boolean')throw Error('Trạng thái AI không hợp lệ');
@@ -92,6 +105,19 @@ async function refresh(){
 $('prompt').addEventListener('input',()=>{$('counter').textContent=$('prompt').value.length+' / 4000';invalidate()});
 $('provider').onchange=invalidate;$('fallback').onchange=invalidate;$('agent-save-history').onchange=invalidate;$('agent-consent').addEventListener('change',controls);
 $('refresh').onclick=refresh;
+$('review-confirm').addEventListener('change',controls);
+async function decide(decision){
+ if(!review||review.decision||busy||checking||!authenticated||!$('review-confirm').checked)return;
+ const current=review;busy=true;controls();
+ try{
+  await api('ai_account_decide',{request_id:current.id,review_sha256:current.sha,decision});
+  selected=current.id;await savedDetail(current.id);
+ }catch(e){$('review-status').textContent=e.message+' — mở lại bản nháp để kiểm tra trạng thái.';clearReview();status(e.message+' — mở lại bản nháp để kiểm tra trạng thái.');if(e.status===401)deny(e)}
+ finally{busy=false;await refresh()}
+}
+$('review-approve').onclick=()=>decide('approved');
+$('review-revise').onclick=()=>decide('revision_requested');
+$('review-reject').onclick=()=>decide('rejected');
 $('copy').onclick=async()=>{if(output)try{await navigator.clipboard.writeText(output);status('Đã sao chép kết quả.')}catch{status('Không thể sao chép tự động; hãy chọn văn bản.')}};
 $('task-form').onsubmit=async e=>{
  e.preventDefault();if($('submit-task').disabled||busy||checking||last)return;
@@ -100,7 +126,7 @@ $('task-form').onsubmit=async e=>{
  remember(crypto.randomUUID());busy=true;invalidate();show('Đang gửi yêu cầu','Yêu cầu '+last);
  try{
   const r=await api('ai_account_run',{request_id:last,payload:{role:'atlas',mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});
-  if(r.status==='completed')show('Bản nháp · '+r.provider+' / '+r.model,r.text,true);
+  if(r.status==='completed'){show('Bản nháp · '+r.provider+' / '+r.model,r.text,true);if(saveHistory){selected=last;await savedDetail(last)}}
   else show(labels[r.status]||'Chưa hoàn tất',r.message||'Yêu cầu '+last);
   const terminal=['completed','failed','paused'];
   if(terminal.includes(r.status)&&(!r.reservation||terminal.includes(r.reservation)||r.reservation==='quota_exhausted'))remember(null);
@@ -112,7 +138,7 @@ $('agent-check').onclick=async()=>{
  if(!last||busy||checking||!authenticated)return;
  busy=true;controls();
  try{const r=await api('ai_account_get',{request_id:last});show(labels[r.status]||'Chưa xác định','Yêu cầu '+last+' · '+r.status+' — không tự gửi lại.');
-  if(r.status==='completed'){try{const {task}=await api('ai_account_task',{request_id:last});if(task?.draft)show('Bản nháp đã lưu · '+task.model,task.draft,true)}catch(e){if(e.status===401)throw e}}
+  if(r.status==='completed'){try{const {task}=await api('ai_account_task',{request_id:last});if(task?.draft){show('Bản nháp đã lưu · '+task.model,task.draft,true);setReview(task)}}catch(e){if(e.status===401)throw e}}
   if(['completed','failed','paused'].includes(r.status))remember(null)
  }catch(e){show('Chưa xác định',e.message+' · '+last);if(e.status===401)deny(e)}
  finally{busy=false;await refresh()}

@@ -32,6 +32,17 @@ class Account(unittest.TestCase):
   self.assertEqual(result["status"],"completed")
   self.assertEqual([x[0] for x in calls],["status","ai_task_reserve","ai_task_finish"])
   self.assertEqual(calls[1][1]["prompt"],"fixture");self.assertEqual(calls[2][1]["draft"],"draft")
+ def test_decision_uses_owner_session_and_never_calls_provider(self):
+  calls=[]
+  def bridge(action,**kw):
+   calls.append((action,kw))
+   if action=="ai_task_decide":return {"decision":kw["decision"]}
+   return self.bridge(action,**kw)
+  data={"action":"ai_account_decide","request_id":REQ["request_id"],"review_sha256":"a"*64,"decision":"approved","owner_id":"untrusted"}
+  result=dispatch_account(data,"session",bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
+  self.assertEqual(result["decision"],"approved")
+  self.assertEqual(calls[-1],("ai_task_decide",{"token_hash":"session","request_id":REQ["request_id"],"review_sha256":"a"*64,"decision":"approved"}))
+  with self.assertRaises(Problem):dispatch_account({**data,"review_sha256":"bad"},"session",bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
  def test_history_available_without_provider_approval(self):
   result=dispatch_account({"action":"ai_account_history"},"session",self.bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
   self.assertEqual(result["tasks"],[]);self.assertEqual(self.calls,["status","ai_task_list"])

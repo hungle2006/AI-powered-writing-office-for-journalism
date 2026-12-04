@@ -2,6 +2,11 @@
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
 function fail(status,message){throw Object.assign(new Error(message),{status})}
+// Bind human decisions to the exact owner, request and saved draft.
+async function reviewDigest(owner,id,draft){
+ const bytes=new TextEncoder().encode(JSON.stringify(['office.review.v1',owner,id,draft]));
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+}
 export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
  if(!uuid(owner))fail(401,'Cần đăng nhập');
  const q=(sql,...args)=>db.prepare(sql).bind(...args);
@@ -13,13 +18,25 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
   return {own:row.own,ownCap,total:row.total,totalCap,windowSeconds:86400};
  }
  if(d.action==='ai_task_list'){
-  const rows=await q("SELECT t.request_id,t.role,substr(t.prompt,1,100) AS title,l.status,l.created_at,t.finished_at FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) WHERE t.owner_id=? ORDER BY l.created_at DESC,t.request_id DESC LIMIT 30",owner).all();
+  const rows=await q("SELECT t.request_id,t.role,substr(t.prompt,1,100) AS title,l.status,l.created_at,t.finished_at,r.decision AS review_decision FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) LEFT JOIN ai_task_reviews r ON r.owner_id=t.owner_id AND r.request_id=t.request_id WHERE t.owner_id=? ORDER BY l.created_at DESC,t.request_id DESC LIMIT 30",owner).all();
   return {tasks:rows.results};
  }
  if(!uuid(d.request_id))fail(400,'ID yêu cầu không hợp lệ');
  if(d.action==='ai_task_get'){
-  const task=await q("SELECT t.request_id,t.role,t.prompt,t.draft,t.provider,t.model,t.finished_at,l.status,l.created_at FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) WHERE t.owner_id=? AND t.request_id=?",owner,d.request_id).first();
+  const task=await q("SELECT t.request_id,t.role,t.prompt,t.draft,t.provider,t.model,t.finished_at,l.status,l.created_at,r.decision AS review_decision,r.decided_at FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) LEFT JOIN ai_task_reviews r ON r.owner_id=t.owner_id AND r.request_id=t.request_id WHERE t.owner_id=? AND t.request_id=?",owner,d.request_id).first();
+  if(task?.status==='completed'&&task.draft)task.review_sha256=await reviewDigest(owner,d.request_id,task.draft);
   return {task:task||null};
+ }
+ if(d.action==='ai_task_decide'){
+  if(!hex(d.review_sha256)||!['approved','rejected','revision_requested'].includes(d.decision))fail(400,'Quyết định không hợp lệ');
+  const task=await q("SELECT t.draft,l.status FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) WHERE t.owner_id=? AND t.request_id=?",owner,d.request_id).first();
+  if(!task)fail(404,'Không tìm thấy nhiệm vụ');
+  if(task.status!=='completed'||!task.draft||await reviewDigest(owner,d.request_id,task.draft)!==d.review_sha256)fail(409,'Bản nháp chưa sẵn sàng hoặc đã thay đổi');
+  const row=await q("INSERT INTO ai_task_reviews(owner_id,request_id,draft_sha256,decision,decided_at) SELECT t.owner_id,t.request_id,?,?,? FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) WHERE t.owner_id=? AND t.request_id=? AND t.draft=? AND l.status='completed' ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING decision,decided_at",d.review_sha256,d.decision,now,owner,d.request_id,task.draft).first();
+  if(row)return row;
+  const prior=await q("SELECT decision,decided_at,draft_sha256 FROM ai_task_reviews WHERE owner_id=? AND request_id=?",owner,d.request_id).first();
+  if(prior?.decision===d.decision&&prior.draft_sha256===d.review_sha256)return {decision:prior.decision,decided_at:prior.decided_at};
+  fail(409,'Đã có quyết định hoặc bản nháp thay đổi');
  }
  if(d.action==='ai_quota_get'){
   const row=await q('SELECT status FROM ai_request_ledger WHERE owner_id=? AND request_id=?',owner,d.request_id).first();

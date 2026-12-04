@@ -6,7 +6,7 @@ db.execute("insert into users(id,email,password_hash) values('a','a@example.inva
 db.execute("insert into projects(id,owner_id,payload) values('p','a','{}')")
 baseline = db.execute("SELECT id, owner_id, payload, revision FROM projects").fetchall()
 for _ in range(2):
-    for name in ('migration-ai-ledger.sql', 'migration-devices.sql', 'migration-ai-tasks.sql'):
+    for name in ('migration-ai-ledger.sql', 'migration-devices.sql', 'migration-ai-tasks.sql', 'migration-ai-reviews.sql'):
         db.executescript(pathlib.Path(__file__).with_name(name).read_text())
 assert db.execute("SELECT id, owner_id, payload, revision FROM projects").fetchall() == baseline
 assert db.execute("PRAGMA integrity_check").fetchall() == [('ok',)]

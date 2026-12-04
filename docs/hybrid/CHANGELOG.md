@@ -1,3 +1,8 @@
+## V1 candidate — human draft review (04/12/2026)
+
+- Owner-bound review of exact persisted draft (SHA-256), explicit approval/rejection/revision request, immutable idempotent decision and timestamp. No publishing, new inference or quota consumption on review. Agent page shows review actions for saved completed drafts. Revision request is a recorded decision; creation of a revised task is manual, not automatic.
+- New additive migration requires existing ledger and task migrations. CI fixtures only until isolated Worker/D1 and OAuth acceptance. No production changes.
+
 ## V1 candidate — persistent tasks (04/12/2026)
 
 - Explicit opt-in saves task prompt and completed draft in additive D1 table, alongside the existing ledger. Transactional reservation and completion, owner-scoped list/detail, no replay after uncertain result. Reads remain available after provider approval expires. No keys or browser task persistence.

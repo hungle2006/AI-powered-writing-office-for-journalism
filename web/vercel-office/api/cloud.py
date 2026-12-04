@@ -110,7 +110,7 @@ def dispatch(h,d):
   if t:bridge("logout",token_hash=t)
   h.clear_session();return {"ok":True}
  if not t:raise Problem(401,"Cần đăng nhập")
- if action in ("ai_account_status","ai_account_get","ai_account_run","ai_account_history","ai_account_task"):
+ if action in ("ai_account_status","ai_account_get","ai_account_run","ai_account_history","ai_account_task","ai_account_decide"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
  if action=="downloads_list":
