@@ -16,8 +16,9 @@
 
 - Candidate adds unified gateway, saved tasks/reviews, dashboard, local DAG/memory/research libraries, editor, 3D status and manual Desktop evidence bundle. Feature-level tests are not live acceptance.
 - [ ] Verify exact final head CI and Preview; confirm security regressions and browser fixtures.
-- [ ] Reconcile Worker source with Google/HMAC serving contract; candidate intentionally rejects issuance, cannot replace deployed Worker.
-- [ ] Re-run isolated D1 acceptance for saved task/review migrations and actual HTTP gateway, not just earlier 27 checks.
+- [x] Recovered serving Google/HMAC contract in separate candidate `worker-google.mjs`; explicit environment/allowlist and no legacy inference. Not yet deployed.
+- [x] 23 remote D1 checks using candidate dispatch, synthetic Google assertions, persisted tasks/reviews, ownership and migration reapplication. [Report](d1-rc-acceptance-20261204.json). Disposable DB deleted.
+- [ ] Actual deployed HTTP/OAuth acceptance using separate preview credentials and database. Existing Vercel Preview has no scoped Worker/Google config; no OFFICE_AI_* environment configured. Do not promote an incomplete workflow.
 - [ ] Add durable request recovery, retention/deletion policy, account-scoped editor storage, Web/Desktop pipeline integration and native Windows acceptance.
 
 ## V1.0 Official: chưa đạt
