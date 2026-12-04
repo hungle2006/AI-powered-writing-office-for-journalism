@@ -135,25 +135,36 @@ html body[data-office-palette]:is([data-office-palette="devices"],[data-office-p
   html body[data-office-palette],html body[data-office-palette] *{forced-color-adjust:auto}
 }
 
-/* Office stage — stronger but restrained violet/teal accents around the model.
-   Only the CSS background changes. No new textures, lights, shaders or animation. */
+/* Office stage — dusty blush accents on a cool slate-blue backdrop.
+   All gradients are static behind the existing transparent WebGL canvas.
+   No filter, animated texture, new light, or per-frame rendering work. */
 html body[data-office-palette="office"].editorial-studio #office-panel>.stage #viewport[data-graphics="webgl"]{
   background:
-    radial-gradient(ellipse at 13% 18%,#604675 0%,transparent 56%),
-    radial-gradient(ellipse at 89% 80%,#296466 0%,transparent 55%),
-    radial-gradient(ellipse at 50% 46%,#486388 0%,#293D59 42%,#142035 85%)!important;
+    radial-gradient(ellipse 43% 9% at 50% 78%,#d998b480 0%,#b978a03d 46%,transparent 100%),
+    radial-gradient(ellipse 46% 57% at 46% 44%,#bd829d9c 0%,#a46f9a56 42%,transparent 94%),
+    radial-gradient(ellipse 38% 62% at 0% 0%,#c18ca6a6 0%,#8e709a50 45%,transparent 100%),
+    radial-gradient(ellipse 33% 54% at 100% 100%,#c18ca68c 0%,#94739944 50%,transparent 100%),
+    radial-gradient(ellipse 115% 105% at 50% 57%,#526482 0%,#344e6a 54%,#24374f 100%)!important;
 }
 html body[data-office-palette="office"].editorial-studio #office-panel>.stage[data-night="true"] #viewport[data-graphics="webgl"]{
   background:
-    radial-gradient(ellipse at 13% 18%,#413459 0%,transparent 56%),
-    radial-gradient(ellipse at 89% 80%,#20494F 0%,transparent 55%),
-    radial-gradient(ellipse at 50% 46%,#344C71 0%,#21314B 42%,#101A2B 85%)!important;
+    radial-gradient(ellipse 43% 9% at 50% 78%,#b97a9d65 0%,#98648730 46%,transparent 100%),
+    radial-gradient(ellipse 46% 57% at 46% 44%,#98688b72 0%,#79547a3b 42%,transparent 94%),
+    radial-gradient(ellipse 38% 62% at 0% 0%,#9a6d8d74 0%,transparent 100%),
+    radial-gradient(ellipse 33% 54% at 100% 100%,#96698960 0%,transparent 100%),
+    radial-gradient(ellipse 115% 105% at 50% 57%,#384964 0%,#23354e 54%,#121e32 100%)!important;
 }
 @media(max-width:800px){
   html body[data-office-palette="office"].editorial-studio #office-panel>.stage #viewport[data-graphics="webgl"]{
-    background:radial-gradient(ellipse at 50% 47%,#496587,transparent 74%),linear-gradient(135deg,#4B395E,#18283D 53%,#28565A)!important;
+    background:
+      radial-gradient(ellipse 70% 10% at 50% 68%,#d998b46b 0%,transparent 100%),
+      radial-gradient(ellipse 80% 47% at 45% 47%,#bd829d84 0%,#a46f9a40 43%,transparent 100%),
+      linear-gradient(150deg,#8b6485 0%,#435571 32%,#2c465f 67%,#765d7d 100%)!important;
   }
   html body[data-office-palette="office"].editorial-studio #office-panel>.stage[data-night="true"] #viewport[data-graphics="webgl"]{
-    background:radial-gradient(ellipse at 50% 47%,#344C71,transparent 74%),linear-gradient(135deg,#392D4F,#121D31 53%,#20434A)!important;
+    background:
+      radial-gradient(ellipse 70% 10% at 50% 68%,#b97a9d4d 0%,transparent 100%),
+      radial-gradient(ellipse 80% 47% at 45% 47%,#98688b65 0%,transparent 100%),
+      linear-gradient(150deg,#634a68 0%,#34435e 32%,#1e324b 67%,#53465e 100%)!important;
   }
 }
