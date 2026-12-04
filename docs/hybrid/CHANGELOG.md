@@ -1,5 +1,12 @@
 # Changes
 
+## 2026-12-04 · Merge và dọn dẹp theo yêu cầu
+
+- Merge PR #4 tại ea6fa1d; Safety main 47316820301 thành công; Vercel tự triển khai Production READY.
+- Xóa nhánh PR đã merge, dọn 5 worktree cùng build/package/probe/log QA; giữ code, tệp upload, dữ liệu, Preview, bản Desktop và rollback.
+- Cập nhật tài liệu để phân biệt merge checkpoint đã đạt với các gate V1.0 Official chưa hoàn tất.
+
+
 ## 2026-12-04 · Một Agent và ba provider Free Only
 
 - Nối thư viện một Agent với account gateway, consent SHA, giữ lượt thực thi bền vững và duyệt bản thảo đúng hash; 13 integration test dùng HTTP giả.

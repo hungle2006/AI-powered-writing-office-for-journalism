@@ -1,3 +1,12 @@
+# Checkpoint đã merge · 04/12/2026
+
+- PR #4 merged theo yêu cầu người dùng tại ea6fa1d. [Safety CI main 47316820301](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47316820301): SUCCESS.
+- Mã ứng dụng4e82c3e: [push 47315132198](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47315132198) và [PR 47315140981](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47315140981) SUCCESS. 166 Python, 24 Node tests; 20 evidence/retrieval assertions; 151 public assets.
+- Candidate be189d22…/663580B đã qua Windows WebGL, hồng/navy desktop-mobile ngày/đêm, 12 agents/rig/pause-resume và 2 camera tests. Public bundle không đổi. Chưa so sánh pixel toàn bộ hoặc nghiệm thu GPU vật lý.
+- Production sau merge dpl_5L7k541N6JkpyQaNziwCpo18EpBh READY. Root và Download HTTP 200; AI HTTP 200 enabled=false/freeOnly=true; Cloud health HTTP 200 configured=true/version0.22.0-google-owner. Không suy ra đã đăng nhập hoặc gọi AI thật từ health.
+- Đã xóa nhánh PR, dọn 5 worktree cùng build/package/probe/log QA; workspace main sạch trước các chỉnh sửa tài liệu. Không đụng tệp upload, rollback, bộ cài, Preview hay dữ liệu người dùng.
+- Báo cáo bên dưới ghi quá trình trước merge. Đọc checkpoint đầu trang trước để không chạy lại các kiểm thử đã có bằng chứng. Cập nhật chỉ ở tài liệu sau merge không thay mã ứng dụng đã kiểm thử.
+
 # Cầu nối một Agent và cấu hình Free Only
 
 - 13 integration test mới đạt trên mã ghép: consent đúng SHA, adapter/gateway thật qua HTTP giả, checkpoint/restart, lease/concurrency/idempotency, kết quả chưa rõ không replay, citation IDs lạ bị giữ, kiểm tra phiên và duyệt/reject theo SHA. Không gọi provider thật.

@@ -106,3 +106,15 @@ container's /usr/bin/chromium wrapper points to a missing binary. No candidate
 rendering result is claimed. The new Windows CI job must pass, and camera/rig/
 palette/navigation visual comparison remains required before any public bundle
 replacement. The pinned runtime, agents and asset manifest remain byte-identical.
+
+
+## Verified CI and merge checkpoint
+
+Candidate job144980098866 in Safety push47315132198 at4e82c3e succeeded.
+It exercised the exact be189d22… candidate in Windows software WebGL, verified
+desktop/mobile day/night blush/navy, twelve identities/rigs and pause/resume,
+and confirmed pinned public assets were unchanged. Both camera tests passed.
+PR Safety47315140981 and post-merge main Safety47316820301 also succeeded.
+PR4 merged at ea6fa1d. These results supersede the earlier pending-CI note;
+the local missing-browser observation remains historical. No public bundle
+replacement or full pixel/physical-device equivalence is claimed.

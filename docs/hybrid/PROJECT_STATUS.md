@@ -1,22 +1,16 @@
 # Trạng thái dự án — 04/12/2026
 
-## Mốc Production hiện hành
+## Checkpoint sau merge và dọn dẹp
 
-- GitHub `main` và Production cùng ở `97d30d972434d86d1dc2ba230115b1b8d901b191`. Deployment `dpl_E85yDcsPFj8sZ84BGGP3FuLAKBxg` READY. Build offline xác minh 151 tài nguyên.
-- Safety CI baseline [47308511889](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47308511889) lỗi ở assertion màu WebGL cũ. Source recovery [47308511724](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47308511724) đạt.
-- Endpoint AI đang tắt và Vercel chưa có cấu hình `OFFICE_AI_*`. D1 có schema Google/project/agent hiện hành, thiếu migration quota/thiết bị. Hai migration đã qua thử nghiệm SQLite cục bộ trên dữ liệu mẫu và chạy lại an toàn.
-- Theo dõi thay đổi, phụ thuộc và điều kiện nghiệm thu tại [TASK_BOARD.md](TASK_BOARD.md) và [PR #4](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/4).
-
-## Tiếp tục từ b5a929b
-
-- Xác minh lại Safety push 47311249579 thành công, PR #4 Draft không xung đột. Preview đúng b5a929b vẫn READY; Production giữ 97d30d9.
-- D1 disposable 0c445cdc-ca4b-46ab-a337-9d8324485e0b đạt 27 kiểm tra bằng module dispatch/quota/device thật với phiên giả lập, rồi đã xóa. Không tạo public Worker, không thay OAuth, không gọi provider. Bằng chứng d1-acceptance-20261204.json.
-- Preview /api/cloud trả 503: Cloud preview gắn nhánh lịch sử, secrets Google chỉ ở Production. Đây là blocker tích hợp dù Preview build READY.
-- Người dùng chọn Gemini Free, Groq Free và OpenRouter :free. Chưa có khóa/account/model được xác nhận nên không bật AI.
-- Đã port camera, alpha, ngày/đêm và scheduler từ runtime sang authoring. Candidate dựng lặp lại, 2 kiểm thử camera đạt; CI riêng sẽ kiểm tra render. Giữ nguyên public bundle, chưa chấp nhận candidate để phát hành; xem SOURCE_PARITY.md.
-
-- Thêm thư viện một Agent qua account gateway, giữ lượt thực thi SQLite, draft/provenance và duyệt đúng hash. 13 integration test với HTTP giả đạt trên mã ghép; chưa gắn API/UI hay gọi provider thật.
-- Sửa kiểm tra thời hạn/khóa ngay trước primary và fallback; 4 ca mới đạt trong nhóm account 24. Mẫu cấu hình cả 3 provider giữ tắt; xem FREE_PROVIDER_SETUP.md.
+- Người dùng yêu cầu merge PR #4 và dọn dẹp. PR đã merged tại `ea6fa1d33b7b8c61f555ed3c5c2565a133273b28`; nhánh `work/v1-p0-recovery-20261204` đã xóa trên GitHub, có thể Restore branch tại PR.
+- Safety CI main [47316820301](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47316820301) SUCCESS. Mã PR `4e82c3e` đã có cả push 47315132198 và PR 47315140981 SUCCESS: 166 Python, 24 Node tests,20 assertions evidence/retrieval và 151 public assets. Không chạy lại thủ công các test đã đạt.
+- Vercel tự deploy main sau merge: Production `dpl_5L7k541N6JkpyQaNziwCpo18EpBh` READY ở checkpoint ứng dụng ea6fa1d. Root, Download, AI và Cloud health HTTP 200; AI enabled=false/freeOnly=true; Cloud configured=true. Health không chứng minh OAuth hai tài khoản hoặc AI thật.
+- Giữ deployment `dpl_E85yDcsPFj8sZ84BGGP3FuLAKBxg`/code 97d30d9 làm rollback, giữ Preview và bộ cài/checksum đã phát hành. Không promote Preview, không thay Worker/D1/Google hay kích hoạt provider.
+- Dọn 5 worktree đã tích hợp, các nhánh local đã hợp nhất, build/package/probe/log QA tạm; workspace chính còn main và sạch. Lịch sử các nhánh công việc riêng được lưu dưới archive refs local trước khi bỏ nhánh; mã đã tích hợp có trên main. Tệp người dùng upload không thay đổi.
+- Source renderer đã port và candidate đã qua WebGL/palette/12agents/pause-resume ở CI. Bundle public vẫn giữ nguyên; candidate chưa được chấp nhận thay bundle.
+- Một Agent mới là thư viện checkpoint/consent/review có 13 integration test với HTTP giả; chưa tích hợp API/UI hoặc inference thật. Cấu hình Gemini/Groq/OpenRouter Free vẫn thiếu khóa và phê duyệt account/model.
+- Preview Cloud của checkpoint 4e82c3e trả 503 vì scope env nhánh cũ; Production Cloud health trả 200 nhờ cấu hình Production hiện hành. Không dùng hai kết quả này thay cho nghiệm thu Cloud biệt lập.
+- Tiếp tục các mục chưa đạt tại TASK_BOARD.md và RELEASE_CHECKLIST.md. Các cập nhật chỉ ở tài liệu sau checkpoint này không đổi cây mã ứng dụng đã kiểm thử; chưa gọi dự án là V1.0 Official.
 
 ## Các báo cáo dưới đây là lịch sử, không phải trạng thái deployment hiện tại.
 

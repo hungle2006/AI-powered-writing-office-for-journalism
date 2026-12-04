@@ -1,16 +1,14 @@
 # Merge và release gates · 04/12/2026
 
-## PR #4: điều kiện hợp nhất bản sửa có phạm vi
+## PR #4: đã hợp nhất
 
-- [x] Head đã xác minh: b5a929b, base/main 97d30d9; không xung đột.
-- [x] Safety CI push 47311249579 và PR 47311258927 thành công tại head trên.
-- [x] Preview dpl_7psZ7kAFy4mMKN8sJc6zV6wAVtcw READY đúng head; AI HTTP 200 và vẫn tắt.
-- [x] Giữ bundle giao diện, 12 nhân vật, hồng/navy, giọt nước 1080ms và Web Worker hiệu năng.
-- [ ] Các commit tiếp theo phải có CI tại đúng head; Preview b5a929b không xác minh mã mới.
-- [ ] Review và chuyển Draft sang Ready trước khi merge. Chưa có submitted review tại lần đọc này.
-- [ ] Xác minh bảo vệ nhánh: rulesets API trả rỗng, legacy protection trả 403; chưa thể kết luận không cần approval/check khác.
+- [x] Mã PR 4e82c3e đã qua Safety push 47315132198 và PR 47315140981; Preview đúng head READY.
+- [x] Người dùng yêu cầu merge và dọn dẹp; đã chuyển Ready và merge bằng API với expected head SHA. GitHub chấp nhận, không bỏ qua kiểm tra hoặc force main.
+- [x] Merge checkpoint ea6fa1d; Safety CI main 47316820301 SUCCESS.
+- [x] Vercel tự deploy main; Production checkpoint ea6fa1d READY, root/Download/AI/Cloud health HTTP 200. AI giữ tắt.
+- [x] Nhánh PR đã xóa sau merge; worktree/build/probe QA tạm đã dọn. Giữ rollback 97d30d9, Preview, artifact và dữ liệu đang phục vụ.
 
-P0.2 còn drift nguồn 3D nhưng PR không thay bundle. Xem [SOURCE_PARITY.md](SOURCE_PARITY.md). Merge vào main có thể kích hoạt deploy; chưa merge khi đường phát hành và các gate áp dụng chưa rõ.
+Đây là merge bản sửa đã kiểm thử theo yêu cầu người dùng, không phải chứng nhận V1.0 Official. Những cập nhật dọn tài liệu sau merge không thay cây mã ứng dụng đã được CI xác minh. P0.2 giữ public bundle hiện tại; xem SOURCE_PARITY.md.
 
 ## V1.0 Official: chưa đạt
 
