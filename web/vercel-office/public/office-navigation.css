@@ -1,0 +1,119 @@
+/* Shared navigation — loaded last, scoped to the top-level header only.
+   Existing page-specific controls and editor tab handlers remain intact. */
+html body[data-office-palette] > header.office-global-header {
+  box-sizing:border-box!important;
+  display:grid!important;
+  grid-template-columns:auto minmax(0,1fr) auto!important;
+  grid-template-rows:auto!important;
+  align-items:center!important;
+  justify-content:stretch!important;
+  gap:12px!important;
+  flex:0 0 auto!important;
+  width:calc(100% - 32px)!important;
+  max-width:1800px!important;
+  min-width:0!important;
+  margin:10px auto 0!important;
+  padding:10px 14px!important;
+  height:auto!important;
+  min-height:64px!important;
+  max-height:none!important;
+  background:linear-gradient(110deg,#25334B,#18243A 68%,#203946)!important;
+  border:1px solid #536580!important;
+  border-radius:16px!important;
+  box-shadow:0 5px 16px #080d182e!important;
+}
+html body[data-office-palette] > header.office-global-header > :first-child{
+  grid-column:1!important;grid-row:1!important;order:0!important;
+  min-width:0!important;max-width:100%!important;margin:0!important;
+  justify-self:start!important;align-self:center!important;
+}
+html body[data-office-palette] > header.office-global-header > :first-child :is(h1,b,strong){
+  font-size:16px!important;line-height:1.25!important;white-space:nowrap!important;
+  color:#F1F5FF!important;margin:0!important;
+}
+html body[data-office-palette] > header.office-global-header > :first-child :is(.eyebrow,small){
+  font-size:9px!important;line-height:1.25!important;color:#B5C1D5!important;
+}
+html body[data-office-palette] > header.office-global-header > #office-global-nav{
+  box-sizing:border-box!important;grid-column:2!important;grid-row:1!important;
+  order:0!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  align-items:stretch!important;justify-content:center!important;gap:3px!important;
+  width:100%!important;min-width:0!important;max-width:none!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:4px!important;
+  background:#101A2B!important;border:1px solid #40516C!important;
+  border-radius:12px!important;box-shadow:none!important;
+  overflow:visible!important;
+}
+html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):nth-child(n){
+  box-sizing:border-box!important;display:flex!important;flex:1 1 auto!important;
+  flex-direction:row!important;align-items:center!important;justify-content:center!important;
+  grid-column:auto!important;grid-row:auto!important;gap:0!important;order:0!important;
+  width:auto!important;min-width:0!important;max-width:none!important;
+  height:auto!important;min-height:40px!important;max-height:none!important;
+  margin:0!important;padding:8px 7px!important;
+  background:transparent!important;color:#C4D0E5!important;
+  border:1px solid transparent!important;border-radius:8px!important;box-shadow:none!important;
+  font-family:inherit!important;font-size:12px!important;font-weight:600!important;
+  line-height:1.2!important;white-space:nowrap!important;text-align:center!important;
+  text-decoration:none!important;cursor:pointer!important;transform:none!important;
+}
+html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):nth-child(n)::before,
+html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):nth-child(n)::after{content:none!important;display:none!important}
+html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):hover{
+  background:#26354E!important;color:#F1F5FF!important;
+}
+html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(button[aria-pressed=true],a[aria-current=page],a[aria-current=location],button[aria-current=page]):nth-child(n){
+  background:linear-gradient(145deg,#FFB69D,#FF9B7E)!important;color:#271A15!important;
+  border-color:#FFC2AA!important;box-shadow:none!important;
+}
+html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):focus-visible{
+  outline:2px solid #70E1DC!important;outline-offset:1px!important;
+}
+html body[data-office-palette] > header.office-global-header > :is(.topright,.cloud-header-end,.agent-version,.account-label,.office-header-meta){
+  grid-column:3!important;grid-row:1!important;order:0!important;
+  align-self:center!important;justify-self:end!important;min-width:0!important;max-width:160px!important;
+  margin:0!important;gap:6px!important;color:#B5C1D5!important;font-size:11px!important;
+}
+html body[data-office-palette] > header.office-global-header .topright #project-indicator{
+  max-width:105px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
+}
+html body[data-office-palette] > header.office-global-header .office-header-meta:empty{display:none!important}
+html body[data-office-palette] > header.office-global-header :is(.cloud-header-end .private-label,.agent-version){white-space:nowrap!important;}
+html body[data-office-palette] > header.office-global-header .cloud-header-end #logout{
+  min-height:36px!important;padding:7px 9px!important;font-size:12px!important;white-space:nowrap!important;
+}
+@media(max-width:1199px){
+ html body[data-office-palette] > header.office-global-header{
+  grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;
+  gap:8px!important;min-height:0!important;
+ }
+ html body[data-office-palette] > header.office-global-header > #office-global-nav{
+  grid-column:1/-1!important;grid-row:2!important;
+ }
+ html body[data-office-palette] > header.office-global-header > :is(.topright,.cloud-header-end,.agent-version,.account-label,.office-header-meta){
+  grid-column:2!important;grid-row:1!important;
+ }
+}
+@media(max-width:800px){
+ html body[data-office-palette] > header.office-global-header{
+  width:calc(100% - 16px)!important;margin:8px auto 0!important;padding:8px!important;gap:6px!important;border-radius:14px!important;
+ }
+ html body[data-office-palette] > header.office-global-header > #office-global-nav{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(2,auto)!important;
+  grid-auto-rows:auto!important;gap:3px!important;padding:3px!important;
+ }
+ html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):nth-child(n){
+  width:100%!important;min-height:38px!important;padding:6px 3px!important;
+  font-size:clamp(10px,2.9vw,12px)!important;white-space:normal!important;overflow-wrap:normal!important;
+ }
+ html body[data-office-palette] > header.office-global-header > :first-child :is(h1,strong,b){font-size:14px!important;}
+ html body[data-office-palette] > header.office-global-header > :is(.topright,.cloud-header-end,.agent-version,.account-label,.office-header-meta){
+  max-width:112px!important;font-size:10px!important;
+ }
+ html body[data-office-palette] > header.office-global-header .cloud-header-end .private-label{display:none!important}
+ html body[data-office-palette] > header.office-global-header .topright #project-indicator{max-width:68px!important}
+}
+@media(forced-colors:active){
+ html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a[aria-current],button[aria-pressed=true]){outline:2px solid Highlight!important}
+}

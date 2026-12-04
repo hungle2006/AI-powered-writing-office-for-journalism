@@ -64,7 +64,7 @@ if(mobileStage&&!mobileStage.querySelector('.mobile-scene-info')){
 }
 
 // V28.0 entry point, separate from renderer tabs.
-if(v24nav){const b=document.createElement('button');b.type='button';b.id='agent-tab';b.textContent='Agent';b.onclick=()=>location.href='./agent.html';v24nav.append(b)}
+if(v24nav){const b=document.createElement('button');b.type='button';b.id='agent-tab';b.textContent='Agent';b.onclick=()=>location.href='./agent.html';v24nav.insertBefore(b,$('hybrid-tab'))}
 
 // Presentation-only refinements. Existing workflow and 3D controls stay mounted.
 const polishText=(selector,text)=>{const el=document.querySelector(selector);if(el)el.textContent=text;};
