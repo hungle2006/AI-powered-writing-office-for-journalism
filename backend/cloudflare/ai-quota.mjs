@@ -17,6 +17,24 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
   const row=await q('SELECT COALESCE(SUM(CASE WHEN owner_id=? THEN reserved ELSE 0 END),0) AS own, COALESCE(SUM(reserved),0) AS total FROM ai_request_ledger WHERE created_at>?',owner,cutoff).first();
   return {own:row.own,ownCap,total:row.total,totalCap,windowSeconds:86400};
  }
+ if(d.action==='ai_task_overview'){
+  // Counts cover all owner-saved V1 tasks, not the 30-item history window.
+  // A reservation is not proof of running inference; review is a held outcome.
+  const result=await q("SELECT t.role,l.status,r.decision,COUNT(*) AS count FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) LEFT JOIN ai_task_reviews r ON r.owner_id=t.owner_id AND r.request_id=t.request_id WHERE t.owner_id=? GROUP BY t.role,l.status,r.decision",owner).all();
+  const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
+  const empty=()=>({total:0,reserved:0,completed:0,failed:0,paused:0,review:0,waiting_approval:0,approved:0,rejected:0,revision_requested:0});
+  const totals=empty(),byRole=roles.map(role=>({role,...empty()}));
+  for(const row of result.results){
+   const role=byRole.find(x=>x.role===row.role);
+   if(!role||!['reserved','completed','failed','paused','review'].includes(row.status)||!Number.isSafeInteger(row.count)||row.count<1)fail(503,'Dữ liệu tổng quan không hợp lệ');
+   if(row.decision!=null&&(row.status!=='completed'||!['approved','rejected','revision_requested'].includes(row.decision)))fail(503,'Dữ liệu duyệt không hợp lệ');
+   for(const target of [totals,role]){
+    target.total+=row.count;target[row.status]+=row.count;
+    if(row.status==='completed')target[row.decision||'waiting_approval']+=row.count;
+   }
+  }
+  return {schema:'office.command-summary.v1',scope:'saved_v1_tasks',as_of:now,totals,roles:byRole};
+ }
  if(d.action==='ai_task_list'){
   const rows=await q("SELECT t.request_id,t.role,substr(t.prompt,1,100) AS title,l.status,l.created_at,t.finished_at,r.decision AS review_decision FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) LEFT JOIN ai_task_reviews r ON r.owner_id=t.owner_id AND r.request_id=t.request_id WHERE t.owner_id=? ORDER BY l.created_at DESC,t.request_id DESC LIMIT 30",owner).all();
   return {tasks:rows.results};

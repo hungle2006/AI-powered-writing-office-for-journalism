@@ -1,3 +1,8 @@
+## V1 candidate — AI Command Center (04/12/2026)
+
+- Added authenticated owner-scoped aggregate endpoint for all saved V1 tasks, review decisions and 12-role counts, separate from 30-item history. No prompt/draft or other-account data returned. Reservation is explicitly not evidence of live inference.
+- Added collapsible Agent history dashboard with validated totals, read-only quota/configuration summary, missing data state and responsive grid. No polling, new migration or AI calls. Existing local research/memory, devices and 3D events remain disconnected. Preview Worker/D1 acceptance still required.
+
 ## V1 candidate — public research metadata (04/12/2026)
 
 - Added consent-bound Crossref works and PubMed ESearch/ESummary discovery, fixed HTTPS hosts, no redirects/proxies/retry, bounded JSON and query size, normalized DOI, registry IDs, access date and response SHA256. Bibliography is explicitly selected and remains separate from verified evidence when transferred to the three-agent pipeline. No invented DOI, full text claim or AI request.

@@ -43,6 +43,15 @@ class Account(unittest.TestCase):
   self.assertEqual(result["decision"],"approved")
   self.assertEqual(calls[-1],("ai_task_decide",{"token_hash":"session","request_id":REQ["request_id"],"review_sha256":"a"*64,"decision":"approved"}))
   with self.assertRaises(Problem):dispatch_account({**data,"review_sha256":"bad"},"session",bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
+ def test_overview_read_only_with_session_and_no_provider(self):
+  calls=[]
+  def bridge(action,**kw):
+   calls.append((action,kw))
+   if action=="ai_task_overview":return {"schema":"office.command-summary.v1"}
+   return self.bridge(action,**kw)
+  result=dispatch_account({"action":"ai_account_overview","owner_id":"untrusted"},"session",bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
+  self.assertEqual(result["schema"],"office.command-summary.v1")
+  self.assertEqual(calls[-1],("ai_task_overview",{"token_hash":"session"}))
  def test_history_available_without_provider_approval(self):
   result=dispatch_account({"action":"ai_account_history"},"session",self.bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
   self.assertEqual(result["tasks"],[]);self.assertEqual(self.calls,["status","ai_task_list"])

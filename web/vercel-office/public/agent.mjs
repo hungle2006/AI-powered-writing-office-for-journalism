@@ -14,6 +14,32 @@ async function api(action,data={}){
  const result=await response.json();if(!response.ok){const e=new Error(result.error||'Không kết nối được');e.status=response.status;throw e}return result;
 }
 function slot(id){const v=$(id).value;return v===''?null:catalog[Number(v)]||null}
+const commandRoles=[['atlas','Atlas'],['sofia','Sofia'],['leo','Leo'],['oliver','Oliver'],['mia','Mia'],['noah','Noah'],['eva','Eva'],['kai','Kai'],['emma','Emma'],['luna','Luna'],['hugo','Hugo'],['iris','Iris']];
+const commandKeys=['total','reserved','completed','failed','paused','review','waiting_approval','approved','rejected','revision_requested'];
+function clearCommand(message='Chưa xác minh dữ liệu nhiệm vụ.'){
+ $('command-status').textContent=message;$('command-metrics').replaceChildren();$('command-roles').replaceChildren();$('command-provider').textContent='Chưa xác minh cấu hình AI.';
+}
+function commandProvider(data){
+ const n=data.remainingRequests;
+ $('command-provider').textContent=(data.enabled===true?'Cấu hình được duyệt; chưa kiểm chứng provider.':'AI đang khóa hoặc hết quota.')+(Number.isSafeInteger(n)&&n>=0?' · '+n+' yêu cầu ứng dụng còn lại.':' · Chưa xác minh quota.');
+}
+function validCounts(v){
+ return v&&commandKeys.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)&&v.total===v.reserved+v.completed+v.failed+v.paused+v.review&&v.completed===v.waiting_approval+v.approved+v.rejected+v.revision_requested;
+}
+async function overview(){
+ try{
+  const d=await api('ai_account_overview');
+  if(d.schema!=='office.command-summary.v1'||d.scope!=='saved_v1_tasks'||!Number.isSafeInteger(d.as_of)||d.as_of<0||!validCounts(d.totals)||!Array.isArray(d.roles)||d.roles.length!==12||!commandRoles.every(([id])=>d.roles.filter(r=>r.role===id&&validCounts(r)).length===1)||!commandKeys.every(k=>d.roles.reduce((n,r)=>n+r[k],0)===d.totals[k]))throw Error('Dữ liệu tổng quan chưa hợp lệ');
+  const make=(title,value)=>{const cell=document.createElement('div'),label=document.createElement('small'),n=document.createElement('strong');label.textContent=title;n.textContent=String(value);cell.append(label,n);return cell};
+  const names=[['total','Đã lưu'],['reserved','Đã giữ quota'],['completed','Có bản nháp'],['waiting_approval','Chờ duyệt'],['approved','Đã duyệt'],['revision_requested','Yêu cầu sửa'],['rejected','Từ chối'],['failed','Thất bại'],['paused','Tạm dừng'],['review','Cần kiểm tra']];
+  $('command-metrics').replaceChildren(...names.map(([k,title])=>make(title,d.totals[k])));
+  $('command-roles').replaceChildren(...commandRoles.map(([id,name])=>{const r=d.roles.find(x=>x.role===id);return make(name,r.total+' nhiệm vụ · '+r.waiting_approval+' chờ duyệt')}));
+  $('command-status').textContent='Dữ liệu lúc '+new Date(d.as_of*1000).toLocaleString('vi-VN')+' · Toàn bộ nhiệm vụ V1 đã lưu';
+ }catch(e){
+  $('command-metrics').replaceChildren();$('command-roles').replaceChildren();$('command-status').textContent='Chưa có dữ liệu tổng quan đã xác minh.';
+  if(e.status===401)throw e;
+ }
+}
 const reviewLabels={approved:'Đã phê duyệt',rejected:'Đã từ chối',revision_requested:'Yêu cầu sửa'};
 function clearReview(){review=null;$('agent-review').hidden=true;$('review-confirm').checked=false}
 function setReview(task){
@@ -48,7 +74,7 @@ function applyCatalog(values){
  }
 }
 function deny(e){
- if(e.status===401){clearReview();ownerId=null;authenticated=false;ready=false;output='';selected=null;$('task-output').textContent='';$('task-output').hidden=true;$('task-list').replaceChildren();$('events').replaceChildren();$('copy').disabled=true;$('result-empty').hidden=false;document.body.dataset.agentAuth='required';$('agent-auth').hidden=false;$('agent-workspace').hidden=true;status('Cần đăng nhập Google.')}
+ if(e.status===401){clearCommand('Cần đăng nhập để xem dữ liệu.');clearReview();ownerId=null;authenticated=false;ready=false;output='';selected=null;$('task-output').textContent='';$('task-output').hidden=true;$('task-list').replaceChildren();$('events').replaceChildren();$('copy').disabled=true;$('result-empty').hidden=false;document.body.dataset.agentAuth='required';$('agent-auth').hidden=false;$('agent-workspace').hidden=true;status('Cần đăng nhập Google.')}
  else{status(e.message);$('refresh').hidden=false}
 }
 async function details(id){
@@ -83,7 +109,7 @@ async function history(){
 }
 async function refresh(){
  if(busy||checking)return;
- checking=true;ready=false;controls();status('Đang kiểm tra phiên và quota…');
+ checking=true;ready=false;clearCommand('Đang kiểm tra dữ liệu…');controls();status('Đang kiểm tra phiên và quota…');
  try{
   const session=await api('status');
   if(!session.user){const e=Error('Cần đăng nhập');e.status=401;throw e}
@@ -92,13 +118,14 @@ async function refresh(){
   try{
    const data=await api('ai_account_status');
    if(data.freeOnly!==true||typeof data.enabled!=='boolean')throw Error('Trạng thái AI không hợp lệ');
+   commandProvider(data);
    applyCatalog(Array.isArray(data.approvedConnections)?data.approvedConnections.filter(x=>x&&['provider','model','connection'].every(k=>typeof x[k]==='string')):[]);
    ready=data.enabled===true&&data.code==='ready'&&catalog.length>0&&Number.isInteger(data.remainingRequests)&&data.remainingRequests>0;
    $('provider-note').textContent=data.reason||'AI chưa sẵn sàng';
    $('quota').textContent=ready?data.remainingRequests+' yêu cầu còn lại theo quota ứng dụng (không phải số dư provider)':'Chưa cho phép gọi AI.';
    status(ready?'Đã xác thực · Free Only':'Đã đăng nhập · AI đang khóa');
   }catch(e){applyCatalog([]);$('provider-note').textContent=e.message;$('quota').textContent='Chưa cho phép gọi AI.';if(e.status===401)throw e;status('Đã đăng nhập · AI chưa sẵn sàng')}
-  if(authenticated)await history();
+  if(authenticated){await overview();await history()}
  }catch(e){deny(e)}
  finally{checking=false;invalidate()}
 }

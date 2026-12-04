@@ -73,6 +73,8 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  # Read-only recovery stays available to the verified owner after AI approval expires.
  if action=="ai_account_get":
   return bridge("ai_quota_get",token_hash=token,request_id=request_id(d))
+ if action=="ai_account_overview":
+  return bridge("ai_task_overview",token_hash=token)
  if action=="ai_account_history":
   return bridge("ai_task_list",token_hash=token)
  if action=="ai_account_task":

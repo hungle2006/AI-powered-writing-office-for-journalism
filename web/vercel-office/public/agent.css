@@ -612,3 +612,13 @@ html body.agent-studio .result-paper #result-empty svg {color:var(--ec-cyan)!imp
 }
 @media(prefers-reduced-motion:reduce) {html body:is(.editorial-studio,.agent-studio,.settings-studio,.mirror-cloud) button {transition:none!important;}}
 
+
+/* Command center: compact, no animation or additional runtime dependencies. */
+#command-center {margin:0 0 12px;overflow-wrap:anywhere}
+#command-center summary{cursor:pointer;font-weight:650;min-height:36px;display:list-item;padding:7px 0}
+#command-center p{margin:8px 0;line-height:1.5;font-size:12px}
+.command-metrics,.command-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.command-metrics>div,.command-roles>div{min-width:0;border:1px solid #61768b80;background:#24354a55;border-radius:8px;padding:8px;display:grid;gap:4px}
+.command-metrics small,.command-roles small{font-size:11px;line-height:1.35;color:inherit;opacity:.85}
+.command-metrics strong{font-size:19px;font-variant-numeric:tabular-nums}.command-roles strong{font-size:11px;font-weight:550;line-height:1.45}
+@media(max-width:380px){.command-roles{grid-template-columns:1fr}}

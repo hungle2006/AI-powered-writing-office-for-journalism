@@ -3,7 +3,7 @@ from pathlib import Path
 p=Path("api/cloud.py")
 s=p.read_text(encoding="utf-8")
 anchor=' if not t:raise Problem(401,"Cần đăng nhập")\n'
-route=''' if action in ("ai_account_status","ai_account_get","ai_account_run","ai_account_history","ai_account_task","ai_account_decide"):
+route=''' if action in ("ai_account_status","ai_account_get","ai_account_run","ai_account_history","ai_account_task","ai_account_decide","ai_account_overview"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
 '''
