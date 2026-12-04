@@ -1,7 +1,7 @@
 name: Local engine and AI safety
 on:
   push:
-    branches: ['hybrid/source-stabilization-v30', 'work/**']
+    branches: ['main', 'work/**']
     paths: &safety_paths ['backend/cloudflare/**', 'web/vercel-office/**', 'services/local_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   pull_request:
     paths: *safety_paths

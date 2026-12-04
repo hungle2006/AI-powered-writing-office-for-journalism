@@ -1,28 +1,36 @@
-# AI Writing Office — Foundation
+# AI Writing Office
 
-Two independent execution environments: Blender 4.5 LTS for assets and Python LangGraph for AI workflows.
+Văn phòng AI phục vụ báo chí, nghiên cứu và soạn thảo. **Production:** https://ai-writing-office.vercel.app/
 
-## GitHub Actions
-Open Actions → Foundation CI → Run workflow. The Blender job generates a procedural room smoke-test scene (.blend, .glb, .png); the AI job tests a deterministic Data-to-Paper flow with SQLite checkpoints and human approval. Outputs are downloadable artifacts. Neither job requires an API key.
+## Nguồn chuẩn và phạm vi
 
-The room is a technical test, not the final office or rigged characters. The fixture AI mode is not a live LLM.
+- `main` là nhánh chuẩn cho phát triển mới sau khi đồng bộ với Production và dọn lịch sử khỏi cây làm việc.
+- Production đã được xác minh ở commit `f2c0eb51b221ce55117c326aa5ac85f6ccc13190`, deployment `dpl_AjPfptXr2jqokvSAAyjXmAj8k8Xf`. Bản dọn repository giữ nguyên cây ứng dụng đã triển khai.
+- `web/vercel-office/`: duy nhất một gốc triển khai web, gồm API Python và 142 tài nguyên public được kiểm tra checksum.
+- `desktop/`: Windows Tauri 2, tìm kiếm thư mục cục bộ và Evidence Pack; bộ cài có tại [Download](https://ai-writing-office.vercel.app/downloads.html).
+- `backend/cloudflare/`: Worker, D1 schema, migration và kiểm thử; không chạy migration tự động.
+- `services/ai/`, `services/local_engine/`: AI router, workflow và local engine.
+- `web/studio-natural/`, `web/studio-compact/`, `web/galaxy-theme/`, `scripts/blender/`, `scripts/characters/`, `data/characters/`: nguồn dựng, công cụ chỉnh sửa và kiểm thử 3D/UI; không phải website hoặc deployment riêng.
+- `docs/hybrid/`: tài liệu hiện trạng, release gates và lịch sử.
 
-## Local AI
+## Build và kiểm tra
+
+Từ checkout sạch:
+
 ```sh
-python -m venv .venv
-source .venv/bin/activate
-pip install -r services/ai/requirements.txt
-python -m unittest discover -s services/ai/tests -v
-python services/ai/demo.py
+python web/vercel-office/build_ui.py
+python scripts/recover_production_ui.py --verify
+python scripts/prepare_offline_preview.py --output build/offline-office
+npm ci --ignore-scripts
+npm test
 ```
 
-To use a real model locally, set OFFICE_PROVIDER=live, OFFICE_MODEL, OFFICE_BASE_URL and OFFICE_API_KEY in the shell and run the demo. Use a trusted OpenAI-compatible endpoint, e.g. https://api.groq.com/openai/v1 or https://api.openai.com/v1. The key and data are sent only to the configured endpoint. The generated text must exactly match verified fixture facts; human approval is required even if verification passes. This is a narrow test, not a general fact checker.
+Vercel: root `web/vercel-office`, build `python build_ui.py`, output `public`. Build không tải tài nguyên từ Production. Khi chỉnh sửa public assets, cập nhật manifest có chủ đích bằng `python scripts/update_asset_manifest.py` sau khi stage các file mới; không tự tạo lại manifest trong build.
 
-## Local Blender (4.5 LTS)
-```sh
-blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_office.py -- --output-dir build/office
-python scripts/blender/validate_assets.py build/office
-```
+Desktop: xem [desktop/README.md](desktop/README.md). CI hiện hành: Local engine and AI safety, Hybrid source recovery, Windows Desktop Preview, Publish build downloads. Lịch sử các workflow/preview cũ vẫn nằm trong Git.
 
-## Security / limitations
-Public repo: do not commit secrets, private reports, or live model output. CI runs only synthetic fixture data; artifacts are public to authorized repo readers. No live web app, long-running worker, production auth, external research connectors, or PostgreSQL deployment yet. GitHub runners are ephemeral and CPU-only by default. Production needs a persistent worker, database and private storage.
+## Bảo mật và giới hạn
+
+Không commit API key, token, dữ liệu cá nhân, kết quả nghiên cứu riêng tư hoặc thông tin phiên đăng nhập. AI thật vẫn cần tài khoản, nhà cung cấp và cấu hình miễn phí được phê duyệt; hiện chưa có bằng chứng nghiệm thu toàn bộ 12 Agent. Build không chứng minh hoạt động đăng nhập Google hay cài đặt Windows trên máy sạch.
+
+[Trạng thái hiện tại](docs/hybrid/PROJECT_STATUS.md) · [Triển khai](docs/hybrid/DEPLOYMENT.md) · [Dọn repository và khôi phục](docs/hybrid/REPOSITORY_CLEANUP.md)

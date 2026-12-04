@@ -1,7 +1,7 @@
 name: Hybrid source recovery
 on:
   push:
-    branches: ['hybrid/source-stabilization-v30', 'work/**']
+    branches: ['main', 'work/**']
     paths:
       - 'scripts/recover_production_ui.py'
       - 'scripts/audit_production_source.py'

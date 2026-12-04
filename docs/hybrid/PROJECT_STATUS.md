@@ -1,5 +1,16 @@
 # Trạng thái dự án — 04/12/2026
 
+## Mốc Production hiện hành
+
+- Website: https://ai-writing-office.vercel.app/ — Deployment `dpl_AjPfptXr2jqokvSAAyjXmAj8k8Xf`, READY.
+- Commit Production: `f2c0eb51b221ce55117c326aa5ac85f6ccc13190`, nhánh `ui/cloud-workspace-polish-20261204`. Build Vercel ngày 04/12 xác minh offline 142/142 tài nguyên public; có liên kết Download, Cloud UI mới, cấu hình AI và Hybrid.
+- Các checkpoint main cũ, Hybrid, Live AI, V1 readiness và Download đều là tổ tiên của commit này. Repo cleanup kế thừa chính xác commit Production; toàn bộ cây `web/vercel-office/` và `desktop/`, `backend/`, `services/` được bảo toàn byte-for-byte.
+- Luồng AI thật còn khóa (enabled:false trong kiểm tra ngày 04/12), các giới hạn và phê duyệt vẫn bắt buộc. Không đánh đồng build thành công với nghiệm thu đăng nhập, cài Windows sạch hoặc orchestration AI thật.
+- Xem REPOSITORY_CLEANUP.md để biết phạm vi dọn, nguồn build, phục hồi và những phần còn giữ.
+
+## Các báo cáo dưới đây là lịch sử, không phải trạng thái deployment hiện tại.
+
+
 ## Bản hợp nhất UI + Backend + Download
 
 Trạng thái mới nhất nằm trong UNIFIED_DOWNLOADS.md. Nhánh work/unified-downloads-20261204 đã gộp 04d1418 với aa25971 và khôi phục gateway Google/HMAC Production đúng SHA1 trước khi thêm routes. Điều kiện đối chiếu gateway đã được giải quyết; các ghi chú thiếu gateway bên dưới thuộc checkpoint trước.

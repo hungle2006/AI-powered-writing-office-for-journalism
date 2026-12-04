@@ -1,4 +1,18 @@
-# GitHub / Vercel recovery
+# GitHub / Vercel deployment
+
+## Production hiện hành — 04/12/2026
+
+- Project Vercel: ai-writing-office, team hope-1091.
+- Production: https://ai-writing-office.vercel.app/
+- Deployment READY: `dpl_AjPfptXr2jqokvSAAyjXmAj8k8Xf`.
+- Source: `f2c0eb51b221ce55117c326aa5ac85f6ccc13190` (Cloud UI polish).
+- Previous Production rollback: `dpl_7dmzgHx3ZZ55qWDHGsis2nRA4sar`.
+- Root directory: `web/vercel-office`; command: `python build_ui.py`; output: `public`.
+- Build verifies the active manifest (142 pinned assets), offline. Do not use legacy hydration or patch chains.
+- Repository cleanup is source-management only: retain the exact deployed app subtree; no Production redeploy, migration, auth or environment changes required for the cleanup itself.
+
+## Historical deployment records (not the current release instructions)
+
 
 ## Unified source deployment — 2026-12-04
 
