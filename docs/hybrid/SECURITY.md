@@ -1,5 +1,11 @@
 # Security
 
+## PR #5 — release hardening (candidate, not deployed)
+
+- Strict UTF-8 JSON at Vercel gateway: reject duplicate keys, non-finite numbers, lone surrogates, invalid/truncated lengths, ambiguous transfer encoding, invalid actions before dispatch. OAuth rejects repeated state/code and empty/oversized subject.
+- Preview Worker reads a capped body stream, validates UTF-8/JSON/content type and refuses retired lookup/register/issue routes (and unsupported Google issuance). Existing sessions in fixtures are not proof of Google authentication.
+- **Critical release blocker:** Git Worker is still preview OIDC + legacy session table; current serving Worker uses recovered Google/HMAC contracts. Do not overwrite deployed Worker with this candidate. Isolated environment with compatible identity, dedicated OAuth setup, D1 migration/acceptance and actual provider verification remain mandatory. Public rule-based editorial/demo endpoints remain bounded but unauthenticated; distributed rate limiting and production profiling are open. No claims of complete security.
+
 ## Checkpoint 04/12/2026
 
 Only an explicit provider 429 rejection permits automatic fallback; 503 and ambiguous failures never replay. Complete model responses must carry finish_reason=stop and stay within output/byte limits; blocked, partial and malformed output fails closed. OpenRouter foundation also rejects paid model IDs despite accidental operator approval. Both legacy graph live modes are disabled so arbitrary base URL/client retry cannot bypass approved account controls.

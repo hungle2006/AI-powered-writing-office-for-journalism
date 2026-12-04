@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {importTask,exactContent,approved,recordVersion,compareVersion,exportHTML} from './public/editor-versions.mjs';
+const id='aaaaaaaa-1111-1111-1111-111111111111';
+function draft(){return importTask({request_id:id,status:'completed',draft:'# Bản nháp',role:'mia',model:'fixture',review_decision:'approved'},id,'local',1)}
+test('import creates fresh unapproved local project and rejects mismatched task',()=>{const p=draft();assert.equal(p.status,'draft');assert.equal(p.origin.request_id,id);assert.equal(p.sources[0].text,'');assert.equal(approved(p),false);assert.throws(()=>importTask({request_id:id,status:'reserved',draft:'text'},id,'local'));assert.throws(()=>importTask({request_id:id,status:'completed',draft:'text'},'bbbbbbbb-1111-1111-1111-111111111111','local'))});
+test('approval binds exact text, title, source and origin',()=>{const p=draft();p.status='approved';p.approvedContent=exactContent(p);assert.equal(approved(p),true);p.sources[0].text='changed';assert.equal(approved(p),false);assert.throws(()=>exportHTML(p))});
+test('version storage bounded, deduplicated, and comparison honest',()=>{const p=draft();for(let i=0;i<10;i++){p.draft='version '+i;p.versions=recordVersion(p,i)}assert.equal(p.versions.length,8);assert.equal(recordVersion(p),p.versions);assert.deepEqual(compareVersion('a\nb\nc','a\nx\ny\nc'),{unchanged:2,removed:1,added:2});p.draft='x'.repeat(120001);assert.throws(()=>recordVersion(p))});
+test('HTML export escapes malicious content and disables external requests',()=>{const p=draft();p.topic='<script>bad</script>';p.draft='<img src=x onerror=alert(1)>';p.status='approved';p.approvedContent=exactContent(p);const h=exportHTML(p);assert.ok(h.includes('&lt;img'));assert.ok(!h.includes('<img'));assert.ok(!h.includes('<script>'));assert.ok(h.includes("default-src 'none'"))});

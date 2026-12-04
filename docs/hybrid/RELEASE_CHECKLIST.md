@@ -10,6 +10,17 @@
 
 Đây là merge bản sửa đã kiểm thử theo yêu cầu người dùng, không phải chứng nhận V1.0 Official. Những cập nhật dọn tài liệu sau merge không thay cây mã ứng dụng đã được CI xác minh. P0.2 giữ public bundle hiện tại; xem SOURCE_PARITY.md.
 
+## PR #5 — candidate scope
+
+- Recovered Google/HMAC contract into separate `worker-google.mjs` (production/preview explicit environment and owner email allowlist; no secrets or live identity copied into code). Existing Worker remains deployed. Candidate disables legacy AI creation at both gateways and preserves history. Additive `migration-google-contract.sql` and synthetic contract tests; actual OAuth/provider/native Windows acceptance remains open.
+
+- Candidate adds unified gateway, saved tasks/reviews, dashboard, local DAG/memory/research libraries, editor, 3D status and manual Desktop evidence bundle. Feature-level tests are not live acceptance.
+- [ ] Verify exact final head CI and Preview; confirm security regressions and browser fixtures.
+- [x] Recovered serving Google/HMAC contract in separate candidate `worker-google.mjs`; explicit environment/allowlist and no legacy inference. Not yet deployed.
+- [x] 23 remote D1 checks using candidate dispatch, synthetic Google assertions, persisted tasks/reviews, ownership and migration reapplication. [Report](d1-rc-acceptance-20261204.json). Disposable DB deleted.
+- [ ] Actual deployed HTTP/OAuth acceptance using separate preview credentials and database. Existing Vercel Preview has no scoped Worker/Google config; no OFFICE_AI_* environment configured. Do not promote an incomplete workflow.
+- [ ] Add durable request recovery, retention/deletion policy, account-scoped editor storage, Web/Desktop pipeline integration and native Windows acceptance.
+
 ## V1.0 Official: chưa đạt
 
 - [x] Có baseline/rollback Production 97d30d9, deployment dpl_E85yDcsPFj8sZ84BGGP3FuLAKBxg.

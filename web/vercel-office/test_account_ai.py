@@ -11,8 +11,9 @@ class Account(unittest.TestCase):
  def bridge(self,action,**kw):
   self.calls.append(action)
   if action=="status":return {"user":{"id":OWNER}}
-  if action=="ai_quota_reserve":return {"granted":self.granted,"status":"reserved"}
-  if action=="ai_quota_finish":
+  if action in ("ai_task_list","ai_task_get","ai_quota_get"):return {"status":"completed","tasks":[]}
+  if action in ("ai_quota_reserve","ai_task_reserve"):return {"granted":self.granted,"status":"reserved"}
+  if action in ("ai_quota_finish","ai_task_finish"):
    if self.finish_error:raise RuntimeError()
    return {"status":kw["status"]}
   raise AssertionError(action)
@@ -22,6 +23,44 @@ class Account(unittest.TestCase):
  def test_duplicate_no_provider(self):
   self.granted=False
   self.assertEqual(self.run_req(adapter=lambda *a:self.fail("unexpected call"))["status"],"paused")
+ def test_saved_task_uses_atomic_task_reservation_and_finish(self):
+  calls=[]
+  def bridge(action,**kw):
+   calls.append((action,kw));return self.bridge(action,**kw)
+  payload={**REQ["payload"],"mode":"task","task":"fixture","save_history":True}
+  result=dispatch_account({**REQ,"payload":payload},"session",bridge,ENV,lambda:NOW,lambda *args:"draft")
+  self.assertEqual(result["status"],"completed")
+  self.assertEqual([x[0] for x in calls],["status","ai_task_reserve","ai_task_finish"])
+  self.assertEqual(calls[1][1]["prompt"],"fixture");self.assertEqual(calls[2][1]["draft"],"draft")
+ def test_decision_uses_owner_session_and_never_calls_provider(self):
+  calls=[]
+  def bridge(action,**kw):
+   calls.append((action,kw))
+   if action=="ai_task_decide":return {"decision":kw["decision"]}
+   return self.bridge(action,**kw)
+  data={"action":"ai_account_decide","request_id":REQ["request_id"],"review_sha256":"a"*64,"decision":"approved","owner_id":"untrusted"}
+  result=dispatch_account(data,"session",bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
+  self.assertEqual(result["decision"],"approved")
+  self.assertEqual(calls[-1],("ai_task_decide",{"token_hash":"session","request_id":REQ["request_id"],"review_sha256":"a"*64,"decision":"approved"}))
+  with self.assertRaises(Problem):dispatch_account({**data,"review_sha256":"bad"},"session",bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
+ def test_overview_read_only_with_session_and_no_provider(self):
+  calls=[]
+  def bridge(action,**kw):
+   calls.append((action,kw))
+   if action=="ai_task_overview":return {"schema":"office.command-summary.v1"}
+   return self.bridge(action,**kw)
+  result=dispatch_account({"action":"ai_account_overview","owner_id":"untrusted"},"session",bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
+  self.assertEqual(result["schema"],"office.command-summary.v1")
+  self.assertEqual(calls[-1],("ai_task_overview",{"token_hash":"session"}))
+ def test_history_available_without_provider_approval(self):
+  result=dispatch_account({"action":"ai_account_history"},"session",self.bridge,{},lambda:NOW,lambda *a:self.fail("provider"))
+  self.assertEqual(result["tasks"],[]);self.assertEqual(self.calls,["status","ai_task_list"])
+ def test_no_inference_when_persistent_reservation_unavailable(self):
+  def bridge(action,**kw):
+   if action=="ai_task_reserve":raise RuntimeError("migration missing")
+   return self.bridge(action,**kw)
+  payload={**REQ["payload"],"mode":"task","task":"fixture","save_history":True}
+  with self.assertRaises(RuntimeError):dispatch_account({**REQ,"payload":payload},"session",bridge,ENV,lambda:NOW,lambda *a:self.fail("provider"))
  def test_disabled(self):
   with self.assertRaises(Problem):self.run_req(env={},adapter=lambda *a:self.fail("unexpected call"))
   self.assertEqual(self.calls,["status"])
@@ -118,6 +157,8 @@ class Availability(unittest.TestCase):
   self.assertTrue(result["enabled"]);self.assertTrue(result["configured"])
   self.assertEqual(result["code"],"ready");self.assertEqual(result["remainingRequests"],3)
   self.assertEqual(result["approvedConnectionCount"],2)
+  self.assertEqual(result["approvedConnections"],[A,B])
+  self.assertNotIn("key_env",json.dumps(result["approvedConnections"]))
   self.assertEqual([call[0] for call in self.calls],["status","ai_quota_status"])
   self.assertIn("chưa xác minh kết nối",result["reason"])
  def test_one_valid_connection_remains_available_when_other_approval_expires(self):

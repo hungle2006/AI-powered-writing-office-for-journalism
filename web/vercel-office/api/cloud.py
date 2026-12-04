@@ -67,6 +67,19 @@ def bridge(action,**data):
   print("office HMAC fallback accepted",flush=True)
   return result
 def digest(v):return hashlib.sha256(v.encode()).hexdigest()
+def strict_json(raw):
+ def pairs(items):
+  result={}
+  for k,v in items:
+   if k in result:raise ValueError("Duplicate JSON key")
+   result[k]=v
+  return result
+ def constant(_):raise ValueError("Nonfinite JSON")
+ data=json.loads(raw.decode("utf-8"),object_pairs_hook=pairs,parse_constant=constant)
+ # Reject escaped lone surrogates before any side effect or upstream request.
+ json.dumps(data,ensure_ascii=False,allow_nan=False).encode("utf-8")
+ if not isinstance(data,dict) or not isinstance(data.get("action"),str) or not 1<=len(data["action"])<=64:raise ValueError("Invalid action")
+ return data
 def password_hash(password,salt):
  return salt.hex()+":"+hashlib.scrypt(password.encode(),salt=salt,n=32768,r=8,p=3,dklen=32,maxmem=64*1024*1024).hex()
 def token(h):
@@ -110,7 +123,7 @@ def dispatch(h,d):
   if t:bridge("logout",token_hash=t)
   h.clear_session();return {"ok":True}
  if not t:raise Problem(401,"Cần đăng nhập")
- if action in ("ai_account_status","ai_account_get","ai_account_run"):
+ if action in ("ai_account_status","ai_account_get","ai_account_run","ai_account_history","ai_account_task","ai_account_decide","ai_account_overview"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
  if action=="downloads_list":
@@ -119,10 +132,7 @@ def dispatch(h,d):
  if action in ("agent_status","agent_list"):return bridge(action,token_hash=t)
  if action=="agent_get":return bridge(action,token_hash=t,id=uid(d.get("id")))
  if action=="agent_create":
-  if h.headers.get("Host")!="ai-writing-office.vercel.app":raise Problem(403,"Chỉ sử dụng Production")
-  prompt=d.get("prompt");provider=d.get("provider");environment=d.get("environment")
-  if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>4000 or provider not in ("workers-ai","openai") or environment!="cloud":raise Problem(400,"Nhiệm vụ không hợp lệ")
-  return bridge(action,token_hash=t,id=uid(d.get("id")),prompt=prompt,provider=provider,environment=environment)
+  raise Problem(403,"Luồng Agent cũ chỉ cho xem lịch sử. Giao nhiệm vụ qua AI theo tài khoản đã duyệt.")
  if action=="list":return bridge("list",token_hash=t)
  if action=="create":return bridge("create",token_hash=t,project=editable(d.get("project",{})))
  pid=uid(d.get("id"));args={"token_hash":t,"id":pid}
@@ -166,7 +176,8 @@ def oauth_start(h):
 def oauth_callback(h,params):
  client,secret=google_config()
  state,verifier,nonce=(cookie_value(h,OAUTH_COOKIE).split(".")+["","",""])[:3]
- received=params.get("state",[""])[0];code=params.get("code",[""])[0]
+ if len(params.get("state",[]))!=1 or len(params.get("code",[]))!=1:raise Problem(403,"Phiên đăng nhập không hợp lệ")
+ received=params["state"][0];code=params["code"][0]
  if not state or not verifier or not nonce or not hmac.compare_digest(state,received) or not code or len(code)>4096 or "error" in params:raise Problem(403,"Phiên đăng nhập không hợp lệ")
  form=urlencode({"client_id":client,"client_secret":secret,"redirect_uri":REDIRECT_URI,"code":code,"grant_type":"authorization_code","code_verifier":verifier}).encode()
  with opener.open(Request("https://oauth2.googleapis.com/token",data=form,headers={"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},method="POST"),timeout=15) as response:
@@ -174,7 +185,7 @@ def oauth_callback(h,params):
  from google.oauth2 import id_token
  from google.auth.transport import requests as google_requests
  claims=id_token.verify_oauth2_token(tokens["id_token"],google_requests.Request(),client)
- if claims.get("email")!=ALLOWED_EMAIL or claims.get("email_verified") is not True or claims.get("nonce")!=nonce or not isinstance(claims.get("sub"),str):raise Problem(403,"Tài khoản Google không được phép")
+ if claims.get("email")!=ALLOWED_EMAIL or claims.get("email_verified") is not True or claims.get("nonce")!=nonce or not isinstance(claims.get("sub"),str) or not 1<=len(claims["sub"])<=255:raise Problem(403,"Tài khoản Google không được phép")
  raw=secrets.token_urlsafe(32)
  bridge("google_login",email=ALLOWED_EMAIL,sub=claims["sub"],token_hash=digest(raw))
  old=token(h)
@@ -213,13 +224,16 @@ class handler(BaseHTTPRequestHandler):
    host=self.headers.get("Host","");origin=self.headers.get("Origin","")
    if not host or origin!="https://"+host:raise Problem(403,"Nguồn yêu cầu không hợp lệ")
    if self.headers.get_content_type()!="application/json":raise Problem(415,"Cần JSON")
-   n=int(self.headers.get("Content-Length","0"))
+   lengths=self.headers.get_all("Content-Length",[])
+   if len(lengths)!=1 or not re.fullmatch(r"[0-9]{1,9}",lengths[0]) or self.headers.get("Transfer-Encoding"):raise Problem(400,"Độ dài yêu cầu không hợp lệ")
+   n=int(lengths[0])
    if not 0<n<=500000:raise Problem(413,"Dữ liệu quá lớn")
-   d=json.loads(self.rfile.read(n))
-   if not isinstance(d,dict):raise Problem(400,"JSON không hợp lệ")
+   body=self.rfile.read(n)
+   if len(body)!=n:raise Problem(400,"Yêu cầu chưa đầy đủ")
+   d=strict_json(body)
    result=dispatch(self,d)
   except Problem as e:status=e.status;result={"error":e.message}
-  except (ValueError,TypeError):status=400;result={"error":"Dữ liệu không hợp lệ"}
+  except (ValueError,TypeError,RecursionError):status=400;result={"error":"Dữ liệu không hợp lệ"}
   except Exception:status=500;result={"error":"Không hoàn tất thao tác"}
   raw=json.dumps(result,ensure_ascii=False).encode()
   self.send_response(status);self.send_header("Content-Type","application/json; charset=utf-8");self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff")

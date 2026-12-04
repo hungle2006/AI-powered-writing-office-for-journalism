@@ -13,3 +13,18 @@ for(const k of ['academic','journalism']){const s=draft(facts,k,'Test',new Set([
 const csv={id,source:'a.csv',sha256:sha,location:{csv_record_start:2,csv_record_end:4},method:'Decimal',header:'loss',column:1,rows:3,split:'training',numeric_count:3,min:'0.1',max:'0.9',mean:'0.5'};
 assert.ok(draft(validatePack({...p,facts:[csv]}),'academic','Test',new Set([id])).includes('mean=0.5'));
 console.log('Evidence review: 8 assertions passed');
+
+const {buildEvidenceBundle}=await import('./public/evidence-review-core.mjs');
+const selected=[{source:'Research/notes.txt',sha256:'1'.repeat(64),location:'Dòng 1',value:'Độ chính xác 92%',method:'Local excerpt',folder:123,token:'DO_NOT_EXPORT'},{source:'Research/paper.pdf',sha256:'2'.repeat(64),location:'Trang 1',value:'Kết quả nghiên cứu',method:'Local excerpt'}];
+const bundle=await buildEvidenceBundle([...selected,selected[0]]);
+assert.equal(bundle.packs.length,2);
+assert.equal(validatePack(bundle).length,2);
+assert.ok(!JSON.stringify(bundle).includes('DO_NOT_EXPORT')&&!JSON.stringify(bundle).includes('"folder"'));
+assert.equal((await buildEvidenceBundle(selected)).packs[0].facts[0].id,bundle.packs[0].facts[0].id);
+assert.throws(()=>validatePack({...bundle,packs:[bundle.packs[0],bundle.packs[0]]}));
+assert.throws(()=>validatePack({...bundle,network_used:true}));
+assert.throws(()=>validatePack({...bundle,packs:[bundle]}));
+await assert.rejects(buildEvidenceBundle([]));
+await assert.rejects(buildEvidenceBundle(Array(31).fill(selected[0])));
+assert.ok(draft(validatePack(bundle),'academic','Test',new Set(validatePack(bundle).map(f=>f.id))).includes('Research/paper.pdf'));
+console.log('Multi-source handoff: 10 assertions passed');

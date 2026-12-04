@@ -24,6 +24,22 @@ try{
   assert.equal(await page.locator('#status').getAttribute('data-state'),'ready');
   assert.equal(await page.locator('#viewport').getAttribute('data-agents'),'12');
   await page.waitForFunction(()=>window.officeDiagnostics?.().renderedFrames>0,{},{timeout:30000});
+  // Real renderer + mocked authenticated summary; no real user or provider access.
+  let summaryRequests=0;
+  const empty={total:0,reserved:0,completed:0,failed:0,paused:0,review:0,waiting_approval:0,approved:0,rejected:0,revision_requested:0};
+  const counts={...empty,total:2,reserved:1,completed:1,waiting_approval:1};
+  await page.route('**/api/cloud',async route=>{summaryRequests++;assert.deepEqual(route.request().postDataJSON(),{action:'ai_account_overview'});await route.fulfill({contentType:'application/json',body:JSON.stringify({schema:'office.command-summary.v1',scope:'saved_v1_tasks',as_of:1796300000,totals:counts,roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map((role,i)=>({role,...(i?empty:counts)}))})})});
+  assert.equal(summaryRequests,0);await page.locator('#team-toggle').click();
+  await page.locator('#office-task-refresh').click();
+  await page.locator('#agents [data-id="atlas"] .cloud-role-status').waitFor({state:'visible'});
+  assert.equal(await page.locator('#agents [data-id="atlas"]').getAttribute('data-cloud-task-state'),'attention');
+  assert.equal(await page.locator('#agents .cloud-role-status').count(),12);
+  await page.locator('#agents [data-id="atlas"]').click();
+  assert.match(await page.locator('#office-task-detail').innerText(),/Chờ duyệt: 1/);
+  await page.locator('#team-close').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#agents .cloud-role-status').length===0);
+  assert.equal(summaryRequests,1);
+  console.log('OFFICE_TASK_SNAPSHOT PASS: real renderer roles, explicit fixture refresh, selected detail, clear on close');
   const background=()=>page.locator('#viewport').evaluate(el=>getComputedStyle(el).backgroundImage);
   async function checkPalette(width, height, expected) {
    await page.setViewportSize({width,height});

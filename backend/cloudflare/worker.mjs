@@ -70,16 +70,8 @@ async function dispatch(d,db){
   for(let i=0;i<2;i++){const row=await q('INSERT INTO rate_limits(key,window,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN window=excluded.window THEN count+1 ELSE 1 END,window=excluded.window RETURNING count',d.keys[i],window).first();if(row.count>(i===0?8:30))fail(429,'Quá nhiều yêu cầu, thử lại sau 15 phút');}
   await q('DELETE FROM rate_limits WHERE window<?',window-4).run();return {ok:true};
  }
- if(action==='lookup'){const u=await q('SELECT id,email,password_hash FROM users WHERE email=?',d.email).first();return {user:u||null}}
- if(action==='register'){
-  if(!validId(d.id)||typeof d.email!=='string'||d.email.length>254||typeof d.password_hash!=='string'||d.password_hash.length!==97)fail(400,'Invalid account');
-  const r=await q('INSERT INTO users(id,email,password_hash) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING RETURNING id,email',d.id,d.email,d.password_hash).first();
-  if(!r)fail(409,'Không thể đăng ký tài khoản này');return {user:userView(r)}
- }
- if(action==='issue'){
-  if(!validId(d.user_id)||!hex(d.token_hash))fail(400,'Invalid session');
-  await db.batch([q('DELETE FROM sessions WHERE user_id=? AND expires<=?',d.user_id,now),q('INSERT INTO sessions(token_hash,user_id,expires) VALUES(?,?,?)',d.token_hash,d.user_id,now+604800)]);return {ok:true}
- }
+ // Legacy password/session issuance is retired; no replacement OAuth route in this preview worker.
+ if(['lookup','register','issue','google_login'].includes(action))fail(403,'Account issuance unavailable in this worker');
  if(['device_redeem','device_heartbeat','device_disconnect'].includes(action))return deviceAction(db,null,d,now);
  if(!hex(d.token_hash))fail(401,'Cần đăng nhập');
  if(action==='logout'){await q('DELETE FROM sessions WHERE token_hash=?',d.token_hash).run();return {ok:true}}
@@ -87,7 +79,7 @@ async function dispatch(d,db){
  if(!u)fail(401,'Cần đăng nhập');const owner=u.id;
  if(action==='status')return {user:userView(u),configured:true};
  if(['device_begin','device_list','device_revoke'].includes(action))return deviceAction(db,owner,d,now);
- if(['ai_quota_status','ai_quota_get','ai_quota_reserve','ai_quota_finish'].includes(action))return aiQuota(db,owner,d,now);
+ if(['ai_quota_status','ai_quota_get','ai_quota_reserve','ai_quota_finish','ai_task_list','ai_task_get','ai_task_reserve','ai_task_finish','ai_task_decide','ai_task_overview'].includes(action))return aiQuota(db,owner,d,now);
  if(action==='list'){const rows=await q("SELECT id,json_extract(payload,'$.topic') topic,json_extract(payload,'$.kind') kind,json_extract(payload,'$.status') status,revision,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100",owner).all();return {projects:rows.results}}
  if(action==='create'){
   const r=await q('INSERT INTO projects(id,owner_id,payload) SELECT ?,?,? WHERE (SELECT count(*) FROM projects WHERE owner_id=?)<100 RETURNING *',crypto.randomUUID(),owner,JSON.stringify(d.project),owner).first();
@@ -108,12 +100,28 @@ async function dispatch(d,db){
  const r=await q("UPDATE projects SET payload=?,revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND owner_id=? AND revision=? RETURNING *",JSON.stringify(payload),p.id,owner,p.revision).first();
  if(!r)fail(409,'Phiên bản đã thay đổi; không ghi đè');return {project:project(r)}
 }
+// Enforce the limit before buffering/decoding the complete request.
+async function boundedJSON(req,limit=600000){
+ const length=req.headers.get('Content-Length');
+ if(length!==null&&(!/^\d+$/.test(length)||!Number.isSafeInteger(Number(length))))fail(400,'Invalid content length');
+ if(length!==null&&Number(length)>limit)fail(413,'Too large');
+ if(!req.body)fail(400,'Invalid JSON');
+ const reader=req.body.getReader(),parts=[];let total=0;
+ try{
+  while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;
+   if(total>limit){await reader.cancel();fail(413,'Too large')}parts.push(value)}
+ }finally{reader.releaseLock()}
+ if(length!==null&&total!==Number(length))fail(400,'Invalid content length');
+ const body=new Uint8Array(total);let offset=0;for(const part of parts){body.set(part,offset);offset+=part.byteLength}
+ let d;try{d=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(body))}catch{fail(400,'Invalid JSON')}
+ if(!d||typeof d!=='object'||Array.isArray(d)||typeof d.action!=='string'||d.action.length>64)fail(400,'Invalid JSON');
+ return d;
+}
 export default {async fetch(req,env){
  try{if(new URL(req.url).pathname==='/health'&&req.method==='GET'){await env.DB.prepare('SELECT 1 FROM projects LIMIT 1').all();return json({ok:true,version:'0.21.3',provider:'d1'})}if(new URL(req.url).pathname!=='/internal'||req.method!=='POST')return json({error:'Not found'},404);
  const verification=await authorized(req,env);if(verification!=='ok')return json({error:'Forbidden',verification},403);
- if(!req.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'JSON required'},415);
- const raw=await req.text();if(new TextEncoder().encode(raw).length>600000)return json({error:'Too large'},413);
- const d=JSON.parse(raw);if(!d||typeof d!=='object'||Array.isArray(d))return json({error:'Invalid JSON'},400);
+ if(req.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')return json({error:'JSON required'},415);
+ const d=await boundedJSON(req);
  return json(await dispatch(d,env.DB));
  }catch(e){return json({error:e.status?e.message:'Cloud database error'},e.status||500)}
 }};
