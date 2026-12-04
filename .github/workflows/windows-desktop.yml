@@ -1,8 +1,8 @@
 name: Windows Desktop Preview
 on:
   push:
-    branches: ['hybrid/source-stabilization-v30']
-    paths: ['desktop/**', '.github/workflows/windows-desktop.yml']
+    branches: ['main', 'hybrid/source-stabilization-v30', 'work/unified-downloads-20261204']
+    paths: ['desktop/**', 'scripts/desktop_build_metadata.py', 'scripts/publish_downloads.py', '.github/workflows/windows-desktop.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +29,7 @@ jobs:
       - run: node --check dist/research.mjs
       - run: python make_research_fixtures.py
       - run: node test_research_browser.mjs
+      - run: node test_downloads_browser.mjs
       - run: node --check dist/desktop.mjs
       - run: node ../web/vercel-office/test_evidence_review.mjs
       - run: cargo test --manifest-path src-tauri/Cargo.toml
@@ -38,13 +39,44 @@ jobs:
         run: |
           $files = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*.exe')
           if ($files.Count -ne 1 -or $files[0].Length -lt 100000) { throw 'Missing NSIS installer' }
-          $files | Get-FileHash -Algorithm SHA256 | Format-List | Out-String | Set-Content installer-sha256.txt
+          python ../scripts/desktop_build_metadata.py --installer "$($files[0].FullName)" --config src-tauri/tauri.conf.json --output desktop-build.json --checksums installer-sha256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: ai-writing-office-windows-x64-research-preview
           path: |
             desktop/src-tauri/target/release/bundle/nsis/*.exe
             desktop/installer-sha256.txt
+            desktop/desktop-build.json
             desktop/research-preview.png
+            desktop/downloads-preview.png
           if-no-files-found: error
           retention-days: 14
+
+  publish-downloads:
+    needs: windows-x64
+    if: >-
+      success() && github.repository == 'hungle2006/AI-powered-writing-office-for-journalism' &&
+      contains(fromJSON('["main","hybrid/source-stabilization-v30","work/unified-downloads-20261204"]'), github.ref_name) &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: publish-downloads-${{ github.run_id }}-${{ github.run_attempt }}
+      cancel-in-progress: false
+    steps:
+      # Checkout this trusted build's exact source, never artifact contents or PR code.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Publish actual successful Windows artifacts as a preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+        run: python scripts/publish_downloads.py --run-id "$SOURCE_RUN_ID" --build-job windows-x64

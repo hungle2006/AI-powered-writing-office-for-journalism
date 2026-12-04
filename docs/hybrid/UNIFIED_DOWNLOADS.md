@@ -1,0 +1,15 @@
+# Unified web and build downloads — 2026-12-04
+
+Sources: tested readiness code 04d1418 plus UI branch aa259719cd57f7a96277617cd7a1a86d12080a71, corresponding to Vercel preview dpl_2dALFESzgLLJ9vh6fTRHYmR7RU1Q. Work branch work/unified-downloads-20261204 preserves both histories; no branches/resources deleted.
+
+Recovered complete current Production Cloud gateway through the authenticated Vercel source viewer. SHA1 before integration exactly matches source inventory 70274b28ee948f6ba5c2a55324d2b55588b66aac (13423 bytes). Canonical source now retains Google owner restriction, PKCE/nonce, original callback and session-cookie path, and bounded HMAC fallback; adds the tested account/device and downloads routes. Actual credential values were never read or committed. google-auth[requests] requirement restored from deployed source. Worker/D1/OAuth configuration remains unchanged; do not deploy the older Worker source blindly.
+
+After Cloud login, a Desktop download banner links to downloads.html. The authenticated downloads_list action validates the existing Google session via Worker before every cached/list read. Metadata comes from fixed public GitHub Releases, Actions artifacts and workflow runs. No browser API key. Catalog supports pagination, download/expired/error states, checksums and explicit Actions login requirement; public Release links remain public because this repository is public.
+
+Windows workflow emits installer SHA256 and commit/version identity, uploads actual files and publishes a separate per-run prerelease with direct installer, original artifact ZIP, downloads.json and SHA256SUMS.txt. It never executes uploaded artifacts or overwrites a published release. Only successful same-repository trusted-branch runs can publish; the privileged token is scoped to a separate publisher job.
+
+A generic workflow_run publisher watches all workflow names, including future names; catalog reads all artifacts independently. GitHub only activates workflow_run files on default main, so general automatic Release publishing requires adoption there. Direct Windows downstream publishing already works on the unified branch. Failed builds without uploaded files appear only in workflow history. Artifacts expire per GitHub retention; published Releases provide durable public downloads.
+
+Historical source pins are unchanged. Active asset-manifest.json pins reviewed unified static inputs; scripts/update_asset_manifest.py is an explicit authoring step, never a build-time repin. Offline build/verification uses active pins; use --manifest docs/hybrid/production-baseline.json explicitly only to verify a historical checkout. Never run historical recovery over the new interface.
+
+Validation records will be appended after CI, Windows publishing and deployment inspection. Chromium launcher exists locally but its binary is unavailable; the new browser fixture is wired to Windows Edge CI instead. Browser fixtures do not prove a real Google login or Windows installer clean-machine acceptance.

@@ -15,38 +15,57 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from editorial import execute
 from account_ai import dispatch_account, Problem as AccountProblem
 from device_gateway import dispatch_device, OWNER_ACTIONS, DEVICE_ACTIONS, Problem as DeviceProblem
-COOKIE="office_d1_session"
+from downloads import dispatch_downloads, Problem as DownloadProblem
+COOKIE="office_google_session_v1"
+ALLOWED_EMAIL="hungle06.01.01@gmail.com"
+PUBLIC_ORIGIN="https://ai-writing-office.vercel.app"
+REDIRECT_URI=PUBLIC_ORIGIN+"/api/cloud"
+OAUTH_COOKIE="office_google_oauth_v1"
 class Problem(Exception):
  def __init__(self,status,message):self.status=status;self.message=message
 def settings():
  u=os.getenv("OFFICE_WORKER_URL","").rstrip("/");k=identity.get()
  if not re.fullmatch(r"https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev",u) or not k or len(k)>12000:raise Problem(503,"Cloud chưa được cấu hình")
  return u,k
-def bridge(action,**data):
- u,k=settings()
+import time
+class OidcUnavailable(Exception):pass
+# Only these verifier errors occur before Worker dispatch. Never retry a mutation after a transport timeout.
+RETRY_STAGES=frozenset(("jwks_fetch_error","jwks_http"))
+def signed_headers(body):
+ secret=os.getenv("OFFICE_HMAC_KEY_V1","")
+ if not re.fullmatch(r"[a-f0-9]{64}",secret):return None
+ stamp=str(int(time.time()));nonce=secrets.token_hex(16)
+ message="\n".join(("ai-writing-office:production:v1","POST","/internal",stamp,nonce,hashlib.sha256(body).hexdigest()))
+ signature=hmac.new(bytes.fromhex(secret),message.encode(),hashlib.sha256).hexdigest()
+ return {"X-Office-Auth":"hmac-v1","X-Office-Timestamp":stamp,"X-Office-Nonce":nonce,"X-Office-Signature":signature}
+def bridge_request(u,body,auth,allow_fallback=False):
  try:
-  with opener.open(Request(u+"/internal",data=json.dumps({"action":action,**data},ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+k,"Content-Type":"application/json","Accept":"application/json","User-Agent":USER_AGENT},method="POST"),timeout=20) as r:
+  with opener.open(Request(u+"/internal",data=body,headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":USER_AGENT,**auth},method="POST"),timeout=20) as r:
    raw=r.read(2_000_001)
    if len(raw)>2_000_000 or r.headers.get_content_type()!="application/json":raise Problem(502,"Phản hồi cloud không hợp lệ")
    return json.loads(raw)
  except HTTPError as e:
-  print("office upstream HTTP",e.code,"content-type",e.headers.get_content_type(),flush=True)
   raw=e.read(16000)
-  if e.headers.get_content_type()!="application/json":
-   print("office upstream edge rejected",e.code,"cf1010",b"1010" in raw,flush=True)
-   raise Problem(502,"Cloudflare edge từ chối hoặc trả phản hồi không hợp lệ")
-  try:msg=json.loads(raw).get("error","Cloud lỗi")
-  except Exception:msg="Cloud lỗi"
+  if e.headers.get_content_type()!="application/json":raise Problem(502,"Cloudflare edge từ chối hoặc trả phản hồi không hợp lệ")
+  try:payload=json.loads(raw);msg=payload.get("error","Cloud lỗi")
+  except Exception:payload={};msg="Cloud lỗi"
   if e.code==403:
-   try:stage=json.loads(raw).get("verification","unknown")
-   except Exception:stage="unknown"
-   if stage not in ("missing","format","issuer","algorithm","audience","subject","owner","project","environment","lifetime","lifetime_format","expired","not_yet_valid","lifetime_span","jwks_http","jwks_format","key","signature","verification_error","parse_error","jwks_fetch_error","jwks_parse_error","key_lookup_error","key_import_error","signature_verify_error"):stage="unknown"
-   print("office OIDC verification stage",stage,flush=True)
-   raise Problem(502,"Worker từ chối danh tính dịch vụ OIDC")
-  raise Problem(e.code if e.code in (400,401,404,409,429) else 502,msg)
- except (URLError,TimeoutError) as e:
-  print("office upstream transport",type(e).__name__,flush=True)
-  raise Problem(503,"Không kết nối được Cloudflare")
+   stage=payload.get("verification","unknown")
+   print("office service authentication rejected",stage if stage in RETRY_STAGES else "other",flush=True)
+   if allow_fallback and stage in RETRY_STAGES:raise OidcUnavailable()
+   raise Problem(502,"Worker từ chối danh tính dịch vụ")
+  raise Problem(e.code if e.code in (400,401,404,409,429,503) else 502,msg)
+ except (URLError,TimeoutError):raise Problem(503,"Không kết nối được Cloudflare")
+def bridge(action,**data):
+ u,k=settings()
+ body=json.dumps({"action":action,**data},ensure_ascii=False).encode()
+ try:return bridge_request(u,body,{"Authorization":"Bearer "+k},allow_fallback=True)
+ except OidcUnavailable:
+  auth=signed_headers(body)
+  if not auth:raise Problem(503,"Xác thực Cloud tạm gián đoạn; chưa cấu hình dự phòng")
+  result=bridge_request(u,body,auth)
+  print("office HMAC fallback accepted",flush=True)
+  return result
 def digest(v):return hashlib.sha256(v.encode()).hexdigest()
 def password_hash(password,salt):
  return salt.hex()+":"+hashlib.scrypt(password.encode(),salt=salt,n=32768,r=8,p=3,dklen=32,maxmem=64*1024*1024).hex()
@@ -79,28 +98,14 @@ def dispatch(h,d):
   try:return dispatch_device(d,t,bridge)
   except DeviceProblem as e:raise Problem(e.status,str(e)) from None
  if action=="status":
+  if not t:return {"configured":google_ready(),"user":None,"auth":"google"}
   health=bridge("health")
-  if not t:return {**health,"user":None}
   try:return {**health,**bridge("status",token_hash=t)}
   except Problem as e:
    if e.status==401:h.clear_session();return {**health,"user":None}
    raise
- if action in ("login","signup"):
-  email=d.get("email","");pw=d.get("password","")
-  if not isinstance(email,str) or not isinstance(pw,str):raise Problem(400,"Tài khoản không hợp lệ")
-  email=email.strip().lower()
-  if not re.fullmatch(r"[^@\s]{1,100}@[^@\s]{1,150}",email) or not 12<=len(pw)<=128 or len(pw.encode())>512:raise Problem(400,"Email và mật khẩu từ 12 ký tự là bắt buộc")
-  ip=h.headers.get("x-vercel-forwarded-for","unknown").split(",")[0].strip()[:64]
-  bridge("rate",keys=[digest("account:"+email),digest("ip:"+ip)])
-  if action=="signup":
-   u=bridge("register",id=str(uuid.uuid4()),email=email,password_hash=password_hash(pw,secrets.token_bytes(16)))["user"]
-  else:
-   u=bridge("lookup",email=email)["user"];stored=u["password_hash"] if u else "00"*16+":"+"00"*32
-   candidate=password_hash(pw,bytes.fromhex(stored.split(":")[0]))
-   if not hmac.compare_digest(candidate,stored) or not u:raise Problem(401,"Email hoặc mật khẩu không đúng")
-  if t:bridge("logout",token_hash=t)
-  raw=secrets.token_urlsafe(32);bridge("issue",user_id=u["id"],token_hash=digest(raw));h.set_session(raw)
-  return {"user":{"id":u["id"],"email":u["email"]},"email_verified":False}
+ if action in ("login","signup","google_login"):
+  raise Problem(403,"Chỉ đăng nhập bằng Google")
  if action=="logout":
   if t:bridge("logout",token_hash=t)
   h.clear_session();return {"ok":True}
@@ -108,6 +113,16 @@ def dispatch(h,d):
  if action in ("ai_account_status","ai_account_get","ai_account_run"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
+ if action=="downloads_list":
+  try:return dispatch_downloads(d,t,bridge)
+  except DownloadProblem as e:raise Problem(e.status,str(e)) from None
+ if action in ("agent_status","agent_list"):return bridge(action,token_hash=t)
+ if action=="agent_get":return bridge(action,token_hash=t,id=uid(d.get("id")))
+ if action=="agent_create":
+  if h.headers.get("Host")!="ai-writing-office.vercel.app":raise Problem(403,"Chỉ sử dụng Production")
+  prompt=d.get("prompt");provider=d.get("provider");environment=d.get("environment")
+  if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>4000 or provider not in ("workers-ai","openai") or environment!="cloud":raise Problem(400,"Nhiệm vụ không hợp lệ")
+  return bridge(action,token_hash=t,id=uid(d.get("id")),prompt=prompt,provider=provider,environment=environment)
  if action=="list":return bridge("list",token_hash=t)
  if action=="create":return bridge("create",token_hash=t,project=editable(d.get("project",{})))
  pid=uid(d.get("id"));args={"token_hash":t,"id":pid}
@@ -124,11 +139,69 @@ def dispatch(h,d):
   data.update({k:r[k] for k in ("draft","notes","checks","status")})
   return bridge("run_result",**args,project=data)
  raise Problem(400,"Thao tác không hợp lệ")
+
+from urllib.parse import urlencode,urlsplit,parse_qs
+from base64 import urlsafe_b64encode
+def google_ready():
+ return bool(os.getenv("GOOGLE_CLIENT_ID","").endswith(".apps.googleusercontent.com") and os.getenv("GOOGLE_CLIENT_SECRET",""))
+def google_config():
+ if not google_ready():raise Problem(503,"Chưa cấu hình đăng nhập Google")
+ return os.environ["GOOGLE_CLIENT_ID"],os.environ["GOOGLE_CLIENT_SECRET"]
+def b64url(v):return urlsafe_b64encode(v).decode().rstrip("=")
+def cookie_value(h,name):
+ try:
+  c=SimpleCookie();c.load(h.headers.get("Cookie",""));return c[name].value
+ except Exception:return ""
+def oauth_redirect(h,target,clear=False):
+ h.send_response(303);h.send_header("Location",target);h.send_header("Cache-Control","no-store");h.send_header("Referrer-Policy","no-referrer")
+ if clear:h.send_header("Set-Cookie",OAUTH_COOKIE+"=; Path=/api/cloud; Max-Age=0; Secure; HttpOnly; SameSite=Lax")
+ for c in h.cookies:h.send_header("Set-Cookie",c)
+ h.end_headers()
+def oauth_start(h):
+ client,_=google_config()
+ state=secrets.token_urlsafe(32);verifier=secrets.token_urlsafe(48);nonce=secrets.token_urlsafe(32)
+ h.cookies.append(OAUTH_COOKIE+"="+state+"."+verifier+"."+nonce+"; Path=/api/cloud; Max-Age=600; Secure; HttpOnly; SameSite=Lax")
+ url="https://accounts.google.com/o/oauth2/v2/auth?"+urlencode({"client_id":client,"redirect_uri":REDIRECT_URI,"response_type":"code","scope":"openid email","state":state,"nonce":nonce,"code_challenge":b64url(hashlib.sha256(verifier.encode()).digest()),"code_challenge_method":"S256","login_hint":ALLOWED_EMAIL,"prompt":"select_account"})
+ oauth_redirect(h,url)
+def oauth_callback(h,params):
+ client,secret=google_config()
+ state,verifier,nonce=(cookie_value(h,OAUTH_COOKIE).split(".")+["","",""])[:3]
+ received=params.get("state",[""])[0];code=params.get("code",[""])[0]
+ if not state or not verifier or not nonce or not hmac.compare_digest(state,received) or not code or len(code)>4096 or "error" in params:raise Problem(403,"Phiên đăng nhập không hợp lệ")
+ form=urlencode({"client_id":client,"client_secret":secret,"redirect_uri":REDIRECT_URI,"code":code,"grant_type":"authorization_code","code_verifier":verifier}).encode()
+ with opener.open(Request("https://oauth2.googleapis.com/token",data=form,headers={"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},method="POST"),timeout=15) as response:
+  tokens=json.loads(response.read(100000))
+ from google.oauth2 import id_token
+ from google.auth.transport import requests as google_requests
+ claims=id_token.verify_oauth2_token(tokens["id_token"],google_requests.Request(),client)
+ if claims.get("email")!=ALLOWED_EMAIL or claims.get("email_verified") is not True or claims.get("nonce")!=nonce or not isinstance(claims.get("sub"),str):raise Problem(403,"Tài khoản Google không được phép")
+ raw=secrets.token_urlsafe(32)
+ bridge("google_login",email=ALLOWED_EMAIL,sub=claims["sub"],token_hash=digest(raw))
+ old=token(h)
+ if old:
+  try:bridge("logout",token_hash=old)
+  except Problem:pass
+ h.set_session(raw)
+ oauth_redirect(h,"/cloud.html",clear=True)
+
 class handler(BaseHTTPRequestHandler):
  def set_session(self,v):self.cookies.append(f"{COOKIE}={v}; Path=/api/cloud; Max-Age=604800; Secure; HttpOnly; SameSite=Strict")
  def clear_session(self):self.cookies.append(f"{COOKIE}=; Path=/api/cloud; Max-Age=0; Secure; HttpOnly; SameSite=Strict")
  def do_GET(self):
   identity.set(self.headers.get('x-vercel-oidc-token','') or os.getenv('VERCEL_OIDC_TOKEN',''))
+  self.cookies=[]
+  params=parse_qs(urlsplit(self.path).query)
+  if params.get("google",[""])[0]=="start" or any(k in params for k in ("code","state","error")):
+   if self.headers.get("Host","")!="ai-writing-office.vercel.app":
+    self.send_response(400);self.send_header("Cache-Control","no-store");self.end_headers();return
+   try:
+    if params.get("google",[""])[0]=="start":oauth_start(self)
+    else:oauth_callback(self,params)
+   except Problem as e:
+    oauth_redirect(self,"/cloud.html?auth_error="+("denied" if e.status==403 else "unavailable"),clear=True)
+   except Exception:
+    oauth_redirect(self,"/cloud.html?auth_error=unavailable",clear=True)
+   return
   try:
    r=bridge("health");status=200
   except Problem as e:r={"configured":False,"error":e.message};status=e.status

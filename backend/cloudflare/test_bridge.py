@@ -33,5 +33,5 @@ class BridgeTests(unittest.TestCase):
    with self.assertRaises(m.Problem) as cm:m.bridge('health')
    self.assertEqual(cm.exception.status,502);self.assertIn(expected,cm.exception.message)
  def test_edge(self):self.check_error('text/plain',b'error code: 1010','edge')
- def test_worker(self):self.check_error('application/json',b'{"error":"Forbidden"}','OIDC')
+ def test_worker(self):self.check_error('application/json',b'{"error":"Forbidden"}','danh tính dịch vụ')
 if __name__=='__main__':unittest.main()

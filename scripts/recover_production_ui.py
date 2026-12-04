@@ -1,7 +1,7 @@
 """Explicit one-time public asset recovery, with offline verification mode."""
 import argparse, concurrent.futures, hashlib, json, pathlib, tempfile, urllib.request, urllib.parse, os
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-MANIFEST=ROOT/"docs/hybrid/production-baseline.json"
+MANIFEST=ROOT/"web/vercel-office/asset-manifest.json"
 PUBLIC=ROOT/"web/vercel-office/public"
 def sha(data): return hashlib.sha1(data).hexdigest()
 def path_for(root,name):
@@ -21,8 +21,10 @@ def main():
     mode=ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--recover",action="store_true")
     mode.add_argument("--verify",action="store_true")
+    ap.add_argument("--manifest",type=pathlib.Path,default=MANIFEST,
+                    help="Active release assets by default; historical manifest must be selected explicitly")
     args=ap.parse_args()
-    manifest=json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest=json.loads(args.manifest.read_text(encoding="utf-8"))
     entries=manifest["public_assets"]
     if args.verify:
         for item in entries: check(path_for(PUBLIC,item["path"]),item)

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="vi">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="theme-color" content="#10172d"><title>Download · AI Writing Office</title>
+ <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+ <link rel="stylesheet" href="./glassy-studio.css"><link rel="stylesheet" href="./downloads.css">
+</head>
+<body>
+ <header class="download-header"><a class="brand" href="./"><span class="brand-icon" aria-hidden="true">↗</span><span><small>EDITORIAL STUDIO</small><strong>AI Writing Office</strong></span></a><nav aria-label="Không gian làm việc"><a href="./">Văn phòng 3D</a><a href="./cloud.html">Cloud</a><a href="./hybrid.html">Tài liệu</a><a href="./downloads.html" aria-current="page">Download</a></nav><span id="download-account" class="account-label">Tài khoản Cloud</span></header>
+ <main class="download-shell">
+  <div class="page-heading"><div><p class="eyebrow">ỨNG DỤNG &amp; BẢN BUILD</p><h1>Không gian tải xuống</h1><p>Mang văn phòng lên máy tính. Theo dõi các bản build và tải đúng phiên bản bạn cần.</p></div><button id="downloads-refresh" type="button">↻ Làm mới</button></div>
+  <p id="downloads-status" class="download-status" role="status" aria-live="polite">Đang kiểm tra tài khoản…</p>
+  <section id="downloads-auth" class="auth-card" hidden><span aria-hidden="true">↗</span><h2>Đăng nhập để mở kho Download</h2><p>Sử dụng tài khoản Google đã được cấp quyền tại Cloud. Sau đăng nhập, quay lại đây để tải Desktop và xem các bản build.</p><a class="primary-link" href="./cloud.html?next=downloads">Đăng nhập Cloud →</a></section>
+  <div id="downloads-content" hidden>
+   <section class="desktop-card" aria-labelledby="desktop-title"><div class="desktop-copy"><p class="eyebrow">VĂN PHÒNG TRÊN MÁY TÍNH</p><h2 id="desktop-title">AI Writing Office Desktop</h2><p>Chọn thư mục được phép, tìm tài liệu và xem bằng chứng trên máy của bạn.</p><p id="desktop-version" class="desktop-meta">Đang tìm bản Windows có thể tải…</p><div id="desktop-download"></div><p class="release-note">Bản Desktop hiện là bản thử nghiệm, chưa ký mã. Cài đặt và gỡ cài đặt trên Windows sạch chưa được nghiệm thu.</p></div><div class="desktop-art" aria-hidden="true"><div class="monitor"><span>AI WRITING OFFICE</span><div class="mini-cards"><i></i><i></i><i></i></div><b>Không gian làm việc của bạn</b></div><div class="monitor-base"></div><span class="platform-label">WINDOWS · X64</span></div></section>
+   <section class="build-library" aria-labelledby="build-library-title"><div class="library-top"><div><p class="eyebrow">TỪ GITHUB</p><h2 id="build-library-title">Kho bản build</h2></div><label class="filter-label">Hiển thị<select id="download-filter"><option value="all">Tất cả tệp</option><option value="desktop">Desktop Windows</option><option value="release">Bản phát hành</option><option value="artifact">Artifact GitHub</option></select></label></div><p class="library-note">Bản phát hành tải trực tiếp. Artifact có hạn sử dụng và cần đăng nhập GitHub. Build không tạo tệp tải xuống sẽ xuất hiện trong lịch sử bên dưới.</p><div id="download-list" class="download-list"></div><p id="downloads-empty" hidden>Chưa có tệp phù hợp trong trang này.</p><div class="pagination"><button id="downloads-prev" type="button" disabled>← Trang trước</button><span id="downloads-page">Trang 1</span><button id="downloads-next" type="button" disabled>Trang tiếp →</button></div></section>
+   <section class="run-library" aria-labelledby="run-title"><div class="library-top"><div><p class="eyebrow">TRẠNG THÁI THỰC TẾ</p><h2 id="run-title">Lịch sử GitHub Actions</h2></div></div><div id="run-list" class="run-list"></div></section>
+   <p id="downloads-updated" class="updated-note"></p>
+  </div>
+ </main><script type="module" src="./downloads.mjs"></script>
+</body></html>

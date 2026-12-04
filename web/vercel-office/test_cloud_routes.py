@@ -44,7 +44,7 @@ class CloudRoutes(unittest.TestCase):
  def post(self,data,*,cookie=True,origin=True):
   host="127.0.0.1:"+str(self.server.server_port)
   headers={"Content-Type":"application/json","Host":host}
-  if cookie:headers["Cookie"]="office_d1_session="+SESSION
+  if cookie:headers["Cookie"]=cloud.COOKIE+"="+SESSION
   if origin:headers["Origin"]="https://"+host
   conn=http.client.HTTPConnection("127.0.0.1",self.server.server_port,timeout=3)
   try:
@@ -57,6 +57,11 @@ class CloudRoutes(unittest.TestCase):
   self.assertEqual(status,200);self.assertIs(body["enabled"],False)
   self.assertEqual(self.calls,[("status",{"token_hash":HASH})])
   self.assertEqual(headers["Cache-Control"],"no-store")
+ def test_downloads_use_existing_google_session(self):
+  with patch("downloads._catalog",SimpleNamespace(list=lambda page:{"schema":"office.downloads.v1","items":[],"page":page})):
+   status,body,_=self.post({"action":"downloads_list","page":2,"token_hash":"caller-controlled"})
+  self.assertEqual(status,200);self.assertEqual(body["page"],2)
+  self.assertEqual(self.calls,[("status",{"token_hash":HASH})])
  def test_disabled_run_never_reserves_or_calls_provider(self):
   status,_,_=self.post({"action":"ai_account_run","owner_id":"caller-controlled"})
   self.assertEqual(status,503);self.assertEqual(self.calls,[("status",{"token_hash":HASH})])

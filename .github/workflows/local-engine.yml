@@ -2,7 +2,7 @@ name: Local engine and AI safety
 on:
   push:
     branches: ['hybrid/source-stabilization-v30', 'work/**']
-    paths: &safety_paths ['backend/cloudflare/**', 'web/vercel-office/**', 'services/local_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
+    paths: &safety_paths ['backend/cloudflare/**', 'web/vercel-office/**', 'services/local_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   pull_request:
     paths: *safety_paths
   workflow_dispatch:
@@ -21,12 +21,15 @@ jobs:
       - run: python -m compileall -q services/local_engine services/ai/api_router_foundation.py
       - run: python -m unittest discover -s tests/local_engine -v
       - run: python -m unittest discover -s tests/source_package -v
+      - run: python -m unittest discover -s tests -p test_download_publish.py -v
       - run: python -m unittest discover -s services/ai -p test_api_router_foundation.py -v
       - run: PYTHONPATH=web/vercel-office python -m unittest discover -s services/ai/tests -v
       - run: python -m unittest discover -s web/vercel-office -p test_live_ai.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_account_ai.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_device_gateway.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_cloud_routes.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_downloads.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_google_gateway.py -v
       - run: python backend/cloudflare/test_schema.py
       - run: python -m unittest discover -s backend/cloudflare -p test_bridge.py -v
       - run: python scripts/recover_production_ui.py --verify
