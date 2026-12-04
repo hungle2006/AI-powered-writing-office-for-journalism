@@ -12,6 +12,8 @@
 
 ## PR #5 — candidate scope
 
+- Recovered Google/HMAC contract into separate `worker-google.mjs` (production/preview explicit environment and owner email allowlist; no secrets or live identity copied into code). Existing Worker remains deployed. Candidate disables legacy AI creation at both gateways and preserves history. Additive `migration-google-contract.sql` and synthetic contract tests; actual OAuth/provider/native Windows acceptance remains open.
+
 - Candidate adds unified gateway, saved tasks/reviews, dashboard, local DAG/memory/research libraries, editor, 3D status and manual Desktop evidence bundle. Feature-level tests are not live acceptance.
 - [ ] Verify exact final head CI and Preview; confirm security regressions and browser fixtures.
 - [ ] Reconcile Worker source with Google/HMAC serving contract; candidate intentionally rejects issuance, cannot replace deployed Worker.

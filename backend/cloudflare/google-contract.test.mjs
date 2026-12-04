@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import worker,{dispatch} from './worker-google.mjs';
+const a='a@example.invalid',b='b@example.invalid',ta='a'.repeat(64),tb='b'.repeat(64);
+function setup(){
+ const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
+ for(const n of ['schema.sql','migration-google-contract.sql','migration-ai-ledger.sql','migration-devices.sql','migration-ai-tasks.sql','migration-ai-reviews.sql'])sql.exec(readFileSync(new URL(n,import.meta.url),'utf8'));
+ const db={prepare(s){return {bind(...args){return {async first(){return sql.prepare(s).get(...args)||null},async all(){return {results:sql.prepare(s).all(...args)}},async run(){return {meta:{changes:Number(sql.prepare(s).run(...args).changes)}}}}}}},async batch(stmts){sql.exec('BEGIN');try{const results=[];for(const stmt of stmts){results.push(await stmt.all())}sql.exec('COMMIT');return results}catch(e){sql.exec('ROLLBACK');throw e}}};
+ return {sql,env:{DB:db,OFFICE_AUTH_ENV:'preview',OFFICE_GOOGLE_ALLOWED_EMAILS:a+','+b,OFFICE_HMAC_KEY_V1:'12'.repeat(32)}};
+}
+test('Google contract preserves ownership, rejects legacy issuance and old Agent creation',async()=>{
+ const {env,sql}=setup(),call=(action,data={})=>dispatch({action,...data},env.DB,env,{});
+ const u=(await call('google_login',{email:a,sub:'fixture-a',token_hash:ta})).user;
+ const v=(await call('google_login',{email:b,sub:'fixture-b',token_hash:tb})).user;
+ assert.notEqual(u.id,v.id);
+ assert.equal((await call('status',{token_hash:ta})).user.id,u.id);
+ await assert.rejects(call('google_login',{email:a,sub:'different',token_hash:'c'.repeat(64)}),{status:403});
+ await assert.rejects(call('issue',{user_id:u.id,token_hash:'c'.repeat(64)}),{status:403});
+ await assert.rejects(call('agent_create',{token_hash:ta}),{status:403});
+ assert.deepEqual((await call('agent_list',{token_hash:ta})).tasks,[]);
+ const project=(await call('create',{token_hash:ta,project:{topic:'fixture',status:'draft'}})).project;
+ await assert.rejects(call('get',{token_hash:tb,id:project.id}),{status:404});
+ const id='aaaaaaaa-1111-1111-1111-111111111111',r={token_hash:ta,request_id:id,fingerprint:'c'.repeat(64),lease:'d'.repeat(64),role:'atlas',prompt:'fixture'};
+ assert.equal((await call('ai_task_reserve',r)).granted,true);
+ await call('ai_task_finish',{...r,status:'completed',draft:'fixture result',provider:'Groq',model:'fixture'});
+ assert.equal((await call('ai_task_get',{token_hash:tb,request_id:id})).task,null);
+ const {task}=await call('ai_task_get',{token_hash:ta,request_id:id});
+ assert.equal(task.draft,'fixture result');
+ assert.equal((await call('ai_task_decide',{token_hash:ta,request_id:id,review_sha256:task.review_sha256,decision:'approved'})).decision,'approved');
+ assert.equal((await call('ai_task_overview',{token_hash:ta})).totals.approved,1);
+ assert.equal((await call('ai_task_overview',{token_hash:tb})).totals.total,0);
+ await call('logout',{token_hash:ta});await assert.rejects(call('status',{token_hash:ta}),{status:401});
+ assert.equal(sql.prepare('PRAGMA foreign_key_check').all().length,0);
+});
+test('HMAC HTTP accepts exact environment and rejects replay, tampering and expired nonce',async()=>{
+ const {env}=setup(),enc=new TextEncoder(),hex=v=>Buffer.from(v).toString('hex'),now=Math.floor(Date.now()/1000);
+ const key=await crypto.subtle.importKey('raw',Buffer.from(env.OFFICE_HMAC_KEY_V1,'hex'),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ async function send(nonce,body='{"action":"health"}',context='preview',stamp=now,actual=body){
+  const hash=hex(await crypto.subtle.digest('SHA-256',enc.encode(body)));
+  const signature=hex(await crypto.subtle.sign('HMAC',key,enc.encode(['ai-writing-office:'+context+':v1','POST','/internal',String(stamp),nonce,hash].join('\n'))));
+  return worker.fetch(new Request('https://fixture.invalid/internal',{method:'POST',headers:{'Content-Type':'application/json','X-Office-Auth':'hmac-v1','X-Office-Timestamp':String(stamp),'X-Office-Nonce':nonce,'X-Office-Signature':signature},body:actual}),env,{});
+ }
+ assert.equal((await send('1'.repeat(32))).status,200);
+ assert.equal((await send('1'.repeat(32))).status,403);
+ assert.equal((await send('2'.repeat(32),'{"action":"health"}','production')).status,403);
+ assert.equal((await send('3'.repeat(32),'{"action":"health"}','preview',now-61)).status,403);
+ assert.equal((await send('4'.repeat(32),'{"action":"health"}','preview',now,'{"action":"status"}')).status,403);
+ assert.equal((await send('5'.repeat(32),'{')).status,400);
+});
