@@ -2,11 +2,6 @@
   "scope": "Unified reviewed release inputs; historical Production manifest remains in docs/hybrid/production-baseline.json",
   "public_assets": [
     {
-      "path": "ATTRIBUTION.md",
-      "size": 6464,
-      "sha1": "74faeac915629682db961458fa049f531d4e9406"
-    },
-    {
       "path": "account-ai.mjs",
       "size": 3056,
       "sha1": "88312ff577b216022f01bb29ba82e4263e284690"
@@ -55,6 +50,11 @@
       "path": "atlas-portrait.webp",
       "size": 137340,
       "sha1": "bb67ab7f99bd05e7e24de748ebe519fb52b3560c"
+    },
+    {
+      "path": "ATTRIBUTION.md",
+      "size": 6464,
+      "sha1": "74faeac915629682db961458fa049f531d4e9406"
     },
     {
       "path": "characters/atlas.bin.zst",
@@ -182,6 +182,11 @@
       "sha1": "dac5251898d930cf7587528fcab97a9c40fc850e"
     },
     {
+      "path": "cloud-workspace-polish.css",
+      "size": 9543,
+      "sha1": "31627d464bd0a47d11512e0e2b17e4ec3acc9502"
+    },
+    {
       "path": "cloud-workspace.css",
       "size": 73915,
       "sha1": "922283558d39fc91248f642e84ed4f41c91bb55d"
@@ -193,8 +198,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 9349,
-      "sha1": "502e19987a0c8faf1f20caf2b1c88945238243e7"
+      "size": 9998,
+      "sha1": "5fcbd15988af4aea46ae311bfafa40198f9bb575"
     },
     {
       "path": "cloud.mjs",
