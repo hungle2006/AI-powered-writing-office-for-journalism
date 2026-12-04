@@ -12,6 +12,7 @@ from services.local_engine.multi_agent import start, preview, run_stage, status,
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'web' / 'vercel-office'))
 import account_ai
+from services.local_engine.memory import Memory
 
 OWNER='11111111-1111-1111-1111-111111111111'
 OTHER='22222222-2222-2222-2222-222222222222'
@@ -87,4 +88,19 @@ class MultiAgent(unittest.TestCase):
         self.now+=121
         result=run_stage(self.q,self.gateway,self.job,'01-research',approved_sha256=transfer['authorization_sha256'])
         self.assertEqual(result['status'],'paused')
+        self.assertEqual(self.calls,[])
+
+    def test_selected_memory_in_preview_and_revocation_blocks_dispatch(self):
+        memory=Memory(self.q,self.gateway)
+        p=memory.prepare_note('p','sofia','Context','prior note')
+        key=memory.save(p,approved_sha256=p['approval_sha256'])
+        job=start(self.q,self.gateway,'memory-pipeline',self.pack,'Kết quả',self.ids,primary=SLOT,
+                  project='p',memory_ids={'01-research':[key]})['id']
+        transfer=preview(self.q,self.gateway,job,'01-research')
+        self.assertIn('prior note',transfer['payload']['task'])
+        self.assertIn('unverified_prior_memory',transfer['payload']['task'])
+        self.assertNotIn('prior note',self.q.task_input(OWNER,job,'01-research').__repr__())
+        self.assertTrue(memory.delete('p',key))
+        with self.assertRaises(PermissionError):
+            run_stage(self.q,self.gateway,job,'01-research',approved_sha256=transfer['authorization_sha256'])
         self.assertEqual(self.calls,[])

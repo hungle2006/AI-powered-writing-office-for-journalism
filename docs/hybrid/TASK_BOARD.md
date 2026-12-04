@@ -34,4 +34,9 @@ flowchart TD
 | P8.1 | P1, P3, P4 | Có kiểm thử phòng thủ cho phiên, origin, quota, đường dẫn cục bộ và replay | `backend/cloudflare/*test*`, `web/vercel-office/test_*.py` | Đo và kiểm chứng cách ly hai tài khoản và thao tác có duyệt trên môi trường biệt lập |
 | P9.1 | P1–P8 | Chưa đạt. 166 Python test gồm 13 integration một Agent, 4 ca duyệt provider bổ sung cùng các kiểm thử trước, 24 Node test, 20 assertion evidence/retrieval | `.github/workflows`, `docs/hybrid/QA_CHECKLIST.md` | Đăng nhập → Evidence Pack → Agent thật → bản thảo → duyệt → xuất → đồng bộ → thu hồi |
 
+## Candidate PR #5 — Agent Memory
+
+- Unified account gateway, task persistence, human review and three-stage local DAG are in PR #5, not Production. Memory library adds explicit retention, owner/project/role scopes and consent-bound memory selection. Await exact commit CI.
+- Remaining: isolated Cloudflare Worker/D1 and OAuth, live free provider, Web/Desktop integration, project membership, deletion/retention policy across stored drafts and backups, twelve-agent orchestration.
+
 Rollback mỗi thay đổi trong PR bằng cách revert commit tương ứng. Bản rollback Vercel đang phục vụ là `dpl_E85yDcsPFj8sZ84BGGP3FuLAKBxg`. Migration đã chạy trên SQLite tạm và D1 disposable riêng, không áp lên D1 đang phục vụ. Xem d1-acceptance-20261204.json và RELEASE_CHECKLIST.md.

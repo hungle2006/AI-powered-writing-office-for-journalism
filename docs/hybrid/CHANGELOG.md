@@ -1,3 +1,8 @@
+## V1 candidate — local agent memory (04/12/2026)
+
+- Added owner-local project namespaces, shared/12-role retrieval scopes, explicit hash-bound save of user notes or selected human-approved local job results, Vietnamese accent-insensitive keyword search, bounded context, logical deletion and 1–90 day retention (default 30). No background worker or external embedding call.
+- Multi-agent plans can store explicit stage memory IDs, re-resolve live authorized notes in the outgoing preview, and include them as unverified context subject to exact transfer approval. Revoked/expired notes block later resolution; past drafts, backups and in-flight calls cannot be retracted by deleting a note. Local namespace is not a verified Cloud project. POSIX library only; no UI, Windows, remote sync or production migration.
+
 ## V1 candidate — bounded multi-agent pipeline (04/12/2026)
 
 - Added local POSIX DAG orchestrator for Sofia research → Mia draft → Eva critique using the existing verified account gateway and queue. Each stage has an exact consent digest, stable request ID, dependency checkpoint and non-replayable lease. Explicit human approval is still required. Citation checks validate structure only, not facts. Shared approved model references, no new provider routes.

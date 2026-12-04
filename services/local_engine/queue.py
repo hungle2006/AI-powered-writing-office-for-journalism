@@ -103,6 +103,14 @@ class Queue:
           CREATE TABLE IF NOT EXISTS local_approvals(
             job TEXT PRIMARY KEY REFERENCES local_jobs(id), review_sha256 TEXT NOT NULL,
             approved INTEGER NOT NULL, decided REAL NOT NULL);
+          CREATE TABLE IF NOT EXISTS local_agent_memory(
+            id TEXT PRIMARY KEY, owner TEXT NOT NULL, project TEXT NOT NULL,
+            scope TEXT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL,
+            provenance TEXT NOT NULL, fingerprint TEXT NOT NULL,
+            created REAL NOT NULL, expires REAL NOT NULL,
+            UNIQUE(owner,project,fingerprint));
+          CREATE INDEX IF NOT EXISTS local_memory_scope
+            ON local_agent_memory(owner,project,scope,expires);
         ''')
 
     def close(self):
