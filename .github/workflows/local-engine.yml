@@ -65,6 +65,8 @@ jobs:
       - run: node test_performance_browser.mjs
         working-directory: desktop
       - run: node test_real_3d_browser.mjs
+        env:
+          OFFICE_REQUIRE_WEBGL: "1"
         working-directory: desktop
       - run: node test_palette_browser.mjs
         working-directory: desktop
