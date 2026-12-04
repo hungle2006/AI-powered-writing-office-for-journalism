@@ -28,30 +28,38 @@ if(nav){
   }
   nav.classList.add('liquid-ready');
  }
- function stop(){if(timer!==null)clearTimeout(timer);timer=null;last?.classList.remove('liquid-nav-pop');last=null}
- function pop(item){
-  const repeat=last===item;stop();if(reduced.matches||!item?.querySelector('.liquid-nav-icon'))return;
-  if(repeat)void item.offsetWidth; // restart a deliberate repeated tap only
-  last=item;item.classList.add('liquid-nav-pop');timer=setTimeout(stop,1120);
+
+ function stop(){
+  if(timer!==null)clearTimeout(timer);timer=null;
+  last?.classList.remove('liquid-nav-pop');last=null;
  }
+ function pop(item){
+  if(reduced.matches||!item?.querySelector('.liquid-nav-icon')||last===item)return;
+  stop();last=item;item.classList.add('liquid-nav-pop');
+  timer=setTimeout(stop,380);
+ }
+ // Read once on arrival, not on every ARIA mutation or local tab click.
  function restore(){
   try{
    const raw=sessionStorage.getItem(storageKey);if(!raw)return;
+   sessionStorage.removeItem(storageKey);
    const data=JSON.parse(raw);
-   if(!data||Date.now()-data.time>8000){sessionStorage.removeItem(storageKey);return}
+   if(!data||Date.now()-data.time>8000)return;
    const active=nav.querySelector(activeSelector);
-   if(active?.dataset.navLabel===data.label){sessionStorage.removeItem(storageKey);pop(active)}
+   if(active?.dataset.navLabel===data.label)pop(active);
   }catch{}
  }
  decorate();restore();
- new MutationObserver(()=>{decorate();restore()}).observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-current']});
+ // Only new direct children require decoration; never observe our own DOM writes.
+ new MutationObserver(()=>decorate()).observe(nav,{childList:true});
  nav.addEventListener('click',event=>{
   if(!event.isTrusted||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const item=event.target.closest('a,button');if(!item||item.parentElement!==nav||!item.dataset.navLabel)return;
   const local=['dashboard-tab','office-tab','writing-tab'].includes(item.id);
-  if(local){try{sessionStorage.removeItem(storageKey)}catch{}pop(item);return}
-  // Keep native cross-page navigation immediate. Replay the pulse on arrival.
+  if(local){pop(item);return}
+  // Native navigation stays immediate. Replay a short pulse on arrival.
   if(!reduced.matches)try{sessionStorage.setItem(storageKey,JSON.stringify({label:item.dataset.navLabel,time:Date.now()}))}catch{}
- });
+ },{capture:true});
  reduced.addEventListener('change',()=>{if(reduced.matches)stop()});
+ window.addEventListener('pagehide',stop);
 }

@@ -28,5 +28,5 @@ $('draft-read').addEventListener('click',()=>showEditor(false));$('draft-edit').
 function sync(){syncKind();document.querySelector('.editor-actions').hidden=!draft.value.trim();if(!editing&&!$('writing-panel').hidden)renderMarkdown(draft.value)}
 let syncQueued=false;function queueSync(){if(syncQueued)return;syncQueued=true;requestAnimationFrame(()=>{syncQueued=false;sync()})}
 draft.addEventListener('input',queueSync);for(const id of ['editor-title','editor-status','review-status','editor-events','project-list'])new MutationObserver(queueSync).observe($(id),{childList:true,characterData:true,subtree:true});
-$('new-project').addEventListener('click',()=>{showEditor(false);sync()});$('delete-project').addEventListener('click',()=>{document.querySelector('.draft-menu').open=false;showEditor(false);sync()});$('project-list').addEventListener('click',()=>{showEditor(false);sync()});$('writing-tab').addEventListener('click',sync);
+$('new-project').addEventListener('click',()=>{showEditor(false);sync()});$('delete-project').addEventListener('click',()=>{document.querySelector('.draft-menu').open=false;showEditor(false);sync()});$('project-list').addEventListener('click',()=>{showEditor(false);sync()});$('writing-tab').addEventListener('click',()=>requestAnimationFrame(()=>setTimeout(()=>{if(!$('writing-panel').hidden)sync()},0)));
 sync();showEditor(false);

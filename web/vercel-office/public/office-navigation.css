@@ -138,7 +138,7 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
   isolation:isolate;overflow:visible!important;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav.liquid-ready > :is(a,button):nth-child(n){
-  --liquid-rise:-31px;
+  --liquid-rise:-20px;
   position:relative!important;display:grid!important;
   grid-template-columns:minmax(0,1fr)!important;
   grid-template-rows:26px 15px 6px!important;
@@ -148,7 +148,7 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
   padding:3px 2px 3px!important;
   border-radius:15px!important;font-size:11px!important;
   text-align:center!important;overflow:visible!important;
-  transition:background-color .18s ease,color .18s ease;
+  transition:none;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav.liquid-ready > :is(a,button):nth-child(n)::before,
 html body[data-office-palette] > header.office-global-header > #office-global-nav.liquid-ready > :is(a,button):nth-child(n)::after{
@@ -194,39 +194,41 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
 }
 .liquid-nav-icon::before,.liquid-nav-icon::after{
   content:"";position:absolute;pointer-events:none;z-index:0;
-  background:linear-gradient(145deg,#FFB69D,#FF9B7E);
-  opacity:0;
+  background:#FF9B7E55;opacity:0;
 }
-.liquid-nav-icon::before{inset:-5px;border-radius:50%;transform:scale(.64)}
+.liquid-nav-icon::before{inset:-5px;border-radius:50%;transform:scale(.7)}
 .liquid-nav-icon::after{width:13px;height:23px;left:6.5px;top:20px;border-radius:20% 20% 65% 65%;transform-origin:top;transform:scaleY(0)}
-html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon{
-  z-index:3;animation:office-liquid-lift 1080ms linear both;
+/* Solid header needs no live blur of the moving 3D scene beneath it. */
+html body[data-office-palette] > header.office-global-header{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
 }
-html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon::before{animation:office-liquid-bubble 1080ms linear both}
-html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon::after{animation:office-liquid-neck 1080ms linear both}
+html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button){
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+html body[data-office-palette] > header.office-global-header > #office-global-nav.liquid-ready > :is(a,button):active > .liquid-nav-icon{
+  transform:scale(.92);
+}
+html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon{
+  z-index:3;will-change:transform;animation:office-liquid-lift 340ms both;
+}
+html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon::before{will-change:transform,opacity;animation:office-liquid-bubble 340ms both}
+html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon::after{will-change:transform,opacity;animation:office-liquid-neck 340ms both}
 @keyframes office-liquid-lift{
-  0%{transform:translateY(0) scale(1);color:inherit;animation-timing-function:ease-out}
-  12%{transform:translateY(2px) scale(.9,1.1);color:#271A15;animation-timing-function:cubic-bezier(.18,.75,.28,1)}
-  32%,56%{transform:translateY(var(--liquid-rise,-31px)) scale(1);color:#271A15}
-  56%{animation-timing-function:cubic-bezier(.42,0,.72,1)}
-  82%{transform:translateY(1px) scale(1.08,.9);color:#271A15;animation-timing-function:ease-out}
-  92%{transform:translateY(-3px) scale(.98,1.03);color:inherit}
-  100%{transform:translateY(0) scale(1);color:inherit}
+  0%{transform:translateY(0) scale(.93);animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  36%,46%{transform:translateY(var(--liquid-rise,-20px)) scale(1.04);animation-timing-function:cubic-bezier(.4,0,.3,1)}
+  80%{transform:translateY(1px) scale(1.05,.94);animation-timing-function:ease-out}
+  100%{transform:translateY(0) scale(1)}
 }
 @keyframes office-liquid-bubble{
-  0%,100%{opacity:0;transform:scale(.64)}
-  12%{opacity:1;transform:scale(.88)}
-  32%,56%{opacity:1;transform:scale(1)}
-  82%{opacity:1;transform:scale(.9)}
-  94%{opacity:0;transform:scale(.7)}
+  0%,100%{opacity:0;transform:scale(.7)}
+  36%,46%{opacity:1;transform:scale(1)}
+  80%{opacity:.6;transform:scale(.9)}
 }
 @keyframes office-liquid-neck{
   0%,100%{opacity:0;transform:scaleY(0)}
-  12%{opacity:1;transform:scaleY(.15)}
-  25%{opacity:1;transform:scaleY(1)}
-  32%,56%{opacity:0;transform:scaleY(.1)}
-  74%{opacity:.9;transform:scaleY(.65)}
-  88%{opacity:0;transform:scaleY(0)}
+  22%{opacity:.8;transform:scaleY(.65)}
+  46%{opacity:0;transform:scaleY(.1)}
+  78%{opacity:.5;transform:scaleY(.4)}
 }
 @media(max-width:1199px){
  html body[data-office-palette] > header.office-global-header{margin-top:10px!important;top:10px}

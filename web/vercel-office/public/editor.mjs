@@ -68,10 +68,22 @@ function setBusy(value){
  busy=value;for(const id of ['topic','kind','draft','add-source','new-project','delete-project','editor-run'])$(id).disabled=value;
  renderSources();for(const button of entries.values())button.disabled=value;renderReview();
 }
-function switchView(writing){
- persistence.flush();$('office-panel').hidden=writing;$('writing-panel').hidden=!writing;$('office-tab').setAttribute('aria-pressed',String(!writing));$('writing-tab').setAttribute('aria-pressed',String(writing));if(!writing)window.dispatchEvent(new Event('office-view'));
+function switchView(writing,dashboard=false){
+ const office=$('office-panel'),editor=$('writing-panel'),overview=$('dashboard-tab');
+ const wasDashboard=document.body.dataset.v24View==='dashboard';
+ const unchanged=editor.hidden===!writing&&office.hidden===writing&&wasDashboard===dashboard;
+ if(unchanged)return;
+ // Set final view once. The overview never briefly wakes the 3D renderer.
+ if(dashboard)document.body.dataset.v24View='dashboard';else delete document.body.dataset.v24View;
+ office.hidden=writing;editor.hidden=!writing;
+ $('office-tab').setAttribute('aria-pressed',String(!writing&&!dashboard));
+ $('writing-tab').setAttribute('aria-pressed',String(writing));
+ overview?.setAttribute('aria-pressed',String(dashboard));
+ persistence.flush(); // Preserve the existing navigation save guarantee.
+ if(!writing&&!dashboard)window.dispatchEvent(new Event('office-view'));
 }
 $('office-tab').onclick=()=>switchView(false);$('writing-tab').onclick=()=>switchView(true);
+window.addEventListener('office-select-dashboard',()=>switchView(false,true));
 $('view-replay').onclick=()=>{switchView(false);$('replay-start').click()};
 $('new-project').onclick=()=>{readFields();const p=newProject();projects.unshift(p);selectedId=p.id;persistence.save();showProject()};
 $('add-source').onclick=()=>{const p=active();if(p.sources.length>=12)return;p.sources.push({title:'',url:'',text:''});invalidateReview();persistence.save();renderSources()};

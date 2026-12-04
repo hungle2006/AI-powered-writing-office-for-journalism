@@ -7,9 +7,9 @@ $('calendar-month').textContent=new Intl.DateTimeFormat('vi-VN',{month:'long',ye
 $('calendar-week').replaceChildren();
 for(let i=-3;i<=3;i++){const day=new Date(now);day.setDate(now.getDate()+i);const el=document.createElement('span');const label=document.createElement('small');label.textContent=['CN','T2','T3','T4','T5','T6','T7'][day.getDay()];const num=document.createElement('b');num.textContent=day.getDate();el.append(label,num);if(i===0){el.className='is-today';el.setAttribute('aria-current','date')} $('calendar-week').append(el)}
 function stats(){try{const data=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');const projects=Array.isArray(data)?data:[];$('stat-drafts').textContent=projects.filter(p=>p.topic?.trim()||p.draft?.trim()).length;$('stat-sources').textContent=projects.reduce((n,p)=>n+(Array.isArray(p.sources)?p.sources.filter(s=>s.title?.trim()||s.text?.trim()).length:0),0);$('stat-approved').textContent=projects.filter(p=>p.status==='approved').length}catch{for(const id of ['stat-drafts','stat-sources','stat-approved'])$(id).textContent='—'}}
-let statsQueued=false;function queueStats(){if(statsQueued||document.body.dataset.v24View!=='dashboard')return;statsQueued=true;requestAnimationFrame(()=>{statsQueued=false;stats()})}
+let statsQueued=false;function queueStats(){if(statsQueued||document.body.dataset.v24View!=='dashboard')return;statsQueued=true;requestAnimationFrame(()=>setTimeout(()=>{statsQueued=false;if(document.body.dataset.v24View==='dashboard')stats()},0))}
 window.addEventListener('office-projects-saved',queueStats);window.addEventListener('storage',queueStats);
-for(const id of ['office-tab','writing-tab'])$(id).addEventListener('click',()=>window.scrollTo({top:0,behavior:'instant'}));
+for(const id of ['office-tab','writing-tab'])$(id).addEventListener('click',()=>{if(window.scrollY!==0)window.scrollTo({top:0,behavior:'instant'})});
 $('dashboard-write').onclick=()=>{$('writing-tab').click();$('topic').focus({preventScroll:true})};
 $('view-replay').addEventListener('click',()=>requestAnimationFrame(()=>document.querySelector('.stage').scrollIntoView({block:'start',behavior:'instant'})));
 
@@ -44,10 +44,8 @@ $('dashboard-explore').onclick=()=>{$('viewport').focus({preventScroll:true})};
 const v24nav=document.querySelector('.workspace-nav');
 if(v24nav){
  const overview=document.createElement('button');overview.id='dashboard-tab';overview.type='button';overview.textContent='Tổng quan';overview.setAttribute('aria-pressed','false');overview.setAttribute('aria-controls','office-panel');v24nav.prepend(overview);
- const office=$('office-tab'),writing=$('writing-tab');
- function regular(){delete document.body.dataset.v24View;overview.setAttribute('aria-pressed','false');requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')))}
- office.addEventListener('click',regular);writing.addEventListener('click',regular);
- function dashboard(){office.click();document.body.dataset.v24View='dashboard';office.setAttribute('aria-pressed','false');writing.setAttribute('aria-pressed','false');overview.setAttribute('aria-pressed','true');stats()}
+ const office=$('office-tab');
+ function dashboard(){window.dispatchEvent(new Event('office-select-dashboard'));if(window.scrollY!==0)window.scrollTo({top:0,behavior:'instant'});queueStats()}
  overview.addEventListener('click',dashboard);
  $('dashboard-explore').onclick=()=>{office.click();requestAnimationFrame(()=>$('viewport').focus({preventScroll:true}))};
  // Existing office remains the default; the full dashboard is a separate explicit view.

@@ -15,7 +15,12 @@ function start(){
   console.error('Office module failed',error);
  });
 }
-function schedule(){if(scheduled||loaded||pending)return;scheduled=true;queueMicrotask(start)}
+function schedule(){
+ if(scheduled||loaded||pending||!officeVisible(panel,document.body))return;
+ scheduled=true;
+ // Let the new view paint before starting the expensive WebGL import.
+ requestAnimationFrame(()=>setTimeout(start,0));
+}
 const observer=new MutationObserver(schedule);observer.observe(panel,{attributes:true,attributeFilter:['hidden']});observer.observe(document.body,{attributes:true,attributeFilter:['data-v24-view']});
 window.addEventListener('office-view',schedule);document.addEventListener('visibilitychange',schedule);
 $('view-replay').addEventListener('click',()=>{if(!loaded){replayRequested=true;schedule()}});

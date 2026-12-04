@@ -14,7 +14,7 @@
     {
       "path": "agent.html",
       "size": 7637,
-      "sha1": "ed67aa046a2e3fa3d211c00c74506d8e6f0f9c77"
+      "sha1": "6215b20b052df9fe5b42db6360862d526acfcb34"
     },
     {
       "path": "agent.mjs",
@@ -39,7 +39,7 @@
     {
       "path": "ai-settings.html",
       "size": 9566,
-      "sha1": "a7802c4e9d7bcca266d27e94542285160e6814a2"
+      "sha1": "29561ea1f0a60ee040956ce0e8d13e66c881167e"
     },
     {
       "path": "app.mjs",
@@ -199,7 +199,7 @@
     {
       "path": "cloud.html",
       "size": 10393,
-      "sha1": "b3a8bb0fdcace3a40454f05840b604b1c05b4359"
+      "sha1": "e739d8c9c75e49f11b004cfc1200d411ad073f1a"
     },
     {
       "path": "cloud.mjs",
@@ -299,7 +299,7 @@
     {
       "path": "downloads.html",
       "size": 3848,
-      "sha1": "b5e20dad3aa8b252245e968d21f48772477a8735"
+      "sha1": "5b300722263ecb6ffe433395dbfea0d91b4ae6c7"
     },
     {
       "path": "downloads.mjs",
@@ -313,8 +313,8 @@
     },
     {
       "path": "editor.mjs",
-      "size": 7920,
-      "sha1": "3e6a6ef4aece8ed1ec19952269a1aa7fa351a855"
+      "size": 8577,
+      "sha1": "d3b495afa471b7c085d4838f11dfc9b6d0fb93e8"
     },
     {
       "path": "editorial-palette.css",
@@ -368,8 +368,8 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 8330,
-      "sha1": "4b592b5efd50caf9d848449250de92f5c82105c8"
+      "size": 8075,
+      "sha1": "b91eb4e821f9d3e16f45f4bcf0dd64dc5453b919"
     },
     {
       "path": "hybrid-core.mjs",
@@ -414,7 +414,7 @@
     {
       "path": "hybrid.html",
       "size": 7389,
-      "sha1": "8e4194da26cdb3b8a8cffdb30f9bc60908c258ea"
+      "sha1": "a2a262f0e188964c2dc34ae330c4c844d3c71fa6"
     },
     {
       "path": "hybrid.mjs",
@@ -424,7 +424,7 @@
     {
       "path": "index.html",
       "size": 12639,
-      "sha1": "8342ceaa5edb89d4bb37f9687b57c4d8a54078d3"
+      "sha1": "ea9dc06d4d5b5645d601e77369b2ee7dac6f0380"
     },
     {
       "path": "live-ai.css",
@@ -448,8 +448,8 @@
     },
     {
       "path": "office-bootstrap.mjs",
-      "size": 1331,
-      "sha1": "3a4c2e88d8f7984f401d5811b050e4f31f32a851"
+      "size": 1472,
+      "sha1": "6da6a65b19e0e8a07ca30202135ecd8516fb7b1f"
     },
     {
       "path": "office-hybrid-unified.css",
@@ -458,13 +458,13 @@
     },
     {
       "path": "office-navigation-motion.mjs",
-      "size": 3856,
-      "sha1": "d4cb5e82bab7aaa9ee36791a2813b90cc0813a0a"
+      "size": 3813,
+      "sha1": "994da8ae835f9d41d090fe970527edd6496692fb"
     },
     {
       "path": "office-navigation.css",
-      "size": 18012,
-      "sha1": "84140c4c8544af0b36af2e7635343344a0294e2c"
+      "size": 18167,
+      "sha1": "cbd39a7b13b6fe1a717bbb1bbce59e2e3b2ed41c"
     },
     {
       "path": "performance.css",
@@ -513,8 +513,8 @@
     },
     {
       "path": "studio-ui.mjs",
-      "size": 5872,
-      "sha1": "f0721838a70a8b0abb5c5236647c541730384061"
+      "size": 5955,
+      "sha1": "caceed2b2dace4f40586137735bfa282bde88411"
     },
     {
       "path": "style.css",
