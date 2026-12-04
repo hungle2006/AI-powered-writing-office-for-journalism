@@ -13,6 +13,8 @@ USER_AGENT='AI-Writing-Office/0.21.3 (+https://ai-writing-office.vercel.app/)'
 from urllib.error import HTTPError,URLError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from editorial import execute
+from account_ai import dispatch_account, Problem as AccountProblem
+from device_gateway import dispatch_device, OWNER_ACTIONS, DEVICE_ACTIONS, Problem as DeviceProblem
 COOKIE="office_d1_session"
 class Problem(Exception):
  def __init__(self,status,message):self.status=status;self.message=message
@@ -73,6 +75,9 @@ def editable(d):
  return {"topic":topic,"kind":kind,"draft":draft,"sources":clean,"notes":[],"checks":[],"status":"draft"}
 def dispatch(h,d):
  action=d.get("action");t=token(h)
+ if action in OWNER_ACTIONS or action in DEVICE_ACTIONS:
+  try:return dispatch_device(d,t,bridge)
+  except DeviceProblem as e:raise Problem(e.status,str(e)) from None
  if action=="status":
   health=bridge("health")
   if not t:return {**health,"user":None}
@@ -100,6 +105,9 @@ def dispatch(h,d):
   if t:bridge("logout",token_hash=t)
   h.clear_session();return {"ok":True}
  if not t:raise Problem(401,"Cần đăng nhập")
+ if action in ("ai_account_status","ai_account_get","ai_account_run"):
+  try:return dispatch_account(d,t,bridge)
+  except AccountProblem as e:raise Problem(e.status,str(e)) from None
  if action=="list":return bridge("list",token_hash=t)
  if action=="create":return bridge("create",token_hash=t,project=editable(d.get("project",{})))
  pid=uid(d.get("id"));args={"token_hash":t,"id":pid}

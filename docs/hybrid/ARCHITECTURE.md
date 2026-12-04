@@ -1,5 +1,13 @@
 # Kiến trúc mục tiêu
 
+## Checkpoint 04/12/2026 — canonical routes and offline inputs
+
+Committed api/cloud.py now directly dispatches account_ai and device_gateway with the existing session/origin boundary; both features remain disabled without reviewed configuration. Historical patch scripts are idempotent compatibility tools. Both legacy office_graph live modes fail closed; there is no new LangGraph live executor.
+
+Vercel buildCommand runs build_ui.py, verifying asset-manifest.json against 126 committed public assets without network. Recovered UI authoring copies are SHA1-identical to maintenance sources. prepare_offline_preview.py packages only Git-tracked current working-tree bytes with a SHA256 manifest; local private/untracked files are excluded. This is a reproducible development package, not exact latest Production parity.
+
+services/local_engine/exports.py produces reviewed evidence notes in DOCX/Markdown/LaTeX/BibTeX locally. It does not imply live drafting, independent citation verification, PDF export or device sync. Windows browser File API research now includes bundled PDF/DOCX/XLSX parsers and successful synthetic Windows Edge tests; native NTFS grants remain absent.
+
 Implemented development boundary: `services/local_engine/files.py` supplies in-process read-only POSIX folder capabilities and deterministic CSV evidence; `queue.py` supplies local SQLite DAG claims/checkpoints. The CLI only exports inventory/evidence JSON. These modules are not deployed to Vercel or connected to the 3D UI. External tasks cannot be claimed. Cloud/device authenticated transport and permissioned evidence sync remain future integration work. See `LOCAL_ENGINE.md`.
 
 Vercel web and Windows desktop share agent schema and evidence contract. Laptop reads only explicitly granted folders; local deterministic processing produces evidence IDs and metrics. External LLM calls require consent for data disclosure and server-managed credentials. Cloudflare gateway handles identity and durable jobs; device connects outbound over HTTPS. No exposed laptop port, no Ollama. Local tasks remain local until approved for transfer. Laptop off: cloud can only run jobs with previously approved synced evidence. Rule-based checks, human review and draft/export remain separate from LLM generation.

@@ -19,6 +19,8 @@ class Slot:
     def __post_init__(self):
         if self.provider not in PROVIDERS: raise ValueError("Unknown provider")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}",self.model): raise ValueError("Invalid model")
+        if self.provider == "openrouter" and not (self.model.endswith(":free") or self.model == "openrouter/free"):
+            raise ValueError("OpenRouter requires a free model")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}",self.connection): raise ValueError("Invalid connection")
 @dataclass(frozen=True)
 class AgentConfig:
@@ -52,7 +54,7 @@ class Router:
             except ProviderFailure as error:
                 # Authentication and malformed requests should not silently route to another provider.
                 # An uncertain completion must never be replayed through another slot.
-                if error.code not in {429,503}: raise
+                if error.code != 429: raise
                 with self.lock:
                     self.cooldown[key]=self.clock()+min(86400,max(30,error.retry_after))
         raise Paused("No approved free connection available; persist checkpoint and retry later.")

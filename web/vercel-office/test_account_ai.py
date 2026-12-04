@@ -45,5 +45,8 @@ class Account(unittest.TestCase):
   self.finish_error=True;self.assertEqual(self.run_req()["status"],"review")
  def test_no_consent(self):
   with self.assertRaises(Problem):self.run_req(req={**REQ,"payload":{**REQ["payload"],"consent":False}})
+ def test_oversized_padded_task_rejected_before_quota_reservation(self):
+  with self.assertRaises(Problem):self.run_req(req={**REQ,"payload":{**REQ["payload"],"mode":"task","task":"x"+" "*6000}})
+  self.assertEqual(self.calls,["status"])
  def test_not_logged_in(self):
   with self.assertRaises(Problem):dispatch_account(REQ,"session",lambda *a,**k:{"user":None},ENV,lambda:NOW,lambda *a:self.fail("unexpected call"))

@@ -45,7 +45,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  if allowed is None:raise Problem(503,"Chưa có cấu hình AI được duyệt")
  req=request_id(d);payload=d.get("payload")
  if not isinstance(payload,dict) or payload.get("role") not in live_ai.ROLES or payload.get("mode") not in ("test","task") or payload.get("free") is not True or payload.get("consent") is not True:raise Problem(400,"Cần cấu hình và xác nhận gửi dữ liệu")
- if payload["mode"]=="task" and (not isinstance(payload.get("task"),str) or not 1<=len(payload["task"].strip())<=6000):raise Problem(400,"Nhiệm vụ cần từ 1 đến 6000 ký tự")
+ if payload["mode"]=="task" and (not isinstance(payload.get("task"),str) or not payload["task"].strip() or not 1<=len(payload["task"])<=6000):raise Problem(400,"Nhiệm vụ cần từ 1 đến 6000 ký tự")
  try:
   primary=live_ai.validate_slot(payload.get("primary"))
   fallback=live_ai.validate_slot(payload.get("fallback")) if payload.get("auto") is True else None

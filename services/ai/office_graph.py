@@ -6,7 +6,6 @@ from decimal import Decimal
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt
-from openai import OpenAI
 
 class OfficeState(TypedDict, total=False):
     csv_path: str
@@ -36,11 +35,7 @@ def write(state):
     if provider == "fixture":
         draft = target
     elif provider == "live":
-        client = OpenAI(api_key=os.environ["OFFICE_API_KEY"], base_url=os.environ["OFFICE_BASE_URL"], timeout=45, max_retries=1)
-        response = client.chat.completions.create(model=os.environ["OFFICE_MODEL"], messages=[
-            {"role":"system","content":"Return the exact verified sentence only. Do not add claims."},
-            {"role":"user","content":target + "\nFeedback: " + state.get("feedback","")}])
-        draft = (response.choices[0].message.content or "").strip()
+        raise ValueError("Legacy live inference is disabled; use the approved account AI gateway with consent and Free Only controls")
     else:
         raise ValueError("Unknown OFFICE_PROVIDER")
     return {"draft": draft, "retries": state.get("retries", 0)+1, "status":"drafted"}

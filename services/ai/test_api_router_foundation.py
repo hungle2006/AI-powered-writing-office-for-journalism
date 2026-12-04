@@ -31,7 +31,7 @@ class TestRouter(unittest.TestCase):
     def test_incomplete_roles(self):
         with self.assertRaises(ValueError):Router({},set(),lambda s,p:"ok")
     def test_uncertain_result_never_replayed(self):
-        for code in (408,500,502,504):
+        for code in (408,500,502,503,504):
             calls=[]
             def adapter(s,p):
                 calls.append(s)
@@ -39,4 +39,8 @@ class TestRouter(unittest.TestCase):
             with self.subTest(code=code), self.assertRaises(ProviderFailure):
                 Router(CONFIG,{A,B},adapter).run("atlas","draft")
             self.assertEqual(calls,[A])
+    def test_paid_openrouter_rejected_even_with_operator_approval(self):
+        with self.assertRaises(ValueError):Slot("openrouter","paid/model","primary")
+        self.assertEqual(Slot("openrouter","vendor/model:free","primary").provider,"openrouter")
+        self.assertEqual(Slot("openrouter","openrouter/free","primary").model,"openrouter/free")
 if __name__=="__main__":unittest.main()

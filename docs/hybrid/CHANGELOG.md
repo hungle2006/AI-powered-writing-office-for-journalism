@@ -1,5 +1,15 @@
 # Changes
 
+## 2026-12-04 — readiness and reviewed evidence export (development)
+
+- Audited live branch/deployment metadata, Worker bindings/schema and latest Windows artifact; corrected stale acceptance claims.
+- Wired account/device dispatch in canonical Cloud source; HTTP integration tests preserve disabled defaults, owner isolation and cookie/origin boundaries.
+- Disabled legacy unguarded graph live paths; restricted fallback to 429, rejected paid OpenRouter and incomplete/oversized responses; validated tasks before quota reservation.
+- Added actual DOCX/Markdown/LaTeX/BibTeX local evidence-note export with exact content acknowledgement and provenance.
+- Replaced missing web build entrypoint with offline pinned asset verification; recovered three UI source files by exact hash. Excluded untracked private files from packages; added SHA256 manifest.
+- Broadened safety CI to working branches and relevant pull-request paths; added package and HTTP/graph regression checks.
+- No live inference, remote migration, provider/identity configuration change or Production promotion. Release gates remain open.
+
 ## Hybrid Device & Windows preview
 - Added D1 device registry source, single-use pairing, token expiry, owner revoke, status-only heartbeat and gateway tests.
 - Added web device management and Tauri 2 desktop local picker / evidence review / restricted connection command.

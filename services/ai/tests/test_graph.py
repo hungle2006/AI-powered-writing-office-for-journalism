@@ -2,6 +2,7 @@ import os
 import sys
 import tempfile
 import unittest
+import importlib.util
 from pathlib import Path
 from unittest.mock import patch
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -10,6 +11,15 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import office_graph as office
 
 class TestGraph(unittest.TestCase):
+    def test_legacy_live_mode_never_constructs_provider_client(self):
+        web_path=Path(__file__).resolve().parents[3]/"web/vercel-office/office_graph.py"
+        spec=importlib.util.spec_from_file_location("web_office_graph",web_path)
+        web=importlib.util.module_from_spec(spec);spec.loader.exec_module(web)
+        for module in (office,web):
+            with self.subTest(module=module.__name__),patch.dict(os.environ,{"OFFICE_PROVIDER":"live","OFFICE_API_KEY":"unapproved","OFFICE_BASE_URL":"https://unapproved.invalid","OFFICE_MODEL":"paid-model"}),patch("openai.OpenAI") as client:
+                with self.assertRaisesRegex(ValueError,"approved account AI gateway"):
+                    module.write({"verified_facts":{"count":1,"mean":"2"}})
+                client.assert_not_called()
     def test_resume_and_reject(self):
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,{"OFFICE_PROVIDER":"fixture"}):
             file = Path(d)/"data.csv"

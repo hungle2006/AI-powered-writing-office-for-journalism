@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "",
+  "buildCommand": "python build_ui.py",
   "installCommand": "",
   "outputDirectory": "public",
   "headers": [

@@ -1,5 +1,17 @@
 # Local evidence engine — development CLI
 
+## Reviewed evidence export — 04/12/2026
+
+New POSIX CLI supports actual DOCX, Markdown, LaTeX and BibTeX evidence notes without network or new dependencies. Select evidence IDs explicitly; first emit and inspect review JSON, then acknowledge its exact review_sha256. This is a local content acknowledgement, not authentication or independently verified source approval. Output is new, private 0600, no-follow and never overwritten. Native Windows access remains unsupported in this Python module; the separate Windows browser File API parser has newer functionality documented in PROJECT_STATUS.md.
+
+```sh
+python -m services.local_engine.exports --pack /approved/evidence.json --title "Evidence notes" --evidence ev-... --output /separate/review.json
+# Inspect content and copy its review_sha256, then use the same title/selection:
+python -m services.local_engine.exports --pack /approved/evidence.json --title "Evidence notes" --evidence ev-... --format docx --approve-review-sha REVIEW_SHA256 --output /separate/notes.docx
+```
+
+Repeat --evidence for more facts. Other formats are markdown/.md, latex/.tex and bibtex/.bib. LaTeX requires a local Unicode engine for later compilation; this tool never compiles it. BibTeX records are explicitly local @misc evidence without invented authors/DOIs. DOCX contains text/provenance only, no active links. These notes do not complete an AI article, PDF export, source checking, UI integration or cloud workflow. Six new export tests include DOCX parse round-trip, content acknowledgement, untrusted text and exclusive permissions.
+
 No network client, inference, archive extraction, arbitrary code execution, background watcher or web listener is included. No Ollama or model weights. POSIX only; Windows is explicitly blocked until reparse-point access is implemented and tested.
 
 From the repository root, with Python 3.12, no third-party dependency is needed:

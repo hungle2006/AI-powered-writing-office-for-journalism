@@ -1,5 +1,7 @@
-import unittest,json
-from live_ai import execute,authorized,Problem,catalog
+import unittest,json,io
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+from live_ai import execute,authorized,Problem,catalog,call_provider
 A={"provider":"Groq","model":"test-model","connection":"primary"}
 B={"provider":"OpenRouter Free","model":"test/model:free","connection":"backup"}
 ENV={"OFFICE_AI_ACCESS_TOKEN":"x"*40,"OFFICE_AI_KEY_A":"test-key-a","OFFICE_AI_KEY_B":"test-key-b","OFFICE_AI_FREE_CONNECTIONS":json.dumps([{**A,"key_env":"OFFICE_AI_KEY_A","free_confirmed":True},{**B,"key_env":"OFFICE_AI_KEY_B","free_confirmed":True}])}
@@ -27,6 +29,14 @@ class Test(unittest.TestCase):
   def fake(slot,*args):
    calls.append(slot);raise Problem(504,"timeout")
   self.assertEqual(execute(D,ENV,fake)["status"],"failed");self.assertEqual(len(calls),1)
+ def test_no_fallback_after_ambiguous_failure(self):
+  for code in (408,500,502,503,504):
+   calls=[]
+   def fake(slot,*args):
+    calls.append(slot);raise Problem(code,"uncertain")
+   with self.subTest(code=code):
+    self.assertEqual(execute(D,ENV,fake)["status"],"failed")
+    self.assertEqual(len(calls),1)
  def test_paid_openrouter_rejected(self):
   env={**ENV,"OFFICE_AI_FREE_CONNECTIONS":json.dumps([{**B,"model":"paid/model","key_env":"OFFICE_AI_KEY_B","free_confirmed":True}])}
   with self.assertRaises(Problem):catalog(env)
@@ -34,4 +44,39 @@ class Test(unittest.TestCase):
   with self.assertRaises(Problem):execute({**D,"primary":{**A,"provider":"https://evil.example"}},ENV)
  def test_task_bound(self):
   with self.assertRaises(Problem):execute({**D,"mode":"task","task":"x"*6001},ENV)
+
+class ProviderTransport(unittest.TestCase):
+ def call_with_response(self,value):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  body=value if isinstance(value,bytes) else json.dumps(value).encode()
+  with patch("live_ai.build_opener") as opener:
+   opener.return_value.open.return_value=Response(body)
+   return call_provider((A["provider"],A["model"],A["connection"]),"private-test-key","atlas","draft","task")
+ def test_complete_response(self):
+  self.assertEqual(self.call_with_response({"choices":[{"finish_reason":"stop","message":{"content":"Bản thảo"}}]}),"Bản thảo")
+ def test_incomplete_response_never_reported_complete(self):
+  for reason in ("length","content_filter","tool_calls",None):
+   with self.subTest(reason=reason),self.assertRaises(Problem) as err:
+    self.call_with_response({"choices":[{"finish_reason":reason,"message":{"content":"partial draft"}}]})
+   self.assertEqual(err.exception.status,502)
+ def test_malformed_response(self):
+  for response in (b"not-json",{},[],{"choices":[]},{"choices":[{"finish_reason":"stop","message":{"content":None}}]}):
+   with self.subTest(response=response),self.assertRaises(Problem) as err:self.call_with_response(response)
+   self.assertEqual(err.exception.status,502)
+ def test_content_is_not_silently_truncated(self):
+  with self.assertRaises(Problem) as err:self.call_with_response({"choices":[{"finish_reason":"stop","message":{"content":"x"*12001}}]})
+  self.assertEqual(err.exception.status,502)
+ def test_response_byte_budget(self):
+  with self.assertRaises(Problem) as err:self.call_with_response(b"x"*262145)
+  self.assertEqual(err.exception.status,502)
+ def test_transport_errors_are_sanitized_without_replay(self):
+  for failure,code in ((HTTPError("https://provider.invalid",429,"private-test-key",{},io.BytesIO(b"private-source")),429),(HTTPError("https://provider.invalid",503,"private-test-key",{},io.BytesIO(b"private-source")),503),(URLError("private-test-key"),504)):
+   with self.subTest(code=code),patch("live_ai.build_opener") as opener:
+    opener.return_value.open.side_effect=failure
+    with self.assertRaises(Problem) as err:call_provider((A["provider"],A["model"],A["connection"]),"private-test-key","atlas","private-source","task")
+    self.assertEqual(err.exception.status,code)
+    self.assertNotIn("private-test-key",str(err.exception));self.assertNotIn("private-source",str(err.exception))
+    self.assertEqual(opener.return_value.open.call_count,1)
 if __name__=="__main__":unittest.main()

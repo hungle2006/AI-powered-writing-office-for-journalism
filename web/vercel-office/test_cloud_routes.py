@@ -1,0 +1,117 @@
+"""Exercise the committed HTTP gateway, with a controlled in-memory upstream."""
+import hashlib
+import http.client
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import HTTPServer
+from types import SimpleNamespace
+from unittest.mock import patch
+
+ROOT=Path(__file__).resolve().parent
+spec=importlib.util.spec_from_file_location("canonical_cloud_gateway",ROOT/"api/cloud.py")
+cloud=importlib.util.module_from_spec(spec);spec.loader.exec_module(cloud)
+OWNER="11111111-1111-1111-1111-111111111111"
+SESSION="s"*43
+HASH=hashlib.sha256(SESSION.encode()).hexdigest()
+
+class CloudRoutes(unittest.TestCase):
+ def setUp(self):
+  self.calls=[]
+  self.env=patch.dict(os.environ,{},clear=True);self.env.start()
+  self.upstream=patch.object(cloud,"bridge",side_effect=self.bridge);self.upstream.start()
+  self.logs=patch.object(cloud.handler,"log_message");self.logs.start()
+  self.provider=patch("live_ai.build_opener");self.provider_mock=self.provider.start()
+  self.provider_mock.side_effect=AssertionError("Unexpected provider request")
+  self.server=HTTPServer(("127.0.0.1",0),cloud.handler)
+  self.worker=threading.Thread(target=self.server.serve_forever,daemon=True);self.worker.start()
+ def tearDown(self):
+  self.server.shutdown();self.server.server_close();self.worker.join(timeout=2)
+  self.provider_mock.assert_not_called()
+  self.provider.stop();self.logs.stop();self.upstream.stop();self.env.stop()
+ def bridge(self,action,**kwargs):
+  self.calls.append((action,kwargs))
+  if action=="status":return {"user":{"id":OWNER}}
+  if action=="device_list":return {"devices":[]}
+  if action=="device_redeem":return {"device":{"id":"paired"}}
+  raise AssertionError("Unexpected upstream action: "+action)
+ def post(self,data,*,cookie=True,origin=True):
+  host="127.0.0.1:"+str(self.server.server_port)
+  headers={"Content-Type":"application/json","Host":host}
+  if cookie:headers["Cookie"]="office_d1_session="+SESSION
+  if origin:headers["Origin"]="https://"+host
+  conn=http.client.HTTPConnection("127.0.0.1",self.server.server_port,timeout=3)
+  try:
+   conn.request("POST","/api/cloud",json.dumps(data),headers)
+   response=conn.getresponse();body=json.loads(response.read())
+   return response.status,body,dict(response.getheaders())
+  finally:conn.close()
+ def test_account_route_is_reachable_but_disabled(self):
+  status,body,headers=self.post({"action":"ai_account_status"})
+  self.assertEqual(status,200);self.assertIs(body["enabled"],False)
+  self.assertEqual(self.calls,[("status",{"token_hash":HASH})])
+  self.assertEqual(headers["Cache-Control"],"no-store")
+ def test_disabled_run_never_reserves_or_calls_provider(self):
+  status,_,_=self.post({"action":"ai_account_run","owner_id":"caller-controlled"})
+  self.assertEqual(status,503);self.assertEqual(self.calls,[("status",{"token_hash":HASH})])
+ def test_account_route_requires_session(self):
+  status,_,_=self.post({"action":"ai_account_status"},cookie=False)
+  self.assertEqual(status,401);self.assertEqual(self.calls,[])
+ def test_account_owner_derived_from_verified_session(self):
+  os.environ.update({"OFFICE_AI_ACCOUNT_ENABLED":"1","OFFICE_AI_ACCOUNT_OWNERS":"22222222-2222-2222-2222-222222222222"})
+  status,_,_=self.post({"action":"ai_account_run","owner_id":"22222222-2222-2222-2222-222222222222"})
+  self.assertEqual(status,403);self.assertEqual(self.calls,[("status",{"token_hash":HASH})])
+ def test_device_route_disabled_without_upstream(self):
+  status,_,_=self.post({"action":"device_list"})
+  self.assertEqual(status,503);self.assertEqual(self.calls,[])
+ def test_device_owner_route_requires_session(self):
+  os.environ["OFFICE_DEVICE_ENABLED"]="1"
+  status,_,_=self.post({"action":"device_list"},cookie=False)
+  self.assertEqual(status,401);self.assertEqual(self.calls,[])
+ def test_device_owner_scope_uses_cookie_hash(self):
+  os.environ["OFFICE_DEVICE_ENABLED"]="1"
+  status,body,_=self.post({"action":"device_list","token_hash":"caller-controlled"})
+  self.assertEqual(status,200);self.assertEqual(body,{"devices":[]})
+  self.assertEqual(self.calls,[("device_list",{"token_hash":HASH})])
+ def test_device_redemption_route_uses_hashes_without_user_cookie(self):
+  os.environ["OFFICE_DEVICE_ENABLED"]="1"
+  status,body,_=self.post({"action":"device_redeem","pair_code":"p"*43},cookie=False)
+  self.assertEqual(status,200);self.assertEqual(len(body["device_token"]),43)
+  action,args=self.calls[0];self.assertEqual(action,"device_redeem")
+  self.assertEqual(args["code_hash"],hashlib.sha256(("p"*43).encode()).hexdigest())
+  self.assertEqual(args["token_hash"],hashlib.sha256(body["device_token"].encode()).hexdigest())
+ def test_origin_required_before_any_route(self):
+  status,_,_=self.post({"action":"device_list"},origin=False)
+  self.assertEqual(status,403);self.assertEqual(self.calls,[])
+ def test_session_cookie_scope_is_preserved(self):
+  h=SimpleNamespace(cookies=[])
+  cloud.handler.set_session(h,SESSION)
+  self.assertIn("Path=/api/cloud;",h.cookies[0]);self.assertIn("Secure; HttpOnly; SameSite=Strict",h.cookies[0])
+
+class HistoricalPatchCompatibility(unittest.TestCase):
+ def test_canonical_gateway_patches_are_repeatable_without_mutation(self):
+  original=(ROOT/"api/cloud.py").read_bytes()
+  with tempfile.TemporaryDirectory() as temp:
+   directory=Path(temp);(directory/"api").mkdir();target=directory/"api/cloud.py";target.write_bytes(original)
+   for _ in range(2):
+    for script in ("patch_account_ai.py","patch_device_gateway.py"):
+     result=subprocess.run([sys.executable,str(ROOT/script)],cwd=directory,capture_output=True,text=True)
+     self.assertEqual(result.returncode,0,result.stderr)
+     self.assertEqual(target.read_bytes(),original)
+ def test_partial_account_route_fails_closed(self):
+  original=(ROOT/"api/cloud.py").read_text()
+  broken=original.replace('  try:return dispatch_account(d,t,bridge)','  try:return {"enabled":True}')
+  self.assertNotEqual(broken,original)
+  with tempfile.TemporaryDirectory() as temp:
+   directory=Path(temp);(directory/"api").mkdir();target=directory/"api/cloud.py";target.write_text(broken)
+   result=subprocess.run([sys.executable,str(ROOT/"patch_account_ai.py")],cwd=directory,capture_output=True,text=True)
+   self.assertNotEqual(result.returncode,0);self.assertIn("partial or misplaced",result.stderr)
+   self.assertEqual(target.read_text(),broken)
+
+if __name__=="__main__":unittest.main()

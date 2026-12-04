@@ -7,7 +7,9 @@ ENDPOINTS={
  "Groq":"https://api.groq.com/openai/v1/chat/completions",
  "Google Gemini":"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
  "OpenRouter Free":"https://openrouter.ai/api/v1/chat/completions"}
-RETRY={429,503}
+# A 503 may be returned after inference began. Only an explicit rate-limit
+# rejection is safe to route to a second provider without human review.
+RETRY={429}
 class Problem(Exception):
  def __init__(self,status,message):
   super().__init__(message);self.status=status
@@ -49,9 +51,12 @@ def call_provider(slot,key,role,task,mode):
    data=r.read(262145)
    if len(data)>262144:raise Problem(502,"Phản hồi quá lớn")
    j=json.loads(data)
-   result=j["choices"][0]["message"]["content"]
+   choice=j["choices"][0]
+   if not isinstance(choice,dict) or choice.get("finish_reason")!="stop":raise Problem(502,"Model chưa hoàn tất nội dung; cần kiểm tra thủ công")
+   result=choice["message"]["content"]
    if not isinstance(result,str) or not result.strip():raise Problem(502,"Model không trả nội dung")
-   return result[:12000]
+   if len(result)>12000:raise Problem(502,"Nội dung model vượt giới hạn; cần kiểm tra thủ công")
+   return result
  except HTTPError as e:
   # Do not return upstream body, headers, credentials or prompt.
   code=e.code
