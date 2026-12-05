@@ -43,8 +43,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 11373,
-      "sha1": "f52d34befaea2728dedd482c77f0338926c80601"
+      "size": 11383,
+      "sha1": "d6b7e7473f19b98683f85cb337ce031f55718610"
     },
     {
       "path": "app.mjs",
@@ -518,8 +518,8 @@
     },
     {
       "path": "settings-studio.css",
-      "size": 42559,
-      "sha1": "5d400f66941f182dfc1ad95298054af134182511"
+      "size": 45211,
+      "sha1": "8910819c99e65126ccee5e59a1e21f98f6f878c4"
     },
     {
       "path": "settings-studio.mjs",

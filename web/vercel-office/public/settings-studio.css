@@ -455,3 +455,74 @@ html body.agent-studio .result-paper #result-empty svg {color:var(--ec-cyan)!imp
  html body.settings-studio .settings-header .workspace-nav > a {min-height:64px!important;}
 }
 
+
+/* Provider pickers: one contained focus indicator, no native double frame.
+   Keep the actual select for keyboard, screen readers and OS touch pickers. */
+html body.settings-studio #settings-form .connection-card select[data-field="provider"] {
+ box-sizing:border-box;
+ display:block;
+ width:100%;
+ min-width:0;
+ max-width:100%;
+ appearance:none;
+ -webkit-appearance:none;
+ color-scheme:dark;
+ padding-inline-end:34px!important;
+ background-color:var(--ec-field,#101a2b)!important;
+ background-image:linear-gradient(45deg,transparent 50%,#b7c7e1 50%),linear-gradient(135deg,#b7c7e1 50%,transparent 50%)!important;
+ background-position:calc(100% - 17px) center,calc(100% - 12px) center!important;
+ background-size:5px 5px,5px 5px!important;
+ background-repeat:no-repeat!important;
+ border:1px solid #536580!important;
+ border-radius:10px;
+ box-shadow:none!important;
+ outline:none!important;
+ outline-offset:0!important;
+ cursor:pointer;
+ transition:border-color .15s ease,background-color .15s ease;
+}
+html body.settings-studio #settings-form .connection-card select[data-field="provider"]:enabled:hover {
+ border-color:#879bbd!important;
+}
+html body.settings-studio #settings-form .connection-card select[data-field="provider"]:focus {
+ border-color:#70e1dc!important;
+ box-shadow:inset 0 0 0 1px #70e1dc!important;
+ outline:none!important;
+}
+html body.settings-studio #settings-form .connection-card select[data-field="provider"]:focus-visible {
+ outline:2px solid #70e1dc!important;
+ outline-offset:-2px!important;
+ box-shadow:none!important;
+}
+html body.settings-studio #settings-form .connection-card select[data-field="provider"] option {
+ background:#152239;
+ color:#f1f5ff;
+}
+html body.settings-studio #settings-form .connection-card select[data-field="provider"]:disabled {
+ opacity:.58;
+ cursor:not-allowed;
+ outline:none!important;
+ box-shadow:none!important;
+}
+@media(max-width:800px){
+ html body.settings-studio #settings-form .connection-card select[data-field="provider"] {
+  font-size:16px!important;
+  height:48px!important;
+  min-height:48px!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ html body.settings-studio #settings-form .connection-card select[data-field="provider"] {transition:none}
+}
+@media(forced-colors:active){
+ html body.settings-studio #settings-form .connection-card select[data-field="provider"] {
+  appearance:auto;
+  -webkit-appearance:auto;
+  background-image:none!important;
+  border-color:ButtonText!important;
+ }
+ html body.settings-studio #settings-form .connection-card select[data-field="provider"]:focus-visible {
+  outline:2px solid Highlight!important;
+  outline-offset:-2px!important;
+ }
+}

@@ -17,6 +17,29 @@ try{
    assert.ok(actual.palette,path);assert.match(actual.body,/gradient/,path);assert.match(actual.background,/gradient/,path+' '+selector);
    assert.equal(actual.animation,'none',path+' background animation');assert.equal(actual.overflow,false,path+' horizontal overflow');
    console.log('PALETTE PASS '+JSON.stringify({path,viewport:viewport.width,...actual}));
-  }await page.close();
+  }
+  // Use an authenticated synthetic vault only in this isolated browser fixture.
+  // Never use real accounts, credentials or provider calls.
+  await page.route('**/api/cloud',async route=>{
+   const d=route.request().postDataJSON();
+   const payload=d?.action==='ai_account_vault_list'?{enabled:true,owner_id:'fixture-owner',roles:[]}:{enabled:false,freeOnly:true,code:'account_disabled',remainingRequests:0,approvedConnections:[]};
+   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});
+  });
+  await page.goto(origin+'/ai-settings.html',{waitUntil:'load'});
+  await page.waitForFunction(()=>!document.getElementById('primary-provider').disabled);
+  for(const scheme of ['light','dark']){
+   await page.emulateMedia({colorScheme:scheme});
+   for(const id of ['primary-provider','fallback-provider']){
+    const select=page.locator('#'+id);await select.scrollIntoViewIfNeeded();await select.focus();
+    const a=await select.evaluate(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),c=e.closest('.connection-card').getBoundingClientRect();return {appearance:s.appearance,outlineOffset:parseFloat(s.outlineOffset),radius:parseFloat(s.borderRadius),height:r.height,contained:r.left>=c.left&&r.right<=c.right,scheme:s.colorScheme,arrow:s.backgroundImage,options:e.options.length}});
+    assert.equal(a.appearance,'none');assert.ok(a.outlineOffset<=0);assert.ok(a.radius>=9);assert.equal(a.contained,true);assert.equal(a.scheme,'dark');assert.match(a.arrow,/gradient/);assert.equal(a.options,4);
+    if(viewport.width<=800)assert.ok(a.height>=48);
+    await select.selectOption('Groq');assert.equal(await select.inputValue(),'Groq');
+    assert.equal(await page.locator('#'+id.replace('-provider','-model')).isDisabled(),false);
+    await select.selectOption('');
+    console.log('PROVIDER PICKER PASS '+JSON.stringify({id,scheme,viewport:viewport.width,...a}));
+   }
+  }
+  await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
