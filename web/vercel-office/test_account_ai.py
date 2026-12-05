@@ -190,3 +190,30 @@ class Availability(unittest.TestCase):
   result=self.status();encoded=json.dumps(result)
   self.assertNotIn("never-return-this",encoded);self.assertNotIn("OFFICE_AI_KEY",encoded)
   self.assertEqual(set(result["quota"]),{"own","ownCap","total","totalCap","windowSeconds"})
+
+class VaultAccount(unittest.TestCase):
+ def test_role_scoped_credentials_and_no_browser_secret(self):
+  env={"OFFICE_AI_VAULT_ENABLED":"1"};calls=[]
+  primary={"provider":"Groq","model":"fixture","connection":"vault-mia-primary"}
+  secret="fixture-key-mia"
+  def bridge(action,**kw):
+   calls.append(action)
+   if action=="status":return {"user":{"id":OWNER}}
+   if action=="ai_vault_credentials":
+    self.assertEqual(kw["role"],"mia")
+    return {"revision":1,"primary":{**primary,"api_key":secret,"approved_until":NOW+1000},"fallback":None,"auto":False}
+   if action=="ai_vault_list":return {"roles":[{"role":"mia","revision":1,"primary":{**primary,"has_key":True,"approved_until":NOW+1000,"api_key":secret},"fallback":None,"auto":False}]}
+   if action=="ai_quota_status":return {"own":0,"ownCap":6,"total":0,"totalCap":24,"windowSeconds":86400}
+   if action=="ai_quota_reserve":return {"granted":True}
+   if action=="ai_quota_finish":return {"status":kw["status"]}
+   raise AssertionError(action)
+  def run(d,adapter=lambda *a:self.fail("provider")):return dispatch_account(d,"session",bridge,env,lambda:NOW,adapter)
+  self.assertNotIn(secret,json.dumps(run({"action":"ai_account_vault_list"})))
+  self.assertNotIn(secret,json.dumps(run({"action":"ai_account_status","role":"mia"})))
+  payload={**REQ["payload"],"role":"mia","primary":primary,"fallback":None,"auto":False}
+  invoked=[]
+  def adapter(slot,key,*args):invoked.append(key);return "OK"
+  self.assertEqual(run({**REQ,"payload":payload},adapter)["status"],"completed")
+  self.assertEqual(invoked,[secret])
+  with self.assertRaises(Problem):run({**REQ,"payload":{**payload,"primary":A}},adapter)
+  self.assertEqual(len(invoked),1)

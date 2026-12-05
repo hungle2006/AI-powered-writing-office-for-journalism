@@ -6,9 +6,9 @@ import worker,{dispatch} from './worker-google.mjs';
 const a='a@example.invalid',b='b@example.invalid',ta='a'.repeat(64),tb='b'.repeat(64);
 function setup(){
  const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
- for(const n of ['schema.sql','migration-google-contract.sql','migration-ai-ledger.sql','migration-devices.sql','migration-ai-tasks.sql','migration-ai-reviews.sql'])sql.exec(readFileSync(new URL(n,import.meta.url),'utf8'));
+ for(const n of ['schema.sql','migration-google-contract.sql','migration-ai-ledger.sql','migration-devices.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-vault.sql'])sql.exec(readFileSync(new URL(n,import.meta.url),'utf8'));
  const db={prepare(s){return {bind(...args){return {async first(){return sql.prepare(s).get(...args)||null},async all(){return {results:sql.prepare(s).all(...args)}},async run(){return {meta:{changes:Number(sql.prepare(s).run(...args).changes)}}}}}}},async batch(stmts){sql.exec('BEGIN');try{const results=[];for(const stmt of stmts){results.push(await stmt.all())}sql.exec('COMMIT');return results}catch(e){sql.exec('ROLLBACK');throw e}}};
- return {sql,env:{DB:db,OFFICE_AUTH_ENV:'preview',OFFICE_GOOGLE_ALLOWED_EMAILS:a+','+b,OFFICE_HMAC_KEY_V1:'12'.repeat(32)}};
+ return {sql,env:{DB:db,OFFICE_AUTH_ENV:'preview',OFFICE_GOOGLE_ALLOWED_EMAILS:a+','+b,OFFICE_HMAC_KEY_V1:'12'.repeat(32),OFFICE_AI_VAULT_KEY_V1:'34'.repeat(32)}};
 }
 test('Google contract preserves ownership, rejects legacy issuance and old Agent creation',async()=>{
  const {env,sql}=setup(),call=(action,data={})=>dispatch({action,...data},env.DB,env,{});
@@ -48,4 +48,28 @@ test('HMAC HTTP accepts exact environment and rejects replay, tampering and expi
  assert.equal((await send('3'.repeat(32),'{"action":"health"}','preview',now-61)).status,403);
  assert.equal((await send('4'.repeat(32),'{"action":"health"}','preview',now,'{"action":"status"}')).status,403);
  assert.equal((await send('5'.repeat(32),'{')).status,400);
+});
+
+test('encrypted role vault has isolated owner, independent keys, CAS and safe metadata',async()=>{
+ const {env,sql}=setup(),call=(action,data={})=>dispatch({action,...data},env.DB,env,{});
+ await call('google_login',{email:a,sub:'fixture-a',token_hash:ta});
+ await call('google_login',{email:b,sub:'fixture-b',token_hash:tb});
+ const args={token_hash:ta,role:'atlas',revision:0,auto:false,free_confirmed:true,primary:{provider:'Groq',model:'fixture',api_key:'fixture-key-atlas'},fallback:null};
+ const first=await call('ai_vault_save',args);
+ assert.equal(first.saved.primary.has_key,true);
+ assert.ok(!JSON.stringify(first).includes('fixture-key-atlas'));
+ await call('ai_vault_save',{...args,role:'mia',primary:{...args.primary,api_key:'fixture-key-mia'}});
+ assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'mia'})).primary.api_key,'fixture-key-mia');
+ assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary.api_key,'fixture-key-atlas');
+ assert.deepEqual((await call('ai_vault_list',{token_hash:tb})).roles,[]);
+ assert.ok(!JSON.stringify((await call('ai_vault_list',{token_hash:ta}))).includes('fixture-key'));
+ assert.ok(!JSON.stringify(sql.prepare('SELECT * FROM ai_role_vault').all()).includes('fixture-key'));
+ await assert.rejects(call('ai_vault_save',args),{status:409});
+ await assert.rejects(call('ai_vault_save',{...args,revision:1,primary:{provider:'OpenRouter Free',model:'paid/model',api_key:'fixture-key-paid'}}),{status:400});
+ await call('ai_vault_save',{...args,revision:1,primary:{...args.primary,api_key:''}});
+ assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary.api_key,'fixture-key-atlas');
+ await call('ai_vault_save',{...args,revision:2,primary:null});
+ assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary,null);
+ sql.prepare("UPDATE ai_role_vault SET ciphertext=substr(ciphertext,1,length(ciphertext)-2)||'00' WHERE role='mia'").run();
+ await assert.rejects(call('ai_vault_credentials',{token_hash:ta,role:'mia'}),{status:503});
 });
