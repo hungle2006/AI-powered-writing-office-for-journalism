@@ -57,7 +57,10 @@ check.addEventListener('click',async()=>{
  try{
   const j=await post({action:'ai_account_get',request_id:last});
   result(j.status==='completed'?'success':'pending','Yêu cầu '+last+' · '+j.status+(j.status==='completed'?' — đã ghi nhận hoàn tất; nội dung không lưu trên ledger.':' — không tự gửi lại.'));
-  if(['completed','failed','paused'].includes(j.status))remember(null);
+  // Only release the browser lock after the server confirms a stored final state.
+  // A new request still requires new consent, ID and quota; never replay the old ID.
+  if(j.status==='review'){result('error','Yêu cầu '+last+' đã kết thúc nhưng chưa có kết quả hoàn chỉnh. Hạn mức cũ vẫn được giữ; có thể tạo yêu cầu mới sau khi xác nhận.');remember(null);consent.checked=false;}
+  else if(['completed','failed','paused'].includes(j.status)){remember(null);consent.checked=false;}
  }catch(e){result('error',e.message+' · Yêu cầu '+last)}
  finally{busy=false;await status()}
 });
