@@ -70,6 +70,6 @@ test('encrypted role vault has isolated owner, independent keys, CAS and safe me
  assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary.api_key,'fixture-key-atlas');
  await call('ai_vault_save',{...args,revision:2,primary:null});
  assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary,null);
- sql.prepare("UPDATE ai_role_vault SET ciphertext=substr(ciphertext,1,length(ciphertext)-2)||'00' WHERE role='mia'").run();
+ sql.prepare("UPDATE ai_role_vault SET ciphertext=(CASE substr(ciphertext,1,1) WHEN '0' THEN '1' ELSE '0' END)||substr(ciphertext,2) WHERE role='mia'").run();
  await assert.rejects(call('ai_vault_credentials',{token_hash:ta,role:'mia'}),{status:503});
 });

@@ -2,7 +2,8 @@
 const $=id=>document.getElementById(id);
 const out=$('live-result'),go=$('live-run'),task=$('live-task'),consent=$('live-consent'),check=$('live-check'),refresh=$('live-refresh'),health=$('live-health'),approved=$('live-approved'),modeControl=$('live-mode');
 const pendingKey='awo-ai-account-pending-v1';
-let ready=false,last=null,busy=false,checking=false,catalog=[];
+let ready=false,last=null,busy=false,checking=false,catalog=[],statusRole=null,vaultMode=false,savedRoute=null;
+const currentRole=()=>$('person-name').textContent.trim().toLowerCase();
 try{const v=sessionStorage.getItem(pendingKey);if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v||''))last=v}catch{}
 function remember(id){last=id;try{if(id)sessionStorage.setItem(pendingKey,id);else sessionStorage.removeItem(pendingKey)}catch{}}
 function result(state,message){out.dataset.state=state;out.textContent=message}
@@ -16,7 +17,7 @@ const same=(a,b)=>a.provider===b.provider&&a.model===b.model&&a.connection===b.c
 const empty=s=>!s.provider&&!s.model&&!s.connection;
 function validSlots(){
  const p=slot('primary'),f=slot('fallback'),auto=$('auto').checked;
- return catalog.some(x=>same(x,p))&&(!auto||empty(f)||catalog.some(x=>same(x,f)));
+ return statusRole===currentRole()&&$('settings-form').dataset.vaultBusy!=='1'&&catalog.some(x=>same(x,p))&&(!auto||empty(f)||catalog.some(x=>same(x,f)))&&(!vaultMode||(savedRoute&&same(savedRoute.primary||{},p)&&auto===savedRoute.auto&&(!auto||same(savedRoute.fallback||{},f))));
 }
 function controls(){
  go.disabled=!ready||busy||checking||!!last||!validSlots()||!consent.checked||!$('free').checked||(modeControl.value==='task'&&!task.value.trim());
@@ -24,16 +25,17 @@ function controls(){
 }
 async function status(){
  if(busy||checking)return;
- checking=true;ready=false;catalog=[];controls();setHealth('pending','Đang kiểm tra tài khoản và hạn mức…');
+ const role=currentRole();checking=true;ready=false;catalog=[];statusRole=null;controls();setHealth('pending','Đang kiểm tra tài khoản và hạn mức…');
  try{
-  const j=await post({action:'ai_account_status'});
+  const j=await post({action:'ai_account_status',role});
   if(j.freeOnly!==true||typeof j.enabled!=='boolean')throw Error('Trạng thái AI không hợp lệ');
+  statusRole=role;vaultMode=j.vault===true;savedRoute=j.savedRoute||null;
   catalog=Array.isArray(j.approvedConnections)?j.approvedConnections.filter(x=>x&&['provider','model','connection'].every(k=>typeof x[k]==='string')):[];
   ready=j.enabled===true&&j.code==='ready'&&catalog.length>0&&Number.isInteger(j.remainingRequests)&&j.remainingRequests>0;
   setHealth(ready?'ready':'locked',ready?'Đã xác thực · '+j.remainingRequests+' yêu cầu còn lại theo hạn mức ứng dụng; chưa kiểm chứng provider.':(j.reason||'AI chưa được bật.'));
   approved.textContent=catalog.length?'Kết nối được duyệt: '+catalog.map(x=>x.provider+' / '+x.model+' / '+x.connection).join(' · '):'Chưa có kết nối được duyệt cho tài khoản.';
  }catch(e){setHealth('error',e.message+' — kiểm tra đăng nhập Cloud và cấu hình.');approved.textContent='Không xác minh được kết nối.'}
- finally{checking=false;controls()}
+ finally{checking=false;controls();if(currentRole()!==role)status()}
 }
 go.addEventListener('click',async()=>{
  if(go.disabled||busy||checking||last||!validSlots()||!consent.checked||!$('free').checked)return;
@@ -64,6 +66,7 @@ modeControl.addEventListener('change',()=>{task.hidden=modeControl.value!=='task
 task.addEventListener('input',invalidateConsent);
 $('settings-form').addEventListener('input',invalidateConsent);
 $('settings-form').addEventListener('change',invalidateConsent);
+$('settings-form').addEventListener('office-vault-change',()=>{invalidateConsent();if($('settings-form').dataset.vaultBusy!=='1')status()});
 $('people').addEventListener('click',e=>{if(!e.target.closest('button[data-index]'))return;task.value='';invalidateConsent();if(!busy&&!last)result('idle','Chưa chạy. Kết quả chỉ là bản nháp, cần duyệt.')});
 consent.addEventListener('change',controls);
 refresh.addEventListener('click',status);
