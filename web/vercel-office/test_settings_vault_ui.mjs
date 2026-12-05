@@ -4,11 +4,11 @@ import {readFile} from 'node:fs/promises';
 const source=await readFile(new URL('./public/settings-studio.mjs',import.meta.url),'utf8');
 const html=await readFile(new URL('./public/ai-settings.html',import.meta.url),'utf8');
 const tick=()=>new Promise(r=>setImmediate(r));
-const ids=['settings-form','vault-status','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','search','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
-function fixture({enabled=true}={}){
+const ids=['settings-form','vault-status','vault-login','vault-retry','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','search','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
+function fixture({enabled=true,initialStatus=200}={}){
  const el=(tag='')=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},dispatchEvent(e){this.events[e.type]?.(e)},setAttribute(){},replaceChildren(...c){this.children=c.flatMap(v=>v?.tag==='fragment'?v.children:[v])},append(...c){this.children.push(...c)},add(c){this.children.push(c)},querySelectorAll(t){return this.children.filter(x=>x.tag===t)},querySelector(t){return this.children.find(x=>'.'+x.className===t)}});
  const n=Object.fromEntries(ids.map(id=>[id,Object.assign(el(),{id})])),calls=[];
- const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let j;
+ const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let j;if(d.action==='ai_account_vault_list'&&calls.length===1&&initialStatus!==200)return {ok:false,status:initialStatus,json:async()=>({error:'fixture'})};
   if(d.action==='ai_account_vault_list')j={enabled,owner_id:'fixture-owner',roles:[]};
   else{const pub=(v,name)=>v?{provider:v.provider,model:v.model,connection:'vault-'+d.role+'-'+name,has_key:true,approved_until:Math.floor(Date.now()/1000)+2000}:null;j={saved:{role:d.role,revision:d.revision+1,auto:d.auto,primary:pub(d.primary,'primary'),fallback:pub(d.fallback,'fallback')}}}
   return {ok:true,json:async()=>j};
@@ -51,4 +51,22 @@ test('fallback is optional; adding and removing it switches automatic fallback o
  n['fallback-provider'].value='';n['settings-form'].events.input({target:n['fallback-provider']});assert.equal(n.auto.disabled,true);assert.equal(n.auto.checked,false);
  n['vault-confirm'].checked=true;n['settings-form'].events.submit({preventDefault(){}});await tick();
  assert.equal(calls[2].fallback,null);assert.equal(calls[2].auto,false);assert.equal(calls[2].primary.provider,'Groq');assert.equal(calls[2].primary.api_key,'');
+});
+
+test('locked unauthenticated vault exposes canonical login and retry restores access',async()=>{
+ const {n,calls}=fixture({initialStatus:401});await tick();
+ assert.match(n['vault-status'].textContent,/HTTP 401/);assert.equal(n['vault-login'].hidden,false);
+ assert.equal(n['primary-provider'].disabled,true);assert.equal(n['vault-retry'].disabled,false);
+ n['vault-retry'].onclick();await tick();
+ assert.equal(calls.length,2);assert.equal(n['primary-provider'].disabled,false);assert.equal(n['vault-login'].hidden,true);
+ assert.equal(n['primary-model'].disabled,true);
+ n['primary-provider'].value='Groq';n['settings-form'].events.input({target:n['primary-provider']});
+ assert.equal(n['primary-model'].disabled,false);
+});
+test('disabled and upstream failure display distinct diagnostics',async()=>{
+ const a=fixture({enabled:false}),b=fixture({initialStatus:503});await tick();
+ assert.match(a.n['vault-status'].textContent,/VAULT_DISABLED/);
+ assert.match(b.n['vault-status'].textContent,/HTTP 503/);
+ assert.equal(b.n['primary-provider'].disabled,true);
+ assert.ok(html.includes('href="https://ai-writing-office.vercel.app/api/cloud?google=start"'));
 });

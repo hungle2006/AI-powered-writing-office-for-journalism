@@ -214,7 +214,7 @@ class handler(BaseHTTPRequestHandler):
     oauth_redirect(self,"/cloud.html?auth_error=unavailable",clear=True)
    return
   try:
-   r=bridge("health");status=200
+   r=bridge("health");r={**r,"vaultEnabled":os.getenv("OFFICE_AI_VAULT_ENABLED")=="1"};status=200
   except Problem as e:r={"configured":False,"error":e.message};status=e.status
   raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(raw)
  def do_POST(self):

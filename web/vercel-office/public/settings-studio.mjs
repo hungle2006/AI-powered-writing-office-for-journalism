@@ -6,9 +6,9 @@ const role=i=>people[i][0].toLowerCase(),empty=()=>({revision:0,primary:null,fal
 let selected=0,cfg=people.map(empty),enabled=false,busy=false,simulated=false,owner=null;
 const clearKeys=()=>{for(const n of names)$(n+'-api-key').value='';$('vault-confirm').checked=false;};
 const notify=()=>form.dispatchEvent(new Event('office-vault-change'));
-function status(s){$('vault-status').textContent=s}
+function status(s,state='pending'){$('vault-status').textContent=s;$('vault-status').dataset.state=state;$('vault-login').hidden=state==='ready';}
 function controls(){
- form.dataset.vaultBusy=busy?'1':'0';
+ form.dataset.vaultBusy=busy?'1':'0';$('vault-retry').disabled=busy;
  for(const n of names){$(n+'-provider').disabled=!enabled||busy;$(n+'-model').disabled=!enabled||busy||!$(n+'-provider').value;$(n+'-api-key').disabled=!enabled||busy||!$(n+'-provider').value;}
  const hasBackup=!!$('fallback-provider').value;if(!hasBackup)$('auto').checked=false;
  $('auto').disabled=!enabled||busy||!hasBackup;$('free').checked=true;$('free').disabled=true;
@@ -17,7 +17,7 @@ function controls(){
 }
 async function api(data){
  const response=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
- const j=await response.json();if(!response.ok)throw Error(j.error||'Kho API chưa sẵn sàng');return j;
+ const j=await response.json();if(!response.ok){const error=Error(j.error||'Kho API chưa sẵn sàng');error.status=response.status;throw error}return j;
 }
 function counts(){
  const valid=s=>s?.has_key===true&&s.approved_until>Date.now()/1000;
@@ -54,15 +54,16 @@ function render(){
  list();controls();simulation();
 }
 async function load(){
+ if(busy)return;
  busy=true;enabled=false;owner=null;cfg=people.map(empty);render();status('Đang kiểm tra tài khoản và kho khóa…');
  try{
   const j=await api({action:'ai_account_vault_list'});
-  if(j.enabled!==true){status('Kho khóa Cloud chưa được bật. Liên hệ quản trị để hoàn tất triển khai; không nhập khóa vào nơi khác.');return}
+  if(j.enabled!==true){status('Kho API chưa bật trên deployment hiện tại (VAULT_DISABLED). Kiểm tra OFFICE_AI_VAULT_ENABLED = 1 trên Vercel Production và Redeploy.','locked');return}
   if(!Array.isArray(j.roles))throw Error('Dữ liệu kho khóa không hợp lệ');
   for(const r of j.roles){const i=people.findIndex((_,i)=>role(i)===r.role);if(i<0||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('Dữ liệu kho khóa không hợp lệ');cfg[i]=r}
   if(typeof j.owner_id!=='string'||!j.owner_id)throw Error('Không xác minh được tài khoản');
-  owner=j.owner_id;enabled=true;status('Kho API theo tài khoản · khóa đã lưu không thể xem lại.');
- }catch(e){cfg=people.map(empty);status(e.message+' · Đăng nhập Cloud và tải lại.')}
+  owner=j.owner_id;enabled=true;status('Kho API đã mở · chọn nhà cung cấp để nhập Model ID và API Key.','ready');
+ }catch(e){cfg=people.map(empty);if(e.status===401)status('Phiên Google chưa xác thực (HTTP 401). Đăng nhập ở tên miền chính rồi quay lại và bấm Kiểm tra lại.','locked');else if(e.status===403)status('Tài khoản chưa được cấp quyền (HTTP 403).','locked');else status('Kho API chưa sẵn sàng'+(e.status?' (HTTP '+e.status+')':'')+' · '+e.message+' · Kiểm tra lại.','error')}
  finally{busy=false;render();notify()}
 }
 function slot(n){
@@ -83,8 +84,8 @@ async function save(remove=false){
   const promise=api(data);clearKeys();data.primary=null;data.fallback=null;
   const j=await promise;
   if(j.saved?.role!==role(i)||j.saved?.revision!==cfg[i].revision+1)throw Error('Chưa xác minh được kết quả lưu');
-  cfg[i]=j.saved;status(remove?'Đã gỡ khóa của '+people[i][0]:'Đã lưu cấu hình và khóa mã hóa của '+people[i][0]);
- }catch(e){status(e.message+' · Tải lại trang nếu kết quả lưu chưa xác định.')}
+  cfg[i]=j.saved;status(remove?'Đã gỡ khóa của '+people[i][0]:'Đã lưu cấu hình và khóa mã hóa của '+people[i][0],'ready');
+ }catch(e){if(e.status===401||e.status===403){enabled=false;owner=null;cfg=people.map(empty)}status(e.message+' · Bấm Kiểm tra lại nếu kết quả lưu chưa xác định.','error')}
  finally{clearKeys();busy=false;render();notify()}
 }
 form.addEventListener('input',e=>{
@@ -97,6 +98,7 @@ form.addEventListener('input',e=>{
 });
 form.addEventListener('submit',e=>{e.preventDefault();save()});
 $('vault-remove').onclick=()=>save(true);
+$('vault-retry').onclick=()=>load();
 $('search').addEventListener('input',list);
 $('simulate').onclick=()=>{simulated=!simulated;simulation()};
 $('export').onclick=()=>{
