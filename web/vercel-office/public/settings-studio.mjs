@@ -3,7 +3,7 @@ const people=[['Atlas','Giám đốc'],['Sofia','Nghiên cứu'],['Leo','Xử l�
 const providers=['Groq','Google Gemini','OpenRouter Free'];
 const $=id=>document.getElementById(id),form=$('settings-form'),names=['primary','fallback'];
 const role=i=>people[i][0].toLowerCase(),empty=()=>({revision:0,primary:null,fallback:null,auto:false});
-let selected=0,cfg=people.map(empty),enabled=false,busy=false,simulated=false;
+let selected=0,cfg=people.map(empty),enabled=false,busy=false,simulated=false,owner=null;
 const clearKeys=()=>{for(const n of names)$(n+'-api-key').value='';$('vault-confirm').checked=false;};
 const notify=()=>form.dispatchEvent(new Event('office-vault-change'));
 function status(s){$('vault-status').textContent=s}
@@ -42,7 +42,7 @@ function simulation(){
  $('simulate').textContent=simulated?'Đặt lại mô phỏng':'Mô phỏng hết hạn mức';
 }
 function render(){
- clearKeys();const [name,r]=people[selected],c=cfg[selected];
+ clearKeys();form.dataset.vaultDirty='0';const [name,r]=people[selected],c=cfg[selected];
  $('person-name').textContent=name;$('person-role').textContent=r;$('person-avatar').textContent=name.slice(0,2).toUpperCase();
  for(const n of names){
   const el=$(n+'-provider');el.replaceChildren(new Option('Chọn nhà cung cấp',''));for(const p of providers)el.add(new Option(p,p));
@@ -53,13 +53,14 @@ function render(){
  list();controls();simulation();
 }
 async function load(){
- busy=true;enabled=false;cfg=people.map(empty);render();status('Đang kiểm tra tài khoản và kho khóa…');
+ busy=true;enabled=false;owner=null;cfg=people.map(empty);render();status('Đang kiểm tra tài khoản và kho khóa…');
  try{
   const j=await api({action:'ai_account_vault_list'});
   if(j.enabled!==true){status('Kho khóa Cloud chưa được bật. Liên hệ quản trị để hoàn tất triển khai; không nhập khóa vào nơi khác.');return}
   if(!Array.isArray(j.roles))throw Error('Dữ liệu kho khóa không hợp lệ');
   for(const r of j.roles){const i=people.findIndex((_,i)=>role(i)===r.role);if(i<0||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('Dữ liệu kho khóa không hợp lệ');cfg[i]=r}
-  enabled=true;status('Kho API theo tài khoản · khóa đã lưu không thể xem lại.');
+  if(typeof j.owner_id!=='string'||!j.owner_id)throw Error('Không xác minh được tài khoản');
+  owner=j.owner_id;enabled=true;status('Kho API theo tài khoản · khóa đã lưu không thể xem lại.');
  }catch(e){cfg=people.map(empty);status(e.message+' · Đăng nhập Cloud và tải lại.')}
  finally{busy=false;render();notify()}
 }
@@ -74,7 +75,7 @@ async function save(remove=false){
  if(remove&&!confirm('Gỡ cả hai khóa API của '+people[selected][0]+' khỏi ứng dụng?'))return;
  const i=selected;
  try{
-  const data={action:'ai_account_vault_save',role:role(i),revision:cfg[i].revision,primary:remove?null:slot('primary'),fallback:remove?null:slot('fallback'),auto:!remove&&$('auto').checked,free_confirmed:true};
+  const data={action:'ai_account_vault_save',role:role(i),expected_owner:owner,revision:cfg[i].revision,primary:remove?null:slot('primary'),fallback:remove?null:slot('fallback'),auto:!remove&&$('auto').checked,free_confirmed:true};
   if(!remove&&!data.primary)throw Error('Cần kết nối chính. Dùng nút gỡ khóa để xóa cấu hình.');
   busy=true;controls();list();notify();
   const promise=api(data);clearKeys();data.primary=null;data.fallback=null;
@@ -86,6 +87,7 @@ async function save(remove=false){
 }
 form.addEventListener('input',e=>{
  if(e.target.id==='vault-confirm'){controls();return}
+ form.dataset.vaultDirty='1';
  $('vault-confirm').checked=false;
  for(const n of names)$(n+'-connection').value=$(n+'-provider').value?'vault-'+role(selected)+'-'+n:'';
  controls();
@@ -99,6 +101,6 @@ $('export').onclick=()=>{
  const safe=cfg.map((c,i)=>({role:role(i),revision:c.revision,primary:c.primary?{provider:c.primary.provider,model:c.primary.model,connection:c.primary.connection,approved_until:c.primary.approved_until}:null,fallback:c.fallback?{provider:c.fallback.provider,model:c.fallback.model,connection:c.fallback.connection,approved_until:c.fallback.approved_until}:null,auto:c.auto}));
  const url=URL.createObjectURL(new Blob([JSON.stringify(safe,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='ai-office-connections.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-window.addEventListener('pagehide',clearKeys);
+window.addEventListener('pagehide',()=>{clearKeys();form.dataset.vaultDirty='1'});
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
 render();load();

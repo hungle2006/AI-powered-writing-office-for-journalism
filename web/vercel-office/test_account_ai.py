@@ -210,10 +210,13 @@ class VaultAccount(unittest.TestCase):
   def run(d,adapter=lambda *a:self.fail("provider")):return dispatch_account(d,"session",bridge,env,lambda:NOW,adapter)
   self.assertNotIn(secret,json.dumps(run({"action":"ai_account_vault_list"})))
   self.assertNotIn(secret,json.dumps(run({"action":"ai_account_status","role":"mia"})))
-  payload={**REQ["payload"],"role":"mia","primary":primary,"fallback":None,"auto":False}
+  payload={**REQ["payload"],"role":"mia","primary":primary,"fallback":None,"auto":False,"vault_owner":OWNER,"vault_revision":1}
   invoked=[]
   def adapter(slot,key,*args):invoked.append(key);return "OK"
   self.assertEqual(run({**REQ,"payload":payload},adapter)["status"],"completed")
   self.assertEqual(invoked,[secret])
   with self.assertRaises(Problem):run({**REQ,"payload":{**payload,"primary":A}},adapter)
   self.assertEqual(len(invoked),1)
+  with self.assertRaises(Problem):run({**REQ,"payload":{**payload,"vault_owner":"other"}},adapter)
+  with self.assertRaises(Problem):run({**REQ,"payload":{**payload,"vault_revision":0}},adapter)
+  with self.assertRaises(Problem):run({"action":"ai_account_vault_save","expected_owner":"other"})

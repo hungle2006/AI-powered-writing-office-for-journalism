@@ -96,9 +96,10 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   if not vault_enabled(env):return {"enabled":False,"roles":[]}
   result=bridge("ai_vault_list",token_hash=token)
   # Never return credential-bearing service responses to the browser.
-  return {"enabled":True,"roles":[vault_public(x) for x in result["roles"]]}
+  return {"enabled":True,"owner_id":owner,"roles":[vault_public(x) for x in result["roles"]]}
  if action=="ai_account_vault_save":
   if not vault_enabled(env):raise Problem(503,"Kho API chưa được bật")
+  if d.get("expected_owner")!=owner:raise Problem(409,"Tài khoản đã thay đổi; tải lại trang")
   if d.get("role") not in live_ai.ROLES or type(d.get("revision")) is not int or type(d.get("auto")) is not bool or d.get("free_confirmed") is not True:raise Problem(400,"Cấu hình hoặc xác nhận chưa hợp lệ")
   slots={}
   for name in ("primary","fallback"):
@@ -111,8 +112,8 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  if action=="ai_account_status":
   now=int(clock())
   if vault_enabled(env):
-   clean,route,_=vault_context(owner,token,bridge,d.get("role","atlas"),now)
-   return {**account_status(owner,token,bridge,clean,now),"vault":True,"savedRoute":route}
+   clean,route,revision=vault_context(owner,token,bridge,d.get("role","atlas"),now)
+   return {**account_status(owner,token,bridge,clean,now),"vault":True,"savedRoute":route,"vaultOwner":owner,"vaultRevision":revision}
   return account_status(owner,token,bridge,env,now)
  # Read-only recovery stays available to the verified owner after AI approval expires.
  if action=="ai_account_get":
@@ -134,6 +135,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  now=int(clock());policy_env=env;vault_revision=None
  if vault_enabled(env):
   policy_env,route,vault_revision=vault_context(owner,token,bridge,payload["role"],now)
+  if payload.get("vault_owner")!=owner or type(payload.get("vault_revision")) is not int or payload["vault_revision"]!=vault_revision:raise Problem(409,"Tài khoản hoặc phiên bản cấu hình đã thay đổi; tải lại")
   if payload.get("primary")!=route["primary"] or payload.get("auto") is not route["auto"] or (route["auto"] and payload.get("fallback")!=route["fallback"]):
    raise Problem(409,"Cấu hình Agent đã thay đổi; tải lại trước khi gửi")
  allowed=approved_env(policy_env,owner,now)

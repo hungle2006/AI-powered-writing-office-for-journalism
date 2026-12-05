@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const labels={queued:'Chờ thực thi',running:'Đang tạo nội dung',completed:'Đã có bản nháp',failed:'Thất bại',interrupted:'Gián đoạn',reserved:'Đã giữ quota',review:'Cần kiểm tra',paused:'Tạm dừng',unknown:'Chưa xác định'};
 const pendingKey='awo-ai-account-pending-v1';
-let handoffOwner=null,vaultMode=false;
+let handoffOwner=null,vaultMode=false,vaultOwner=null,vaultRevision=null;
 let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null,historyReady=false,review=null,ownerId=null;
 try{const v=sessionStorage.getItem(pendingKey);if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v||''))last=v}catch{}
 function remember(id){last=id;try{if(id)sessionStorage.setItem(pendingKey,id);else sessionStorage.removeItem(pendingKey)}catch{}}
@@ -123,7 +123,7 @@ async function refresh(){
   try{
    const data=await api('ai_account_status',{role:$('agent-role').value});
    if(data.freeOnly!==true||typeof data.enabled!=='boolean')throw Error('Trạng thái AI không hợp lệ');
-   commandProvider(data);vaultMode=data.vault===true;
+   commandProvider(data);vaultMode=data.vault===true;vaultOwner=data.vaultOwner;vaultRevision=data.vaultRevision;
    applyCatalog(Array.isArray(data.approvedConnections)?data.approvedConnections.filter(x=>x&&['provider','model','connection'].every(k=>typeof x[k]==='string')):[]);
    if(vaultMode){
     const route=data.savedRoute||{},find=v=>catalog.findIndex(c=>v&&c.provider===v.provider&&c.model===v.model&&c.connection===v.connection);
@@ -173,7 +173,7 @@ $('task-form').onsubmit=async e=>{
  if(!validRole()||!primary||!task||task.length>4000||!$('agent-consent').checked||(handoffOwner!==null&&handoffOwner!==ownerId))return;
  remember(crypto.randomUUID());busy=true;invalidate();show('Đang gửi yêu cầu','Yêu cầu '+last);
  try{
-  const r=await api('ai_account_run',{request_id:last,payload:{role,mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});
+  const r=await api('ai_account_run',{request_id:last,payload:{...(vaultMode?{vault_owner:vaultOwner,vault_revision:vaultRevision}:{}),role,mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});
   if(r.status==='completed'){show('Bản nháp · '+r.provider+' / '+r.model,r.text,true);if(saveHistory){selected=last;await savedDetail(last)}}
   else show(labels[r.status]||'Chưa hoàn tất',r.message||'Yêu cầu '+last);
   const terminal=['completed','failed','paused'];
