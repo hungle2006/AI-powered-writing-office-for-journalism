@@ -88,6 +88,7 @@ async function save(remove=false){
 form.addEventListener('input',e=>{
  if(e.target.id==='vault-confirm'){controls();return}
  form.dataset.vaultDirty='1';
+ for(const n of names)if(e.target.id===n+'-provider'&&!$(n+'-provider').value){$(n+'-model').value='';$(n+'-api-key').value=''}
  $('vault-confirm').checked=false;
  for(const n of names)$(n+'-connection').value=$(n+'-provider').value?'vault-'+role(selected)+'-'+n:'';
  controls();
