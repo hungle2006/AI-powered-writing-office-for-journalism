@@ -6,7 +6,15 @@ const role=i=>people[i][0].toLowerCase(),empty=()=>({revision:0,primary:null,fal
 let selected=0,cfg=people.map(empty),enabled=false,busy=false,simulated=false,owner=null;
 const clearKeys=()=>{for(const n of names)$(n+'-api-key').value='';$('vault-confirm').checked=false;};
 const notify=()=>form.dispatchEvent(new Event('office-vault-change'));
-function status(s,state='pending'){$('vault-status').textContent=s;$('vault-status').dataset.state=state;$('vault-login').hidden=state==='ready';}
+function status(message,state='pending',code=''){
+ const labels={pending:'Đang kiểm tra',ready:'Sẵn sàng',locked:'Chưa kích hoạt',auth:'Cần đăng nhập',denied:'Chưa cấp quyền',error:'Mất kết nối'};
+ $('vault-card').dataset.state=state;$('vault-status').dataset.state=state;$('vault-status').textContent=message;
+ $('vault-badge').textContent=labels[state]||labels.error;
+ $('vault-login').hidden=state!=='auth'&&state!=='denied';
+ $('vault-config').hidden=code!=='VAULT_DISABLED';
+ $('vault-details').hidden=!code;$('vault-details').open=false;
+ $('vault-technical').textContent=code==='VAULT_DISABLED'?'VAULT_DISABLED · OFFICE_AI_VAULT_ENABLED = 1 · Production · Redeploy':code;
+}
 function controls(){
  form.dataset.vaultBusy=busy?'1':'0';$('vault-retry').disabled=busy;
  for(const n of names){$(n+'-provider').disabled=!enabled||busy;$(n+'-model').disabled=!enabled||busy||!$(n+'-provider').value;$(n+'-api-key').disabled=!enabled||busy||!$(n+'-provider').value;}
@@ -58,12 +66,12 @@ async function load(){
  busy=true;enabled=false;owner=null;cfg=people.map(empty);render();status('Đang kiểm tra tài khoản và kho khóa…');
  try{
   const j=await api({action:'ai_account_vault_list'});
-  if(j.enabled!==true){status('Kho API chưa bật trên deployment hiện tại (VAULT_DISABLED). Kiểm tra OFFICE_AI_VAULT_ENABLED = 1 trên Vercel Production và Redeploy.','locked');return}
+  if(j.enabled!==true){status('Kho chưa được kích hoạt. Bật cấu hình trên Vercel, triển khai lại rồi kiểm tra kết nối.','locked','VAULT_DISABLED');return}
   if(!Array.isArray(j.roles))throw Error('Dữ liệu kho khóa không hợp lệ');
   for(const r of j.roles){const i=people.findIndex((_,i)=>role(i)===r.role);if(i<0||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('Dữ liệu kho khóa không hợp lệ');cfg[i]=r}
   if(typeof j.owner_id!=='string'||!j.owner_id)throw Error('Không xác minh được tài khoản');
-  owner=j.owner_id;enabled=true;status('Kho API đã mở · chọn nhà cung cấp để nhập Model ID và API Key.','ready');
- }catch(e){cfg=people.map(empty);if(e.status===401)status('Phiên Google chưa xác thực (HTTP 401). Đăng nhập ở tên miền chính rồi quay lại và bấm Kiểm tra lại.','locked');else if(e.status===403)status('Tài khoản chưa được cấp quyền (HTTP 403).','locked');else status('Kho API chưa sẵn sàng'+(e.status?' (HTTP '+e.status+')':'')+' · '+e.message+' · Kiểm tra lại.','error')}
+  owner=j.owner_id;enabled=true;status('Kho đã mở. Chọn nhà cung cấp và lưu API Key cho từng nhân sự.','ready');
+ }catch(e){cfg=people.map(empty);if(e.status===401)status('Đăng nhập Google để mở kho API bảo mật.','auth','HTTP 401');else if(e.status===403)status('Tài khoản chưa có quyền sử dụng kho API.','denied','HTTP 403');else status('Chưa kết nối được kho API. Hãy kiểm tra lại.','error',(e.status?'HTTP '+e.status+' · ':'')+e.message)}
  finally{busy=false;render();notify()}
 }
 function slot(n){
@@ -85,7 +93,7 @@ async function save(remove=false){
   const j=await promise;
   if(j.saved?.role!==role(i)||j.saved?.revision!==cfg[i].revision+1)throw Error('Chưa xác minh được kết quả lưu');
   cfg[i]=j.saved;status(remove?'Đã gỡ khóa của '+people[i][0]:'Đã lưu cấu hình và khóa mã hóa của '+people[i][0],'ready');
- }catch(e){if(e.status===401||e.status===403){enabled=false;owner=null;cfg=people.map(empty)}status(e.message+' · Bấm Kiểm tra lại nếu kết quả lưu chưa xác định.','error')}
+ }catch(e){if(e.status===401||e.status===403){enabled=false;owner=null;cfg=people.map(empty)}status('Chưa xác nhận được kết quả lưu. Kiểm tra lại trước khi tiếp tục.',e.status===401?'auth':e.status===403?'denied':'error',(e.status?'HTTP '+e.status+' · ':'')+e.message)}
  finally{clearKeys();busy=false;render();notify()}
 }
 form.addEventListener('input',e=>{
