@@ -61,6 +61,18 @@ class ProviderTransport(unittest.TestCase):
    with self.subTest(reason=reason),self.assertRaises(Problem) as err:
     self.call_with_response({"choices":[{"finish_reason":reason,"message":{"content":"partial draft"}}]})
    self.assertEqual(err.exception.status,502)
+ def test_gemini_test_has_bounded_reasoning_budget(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  with patch("live_ai.build_opener") as opener:
+   opener.return_value.open.return_value=Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK"}}]}')
+   self.assertEqual(call_provider(("Google Gemini","gemini-4-hydrogen","fixture"),"private-test-key","atlas","OK","test"),"OK")
+   req=opener.return_value.open.call_args.args[0]
+   payload=json.loads(req.data)
+   self.assertEqual(payload["max_tokens"],2048)
+   self.assertEqual(payload["reasoning_effort"],"low")
+   self.assertEqual(opener.return_value.open.call_count,1)
  def test_malformed_response(self):
   for response in (b"not-json",{},[],{"choices":[]},{"choices":[{"finish_reason":"stop","message":{"content":None}}]}):
    with self.subTest(response=response),self.assertRaises(Problem) as err:self.call_with_response(response)

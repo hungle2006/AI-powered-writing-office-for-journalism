@@ -187,7 +187,8 @@ $('agent-check').onclick=async()=>{
  busy=true;controls();
  try{const r=await api('ai_account_get',{request_id:last});show(labels[r.status]||'Chưa xác định','Yêu cầu '+last+' · '+r.status+' — không tự gửi lại.');
   if(r.status==='completed'){try{const {task}=await api('ai_account_task',{request_id:last});if(task?.draft){show('Bản nháp đã lưu · '+task.model,task.draft,true);setReview(task)}}catch(e){if(e.status===401)throw e}}
-  if(['completed','failed','paused'].includes(r.status))remember(null)
+  if(r.status==='review'){show('Đã kết thúc · cần kiểm tra','Yêu cầu '+last+' đã kết thúc nhưng chưa có bản nháp hoàn chỉnh. Không gửi lại yêu cầu cũ; yêu cầu mới cần xác nhận và hạn mức.');remember(null);invalidate();}
+  else if(['completed','failed','paused'].includes(r.status)){remember(null);invalidate();}
  }catch(e){show('Chưa xác định',e.message+' · '+last);if(e.status===401)deny(e)}
  finally{busy=false;await refresh()}
 };
