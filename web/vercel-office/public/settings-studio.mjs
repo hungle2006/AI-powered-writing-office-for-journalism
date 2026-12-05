@@ -10,7 +10,8 @@ function status(s){$('vault-status').textContent=s}
 function controls(){
  form.dataset.vaultBusy=busy?'1':'0';
  for(const n of names){$(n+'-provider').disabled=!enabled||busy;$(n+'-model').disabled=!enabled||busy||!$(n+'-provider').value;$(n+'-api-key').disabled=!enabled||busy||!$(n+'-provider').value;}
- $('auto').disabled=!enabled||busy;$('free').checked=true;$('free').disabled=true;
+ const hasBackup=!!$('fallback-provider').value;if(!hasBackup)$('auto').checked=false;
+ $('auto').disabled=!enabled||busy||!hasBackup;$('free').checked=true;$('free').disabled=true;
  $('vault-confirm').disabled=!enabled||busy;$('vault-save').disabled=!enabled||busy||!$('vault-confirm').checked;
  $('vault-remove').disabled=!enabled||busy||!cfg[selected].primary;$('export').disabled=!enabled||busy;
 }
@@ -45,9 +46,9 @@ function render(){
  clearKeys();form.dataset.vaultDirty='0';const [name,r]=people[selected],c=cfg[selected];
  $('person-name').textContent=name;$('person-role').textContent=r;$('person-avatar').textContent=name.slice(0,2).toUpperCase();
  for(const n of names){
-  const el=$(n+'-provider');el.replaceChildren(new Option('Chọn nhà cung cấp',''));for(const p of providers)el.add(new Option(p,p));
+  const el=$(n+'-provider');el.replaceChildren(new Option(n==='fallback'?'Không dùng dự phòng':'Chọn nhà cung cấp',''));for(const p of providers)el.add(new Option(p,p));
   el.value=c[n]?.provider||'';$(n+'-model').value=c[n]?.model||'';$(n+'-connection').value=el.value?'vault-'+role(selected)+'-'+n:'';
-  $(n+'-key-status').textContent=c[n]?.has_key?'Đã lưu khóa · '+(c[n].approved_until>Date.now()/1000?'duyệt đến '+new Date(c[n].approved_until*1000).toLocaleDateString('vi-VN'):'phê duyệt đã hết hạn'):'Chưa lưu khóa';
+  $(n+'-key-status').textContent=c[n]?.has_key?'Đã lưu khóa · '+(c[n].approved_until>Date.now()/1000?'duyệt đến '+new Date(c[n].approved_until*1000).toLocaleDateString('vi-VN'):'phê duyệt đã hết hạn'):n==='fallback'?'Không bắt buộc · chưa lưu khóa':'Chưa lưu khóa';
  }
  $('auto').checked=c.auto;$('save-status').textContent=enabled?'Lưu theo tài khoản Cloud':'Kho API chưa sẵn sàng';
  list();controls();simulation();
@@ -77,6 +78,7 @@ async function save(remove=false){
  try{
   const data={action:'ai_account_vault_save',role:role(i),expected_owner:owner,revision:cfg[i].revision,primary:remove?null:slot('primary'),fallback:remove?null:slot('fallback'),auto:!remove&&$('auto').checked,free_confirmed:true};
   if(!remove&&!data.primary)throw Error('Cần kết nối chính. Dùng nút gỡ khóa để xóa cấu hình.');
+  if(!data.fallback)data.auto=false;
   busy=true;controls();list();notify();
   const promise=api(data);clearKeys();data.primary=null;data.fallback=null;
   const j=await promise;

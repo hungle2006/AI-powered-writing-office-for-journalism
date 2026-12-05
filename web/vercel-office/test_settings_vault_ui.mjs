@@ -28,6 +28,7 @@ test('save requires explicit confirmation, writes a single role, then clears pas
  n['settings-form'].events.submit({preventDefault(){}});await tick();assert.equal(calls.length,1);
  n['vault-confirm'].checked=true;n['settings-form'].events.input({target:n['vault-confirm']});
  n['settings-form'].events.submit({preventDefault(){}});await tick();
+ assert.equal(calls[1].fallback,null);assert.equal(calls[1].auto,false);assert.equal(n.auto.disabled,true);
  assert.equal(calls[1].role,'atlas');assert.equal(calls[1].expected_owner,'fixture-owner');assert.equal(calls[1].primary.api_key,'synthetic-not-a-real-key');
  assert.equal(n['primary-api-key'].value,'');assert.match(n['primary-key-status'].textContent,/Đã lưu khóa/);
  n.people.children[4].onclick();assert.equal(n['person-name'].textContent,'Mia');assert.equal(n['primary-api-key'].value,'');assert.equal(n['primary-provider'].value,'');
@@ -38,4 +39,16 @@ test('vault disabled never sends keys or permits writes',async()=>{
  const {n,calls}=fixture({enabled:false});await tick();
  assert.equal(n['primary-api-key'].disabled,true);assert.equal(n['vault-save'].disabled,true);
  n['settings-form'].events.submit({preventDefault(){}});await tick();assert.equal(calls.length,1);
+});
+
+test('fallback is optional; adding and removing it switches automatic fallback off without removing primary',async()=>{
+ const {n,calls}=fixture();await tick();
+ n['primary-provider'].value='Groq';n['primary-model'].value='fixture';n['primary-api-key'].value='fixture-primary-key';
+ n['fallback-provider'].value='OpenRouter Free';n['fallback-model'].value='fixture/free:free';n['fallback-api-key'].value='fixture-fallback-key';
+ n['settings-form'].events.input({target:n['fallback-provider']});assert.equal(n.auto.disabled,false);n.auto.checked=true;
+ n['vault-confirm'].checked=true;n['settings-form'].events.submit({preventDefault(){}});await tick();
+ assert.equal(calls[1].auto,true);assert.equal(calls[1].fallback.api_key,'fixture-fallback-key');
+ n['fallback-provider'].value='';n['settings-form'].events.input({target:n['fallback-provider']});assert.equal(n.auto.disabled,true);assert.equal(n.auto.checked,false);
+ n['vault-confirm'].checked=true;n['settings-form'].events.submit({preventDefault(){}});await tick();
+ assert.equal(calls[2].fallback,null);assert.equal(calls[2].auto,false);assert.equal(calls[2].primary.provider,'Groq');assert.equal(calls[2].primary.api_key,'');
 });
