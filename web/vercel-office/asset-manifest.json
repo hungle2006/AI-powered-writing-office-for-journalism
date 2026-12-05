@@ -43,8 +43,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 11075,
-      "sha1": "a02853928e29543c7caa28c29f2500d0afc6e837"
+      "size": 11373,
+      "sha1": "f52d34befaea2728dedd482c77f0338926c80601"
     },
     {
       "path": "app.mjs",
@@ -523,8 +523,8 @@
     },
     {
       "path": "settings-studio.mjs",
-      "size": 8838,
-      "sha1": "0f203ecce65db672e7ff5ca376b07e324f4e32a0"
+      "size": 9535,
+      "sha1": "e32aa58d6f7b2aac93c38a274c0c53b5602bfcd4"
     },
     {
       "path": "sky-studio.css",
