@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 const source=await readFile(new URL('./public/settings-studio.mjs',import.meta.url),'utf8');
 const html=await readFile(new URL('./public/ai-settings.html',import.meta.url),'utf8');
 const tick=()=>new Promise(r=>setImmediate(r));
-const ids=['settings-form','vault-status','vault-login','vault-retry','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','search','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
+const ids=['settings-form','vault-status','vault-login','vault-retry','vault-card','vault-badge','vault-config','vault-details','vault-technical','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','search','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
 function fixture({enabled=true,initialStatus=200}={}){
  const el=(tag='')=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},dispatchEvent(e){this.events[e.type]?.(e)},setAttribute(){},replaceChildren(...c){this.children=c.flatMap(v=>v?.tag==='fragment'?v.children:[v])},append(...c){this.children.push(...c)},add(c){this.children.push(c)},querySelectorAll(t){return this.children.filter(x=>x.tag===t)},querySelector(t){return this.children.find(x=>'.'+x.className===t)}});
  const n=Object.fromEntries(ids.map(id=>[id,Object.assign(el(),{id})])),calls=[];
@@ -55,7 +55,7 @@ test('fallback is optional; adding and removing it switches automatic fallback o
 
 test('locked unauthenticated vault exposes canonical login and retry restores access',async()=>{
  const {n,calls}=fixture({initialStatus:401});await tick();
- assert.match(n['vault-status'].textContent,/HTTP 401/);assert.equal(n['vault-login'].hidden,false);
+ assert.match(n['vault-technical'].textContent,/HTTP 401/);assert.equal(n['vault-config'].hidden,true);assert.equal(n['vault-login'].hidden,false);
  assert.equal(n['primary-provider'].disabled,true);assert.equal(n['vault-retry'].disabled,false);
  n['vault-retry'].onclick();await tick();
  assert.equal(calls.length,2);assert.equal(n['primary-provider'].disabled,false);assert.equal(n['vault-login'].hidden,true);
@@ -65,8 +65,8 @@ test('locked unauthenticated vault exposes canonical login and retry restores ac
 });
 test('disabled and upstream failure display distinct diagnostics',async()=>{
  const a=fixture({enabled:false}),b=fixture({initialStatus:503});await tick();
- assert.match(a.n['vault-status'].textContent,/VAULT_DISABLED/);
- assert.match(b.n['vault-status'].textContent,/HTTP 503/);
+ assert.match(a.n['vault-technical'].textContent,/VAULT_DISABLED/);assert.equal(a.n['vault-login'].hidden,true);assert.equal(a.n['vault-config'].hidden,false);
+ assert.match(b.n['vault-technical'].textContent,/HTTP 503/);assert.equal(b.n['vault-config'].hidden,true);assert.equal(b.n['vault-login'].hidden,true);
  assert.equal(b.n['primary-provider'].disabled,true);
  assert.ok(html.includes('href="https://ai-writing-office.vercel.app/api/cloud?google=start"'));
 });
