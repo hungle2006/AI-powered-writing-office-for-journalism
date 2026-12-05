@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const source=await readFile(new URL('./public/settings-studio.mjs',import.meta.url),'utf8');
+const html=await readFile(new URL('./public/ai-settings.html',import.meta.url),'utf8');
+const tick=()=>new Promise(r=>setImmediate(r));
+const ids=['settings-form','vault-status','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','search','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
+function fixture({enabled=true}={}){
+ const el=(tag='')=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},dispatchEvent(e){this.events[e.type]?.(e)},setAttribute(){},replaceChildren(...c){this.children=c.flatMap(v=>v?.tag==='fragment'?v.children:[v])},append(...c){this.children.push(...c)},add(c){this.children.push(c)},querySelectorAll(t){return this.children.filter(x=>x.tag===t)},querySelector(t){return this.children.find(x=>'.'+x.className===t)}});
+ const n=Object.fromEntries(ids.map(id=>[id,Object.assign(el(),{id})])),calls=[];
+ const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let j;
+  if(d.action==='ai_account_vault_list')j={enabled,owner_id:'fixture-owner',roles:[]};
+  else{const pub=(v,name)=>v?{provider:v.provider,model:v.model,connection:'vault-'+d.role+'-'+name,has_key:true,approved_until:Math.floor(Date.now()/1000)+2000}:null;j={saved:{role:d.role,revision:d.revision+1,auto:d.auto,primary:pub(d.primary,'primary'),fallback:pub(d.fallback,'fallback')}}}
+  return {ok:true,json:async()=>j};
+ };
+ const doc={getElementById:id=>n[id],createDocumentFragment:()=>el('fragment'),createElement:el,createTextNode:s=>s};
+ new Function('document','window','fetch','Option','Event','confirm',source)(doc,{addEventListener(){}},fetch,function(t,v){this.value=v},class{constructor(type){this.type=type}},()=>true);
+ return {n,calls};
+}
+test('password inputs are masked; no browser storage of any keys',()=>{
+ for(const name of ['primary','fallback'])assert.ok(html.includes('id="'+name+'-api-key" type="password"'));
+ assert.ok(!/localStorage|sessionStorage/.test(source));
+});
+test('save requires explicit confirmation, writes a single role, then clears password and shows only metadata',async()=>{
+ const {n,calls}=fixture();await tick();
+ n['primary-provider'].value='Groq';n['primary-model'].value='fixture';n['primary-api-key'].value='synthetic-not-a-real-key';
+ n['settings-form'].events.input({target:n['primary-api-key']});
+ n['settings-form'].events.submit({preventDefault(){}});await tick();assert.equal(calls.length,1);
+ n['vault-confirm'].checked=true;n['settings-form'].events.input({target:n['vault-confirm']});
+ n['settings-form'].events.submit({preventDefault(){}});await tick();
+ assert.equal(calls[1].fallback,null);assert.equal(calls[1].auto,false);assert.equal(n.auto.disabled,true);
+ assert.equal(calls[1].role,'atlas');assert.equal(calls[1].expected_owner,'fixture-owner');assert.equal(calls[1].primary.api_key,'synthetic-not-a-real-key');
+ assert.equal(n['primary-api-key'].value,'');assert.match(n['primary-key-status'].textContent,/Đã lưu khóa/);
+ n.people.children[4].onclick();assert.equal(n['person-name'].textContent,'Mia');assert.equal(n['primary-api-key'].value,'');assert.equal(n['primary-provider'].value,'');
+ n.people.children[0].onclick();assert.equal(n['primary-provider'].value,'Groq');assert.equal(n['primary-api-key'].value,'');
+ n['vault-remove'].onclick();await tick();assert.equal(calls[2].primary,null);assert.equal(calls[2].fallback,null);assert.equal(calls[2].revision,1);
+});
+test('vault disabled never sends keys or permits writes',async()=>{
+ const {n,calls}=fixture({enabled:false});await tick();
+ assert.equal(n['primary-api-key'].disabled,true);assert.equal(n['vault-save'].disabled,true);
+ n['settings-form'].events.submit({preventDefault(){}});await tick();assert.equal(calls.length,1);
+});
+
+test('fallback is optional; adding and removing it switches automatic fallback off without removing primary',async()=>{
+ const {n,calls}=fixture();await tick();
+ n['primary-provider'].value='Groq';n['primary-model'].value='fixture';n['primary-api-key'].value='fixture-primary-key';
+ n['fallback-provider'].value='OpenRouter Free';n['fallback-model'].value='fixture/free:free';n['fallback-api-key'].value='fixture-fallback-key';
+ n['settings-form'].events.input({target:n['fallback-provider']});assert.equal(n.auto.disabled,false);n.auto.checked=true;
+ n['vault-confirm'].checked=true;n['settings-form'].events.submit({preventDefault(){}});await tick();
+ assert.equal(calls[1].auto,true);assert.equal(calls[1].fallback.api_key,'fixture-fallback-key');
+ n['fallback-provider'].value='';n['settings-form'].events.input({target:n['fallback-provider']});assert.equal(n.auto.disabled,true);assert.equal(n.auto.checked,false);
+ n['vault-confirm'].checked=true;n['settings-form'].events.submit({preventDefault(){}});await tick();
+ assert.equal(calls[2].fallback,null);assert.equal(calls[2].auto,false);assert.equal(calls[2].primary.provider,'Groq');assert.equal(calls[2].primary.api_key,'');
+});

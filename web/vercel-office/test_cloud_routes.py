@@ -65,6 +65,18 @@ class CloudRoutes(unittest.TestCase):
  def test_disabled_run_never_reserves_or_calls_provider(self):
   status,_,_=self.post({"action":"ai_account_run","owner_id":"caller-controlled"})
   self.assertEqual(status,503);self.assertEqual(self.calls,[("status",{"token_hash":HASH})])
+ def test_vault_routes_require_session_and_never_expose_raw_credentials(self):
+  status,_,_=self.post({"action":"ai_account_vault_list"},cookie=False)
+  self.assertEqual(status,401);self.assertEqual(self.calls,[])
+  status,body,_=self.post({"action":"ai_account_vault_list"})
+  self.assertEqual(status,200);self.assertFalse(body["enabled"])
+  os.environ["OFFICE_AI_VAULT_ENABLED"]="1"
+  status,_,_=self.post({"action":"ai_account_vault_save","expected_owner":"different"})
+  self.assertEqual(status,409)
+  self.assertFalse(any(action=="ai_vault_save" for action,_ in self.calls))
+  status,_,_=self.post({"action":"ai_vault_credentials","role":"atlas"})
+  self.assertEqual(status,400)
+  self.assertFalse(any(action=="ai_vault_credentials" for action,_ in self.calls))
  def test_account_route_requires_session(self):
   status,_,_=self.post({"action":"ai_account_status"},cookie=False)
   self.assertEqual(status,401);self.assertEqual(self.calls,[])

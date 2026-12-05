@@ -43,3 +43,9 @@
 - [ ] Người dùng chấp thuận phát hành sau nghiệm thu; không tự promote Preview.
 
 Migration bổ sung đã áp dụng theo yêu cầu triển khai RC; không áp thêm migration nếu chưa có nghiệm thu và quyền. Revert commit trong PR hoặc dùng deployment rollback; không reset/xóa tài nguyên đang chạy.
+
+## RC3 role API vault candidate
+
+- Adds 24 encrypted per-owner/per-role connection slots, AES-256-GCM with distinct Worker secret `OFFICE_AI_VAULT_KEY_V1`, revision CAS, metadata-only browser responses, user-confirmed Free Only approval for 30 days, same existing quota/idempotency, and saved route checks on every attempt. UI never persists plaintext keys; no key reveal/export.
+- Requires isolated acceptance, additive `migration-ai-vault.sql`, separate generated secret stored only in Worker, and Vercel server flag `OFFICE_AI_VAULT_ENABLED=1`. Do not copy production key to preview; retain old Worker/gateway until validated. User must independently confirm provider billing is disabled/free-only; app quota is not provider balance. No paid fallback. Removing a key from app does not revoke upstream and encrypted historical backups may retain old versions; rotate/revoke upstream when appropriate.
+- No live deployment or credentials configured by this commit. Existing env-based provider mode remains gated if vault flag is off.

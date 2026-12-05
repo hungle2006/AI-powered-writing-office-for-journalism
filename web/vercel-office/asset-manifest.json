@@ -8,8 +8,8 @@
     },
     {
       "path": "account-ai.mjs",
-      "size": 5789,
-      "sha1": "1afe3838e04237b018fa25c4400bdb5c3e055d14"
+      "size": 6608,
+      "sha1": "1715b880007e252589f55c79d551a714a6775c04"
     },
     {
       "path": "agent.css",
@@ -19,12 +19,12 @@
     {
       "path": "agent.html",
       "size": 10740,
-      "sha1": "368539ad8c04b03c38ae66773441ec6fcac39f0b"
+      "sha1": "379663bc4adefdc8cfabbf4c685ce29ff930b7e4"
     },
     {
       "path": "agent.mjs",
-      "size": 17707,
-      "sha1": "48a99dfaf6d0584991fd0e8dc5f1c9c19810c86f"
+      "size": 18388,
+      "sha1": "3753b1398667a00d9167e206a0b4fa1a19310eba"
     },
     {
       "path": "agents.json",
@@ -43,8 +43,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 9593,
-      "sha1": "963787454b0aa352da2af62f610eb6fc79c79c73"
+      "size": 11075,
+      "sha1": "a02853928e29543c7caa28c29f2500d0afc6e837"
     },
     {
       "path": "app.mjs",
@@ -523,8 +523,8 @@
     },
     {
       "path": "settings-studio.mjs",
-      "size": 5788,
-      "sha1": "e65768b60fd31d944412a38c9bf4fb15ae0373cf"
+      "size": 8838,
+      "sha1": "0f203ecce65db672e7ff5ca376b07e324f4e32a0"
     },
     {
       "path": "sky-studio.css",
