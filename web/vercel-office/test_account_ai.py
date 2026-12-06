@@ -248,3 +248,30 @@ class ExtendedCapability(unittest.TestCase):
    self.assertEqual(catalog(clean),{})
   clean,_,_=vault_context(OWNER,"fixture",read(["Groq","Z.ai"]),"atlas",NOW,web)
   self.assertEqual(len(catalog(clean)),1)
+
+class IndependentConnectionTest(unittest.TestCase):
+ def test_no_task_reservation_and_fixed_probe_even_if_task_quota_exhausted(self):
+  env={**ENV,"OFFICE_AI_TEST_QUOTA_ENABLED":"1"};calls=[];sent=[]
+  def bridge(action,**kw):
+   calls.append(action)
+   if action=="status":return {"user":{"id":OWNER}}
+   if action=="ai_test_status":return {"enabled":True,"countsTowardTaskQuota":False}
+   if action=="ai_quota_status":return {"own":6,"ownCap":6,"total":24,"totalCap":24,"windowSeconds":86400}
+   if action=="ai_test_reserve":return {"granted":True}
+   if action=="ai_test_finish":return {"status":kw["status"]}
+   raise AssertionError(action)
+  status=dispatch_account({"action":"ai_account_status"},"session",bridge,env,lambda:NOW,lambda *a:self.fail("provider"))
+  self.assertFalse(status["enabled"]);self.assertTrue(status["testEnabled"])
+  calls.clear()
+  def probe(slot,key,role,task,mode):sent.append((task,mode));return "OK"
+  result=dispatch_account({**REQ,"payload":{**REQ["payload"],"task":"private task must not be sent"}},"session",bridge,env,lambda:NOW,probe)
+  self.assertEqual(result["status"],"completed")
+  self.assertEqual(sent,[("Trả lời đúng một từ: OK.","test")])
+  self.assertEqual(calls,["status","ai_test_reserve","ai_test_finish"])
+ def test_rate_limit_never_falls_back_to_task_ledger_or_provider(self):
+  def bridge(action,**kw):
+   if action=="status":return {"user":{"id":OWNER}}
+   if action=="ai_test_reserve":return {"granted":False,"status":"test_rate_limited"}
+   raise AssertionError(action)
+  result=dispatch_account(REQ,"session",bridge,{**ENV,"OFFICE_AI_TEST_QUOTA_ENABLED":"1"},lambda:NOW,lambda *a:self.fail("provider"))
+  self.assertEqual(result["reservation"],"test_rate_limited")

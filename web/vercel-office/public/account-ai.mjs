@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const out=$('live-result'),go=$('live-run'),task=$('live-task'),consent=$('live-consent'),check=$('live-check'),refresh=$('live-refresh'),health=$('live-health'),approved=$('live-approved'),modeControl=$('live-mode');
 const pendingKey='awo-ai-account-pending-v1';
-let ready=false,last=null,busy=false,checking=false,catalog=[],statusRole=null,vaultMode=false,savedRoute=null,vaultOwner=null,vaultRevision=null;
+let ready=false,testReady=false,testSeparate=false,last=null,busy=false,checking=false,catalog=[],statusRole=null,vaultMode=false,savedRoute=null,vaultOwner=null,vaultRevision=null;
 let heldReview=null;
 
 import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=1';
@@ -25,19 +25,23 @@ function validSlots(){
 }
 function controls(){
  $('live-save-history').disabled=busy||checking||modeControl.value!=='task';
- go.disabled=!ready||busy||checking||!!last||!validSlots()||!consent.checked||!$('free').checked||(modeControl.value==='task'&&!task.value.trim());
+ go.disabled=!(modeControl.value==='test'?testReady:ready)||busy||checking||!!last||!validSlots()||!consent.checked||!$('free').checked||(modeControl.value==='task'&&!task.value.trim());
  check.disabled=!last||busy||checking;refresh.disabled=busy||checking;
 }
 async function status(){
  if(busy||checking)return;
- const role=currentRole();checking=true;ready=false;catalog=[];statusRole=null;controls();setHealth('pending','Đang kiểm tra tài khoản và hạn mức…');
+ const role=currentRole();checking=true;ready=false;testReady=false;testSeparate=false;catalog=[];statusRole=null;controls();setHealth('pending','Đang kiểm tra tài khoản và hạn mức…');
  try{
   const j=await post({action:'ai_account_status',role});
   if(j.freeOnly!==true||typeof j.enabled!=='boolean')throw Error('Trạng thái AI không hợp lệ');
   statusRole=role;vaultMode=j.vault===true;savedRoute=j.savedRoute||null;vaultOwner=j.vaultOwner;vaultRevision=j.vaultRevision;
   catalog=Array.isArray(j.approvedConnections)?j.approvedConnections.filter(x=>x&&['provider','model','connection'].every(k=>typeof x[k]==='string')):[];
   ready=j.enabled===true&&j.code==='ready'&&catalog.length>0&&Number.isInteger(j.remainingRequests)&&j.remainingRequests>0;
-  setHealth(ready?'ready':'locked',ready?'Đã xác thực · '+j.remainingRequests+' yêu cầu còn lại theo hạn mức ứng dụng; chưa kiểm chứng provider.':(j.reason||'AI chưa được bật.')+quotaHint(j));
+  testSeparate=j.testSeparate===true;
+  testReady=(testSeparate?j.testEnabled===true:ready)&&catalog.length>0;
+  const taskNote=ready?'Đã xác thực · '+j.remainingRequests+' nhiệm vụ còn lại; chưa kiểm chứng provider.':(j.reason||'AI chưa được bật.')+quotaHint(j);
+  setHealth(ready||testReady?'ready':'locked',taskNote+(testSeparate?(testReady?' · Kiểm tra riêng khả dụng, không trừ quota nhiệm vụ.':' · Kiểm tra riêng chưa sẵn sàng.'):''));
+
   approved.textContent=catalog.length?'Kết nối được duyệt: '+catalog.map(x=>x.provider+' / '+x.model+' / '+x.connection).join(' · '):'Chưa có kết nối được duyệt cho tài khoản.';
  }catch(e){setHealth('error',e.message+' — kiểm tra đăng nhập Cloud và cấu hình.');approved.textContent='Không xác minh được kết nối.'}
  finally{checking=false;controls();if(currentRole()!==role)status()}
@@ -51,9 +55,9 @@ go.addEventListener('click',async()=>{
  const stopProgress=payload.save_history&&payload.primary.provider==='Google Gemini'?trackProgress(last,id=>post({action:'ai_account_task',request_id:id}),text=>result('pending','ĐANG NHẬN NỘI DUNG · CHƯA HOÀN CHỈNH\n\n'+text),()=>last===progressId):()=>{};
  try{
   const j=await post({action:'ai_account_run',request_id:last,payload});stopProgress();
-  result(j.status==='completed'?'success':'error',j.status==='completed'?'API thật · '+j.provider+' · '+j.model+'\n\n'+j.text+'\n\nBản nháp · cần người dùng duyệt.'+diagnosticText(j):incompleteText(j));
+  result(j.status==='completed'?'success':'error',j.status==='completed'?'API thật · '+j.provider+' · '+j.model+'\n\n'+j.text+(mode==='test'?'\n\nKiểm tra kết nối thành công'+(testSeparate?' · không trừ quota nhiệm vụ.':'.'):'\n\nBản nháp · cần người dùng duyệt.')+diagnosticText(j):incompleteText(j));
   const terminal=['completed','failed','paused'];
-  if(terminal.includes(j.status)&&(!j.reservation||terminal.includes(j.reservation)||j.reservation==='quota_exhausted'))remember(null);
+  if(terminal.includes(j.status)&&(!j.reservation||terminal.includes(j.reservation)||['quota_exhausted','test_rate_limited'].includes(j.reservation)))remember(null);
   else {if(j.status==='review')heldReview={id:last,text:out.textContent};result('error',out.textContent+'\nYêu cầu '+last+' cần kiểm tra; không tự gửi lại.');}
  }catch(e){result('error',e.message+'\nYêu cầu '+last+' chưa xác định. Kiểm tra trạng thái, không gửi lại.')}
  finally{stopProgress();busy=false;consent.checked=false;await status()}

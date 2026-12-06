@@ -6,7 +6,7 @@ import {aiQuota,quotaPolicy} from './ai-quota.mjs';
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',now=1796300000;
 const request=n=>String(n).padStart(8,'0')+'-1111-1111-1111-111111111111';
 function setup(){
- const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('./migration-ai-ledger.sql',import.meta.url),'utf8'));
+ const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('./migration-ai-ledger.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('./migration-ai-connection-tests.sql',import.meta.url),'utf8'));
  return {prepare(s){return {bind(...args){return {async first(){return sql.prepare(s).get(...args)||null}}}}}};
 }
 const data=(n,action='ai_quota_reserve')=>({action,request_id:request(n),fingerprint:'a'.repeat(64),lease:'b'.repeat(64)});
@@ -30,4 +30,25 @@ test('next available respects global capacity and same-second expiries',async()=
  for(let i=0;i<12;i++){const u=String(i+1).padStart(8,'0')+'-2222-2222-2222-222222222222';await aiQuota(db,u,data(1),now+5,env)}
  const s=await aiQuota(db,owner,{action:'ai_quota_status'},now+6,env);
  assert.equal(s.nextAvailableAt,now+5+86400);
+});
+
+test('separate smoke tests do not spend task quota, no daily cap, minute guard and fencing',async()=>{
+ const db=setup(),env={OFFICE_AI_TEST_QUOTA_ENABLED:'1'};
+ for(let i=1;i<=3;i++)assert.equal((await aiQuota(db,owner,data(i),now,env)).granted,true);
+ assert.equal((await aiQuota(db,owner,data(4),now,env)).status,'quota_exhausted');
+ const before=await aiQuota(db,owner,{action:'ai_quota_status'},now,env);
+ assert.equal((await aiQuota(db,owner,{action:'ai_test_status'},now,env)).countsTowardTaskQuota,false);
+ assert.equal((await aiQuota(db,owner,data(100,'ai_test_reserve'),now,env)).granted,true);
+ assert.equal((await aiQuota(db,owner,data(100,'ai_test_reserve'),now,env)).granted,false);
+ await assert.rejects(aiQuota(db,owner,data(100),now,env),{status:409});
+ await assert.rejects(aiQuota(db,owner,data(1,'ai_test_reserve'),now,env),{status:409});
+ assert.equal((await aiQuota(db,owner,data(101,'ai_test_reserve'),now,env)).granted,true);
+ assert.equal((await aiQuota(db,owner,data(102,'ai_test_reserve'),now,env)).status,'test_rate_limited');
+ await assert.rejects(aiQuota(db,owner,{...data(100,'ai_test_finish'),lease:'c'.repeat(64),status:'completed'},now,env),{status:409});
+ assert.equal((await aiQuota(db,owner,{...data(100,'ai_test_finish'),status:'completed'},now,env)).status,'completed');
+ assert.equal((await aiQuota(db,owner,data(100,'ai_quota_get'),now,env)).status,'completed');
+ assert.equal((await aiQuota(db,other,data(100,'ai_quota_get'),now,env)).status,'unknown');
+ for(let i=0;i<30;i++)assert.equal((await aiQuota(db,owner,data(200+i,'ai_test_reserve'),now+60*(i+1),env)).granted,true);
+ assert.deepEqual(await aiQuota(db,owner,{action:'ai_quota_status'},now,env),before);
+ await assert.rejects(aiQuota(db,owner,data(500,'ai_test_reserve'),now,{}),{status:503});
 });
