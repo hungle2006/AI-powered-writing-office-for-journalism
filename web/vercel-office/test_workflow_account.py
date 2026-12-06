@@ -1,0 +1,61 @@
+import unittest
+from account_ai import dispatch_account,Problem
+from live_ai import Problem as Upstream,ROLE_INSTRUCTIONS,ROLES
+OWNER="11111111-1111-1111-1111-111111111111"
+WID="cccccccc-1111-1111-1111-111111111111"
+NOW=1796520000
+ENV={"OFFICE_AI_VAULT_ENABLED":"1","OFFICE_AI_WORKFLOW_ENABLED":"1"}
+class Workflow(unittest.TestCase):
+ def setUp(self):
+  self.plan=None;self.goal=None;self.records={};self.attempts=[];self.rev=1;self.fail=False
+ def vault(self,role,public=False):
+  slot={"provider":"Groq","model":"fixture","connection":"vault-"+role+"-primary","approved_until":NOW+1000,**({"has_key":True} if public else {"api_key":"fixture-key-"+role})}
+  return {"role":role,"revision":self.rev,"primary":slot,"fallback":None,"auto":False}
+ def workflow(self):
+  return {"workflow":{"workflow_id":WID,"goal":self.goal,"stages":[{**s,"status":self.records.get(s["request_id"],{}).get("status","pending"),"has_draft":bool(self.records.get(s["request_id"],{}).get("draft")),"decision":None} for s in self.plan]}}
+ def bridge(self,action,**kw):
+  if action=="status":return {"user":{"id":OWNER}}
+  if action=="ai_vault_list":return {"roles":[self.vault(r,True) for r in ("atlas","mia","eva")]}
+  if action=="ai_vault_credentials":return self.vault(kw["role"])
+  if action=="ai_workflow_create":self.plan=kw["plan"];self.goal=kw["goal"];return self.workflow()
+  if action=="ai_workflow_get":return self.workflow()
+  if action=="ai_workflow_list":return {"workflows":[]}
+  if action=="ai_quota_status":return {"own":0,"ownCap":24,"total":0,"totalCap":96,"windowSeconds":86400}
+  if action=="ai_task_get":return {"task":self.records.get(kw["request_id"])}
+  if action=="ai_task_reserve":
+   self.assertEqual(kw["workflow_id"],WID)
+   if kw["request_id"] in self.records:return {"granted":False,"status":"reserved"}
+   self.records[kw["request_id"]]={"status":"reserved","role":kw["role"]};return {"granted":True}
+  if action=="ai_task_finish":self.records[kw["request_id"]].update(kw);return {"status":kw["status"]}
+  raise AssertionError(action)
+ def adapter(self,slot,key,role,task,mode):
+  self.assertEqual(key,"fixture-key-"+role);self.attempts.append((role,task))
+  if self.fail:raise Upstream(503,"provider unavailable")
+  return "draft from "+role
+ def request(self,action,**kw):
+  return dispatch_account({"action":"ai_account_workflow_"+action,"workflow_id":WID,"expected_owner":OWNER,"consent":True,**kw},"fixture-session",self.bridge,ENV,lambda:NOW,self.adapter)
+ def create(self,**kw):
+  return self.request("create",**{"goal":"Research plan","roles":["atlas","mia","eva"],"revisions":{"atlas":1,"mia":1,"eva":1},"free":True,"save_history":True,**kw})
+ def test_full_sequence_uses_each_roles_key_and_saved_predecessor(self):
+  self.create();self.assertEqual(self.attempts,[])
+  for i,s in enumerate(self.plan):
+   result=self.request("step",request_id=s["request_id"]);self.assertEqual(result["status"],"completed")
+   self.assertEqual(self.request("step",request_id=s["request_id"])["dispatched"],False)
+   self.assertEqual(len(self.attempts),i+1)
+  self.assertIn("draft from atlas",self.attempts[1][1]);self.assertIn("draft from mia",self.attempts[2][1])
+  self.assertEqual([x[0] for x in self.attempts],["atlas","mia","eva"])
+ def test_requires_consent_saved_keys_and_order(self):
+  for kw in ({"consent":False},{"save_history":False},{"roles":["mia","atlas"],"revisions":{"mia":1,"atlas":1}},{"revisions":{"atlas":2,"mia":1,"eva":1}}):
+   with self.assertRaises(Problem):self.create(**kw)
+  self.assertEqual(self.attempts,[])
+ def test_out_of_order_and_ambiguous_stop(self):
+  self.create();self.assertFalse(self.request("step",request_id=self.plan[1]["request_id"])["dispatched"])
+  self.fail=True;self.assertEqual(self.request("step",request_id=self.plan[0]["request_id"])["status"],"review")
+  for s in self.plan:self.assertFalse(self.request("step",request_id=s["request_id"])["dispatched"])
+  self.assertEqual(len(self.attempts),1)
+ def test_changed_route_requires_new_plan(self):
+  self.create();self.rev=2
+  with self.assertRaises(Problem):self.request("step",request_id=self.plan[0]["request_id"])
+  self.assertEqual(self.attempts,[])
+ def test_all_12_roles_have_distinct_instruction(self):
+  self.assertEqual(set(ROLE_INSTRUCTIONS),set(ROLES));self.assertEqual(len(set(ROLE_INSTRUCTIONS.values())),12)

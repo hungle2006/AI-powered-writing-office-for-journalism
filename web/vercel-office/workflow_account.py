@@ -44,6 +44,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  if rev!=stage["revision"] or route["primary"]!=stage["primary"] or route["auto"]!=stage["auto"] or (route["auto"] and route["fallback"]!=stage["fallback"]):raise Problem(409,"Cấu hình Agent đã thay đổi; lập quy trình mới")
  status=account.account_status(owner,token,bridge,clean,int(clock()))
  if not status.get("enabled"):return {"status":"paused","message":status["reason"],"workflow":wf,"dispatched":False}
+ allowed=status.get("approvedConnections",[])
+ if stage["primary"] not in allowed or (stage["auto"] and stage["fallback"] not in allowed):return {"status":"paused","message":"Kết nối của bước đã hết phê duyệt; không tự đổi API","workflow":wf,"dispatched":False}
  context={}
  if index:
   previous=stages[index-1]

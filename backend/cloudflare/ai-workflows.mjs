@@ -25,7 +25,7 @@ export async function workflowAction(db,env,owner,d,now){
   if(typeof d.goal!=='string'||!d.goal.trim()||d.goal.length>1500)fail(400,'Đề tài không hợp lệ');
   const plan=JSON.stringify(validate(d.plan));
   // Atomic count limit; identical repeated creation is read-only.
-  const r=await q("INSERT INTO ai_workflows(owner_id,workflow_id,goal,plan_json,created_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM ai_workflows WHERE owner_id=?)<100 ON CONFLICT(owner_id,workflow_id) DO NOTHING RETURNING workflow_id",owner,d.workflow_id,d.goal,plan,now,owner).first();
+  const r=await q("INSERT INTO ai_workflows(owner_id,workflow_id,goal,plan_json,created_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM ai_workflows WHERE owner_id=?)<100 AND NOT EXISTS(SELECT 1 FROM ai_request_ledger l,json_each(?) p WHERE l.owner_id=? AND l.request_id=json_extract(p.value,'$.request_id')) ON CONFLICT(owner_id,workflow_id) DO NOTHING RETURNING workflow_id",owner,d.workflow_id,d.goal,plan,now,owner,plan,owner).first();
   if(!r){const prev=await q('SELECT goal,plan_json FROM ai_workflows WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).first();if(!prev||prev.goal!==d.goal||prev.plan_json!==plan)fail(409,'Quy trình đã tồn tại hoặc đã đạt giới hạn 100 quy trình')}
  }
  if(!['ai_workflow_get','ai_workflow_create'].includes(d.action))fail(400,'Thao tác quy trình không hợp lệ');

@@ -26,6 +26,7 @@ jobs:
       - run: PYTHONPATH=web/vercel-office python -m unittest discover -s services/ai/tests -v
       - run: python -m unittest discover -s web/vercel-office -p test_live_ai.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_account_ai.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_workflow_account.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_device_gateway.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_cloud_routes.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_downloads.py -v
