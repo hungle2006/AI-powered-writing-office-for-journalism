@@ -13,7 +13,7 @@ try{
  const args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'];
  browser=await chromium.launch(process.env.OFFICE_BROWSER_PATH?{executablePath:process.env.OFFICE_BROWSER_PATH,headless:true,args:[...args,'--no-sandbox']}:{channel:'msedge',headless:true,args});
  const page=await browser.newPage({viewport:{width:1024,height:700},deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.getElementById('viewport').dataset.graphics!==undefined||document.getElementById('status').dataset.state==='error',{},{timeout:90000});
+ await page.goto(origin+'/#office',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.getElementById('viewport').dataset.graphics!==undefined||document.getElementById('status').dataset.state==='error',{},{timeout:90000});
  const graphics=await page.locator('#viewport').getAttribute('data-graphics');
  if(graphics==='unavailable'){
   assert.notEqual(process.env.OFFICE_REQUIRE_WEBGL,'1','CI must exercise real WebGL');

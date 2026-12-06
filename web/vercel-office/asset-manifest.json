@@ -383,8 +383,8 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 8075,
-      "sha1": "b91eb4e821f9d3e16f45f4bcf0dd64dc5453b919"
+      "size": 8011,
+      "sha1": "1cc32a5d2689e28d7f1e67326a06a40923460c46"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -443,8 +443,8 @@
     },
     {
       "path": "index.html",
-      "size": 14096,
-      "sha1": "c4a78b1b9d04010f772b3e84c316d6e49fd2f260"
+      "size": 14125,
+      "sha1": "51e17507fb620c4ed1b99d94bdf181a6256c948b"
     },
     {
       "path": "live-ai.css",
@@ -523,8 +523,8 @@
     },
     {
       "path": "settings-studio.css",
-      "size": 48792,
-      "sha1": "039043247454df0c2eaa1850f4bbedec44601ba2"
+      "size": 48816,
+      "sha1": "0cac95b3f7554d82e31c92d1d5f9d25ec541f454"
     },
     {
       "path": "settings-studio.mjs",

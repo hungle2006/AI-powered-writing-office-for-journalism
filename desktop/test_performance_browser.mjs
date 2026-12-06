@@ -9,6 +9,14 @@ try{
  const page=await browser.newPage({viewport:{width:1366,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));let requests=0;
  // Fixture proves lazy loading and UI isolation; it is not a real GPU benchmark.
  await page.route('**/app.mjs?*',async route=>{requests++;await route.fulfill({contentType:'text/javascript',body:'window.fixtureOfficeLoaded=true;'})});
+ // Root entry must never fetch the WebGL bundle or assets without explicit choice.
+ let assets=0;
+ page.on('request',req=>{if(/\/(?:characters|textures|room|details)\//.test(new URL(req.url()).pathname))assets++});
+ await page.goto(origin+'/');await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
+ await page.waitForTimeout(500);
+ assert.equal(requests,0);assert.equal(assets,0);assert.equal(await page.locator('.stage').isVisible(),false);
+ await page.locator('#dashboard-write').click();await page.locator('#writing-panel').waitFor({state:'visible'});
+ assert.equal(requests,0);assert.equal(assets,0);
  await page.goto(origin+'/#writing');await page.locator('#writing-panel').waitFor({state:'visible'});
  await page.waitForTimeout(300);assert.equal(requests,0);
  await page.locator('#topic').fill('Kiểm thử lưu bản thảo');const before=await page.locator('.project-entry').count();
@@ -17,6 +25,15 @@ try{
  await page.reload();await page.locator('#writing-panel').waitFor({state:'visible'});assert.equal(await page.locator('#topic').inputValue(),'Kiểm thử lưu bản thảo');assert.equal(await page.locator('#draft').inputValue(),'# Nội dung kiểm thử');assert.equal(requests,0);
  await page.locator('#office-tab').click();await page.waitForFunction(()=>window.fixtureOfficeLoaded===true);assert.equal(requests,1);
  await page.locator('#writing-tab').click();await page.locator('#office-tab').click();assert.equal(requests,1);
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ let mobileRequests=0,mobileAssets=0;const mobileErrors=[];mobile.on('pageerror',e=>mobileErrors.push(e.message));
+ mobile.on('request',req=>{if(/\/(?:characters|textures|room|details)\//.test(new URL(req.url()).pathname))mobileAssets++});
+ await mobile.route('**/app.mjs?*',async route=>{mobileRequests++;await route.fulfill({contentType:'text/javascript',body:'window.fixtureOfficeLoaded=true;'})});
+ await mobile.goto(origin+'/');await mobile.locator('#dashboard-tab[aria-pressed=true]').waitFor();
+ await mobile.waitForTimeout(500);assert.equal(mobileRequests,0);assert.equal(mobileAssets,0);
+ await mobile.goto(origin+'/#office');await mobile.waitForFunction(()=>window.fixtureOfficeLoaded===true);
+ assert.equal(mobileRequests,1);assert.deepEqual(mobileErrors,[]);await mobile.close();
+ console.log('FAST_STARTUP_FIXTURE PASS: desktop/mobile root zero 3D requests, explicit office entry works');
  assert.deepEqual(errors,[]);console.log('PERFORMANCE_FIXTURE PASS: writing route skips heavy 3D bundle, draft persisted, single lazy import, no page errors');
  // A busy editorial request should not recreate source fields or lose their values.
  const sourcePage=await browser.newPage({viewport:{width:1366,height:900}});

@@ -43,12 +43,12 @@ $('dashboard-explore').onclick=()=>{$('viewport').focus({preventScroll:true})};
 // V24 dashboard: dedicated top navigation, no changes to existing engine tab handlers.
 const v24nav=document.querySelector('.workspace-nav');
 if(v24nav){
- const overview=document.createElement('button');overview.id='dashboard-tab';overview.type='button';overview.textContent='Tổng quan';overview.setAttribute('aria-pressed','false');overview.setAttribute('aria-controls','office-panel');v24nav.prepend(overview);
+ const overview=document.createElement('button');overview.id='dashboard-tab';overview.type='button';overview.textContent='Tổng quan';overview.setAttribute('aria-pressed',String(document.body.dataset.v24View==='dashboard'));overview.setAttribute('aria-controls','office-panel');v24nav.prepend(overview);
  const office=$('office-tab');
  function dashboard(){window.dispatchEvent(new Event('office-select-dashboard'));if(window.scrollY!==0)window.scrollTo({top:0,behavior:'instant'});queueStats()}
  overview.addEventListener('click',dashboard);
  $('dashboard-explore').onclick=()=>{office.click();requestAnimationFrame(()=>$('viewport').focus({preventScroll:true}))};
- // Existing office remains the default; the full dashboard is a separate explicit view.
+ // Dashboard is the lightweight default; WebGL starts only by explicit selection.
 }
 
 // Mobile context panel: genuine scene metadata and a shortcut to the existing team drawer.
@@ -72,13 +72,14 @@ polishText('.dashboard-heading h2','Hôm nay, bạn muốn viết gì?');
 polishText('.dashboard-heading>div>p:not(.eyebrow)','');
 polishText('.welcome-card>div>p','Phát triển ý tưởng cùng đội ngũ biên tập của bạn.');
 polishText('#scene-hint','Kéo để xoay · Cuộn để thu phóng');
-const requestedView=location.hash.slice(1);
-if(requestedView==='dashboard')document.getElementById('dashboard-tab')?.click();
-if(requestedView==='writing')document.getElementById('writing-tab')?.click();
-window.addEventListener('hashchange',()=>{
- if(location.hash==='#dashboard')document.getElementById('dashboard-tab')?.click();
- if(location.hash==='#writing')document.getElementById('writing-tab')?.click();
-});
+function selectRequestedView(){
+ const view=location.hash.slice(1);
+ if(view==='office')$('office-tab').click();
+ else if(view==='writing')$('writing-tab').click();
+ else if(view==='dashboard'||!view)$('dashboard-tab')?.click();
+}
+selectRequestedView();
+window.addEventListener('hashchange',selectRequestedView);
 
 // One scroll owner for preparation fields; keep the run action visible.
 const preparePane=document.querySelector('.prepare-pane');
