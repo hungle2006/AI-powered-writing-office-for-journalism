@@ -31,6 +31,26 @@ try{
  await mobile.route('**/app.mjs?*',async route=>{mobileRequests++;await route.fulfill({contentType:'text/javascript',body:'window.fixtureOfficeLoaded=true;'})});
  await mobile.goto(origin+'/');await mobile.locator('#dashboard-tab[aria-pressed=true]').waitFor();
  await mobile.waitForTimeout(500);assert.equal(mobileRequests,0);assert.equal(mobileAssets,0);
+ // Native root scrolling must reach the last card on narrow and short screens.
+ for(const viewport of [{width:390,height:844},{width:320,height:568},{width:844,height:390}]){
+  await mobile.setViewportSize(viewport);
+  const layout=await mobile.evaluate(()=>{
+   const panel=document.getElementById('office-panel'),overview=document.querySelector('.dashboard-overview');
+   const cards=[...document.querySelectorAll('.dashboard-stats article')];
+   const nav=[...document.querySelectorAll('#office-global-nav > :is(a,button)')];
+   return {panelOverflow:getComputedStyle(panel).overflowY,overviewOverflow:getComputedStyle(overview).overflowY,
+    blur:cards.map(c=>getComputedStyle(c).backdropFilter),targets:nav.map(c=>c.getBoundingClientRect().height),
+    horizontalOverflow:document.documentElement.scrollWidth>innerWidth+2};
+  });
+  assert.equal(layout.panelOverflow,'visible');assert.equal(layout.overviewOverflow,'visible');
+  assert.ok(layout.blur.every(x=>x==='none'));assert.ok(layout.targets.every(x=>x>=44));
+  assert.equal(layout.horizontalOverflow,false);
+  await mobile.locator('.dashboard-stats article').last().scrollIntoViewIfNeeded();
+  const last=await mobile.locator('.dashboard-stats article').last().boundingBox();
+  assert.ok(last&&last.y+last.height<=viewport.height+2,'last dashboard card unreachable');
+ }
+ console.log('MOBILE_FLUID_FIXTURE PASS: 390px, 320px and short landscape; native scroll, no live blur, 44px touch targets');
+ await mobile.setViewportSize({width:390,height:844});
  await mobile.goto(origin+'/#office');await mobile.waitForFunction(()=>window.fixtureOfficeLoaded===true);
  assert.equal(mobileRequests,1);assert.deepEqual(mobileErrors,[]);await mobile.close();
  console.log('FAST_STARTUP_FIXTURE PASS: desktop/mobile root zero 3D requests, explicit office entry works');
