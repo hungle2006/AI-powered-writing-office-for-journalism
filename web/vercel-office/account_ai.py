@@ -173,11 +173,16 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   return bridge("ai_task_decide",token_hash=token,request_id=request_id(d),review_sha256=digest,decision=decision)
  if action!="ai_account_run":raise Problem(400,"Thao tác không hợp lệ")
  now=int(clock());vault_revision=None;allowed=None
+ # Preserve authorization-before-payload validation for non-vault callers.
+ incoming=d.get("payload")
+ mode="test" if isinstance(incoming,dict) and incoming.get("mode")=="test" else "task"
+ if not vault_enabled(env):
+  allowed=approved_env(env,owner,now,mode)
+  if allowed is None:raise Problem(503,"Chưa có cấu hình AI được duyệt")
  req=request_id(d);payload=d.get("payload")
  if not isinstance(payload,dict) or payload.get("role") not in live_ai.ROLES or payload.get("mode") not in ("test","task") or payload.get("free") is not True or payload.get("consent") is not True:raise Problem(400,"Cần cấu hình và xác nhận gửi dữ liệu")
  if payload["mode"]=="task" and (not isinstance(payload.get("task"),str) or not payload["task"].strip() or not 1<=len(payload["task"])<=6000):raise Problem(400,"Nhiệm vụ cần từ 1 đến 6000 ký tự")
  mode=payload["mode"]
- if not vault_enabled(env):allowed=approved_env(env,owner,now,mode)
  if vault_enabled(env):
   policy_env,route,vault_revision=vault_context(owner,token,bridge,payload["role"],now,env)
   if payload.get("vault_owner")!=owner or type(payload.get("vault_revision")) is not int or payload["vault_revision"]!=vault_revision:raise Problem(409,"Tài khoản hoặc phiên bản cấu hình đã thay đổi; tải lại")
