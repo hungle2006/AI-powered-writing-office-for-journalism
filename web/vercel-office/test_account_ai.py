@@ -282,3 +282,25 @@ class IndependentConnectionTest(unittest.TestCase):
    raise AssertionError(action)
   result=dispatch_account(REQ,"session",bridge,{**ENV,"OFFICE_AI_TEST_QUOTA_ENABLED":"1"},lambda:NOW,lambda *a:self.fail("provider"))
   self.assertEqual(result["reservation"],"test_rate_limited")
+
+class EvaluationProbe(unittest.TestCase):
+ def test_only_synthetic_probe_can_use_evaluation_vault_and_worker_intersection(self):
+  env={"OFFICE_AI_VAULT_ENABLED":"1","OFFICE_AI_TEST_QUOTA_ENABLED":"1","OFFICE_AI_EVAL_TEST_PROVIDERS":"NVIDIA NIM","VERCEL_ENV":"production"}
+  primary={"provider":"NVIDIA NIM","model":"fixture/model","connection":"vault-atlas-primary"}
+  secret="synthetic-nim-key";calls=[];sent=[]
+  def bridge(action,**kw):
+   calls.append(action)
+   if action=="status":return {"user":{"id":OWNER}}
+   if action=="ai_vault_credentials":return {"revision":1,"primary":{**primary,"api_key":secret,"approved_until":NOW+1000},"fallback":None,"auto":False,"providers":["Groq"],"testProviders":["Groq","NVIDIA NIM"]}
+   if action=="ai_test_status":return {"enabled":True,"countsTowardTaskQuota":False,"appRateLimited":False}
+   if action=="ai_test_reserve":return {"granted":True}
+   if action=="ai_test_finish":return {"status":kw["status"]}
+   self.fail(action)
+  def run(d):return dispatch_account(d,"session",bridge,env,lambda:NOW,lambda slot,key,role,task,mode:sent.append((task,mode)) or "OK")
+  status=run({"action":"ai_account_status","role":"atlas"})
+  self.assertFalse(status["enabled"]);self.assertTrue(status["testEnabled"]);self.assertEqual(status["code"],"evaluation_only");self.assertEqual(status["approvedConnections"],[]);self.assertEqual(status["approvedTestConnections"],[primary]);self.assertNotIn(secret,json.dumps(status))
+  payload={**REQ["payload"],"primary":primary,"fallback":None,"auto":False,"vault_owner":OWNER,"vault_revision":1,"task":"do not send this"}
+  calls.clear();self.assertEqual(run({**REQ,"payload":payload})["status"],"completed");self.assertEqual(sent,[("Trả lời đúng một từ: OK.","test")]);self.assertIn("ai_test_reserve",calls);self.assertNotIn("ai_quota_reserve",calls)
+  calls.clear()
+  with self.assertRaises(Problem):run({**REQ,"payload":{**payload,"mode":"task"}})
+  self.assertNotIn("ai_test_reserve",calls);self.assertNotIn("ai_quota_reserve",calls);self.assertEqual(len(sent),1)

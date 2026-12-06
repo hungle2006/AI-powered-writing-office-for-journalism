@@ -4,7 +4,7 @@ Disabled unless explicit allowlist, expiring free approval and D1 reservations a
 import os,json,re,time,uuid,hashlib,secrets,sys
 import workflow_account
 import live_ai
-from provider_policy import LEGACY,POLICY_KEYS,enabled_providers,valid_model
+from provider_policy import LEGACY,POLICY_KEYS,enabled_providers,test_providers,valid_model
 class Problem(Exception):
  def __init__(self,status,message):super().__init__(message);self.status=status
 def owner_for(bridge,token):
@@ -13,7 +13,7 @@ def owner_for(bridge,token):
  if not isinstance(u,dict) or not isinstance(u.get("id"),str):raise Problem(401,"Cần đăng nhập")
  try:return str(uuid.UUID(u["id"]))
  except ValueError:raise Problem(401,"Phiên đăng nhập không hợp lệ") from None
-def configuration(env,owner,now):
+def configuration(env,owner,now,mode="task"):
  """Local policy diagnostics only: never probe keys or return their names/values."""
  if env.get("OFFICE_AI_ACCOUNT_ENABLED")!="1":return None,"account_disabled","AI theo tài khoản chưa được bật"
  try:owners={str(uuid.UUID(x.strip())) for x in env.get("OFFICE_AI_ACCOUNT_OWNERS","").split(",") if x.strip()}
@@ -36,11 +36,11 @@ def configuration(env,owner,now):
    expired=all(type(x.get("approved_until")) is int and x["approved_until"]<=now for x in confirmed)
    return (None,"approval_expired","Phê duyệt Free Only đã hết hạn") if expired else (None,"approval_invalid","Phê duyệt Free Only cần thời hạn hợp lệ trong 31 ngày")
   clean=dict(env);clean["OFFICE_AI_FREE_CONNECTIONS"]=json.dumps(allowed)
-  if not live_ai.catalog(clean):return None,"credentials_missing","Kết nối đã duyệt chưa có thông tin xác thực hợp lệ trên máy chủ"
+  if not live_ai.catalog(clean,mode):return None,"credentials_missing","Kết nối đã duyệt chưa có thông tin xác thực hợp lệ trên máy chủ"
   return clean,"configured","Cấu hình Free Only hợp lệ; chưa kiểm tra kết nối nhà cung cấp"
  except (ValueError,TypeError,live_ai.Problem):raise Problem(503,"Cấu hình Free Only chưa hợp lệ") from None
-def approved_env(env,owner,now):
- return configuration(env,owner,now)[0]
+def approved_env(env,owner,now,mode="task"):
+ return configuration(env,owner,now,mode)[0]
 def vault_public(row):
  # Explicit output projection; do not trust unexpected fields from upstream.
  out={"role":row["role"],"revision":row["revision"],"auto":row["auto"]}
@@ -55,17 +55,20 @@ def vault_context(owner,token,bridge,role,now,env=os.environ):
  if not isinstance(record,dict) or type(record.get("revision")) is not int or type(record.get("auto")) is not bool:raise Problem(503,"Kho API chưa sẵn sàng")
  supported=record.get("providers",list(LEGACY))
  if not isinstance(supported,list) or not all(isinstance(p,str) for p in supported):raise Problem(503,"Danh sách provider Cloud không hợp lệ")
+ supported_test=record.get("testProviders",supported)
+ if not isinstance(supported_test,list) or not all(isinstance(p,str) for p in supported_test) or not set(supported).issubset(supported_test):raise Problem(503,"Danh sách provider thử nghiệm Cloud không hợp lệ")
  active=set(enabled_providers(env)).intersection(supported)
+ active_test=set(test_providers(env)).intersection(supported_test)
  entries=[];clean={"OFFICE_AI_ACCOUNT_ENABLED":"1","OFFICE_AI_ACCOUNT_OWNERS":owner,**{k:env[k] for k in (*POLICY_KEYS,"OFFICE_AI_TEST_QUOTA_ENABLED") if k in env}};route={"primary":None,"fallback":None,"auto":False}
  for name in ("primary","fallback"):
   s=record.get(name)
   if s is None:continue
   if not isinstance(s,dict) or s.get("connection")!="vault-"+role+"-"+name or not isinstance(s.get("api_key"),str):raise Problem(503,"Dữ liệu kho API không hợp lệ")
   route[name]={k:s[k] for k in ("provider","model","connection")}
-  if s["provider"] not in active:continue
+  if s["provider"] not in active_test:continue
   key_env="OFFICE_AI_KEY_VAULT_"+name.upper()
   clean[key_env]=s["api_key"]
-  entries.append({**{k:s.get(k) for k in ("provider","model","connection","approved_until")},"key_env":key_env,"free_confirmed":True})
+  entries.append({**{k:s.get(k) for k in ("provider","model","connection","approved_until")},"key_env":key_env,"free_confirmed":True,**({"test_only":True} if s["provider"] not in active else {})})
  route["auto"]=record["auto"] and route["fallback"] is not None
  clean["OFFICE_AI_FREE_CONNECTIONS"]=json.dumps(entries)
  return clean,route,record["revision"]
@@ -75,19 +78,29 @@ def account_status(owner,token,bridge,env,now):
   if error.status!=503:raise
   return {"enabled":False,"configured":False,"freeOnly":True,"code":"configuration_invalid","reason":str(error)}
  result={"enabled":False,"configured":allowed is not None,"freeOnly":True,"code":code,"reason":reason}
- if allowed is None:return result
- connections=sorted(live_ai.catalog(allowed))
+ separate=env.get("OFFICE_AI_TEST_QUOTA_ENABLED")=="1"
+ test_allowed=None
+ if separate:
+  try:test_allowed=approved_env(env,owner,now,"test")
+  except Problem as error:
+   if error.status!=503:raise
+ if allowed is None and test_allowed is None:return result
+ connections=sorted(live_ai.catalog(allowed)) if allowed is not None else []
  result["approvedConnectionCount"]=len(connections)
  result["approvedConnections"]=[dict(zip(("provider","model","connection"),slot)) for slot in connections]
- if env.get("OFFICE_AI_TEST_QUOTA_ENABLED")=="1":
+ if separate:
+  test_connections=sorted(live_ai.catalog(test_allowed,"test")) if test_allowed is not None else []
+  result["approvedTestConnections"]=[dict(zip(("provider","model","connection"),slot)) for slot in test_connections]
   try:
    test=bridge("ai_test_status",token_hash=token)
-   result["testEnabled"]=isinstance(test,dict) and test.get("enabled") is True and test.get("countsTowardTaskQuota") is False
+   result["testEnabled"]=bool(test_connections) and isinstance(test,dict) and test.get("enabled") is True and test.get("countsTowardTaskQuota") is False
    result["testNoAppRateLimit"]=result["testEnabled"] and test.get("appRateLimited") is False
   except Exception as error:
    if getattr(error,"status",None) in (401,403):raise
    result["testEnabled"]=False
   result["testSeparate"]=True
+ if allowed is None:
+  return {**result,"configured":True,"code":"evaluation_only","reason":"Kết nối chỉ được duyệt kiểm tra bằng dữ liệu mẫu; không gửi nhiệm vụ thật."}
  try:
   quota=bridge("ai_quota_status",token_hash=token)
   if isinstance(quota,dict) and quota.get("appRateLimited") is False:
@@ -120,8 +133,11 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   # Never return credential-bearing service responses to the browser.
   supported=result.get("providers",list(LEGACY))
   if not isinstance(supported,list) or not all(isinstance(p,str) for p in supported):raise Problem(503,"Danh sách provider Cloud không hợp lệ")
+  supported_test=result.get("testProviders",supported)
+  if not isinstance(supported_test,list) or not all(isinstance(p,str) for p in supported_test) or not set(supported).issubset(supported_test):raise Problem(503,"Danh sách provider thử nghiệm Cloud không hợp lệ")
   providers=[p for p in enabled_providers(env) if p in supported]
-  return {"enabled":True,"owner_id":owner,"providers":providers,"roles":[vault_public(x) for x in result["roles"]]}
+  tests=[p for p in test_providers(env) if p in supported_test]
+  return {"enabled":True,"owner_id":owner,"providers":providers,"testProviders":tests,"roles":[vault_public(x) for x in result["roles"]]}
  if action=="ai_account_vault_save":
   if not vault_enabled(env):raise Problem(503,"Kho API chưa được bật")
   if d.get("expected_owner")!=owner:raise Problem(409,"Tài khoản đã thay đổi; tải lại trang")
@@ -132,7 +148,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    if s is None:slots[name]=None;continue
    if not isinstance(s,dict) or set(s)!={"provider","model","api_key"} or not all(isinstance(v,str) for v in s.values()):raise Problem(400,"Kết nối không hợp lệ")
    if not valid_model(s["provider"],s["model"]):raise Problem(400,"Provider hoặc model không hợp lệ")
-   if s["provider"] not in enabled_providers(env):raise Problem(409,"Nhà cung cấp chưa được bật trên máy chủ")
+   if s["provider"] not in test_providers(env):raise Problem(409,"Nhà cung cấp chưa được bật trên máy chủ")
    slots[name]={k:s[k] for k in ("provider","model","api_key")}
   r=bridge("ai_vault_save",token_hash=token,role=d["role"],revision=d["revision"],auto=d["auto"],free_confirmed=True,**slots)
   return {"saved":vault_public(r["saved"])}
@@ -157,25 +173,24 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   return bridge("ai_task_decide",token_hash=token,request_id=request_id(d),review_sha256=digest,decision=decision)
  if action!="ai_account_run":raise Problem(400,"Thao tác không hợp lệ")
  now=int(clock());vault_revision=None;allowed=None
- if not vault_enabled(env):
-  allowed=approved_env(env,owner,now)
-  if allowed is None:raise Problem(503,"Chưa có cấu hình AI được duyệt")
  req=request_id(d);payload=d.get("payload")
  if not isinstance(payload,dict) or payload.get("role") not in live_ai.ROLES or payload.get("mode") not in ("test","task") or payload.get("free") is not True or payload.get("consent") is not True:raise Problem(400,"Cần cấu hình và xác nhận gửi dữ liệu")
  if payload["mode"]=="task" and (not isinstance(payload.get("task"),str) or not payload["task"].strip() or not 1<=len(payload["task"])<=6000):raise Problem(400,"Nhiệm vụ cần từ 1 đến 6000 ký tự")
+ mode=payload["mode"]
+ if not vault_enabled(env):allowed=approved_env(env,owner,now,mode)
  if vault_enabled(env):
   policy_env,route,vault_revision=vault_context(owner,token,bridge,payload["role"],now,env)
   if payload.get("vault_owner")!=owner or type(payload.get("vault_revision")) is not int or payload["vault_revision"]!=vault_revision:raise Problem(409,"Tài khoản hoặc phiên bản cấu hình đã thay đổi; tải lại")
   if payload.get("primary")!=route["primary"] or payload.get("auto") is not route["auto"] or (route["auto"] and payload.get("fallback")!=route["fallback"]):
    raise Problem(409,"Cấu hình Agent đã thay đổi; tải lại trước khi gửi")
-  allowed=approved_env(policy_env,owner,now)
+  allowed=approved_env(policy_env,owner,now,mode)
  if allowed is None:raise Problem(503,"Chưa có cấu hình AI được duyệt")
  persist=payload.get("save_history",False)
  if type(persist) is not bool or (persist and payload["mode"]!="task"):raise Problem(400,"Lưu lịch sử cần xác nhận riêng cho nhiệm vụ")
  try:
   primary=live_ai.validate_slot(payload.get("primary"))
   fallback=live_ai.validate_slot(payload.get("fallback")) if payload.get("auto") is True else None
-  available=live_ai.catalog(allowed)
+  available=live_ai.catalog(allowed,mode)
  except live_ai.Problem as e:raise Problem(e.status,str(e)) from None
  if primary not in available:raise Problem(503,"Kết nối chính chưa được duyệt; không tự chuyển API")
  fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False,allow_nan=False).encode()).hexdigest()
@@ -195,8 +210,8 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    if vault_revision is not None:
     current_env,_,revision=vault_context(owner,token,bridge,role,moment,env)
     if revision!=vault_revision:raise Problem(409,"Cấu hình Agent đã thay đổi")
-   current=approved_env(current_env,owner,moment)
-   current_catalog=live_ai.catalog(current) if current is not None else {}
+   current=approved_env(current_env,owner,moment,mode)
+   current_catalog=live_ai.catalog(current,mode) if current is not None else {}
   except (Problem,live_ai.Problem):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu") from None
   if slot not in current_catalog or not secrets.compare_digest(key.encode(),current_catalog[slot].encode()):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu")
   def checkpoint(text):

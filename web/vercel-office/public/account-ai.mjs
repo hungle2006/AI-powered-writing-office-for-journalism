@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const out=$('live-result'),go=$('live-run'),task=$('live-task'),consent=$('live-consent'),check=$('live-check'),refresh=$('live-refresh'),health=$('live-health'),approved=$('live-approved'),modeControl=$('live-mode');
 const pendingKey='awo-ai-account-pending-v1';
-let ready=false,testReady=false,testSeparate=false,last=null,busy=false,checking=false,catalog=[],statusRole=null,vaultMode=false,savedRoute=null,vaultOwner=null,vaultRevision=null;
+let ready=false,testReady=false,testSeparate=false,last=null,busy=false,checking=false,catalog=[],testCatalog=[],statusRole=null,vaultMode=false,savedRoute=null,vaultOwner=null,vaultRevision=null;
 let heldReview=null;
 
 import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=1';
@@ -20,8 +20,8 @@ function slot(name){return Object.fromEntries(['provider','model','connection'].
 const same=(a,b)=>a.provider===b.provider&&a.model===b.model&&a.connection===b.connection;
 const empty=s=>!s.provider&&!s.model&&!s.connection;
 function validSlots(){
- const p=slot('primary'),f=slot('fallback'),auto=$('auto').checked;
- return statusRole===currentRole()&&$('settings-form').dataset.vaultBusy!=='1'&&$('settings-form').dataset.vaultDirty!=='1'&&catalog.some(x=>same(x,p))&&(!auto||empty(f)||catalog.some(x=>same(x,f)))&&(!vaultMode||(savedRoute&&same(savedRoute.primary||{},p)&&auto===savedRoute.auto&&(!auto||same(savedRoute.fallback||{},f))));
+ const p=slot('primary'),f=slot('fallback'),auto=$('auto').checked,allowed=modeControl.value==='test'?testCatalog:catalog;
+ return statusRole===currentRole()&&$('settings-form').dataset.vaultBusy!=='1'&&$('settings-form').dataset.vaultDirty!=='1'&&allowed.some(x=>same(x,p))&&(!auto||empty(f)||allowed.some(x=>same(x,f)))&&(!vaultMode||(savedRoute&&same(savedRoute.primary||{},p)&&auto===savedRoute.auto&&(!auto||same(savedRoute.fallback||{},f))));
 }
 function controls(){
  $('live-save-history').disabled=busy||checking||modeControl.value!=='task';
@@ -30,19 +30,20 @@ function controls(){
 }
 async function status(){
  if(busy||checking)return;
- const role=currentRole();checking=true;ready=false;testReady=false;testSeparate=false;catalog=[];statusRole=null;controls();setHealth('pending','Đang kiểm tra tài khoản và trạng thái AI…');
+ const role=currentRole();checking=true;ready=false;testReady=false;testSeparate=false;catalog=[];testCatalog=[];statusRole=null;controls();setHealth('pending','Đang kiểm tra tài khoản và trạng thái AI…');
  try{
   const j=await post({action:'ai_account_status',role});
   if(j.freeOnly!==true||typeof j.enabled!=='boolean')throw Error('Trạng thái AI không hợp lệ');
   statusRole=role;vaultMode=j.vault===true;savedRoute=j.savedRoute||null;vaultOwner=j.vaultOwner;vaultRevision=j.vaultRevision;
   catalog=Array.isArray(j.approvedConnections)?j.approvedConnections.filter(x=>x&&['provider','model','connection'].every(k=>typeof x[k]==='string')):[];
+  testCatalog=Array.isArray(j.approvedTestConnections)?j.approvedTestConnections.filter(x=>x&&['provider','model','connection'].every(k=>typeof x[k]==='string')):catalog;
   ready=j.enabled===true&&j.code==='ready'&&catalog.length>0&&(j.taskNoAppRateLimit===true&&j.remainingRequests===null||Number.isInteger(j.remainingRequests)&&j.remainingRequests>0);
   testSeparate=j.testSeparate===true;
-  testReady=(testSeparate?j.testEnabled===true:ready)&&catalog.length>0;
+  testReady=(testSeparate?j.testEnabled===true:ready)&&testCatalog.length>0;
   const taskNote=ready?(j.taskNoAppRateLimit===true?'Đã xác thực · Nhiệm vụ AI không giới hạn lượt từ website; quota provider vẫn áp dụng.':'Đã xác thực · '+j.remainingRequests+' nhiệm vụ còn lại; chưa kiểm chứng provider.'):(j.reason||'AI chưa được bật.')+quotaHint(j);
   setHealth(ready||testReady?'ready':'locked',taskNote+(testSeparate?(testReady?(j.testNoAppRateLimit===true?' · Kiểm tra API không giới hạn lượt từ website, không trừ quota nhiệm vụ.':' · Kiểm tra riêng khả dụng, không trừ quota nhiệm vụ.'):' · Kiểm tra riêng chưa sẵn sàng.'):''));
 
-  approved.textContent=catalog.length?'Kết nối được duyệt: '+catalog.map(x=>x.provider+' / '+x.model+' / '+x.connection).join(' · '):'Chưa có kết nối được duyệt cho tài khoản.';
+  approved.textContent=testCatalog.length?'Kết nối được duyệt: '+testCatalog.map(x=>x.provider+' / '+x.model+' / '+x.connection+(catalog.some(c=>same(c,x))?'':' · Chỉ kiểm tra mẫu')).join(' · '):'Chưa có kết nối được duyệt cho tài khoản.';
  }catch(e){setHealth('error',e.message+' — kiểm tra đăng nhập Cloud và cấu hình.');approved.textContent='Không xác minh được kết nối.'}
  finally{checking=false;controls();if(currentRole()!==role)status()}
 }

@@ -3,7 +3,7 @@ const people=[['Atlas','Giám đốc'],['Sofia','Nghiên cứu'],['Leo','Xử l�
 const legacy=['Groq','Google Gemini','OpenRouter Free'];
 const providers=[...legacy,'Cloudflare Workers AI','Cohere','SambaNova','Z.ai','Mistral AI','NVIDIA NIM'];
 const hints={'Groq':'openai/gpt-oss-120b','Google Gemini':'Nhập model được cấp quyền trong AI Studio','OpenRouter Free':'openrouter/free hoặc model :free','Cloudflare Workers AI':'ACCOUNT_ID/@cf/openai/gpt-oss-20b','Cohere':'Model Command được cấp quyền (thử nghiệm)','SambaNova':'Model ID từ SambaCloud','Z.ai':'glm-4.7-flash','Mistral AI':'Model ID (chỉ entitlement đã xác minh)','NVIDIA NIM':'Model ID tại build.nvidia.com (thử nghiệm)'};
-let availableProviders=new Set(legacy);
+let availableProviders=new Set(legacy),taskProviders=new Set(legacy);
 function providerHint(n){$(n+'-model').placeholder=hints[$(n+'-provider').value]||'Nhập tên model';}
 const $=id=>document.getElementById(id),form=$('settings-form'),names=['primary','fallback'];
 const role=i=>people[i][0].toLowerCase(),empty=()=>({revision:0,primary:null,fallback:null,auto:false});
@@ -58,7 +58,7 @@ function render(){
  clearKeys();form.dataset.vaultDirty='0';const [name,r]=people[selected],c=cfg[selected];
  $('person-name').textContent=name;$('person-role').textContent=r;$('person-avatar').textContent=name.slice(0,2).toUpperCase();
  for(const n of names){
-  const el=$(n+'-provider');el.replaceChildren(new Option(n==='fallback'?'Không dùng dự phòng':'Chọn nhà cung cấp',''));for(const p of providers){const active=availableProviders.has(p),option=new Option(p+(active?'':' · chưa bật'),p);option.disabled=!active;el.add(option);}
+  const el=$(n+'-provider');el.replaceChildren(new Option(n==='fallback'?'Không dùng dự phòng':'Chọn nhà cung cấp',''));for(const p of providers){const active=availableProviders.has(p),option=new Option(p+(active?(taskProviders.has(p)?'':' · chỉ kiểm tra mẫu'):' · chưa bật'),p);option.disabled=!active;el.add(option);}
   el.value=c[n]?.provider||'';providerHint(n);$(n+'-model').value=c[n]?.model||'';$(n+'-connection').value=el.value?'vault-'+role(selected)+'-'+n:'';
   $(n+'-key-status').textContent=c[n]?.has_key?'Đã lưu khóa · '+(c[n].approved_until>Date.now()/1000?'duyệt đến '+new Date(c[n].approved_until*1000).toLocaleDateString('vi-VN'):'phê duyệt đã hết hạn'):n==='fallback'?'Không bắt buộc · chưa lưu khóa':'Chưa lưu khóa';
  }
@@ -67,14 +67,14 @@ function render(){
 }
 async function load(){
  if(busy)return;
- busy=true;enabled=false;owner=null;availableProviders=new Set(legacy);cfg=people.map(empty);render();status('Đang kiểm tra tài khoản và kho khóa…');
+ busy=true;enabled=false;owner=null;availableProviders=new Set(legacy);taskProviders=new Set(legacy);cfg=people.map(empty);render();status('Đang kiểm tra tài khoản và kho khóa…');
  try{
   const j=await api({action:'ai_account_vault_list'});
   if(j.enabled!==true){status('Kho chưa được kích hoạt. Bật cấu hình trên Vercel, triển khai lại rồi kiểm tra kết nối.','locked','VAULT_DISABLED');return}
   if(!Array.isArray(j.roles))throw Error('Dữ liệu kho khóa không hợp lệ');
   for(const r of j.roles){const i=people.findIndex((_,i)=>role(i)===r.role);if(i<0||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('Dữ liệu kho khóa không hợp lệ');cfg[i]=r}
   if(typeof j.owner_id!=='string'||!j.owner_id)throw Error('Không xác minh được tài khoản');
-  owner=j.owner_id;availableProviders=new Set((Array.isArray(j.providers)?j.providers:legacy).filter(p=>providers.includes(p)));enabled=true;status('Kho đã mở. Chọn nhà cung cấp và lưu API Key cho từng nhân sự.','ready');
+  owner=j.owner_id;taskProviders=new Set((Array.isArray(j.providers)?j.providers:legacy).filter(p=>providers.includes(p)));availableProviders=new Set([...taskProviders,...(Array.isArray(j.testProviders)?j.testProviders:[]).filter(p=>providers.includes(p))]);enabled=true;status('Kho đã mở. Chọn nhà cung cấp và lưu API Key cho từng nhân sự.','ready');
  }catch(e){cfg=people.map(empty);if(e.status===401)status('Đăng nhập Google để mở kho API bảo mật.','auth','HTTP 401');else if(e.status===403)status('Tài khoản chưa có quyền sử dụng kho API.','denied','HTTP 403');else status('Chưa kết nối được kho API. Hãy kiểm tra lại.','error',(e.status?'HTTP '+e.status+' · ':'')+e.message)}
  finally{busy=false;render();notify()}
 }
