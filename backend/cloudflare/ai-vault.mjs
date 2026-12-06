@@ -23,13 +23,20 @@ async function open(row,key,owner){
   return JSON.parse(dec.decode(plain));
  }catch{fail(503,'Không đọc được kho API; không ghi đè hoặc tự tạo lại khóa')}
 }
+// Reuse only the same owner's existing credential in the same role and slot.
+// Cloudflare routes encode the account in the model; changing account must
+// never forward an existing account's token to the new account route.
+function canReuseKey(input,previous){
+ if(!previous||previous.provider!==input.provider||!validProviderModel(previous.provider,previous.model))return false;
+ return input.provider!=='Cloudflare Workers AI'||previous.model.split('/')[0]===input.model.split('/')[0];
+}
 function slot(input,previous,role,name,now,env){
  if(input===null)return null;
  if(!input||typeof input!=='object'||Array.isArray(input)||!validProviderModel(input.provider,input.model))fail(400,'Provider hoặc model không hợp lệ');
  if(!testProviders(env).includes(input.provider))fail(409,'Nhà cung cấp chưa được bật trên Cloud');
  if(typeof input.api_key!=='string'||input.api_key.length>2048||!/^[\x21-\x7e]*$/.test(input.api_key))fail(400,'API key không hợp lệ');
- const value=input.api_key||((previous?.provider===input.provider&&previous?.model===input.model)?previous.api_key:'');
- if(!value||value.length<8)fail(400,'Nhập API key mới khi thay provider hoặc model');
+ const value=input.api_key||(canReuseKey(input,previous)?previous.api_key:'');
+ if(typeof value!=='string'||value.length<8||value.length>2048||!/^[\x21-\x7e]+$/.test(value))fail(400,'Nhập API key mới khi chưa lưu khóa, đổi nhà cung cấp hoặc đổi Account ID Cloudflare');
  return {provider:input.provider,model:input.model,connection:'vault-'+role+'-'+name,api_key:value,approved_until:now+30*86400};
 }
 export async function vaultAction(db,env,owner,d,now){

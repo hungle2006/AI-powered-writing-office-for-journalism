@@ -19,9 +19,26 @@ function status(message,state='pending',code=''){
  $('vault-details').hidden=!code;$('vault-details').open=false;
  $('vault-technical').textContent=code==='VAULT_DISABLED'?'VAULT_DISABLED · OFFICE_AI_VAULT_ENABLED = 1 · Production · Redeploy':code;
 }
+function reusableKey(n){
+ const saved=cfg[selected][n],provider=$(n+'-provider').value,model=$(n+'-model').value.trim();
+ if(saved?.has_key!==true||!provider||saved.provider!==provider)return false;
+ if(provider!=='Cloudflare Workers AI')return true;
+ const account=/^([a-f0-9]{32})\//.exec(model)?.[1];
+ return !!account&&account===saved.model.split('/')[0];
+}
+function keyHint(n){
+ const saved=cfg[selected][n],provider=$(n+'-provider').value,model=$(n+'-model').value.trim(),key=$(n+'-api-key'),note=$(n+'-key-status');
+ if(reusableKey(n)){
+  key.placeholder='Để trống để giữ API Key đã lưu';
+  note.textContent='Đã lưu khóa · '+(saved.model!==model?'Dùng lại khóa cho model mới; xác nhận Free Only và lưu':saved.approved_until>Date.now()/1000?'duyệt đến '+new Date(saved.approved_until*1000).toLocaleDateString('vi-VN'):'phê duyệt đã hết hạn');
+ }else{
+  key.placeholder='Nhập khóa API mới';
+  note.textContent=saved?.has_key&&provider?'Không dùng lại khóa khi đổi nhà cung cấp hoặc Account ID Cloudflare':n==='fallback'?'Không bắt buộc · chưa lưu khóa':'Chưa lưu khóa';
+ }
+}
 function controls(){
  form.dataset.vaultBusy=busy?'1':'0';$('vault-retry').disabled=busy;
- for(const n of names){$(n+'-provider').disabled=!enabled||busy;$(n+'-model').disabled=!enabled||busy||!$(n+'-provider').value;$(n+'-api-key').disabled=!enabled||busy||!$(n+'-provider').value;}
+ for(const n of names){$(n+'-provider').disabled=!enabled||busy;$(n+'-model').disabled=!enabled||busy||!$(n+'-provider').value;$(n+'-api-key').disabled=!enabled||busy||!$(n+'-provider').value;keyHint(n);}
  const hasBackup=!!$('fallback-provider').value;if(!hasBackup)$('auto').checked=false;
  $('auto').disabled=!enabled||busy||!hasBackup;$('free').checked=true;$('free').disabled=true;
  $('vault-confirm').disabled=!enabled||busy;$('vault-save').disabled=!enabled||busy||!$('vault-confirm').checked;
@@ -60,7 +77,7 @@ function render(){
  for(const n of names){
   const el=$(n+'-provider');el.replaceChildren(new Option(n==='fallback'?'Không dùng dự phòng':'Chọn nhà cung cấp',''));for(const p of providers){const active=availableProviders.has(p),option=new Option(p+(active?(taskProviders.has(p)?'':' · chỉ kiểm tra mẫu'):' · chưa bật'),p);option.disabled=!active;el.add(option);}
   el.value=c[n]?.provider||'';providerHint(n);$(n+'-model').value=c[n]?.model||'';$(n+'-connection').value=el.value?'vault-'+role(selected)+'-'+n:'';
-  $(n+'-key-status').textContent=c[n]?.has_key?'Đã lưu khóa · '+(c[n].approved_until>Date.now()/1000?'duyệt đến '+new Date(c[n].approved_until*1000).toLocaleDateString('vi-VN'):'phê duyệt đã hết hạn'):n==='fallback'?'Không bắt buộc · chưa lưu khóa':'Chưa lưu khóa';
+  keyHint(n);
  }
  $('auto').checked=c.auto;$('save-status').textContent=enabled?'Lưu theo tài khoản Cloud':'Kho API chưa sẵn sàng';
  list();controls();simulation();
@@ -74,7 +91,7 @@ async function load(){
   if(!Array.isArray(j.roles))throw Error('Dữ liệu kho khóa không hợp lệ');
   for(const r of j.roles){const i=people.findIndex((_,i)=>role(i)===r.role);if(i<0||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('Dữ liệu kho khóa không hợp lệ');cfg[i]=r}
   if(typeof j.owner_id!=='string'||!j.owner_id)throw Error('Không xác minh được tài khoản');
-  owner=j.owner_id;taskProviders=new Set((Array.isArray(j.providers)?j.providers:legacy).filter(p=>providers.includes(p)));availableProviders=new Set([...taskProviders,...(Array.isArray(j.testProviders)?j.testProviders:[]).filter(p=>providers.includes(p))]);enabled=true;status('Kho đã mở. Chọn nhà cung cấp và lưu API Key cho từng nhân sự.','ready');
+  owner=j.owner_id;taskProviders=new Set((Array.isArray(j.providers)?j.providers:legacy).filter(p=>providers.includes(p)));availableProviders=new Set([...taskProviders,...(Array.isArray(j.testProviders)?j.testProviders:[]).filter(p=>providers.includes(p))]);enabled=true;status('Kho đã mở. Đổi model cùng nhà cung cấp có thể dùng lại API Key đã lưu.','ready');
  }catch(e){cfg=people.map(empty);if(e.status===401)status('Đăng nhập Google để mở kho API bảo mật.','auth','HTTP 401');else if(e.status===403)status('Tài khoản chưa có quyền sử dụng kho API.','denied','HTTP 403');else status('Chưa kết nối được kho API. Hãy kiểm tra lại.','error',(e.status?'HTTP '+e.status+' · ':'')+e.message)}
  finally{busy=false;render();notify()}
 }

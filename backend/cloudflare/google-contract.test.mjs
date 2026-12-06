@@ -140,3 +140,39 @@ test('extended providers are disabled by default and vault policy is explicit an
  delete env.OFFICE_AI_EXTENDED_FREE_PROVIDERS;
  assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).providers.length,3);
 });
+
+test('same-provider model switches reuse only the original role and slot credential',async()=>{
+ const {env,sql}=setup();
+ env.OFFICE_AI_EXTENDED_FREE_PROVIDERS='Cloudflare Workers AI,Z.ai,Cohere,SambaNova,Mistral AI,NVIDIA NIM';env.OFFICE_AI_EVALUATION_MODE='1';env.OFFICE_AUTH_ENV='preview';
+ const call=(action,data={})=>dispatch({action,...data},env.DB,env,{});
+ await call('google_login',{email:a,sub:'fixture-a',token_hash:ta});await call('google_login',{email:b,sub:'fixture-b',token_hash:tb});
+ const account='a'.repeat(32),other='b'.repeat(32),cf=m=>account+'/@cf/openai/gpt-oss-'+m,base={token_hash:ta,role:'atlas',revision:0,auto:false,free_confirmed:true,fallback:null};
+ const cases=[
+ ['Groq','openai/gpt-oss-20b','openai/gpt-oss-120b'],['Google Gemini','gemini-test-a','gemini-test-b'],
+ ['OpenRouter Free','fixture/first:free','fixture/second:free'],['Cloudflare Workers AI',cf('20b'),cf('120b')],
+ ['Z.ai','glm-4.5-flash','glm-4.7-flash'],['Cohere','command-test-a','command-test-b'],['SambaNova','fixture-a','fixture-b'],['Mistral AI','fixture-a','fixture-b'],['NVIDIA NIM','fixture/model-a','fixture/model-b']];
+ let revision=0;
+ for(const [provider,first,second] of cases){
+  const key='fixture-secret-'+revision,primary={provider,model:first,api_key:key};
+  const old=await call('ai_vault_save',{...base,revision,primary});revision++;
+  const changed=await call('ai_vault_save',{...base,revision,primary:{provider,model:second,api_key:''}});revision++;
+  assert.equal(changed.saved.revision,revision);assert.equal(changed.saved.primary.model,second);assert.equal(changed.saved.primary.has_key,true);
+  assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary.api_key,key);
+  assert.ok(changed.saved.primary.approved_until>=old.saved.primary.approved_until);
+  assert.ok(!JSON.stringify(changed).includes(key));
+  await assert.rejects(call('ai_vault_save',{...base,revision:revision-1,primary:{provider,model:first,api_key:''}}),{status:409});
+ }
+ await assert.rejects(call('ai_vault_save',{...base,revision,primary:{provider:'Groq',model:'fixture',api_key:''}}),{status:400});
+ await assert.rejects(call('ai_vault_save',{...base,revision:0,role:'mia',primary:{provider:'NVIDIA NIM',model:'fixture/model-b',api_key:''}}),{status:400});
+ await assert.rejects(call('ai_vault_save',{...base,revision:0,token_hash:tb,primary:{provider:'NVIDIA NIM',model:'fixture/model-b',api_key:''}}),{status:400});
+ await assert.rejects(call('ai_vault_save',{...base,revision,free_confirmed:false,primary:{provider:'NVIDIA NIM',model:'fixture/model-a',api_key:''}}),{status:400});
+ const primary={provider:'Cloudflare Workers AI',model:cf('20b'),api_key:'fixture-cf-primary'},fallback={provider:'Cloudflare Workers AI',model:cf('120b'),api_key:'fixture-cf-fallback'};
+ await call('ai_vault_save',{...base,revision,primary,fallback,auto:true});revision++;
+ await assert.rejects(call('ai_vault_save',{...base,revision,primary:{...primary,model:other+'/@cf/openai/gpt-oss-20b',api_key:''},fallback:{...fallback,api_key:''},auto:true}),{status:400});
+ await call('ai_vault_save',{...base,revision,primary:{...primary,model:cf('120b'),api_key:''},fallback:{...fallback,model:cf('20b'),api_key:''},auto:true});revision++;
+ const got=await call('ai_vault_credentials',{token_hash:ta,role:'atlas'});
+ assert.equal(got.primary.api_key,primary.api_key);assert.equal(got.fallback.api_key,fallback.api_key);assert.equal(got.auto,true);
+ await call('ai_vault_save',{...base,revision,primary:{...primary,model:other+'/@cf/openai/gpt-oss-20b',api_key:'fixture-new-account-key'},fallback:{...fallback,model:cf('20b'),api_key:''},auto:true});
+ assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary.api_key,'fixture-new-account-key');
+ assert.ok(!JSON.stringify(sql.prepare('SELECT * FROM ai_role_vault').all()).includes('fixture-cf'));
+});
