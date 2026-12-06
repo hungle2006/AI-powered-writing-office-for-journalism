@@ -32,23 +32,24 @@ test('next available respects global capacity and same-second expiries',async()=
  assert.equal(s.nextAvailableAt,now+5+86400);
 });
 
-test('separate smoke tests do not spend task quota, no daily cap, minute guard and fencing',async()=>{
+test('separate smoke tests do not spend task quota, no application rate cap and fencing',async()=>{
  const db=setup(),env={OFFICE_AI_TEST_QUOTA_ENABLED:'1'};
  for(let i=1;i<=3;i++)assert.equal((await aiQuota(db,owner,data(i),now,env)).granted,true);
  assert.equal((await aiQuota(db,owner,data(4),now,env)).status,'quota_exhausted');
  const before=await aiQuota(db,owner,{action:'ai_quota_status'},now,env);
- assert.equal((await aiQuota(db,owner,{action:'ai_test_status'},now,env)).countsTowardTaskQuota,false);
+ assert.deepEqual(await aiQuota(db,owner,{action:'ai_test_status'},now,env),{enabled:true,appRateLimited:false,countsTowardTaskQuota:false});
  assert.equal((await aiQuota(db,owner,data(100,'ai_test_reserve'),now,env)).granted,true);
  assert.equal((await aiQuota(db,owner,data(100,'ai_test_reserve'),now,env)).granted,false);
  await assert.rejects(aiQuota(db,owner,data(100),now,env),{status:409});
  await assert.rejects(aiQuota(db,owner,data(1,'ai_test_reserve'),now,env),{status:409});
  assert.equal((await aiQuota(db,owner,data(101,'ai_test_reserve'),now,env)).granted,true);
- assert.equal((await aiQuota(db,owner,data(102,'ai_test_reserve'),now,env)).status,'test_rate_limited');
+ assert.equal((await aiQuota(db,owner,data(102,'ai_test_reserve'),now,env)).granted,true);
  await assert.rejects(aiQuota(db,owner,{...data(100,'ai_test_finish'),lease:'c'.repeat(64),status:'completed'},now,env),{status:409});
  assert.equal((await aiQuota(db,owner,{...data(100,'ai_test_finish'),status:'completed'},now,env)).status,'completed');
  assert.equal((await aiQuota(db,owner,data(100,'ai_quota_get'),now,env)).status,'completed');
  assert.equal((await aiQuota(db,other,data(100,'ai_quota_get'),now,env)).status,'unknown');
- for(let i=0;i<30;i++)assert.equal((await aiQuota(db,owner,data(200+i,'ai_test_reserve'),now+60*(i+1),env)).granted,true);
+ for(let i=0;i<100;i++)assert.equal((await aiQuota(db,owner,data(200+i,'ai_test_reserve'),now,env)).granted,true);
+ for(let i=0;i<20;i++)assert.equal((await aiQuota(db,other,data(400+i,'ai_test_reserve'),now,env)).granted,true);
  assert.deepEqual(await aiQuota(db,owner,{action:'ai_quota_status'},now,env),before);
  await assert.rejects(aiQuota(db,owner,data(500,'ai_test_reserve'),now,{}),{status:503});
 });

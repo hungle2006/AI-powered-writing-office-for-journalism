@@ -83,6 +83,7 @@ def account_status(owner,token,bridge,env,now):
   try:
    test=bridge("ai_test_status",token_hash=token)
    result["testEnabled"]=isinstance(test,dict) and test.get("enabled") is True and test.get("countsTowardTaskQuota") is False
+   result["testNoAppRateLimit"]=result["testEnabled"] and test.get("appRateLimited") is False
   except Exception as error:
    if getattr(error,"status",None) in (401,403):raise
    result["testEnabled"]=False
