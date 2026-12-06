@@ -172,7 +172,8 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   if slot not in current_catalog or not secrets.compare_digest(key.encode(),current_catalog[slot].encode()):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu")
   def checkpoint(text):
    # Only user-opted saved tasks may write response text to Cloud.
-   bridge("ai_task_checkpoint",**args,draft=text,provider=slot[0],model=slot[1])
+   try:bridge("ai_task_checkpoint",**args,draft=text,provider=slot[0],model=slot[1])
+   except Exception:pass # Final fenced write may still succeed; never retry inference.
   try:
    if adapter is live_ai.call_provider and persist and slot[0]=="Google Gemini":
     return adapter(slot,key,role,task,mode,progress=checkpoint)

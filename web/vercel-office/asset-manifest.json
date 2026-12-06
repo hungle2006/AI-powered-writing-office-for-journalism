@@ -8,8 +8,8 @@
     },
     {
       "path": "account-ai.mjs",
-      "size": 8539,
-      "sha1": "6be859d0a36e0647cf1c19d37dbc72b0aca601b9"
+      "size": 10220,
+      "sha1": "58374986c56cc520d0e8ffdc3079bb478430309f"
     },
     {
       "path": "agent.css",
@@ -18,13 +18,13 @@
     },
     {
       "path": "agent.html",
-      "size": 10763,
-      "sha1": "ce2ec5211b017ce9f0db04bbcdc2c649f3191a34"
+      "size": 10756,
+      "sha1": "cfcd35ce1000fe5ee5678f721908eb95dd9d9ba0"
     },
     {
       "path": "agent.mjs",
-      "size": 20196,
-      "sha1": "a4914e7c38c704c6b1f99b7b514faa72f7f74fc8"
+      "size": 21601,
+      "sha1": "a6f24470523526d5ee1116eea8cd01878123cb98"
     },
     {
       "path": "agents.json",
@@ -43,8 +43,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 12445,
-      "sha1": "0eae096d10761cde947d450885fe9c9ebe55ae90"
+      "size": 12782,
+      "sha1": "5f8e4069042271a142c0b21484d05410bac1452f"
     },
     {
       "path": "app.mjs",

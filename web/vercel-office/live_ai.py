@@ -111,7 +111,7 @@ def gemini_stream(slot,key,system,task,mode,progress=None):
     if size+n>12000:fail(502,"Vượt giới hạn lưu trữ 12.000 ký tự","text_too_large",True)
     parts.append(value);size+=n
   now=time.monotonic()
-  if progress and size>published and (published==0 or now-last_publish>=3) and reason is None:
+  if progress and size>published and partial().strip() and (published==0 or now-last_publish>=3) and reason is None:
    progress(partial());published=size;last_publish=now
  try:
   with build_opener(NoRedirect()).open(req,timeout=40) as r:
