@@ -90,6 +90,9 @@ def account_status(owner,token,bridge,env,now):
   result["testSeparate"]=True
  try:
   quota=bridge("ai_quota_status",token_hash=token)
+  if isinstance(quota,dict) and quota.get("appRateLimited") is False:
+   if not {"ownCap","totalCap","nextAvailableAt"}.issubset(quota) or any(quota[k] is not None for k in ("ownCap","totalCap","nextAvailableAt")):raise ValueError()
+   return {**result,"quota":{"appRateLimited":False,"ownCap":None,"totalCap":None},"remainingRequests":None,"taskNoAppRateLimit":True,"code":"ready","enabled":True,"reason":"Nhiệm vụ AI không giới hạn lượt từ website; hạn mức nhà cung cấp vẫn áp dụng; chưa xác minh kết nối nhà cung cấp"}
   if not isinstance(quota,dict) or any(type(quota.get(k)) is not int or quota[k]<0 for k in ("own","ownCap","total","totalCap","windowSeconds")) or min(quota["ownCap"],quota["totalCap"],quota["windowSeconds"])<=0 or quota["total"]<quota["own"]:raise ValueError()
   next_at=quota.get("nextAvailableAt")
   quota={k:quota[k] for k in ("own","ownCap","total","totalCap","windowSeconds")}

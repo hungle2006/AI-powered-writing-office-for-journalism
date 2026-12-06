@@ -31,8 +31,14 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
   return {enabled:true,appRateLimited:false,countsTowardTaskQuota:false};
  }
  // Read/review remains available even with invalid quota configuration.
- const {ownCap,totalCap}=['ai_quota_status','ai_quota_reserve','ai_task_reserve'].includes(d.action)?quotaPolicy(env):{ownCap:6,totalCap:24};
+ const unlimitedTasks=env.OFFICE_AI_TASK_QUOTA_UNLIMITED==='1';
+ const {ownCap,totalCap}=!unlimitedTasks&&['ai_quota_status','ai_quota_reserve','ai_task_reserve'].includes(d.action)?quotaPolicy(env):{ownCap:6,totalCap:24};
  if(d.action==='ai_quota_status'){
+  if(unlimitedTasks){
+   // Keep the durable ledger available, but do not scan usage or impose a count cap.
+   await q('SELECT request_id FROM ai_request_ledger LIMIT 1').first();
+   return {appRateLimited:false,ownCap:null,totalCap:null,nextAvailableAt:null};
+  }
   const row=await q('SELECT COALESCE(SUM(CASE WHEN owner_id=? THEN reserved ELSE 0 END),0) AS own, COALESCE(SUM(reserved),0) AS total FROM ai_request_ledger WHERE created_at>?',owner,cutoff).first();
   const next=async(used,cap,forOwner)=>{
    const needed=used-cap+2;if(needed<=0)return now;
@@ -135,7 +141,9 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
    workflowGuard+=" AND NOT EXISTS(SELECT 1 FROM ai_connection_tests WHERE owner_id=? AND request_id=?)";workflowArgs.push(owner,d.request_id);
   }
   // One conditional atomic write, never authorize an existing reservation on retry.
-  const reservation=q("INSERT INTO ai_request_ledger(owner_id,request_id,fingerprint,lease,created_at,reserved,status) SELECT ?,?,?,?,?,2,'reserved' WHERE (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE owner_id=? AND created_at>?)<=? AND (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE created_at>?)<=?"+workflowGuard+" ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING status",owner,d.request_id,d.fingerprint,d.lease,now,owner,cutoff,ownCap-2,cutoff,totalCap-2,...workflowArgs);
+  const budgetGuard=unlimitedTasks?'1=1':"(SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE owner_id=? AND created_at>?)<=? AND (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE created_at>?)<=?";
+  const budgetArgs=unlimitedTasks?[]:[owner,cutoff,ownCap-2,cutoff,totalCap-2];
+  const reservation=q("INSERT INTO ai_request_ledger(owner_id,request_id,fingerprint,lease,created_at,reserved,status) SELECT ?,?,?,?,?,2,'reserved' WHERE "+budgetGuard+workflowGuard+" ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING status",owner,d.request_id,d.fingerprint,d.lease,now,...budgetArgs,...workflowArgs);
   let row;
   if(d.action==='ai_task_reserve'){
    if(!['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].includes(d.role)||typeof d.prompt!=='string'||!d.prompt.trim()||d.prompt.length>6000)fail(400,'Nhiệm vụ không hợp lệ');
@@ -148,6 +156,7 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
   if(row)return {granted:true,status:row.status};
   const existing=await q('SELECT status,fingerprint FROM ai_request_ledger WHERE owner_id=? AND request_id=?',owner,d.request_id).first();
   if(existing&&existing.fingerprint!==d.fingerprint)fail(409,'ID yêu cầu đã dùng cho nội dung khác');
+  if(unlimitedTasks&&!existing)fail(409,'Không xác minh được yêu cầu nhiệm vụ');
   return {granted:false,status:existing?.status||'quota_exhausted'};
  }
  if(d.action==='ai_task_checkpoint'){

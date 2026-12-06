@@ -188,6 +188,13 @@ class Availability(unittest.TestCase):
     result=self.status();self.assertEqual(result["remainingRequests"],remaining)
     self.assertEqual(result["enabled"],remaining>0)
     self.assertEqual(result["code"],"ready" if remaining else "quota_exhausted")
+ def test_unlimited_mode_requires_explicit_worker_confirmation(self):
+  self.quota={"appRateLimited":False,"ownCap":None,"totalCap":None,"nextAvailableAt":None,"private":"not returned"}
+  result=self.status()
+  self.assertTrue(result["enabled"]);self.assertTrue(result["taskNoAppRateLimit"]);self.assertIsNone(result["remainingRequests"]);self.assertEqual(result["code"],"ready")
+  self.assertNotIn("private",json.dumps(result))
+  for invalid in ({"appRateLimited":False},{**self.quota,"ownCap":6},{**self.quota,"nextAvailableAt":NOW+60}):
+   self.quota=invalid;self.assertEqual(self.status()["code"],"quota_unavailable")
  def test_expiry_hint_and_configured_caps(self):
   self.quota={"own":24,"ownCap":24,"total":24,"totalCap":96,"windowSeconds":86400,"nextAvailableAt":NOW+120}
   result=self.status();self.assertEqual(result["remainingRequests"],0);self.assertEqual(result["quota"]["nextAvailableAt"],NOW+120)
