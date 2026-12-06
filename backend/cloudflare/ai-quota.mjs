@@ -7,15 +7,38 @@ async function reviewDigest(owner,id,draft){
  const bytes=new TextEncoder().encode(JSON.stringify(['office.review.v1',owner,id,draft]));
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 }
-export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
+// Limits are server-controlled, in reserved attempt units (2 per request).
+// Default stays unchanged until an operator explicitly configures both caps.
+export function quotaPolicy(env={}){
+ const own=env.OFFICE_AI_OWNER_ATTEMPTS_24H,total=env.OFFICE_AI_TOTAL_ATTEMPTS_24H;
+ if(own===undefined&&total===undefined)return {ownCap:6,totalCap:24};
+ const valid=(s,min,max)=>typeof s==='string'&&/^[1-9][0-9]{0,2}$/.test(s)&&Number(s)>=min&&Number(s)<=max&&Number(s)%2===0;
+ if(!valid(own,6,48)||!valid(total,24,192)||Number(total)<Number(own))fail(503,'Cấu hình hạn mức AI chưa hợp lệ');
+ return {ownCap:Number(own),totalCap:Number(total)};
+}
+export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={}){
  if(!uuid(owner))fail(401,'Cần đăng nhập');
  const q=(sql,...args)=>db.prepare(sql).bind(...args);
  // Conservative fixed request-count limits; two provider attempts reserved per request.
  // Keep reservations even after failure, including ambiguous completion.
- const ownCap=6,totalCap=24,cutoff=now-86400;
+ const cutoff=now-86400;
+ // Read/review remains available even with invalid quota configuration.
+ const {ownCap,totalCap}=['ai_quota_status','ai_quota_reserve','ai_task_reserve'].includes(d.action)?quotaPolicy(env):{ownCap:6,totalCap:24};
  if(d.action==='ai_quota_status'){
   const row=await q('SELECT COALESCE(SUM(CASE WHEN owner_id=? THEN reserved ELSE 0 END),0) AS own, COALESCE(SUM(reserved),0) AS total FROM ai_request_ledger WHERE created_at>?',owner,cutoff).first();
-  return {own:row.own,ownCap,total:row.total,totalCap,windowSeconds:86400};
+  const next=async(used,cap,forOwner)=>{
+   const needed=used-cap+2;if(needed<=0)return now;
+   const filter=forOwner?' AND owner_id=?':'';
+   const query='SELECT MIN(created_at) AS first FROM (SELECT created_at,SUM(reserved) OVER (ORDER BY created_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS freed FROM ai_request_ledger WHERE created_at>?'+filter+') WHERE freed>=?';
+   const value=await q(query,cutoff,...(forOwner?[owner]:[]),needed).first();
+   return Number.isSafeInteger(value?.first)?value.first+86400:null;
+  };
+  let nextAvailableAt=null;
+  if(row.own>ownCap-2||row.total>totalCap-2){
+   const a=await next(row.own,ownCap,true),b=await next(row.total,totalCap,false);
+   if(a!==null&&b!==null)nextAvailableAt=Math.max(a,b);
+  }
+  return {own:row.own,ownCap,total:row.total,totalCap,windowSeconds:86400,nextAvailableAt};
  }
  if(d.action==='ai_task_overview'){
   // Counts cover all owner-saved V1 tasks, not the 30-item history window.

@@ -76,7 +76,9 @@ def account_status(owner,token,bridge,env,now):
  try:
   quota=bridge("ai_quota_status",token_hash=token)
   if not isinstance(quota,dict) or any(type(quota.get(k)) is not int or quota[k]<0 for k in ("own","ownCap","total","totalCap","windowSeconds")) or min(quota["ownCap"],quota["totalCap"],quota["windowSeconds"])<=0 or quota["total"]<quota["own"]:raise ValueError()
+  next_at=quota.get("nextAvailableAt")
   quota={k:quota[k] for k in ("own","ownCap","total","totalCap","windowSeconds")}
+  if type(next_at) is int and now<next_at<=now+quota["windowSeconds"]:quota["nextAvailableAt"]=next_at
  except Exception as error:
   if getattr(error,"status",None) in (401,403):raise
   return {**result,"code":"quota_unavailable","reason":"Chưa xác minh được sổ hạn mức AI trên Cloud; chưa thể chạy AI"}

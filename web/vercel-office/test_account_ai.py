@@ -188,6 +188,10 @@ class Availability(unittest.TestCase):
     result=self.status();self.assertEqual(result["remainingRequests"],remaining)
     self.assertEqual(result["enabled"],remaining>0)
     self.assertEqual(result["code"],"ready" if remaining else "quota_exhausted")
+ def test_expiry_hint_and_configured_caps(self):
+  self.quota={"own":24,"ownCap":24,"total":24,"totalCap":96,"windowSeconds":86400,"nextAvailableAt":NOW+120}
+  result=self.status();self.assertEqual(result["remainingRequests"],0);self.assertEqual(result["quota"]["nextAvailableAt"],NOW+120)
+  self.quota["nextAvailableAt"]="unsafe";self.assertNotIn("nextAvailableAt",self.status()["quota"])
  def test_auth_errors_are_not_downgraded_to_configuration_diagnostics(self):
   for code in (401,403):
    self.quota=Problem(code,"auth failure")
