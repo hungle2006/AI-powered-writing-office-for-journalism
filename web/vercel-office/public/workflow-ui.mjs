@@ -1,7 +1,7 @@
 // Explicit, tab-driven orchestration. No stored credentials, no auto-resume or replay.
 const $=id=>document.getElementById(id);
 const roles=[['atlas','Atlas','Điều phối'],['sofia','Sofia','Nghiên cứu'],['leo','Leo','Dữ liệu'],['noah','Noah','Phân tích'],['oliver','Oliver','Trích dẫn'],['kai','Kai','Xác minh nguồn'],['mia','Mia','Viết nội dung'],['eva','Eva','Kiểm chứng'],['emma','Emma','Biên tập'],['luna','Luna','Định dạng'],['hugo','Hugo','Kiểm định'],['iris','Iris','Bàn giao']];
-const core=['atlas','sofia','mia','eva'];
+const core=['atlas','sofia','mia','eva','emma'];
 const selected=new Set(core),checks=new Map();
 let owner=null,enabled=false,busy=false,running=false,stop=false,rows=new Map(),current=null,createdId=null,createSignature=null;
 const status=s=>$('workflow-status').textContent=s;
@@ -103,16 +103,19 @@ async function run(all){
    const stage=nextStage();if(!stage||stage.status!=='pending'||stop||owner!==expectedOwner)break;
    status('Đang thực hiện '+stage.role+'; không gửi lại nếu chưa rõ kết quả.');
    const r=await api('ai_account_workflow_step',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,consent:true});
+   const session=await api('status');if(session.user?.id!==expectedOwner){owner=null;enabled=false;rows.clear();current=null;resetDraft();renderRoles();throw Error('Tài khoản đã thay đổi')}
    if(r.workflow?.workflow_id!==id)throw Error('Chưa xác minh được trạng thái');
    current=r.workflow;renderWorkflow();
    const done=current.stages.find(x=>x.request_id===stage.request_id);
    if(r.status!=='completed'||done?.status!=='completed'||!done.has_draft){status(r.message||'Quy trình đã dừng; kiểm tra bước đang giữ.');break}
    status(nextStage()?'Bước '+stage.role+' đã hoàn tất.':'Các bước đã có bản nháp. Mở Nhiệm vụ để kiểm duyệt.');
-  }while(all&&!stop);
+  }while(all&&!stop&&!document.hidden);
  }catch(e){status(e.message+' · Không tự gửi lại. Bấm Kiểm tra cấu hình trước khi tiếp tục.');current=null}
  finally{running=false;stop=false;renderWorkflow()}
 }
 $('workflow-next').onclick=()=>run(false);$('workflow-all').onclick=()=>run(true);
 $('workflow-stop').onclick=()=>{stop=true;status('Sẽ dừng sau bước hiện tại.');controls()};
-window.addEventListener('pagehide',()=>{stop=true;clearConsent();resetDraft()});
+window.addEventListener('pagehide',()=>{stop=true;clearConsent();resetDraft();enabled=false});
+window.addEventListener('pageshow',e=>{if(e.persisted){current=null;rows.clear();owner=null;renderRoles();renderWorkflow();if($('workflow-panel').open&&!running&&!busy)refresh()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stop=true;clearConsent();controls()}});
 renderRoles();renderWorkflow();

@@ -15,7 +15,7 @@ class Workflow(unittest.TestCase):
   return {"workflow":{"workflow_id":WID,"goal":self.goal,"stages":[{**s,"status":self.records.get(s["request_id"],{}).get("status","pending"),"has_draft":bool(self.records.get(s["request_id"],{}).get("draft")),"decision":None} for s in self.plan]}}
  def bridge(self,action,**kw):
   if action=="status":return {"user":{"id":OWNER}}
-  if action=="ai_vault_list":return {"roles":[self.vault(r,True) for r in ("atlas","mia","eva")]}
+  if action=="ai_vault_list":return {"roles":[self.vault(r,True) for r in ("atlas","mia","eva","emma")]}
   if action=="ai_vault_credentials":return self.vault(kw["role"])
   if action=="ai_workflow_create":self.plan=kw["plan"];self.goal=kw["goal"];return self.workflow()
   if action=="ai_workflow_get":return self.workflow()
@@ -59,3 +59,9 @@ class Workflow(unittest.TestCase):
   self.assertEqual(self.attempts,[])
  def test_all_12_roles_have_distinct_instruction(self):
   self.assertEqual(set(ROLE_INSTRUCTIONS),set(ROLES));self.assertEqual(len(set(ROLE_INSTRUCTIONS.values())),12)
+
+ def test_editor_gets_draft_and_critique_and_bounded_context(self):
+  self.create(roles=["atlas","mia","eva","emma"],revisions={"atlas":1,"mia":1,"eva":1,"emma":1})
+  for s in self.plan:self.assertEqual(self.request("step",request_id=s["request_id"])["status"],"completed")
+  self.assertIn("draft from mia",self.attempts[-1][1]);self.assertIn("draft from eva",self.attempts[-1][1])
+  self.assertLessEqual(len(self.attempts[-1][1].encode("utf-16-le"))//2,6000)
