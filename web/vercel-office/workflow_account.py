@@ -40,7 +40,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  stage=stages[index]
  # Exact stage ID prevents a stale double click from advancing the following step.
  if d.get("request_id")!=stage["request_id"] or stage["status"]!="pending":return {"status":"held","workflow":wf,"dispatched":False}
- clean,route,rev=account.vault_context(owner,token,bridge,stage["role"],int(clock()))
+ clean,route,rev=account.vault_context(owner,token,bridge,stage["role"],int(clock()),env)
  if rev!=stage["revision"] or route["primary"]!=stage["primary"] or route["auto"]!=stage["auto"] or (route["auto"] and route["fallback"]!=stage["fallback"]):raise Problem(409,"Cấu hình Agent đã thay đổi; lập quy trình mới")
  status=account.account_status(owner,token,bridge,clean,int(clock()))
  if not status.get("enabled"):return {"status":"paused","message":status["reason"],"workflow":wf,"dispatched":False}

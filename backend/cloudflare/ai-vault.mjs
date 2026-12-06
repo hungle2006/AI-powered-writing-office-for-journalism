@@ -1,7 +1,7 @@
 // Only the verified service + Google session can reach this module.
 // Separate AES-256-GCM key, random IV, owner/role/revision authenticated data.
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
-const providers=['Groq','Google Gemini','OpenRouter Free'];
+import {enabledProviders,validProviderModel} from './ai-provider-policy.mjs';
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
 const unhex=s=>Uint8Array.from(s.match(/../g)||[],x=>parseInt(x,16));
@@ -23,10 +23,10 @@ async function open(row,key,owner){
   return JSON.parse(dec.decode(plain));
  }catch{fail(503,'Không đọc được kho API; không ghi đè hoặc tự tạo lại khóa')}
 }
-function slot(input,previous,role,name,now){
+function slot(input,previous,role,name,now,env){
  if(input===null)return null;
- if(!input||typeof input!=='object'||Array.isArray(input)||!providers.includes(input.provider)||typeof input.model!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/.test(input.model))fail(400,'Provider hoặc model không hợp lệ');
- if(input.provider==='OpenRouter Free'&&!(input.model.endsWith(':free')||input.model==='openrouter/free'))fail(400,'OpenRouter chỉ chấp nhận model miễn phí');
+ if(!input||typeof input!=='object'||Array.isArray(input)||!validProviderModel(input.provider,input.model))fail(400,'Provider hoặc model không hợp lệ');
+ if(!enabledProviders(env).includes(input.provider))fail(409,'Nhà cung cấp chưa được bật trên Cloud');
  if(typeof input.api_key!=='string'||input.api_key.length>2048||!/^[\x21-\x7e]*$/.test(input.api_key))fail(400,'API key không hợp lệ');
  const value=input.api_key||((previous?.provider===input.provider&&previous?.model===input.model)?previous.api_key:'');
  if(!value||value.length<8)fail(400,'Nhập API key mới khi thay provider hoặc model');
@@ -37,7 +37,7 @@ export async function vaultAction(db,env,owner,d,now){
  if(d.action==='ai_vault_list'){
   const rows=(await q('SELECT role,revision,iv,ciphertext FROM ai_role_vault WHERE owner_id=? ORDER BY role',owner).all()).results;
   const result=[];for(const row of rows)result.push(publicRow(row.role,row.revision,await open(row,key,owner)));
-  return {roles:result};
+  return {roles:result,providers:enabledProviders(env)};
  }
  if(!roles.includes(d.role))fail(400,'Nhân sự không hợp lệ');
  const row=await q('SELECT role,revision,iv,ciphertext FROM ai_role_vault WHERE owner_id=? AND role=?',owner,d.role).first();
@@ -46,7 +46,7 @@ export async function vaultAction(db,env,owner,d,now){
  if(d.action!=='ai_vault_save')fail(400,'Thao tác kho API không hợp lệ');
  if(!Number.isSafeInteger(d.revision)||d.revision!==revision||revision>=1000000)fail(409,'Cấu hình đã thay đổi; tải lại trước khi lưu');
  if(typeof d.auto!=='boolean'||d.free_confirmed!==true)fail(400,'Xác nhận Free Only là bắt buộc');
- const primary=slot(d.primary,old.primary,d.role,'primary',now),fallback=slot(d.fallback,old.fallback,d.role,'fallback',now);
+ const primary=slot(d.primary,old.primary,d.role,'primary',now,env),fallback=slot(d.fallback,old.fallback,d.role,'fallback',now,env);
  if(!primary&&fallback)fail(400,'Cần kết nối chính trước khi thêm dự phòng');
  if(primary&&fallback&&primary.provider===fallback.provider&&primary.model===fallback.model&&primary.api_key===fallback.api_key)fail(400,'Kết nối dự phòng phải khác kết nối chính');
  const cfg={primary,fallback,auto:!!fallback&&d.auto},next=revision+1,iv=crypto.getRandomValues(new Uint8Array(12));
