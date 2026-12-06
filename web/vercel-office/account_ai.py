@@ -170,7 +170,13 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    current_catalog=live_ai.catalog(current) if current is not None else {}
   except (Problem,live_ai.Problem):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu") from None
   if slot not in current_catalog or not secrets.compare_digest(key.encode(),current_catalog[slot].encode()):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu")
-  try:return adapter(slot,key,role,task,mode)
+  def checkpoint(text):
+   # Only user-opted saved tasks may write response text to Cloud.
+   bridge("ai_task_checkpoint",**args,draft=text,provider=slot[0],model=slot[1])
+  try:
+   if adapter is live_ai.call_provider and persist and slot[0]=="Google Gemini":
+    return adapter(slot,key,role,task,mode,progress=checkpoint)
+   return adapter(slot,key,role,task,mode)
   except live_ai.Problem as e:
    if e.status==503:raise live_ai.Problem(502,str(e) if e.diagnostic else "Nhà cung cấp tạm thời không khả dụng (HTTP 503); không gửi lại",e.diagnostic) from None
    raise
@@ -189,6 +195,8 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  try:
   if persist:
    saved={"draft":result.get("text"),"provider":result.get("provider"),"model":result.get("model")} if terminal=="completed" else {}
+   if terminal=="review" and result.get("partial_text") and result.get("provider") and result.get("model"):
+    saved={"draft":result["partial_text"],"provider":result["provider"],"model":result["model"]}
    bridge("ai_task_finish",**args,status=terminal,**saved)
   else:bridge("ai_quota_finish",**args,status=terminal)
  except Exception:return {"status":"review","request_id":req,"message":"Chưa ghi nhận kết quả; không gửi lại yêu cầu."}

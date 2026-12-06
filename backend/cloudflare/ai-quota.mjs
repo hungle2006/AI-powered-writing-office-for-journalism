@@ -101,11 +101,18 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
   if(existing&&existing.fingerprint!==d.fingerprint)fail(409,'ID yêu cầu đã dùng cho nội dung khác');
   return {granted:false,status:existing?.status||'quota_exhausted'};
  }
+ if(d.action==='ai_task_checkpoint'){
+  if(typeof d.draft!=='string'||!d.draft.trim()||d.draft.length>12000||!['Groq','Google Gemini','OpenRouter Free'].includes(d.provider)||typeof d.model!=='string'||!d.model||d.model.length>160)fail(400,'Checkpoint không hợp lệ');
+  const row=await q("UPDATE ai_task_records SET draft=?,provider=?,model=? WHERE owner_id=? AND request_id=? AND finished_at IS NULL AND (draft IS NULL OR substr(?,1,length(draft))=draft) AND EXISTS(SELECT 1 FROM ai_request_ledger l WHERE l.owner_id=? AND l.request_id=? AND l.fingerprint=? AND l.lease=? AND l.status='reserved') RETURNING request_id",d.draft,d.provider,d.model,owner,d.request_id,d.draft,owner,d.request_id,d.fingerprint,d.lease).first();
+  if(!row)fail(409,'Checkpoint không còn hợp lệ');
+  return {saved:true};
+ }
  if(d.action==='ai_task_finish'){
   if(!['completed','paused','failed','review'].includes(d.status))fail(400,'Trạng thái không hợp lệ');
   const completed=d.status==='completed';
-  if(completed&&(typeof d.draft!=='string'||!d.draft.trim()||d.draft.length>12000||!['Groq','Google Gemini','OpenRouter Free'].includes(d.provider)||typeof d.model!=='string'||!d.model||d.model.length>160))fail(400,'Bản nháp không hợp lệ');
-  const record=q("UPDATE ai_task_records SET draft=?,provider=?,model=?,finished_at=? WHERE owner_id=? AND request_id=? AND finished_at IS NULL AND EXISTS(SELECT 1 FROM ai_request_ledger l WHERE l.owner_id=? AND l.request_id=? AND l.fingerprint=? AND l.lease=? AND l.status='reserved') RETURNING request_id",completed?d.draft:null,completed?d.provider:null,completed?d.model:null,now,owner,d.request_id,owner,d.request_id,d.fingerprint,d.lease);
+  const hasDraft=completed||(d.status==='review'&&d.draft!=null);
+  if(hasDraft&&(typeof d.draft!=='string'||!d.draft.trim()||d.draft.length>12000||!['Groq','Google Gemini','OpenRouter Free'].includes(d.provider)||typeof d.model!=='string'||!d.model||d.model.length>160))fail(400,'Bản nháp không hợp lệ');
+  const record=q("UPDATE ai_task_records SET draft=?,provider=?,model=?,finished_at=? WHERE owner_id=? AND request_id=? AND finished_at IS NULL AND EXISTS(SELECT 1 FROM ai_request_ledger l WHERE l.owner_id=? AND l.request_id=? AND l.fingerprint=? AND l.lease=? AND l.status='reserved') RETURNING request_id",hasDraft?d.draft:null,hasDraft?d.provider:null,hasDraft?d.model:null,now,owner,d.request_id,owner,d.request_id,d.fingerprint,d.lease);
   const finish=q("UPDATE ai_request_ledger SET status=? WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' AND EXISTS(SELECT 1 FROM ai_task_records t WHERE t.owner_id=? AND t.request_id=? AND t.finished_at=?) RETURNING status",d.status,owner,d.request_id,d.fingerprint,d.lease,owner,d.request_id,now);
   const [a,b]=await db.batch([record,finish]);
   if(!a.results?.[0]||!b.results?.[0])fail(409,'Reservation không còn hợp lệ');

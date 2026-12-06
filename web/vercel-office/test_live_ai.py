@@ -66,13 +66,32 @@ class ProviderTransport(unittest.TestCase):
    def __enter__(self):return self
    def __exit__(self,*args):self.close()
   with patch("live_ai.build_opener") as opener:
-   opener.return_value.open.return_value=Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK"}}]}')
+   opener.return_value.open.return_value=Response(b'data: {"candidates":[{"content":{"parts":[{"text":"OK"}]},"finishReason":"STOP"}]}\n\n')
    self.assertEqual(call_provider(("Google Gemini","gemini-4-hydrogen","fixture"),"private-test-key","atlas","OK","test"),"OK")
    req=opener.return_value.open.call_args.args[0]
    payload=json.loads(req.data)
-   self.assertEqual(payload["max_tokens"],2048)
-   self.assertEqual(payload["reasoning_effort"],"low")
+   self.assertEqual(payload["generationConfig"]["maxOutputTokens"],2048)
+   self.assertEqual(payload["generationConfig"]["thinkingConfig"]["thinkingLevel"],"LOW")
+   self.assertTrue(req.full_url.endswith("/gemini-4-hydrogen:streamGenerateContent?alt=sse"))
+   self.assertEqual(req.get_header("X-goog-api-key"),"private-test-key")
    self.assertEqual(opener.return_value.open.call_count,1)
+ def test_native_stream_chunks_and_thoughts_and_interruption(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  def run(events,progress=None):
+   with patch("live_ai.build_opener") as opener:
+    opener.return_value.open.return_value=Response(b"".join(b"data: "+json.dumps(e).encode()+b"\n\n" for e in events))
+    return call_provider(("Google Gemini","gemini-4-hydrogen","fixture"),"private-key","atlas","draft","task",progress)
+  a={"candidates":[{"content":{"parts":[{"text":"private thought","thought":True},{"text":"hello "}]}}]}
+  b={"candidates":[{"content":{"parts":[{"text":"world"}]},"finishReason":"STOP"}],"usageMetadata":{"thoughtsTokenCount":12,"candidatesTokenCount":5}}
+  progress=[];r=run([a,b],progress.append);self.assertEqual(r,"hello world");self.assertEqual(progress,["hello "]);self.assertEqual(r.diagnostic["usage"]["reasoning_tokens"],12)
+  with self.assertRaises(Problem) as e:run([a])
+  self.assertEqual(e.exception.partial,"hello ");self.assertEqual(e.exception.diagnostic["code"],"stream_interrupted")
+  with self.assertRaises(Problem) as e:run([a,{"candidates":[{"finishReason":"MAX_TOKENS"}]}])
+  self.assertEqual(e.exception.partial,"hello ")
+  with self.assertRaises(Problem) as e:run([a,{"candidates":[{"finishReason":"SAFETY"}]}])
+  self.assertIsNone(e.exception.partial)
  def test_length_retains_only_visible_partial_and_diagnostics(self):
   with self.assertRaises(Problem) as e:self.call_with_response({"choices":[{"finish_reason":"length","message":{"content":"partial","reasoning_content":"private thought"}}],"usage":{"prompt_tokens":12,"completion_tokens":25,"completion_tokens_details":{"reasoning_tokens":20},"secret":"hidden"}})
   self.assertEqual(e.exception.partial,"partial")

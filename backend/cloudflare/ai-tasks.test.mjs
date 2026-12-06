@@ -20,3 +20,25 @@ test('unfinished draft cannot be approved; revision request records decision wit
 
 test('command overview counts all saved tasks, owner scoped, without prompt or draft',async()=>{const db=setup();await aiQuota(db,owner,reserve,now);await aiQuota(db,owner,finish,now+1);const {task}=await aiQuota(db,owner,{action:'ai_task_get',request_id:req.request_id},now);await aiQuota(db,owner,{action:'ai_task_decide',request_id:req.request_id,review_sha256:task.review_sha256,decision:'approved'},now+2);await aiQuota(db,other,reserve,now);const result=await aiQuota(db,owner,{action:'ai_task_overview'},now+3);assert.equal(result.totals.total,1);assert.equal(result.totals.approved,1);assert.equal(result.totals.waiting_approval,0);assert.equal(result.roles.length,12);assert.equal(result.roles.find(r=>r.role==='atlas').completed,1);assert.ok(!JSON.stringify(result).includes('test prompt'));assert.ok(!JSON.stringify(result).includes('test draft'));assert.equal((await aiQuota(db,other,{action:'ai_task_overview'},now+3)).totals.reserved,1)});
 test('overview counts beyond recent history window and empty owner accurately',async()=>{const db=setup();for(let i=0;i<35;i++){const id='aaaaaaaa-1111-1111-1111-'+String(i).padStart(12,'0');db.sql.prepare("INSERT INTO ai_request_ledger(owner_id,request_id,fingerprint,lease,created_at,reserved,status) VALUES(?,?,?,?,?,2,'completed')").run(owner,id,req.fingerprint,req.lease,now-i);db.sql.prepare("INSERT INTO ai_task_records(owner_id,request_id,role,prompt,draft) VALUES(?,?,'mia','fixture','draft')").run(owner,id)}const r=await aiQuota(db,owner,{action:'ai_task_overview'},now);assert.equal(r.totals.waiting_approval,35);assert.equal(r.roles.find(x=>x.role==='mia').total,35);assert.equal((await aiQuota(db,owner,{action:'ai_task_list'},now)).tasks.length,30);assert.equal((await aiQuota(db,other,{action:'ai_task_overview'},now)).totals.total,0)});
+
+test('checkpoint is owner and lease scoped; review partial survives reload but cannot be approved',async()=>{
+ const db=setup();await aiQuota(db,owner,reserve,now);
+ const cp={...req,action:'ai_task_checkpoint',draft:'first',provider:'Google Gemini',model:'fixture'};
+ await assert.rejects(aiQuota(db,other,cp,now),{status:409});
+ await assert.rejects(aiQuota(db,owner,{...cp,lease:'c'.repeat(64)},now),{status:409});
+ await aiQuota(db,owner,cp,now);
+ const active=(await aiQuota(db,owner,{action:'ai_task_get',request_id:req.request_id},now)).task;
+ assert.equal(active.status,'reserved');assert.equal(active.draft,'first');assert.equal(active.review_sha256,undefined);
+ await assert.rejects(aiQuota(db,owner,{...cp,draft:'changed'},now),{status:409});
+ await aiQuota(db,owner,{...finish,status:'review',draft:'first second',provider:'Google Gemini',model:'fixture'},now+1);
+ const final=(await aiQuota(db,owner,{action:'ai_task_get',request_id:req.request_id},now+2)).task;
+ assert.equal(final.draft,'first second');assert.equal(final.status,'review');assert.equal(final.review_sha256,undefined);
+ await assert.rejects(aiQuota(db,owner,{...req,action:'ai_task_decide',review_sha256:'0'.repeat(64),decision:'approved'},now+2),{status:409});
+ await assert.rejects(aiQuota(db,owner,cp,now+2),{status:409});
+});
+test('blocked final clears earlier checkpoint',async()=>{
+ const db=setup();await aiQuota(db,owner,reserve,now);
+ await aiQuota(db,owner,{...req,action:'ai_task_checkpoint',draft:'first',provider:'Google Gemini',model:'fixture'},now);
+ await aiQuota(db,owner,{...req,action:'ai_task_finish',status:'review'},now+1);
+ assert.equal((await aiQuota(db,owner,{action:'ai_task_get',request_id:req.request_id},now+2)).task.draft,null);
+});
