@@ -1,5 +1,5 @@
 """Server-owned sequential orchestration over the existing fenced account gateway."""
-import uuid,json
+import hashlib,hmac,uuid,json
 import live_ai
 ORDER=("atlas","sofia","leo","noah","oliver","kai","mia","eva","emma","luna","hugo","iris")
 def dispatch(d,owner,token,bridge,env,clock,adapter,account):
@@ -32,8 +32,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   return call("ai_workflow_create",workflow_id=wid,goal=goal.strip(),plan=plan)
  data=call("ai_workflow_get",workflow_id=wid)
  if action=="ai_account_workflow_get":return data
- if action!="ai_account_workflow_step":raise Problem(400,"Thao tác quy trình không hợp lệ")
- if d.get("expected_owner")!=owner or d.get("consent") is not True:raise Problem(409,"Cần xác nhận đúng tài khoản và quy trình")
+ if action not in ("ai_account_workflow_preview","ai_account_workflow_step"):raise Problem(400,"Thao tác quy trình không hợp lệ")
+ if d.get("expected_owner")!=owner or (action=="ai_account_workflow_step" and d.get("consent") is not True):raise Problem(409,"Cần xác nhận đúng tài khoản và quy trình")
  wf=data["workflow"];stages=wf["stages"]
  index=next((i for i,s in enumerate(stages) if s["status"]!="completed" or not s["has_draft"] or s["decision"] in ("rejected","revision_requested")),len(stages))
  if index==len(stages):return {"status":"completed","workflow":wf,"dispatched":False}
@@ -73,6 +73,13 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   prompt=assemble()
  if len(prompt.encode("utf-16-le"))//2>6000:raise Problem(400,"Bàn giao vượt ngân sách ngữ cảnh; cần đề tài ngắn hơn")
  payload={"role":stage["role"],"mode":"task","task":prompt,"free":True,"consent":True,"save_history":True,"vault_owner":owner,"vault_revision":rev,"primary":stage["primary"],"fallback":stage["fallback"],"auto":stage["auto"]}
+ # Hash only the owner, step and the exact provider-visible plan; no keys leave the vault.
+ digest=hashlib.sha256(json.dumps([owner,wid,stage["request_id"],payload],sort_keys=True,ensure_ascii=True,separators=(",",":")).encode()).hexdigest()
+ if action=="ai_account_workflow_preview":
+  return {"status":"ready","request_id":stage["request_id"],"prompt":prompt,"primary":stage["primary"],"fallback":stage["fallback"] if stage["auto"] else None,"input_sha256":digest,"dispatched":False}
+ supplied=d.get("input_sha256")
+ if not isinstance(supplied,str) or len(supplied)!=64 or not supplied.isascii() or not hmac.compare_digest(supplied,digest):
+  raise Problem(409,"Nội dung hoặc cấu hình đã đổi; xem lại dữ liệu trước khi gửi")
  result=account.dispatch_account({"action":"ai_account_run","request_id":stage["request_id"],"payload":payload},token,bridge,env,clock,adapter,workflow_id=wid)
  # The ledger is authoritative, not the model's text or transient HTTP result.
  return {"status":result["status"],"message":result.get("message"),"dispatched":True,**call("ai_workflow_get",workflow_id=wid)}

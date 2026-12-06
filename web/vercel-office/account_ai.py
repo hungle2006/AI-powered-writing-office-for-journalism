@@ -95,7 +95,7 @@ def request_id(d):
  except (ValueError,TypeError):raise Problem(400,"ID yêu cầu không hợp lệ") from None
 def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider,*,workflow_id=None):
  owner=owner_for(bridge,token);action=d.get("action")
- if action in ("ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_step"):
+ if action in ("ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_preview","ai_account_workflow_step"):
   return workflow_account.dispatch(d,owner,token,bridge,env,clock,adapter,sys.modules[__name__])
  if action=="ai_account_vault_list":
   if not vault_enabled(env):return {"enabled":False,"roles":[]}

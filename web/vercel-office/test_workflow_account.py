@@ -34,12 +34,33 @@ class Workflow(unittest.TestCase):
   return "draft from "+role
  def request(self,action,**kw):
   return dispatch_account({"action":"ai_account_workflow_"+action,"workflow_id":WID,"expected_owner":OWNER,"consent":True,**kw},"fixture-session",self.bridge,ENV,lambda:NOW,self.adapter)
+ def step(self,request_id):
+  preview=self.request("preview",request_id=request_id)
+  if preview["status"]=="ready":
+   return self.request("step",request_id=request_id,input_sha256=preview["input_sha256"])
+  return preview
+ def test_exact_preview_required_and_changed_context_not_sent(self):
+  self.create()
+  first,second=self.plan[:2]
+  p=self.request("preview",request_id=first["request_id"])
+  self.assertIn("Research plan",p["prompt"])
+  self.assertEqual(self.attempts,[]);self.assertEqual(self.records,{})
+  for approval in ({},{"input_sha256":"0"*64},{"input_sha256":p["input_sha256"],"consent":False}):
+   with self.assertRaises(Problem):self.request("step",request_id=first["request_id"],**approval)
+  self.assertEqual(self.attempts,[])
+  self.assertEqual(self.request("step",request_id=first["request_id"],input_sha256=p["input_sha256"])["status"],"completed")
+  p2=self.request("preview",request_id=second["request_id"])
+  self.assertIn("draft from atlas",p2["prompt"])
+  self.records[first["request_id"]]["draft"]="changed draft"
+  with self.assertRaises(Problem):self.request("step",request_id=second["request_id"],input_sha256=p2["input_sha256"])
+  self.assertEqual(len(self.attempts),1)
+  self.assertNotIn(second["request_id"],self.records)
  def create(self,**kw):
   return self.request("create",**{"goal":"Research plan","roles":["atlas","mia","eva"],"revisions":{"atlas":1,"mia":1,"eva":1},"free":True,"save_history":True,**kw})
  def test_full_sequence_uses_each_roles_key_and_saved_predecessor(self):
   self.create();self.assertEqual(self.attempts,[])
   for i,s in enumerate(self.plan):
-   result=self.request("step",request_id=s["request_id"]);self.assertEqual(result["status"],"completed")
+   result=self.step(s["request_id"]);self.assertEqual(result["status"],"completed")
    self.assertEqual(self.request("step",request_id=s["request_id"])["dispatched"],False)
    self.assertEqual(len(self.attempts),i+1)
   self.assertIn("draft from atlas",self.attempts[1][1]);self.assertIn("draft from mia",self.attempts[2][1])
@@ -50,7 +71,7 @@ class Workflow(unittest.TestCase):
   self.assertEqual(self.attempts,[])
  def test_out_of_order_and_ambiguous_stop(self):
   self.create();self.assertFalse(self.request("step",request_id=self.plan[1]["request_id"])["dispatched"])
-  self.fail=True;self.assertEqual(self.request("step",request_id=self.plan[0]["request_id"])["status"],"review")
+  self.fail=True;self.assertEqual(self.step(self.plan[0]["request_id"])["status"],"review")
   for s in self.plan:self.assertFalse(self.request("step",request_id=s["request_id"])["dispatched"])
   self.assertEqual(len(self.attempts),1)
  def test_changed_route_requires_new_plan(self):
@@ -62,6 +83,6 @@ class Workflow(unittest.TestCase):
 
  def test_editor_gets_draft_and_critique_and_bounded_context(self):
   self.create(roles=["atlas","mia","eva","emma"],revisions={"atlas":1,"mia":1,"eva":1,"emma":1})
-  for s in self.plan:self.assertEqual(self.request("step",request_id=s["request_id"])["status"],"completed")
+  for s in self.plan:self.assertEqual(self.step(s["request_id"])["status"],"completed")
   self.assertIn("draft from mia",self.attempts[-1][1]);self.assertIn("draft from eva",self.attempts[-1][1])
   self.assertLessEqual(len(self.attempts[-1][1].encode("utf-16-le"))//2,6000)
