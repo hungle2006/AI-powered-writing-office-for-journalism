@@ -13,13 +13,13 @@
     },
     {
       "path": "agent.css",
-      "size": 71627,
-      "sha1": "f5dee1064fefffec7684b6baa31bb75946c661dd"
+      "size": 73494,
+      "sha1": "6dc2901839363d97e81555d44e89ba0b1b80d0dd"
     },
     {
       "path": "agent.html",
-      "size": 10772,
-      "sha1": "9d6a3872557924761d11e79e346039702ad5fd91"
+      "size": 13644,
+      "sha1": "6cb4f0b4cc31260216cd17b3f983f92f03b2a22b"
     },
     {
       "path": "agent.mjs",
@@ -58,8 +58,8 @@
     },
     {
       "path": "asset-decode-worker.mjs",
-      "sha1": "a5684b467a27ee21541e1ea88f292727c6adf52e",
-      "size": 8453
+      "size": 8453,
+      "sha1": "a5684b467a27ee21541e1ea88f292727c6adf52e"
     },
     {
       "path": "atlas-portrait.webp",
@@ -323,8 +323,8 @@
     },
     {
       "path": "editor-versions.mjs",
-      "sha1": "20d937a4715647096fded64d484214721386d090",
-      "size": 2805
+      "size": 2805,
+      "sha1": "20d937a4715647096fded64d484214721386d090"
     },
     {
       "path": "editor.mjs",
@@ -388,8 +388,8 @@
     },
     {
       "path": "hybrid-analysis-worker.mjs",
-      "sha1": "26f3fb6541b619a38180fa470dc37c9bbc8a2407",
-      "size": 419
+      "size": 419,
+      "sha1": "26f3fb6541b619a38180fa470dc37c9bbc8a2407"
     },
     {
       "path": "hybrid-core.mjs",
@@ -488,13 +488,13 @@
     },
     {
       "path": "office-task-state.mjs",
-      "sha1": "1f2d96a6ef30a4e4f44be45752d70c115cac8c54",
-      "size": 2234
+      "size": 2234,
+      "sha1": "1f2d96a6ef30a4e4f44be45752d70c115cac8c54"
     },
     {
       "path": "office-task-status.mjs",
-      "sha1": "4512ead50d0dec9388744ef85d2d8c16c2066aed",
-      "size": 3650
+      "size": 3650,
+      "sha1": "4512ead50d0dec9388744ef85d2d8c16c2066aed"
     },
     {
       "path": "performance.css",
@@ -775,6 +775,11 @@
       "path": "textures/feebd3f063b1907353eb2da9d80cc4e981faed73d88b74271c620e86c84d950e.webp",
       "size": 275526,
       "sha1": "a4ebb2c3a0520088fa6b96609acc9acb5f9a00c8"
+    },
+    {
+      "path": "workflow-ui.mjs",
+      "size": 11002,
+      "sha1": "630351e92550c2ad9b3886cfa4d6ff8c0c25d83c"
     }
   ]
 }
