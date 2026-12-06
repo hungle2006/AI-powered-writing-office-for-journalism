@@ -1,6 +1,10 @@
 // Account-bound configuration. No browser key persistence, no auto-save.
 const people=[['Atlas','Giám đốc'],['Sofia','Nghiên cứu'],['Leo','Xử lý dữ liệu'],['Oliver','Trích dẫn'],['Mia','Viết nội dung'],['Noah','Phân tích'],['Eva','Kiểm chứng'],['Kai','Xác minh nguồn'],['Emma','Biên tập'],['Luna','Định dạng'],['Hugo','Kiểm định'],['Iris','Xuất bản']];
-const providers=['Groq','Google Gemini','OpenRouter Free'];
+const legacy=['Groq','Google Gemini','OpenRouter Free'];
+const providers=[...legacy,'Cloudflare Workers AI','Cohere','SambaNova','Z.ai','Mistral AI','NVIDIA NIM'];
+const hints={'Groq':'openai/gpt-oss-120b','Google Gemini':'Nhập model được cấp quyền trong AI Studio','OpenRouter Free':'openrouter/free hoặc model :free','Cloudflare Workers AI':'ACCOUNT_ID/@cf/openai/gpt-oss-20b','Cohere':'Model Command được cấp quyền (thử nghiệm)','SambaNova':'Model ID từ SambaCloud','Z.ai':'glm-4.7-flash','Mistral AI':'Model ID (chỉ entitlement đã xác minh)','NVIDIA NIM':'Model ID tại build.nvidia.com (thử nghiệm)'};
+let availableProviders=new Set(legacy);
+function providerHint(n){$(n+'-model').placeholder=hints[$(n+'-provider').value]||'Nhập tên model';}
 const $=id=>document.getElementById(id),form=$('settings-form'),names=['primary','fallback'];
 const role=i=>people[i][0].toLowerCase(),empty=()=>({revision:0,primary:null,fallback:null,auto:false});
 let selected=0,cfg=people.map(empty),enabled=false,busy=false,simulated=false,owner=null;
@@ -54,8 +58,8 @@ function render(){
  clearKeys();form.dataset.vaultDirty='0';const [name,r]=people[selected],c=cfg[selected];
  $('person-name').textContent=name;$('person-role').textContent=r;$('person-avatar').textContent=name.slice(0,2).toUpperCase();
  for(const n of names){
-  const el=$(n+'-provider');el.replaceChildren(new Option(n==='fallback'?'Không dùng dự phòng':'Chọn nhà cung cấp',''));for(const p of providers)el.add(new Option(p,p));
-  el.value=c[n]?.provider||'';$(n+'-model').value=c[n]?.model||'';$(n+'-connection').value=el.value?'vault-'+role(selected)+'-'+n:'';
+  const el=$(n+'-provider');el.replaceChildren(new Option(n==='fallback'?'Không dùng dự phòng':'Chọn nhà cung cấp',''));for(const p of providers){const active=availableProviders.has(p),option=new Option(p+(active?'':' · chưa bật'),p);option.disabled=!active;el.add(option);}
+  el.value=c[n]?.provider||'';providerHint(n);$(n+'-model').value=c[n]?.model||'';$(n+'-connection').value=el.value?'vault-'+role(selected)+'-'+n:'';
   $(n+'-key-status').textContent=c[n]?.has_key?'Đã lưu khóa · '+(c[n].approved_until>Date.now()/1000?'duyệt đến '+new Date(c[n].approved_until*1000).toLocaleDateString('vi-VN'):'phê duyệt đã hết hạn'):n==='fallback'?'Không bắt buộc · chưa lưu khóa':'Chưa lưu khóa';
  }
  $('auto').checked=c.auto;$('save-status').textContent=enabled?'Lưu theo tài khoản Cloud':'Kho API chưa sẵn sàng';
@@ -63,14 +67,14 @@ function render(){
 }
 async function load(){
  if(busy)return;
- busy=true;enabled=false;owner=null;cfg=people.map(empty);render();status('Đang kiểm tra tài khoản và kho khóa…');
+ busy=true;enabled=false;owner=null;availableProviders=new Set(legacy);cfg=people.map(empty);render();status('Đang kiểm tra tài khoản và kho khóa…');
  try{
   const j=await api({action:'ai_account_vault_list'});
   if(j.enabled!==true){status('Kho chưa được kích hoạt. Bật cấu hình trên Vercel, triển khai lại rồi kiểm tra kết nối.','locked','VAULT_DISABLED');return}
   if(!Array.isArray(j.roles))throw Error('Dữ liệu kho khóa không hợp lệ');
   for(const r of j.roles){const i=people.findIndex((_,i)=>role(i)===r.role);if(i<0||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('Dữ liệu kho khóa không hợp lệ');cfg[i]=r}
   if(typeof j.owner_id!=='string'||!j.owner_id)throw Error('Không xác minh được tài khoản');
-  owner=j.owner_id;enabled=true;status('Kho đã mở. Chọn nhà cung cấp và lưu API Key cho từng nhân sự.','ready');
+  owner=j.owner_id;availableProviders=new Set((Array.isArray(j.providers)?j.providers:legacy).filter(p=>providers.includes(p)));enabled=true;status('Kho đã mở. Chọn nhà cung cấp và lưu API Key cho từng nhân sự.','ready');
  }catch(e){cfg=people.map(empty);if(e.status===401)status('Đăng nhập Google để mở kho API bảo mật.','auth','HTTP 401');else if(e.status===403)status('Tài khoản chưa có quyền sử dụng kho API.','denied','HTTP 403');else status('Chưa kết nối được kho API. Hãy kiểm tra lại.','error',(e.status?'HTTP '+e.status+' · ':'')+e.message)}
  finally{busy=false;render();notify()}
 }
@@ -78,6 +82,7 @@ function slot(n){
  const provider=$(n+'-provider').value,model=$(n+'-model').value.trim(),api_key=$(n+'-api-key').value;
  if(!provider&&!model&&!api_key)return null;
  if(!providers.includes(provider)||!model)throw Error('Chọn provider và model hợp lệ.');
+ if(!availableProviders.has(provider))throw Error('Nhà cung cấp chưa được bật trên máy chủ.');
  return {provider,model,api_key};
 }
 async function save(remove=false){
@@ -99,7 +104,7 @@ async function save(remove=false){
 form.addEventListener('input',e=>{
  if(e.target.id==='vault-confirm'){controls();return}
  form.dataset.vaultDirty='1';
- for(const n of names)if(e.target.id===n+'-provider'&&!$(n+'-provider').value){$(n+'-model').value='';$(n+'-api-key').value=''}
+ for(const n of names)if(e.target.id===n+'-provider'){providerHint(n);$(n+'-model').value='';$(n+'-api-key').value=''}
  $('vault-confirm').checked=false;
  for(const n of names)$(n+'-connection').value=$(n+'-provider').value?'vault-'+role(selected)+'-'+n:'';
  controls();

@@ -1,7 +1,8 @@
+import {validProviderModel,enabledProviders} from './ai-provider-policy.mjs';
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
-const validSlot=(s,role,name)=>s&&typeof s==='object'&&['Groq','Google Gemini','OpenRouter Free'].includes(s.provider)&&typeof s.model==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$/.test(s.model)&&s.connection==='vault-'+role+'-'+name&&(s.provider!=='OpenRouter Free'||s.model.endsWith(':free')||s.model==='openrouter/free');
+const validSlot=(s,role,name)=>s&&typeof s==='object'&&validProviderModel(s.provider,s.model)&&s.connection==='vault-'+role+'-'+name;
 function validate(plan){
  if(!Array.isArray(plan)||plan.length<2||plan.length>12||plan[0]?.role!=='atlas')fail(400,'Quy trình cần Atlas và ít nhất một nhân sự');
  let last=-1;const ids=new Set();
@@ -23,7 +24,9 @@ export async function workflowAction(db,env,owner,d,now){
  if(!uuid(d.workflow_id))fail(400,'ID quy trình không hợp lệ');
  if(d.action==='ai_workflow_create'){
   if(typeof d.goal!=='string'||!d.goal.trim()||d.goal.length>1500)fail(400,'Đề tài không hợp lệ');
-  const plan=JSON.stringify(validate(d.plan));
+  const stages=validate(d.plan),active=enabledProviders(env);
+  if(stages.some(s=>!active.includes(s.primary.provider)||(s.auto&&!active.includes(s.fallback.provider))))fail(409,'Nhà cung cấp chưa được bật trên Cloud');
+  const plan=JSON.stringify(stages);
   // Atomic count limit; identical repeated creation is read-only.
   const r=await q("INSERT INTO ai_workflows(owner_id,workflow_id,goal,plan_json,created_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM ai_workflows WHERE owner_id=?)<100 AND NOT EXISTS(SELECT 1 FROM ai_request_ledger l,json_each(?) p WHERE l.owner_id=? AND l.request_id=json_extract(p.value,'$.request_id')) ON CONFLICT(owner_id,workflow_id) DO NOTHING RETURNING workflow_id",owner,d.workflow_id,d.goal,plan,now,owner,plan,owner).first();
   if(!r){const prev=await q('SELECT goal,plan_json FROM ai_workflows WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).first();if(!prev||prev.goal!==d.goal||prev.plan_json!==plan)fail(409,'Quy trình đã tồn tại hoặc đã đạt giới hạn 100 quy trình')}

@@ -161,4 +161,42 @@ class OperatorEndpoint(unittest.TestCase):
   self.assertEqual(replies[0][0],200);self.assertFalse(replies[0][1]["enabled"])
   self.assertEqual(replies[1][0],403)
 
+
+
+class ExtendedProviders(unittest.TestCase):
+ def test_fixed_endpoints_and_model_routes(self):
+  from provider_policy import target
+  account="a"*32
+  self.assertEqual(target("Cloudflare Workers AI",account+"/@cf/openai/gpt-oss-20b"),("https://api.cloudflare.com/client/v4/accounts/"+account+"/ai/v1/chat/completions","@cf/openai/gpt-oss-20b"))
+  for p,m in (("Cloudflare Workers AI","evil.example/@cf/openai/gpt-oss-20b"),("Z.ai","glm-5"),("OpenRouter Free","paid/model")):
+   with self.assertRaises(ValueError):target(p,m)
+ def test_extended_defaults_closed_and_evaluation_preview_only(self):
+  from provider_policy import enabled_providers,EXTENDED,LEGACY
+  self.assertEqual(enabled_providers({}),list(LEGACY))
+  env={"OFFICE_AI_EXTENDED_FREE_PROVIDERS":",".join(EXTENDED),"OFFICE_AI_EVALUATION_MODE":"1","VERCEL_ENV":"production"}
+  self.assertEqual(set(enabled_providers(env)),set(LEGACY)|{"Cloudflare Workers AI","SambaNova","Z.ai"})
+  self.assertEqual(len(enabled_providers({**env,"VERCEL_ENV":"preview"})),9)
+ def test_extended_adapter_requests_fixed_hosts_and_bounded_output(self):
+  cases=[("Cloudflare Workers AI","a"*32+"/@cf/openai/gpt-oss-20b","api.cloudflare.com","@cf/openai/gpt-oss-20b"),("Cohere","command-a-plus-05-2026","api.cohere.ai","command-a-plus-05-2026"),("SambaNova","fixture","api.sambanova.ai","fixture"),("Z.ai","glm-4.7-flash","api.z.ai","glm-4.7-flash"),("Mistral AI","fixture","api.mistral.ai","fixture"),("NVIDIA NIM","fixture/model","integrate.api.nvidia.com","fixture/model")]
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  for provider,model,host,actual in cases:
+   with self.subTest(provider=provider),patch("live_ai.build_opener") as opener:
+    opener.return_value.open.return_value=Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK"}}]}')
+    self.assertEqual(call_provider((provider,model,"fixture"),"synthetic-key","atlas","test","test"),"OK")
+    req=opener.return_value.open.call_args.args[0]
+    self.assertEqual(req.host,host);self.assertEqual(json.loads(req.data)["model"],actual)
+    self.assertEqual(req.get_header("Authorization"),"Bearer synthetic-key")
+ def test_disabled_provider_never_enters_catalog(self):
+  entry={"provider":"Z.ai","model":"glm-4.7-flash","connection":"fixture","key_env":"OFFICE_AI_KEY_ZAI","free_confirmed":True}
+  env={"OFFICE_AI_KEY_ZAI":"fixture-key","OFFICE_AI_FREE_CONNECTIONS":json.dumps([entry])}
+  self.assertEqual(catalog(env),{})
+  self.assertEqual(len(catalog({**env,"OFFICE_AI_EXTENDED_FREE_PROVIDERS":"Z.ai"})),1)
+
+ def test_unapproved_primary_cannot_route_to_approved_fallback(self):
+  attempts=[]
+  r=execute({**D,"primary":{**A,"model":"unapproved"}},ENV,lambda *args:attempts.append(args))
+  self.assertEqual(r["status"],"paused");self.assertEqual(attempts,[])
+
 if __name__=="__main__":unittest.main()

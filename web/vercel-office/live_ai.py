@@ -4,10 +4,7 @@ from http.client import HTTPException
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 ROLES=("atlas","sofia","leo","oliver","mia","noah","eva","kai","emma","luna","hugo","iris")
-ENDPOINTS={
- "Groq":"https://api.groq.com/openai/v1/chat/completions",
- "Google Gemini":"https://generativelanguage.googleapis.com/v1beta/models/",
- "OpenRouter Free":"https://openrouter.ai/api/v1/chat/completions"}
+from provider_policy import ENDPOINTS,enabled_providers,valid_model,target
 # A 503 may be returned after inference began. Only an explicit rate-limit
 # rejection is safe to route to a second provider without human review.
 RETRY={429}
@@ -44,8 +41,8 @@ def catalog(env=os.environ):
    if not isinstance(x,dict):raise ValueError()
    name=x.get("connection","");provider=x.get("provider","");model=x.get("model","");key=x.get("key_env","")
    if not all(isinstance(v,str) for v in (name,provider,model,key)):raise ValueError()
-   if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}",name) or provider not in ENDPOINTS or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}",model) or not re.fullmatch(r"OFFICE_AI_KEY_[A-Z0-9_]{1,48}",key) or x.get("free_confirmed") is not True:raise ValueError()
-   if provider=="OpenRouter Free" and not (model.endswith(":free") or model=="openrouter/free"):raise ValueError()
+   if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}",name) or not valid_model(provider,model) or not re.fullmatch(r"OFFICE_AI_KEY_[A-Z0-9_]{1,48}",key) or x.get("free_confirmed") is not True:raise ValueError()
+   if provider not in enabled_providers(env):continue
    slot=(provider,model,name)
    if slot in result:raise ValueError()
    value=env.get(key,"")
@@ -58,7 +55,7 @@ def validate_slot(s):
  if not all(isinstance(s.get(k,""),str) for k in ("provider","model","connection")):raise Problem(400,"Kết nối không hợp lệ")
  p,m,c=(s.get(k,"").strip() for k in ("provider","model","connection"))
  if not p and not m and not c:return None
- if p not in ENDPOINTS or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}",m) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}",c):raise Problem(400,"Chọn provider được hỗ trợ, model ID và tên kết nối hợp lệ")
+ if not valid_model(p,m) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}",c):raise Problem(400,"Chọn provider được hỗ trợ, model ID và tên kết nối hợp lệ")
  return (p,m,c)
 def gemini_stream(slot,key,system,task,mode,progress=None):
  # Model path is a single resource segment, never an arbitrary URL.
@@ -163,8 +160,10 @@ def call_provider(slot,key,role,task,mode,progress=None):
  if slot[0]=="Google Gemini":return gemini_stream(slot,key,system,task,mode,progress)
  budget=256 if mode=="test" else 4096
  timeout=25
- payload={"model":slot[1],"messages":messages,"max_tokens":budget}
- req=Request(ENDPOINTS[slot[0]],data=json.dumps(payload,ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"},method="POST")
+ try:url,model=target(slot[0],slot[1])
+ except ValueError:raise Problem(400,"Provider hoặc model không hợp lệ") from None
+ payload={"model":model,"messages":messages,"max_tokens":budget}
+ req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"},method="POST")
  started=time.monotonic()
  diag={"provider":slot[0],"http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":timeout}
  def report(code):
@@ -226,7 +225,7 @@ def execute(data,env=os.environ,adapter=call_provider):
   if slot is None or (label=="fallback" and slot==primary):continue
   if slot not in allowed:
    attempts.append({"slot":label,"status":"not_approved"})
-   continue
+   break
   try:
    result=adapter(slot,allowed[slot],role,task,mode)
    diagnostic=getattr(result,"diagnostic",None)

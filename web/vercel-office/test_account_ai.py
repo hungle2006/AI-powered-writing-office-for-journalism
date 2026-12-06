@@ -234,3 +234,17 @@ class VaultAccount(unittest.TestCase):
   with self.assertRaises(Problem):run({**REQ,"payload":{**payload,"vault_owner":"other"}},adapter)
   with self.assertRaises(Problem):run({**REQ,"payload":{**payload,"vault_revision":0}},adapter)
   with self.assertRaises(Problem):run({"action":"ai_account_vault_save","expected_owner":"other"})
+
+class ExtendedCapability(unittest.TestCase):
+ def test_worker_and_web_both_required_for_new_vault_slot(self):
+  from account_ai import vault_context
+  from live_ai import catalog
+  slot={"provider":"Z.ai","model":"glm-4.7-flash","connection":"vault-atlas-primary","api_key":"synthetic-key","approved_until":NOW+1000}
+  web={"OFFICE_AI_EXTENDED_FREE_PROVIDERS":"Z.ai"}
+  def read(providers):
+   return lambda action,**kw:{"revision":1,"primary":slot,"fallback":None,"auto":False,**({"providers":providers} if providers is not None else {})}
+  for worker,env in ((None,web),(["Groq","Z.ai"],{}),(["Groq"],web)):
+   clean,_,_=vault_context(OWNER,"fixture",read(worker),"atlas",NOW,env)
+   self.assertEqual(catalog(clean),{})
+  clean,_,_=vault_context(OWNER,"fixture",read(["Groq","Z.ai"]),"atlas",NOW,web)
+  self.assertEqual(len(catalog(clean)),1)
