@@ -29,6 +29,27 @@ def usage_meta(value):
  return out
 class NoRedirect(HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):return None
+# Use a truthful application identifier, not urllib's generic default or a
+# spoofed browser signature. Respect all provider authorization decisions.
+CLIENT_USER_AGENT="AI-Writing-Office/1.0"
+GROQ_PERMISSION_CODES={
+ "model_permission_blocked_org":("model_permission_blocked_org","Groq chặn model ở cấp Organization (HTTP 403). Kiểm tra quyền model trong Groq Console."),
+ "model_permission_blocked_project":("model_permission_blocked_project","Groq chặn model ở cấp Project (HTTP 403). Kiểm tra Project gắn với API Key."),
+ "model_terms_required":("model_terms_required","Groq yêu cầu chấp nhận điều khoản của model trong Console (HTTP 403)."),
+ "model_decommissioned":("model_decommissioned","Model Groq đã ngừng hỗ trợ (HTTP 403). Chọn model được cấp quyền.")
+}
+def groq_permission_error(error):
+ """Only fixed, allowlisted diagnostics; never expose raw error text or headers."""
+ try:
+  body=error.read(8193)
+  if len(body)>8192:return None
+  if body.strip()==b"error code: 1010":
+   return ("client_signature_blocked","Groq từ chối chữ ký HTTP client (HTTP 403 / 1010). Cần kiểm tra kết nối hoặc liên hệ hỗ trợ Groq.")
+  obj=json.loads(body)
+  value=obj.get("error") if isinstance(obj,dict) else None
+  code=value.get("code") if isinstance(value,dict) else None
+  return GROQ_PERMISSION_CODES.get(code) if isinstance(code,str) else None
+ except Exception:return None
 def authorized(value,env=os.environ):
  secret=env.get("OFFICE_AI_ACCESS_TOKEN","")
  return len(secret)>=32 and len(value)<=512 and hmac.compare_digest(value.encode(),("Bearer "+secret).encode())
@@ -163,7 +184,9 @@ def call_provider(slot,key,role,task,mode,progress=None):
  try:url,model=target(slot[0],slot[1])
  except ValueError:raise Problem(400,"Provider hoặc model không hợp lệ") from None
  payload={"model":model,"messages":messages,"max_tokens":budget}
- req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"},method="POST")
+ headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"}
+ if slot[0]=="Groq":headers["User-Agent"]=CLIENT_USER_AGENT
+ req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers=headers,method="POST")
  started=time.monotonic()
  diag={"provider":slot[0],"http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":timeout}
  def report(code):
@@ -201,9 +224,11 @@ def call_provider(slot,key,role,task,mode,progress=None):
    if units>12000:raise Problem(502,"Nội dung vượt giới hạn lưu trữ 12.000 ký tự",report("text_too_large"))
    return ProviderText(result,report("complete"))
  except HTTPError as e:
-  code=e.code;e.close();diag["http_status"]=code if type(code) is int and 100<=code<=599 else None
+  code=e.code
+  detail=groq_permission_error(e) if slot[0]=="Groq" and code==403 else None
+  e.close();diag["http_status"]=code if type(code) is int and 100<=code<=599 else None
   messages={400:("bad_request","Nhà cung cấp từ chối tham số hoặc model (HTTP 400)"),401:("authentication","Nhà cung cấp từ chối xác thực (HTTP 401)"),403:("permission","Nhà cung cấp từ chối quyền truy cập (HTTP 403)"),404:("model_not_found","Model hoặc endpoint không khả dụng (HTTP 404)"),429:("rate_limit","Nhà cung cấp giới hạn yêu cầu (HTTP 429)"),503:("provider_unavailable","Nhà cung cấp tạm thời không khả dụng (HTTP 503)")}
-  kind,message=messages.get(code,("provider_http_error","Nhà cung cấp trả lỗi HTTP"))
+  kind,message=detail or messages.get(code,("provider_http_error","Nhà cung cấp trả lỗi HTTP"))
   raise Problem(code if code in messages else 502,message,report(kind)) from None
  except (TimeoutError,socket.timeout):raise Problem(504,"Hết thời gian chờ nhà cung cấp; không tự gửi lại",report("timeout")) from None
  except URLError as e:
