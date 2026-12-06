@@ -198,8 +198,8 @@
     },
     {
       "path": "cloud-workspace.css",
-      "size": 73915,
-      "sha1": "922283558d39fc91248f642e84ed4f41c91bb55d"
+      "size": 73780,
+      "sha1": "63d7160d5485a085b3def541434ab2917eeddd9c"
     },
     {
       "path": "cloud.css",
@@ -378,8 +378,8 @@
     },
     {
       "path": "glassy-studio.css",
-      "size": 181626,
-      "sha1": "5ca4922378353c7d7ac378b396bf63ad08854f16"
+      "size": 181308,
+      "sha1": "b2e4f5ac208dca625abbd9a281c7c9b03e1fcd47"
     },
     {
       "path": "glassy-ui.mjs",

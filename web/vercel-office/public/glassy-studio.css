@@ -256,7 +256,6 @@ body.editorial-studio,body.mirror-cloud{
   .editorial-studio .studio-header{height:96px;min-height:96px;margin:6px 8px 0;padding:7px 10px;grid-template-rows:34px 40px;gap:6px}
   .editorial-studio .brand .mark{width:32px;height:32px}
   .editorial-studio .brand .eyebrow{font-size:8px;margin-bottom:1px}
-  .editorial-studio .brand h1{font-size:15px}
   .editorial-studio .workspace-nav{padding:2px;gap:4px}
   .editorial-studio .workspace-nav button{min-height:36px;padding:6px 8px;font-size:13px}
   .editorial-studio #office-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(132px,19dvh,154px) minmax(0,1fr);gap:8px}
@@ -268,7 +267,6 @@ body.editorial-studio,body.mirror-cloud{
   .welcome-card{order:-2;flex:0 0 min(310px,87vw);padding:10px 12px;overflow:auto;scroll-snap-align:start}
   .editorial-studio .welcome-card h2{font-size:17px;line-height:1.15;margin:5px 0}
   .editorial-studio .welcome-card h2 br{display:none}
-  .editorial-studio .welcome-card p{font-size:11px;line-height:1.35}
   .hero-label{font-size:8px;padding:2px 5px}
   .hero-actions{margin-top:6px;gap:5px}
   .editorial-studio .hero-actions button{min-height:36px;font-size:11px;padding:6px 9px}
@@ -278,7 +276,6 @@ body.editorial-studio,body.mirror-cloud{
   .dashboard-stats small{font-size:9px}
   .stat-label{font-size:10px}
   .dashboard-heading{display:block;flex:0 0 190px;align-self:center;scroll-snap-align:start;padding:6px}
-  .dashboard-heading h2{font-size:18px}
   .dashboard-heading>div>p:last-child{font-size:11px}
   .dashboard-date{display:inline-block}
   .today-card{flex:0 0 250px;overflow:auto;scroll-snap-align:start;padding:10px}
@@ -287,7 +284,6 @@ body.editorial-studio,body.mirror-cloud{
   .editorial-studio .scene-top{top:9px;left:9px;right:9px}
   .editorial-studio .scene-top .campus-label{padding:8px 10px}
   .editorial-studio .campus-label h2{font-size:16px}
-  .editorial-studio .campus-label .eyebrow{font-size:8px}
   .editorial-studio .studio-dock{bottom:9px;gap:3px;padding:4px;max-width:calc(100% - 12px)}
   .editorial-studio .studio-dock button{padding:7px 6px;font-size:11px;min-height:40px}
   .editorial-studio .stage #team-toggle{min-height:40px;padding:8px 10px;font-size:12px}
@@ -301,8 +297,6 @@ body.editorial-studio,body.mirror-cloud{
 }
 @media(max-height:480px) and (max-width:1050px){
   body.editorial-studio{overflow:auto;min-height:480px}
-  .editorial-studio #office-panel{min-height:370px}
-  .editorial-studio #writing-panel{min-height:340px}
 }
 
 /* Glassy Studio — precision alignment pass.
