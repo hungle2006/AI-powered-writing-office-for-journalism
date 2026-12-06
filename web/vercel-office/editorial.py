@@ -2,7 +2,8 @@
 No independent LLMs or external fact checks are implied. All draft evidence is
 verbatim from supplied text, never invented; human review is mandatory.
 """
-import re, json
+import re
+from functools import lru_cache
 from urllib.parse import urlsplit
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
@@ -75,12 +76,18 @@ def hugo(s):
 def iris(s):
     bibliography="\n\n## Tài liệu nguồn\n\n"+"\n".join("- ["+x["id"]+"] "+x["title"]+(" — "+x["url"] if x["url"] else "") for x in s["sources"])
     return note(s,"iris","Đã chuẩn bị bản thảo để người dùng duyệt; chưa xuất bản.",draft=s["draft"]+bibliography,status="awaiting_approval" if all(x["pass"] for x in s["checks"]) else "manual_review")
-def execute(data):
-    s=clean(data);g=StateGraph(State)
+@lru_cache(maxsize=1)
+def compiled_graph():
+    # Stateless compiled topology only: no checkpointer, source or result cache.
+    g=StateGraph(State)
     functions=[atlas,sofia,leo,oliver,mia,noah,eva,emma,kai,luna,hugo,iris]
     for name,fn in zip(ROLES,functions):g.add_node(name,fn)
     g.add_edge(START,ROLES[0])
     for a,b in zip(ROLES,ROLES[1:]):g.add_edge(a,b)
     g.add_edge(ROLES[-1],END)
-    result=g.compile().invoke(s)
+    return g.compile()
+
+def execute(data):
+    s=clean(data)
+    result=compiled_graph().invoke(s)
     return {k:result[k] for k in ("draft","evidence","notes","checks","stats","status")} | {"mode":"rule_based","external_verification":False}

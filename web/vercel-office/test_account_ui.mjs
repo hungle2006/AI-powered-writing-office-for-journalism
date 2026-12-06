@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const source=await readFile(new URL('./public/account-ai.mjs',import.meta.url),'utf8');
+import * as helpers from './public/ai-task-shared.mjs';
+const source=(await readFile(new URL('./public/account-ai.mjs',import.meta.url),'utf8')).replace("import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=1';","const {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText}=helpers;");
 const html=await readFile(new URL('./public/ai-settings.html',import.meta.url),'utf8');
 const ids=['live-result','live-run','live-task','live-consent','live-check','live-refresh','live-health','live-approved','live-mode','live-save-history','live-save-wrap','primary-provider','primary-model','primary-connection','fallback-provider','fallback-model','fallback-connection','auto','free','person-name','settings-form','people'];
 const flush=()=>new Promise(r=>setImmediate(r));
@@ -10,10 +11,10 @@ function fixture({pending=null,enabled=true,recovery='completed',savedTask=null,
  Object.assign(nodes['primary-provider'],{value:'Groq'});nodes['primary-model'].value='test-model';nodes['primary-connection'].value='one';nodes['person-name'].textContent='Atlas';nodes['live-mode'].value='test';nodes.free.checked=true;nodes.auto.checked=true;
  const calls=[],storage=new Map(pending?[['awo-ai-account-pending-v1',pending]]:[]);
  const fetch=async(url,opts)=>{const body=JSON.parse(opts.body);calls.push(body);const j=body.action==='ai_account_status'?{enabled,freeOnly:true,code:enabled?'ready':'account_disabled',remainingRequests:enabled?2:0,approvedConnections:enabled?[{provider:'Groq',model:'test-model',connection:'one'}]:[]}:body.action==='ai_account_get'?{status:recovery}:body.action==='ai_account_task'?{task:savedTask}:runResult;return {ok:true,json:async()=>j}};
- new Function('document','fetch','sessionStorage','crypto',source)({getElementById:id=>nodes[id]},fetch,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{randomUUID:()=> 'aaaaaaaa-1111-1111-1111-111111111111'});
+ new Function('document','fetch','sessionStorage','crypto','helpers',source)({getElementById:id=>nodes[id]},fetch,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{randomUUID:()=> 'aaaaaaaa-1111-1111-1111-111111111111'},helpers);
  return {nodes,calls,storage};
 }
-test('HTML activates only the session account UI with matching IDs',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('account-ai.mjs?v=rc3-native-stream'));assert.ok(!html.includes('id="live-token"'));assert.ok(!html.includes('src="./live-ai.mjs'))});
+test('HTML activates only the session account UI with matching IDs',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('account-ai.mjs?v=rc3-p0-shared'));assert.ok(!html.includes('id="live-token"'));assert.ok(!html.includes('src="./live-ai.mjs'))});
 test('ready requires approved slot, consent, and resets consent on editing',async()=>{const {nodes:n,calls}=fixture();await flush();assert.equal(n['live-run'].disabled,true);n['live-consent'].checked=true;n['live-consent'].events.change();assert.equal(n['live-run'].disabled,false);n['primary-model'].value='unapproved';n['settings-form'].events.input();assert.equal(n['live-consent'].checked,false);n['live-consent'].checked=true;n['live-consent'].events.change();assert.equal(n['live-run'].disabled,true);await n['live-run'].events.click();assert.equal(calls.length,1)});
 test('ambiguous request stores only ID and blocks replay until status is terminal',async()=>{const {nodes:n,calls,storage}=fixture();await flush();n['live-consent'].checked=true;n['live-consent'].events.change();await n['live-run'].events.click();assert.equal(n['live-run'].disabled,true);assert.equal(storage.get('awo-ai-account-pending-v1'),'aaaaaaaa-1111-1111-1111-111111111111');assert.equal(calls.filter(x=>x.action==='ai_account_run').length,1);await n['live-run'].events.click();await n['live-check'].events.click();assert.equal(storage.size,0);assert.equal(calls.filter(x=>x.action==='ai_account_run').length,1)});
 test('reload restores unresolved ID and account disabled never sends inference',async()=>{const {nodes:n,calls}=fixture({pending:'aaaaaaaa-1111-1111-1111-111111111111',enabled:false});await flush();assert.equal(n['live-run'].disabled,true);assert.equal(n['live-check'].disabled,false);await n['live-run'].events.click();assert.equal(calls.length,1)});
@@ -41,4 +42,25 @@ test('reload recovers saved partial from owner-scoped task without inference',as
  await flush();await n['live-check'].events.click();
  assert.match(n['live-result'].textContent,/restored partial/);assert.match(n['live-result'].textContent,/CHƯA HOÀN CHỈNH/);
  assert.equal(calls.filter(x=>x.action==='ai_account_run').length,0);
+});
+
+test('shared progress is bounded, owner request-specific and cancellable',async()=>{
+ const id='fixture-id', rendered=[], reads=[], timers=[];
+ let current=true;
+ const stop=helpers.trackProgress(id,async value=>{reads.push(value);return {task:{request_id:id,status:'reserved',draft:'part'}}},value=>rendered.push(value),()=>current,{schedule:(fn,ms)=>{assert.equal(ms,4000);timers.push(fn);return timers.length},cancel:()=>{}});
+ assert.equal(reads.length,0);await timers.shift()();assert.deepEqual(rendered,['part']);
+ current=false;await timers.shift()();assert.equal(reads.length,1);stop();
+});
+test('shared progress stops at 50 reads without scheduling new inference',async()=>{
+ const timers=[];let reads=0;
+ const stop=helpers.trackProgress('id',async()=>{reads++;return {task:{request_id:'different',status:'reserved',draft:'private'}}},()=>assert.fail('wrong task'),()=>true,{schedule:fn=>{timers.push(fn);return 1},cancel:()=>{}});
+ while(timers.length)await timers.shift()();
+ assert.equal(reads,50);stop();
+});
+
+test('unchanged checkpoint skips rendering, changed checkpoint remains visible',async()=>{
+ const timers=[],rendered=[],drafts=['part','part','part 2','part 2'];
+ const stop=helpers.trackProgress('id',async()=>({task:{request_id:'id',status:'reserved',draft:drafts.shift()}}),text=>rendered.push(text),()=>true,{schedule:fn=>{timers.push(fn);return 1},cancel:()=>{}});
+ for(let i=0;i<4;i++)await timers.shift()();
+ assert.deepEqual(rendered,['part','part 2']);stop();
 });

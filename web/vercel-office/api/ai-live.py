@@ -1,8 +1,5 @@
 from http.server import BaseHTTPRequestHandler
-from pathlib import Path
-import json,sys,os
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from live_ai import authorized,catalog,execute,Problem
+import json
 class handler(BaseHTTPRequestHandler):
  def reply(self,status,data):
   payload=json.dumps(data,ensure_ascii=False).encode()

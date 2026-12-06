@@ -31,10 +31,10 @@ function readFields(){
  if($('editor-title').textContent!==(p.topic||'Bản thảo mới'))$('editor-title').textContent=p.topic||'Bản thảo mới';
 }
 function renderReview(){
- const p=active();if(p.status==='approved'&&!approved(p)){p.status='draft';delete p.approvedContent}const status=p.status;
+ const p=active(),isApproved=approved(p),hasDraft=!!p.draft.trim();if(p.status==='approved'&&!isApproved){p.status='draft';delete p.approvedContent}const status=p.status;
  const label=({approved:'Đã duyệt trên thiết bị này',rejected:'Yêu cầu chỉnh sửa',awaiting_approval:'Chờ người dùng duyệt',manual_review:'Cần kiểm tra thủ công'})[status]||'Chưa duyệt';
  if($('review-status').textContent!==label)$('review-status').textContent=label;
- $('approve-draft').disabled=busy||status!=='awaiting_approval';$('reject-draft').disabled=busy||status!=='awaiting_approval';$('export-draft').disabled=busy||!approved(p);$('export-draft-html').disabled=busy||!approved(p);$('request-draft-review').disabled=busy||!p.draft.trim()||status==='awaiting_approval'||status==='approved';$('save-draft-version').disabled=busy||!p.draft.trim();$('restore-draft-version').disabled=busy||!$('draft-version-list').value;
+ $('approve-draft').disabled=busy||status!=='awaiting_approval';$('reject-draft').disabled=busy||status!=='awaiting_approval';$('export-draft').disabled=busy||!isApproved;$('export-draft-html').disabled=busy||!isApproved;$('request-draft-review').disabled=busy||!hasDraft||status==='awaiting_approval'||status==='approved';$('save-draft-version').disabled=busy||!hasDraft;$('restore-draft-version').disabled=busy||!$('draft-version-list').value;
 }
 function renderEvents(){
  const p=active(),frag=document.createDocumentFragment();
@@ -44,10 +44,10 @@ function renderEvents(){
 }
 function invalidateReview(){
  const p=active();
- if(p.status==='draft'&&!(p.notes||[]).length&&!(p.checks||[]).length)return;
- p.status='draft';delete p.approvedContent;p.notes=[];p.checks=[];renderReview();renderEvents();
+ if(p.status==='draft'&&!(p.notes||[]).length&&!(p.checks||[]).length)return false;
+ p.status='draft';delete p.approvedContent;p.notes=[];p.checks=[];renderReview();renderEvents();return true;
 }
-function changed(){readFields();invalidateReview();renderReview();persistence.mark()}
+function changed(){readFields();if(!invalidateReview())renderReview();persistence.mark()}
 function renderSources(){
  const p=active(),frag=document.createDocumentFragment();
  p.sources.forEach((source,index)=>{
@@ -67,7 +67,9 @@ function showProject(){
 }
 function setBusy(value){
  busy=value;for(const id of ['topic','kind','draft','add-source','new-project','delete-project','editor-run','import-agent-draft'])$(id).disabled=value;
- renderSources();for(const button of entries.values())button.disabled=value;renderReview();
+ const sources=$('source-list');for(const field of sources.querySelectorAll('input,textarea'))field.disabled=value;
+ for(const button of sources.querySelectorAll('button'))button.disabled=value||active().sources.length===1;
+ for(const button of entries.values())button.disabled=value;renderReview();
 }
 function switchView(writing,dashboard=false){
  const office=$('office-panel'),editor=$('writing-panel'),overview=$('dashboard-tab');

@@ -5,41 +5,7 @@ const pendingKey='awo-ai-account-pending-v1';
 let ready=false,last=null,busy=false,checking=false,catalog=[],statusRole=null,vaultMode=false,savedRoute=null,vaultOwner=null,vaultRevision=null;
 let heldReview=null;
 
-function trackProgress(id,read,render){
- let stopped=false,timer=null,count=0;
- async function tick(){
-  if(stopped||last!==id||++count>50)return;
-  try{const {task}=await read(id);if(!stopped&&last===id&&task?.request_id===id&&task.status==='reserved'&&typeof task.draft==='string'&&task.draft.trim())render(task.draft)}catch{}
-  if(!stopped&&last===id)timer=setTimeout(tick,4000);
- }
- timer=setTimeout(tick,4000);
- return ()=>{stopped=true;clearTimeout(timer)};
-}
-function recoveredDraft(task){
- if(!task?.draft||typeof task.draft!=='string')return '';
- return (task.status==='completed'?'BẢN NHÁP ĐÃ LƯU — CẦN DUYỆT':'NỘI DUNG ĐÃ LƯU MỘT PHẦN — CHƯA HOÀN CHỈNH, KHÔNG ĐƯỢC PHÊ DUYỆT')+'\n\n'+task.draft;
-}
-
-
-function diagnosticText(data){
- const d=data?.diagnostic||data?.attempts?.at(-1)?.diagnostic;
- if(!d||typeof d!=='object')return '';
- const fields=[];
- if(Number.isInteger(d.http_status))fields.push('HTTP '+d.http_status);
- if(typeof d.code==='string')fields.push('Mã: '+d.code);
- if(typeof d.finish_reason==='string')fields.push('Finish: '+d.finish_reason);
- if(Number.isFinite(d.elapsed_ms))fields.push((d.elapsed_ms/1000).toFixed(2)+' giây');
- for(const [key,label] of [['prompt_tokens','Input'],['completion_tokens','Output'],['reasoning_tokens','Thinking']])if(Number.isInteger(d.usage?.[key]))fields.push(label+': '+d.usage[key]+' token');
- return fields.length?'\n\nChẩn đoán kỹ thuật · '+fields.join(' · '):'';
-}
-function quotaHint(data){
- const q=data?.quota;
- if(!Number.isSafeInteger(q?.nextAvailableAt)||q.nextAvailableAt<=0)return '';
- return ' · Dự kiến mở lại: '+new Date(q.nextAvailableAt*1000).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' (GMT+7)';
-}
-function incompleteText(data){
- return (data.message||data.status||'Không hoàn tất')+(typeof data.partial_text==='string'&&data.partial_text.trim()?'\n\nNỘI DUNG MỘT PHẦN — CHƯA HOÀN CHỈNH, KHÔNG ĐƯỢC PHÊ DUYỆT\n'+data.partial_text:'')+diagnosticText(data);
-}
+import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=1';
 
 const currentRole=()=>$('person-name').textContent.trim().toLowerCase();
 try{const v=sessionStorage.getItem(pendingKey);if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v||''))last=v}catch{}
@@ -81,7 +47,8 @@ go.addEventListener('click',async()=>{
  const mode=modeControl.value,role=$('person-name').textContent.trim().toLowerCase();
  const payload={...(vaultMode?{vault_owner:vaultOwner,vault_revision:vaultRevision}:{}),role,mode,primary:slot('primary'),fallback:slot('fallback'),auto:$('auto').checked,free:true,consent:true,task:mode==='task'?task.value:'',save_history:mode==='task'&&$('live-save-history').checked};
  heldReview=null;remember(crypto.randomUUID());busy=true;consent.checked=false;controls();result('pending','Đang gửi yêu cầu có giới hạn…');
- const stopProgress=payload.save_history&&payload.primary.provider==='Google Gemini'?trackProgress(last,id=>post({action:'ai_account_task',request_id:id}),text=>result('pending','ĐANG NHẬN NỘI DUNG · CHƯA HOÀN CHỈNH\n\n'+text)):()=>{};
+ const progressId=last;
+ const stopProgress=payload.save_history&&payload.primary.provider==='Google Gemini'?trackProgress(last,id=>post({action:'ai_account_task',request_id:id}),text=>result('pending','ĐANG NHẬN NỘI DUNG · CHƯA HOÀN CHỈNH\n\n'+text),()=>last===progressId):()=>{};
  try{
   const j=await post({action:'ai_account_run',request_id:last,payload});stopProgress();
   result(j.status==='completed'?'success':'error',j.status==='completed'?'API thật · '+j.provider+' · '+j.model+'\n\n'+j.text+'\n\nBản nháp · cần người dùng duyệt.'+diagnosticText(j):incompleteText(j));

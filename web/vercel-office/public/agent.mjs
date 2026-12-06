@@ -5,41 +5,7 @@ const labels={queued:'Chờ thực thi',running:'Đang tạo nội dung',complet
 const pendingKey='awo-ai-account-pending-v1';
 let heldReview=null;
 
-function trackProgress(id,read,render){
- let stopped=false,timer=null,count=0;
- async function tick(){
-  if(stopped||last!==id||++count>50)return;
-  try{const {task}=await read(id);if(!stopped&&last===id&&task?.request_id===id&&task.status==='reserved'&&typeof task.draft==='string'&&task.draft.trim())render(task.draft)}catch{}
-  if(!stopped&&last===id)timer=setTimeout(tick,4000);
- }
- timer=setTimeout(tick,4000);
- return ()=>{stopped=true;clearTimeout(timer)};
-}
-function recoveredDraft(task){
- if(!task?.draft||typeof task.draft!=='string')return '';
- return (task.status==='completed'?'BẢN NHÁP ĐÃ LƯU — CẦN DUYỆT':'NỘI DUNG ĐÃ LƯU MỘT PHẦN — CHƯA HOÀN CHỈNH, KHÔNG ĐƯỢC PHÊ DUYỆT')+'\n\n'+task.draft;
-}
-
-
-function diagnosticText(data){
- const d=data?.diagnostic||data?.attempts?.at(-1)?.diagnostic;
- if(!d||typeof d!=='object')return '';
- const fields=[];
- if(Number.isInteger(d.http_status))fields.push('HTTP '+d.http_status);
- if(typeof d.code==='string')fields.push('Mã: '+d.code);
- if(typeof d.finish_reason==='string')fields.push('Finish: '+d.finish_reason);
- if(Number.isFinite(d.elapsed_ms))fields.push((d.elapsed_ms/1000).toFixed(2)+' giây');
- for(const [key,label] of [['prompt_tokens','Input'],['completion_tokens','Output'],['reasoning_tokens','Thinking']])if(Number.isInteger(d.usage?.[key]))fields.push(label+': '+d.usage[key]+' token');
- return fields.length?'\n\nChẩn đoán kỹ thuật · '+fields.join(' · '):'';
-}
-function quotaHint(data){
- const q=data?.quota;
- if(!Number.isSafeInteger(q?.nextAvailableAt)||q.nextAvailableAt<=0)return '';
- return ' · Dự kiến mở lại: '+new Date(q.nextAvailableAt*1000).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' (GMT+7)';
-}
-function incompleteText(data){
- return (data.message||data.status||'Không hoàn tất')+(typeof data.partial_text==='string'&&data.partial_text.trim()?'\n\nNỘI DUNG MỘT PHẦN — CHƯA HOÀN CHỈNH, KHÔNG ĐƯỢC PHÊ DUYỆT\n'+data.partial_text:'')+diagnosticText(data);
-}
+import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=1';
 
 let handoffOwner=null,vaultMode=false,vaultOwner=null,vaultRevision=null;
 let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null,historyReady=false,review=null,ownerId=null;
@@ -210,7 +176,8 @@ $('task-form').onsubmit=async e=>{
  const role=$('agent-role').value,primary=slot('provider'),fallback=slot('fallback'),task=$('prompt').value.trim(),saveHistory=historyReady&&$('agent-save-history').checked;
  if(!validRole()||!primary||!task||task.length>4000||!$('agent-consent').checked||(handoffOwner!==null&&handoffOwner!==ownerId))return;
  heldReview=null;remember(crypto.randomUUID());busy=true;invalidate();show('Đang gửi yêu cầu','Yêu cầu '+last);
- const stopProgress=saveHistory&&primary.provider==='Google Gemini'?trackProgress(last,id=>api('ai_account_task',{request_id:id}),text=>show('Đang nhận Gemini · chưa hoàn chỉnh',text)):()=>{};
+ const progressId=last;
+ const stopProgress=saveHistory&&primary.provider==='Google Gemini'?trackProgress(last,id=>api('ai_account_task',{request_id:id}),text=>show('Đang nhận Gemini · chưa hoàn chỉnh',text),()=>last===progressId):()=>{};
  try{
   const r=await api('ai_account_run',{request_id:last,payload:{...(vaultMode?{vault_owner:vaultOwner,vault_revision:vaultRevision}:{}),role,mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});stopProgress();
   if(r.status==='completed'){show('Bản nháp · '+r.provider+' / '+r.model,r.text,true);if(saveHistory){selected=last;await savedDetail(last)}}
