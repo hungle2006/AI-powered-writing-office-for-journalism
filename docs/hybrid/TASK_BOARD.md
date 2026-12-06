@@ -91,3 +91,6 @@ User reported Groq Playground works while Production requests are rejected with 
 
 ## P0 nine-provider integration modes
 Explicit task/test capability intersection on both web and Worker; allowlisted evaluation probes cannot carry real tasks, workflow data or fallback task traffic. Fixed probes require the independent test ledger, expiring approval, explicit owner consent and a new request ID. Existing roles and encrypted vault unchanged; no migration. Activate Z.ai and Cloudflare Workers AI for approved free task routes; Cohere, SambaNova, NVIDIA NIM for approved probes only; Mistral remains disabled without verified no-cost entitlement. See FREE_PROVIDER_SETUP.md for official source distinctions and rollback. No live provider call from fixture results.
+
+## Model switch without re-entering stored API key
+Same provider, owner, role and slot only; Cloudflare must preserve the account segment. Explicit Free Only confirmation and revision CAS remain; no DB migration or new entitlement. UI uses safe metadata to distinguish reuse from new-key requirement; model changes invalidate prior approval snapshots and require new saved approval. Tests exercise all nine adapters' vault paths, distinct slots, account boundaries, stale revisions and UI password clearing. No live secrets or inference used.

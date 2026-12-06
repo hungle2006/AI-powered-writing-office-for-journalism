@@ -90,3 +90,24 @@ test('all nine providers visible, new choices locked until server capability agr
 });
 
 test('evaluation provider option is labelled test-only while unsupported Mistral is locked',async()=>{const {n,calls}=fixture({providers:['Groq','Z.ai'],testProviders:['Groq','Z.ai','NVIDIA NIM']});await tick();const opts=n['primary-provider'].children;assert.match(opts.find(o=>o.value==='NVIDIA NIM').text,/chỉ kiểm tra mẫu/);assert.equal(opts.find(o=>o.value==='NVIDIA NIM').disabled,false);assert.equal(opts.find(o=>o.value==='Mistral AI').disabled,true);n['primary-provider'].value='NVIDIA NIM';n['primary-model'].value='fixture/model';n['primary-api-key'].value='synthetic-nim-key';n['vault-confirm'].checked=true;n['settings-form'].events.submit({preventDefault(){}});await tick();assert.equal(calls[1].primary.provider,'NVIDIA NIM');assert.equal(n['primary-api-key'].value,'')});
+
+test('changing a saved model keeps password empty, labels reuse, and saves the new model',async()=>{
+ const {n,calls}=fixture();await tick();
+ n['primary-provider'].value='OpenRouter Free';n['primary-model'].value='fixture/first:free';n['primary-api-key'].value='synthetic-key-first';n['vault-confirm'].checked=true;n['settings-form'].events.submit({preventDefault(){}});await tick();
+ assert.equal(n['primary-api-key'].value,'');assert.match(n['primary-api-key'].placeholder,/giữ API Key/);
+ n['primary-model'].value='fixture/second:free';n['settings-form'].events.input({target:n['primary-model']});
+ assert.match(n['primary-key-status'].textContent,/Dùng lại khóa cho model mới/);assert.equal(n['vault-save'].disabled,true);assert.equal(n['primary-api-key'].value,'');
+ n['vault-confirm'].checked=true;n['settings-form'].events.input({target:n['vault-confirm']});n['settings-form'].events.submit({preventDefault(){}});await tick();
+ assert.equal(calls[2].revision,1);assert.deepEqual(calls[2].primary,{provider:'OpenRouter Free',model:'fixture/second:free',api_key:''});
+ assert.equal(n['primary-model'].value,'fixture/second:free');assert.equal(n['primary-api-key'].value,'');
+ n['primary-provider'].value='Groq';n['settings-form'].events.input({target:n['primary-provider']});assert.match(n['primary-key-status'].textContent,/Không dùng lại khóa/);assert.equal(n['primary-api-key'].placeholder,'Nhập khóa API mới');
+});
+test('Cloudflare key reuse hint is restricted to same account and slot',async()=>{
+ const {n,calls}=fixture({providers:['Groq','Cloudflare Workers AI']});await tick();
+ const account='a'.repeat(32),other='b'.repeat(32),model=account+'/@cf/openai/gpt-oss-20b';
+ n['primary-provider'].value='Cloudflare Workers AI';n['primary-model'].value=model;n['primary-api-key'].value='synthetic-cf-key';n['vault-confirm'].checked=true;n['settings-form'].events.submit({preventDefault(){}});await tick();
+ n['primary-model'].value=account+'/@cf/openai/gpt-oss-120b';n['settings-form'].events.input({target:n['primary-model']});assert.match(n['primary-key-status'].textContent,/Dùng lại khóa/);
+ n['primary-model'].value=other+'/@cf/openai/gpt-oss-20b';n['settings-form'].events.input({target:n['primary-model']});assert.equal(n['primary-api-key'].placeholder,'Nhập khóa API mới');assert.match(n['primary-key-status'].textContent,/Không dùng lại khóa/);
+ n['fallback-provider'].value='Cloudflare Workers AI';n['fallback-model'].value=model;n['settings-form'].events.input({target:n['fallback-model']});assert.equal(n['fallback-api-key'].placeholder,'Nhập khóa API mới');
+ assert.equal(calls.length,2);
+});
