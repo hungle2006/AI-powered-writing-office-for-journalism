@@ -199,4 +199,38 @@ class ExtendedProviders(unittest.TestCase):
   r=execute({**D,"primary":{**A,"model":"unapproved"}},ENV,lambda *args:attempts.append(args))
   self.assertEqual(r["status"],"paused");self.assertEqual(attempts,[])
 
+class GroqClientRegression(unittest.TestCase):
+ def test_truthful_client_identifier_and_same_approved_model(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  for mode in ("test","task"):
+   with patch("live_ai.build_opener") as opener:
+    opener.return_value.open.return_value=Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK"}}]}')
+    result=call_provider(("Groq","openai/gpt-oss-20b","fixture"),"synthetic-key","atlas","OK",mode)
+    self.assertEqual(result,"OK")
+    req=opener.return_value.open.call_args.args[0]
+    self.assertEqual(req.full_url,"https://api.groq.com/openai/v1/chat/completions")
+    self.assertEqual(req.get_header("User-agent"),"AI-Writing-Office/1.0")
+    self.assertEqual(req.get_header("Authorization"),"Bearer synthetic-key")
+    self.assertEqual(json.loads(req.data)["model"],"openai/gpt-oss-20b")
+    self.assertEqual(opener.return_value.open.call_count,1)
+ def test_groq_403_distinguishes_known_codes_without_leaks_or_fallback(self):
+  cases=[(b'error code: 1010',"client_signature_blocked"),
+   (json.dumps({"error":{"code":"model_permission_blocked_org","message":"private-key"}}).encode(),"model_permission_blocked_org"),
+   (json.dumps({"error":{"code":"model_permission_blocked_project","message":"private-key"}}).encode(),"model_permission_blocked_project"),
+   (json.dumps({"error":{"code":"model_terms_required","message":"private-key"}}).encode(),"model_terms_required"),
+   (json.dumps({"error":{"code":"private-key","message":"private-key"}}).encode(),"permission"),
+   (b'private-key', "permission"),(b'x'*8193,"permission")]
+  for body,expected in cases:
+   with self.subTest(expected=expected),patch("live_ai.build_opener") as opener:
+    opener.return_value.open.side_effect=HTTPError("https://api.groq.com/openai/v1/chat/completions",403,"private-key",{},io.BytesIO(body))
+    r=execute(D,ENV)
+    self.assertEqual(r["status"],"failed")
+    self.assertEqual(r["diagnostic"]["http_status"],403)
+    self.assertEqual(r["diagnostic"]["code"],expected)
+    self.assertEqual(opener.return_value.open.call_count,1)
+    self.assertNotIn("private-key",json.dumps(r))
+    self.assertEqual(len(r["attempts"]),1)
+
 if __name__=="__main__":unittest.main()
