@@ -1,7 +1,8 @@
 """Account-bound AI execution via the existing same-origin Cloud gateway.
 Disabled unless explicit allowlist, expiring free approval and D1 reservations are ready.
 """
-import os,json,re,time,uuid,hashlib,secrets
+import os,json,re,time,uuid,hashlib,secrets,sys
+import workflow_account
 import live_ai
 class Problem(Exception):
  def __init__(self,status,message):super().__init__(message);self.status=status
@@ -92,8 +93,10 @@ def request_id(d):
   if not isinstance(v,str) or str(uuid.UUID(v))!=v:raise ValueError()
   return v
  except (ValueError,TypeError):raise Problem(400,"ID yêu cầu không hợp lệ") from None
-def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider):
+def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider,*,workflow_id=None):
  owner=owner_for(bridge,token);action=d.get("action")
+ if action in ("ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_step"):
+  return workflow_account.dispatch(d,owner,token,bridge,env,clock,adapter,sys.modules[__name__])
  if action=="ai_account_vault_list":
   if not vault_enabled(env):return {"enabled":False,"roles":[]}
   result=bridge("ai_vault_list",token_hash=token)
@@ -155,7 +158,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  if primary not in available and fallback not in available:raise Problem(503,"Không có kết nối đã duyệt")
  fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False,allow_nan=False).encode()).hexdigest()
  lease=secrets.token_hex(32);args={"token_hash":token,"request_id":req,"fingerprint":fingerprint,"lease":lease}
- reservation=bridge("ai_task_reserve",**args,role=payload["role"],prompt=payload["task"]) if persist else bridge("ai_quota_reserve",**args)
+ reservation=bridge("ai_task_reserve",**args,**({"workflow_id":workflow_id} if workflow_id else {}),role=payload["role"],prompt=payload["task"]) if persist else bridge("ai_quota_reserve",**args)
  if reservation.get("granted") is not True:return {"status":"paused","request_id":req,"message":"Quota hết hoặc yêu cầu đã được ghi nhận; không gọi lại.","reservation":reservation.get("status")}
  # Never replay an ambiguous upstream failure. Only an explicit 429 can fall back.
  def bounded(slot,key,role,task,mode):

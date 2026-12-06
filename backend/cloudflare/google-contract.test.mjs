@@ -6,7 +6,7 @@ import worker,{dispatch} from './worker-google.mjs';
 const a='a@example.invalid',b='b@example.invalid',ta='a'.repeat(64),tb='b'.repeat(64);
 function setup(){
  const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
- for(const n of ['schema.sql','migration-google-contract.sql','migration-ai-ledger.sql','migration-devices.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-vault.sql'])sql.exec(readFileSync(new URL(n,import.meta.url),'utf8'));
+ for(const n of ['schema.sql','migration-google-contract.sql','migration-ai-ledger.sql','migration-devices.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-vault.sql','migration-ai-workflows.sql'])sql.exec(readFileSync(new URL(n,import.meta.url),'utf8'));
  const db={prepare(s){return {bind(...args){return {async first(){return sql.prepare(s).get(...args)||null},async all(){return {results:sql.prepare(s).all(...args)}},async run(){return {meta:{changes:Number(sql.prepare(s).run(...args).changes)}}}}}}},async batch(stmts){sql.exec('BEGIN');try{const results=[];for(const stmt of stmts){results.push(await stmt.all())}sql.exec('COMMIT');return results}catch(e){sql.exec('ROLLBACK');throw e}}};
  return {sql,env:{DB:db,OFFICE_AUTH_ENV:'preview',OFFICE_GOOGLE_ALLOWED_EMAILS:a+','+b,OFFICE_HMAC_KEY_V1:'12'.repeat(32),OFFICE_AI_VAULT_KEY_V1:'34'.repeat(32)}};
 }
@@ -72,4 +72,46 @@ test('encrypted role vault has isolated owner, independent keys, CAS and safe me
  assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary,null);
  sql.prepare("UPDATE ai_role_vault SET ciphertext=(CASE substr(ciphertext,1,1) WHEN '0' THEN '1' ELSE '0' END)||substr(ciphertext,2) WHERE role='mia'").run();
  await assert.rejects(call('ai_vault_credentials',{token_hash:ta,role:'mia'}),{status:503});
+});
+
+test('workflow creation and ordered reservations are durable, owner-bound and not replayed',async()=>{
+ const {env}=setup();env.OFFICE_AI_WORKFLOW_ENABLED='1';
+ const call=(action,data={})=>dispatch({action,...data},env.DB,env,{});
+ await call('google_login',{email:a,sub:'fixture-a',token_hash:ta});await call('google_login',{email:b,sub:'fixture-b',token_hash:tb});
+ const wid='cccccccc-1111-1111-1111-111111111111',id1='aaaaaaaa-1111-1111-1111-111111111111',id2='bbbbbbbb-1111-1111-1111-111111111111';
+ const stage=(role,request_id)=>({role,request_id,revision:1,primary:{provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary'},fallback:null,auto:false});
+ const plan=[stage('atlas',id1),stage('mia',id2)],args={token_hash:ta,workflow_id:wid,goal:'synthetic goal',plan};
+ const initial=await call('ai_workflow_create',args);assert.equal(initial.workflow.stages[0].status,'pending');
+ assert.deepEqual(await call('ai_workflow_create',args),initial);
+ await assert.rejects(call('ai_workflow_create',{...args,goal:'changed'}),{status:409});
+ assert.deepEqual((await call('ai_workflow_list',{token_hash:tb})).workflows,[]);
+ await assert.rejects(call('ai_workflow_get',{token_hash:tb,workflow_id:wid}),{status:404});
+ const r=(s)=>({token_hash:ta,workflow_id:wid,request_id:s.request_id,role:s.role,prompt:'fixture',fingerprint:'a'.repeat(64),lease:'b'.repeat(64)});
+ await assert.rejects(call('ai_task_reserve',{...r(plan[0]),workflow_id:undefined}),{status:409});
+ await assert.rejects(call('ai_task_reserve',r(plan[1])),{status:409});
+ assert.equal((await call('ai_task_reserve',r(plan[0]))).granted,true);
+ assert.equal((await call('ai_task_reserve',{...r(plan[0]),lease:'c'.repeat(64)})).granted,false);
+ await call('ai_task_finish',{...r(plan[0]),status:'completed',draft:'first draft',provider:'Groq',model:'fixture'});
+ const saved=(await call('ai_workflow_get',{token_hash:ta,workflow_id:wid})).workflow;
+ assert.equal(saved.stages[0].status,'completed');assert.equal(saved.stages[0].has_draft,true);assert.equal(saved.stages[1].status,'pending');
+ const task=(await call('ai_task_get',{token_hash:ta,request_id:id1})).task;
+ await call('ai_task_decide',{token_hash:ta,request_id:id1,review_sha256:task.review_sha256,decision:'rejected'});
+ await assert.rejects(call('ai_task_reserve',r(plan[1])),{status:409});
+ assert.equal((await call('ai_quota_status',{token_hash:ta})).own,2);
+});
+test('workflow stage can advance only after completed predecessor and cannot steal pre-existing request',async()=>{
+ const {env}=setup();env.OFFICE_AI_WORKFLOW_ENABLED='1';
+ const call=(action,data={})=>dispatch({action,...data},env.DB,env,{});
+ await call('google_login',{email:a,sub:'fixture-a',token_hash:ta});
+ const wid='cccccccc-1111-1111-1111-111111111112',ids=['aaaaaaaa-1111-1111-1111-111111111112','bbbbbbbb-1111-1111-1111-111111111112'];
+ const plan=['atlas','eva'].map((role,i)=>({role,request_id:ids[i],revision:1,primary:{provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary'},fallback:null,auto:false}));
+ const args={token_hash:ta,workflow_id:wid,goal:'fixture',plan};
+ const r=i=>({token_hash:ta,request_id:ids[i],role:plan[i].role,prompt:'fixture',fingerprint:'a'.repeat(64),lease:'b'.repeat(64)});
+ await call('ai_workflow_create',args);
+ await call('ai_task_reserve',{...r(0),workflow_id:wid});
+ await call('ai_task_finish',{...r(0),status:'completed',draft:'fixture',provider:'Groq',model:'fixture'});
+ assert.equal((await call('ai_task_reserve',{...r(1),workflow_id:wid})).granted,true);
+ await call('ai_task_finish',{...r(1),status:'review',draft:'partial',provider:'Groq',model:'fixture'});
+ assert.equal((await call('ai_workflow_get',{token_hash:ta,workflow_id:wid})).workflow.stages[1].status,'review');
+ await assert.rejects(call('ai_workflow_create',{...args,workflow_id:'cccccccc-1111-1111-1111-111111111113'}),{status:409});
 });

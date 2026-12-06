@@ -13,13 +13,13 @@
     },
     {
       "path": "agent.css",
-      "size": 71627,
-      "sha1": "f5dee1064fefffec7684b6baa31bb75946c661dd"
+      "size": 73494,
+      "sha1": "6dc2901839363d97e81555d44e89ba0b1b80d0dd"
     },
     {
       "path": "agent.html",
-      "size": 10756,
-      "sha1": "cfcd35ce1000fe5ee5678f721908eb95dd9d9ba0"
+      "size": 13629,
+      "sha1": "b48e7b822d17c78fcf4d5f3f031029f512d43d95"
     },
     {
       "path": "agent.mjs",
@@ -770,6 +770,11 @@
       "path": "textures/feebd3f063b1907353eb2da9d80cc4e981faed73d88b74271c620e86c84d950e.webp",
       "size": 275526,
       "sha1": "a4ebb2c3a0520088fa6b96609acc9acb5f9a00c8"
+    },
+    {
+      "path": "workflow-ui.mjs",
+      "sha1": "630351e92550c2ad9b3886cfa4d6ff8c0c25d83c",
+      "size": 11002
     }
   ]
 }
