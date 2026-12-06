@@ -131,6 +131,10 @@ test('extended providers are disabled by default and vault policy is explicit an
  assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary.api_key,'synthetic-key-zai');
  assert.ok(!JSON.stringify(sql.prepare('SELECT * FROM ai_role_vault').all()).includes('synthetic-key'));
  assert.deepEqual((await call('ai_vault_list',{token_hash:tb})).roles,[]);
+ env.OFFICE_AI_TEST_QUOTA_ENABLED='1';env.OFFICE_AI_EVAL_TEST_PROVIDERS='Cohere,NVIDIA NIM';
+ const capability=await call('ai_vault_list',{token_hash:ta});assert.equal(capability.providers.length,6);assert.equal(capability.testProviders.length,8);
+ await call('ai_vault_save',{...args,role:'leo',primary:{provider:'NVIDIA NIM',model:'fixture/model',api_key:'synthetic-key-nim'}});
+ assert.ok(!JSON.stringify(await call('ai_vault_list',{token_hash:ta})).includes('synthetic-key-nim'));
  env.OFFICE_AI_EVALUATION_MODE='1';
  assert.equal((await call('ai_vault_list',{token_hash:ta})).providers.length,9);
  delete env.OFFICE_AI_EXTENDED_FREE_PROVIDERS;

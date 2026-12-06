@@ -5,16 +5,16 @@ const source=await readFile(new URL('./public/settings-studio.mjs',import.meta.u
 const html=await readFile(new URL('./public/ai-settings.html',import.meta.url),'utf8');
 const tick=()=>new Promise(r=>setImmediate(r));
 const ids=['settings-form','vault-status','vault-login','vault-retry','vault-card','vault-badge','vault-config','vault-details','vault-technical','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','search','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
-function fixture({enabled=true,initialStatus=200,providers}={}){
+function fixture({enabled=true,initialStatus=200,providers,testProviders}={}){
  const el=(tag='')=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},dispatchEvent(e){this.events[e.type]?.(e)},setAttribute(){},replaceChildren(...c){this.children=c.flatMap(v=>v?.tag==='fragment'?v.children:[v])},append(...c){this.children.push(...c)},add(c){this.children.push(c)},querySelectorAll(t){return this.children.filter(x=>x.tag===t)},querySelector(t){return this.children.find(x=>'.'+x.className===t)}});
  const n=Object.fromEntries(ids.map(id=>[id,Object.assign(el(),{id})])),calls=[];
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let j;if(d.action==='ai_account_vault_list'&&calls.length===1&&initialStatus!==200)return {ok:false,status:initialStatus,json:async()=>({error:'fixture'})};
-  if(d.action==='ai_account_vault_list')j={enabled,owner_id:'fixture-owner',roles:[],providers};
+  if(d.action==='ai_account_vault_list')j={enabled,owner_id:'fixture-owner',roles:[],providers,testProviders};
   else{const pub=(v,name)=>v?{provider:v.provider,model:v.model,connection:'vault-'+d.role+'-'+name,has_key:true,approved_until:Math.floor(Date.now()/1000)+2000}:null;j={saved:{role:d.role,revision:d.revision+1,auto:d.auto,primary:pub(d.primary,'primary'),fallback:pub(d.fallback,'fallback')}}}
   return {ok:true,json:async()=>j};
  };
  const doc={getElementById:id=>n[id],createDocumentFragment:()=>el('fragment'),createElement:el,createTextNode:s=>s};
- new Function('document','window','fetch','Option','Event','confirm',source)(doc,{addEventListener(){}},fetch,function(t,v){this.value=v},class{constructor(type){this.type=type}},()=>true);
+ new Function('document','window','fetch','Option','Event','confirm',source)(doc,{addEventListener(){}},fetch,function(t,v){this.value=v;this.text=t},class{constructor(type){this.type=type}},()=>true);
  return {n,calls};
 }
 test('password inputs are masked; no browser storage of any keys',()=>{
@@ -88,3 +88,5 @@ test('all nine providers visible, new choices locked until server capability agr
  assert.equal(active.calls[1].primary.provider,'Z.ai');
  assert.equal(active.n['primary-api-key'].value,'');
 });
+
+test('evaluation provider option is labelled test-only while unsupported Mistral is locked',async()=>{const {n,calls}=fixture({providers:['Groq','Z.ai'],testProviders:['Groq','Z.ai','NVIDIA NIM']});await tick();const opts=n['primary-provider'].children;assert.match(opts.find(o=>o.value==='NVIDIA NIM').text,/chỉ kiểm tra mẫu/);assert.equal(opts.find(o=>o.value==='NVIDIA NIM').disabled,false);assert.equal(opts.find(o=>o.value==='Mistral AI').disabled,true);n['primary-provider'].value='NVIDIA NIM';n['primary-model'].value='fixture/model';n['primary-api-key'].value='synthetic-nim-key';n['vault-confirm'].checked=true;n['settings-form'].events.submit({preventDefault(){}});await tick();assert.equal(calls[1].primary.provider,'NVIDIA NIM');assert.equal(n['primary-api-key'].value,'')});

@@ -17,11 +17,18 @@ ENDPOINTS={
  "NVIDIA NIM":"https://integrate.api.nvidia.com/v1/chat/completions"}
 CF_ROUTE=r"([a-f0-9]{32})/(@cf/openai/gpt-oss-(?:20b|120b))"
 ZAI_FREE=("glm-4.7-flash","glm-4.5-flash","glm-4.6v-flash")
-POLICY_KEYS=("OFFICE_AI_EXTENDED_FREE_PROVIDERS","OFFICE_AI_EVALUATION_MODE","VERCEL_ENV")
+POLICY_KEYS=("OFFICE_AI_EXTENDED_FREE_PROVIDERS","OFFICE_AI_EVALUATION_MODE","OFFICE_AI_EVAL_TEST_PROVIDERS","VERCEL_ENV")
 def enabled_providers(env):
  requested={p.strip() for p in env.get("OFFICE_AI_EXTENDED_FREE_PROVIDERS","").split(",")}
  evaluation=env.get("OFFICE_AI_EVALUATION_MODE")=="1" and env.get("VERCEL_ENV")=="preview"
  return [*LEGACY,*[p for p in EXTENDED if p in requested and (p not in EVALUATION or evaluation)]]
+def test_providers(env):
+ # Separate synthetic probes from real editorial tasks. No account is assumed
+ # to have free entitlement; an expiring user approval is still mandatory.
+ active=enabled_providers(env)
+ requested={p.strip() for p in env.get("OFFICE_AI_EVAL_TEST_PROVIDERS","").split(",")}
+ if env.get("OFFICE_AI_TEST_QUOTA_ENABLED")!="1":return active
+ return [*active,*[p for p in EXTENDED if p in ("Cohere","SambaNova","NVIDIA NIM","Mistral AI") and p in requested and p not in active]]
 def valid_model(provider,model):
  if provider not in ENDPOINTS or not isinstance(model,str) or len(model)>160:return False
  if provider=="Cloudflare Workers AI":return bool(re.fullmatch(CF_ROUTE,model))

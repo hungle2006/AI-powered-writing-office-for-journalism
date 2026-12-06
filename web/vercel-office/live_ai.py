@@ -4,7 +4,7 @@ from http.client import HTTPException
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 ROLES=("atlas","sofia","leo","oliver","mia","noah","eva","kai","emma","luna","hugo","iris")
-from provider_policy import ENDPOINTS,enabled_providers,valid_model,target
+from provider_policy import ENDPOINTS,enabled_providers,test_providers,valid_model,target
 # A 503 may be returned after inference began. Only an explicit rate-limit
 # rejection is safe to route to a second provider without human review.
 RETRY={429}
@@ -53,7 +53,7 @@ def groq_permission_error(error):
 def authorized(value,env=os.environ):
  secret=env.get("OFFICE_AI_ACCESS_TOKEN","")
  return len(secret)>=32 and len(value)<=512 and hmac.compare_digest(value.encode(),("Bearer "+secret).encode())
-def catalog(env=os.environ):
+def catalog(env=os.environ,mode="task"):
  try:
   entries=json.loads(env.get("OFFICE_AI_FREE_CONNECTIONS","[]"))
   if not isinstance(entries,list) or len(entries)>100:raise ValueError()
@@ -63,7 +63,7 @@ def catalog(env=os.environ):
    name=x.get("connection","");provider=x.get("provider","");model=x.get("model","");key=x.get("key_env","")
    if not all(isinstance(v,str) for v in (name,provider,model,key)):raise ValueError()
    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}",name) or not valid_model(provider,model) or not re.fullmatch(r"OFFICE_AI_KEY_[A-Z0-9_]{1,48}",key) or x.get("free_confirmed") is not True:raise ValueError()
-   if provider not in enabled_providers(env):continue
+   if provider not in (test_providers(env) if mode=="test" else enabled_providers(env)) or (mode!="test" and x.get("test_only") is True):continue
    slot=(provider,model,name)
    if slot in result:raise ValueError()
    value=env.get(key,"")
@@ -227,7 +227,7 @@ def call_provider(slot,key,role,task,mode,progress=None):
   code=e.code
   detail=groq_permission_error(e) if slot[0]=="Groq" and code==403 else None
   e.close();diag["http_status"]=code if type(code) is int and 100<=code<=599 else None
-  messages={400:("bad_request","Nhà cung cấp từ chối tham số hoặc model (HTTP 400)"),401:("authentication","Nhà cung cấp từ chối xác thực (HTTP 401)"),403:("permission","Nhà cung cấp từ chối quyền truy cập (HTTP 403)"),404:("model_not_found","Model hoặc endpoint không khả dụng (HTTP 404)"),429:("rate_limit","Nhà cung cấp giới hạn yêu cầu (HTTP 429)"),503:("provider_unavailable","Nhà cung cấp tạm thời không khả dụng (HTTP 503)")}
+  messages={400:("bad_request","Nhà cung cấp từ chối tham số hoặc model (HTTP 400)"),401:("authentication","Nhà cung cấp từ chối xác thực (HTTP 401)"),402:("payment_required","Nhà cung cấp yêu cầu thanh toán hoặc credit (HTTP 402); Free Only không tự mua credit"),403:("permission","Nhà cung cấp từ chối quyền truy cập (HTTP 403)"),404:("model_not_found","Model hoặc endpoint không khả dụng (HTTP 404)"),429:("rate_limit","Nhà cung cấp giới hạn yêu cầu (HTTP 429)"),503:("provider_unavailable","Nhà cung cấp tạm thời không khả dụng (HTTP 503)")}
   kind,message=detail or messages.get(code,("provider_http_error","Nhà cung cấp trả lỗi HTTP"))
   raise Problem(code if code in messages else 502,message,report(kind)) from None
  except (TimeoutError,socket.timeout):raise Problem(504,"Hết thời gian chờ nhà cung cấp; không tự gửi lại",report("timeout")) from None
@@ -245,7 +245,7 @@ def execute(data,env=os.environ,adapter=call_provider):
  if not isinstance(task,str) or not task.strip() or len(task)>6000:raise Problem(400,"Nhiệm vụ cần từ 1 đến 6000 ký tự")
  primary=validate_slot(data.get("primary"))
  fallback=validate_slot(data.get("fallback")) if data.get("auto") is True else None
- allowed=catalog(env);attempts=[]
+ allowed=catalog(env,mode);attempts=[]
  for label,slot in (("primary",primary),("fallback",fallback)):
   if slot is None or (label=="fallback" and slot==primary):continue
   if slot not in allowed:

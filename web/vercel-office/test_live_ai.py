@@ -188,6 +188,20 @@ class ExtendedProviders(unittest.TestCase):
     req=opener.return_value.open.call_args.args[0]
     self.assertEqual(req.host,host);self.assertEqual(json.loads(req.data)["model"],actual)
     self.assertEqual(req.get_header("Authorization"),"Bearer synthetic-key")
+ def test_evaluation_probes_are_explicit_and_never_task_routes(self):
+  from provider_policy import enabled_providers,test_providers
+  env={"OFFICE_AI_EVAL_TEST_PROVIDERS":"Cohere,SambaNova,NVIDIA NIM,Mistral AI,Z.ai","OFFICE_AI_TEST_QUOTA_ENABLED":"1","VERCEL_ENV":"production"}
+  self.assertEqual(set(test_providers(env)),set(enabled_providers(env))|{"Cohere","SambaNova","NVIDIA NIM","Mistral AI"})
+  self.assertEqual(test_providers({**env,"OFFICE_AI_TEST_QUOTA_ENABLED":"0"}),enabled_providers(env))
+  for provider in ("Cohere","SambaNova","NVIDIA NIM","Mistral AI"):
+   slot={"provider":provider,"model":"fixture","connection":"eval"}
+   keys={**env,"OFFICE_AI_KEY_EVAL":"synthetic-key","OFFICE_AI_FREE_CONNECTIONS":json.dumps([{**slot,"key_env":"OFFICE_AI_KEY_EVAL","free_confirmed":True}])}
+   self.assertEqual(catalog(keys),{})
+   self.assertEqual(len(catalog(keys,"test")),1)
+   invoked=[]
+   self.assertEqual(execute({**D,"primary":slot,"fallback":None,"auto":False},keys,lambda *a:invoked.append(a) or "OK")["status"],"completed")
+   self.assertEqual(invoked[0][3],"Trả lời đúng một từ: OK.")
+   self.assertEqual(execute({**D,"mode":"task","task":"private","primary":slot,"fallback":None,"auto":False},keys,lambda *a:self.fail("task must be blocked"))["status"],"paused")
  def test_disabled_provider_never_enters_catalog(self):
   entry={"provider":"Z.ai","model":"glm-4.7-flash","connection":"fixture","key_env":"OFFICE_AI_KEY_ZAI","free_confirmed":True}
   env={"OFFICE_AI_KEY_ZAI":"fixture-key","OFFICE_AI_FREE_CONNECTIONS":json.dumps([entry])}
