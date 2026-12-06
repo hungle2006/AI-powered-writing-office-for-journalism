@@ -30,16 +30,16 @@ function controls(){
 }
 async function status(){
  if(busy||checking)return;
- const role=currentRole();checking=true;ready=false;testReady=false;testSeparate=false;catalog=[];statusRole=null;controls();setHealth('pending','Đang kiểm tra tài khoản và hạn mức…');
+ const role=currentRole();checking=true;ready=false;testReady=false;testSeparate=false;catalog=[];statusRole=null;controls();setHealth('pending','Đang kiểm tra tài khoản và trạng thái AI…');
  try{
   const j=await post({action:'ai_account_status',role});
   if(j.freeOnly!==true||typeof j.enabled!=='boolean')throw Error('Trạng thái AI không hợp lệ');
   statusRole=role;vaultMode=j.vault===true;savedRoute=j.savedRoute||null;vaultOwner=j.vaultOwner;vaultRevision=j.vaultRevision;
   catalog=Array.isArray(j.approvedConnections)?j.approvedConnections.filter(x=>x&&['provider','model','connection'].every(k=>typeof x[k]==='string')):[];
-  ready=j.enabled===true&&j.code==='ready'&&catalog.length>0&&Number.isInteger(j.remainingRequests)&&j.remainingRequests>0;
+  ready=j.enabled===true&&j.code==='ready'&&catalog.length>0&&(j.taskNoAppRateLimit===true&&j.remainingRequests===null||Number.isInteger(j.remainingRequests)&&j.remainingRequests>0);
   testSeparate=j.testSeparate===true;
   testReady=(testSeparate?j.testEnabled===true:ready)&&catalog.length>0;
-  const taskNote=ready?'Đã xác thực · '+j.remainingRequests+' nhiệm vụ còn lại; chưa kiểm chứng provider.':(j.reason||'AI chưa được bật.')+quotaHint(j);
+  const taskNote=ready?(j.taskNoAppRateLimit===true?'Đã xác thực · Nhiệm vụ AI không giới hạn lượt từ website; quota provider vẫn áp dụng.':'Đã xác thực · '+j.remainingRequests+' nhiệm vụ còn lại; chưa kiểm chứng provider.'):(j.reason||'AI chưa được bật.')+quotaHint(j);
   setHealth(ready||testReady?'ready':'locked',taskNote+(testSeparate?(testReady?(j.testNoAppRateLimit===true?' · Kiểm tra API không giới hạn lượt từ website, không trừ quota nhiệm vụ.':' · Kiểm tra riêng khả dụng, không trừ quota nhiệm vụ.'):' · Kiểm tra riêng chưa sẵn sàng.'):''));
 
   approved.textContent=catalog.length?'Kết nối được duyệt: '+catalog.map(x=>x.provider+' / '+x.model+' / '+x.connection).join(' · '):'Chưa có kết nối được duyệt cho tài khoản.';

@@ -26,7 +26,7 @@ function clearCommand(message='Chưa xác minh dữ liệu nhiệm vụ.'){
 }
 function commandProvider(data){
  const n=data.remainingRequests;
- $('command-provider').textContent=(data.enabled===true?'Cấu hình được duyệt; chưa kiểm chứng provider.':'AI đang khóa hoặc hết quota.')+(Number.isSafeInteger(n)&&n>=0?' · '+n+' yêu cầu ứng dụng còn lại.':' · Chưa xác minh quota.');
+ $('command-provider').textContent=(data.enabled===true?'Cấu hình được duyệt; chưa kiểm chứng provider.':'AI đang khóa hoặc hết quota.')+(data.taskNoAppRateLimit===true&&n===null?' · Không giới hạn lượt nhiệm vụ từ website; quota provider vẫn áp dụng.':Number.isSafeInteger(n)&&n>=0?' · '+n+' yêu cầu ứng dụng còn lại.':' · Chưa xác minh quota.');
 }
 function validCounts(v){
  return v&&commandKeys.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)&&v.total===v.reserved+v.completed+v.failed+v.paused+v.review&&v.completed===v.waiting_approval+v.approved+v.rejected+v.revision_requested;
@@ -118,7 +118,7 @@ async function history(){
 }
 async function refresh(){
  if(busy||checking)return;
- checking=true;ready=false;clearCommand('Đang kiểm tra dữ liệu…');controls();status('Đang kiểm tra phiên và quota…');
+ checking=true;ready=false;clearCommand('Đang kiểm tra dữ liệu…');controls();status('Đang kiểm tra phiên và trạng thái AI…');
  try{
   const session=await api('status');
   if(!session.user){const e=Error('Cần đăng nhập');e.status=401;throw e}
@@ -135,9 +135,9 @@ async function refresh(){
     $('provider').value=p<0?'':String(p);$('fallback').value=f<0?'':String(f);
     if(route.auto&&f<0){$('provider').value='';}
    }
-   ready=data.enabled===true&&data.code==='ready'&&catalog.length>0&&Number.isInteger(data.remainingRequests)&&data.remainingRequests>0;
+   ready=data.enabled===true&&data.code==='ready'&&catalog.length>0&&(data.taskNoAppRateLimit===true&&data.remainingRequests===null||Number.isInteger(data.remainingRequests)&&data.remainingRequests>0);
    $('provider-note').textContent=data.reason||'AI chưa sẵn sàng';
-   $('quota').textContent=ready?data.remainingRequests+' yêu cầu còn lại theo quota ứng dụng (không phải số dư provider)':(data.reason||'Chưa cho phép gọi AI.')+quotaHint(data);
+   $('quota').textContent=ready?(data.taskNoAppRateLimit===true?'Không giới hạn lượt nhiệm vụ từ website · Hạn mức thực tế của provider vẫn áp dụng.':data.remainingRequests+' yêu cầu còn lại theo quota ứng dụng (không phải số dư provider)'):(data.reason||'Chưa cho phép gọi AI.')+quotaHint(data);
    status(ready?'Đã xác thực · Free Only':'Đã đăng nhập · AI đang khóa');
   }catch(e){applyCatalog([]);$('provider-note').textContent=e.message;$('quota').textContent='Chưa cho phép gọi AI.';if(e.status===401)throw e;status('Đã đăng nhập · AI chưa sẵn sàng')}
   if(authenticated){await overview();await history()}

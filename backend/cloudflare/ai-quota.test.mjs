@@ -53,3 +53,21 @@ test('separate smoke tests do not spend task quota, no application rate cap and 
  assert.deepEqual(await aiQuota(db,owner,{action:'ai_quota_status'},now,env),before);
  await assert.rejects(aiQuota(db,owner,data(500,'ai_test_reserve'),now,{}),{status:503});
 });
+
+test('unlimited tasks accept distinct requests beyond both old caps while preserving fences',async()=>{
+ const db=setup(),env={OFFICE_AI_TASK_QUOTA_UNLIMITED:'1',OFFICE_AI_TEST_QUOTA_ENABLED:'1'};
+ for(let i=1;i<=3;i++)assert.equal((await aiQuota(db,owner,data(i),now)).granted,true);
+ assert.equal((await aiQuota(db,owner,data(4),now)).granted,false);
+ assert.deepEqual(await aiQuota(db,owner,{action:'ai_quota_status'},now,env),{appRateLimited:false,ownCap:null,totalCap:null,nextAvailableAt:null});
+ for(let i=4;i<=103;i++)assert.equal((await aiQuota(db,owner,data(i),now,env)).granted,true);
+ for(let i=1;i<=20;i++)assert.equal((await aiQuota(db,other,data(i),now,env)).granted,true);
+ assert.equal((await aiQuota(db,owner,data(103),now,env)).granted,false);
+ await assert.rejects(aiQuota(db,owner,{...data(103),fingerprint:'c'.repeat(64)},now,env),{status:409});
+ await assert.rejects(aiQuota(db,owner,{...data(103,'ai_quota_finish'),lease:'c'.repeat(64),status:'completed'},now,env),{status:409});
+ assert.equal((await aiQuota(db,owner,{...data(103,'ai_quota_finish'),status:'completed'},now,env)).status,'completed');
+ assert.equal((await aiQuota(db,other,data(103,'ai_quota_get'),now,env)).status,'unknown');
+ await assert.rejects(aiQuota(db,owner,data(103,'ai_test_reserve'),now,env),{status:409});
+ assert.equal((await aiQuota(db,owner,data(104,'ai_test_reserve'),now,env)).granted,true);
+ await assert.rejects(aiQuota(db,owner,data(104),now,env),{status:409});
+ assert.equal((await aiQuota(db,owner,data(105),now)).status,'quota_exhausted');
+});

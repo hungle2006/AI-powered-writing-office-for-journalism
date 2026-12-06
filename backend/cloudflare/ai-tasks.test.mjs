@@ -42,3 +42,18 @@ test('blocked final clears earlier checkpoint',async()=>{
  await aiQuota(db,owner,{...req,action:'ai_task_finish',status:'review'},now+1);
  assert.equal((await aiQuota(db,owner,{action:'ai_task_get',request_id:req.request_id},now+2)).task.draft,null);
 });
+
+test('unlimited mode supports saved tasks for all twelve roles and retains draft review',async()=>{
+ const db=setup(),env={OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
+ const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
+ for(let i=0;i<36;i++){
+  const request_id=String(i+1).padStart(8,'0')+'-1111-1111-1111-111111111111',role=roles[i%12];
+  assert.equal((await aiQuota(db,owner,{...reserve,request_id,role},now,env)).granted,true);
+  assert.equal((await aiQuota(db,owner,{...finish,request_id},now+1,env)).status,'completed');
+  const {task}=await aiQuota(db,owner,{action:'ai_task_get',request_id},now+2,env);
+  assert.equal(task.role,role);assert.equal(task.status,'completed');assert.match(task.review_sha256,/^[a-f0-9]{64}$/);
+  assert.equal((await aiQuota(db,other,{action:'ai_task_get',request_id},now+2,env)).task,null);
+ }
+ assert.equal(db.sql.prepare('SELECT COUNT(*) AS n FROM ai_task_records').get().n,36);
+ assert.equal((await aiQuota(db,owner,{action:'ai_task_overview'},now+2,env)).totals.waiting_approval,36);
+});
