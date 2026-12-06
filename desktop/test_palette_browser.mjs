@@ -31,8 +31,8 @@ try{
    await page.emulateMedia({colorScheme:scheme});
    for(const id of ['primary-provider','fallback-provider']){
     const select=page.locator('#'+id);await select.scrollIntoViewIfNeeded();await select.focus();
-    const a=await select.evaluate(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),c=e.closest('.connection-card').getBoundingClientRect();return {appearance:s.appearance,outlineOffset:parseFloat(s.outlineOffset),radius:parseFloat(s.borderRadius),height:r.height,contained:r.left>=c.left&&r.right<=c.right,scheme:s.colorScheme,arrow:s.backgroundImage,options:e.options.length}});
-    assert.equal(a.appearance,'none');assert.ok(a.outlineOffset<=0);assert.ok(a.radius>=9);assert.equal(a.contained,true);assert.equal(a.scheme,'dark');assert.match(a.arrow,/gradient/);assert.equal(a.options,4);
+    const a=await select.evaluate(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),c=e.closest('.connection-card').getBoundingClientRect();return {appearance:s.appearance,outlineOffset:parseFloat(s.outlineOffset),radius:parseFloat(s.borderRadius),height:r.height,contained:r.left>=c.left&&r.right<=c.right,scheme:s.colorScheme,arrow:s.backgroundImage,options:[...e.options].map(o=>({value:o.value,disabled:o.disabled}))}});
+    assert.equal(a.appearance,'none');assert.ok(a.outlineOffset<=0);assert.ok(a.radius>=9);assert.equal(a.contained,true);assert.equal(a.scheme,'dark');assert.match(a.arrow,/gradient/);assert.deepEqual(a.options.map(o=>o.value),['','Groq','Google Gemini','OpenRouter Free','Cloudflare Workers AI','Cohere','SambaNova','Z.ai','Mistral AI','NVIDIA NIM']);assert.deepEqual(a.options.map(o=>o.disabled),[false,false,false,false,true,true,true,true,true,true]);
     if(viewport.width<=800)assert.ok(a.height>=48);
     await select.selectOption('Groq');assert.equal(await select.inputValue(),'Groq');
     assert.equal(await page.locator('#'+id.replace('-provider','-model')).isDisabled(),false);
