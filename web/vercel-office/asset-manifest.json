@@ -8,8 +8,8 @@
     },
     {
       "path": "account-ai.mjs",
-      "size": 8868,
-      "sha1": "2f6d2ef21f245668059ce30248b43c9b48a582f1"
+      "size": 8994,
+      "sha1": "643b8ae24694e1a3b4018bb02637eee2cd7b1e05"
     },
     {
       "path": "agent.css",
@@ -43,8 +43,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 13544,
-      "sha1": "ec1f1d0c346b315cad607761c11bc41e53995b43"
+      "size": 13526,
+      "sha1": "9d7e2abdbabb4413d03de69660cf78181eae4210"
     },
     {
       "path": "ai-task-shared.mjs",

@@ -28,7 +28,7 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
   if(!separateTests)return {enabled:false};
   // A missing migration is a closed gate, never authorization to call a provider.
   await q('SELECT request_id FROM ai_connection_tests LIMIT 1').first();
-  return {enabled:true,ownerPerMinute:2,totalPerMinute:12,countsTowardTaskQuota:false};
+  return {enabled:true,appRateLimited:false,countsTowardTaskQuota:false};
  }
  // Read/review remains available even with invalid quota configuration.
  const {ownCap,totalCap}=['ai_quota_status','ai_quota_reserve','ai_task_reserve'].includes(d.action)?quotaPolicy(env):{ownCap:6,totalCap:24};
@@ -103,14 +103,15 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
    return {status:row.status};
   }
   const workflowGuard=env.OFFICE_AI_WORKFLOW_ENABLED==='1'?" AND NOT EXISTS(SELECT 1 FROM ai_workflows w,json_each(w.plan_json) p WHERE w.owner_id=? AND json_extract(p.value,'$.request_id')=?)":"";
-  const row=await q("INSERT INTO ai_connection_tests(owner_id,request_id,fingerprint,lease,created_at,status) SELECT ?,?,?,?,?,'reserved' WHERE (SELECT COUNT(*) FROM ai_connection_tests WHERE owner_id=? AND created_at>?)<2 AND (SELECT COUNT(*) FROM ai_connection_tests WHERE created_at>?)<12 AND NOT EXISTS(SELECT 1 FROM ai_request_ledger WHERE owner_id=? AND request_id=?)"+workflowGuard+" ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING status",owner,d.request_id,d.fingerprint,d.lease,now,owner,now-60,now-60,owner,d.request_id,...(workflowGuard?[owner,d.request_id]:[])).first();
+  const row=await q("INSERT INTO ai_connection_tests(owner_id,request_id,fingerprint,lease,created_at,status) SELECT ?,?,?,?,?,'reserved' WHERE NOT EXISTS(SELECT 1 FROM ai_request_ledger WHERE owner_id=? AND request_id=?)"+workflowGuard+" ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING status",owner,d.request_id,d.fingerprint,d.lease,now,owner,d.request_id,...(workflowGuard?[owner,d.request_id]:[])).first();
   if(row)return {granted:true,status:row.status};
   const prior=await q('SELECT status,fingerprint FROM ai_connection_tests WHERE owner_id=? AND request_id=?',owner,d.request_id).first();
   if(prior&&prior.fingerprint!==d.fingerprint)fail(409,'ID yêu cầu đã dùng cho nội dung khác');
   const task=await q('SELECT request_id FROM ai_request_ledger WHERE owner_id=? AND request_id=?',owner,d.request_id).first();
   if(task)fail(409,'ID thuộc nhiệm vụ đã ghi nhận');
   if(workflowGuard){const bound=await q("SELECT w.workflow_id FROM ai_workflows w,json_each(w.plan_json) p WHERE w.owner_id=? AND json_extract(p.value,'$.request_id')=?",owner,d.request_id).first();if(bound)fail(409,'ID thuộc quy trình điều phối')}
-  return {granted:false,status:prior?.status||'test_rate_limited'};
+  if(!prior)fail(409,'Không xác minh được yêu cầu kiểm tra');
+  return {granted:false,status:prior.status};
  }
  if(['ai_quota_reserve','ai_task_reserve'].includes(d.action)){
   // Workflow stage IDs are bound to their owner, role, and ordered predecessors.

@@ -255,13 +255,13 @@ class IndependentConnectionTest(unittest.TestCase):
   def bridge(action,**kw):
    calls.append(action)
    if action=="status":return {"user":{"id":OWNER}}
-   if action=="ai_test_status":return {"enabled":True,"countsTowardTaskQuota":False}
+   if action=="ai_test_status":return {"enabled":True,"countsTowardTaskQuota":False,"appRateLimited":False}
    if action=="ai_quota_status":return {"own":6,"ownCap":6,"total":24,"totalCap":24,"windowSeconds":86400}
    if action=="ai_test_reserve":return {"granted":True}
    if action=="ai_test_finish":return {"status":kw["status"]}
    raise AssertionError(action)
   status=dispatch_account({"action":"ai_account_status"},"session",bridge,env,lambda:NOW,lambda *a:self.fail("provider"))
-  self.assertFalse(status["enabled"]);self.assertTrue(status["testEnabled"])
+  self.assertFalse(status["enabled"]);self.assertTrue(status["testEnabled"]);self.assertTrue(status["testNoAppRateLimit"])
   calls.clear()
   def probe(slot,key,role,task,mode):sent.append((task,mode));return "OK"
   result=dispatch_account({**REQ,"payload":{**REQ["payload"],"task":"private task must not be sent"}},"session",bridge,env,lambda:NOW,probe)

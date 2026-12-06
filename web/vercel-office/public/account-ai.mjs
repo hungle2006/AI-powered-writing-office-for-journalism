@@ -40,7 +40,7 @@ async function status(){
   testSeparate=j.testSeparate===true;
   testReady=(testSeparate?j.testEnabled===true:ready)&&catalog.length>0;
   const taskNote=ready?'Đã xác thực · '+j.remainingRequests+' nhiệm vụ còn lại; chưa kiểm chứng provider.':(j.reason||'AI chưa được bật.')+quotaHint(j);
-  setHealth(ready||testReady?'ready':'locked',taskNote+(testSeparate?(testReady?' · Kiểm tra riêng khả dụng, không trừ quota nhiệm vụ.':' · Kiểm tra riêng chưa sẵn sàng.'):''));
+  setHealth(ready||testReady?'ready':'locked',taskNote+(testSeparate?(testReady?(j.testNoAppRateLimit===true?' · Kiểm tra API không giới hạn lượt từ website, không trừ quota nhiệm vụ.':' · Kiểm tra riêng khả dụng, không trừ quota nhiệm vụ.'):' · Kiểm tra riêng chưa sẵn sàng.'):''));
 
   approved.textContent=catalog.length?'Kết nối được duyệt: '+catalog.map(x=>x.provider+' / '+x.model+' / '+x.connection).join(' · '):'Chưa có kết nối được duyệt cho tài khoản.';
  }catch(e){setHealth('error',e.message+' — kiểm tra đăng nhập Cloud và cấu hình.');approved.textContent='Không xác minh được kết nối.'}
