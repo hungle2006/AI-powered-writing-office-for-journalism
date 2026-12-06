@@ -1,5 +1,5 @@
 """Stateless, synthetic demo only. Replays the deterministic fixture on approval."""
-import json, tempfile, os
+import tempfile, os
 from pathlib import Path
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
