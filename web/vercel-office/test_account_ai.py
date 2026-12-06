@@ -80,6 +80,16 @@ class Account(unittest.TestCase):
   def adapter(slot,*args):
    calls.append(slot);raise Upstream(503,"unknown")
   self.assertEqual(self.run_req(adapter=adapter)["status"],"review");self.assertEqual(len(calls),1)
+ def test_partial_is_review_and_saved_only_with_consent(self):
+  calls=[]
+  def bridge(action,**kw):
+   calls.append((action,kw));return self.bridge(action,**kw)
+  def adapter(*args):raise Upstream(502,"token limit",{"code":"token_limit","http_status":200},"partial visible text")
+  payload={**REQ["payload"],"mode":"task","task":"fixture","save_history":True}
+  r=dispatch_account({**REQ,"payload":payload},"session",bridge,ENV,lambda:NOW,adapter)
+  self.assertEqual(r["status"],"review");self.assertEqual(r["partial_text"],"partial visible text")
+  self.assertEqual(calls[-1][1]["status"],"review");self.assertEqual(calls[-1][1]["draft"],"partial visible text")
+  self.assertEqual(len([x for x in calls if x[0]=="ai_task_reserve"]),1)
  def test_finish_uncertain(self):
   self.finish_error=True;self.assertEqual(self.run_req()["status"],"review")
  def test_no_consent(self):
@@ -178,6 +188,10 @@ class Availability(unittest.TestCase):
     result=self.status();self.assertEqual(result["remainingRequests"],remaining)
     self.assertEqual(result["enabled"],remaining>0)
     self.assertEqual(result["code"],"ready" if remaining else "quota_exhausted")
+ def test_expiry_hint_and_configured_caps(self):
+  self.quota={"own":24,"ownCap":24,"total":24,"totalCap":96,"windowSeconds":86400,"nextAvailableAt":NOW+120}
+  result=self.status();self.assertEqual(result["remainingRequests"],0);self.assertEqual(result["quota"]["nextAvailableAt"],NOW+120)
+  self.quota["nextAvailableAt"]="unsafe";self.assertNotIn("nextAvailableAt",self.status()["quota"])
  def test_auth_errors_are_not_downgraded_to_configuration_diagnostics(self):
   for code in (401,403):
    self.quota=Problem(code,"auth failure")

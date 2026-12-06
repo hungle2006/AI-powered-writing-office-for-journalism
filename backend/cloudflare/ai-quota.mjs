@@ -7,15 +7,38 @@ async function reviewDigest(owner,id,draft){
  const bytes=new TextEncoder().encode(JSON.stringify(['office.review.v1',owner,id,draft]));
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 }
-export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
+// Limits are server-controlled, in reserved attempt units (2 per request).
+// Default stays unchanged until an operator explicitly configures both caps.
+export function quotaPolicy(env={}){
+ const own=env.OFFICE_AI_OWNER_ATTEMPTS_24H,total=env.OFFICE_AI_TOTAL_ATTEMPTS_24H;
+ if(own===undefined&&total===undefined)return {ownCap:6,totalCap:24};
+ const valid=(s,min,max)=>typeof s==='string'&&/^[1-9][0-9]{0,2}$/.test(s)&&Number(s)>=min&&Number(s)<=max&&Number(s)%2===0;
+ if(!valid(own,6,48)||!valid(total,24,192)||Number(total)<Number(own))fail(503,'Cấu hình hạn mức AI chưa hợp lệ');
+ return {ownCap:Number(own),totalCap:Number(total)};
+}
+export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={}){
  if(!uuid(owner))fail(401,'Cần đăng nhập');
  const q=(sql,...args)=>db.prepare(sql).bind(...args);
  // Conservative fixed request-count limits; two provider attempts reserved per request.
  // Keep reservations even after failure, including ambiguous completion.
- const ownCap=6,totalCap=24,cutoff=now-86400;
+ const cutoff=now-86400;
+ // Read/review remains available even with invalid quota configuration.
+ const {ownCap,totalCap}=['ai_quota_status','ai_quota_reserve','ai_task_reserve'].includes(d.action)?quotaPolicy(env):{ownCap:6,totalCap:24};
  if(d.action==='ai_quota_status'){
   const row=await q('SELECT COALESCE(SUM(CASE WHEN owner_id=? THEN reserved ELSE 0 END),0) AS own, COALESCE(SUM(reserved),0) AS total FROM ai_request_ledger WHERE created_at>?',owner,cutoff).first();
-  return {own:row.own,ownCap,total:row.total,totalCap,windowSeconds:86400};
+  const next=async(used,cap,forOwner)=>{
+   const needed=used-cap+2;if(needed<=0)return now;
+   const filter=forOwner?' AND owner_id=?':'';
+   const query='SELECT MIN(created_at) AS first FROM (SELECT created_at,SUM(reserved) OVER (ORDER BY created_at RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS freed FROM ai_request_ledger WHERE created_at>?'+filter+') WHERE freed>=?';
+   const value=await q(query,cutoff,...(forOwner?[owner]:[]),needed).first();
+   return Number.isSafeInteger(value?.first)?value.first+86400:null;
+  };
+  let nextAvailableAt=null;
+  if(row.own>ownCap-2||row.total>totalCap-2){
+   const a=await next(row.own,ownCap,true),b=await next(row.total,totalCap,false);
+   if(a!==null&&b!==null)nextAvailableAt=Math.max(a,b);
+  }
+  return {own:row.own,ownCap,total:row.total,totalCap,windowSeconds:86400,nextAvailableAt};
  }
  if(d.action==='ai_task_overview'){
   // Counts cover all owner-saved V1 tasks, not the 30-item history window.
@@ -78,11 +101,18 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000)){
   if(existing&&existing.fingerprint!==d.fingerprint)fail(409,'ID yêu cầu đã dùng cho nội dung khác');
   return {granted:false,status:existing?.status||'quota_exhausted'};
  }
+ if(d.action==='ai_task_checkpoint'){
+  if(typeof d.draft!=='string'||!d.draft.trim()||d.draft.length>12000||!['Groq','Google Gemini','OpenRouter Free'].includes(d.provider)||typeof d.model!=='string'||!d.model||d.model.length>160)fail(400,'Checkpoint không hợp lệ');
+  const row=await q("UPDATE ai_task_records SET draft=?,provider=?,model=? WHERE owner_id=? AND request_id=? AND finished_at IS NULL AND (draft IS NULL OR substr(?,1,length(draft))=draft) AND EXISTS(SELECT 1 FROM ai_request_ledger l WHERE l.owner_id=? AND l.request_id=? AND l.fingerprint=? AND l.lease=? AND l.status='reserved') RETURNING request_id",d.draft,d.provider,d.model,owner,d.request_id,d.draft,owner,d.request_id,d.fingerprint,d.lease).first();
+  if(!row)fail(409,'Checkpoint không còn hợp lệ');
+  return {saved:true};
+ }
  if(d.action==='ai_task_finish'){
   if(!['completed','paused','failed','review'].includes(d.status))fail(400,'Trạng thái không hợp lệ');
   const completed=d.status==='completed';
-  if(completed&&(typeof d.draft!=='string'||!d.draft.trim()||d.draft.length>12000||!['Groq','Google Gemini','OpenRouter Free'].includes(d.provider)||typeof d.model!=='string'||!d.model||d.model.length>160))fail(400,'Bản nháp không hợp lệ');
-  const record=q("UPDATE ai_task_records SET draft=?,provider=?,model=?,finished_at=? WHERE owner_id=? AND request_id=? AND finished_at IS NULL AND EXISTS(SELECT 1 FROM ai_request_ledger l WHERE l.owner_id=? AND l.request_id=? AND l.fingerprint=? AND l.lease=? AND l.status='reserved') RETURNING request_id",completed?d.draft:null,completed?d.provider:null,completed?d.model:null,now,owner,d.request_id,owner,d.request_id,d.fingerprint,d.lease);
+  const hasDraft=completed||(d.status==='review'&&d.draft!=null);
+  if(hasDraft&&(typeof d.draft!=='string'||!d.draft.trim()||d.draft.length>12000||!['Groq','Google Gemini','OpenRouter Free'].includes(d.provider)||typeof d.model!=='string'||!d.model||d.model.length>160))fail(400,'Bản nháp không hợp lệ');
+  const record=q("UPDATE ai_task_records SET draft=?,provider=?,model=?,finished_at=? WHERE owner_id=? AND request_id=? AND finished_at IS NULL AND EXISTS(SELECT 1 FROM ai_request_ledger l WHERE l.owner_id=? AND l.request_id=? AND l.fingerprint=? AND l.lease=? AND l.status='reserved') RETURNING request_id",hasDraft?d.draft:null,hasDraft?d.provider:null,hasDraft?d.model:null,now,owner,d.request_id,owner,d.request_id,d.fingerprint,d.lease);
   const finish=q("UPDATE ai_request_ledger SET status=? WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' AND EXISTS(SELECT 1 FROM ai_task_records t WHERE t.owner_id=? AND t.request_id=? AND t.finished_at=?) RETURNING status",d.status,owner,d.request_id,d.fingerprint,d.lease,owner,d.request_id,now);
   const [a,b]=await db.batch([record,finish]);
   if(!a.results?.[0]||!b.results?.[0])fail(409,'Reservation không còn hợp lệ');

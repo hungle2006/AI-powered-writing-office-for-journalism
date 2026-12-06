@@ -76,7 +76,9 @@ def account_status(owner,token,bridge,env,now):
  try:
   quota=bridge("ai_quota_status",token_hash=token)
   if not isinstance(quota,dict) or any(type(quota.get(k)) is not int or quota[k]<0 for k in ("own","ownCap","total","totalCap","windowSeconds")) or min(quota["ownCap"],quota["totalCap"],quota["windowSeconds"])<=0 or quota["total"]<quota["own"]:raise ValueError()
+  next_at=quota.get("nextAvailableAt")
   quota={k:quota[k] for k in ("own","ownCap","total","totalCap","windowSeconds")}
+  if type(next_at) is int and now<next_at<=now+quota["windowSeconds"]:quota["nextAvailableAt"]=next_at
  except Exception as error:
   if getattr(error,"status",None) in (401,403):raise
   return {**result,"code":"quota_unavailable","reason":"Chưa xác minh được sổ hạn mức AI trên Cloud; chưa thể chạy AI"}
@@ -168,20 +170,34 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    current_catalog=live_ai.catalog(current) if current is not None else {}
   except (Problem,live_ai.Problem):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu") from None
   if slot not in current_catalog or not secrets.compare_digest(key.encode(),current_catalog[slot].encode()):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu")
-  try:return adapter(slot,key,role,task,mode)
+  def checkpoint(text):
+   # Only user-opted saved tasks may write response text to Cloud.
+   try:bridge("ai_task_checkpoint",**args,draft=text,provider=slot[0],model=slot[1])
+   except Exception:pass # Final fenced write may still succeed; never retry inference.
+  try:
+   if adapter is live_ai.call_provider and persist and slot[0]=="Google Gemini":
+    return adapter(slot,key,role,task,mode,progress=checkpoint)
+   return adapter(slot,key,role,task,mode)
   except live_ai.Problem as e:
-   if e.status==503:raise live_ai.Problem(502,"Kết quả chưa xác định; cần kiểm tra thủ công") from None
+   if e.status==503:raise live_ai.Problem(502,str(e) if e.diagnostic else "Nhà cung cấp tạm thời không khả dụng (HTTP 503); không gửi lại",e.diagnostic) from None
    raise
  try:
   result=live_ai.execute(payload,env=allowed,adapter=bounded)
   terminal=result.get("status","review")
   if terminal=="failed" and any(x.get("code") in (502,504) for x in result.get("attempts",[])):terminal="review"
   if terminal not in ("completed","paused","failed","review"):terminal="review"
+  # This line contains only transport metadata and request ID; no prompts, keys,
+  # model content, raw provider response or reasoning. Existing quota remains.
+  diagnostics=[x["diagnostic"] for x in result.get("attempts",[]) if isinstance(x.get("diagnostic"),dict)]
+  if isinstance(result.get("diagnostic"),dict) and result["diagnostic"] not in diagnostics:diagnostics.append(result["diagnostic"])
+  if diagnostics:print("office_ai_diagnostic "+json.dumps({"request_id":req,"status":terminal,"attempts":diagnostics},ensure_ascii=True,separators=(",",":")),flush=True)
  except Exception:
   result={"status":"review","message":"Không xác định được kết quả; không tự gửi lại"};terminal="review"
  try:
   if persist:
    saved={"draft":result.get("text"),"provider":result.get("provider"),"model":result.get("model")} if terminal=="completed" else {}
+   if terminal=="review" and result.get("partial_text") and result.get("provider") and result.get("model"):
+    saved={"draft":result["partial_text"],"provider":result["provider"],"model":result["model"]}
    bridge("ai_task_finish",**args,status=terminal,**saved)
   else:bridge("ai_quota_finish",**args,status=terminal)
  except Exception:return {"status":"review","request_id":req,"message":"Chưa ghi nhận kết quả; không gửi lại yêu cầu."}

@@ -134,7 +134,7 @@ export async function dispatch(d,db,env,ctx){
  if(action==='status')return {user:userView(u),configured:true};
  if(['device_begin','device_list','device_revoke'].includes(action))return deviceAction(db,owner,d,now);
  if(['ai_vault_list','ai_vault_save','ai_vault_credentials'].includes(action))return vaultAction(db,env,owner,d,now);
- if(['ai_quota_status','ai_quota_get','ai_quota_reserve','ai_quota_finish','ai_task_list','ai_task_get','ai_task_reserve','ai_task_finish','ai_task_decide','ai_task_overview'].includes(action))return aiQuota(db,owner,d,now);
+ if(['ai_quota_status','ai_quota_get','ai_quota_reserve','ai_quota_finish','ai_task_list','ai_task_get','ai_task_reserve','ai_task_checkpoint','ai_task_finish','ai_task_decide','ai_task_overview'].includes(action))return aiQuota(db,owner,d,now,env);
  if(typeof action==='string'&&action.startsWith('agent_'))return agentDispatch(d,env,ctx,owner,now);
  if(action==='list'){const rows=await q("SELECT id,json_extract(payload,'$.topic') topic,json_extract(payload,'$.kind') kind,json_extract(payload,'$.status') status,revision,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC LIMIT 100",owner).all();return {projects:rows.results}}
  if(action==='create'){

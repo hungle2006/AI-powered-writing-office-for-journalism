@@ -40,5 +40,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/cloud.py": {
+      "maxDuration": 180
+    }
+  }
 }
