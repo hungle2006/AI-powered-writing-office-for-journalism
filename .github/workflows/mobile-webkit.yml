@@ -1,0 +1,25 @@
+name: Mobile WebKit acceptance
+on:
+  push:
+    branches: ['main', 'work/**']
+    paths: ['web/vercel-office/public/**', 'desktop/test_mobile_webkit.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
+  pull_request:
+    paths: ['web/vercel-office/public/**', 'desktop/test_mobile_webkit.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile-webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --ignore-scripts --omit=optional --no-audit --no-fund --no-package-lock
+        working-directory: desktop
+      - run: npx --no-install playwright-core install --with-deps webkit
+        working-directory: desktop
+      - run: node test_mobile_webkit.mjs
+        working-directory: desktop
