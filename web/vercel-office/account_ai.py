@@ -170,13 +170,18 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   if slot not in current_catalog or not secrets.compare_digest(key.encode(),current_catalog[slot].encode()):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu")
   try:return adapter(slot,key,role,task,mode)
   except live_ai.Problem as e:
-   if e.status==503:raise live_ai.Problem(502,"Kết quả chưa xác định; cần kiểm tra thủ công") from None
+   if e.status==503:raise live_ai.Problem(502,str(e) if e.diagnostic else "Nhà cung cấp tạm thời không khả dụng (HTTP 503); không gửi lại",e.diagnostic) from None
    raise
  try:
   result=live_ai.execute(payload,env=allowed,adapter=bounded)
   terminal=result.get("status","review")
   if terminal=="failed" and any(x.get("code") in (502,504) for x in result.get("attempts",[])):terminal="review"
   if terminal not in ("completed","paused","failed","review"):terminal="review"
+  # This line contains only transport metadata and request ID; no prompts, keys,
+  # model content, raw provider response or reasoning. Existing quota remains.
+  diagnostics=[x["diagnostic"] for x in result.get("attempts",[]) if isinstance(x.get("diagnostic"),dict)]
+  if isinstance(result.get("diagnostic"),dict) and result["diagnostic"] not in diagnostics:diagnostics.append(result["diagnostic"])
+  if diagnostics:print("office_ai_diagnostic "+json.dumps({"request_id":req,"status":terminal,"attempts":diagnostics},ensure_ascii=True,separators=(",",":")),flush=True)
  except Exception:
   result={"status":"review","message":"Không xác định được kết quả; không tự gửi lại"};terminal="review"
  try:

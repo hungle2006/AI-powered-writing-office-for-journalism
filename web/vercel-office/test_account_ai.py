@@ -80,6 +80,16 @@ class Account(unittest.TestCase):
   def adapter(slot,*args):
    calls.append(slot);raise Upstream(503,"unknown")
   self.assertEqual(self.run_req(adapter=adapter)["status"],"review");self.assertEqual(len(calls),1)
+ def test_partial_is_review_not_approved_or_saved(self):
+  calls=[]
+  def bridge(action,**kw):
+   calls.append((action,kw));return self.bridge(action,**kw)
+  def adapter(*args):raise Upstream(502,"token limit",{"code":"token_limit","http_status":200},"partial visible text")
+  payload={**REQ["payload"],"mode":"task","task":"fixture","save_history":True}
+  r=dispatch_account({**REQ,"payload":payload},"session",bridge,ENV,lambda:NOW,adapter)
+  self.assertEqual(r["status"],"review");self.assertEqual(r["partial_text"],"partial visible text")
+  self.assertEqual(calls[-1][1]["status"],"review");self.assertNotIn("draft",calls[-1][1])
+  self.assertEqual(len([x for x in calls if x[0]=="ai_task_reserve"]),1)
  def test_finish_uncertain(self):
   self.finish_error=True;self.assertEqual(self.run_req()["status"],"review")
  def test_no_consent(self):

@@ -73,6 +73,21 @@ class ProviderTransport(unittest.TestCase):
    self.assertEqual(payload["max_tokens"],2048)
    self.assertEqual(payload["reasoning_effort"],"low")
    self.assertEqual(opener.return_value.open.call_count,1)
+ def test_length_retains_only_visible_partial_and_diagnostics(self):
+  with self.assertRaises(Problem) as e:self.call_with_response({"choices":[{"finish_reason":"length","message":{"content":"partial","reasoning_content":"private thought"}}],"usage":{"prompt_tokens":12,"completion_tokens":25,"completion_tokens_details":{"reasoning_tokens":20},"secret":"hidden"}})
+  self.assertEqual(e.exception.partial,"partial")
+  self.assertEqual(e.exception.diagnostic["code"],"token_limit")
+  self.assertEqual(e.exception.diagnostic["usage"],{"prompt_tokens":12,"completion_tokens":25,"reasoning_tokens":20})
+  self.assertNotIn("private thought",json.dumps(e.exception.diagnostic))
+  for reason in ("content_filter","tool_calls"):
+   with self.assertRaises(Problem) as err:self.call_with_response({"choices":[{"finish_reason":reason,"message":{"content":"do not expose"}}]})
+   self.assertIsNone(err.exception.partial)
+ def test_complete_diagnostics(self):
+  r=self.call_with_response({"choices":[{"finish_reason":"stop","message":{"content":"OK"}}],"usage":{"total_tokens":10}})
+  self.assertEqual(r,"OK");self.assertEqual(r.diagnostic["http_status"],200);self.assertEqual(r.diagnostic["usage"],{"total_tokens":10})
+ def test_tool_request_even_with_stop_never_accepted(self):
+  with self.assertRaises(Problem) as e:self.call_with_response({"choices":[{"finish_reason":"stop","message":{"content":"text","tool_calls":[{}]}}]})
+  self.assertEqual(e.exception.diagnostic["code"],"tool_request")
  def test_malformed_response(self):
   for response in (b"not-json",{},[],{"choices":[]},{"choices":[{"finish_reason":"stop","message":{"content":None}}]}):
    with self.subTest(response=response),self.assertRaises(Problem) as err:self.call_with_response(response)
@@ -81,7 +96,7 @@ class ProviderTransport(unittest.TestCase):
   with self.assertRaises(Problem) as err:self.call_with_response({"choices":[{"finish_reason":"stop","message":{"content":"x"*12001}}]})
   self.assertEqual(err.exception.status,502)
  def test_response_byte_budget(self):
-  with self.assertRaises(Problem) as err:self.call_with_response(b"x"*262145)
+  with self.assertRaises(Problem) as err:self.call_with_response(b"x"*1048577)
   self.assertEqual(err.exception.status,502)
  def test_transport_errors_are_sanitized_without_replay(self):
   for failure,code in ((HTTPError("https://provider.invalid",429,"private-test-key",{},io.BytesIO(b"private-source")),429),(HTTPError("https://provider.invalid",503,"private-test-key",{},io.BytesIO(b"private-source")),503),(URLError("private-test-key"),504)):
