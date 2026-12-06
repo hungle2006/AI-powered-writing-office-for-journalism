@@ -85,8 +85,23 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
  }
  if(!hex(d.fingerprint)||!hex(d.lease))fail(400,'Reservation không hợp lệ');
  if(['ai_quota_reserve','ai_task_reserve'].includes(d.action)){
+  // Workflow stage IDs are bound to their owner, role, and ordered predecessors.
+  // No browser-supplied workflow flag is forwarded by the ordinary gateway.
+  let workflowGuard='',workflowArgs=[];
+  if(env.OFFICE_AI_WORKFLOW_ENABLED==='1'){
+   const bound=await q("SELECT w.workflow_id,p.key AS position,json_extract(p.value,'$.role') AS role,w.plan_json FROM ai_workflows w,json_each(w.plan_json) p WHERE w.owner_id=? AND json_extract(p.value,'$.request_id')=?",owner,d.request_id).first();
+   if(bound){
+    if(d.workflow_id!==bound.workflow_id||d.action!=='ai_task_reserve'||d.role!==bound.role)fail(409,'ID thuộc quy trình điều phối');
+    const blocked=await q("SELECT COUNT(*) AS n FROM json_each(?) p LEFT JOIN ai_request_ledger l ON l.owner_id=? AND l.request_id=json_extract(p.value,'$.request_id') LEFT JOIN ai_task_records t ON t.owner_id=l.owner_id AND t.request_id=l.request_id LEFT JOIN ai_task_reviews r ON r.owner_id=l.owner_id AND r.request_id=l.request_id WHERE CAST(p.key AS INTEGER)<? AND (l.status IS NULL OR l.status!='completed' OR t.draft IS NULL OR t.role!=json_extract(p.value,'$.role') OR r.decision IN ('rejected','revision_requested'))",bound.plan_json,owner,bound.position).first();
+    if(blocked.n>0)fail(409,'Bước trước chưa hoàn tất hoặc cần sửa');
+    // Re-check dependency and ownership inside the reservation INSERT, not just at preflight.
+    workflowGuard=" AND EXISTS(SELECT 1 FROM ai_workflows w,json_each(w.plan_json) p WHERE w.owner_id=? AND w.workflow_id=? AND json_extract(p.value,'$.request_id')=? AND json_extract(p.value,'$.role')=? AND NOT EXISTS(SELECT 1 FROM json_each(w.plan_json) prev LEFT JOIN ai_request_ledger l ON l.owner_id=w.owner_id AND l.request_id=json_extract(prev.value,'$.request_id') LEFT JOIN ai_task_records t ON t.owner_id=l.owner_id AND t.request_id=l.request_id LEFT JOIN ai_task_reviews r ON r.owner_id=l.owner_id AND r.request_id=l.request_id WHERE CAST(prev.key AS INTEGER)<CAST(p.key AS INTEGER) AND (l.status IS NULL OR l.status!='completed' OR t.draft IS NULL OR t.role!=json_extract(prev.value,'$.role') OR r.decision IN ('rejected','revision_requested'))))";
+    workflowArgs=[owner,d.workflow_id,d.request_id,d.role];
+   }else if(d.workflow_id!==undefined)fail(409,'Không tìm thấy bước quy trình');
+   else{workflowGuard=" AND NOT EXISTS(SELECT 1 FROM ai_workflows w,json_each(w.plan_json) p WHERE w.owner_id=? AND json_extract(p.value,'$.request_id')=?)";workflowArgs=[owner,d.request_id]}
+  }else if(d.workflow_id!==undefined)fail(503,'Bộ điều phối chưa bật');
   // One conditional atomic write, never authorize an existing reservation on retry.
-  const reservation=q("INSERT INTO ai_request_ledger(owner_id,request_id,fingerprint,lease,created_at,reserved,status) SELECT ?,?,?,?,?,2,'reserved' WHERE (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE owner_id=? AND created_at>?)<=? AND (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE created_at>?)<=? ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING status",owner,d.request_id,d.fingerprint,d.lease,now,owner,cutoff,ownCap-2,cutoff,totalCap-2);
+  const reservation=q("INSERT INTO ai_request_ledger(owner_id,request_id,fingerprint,lease,created_at,reserved,status) SELECT ?,?,?,?,?,2,'reserved' WHERE (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE owner_id=? AND created_at>?)<=? AND (SELECT COALESCE(SUM(reserved),0) FROM ai_request_ledger WHERE created_at>?)<=?"+workflowGuard+" ON CONFLICT(owner_id,request_id) DO NOTHING RETURNING status",owner,d.request_id,d.fingerprint,d.lease,now,owner,cutoff,ownCap-2,cutoff,totalCap-2,...workflowArgs);
   let row;
   if(d.action==='ai_task_reserve'){
    if(!['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].includes(d.role)||typeof d.prompt!=='string'||!d.prompt.trim()||d.prompt.length>6000)fail(400,'Nhiệm vụ không hợp lệ');

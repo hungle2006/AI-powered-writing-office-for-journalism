@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const src=await readFile(new URL('./public/workflow-ui.mjs',import.meta.url),'utf8');
+const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
+const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-run-consent','workflow-next','workflow-preview','workflow-input','workflow-draft'];
+const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
+const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
+function fixture({failure=false,stored=false,disabled=false}={}){
+ const make=(tag='')=>({tag,children:[],events:{},dataset:{},value:'',checked:false,disabled:false,hidden:false,textContent:'',addEventListener(k,f){this.events[k]=f},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c.flatMap(x=>x.tag==='fragment'?x.children:[x])},add(x){this.children.push(x)},get options(){return this.children}});
+ const n=Object.fromEntries(ids.map(id=>[id,make()])),calls=[],events={};
+ const slot=role=>({provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',has_key:true,approved_until:Math.floor(Date.now()/1000)+3600});
+ const stage=role=>({role,request_id:'stage-'+role,status:'pending',has_draft:false,decision:null,primary:slot(role),fallback:null,auto:false,revision:1});
+ let workflow=stored?{workflow_id:wid,goal:'saved',stages:[{...stage('atlas'),status:'completed',has_draft:true},stage('mia')]}:null;
+ const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let r;
+  if(d.action==='ai_account_workflow_list')r={enabled:!disabled,owner_id:owner,workflows:workflow?[workflow]:[]};
+  else if(d.action==='ai_account_vault_list')r={enabled:true,owner_id:owner,roles:roles.map(role=>({role,primary:slot(role),revision:1,auto:false}))};
+  else if(d.action==='status')r={user:{id:owner}};
+  else if(d.action==='ai_account_workflow_create'){workflow={workflow_id:wid,goal:d.goal,stages:d.roles.map(stage)};r={workflow}}
+  else if(d.action==='ai_account_workflow_get')r={workflow};
+  else if(d.action==='ai_account_workflow_preview')r={status:'ready',request_id:d.request_id,input_sha256:'a'.repeat(64),primary:slot('atlas'),prompt:'Dữ liệu bước '+d.request_id};
+  else if(d.action==='ai_account_workflow_step'){assert.equal(d.input_sha256,'a'.repeat(64));const s=workflow.stages.find(x=>x.request_id===d.request_id);s.status=failure?'review':'completed';s.has_draft=!failure;r={status:s.status,workflow}}
+  else if(d.action==='ai_account_task')r={task:{request_id:d.request_id,status:'completed',draft:'saved draft'}};
+  else throw Error(d.action);
+  return {ok:true,json:async()=>JSON.parse(JSON.stringify(r))};
+ };
+ const doc={getElementById:id=>n[id],createElement:make,createDocumentFragment:()=>make('fragment'),addEventListener(k,f){events[k]=f},hidden:false};
+ new Function('document','window','fetch','crypto','Option',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v});
+ return {n,calls,events};
+}
+test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=3'));assert.ok(!/localStorage|sessionStorage/.test(src))});
+async function authorize(n){
+ await n['workflow-preview'].onclick();assert.equal(n['workflow-input'].hidden,false);assert.match(n['workflow-input'].textContent,/Dữ liệu bước/);
+ assert.equal(n['workflow-next'].disabled,true);n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();
+}
+test('plan and exact step consent; each next step needs a new preview once',async()=>{
+ const {n,calls}=fixture();await n['workflow-refresh'].onclick();n['workflow-goal'].value='test goal';n['workflow-goal'].oninput();
+ assert.equal(n['workflow-create'].disabled,true);n['workflow-consent'].checked=true;n['workflow-consent'].onchange();await n['workflow-create'].onclick();
+ n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();assert.equal(n['workflow-next'].disabled,true);
+ assert.equal(calls.filter(x=>x.action==='ai_account_workflow_step').length,0);
+ for(const id of ['atlas','sofia','mia','eva','emma']) {
+  await authorize(n);
+  assert.equal(calls.filter(x=>x.action==='ai_account_workflow_step').at(-1).request_id,'stage-'+id);
+  assert.equal(n['workflow-next'].disabled,true);
+ }
+ assert.equal(calls.filter(x=>x.action==='ai_account_workflow_step').length,5);
+});
+test('review stops chain and does not retry',async()=>{
+ const {n,calls}=fixture({failure:true});await n['workflow-refresh'].onclick();n['workflow-goal'].value='goal';n['workflow-consent'].checked=true;n['workflow-consent'].onchange();await n['workflow-create'].onclick();await authorize(n);
+ assert.equal(calls.filter(x=>x.action==='ai_account_workflow_step').length,1);assert.equal(n['workflow-preview'].disabled,true);
+});
+test('saved workflow reload is read-only until exact next-step consent',async()=>{
+ const {n,calls}=fixture({stored:true});await n['workflow-refresh'].onclick();n['workflow-list'].value=wid;await n['workflow-list'].onchange();
+ assert.equal(n['workflow-next'].disabled,true);assert.equal(calls.filter(x=>x.action==='ai_account_workflow_step').length,0);
+ await authorize(n);
+ assert.deepEqual(calls.filter(x=>x.action==='ai_account_workflow_step').map(x=>x.request_id),['stage-mia']);
+});
+test('disabled server does not create plan or call AI',async()=>{
+ const {n,calls}=fixture({disabled:true});await n['workflow-refresh'].onclick();n['workflow-goal'].value='goal';n['workflow-consent'].checked=true;n['workflow-consent'].onchange();await n['workflow-create'].onclick();
+ assert.equal(n['workflow-create'].disabled,true);assert.equal(calls.length,1);
+});

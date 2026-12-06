@@ -1,4 +1,5 @@
 import unittest,json,io
+from http.client import IncompleteRead, RemoteDisconnected
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from live_ai import execute,authorized,Problem,catalog,call_provider
@@ -114,6 +115,28 @@ class ProviderTransport(unittest.TestCase):
  def test_content_is_not_silently_truncated(self):
   with self.assertRaises(Problem) as err:self.call_with_response({"choices":[{"finish_reason":"stop","message":{"content":"x"*12001}}]})
   self.assertEqual(err.exception.status,502)
+ def test_provider_choice_is_unambiguous(self):
+  good={"finish_reason":"stop","message":{"content":"OK"}}
+  for choices in ([good,good],{"0":good},[{**good,"index":1}],[{**good,"index":False}]):
+   with self.subTest(choices=choices),self.assertRaises(Problem) as e:self.call_with_response({"choices":choices})
+   self.assertEqual(e.exception.diagnostic["code"],"invalid_response")
+ def test_ledger_output_limit_uses_utf16_units(self):
+  for result,reason,code in (("🌿"*6001,"stop","text_too_large"),("🌿"*6001,"length","token_limit"),(chr(0xd800),"stop","invalid_response")):
+   with self.subTest(reason=reason,code=code),self.assertRaises(Problem) as e:
+    self.call_with_response({"choices":[{"finish_reason":reason,"message":{"content":result}}]})
+   self.assertEqual(e.exception.diagnostic["code"],code)
+   self.assertIsNone(e.exception.partial)
+  self.assertEqual(len(self.call_with_response({"choices":[{"finish_reason":"stop","message":{"content":"🌿"*6000}}]})),6000)
+ def test_truncated_transport_never_falls_back(self):
+  for failure in (IncompleteRead(b"private-source"),RemoteDisconnected("private-key"),ConnectionResetError("private-key")):
+   with self.subTest(error=type(failure).__name__),patch("live_ai.build_opener") as opener:
+    opener.return_value.open.return_value.__enter__.return_value.read.side_effect=failure
+    r=execute({**D,"mode":"task","task":"private-source"},ENV)
+    self.assertEqual(r["status"],"failed")
+    self.assertEqual(r["diagnostic"]["code"],"transport_error")
+    self.assertEqual(len(r["attempts"]),1)
+    self.assertNotIn("private-",json.dumps(r))
+    self.assertEqual(opener.return_value.open.call_count,1)
  def test_response_byte_budget(self):
   with self.assertRaises(Problem) as err:self.call_with_response(b"x"*1048577)
   self.assertEqual(err.exception.status,502)
