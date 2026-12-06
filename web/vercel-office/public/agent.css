@@ -622,3 +622,23 @@ html body.agent-studio .result-paper #result-empty svg {color:var(--ec-cyan)!imp
 .command-metrics small,.command-roles small{font-size:11px;line-height:1.35;color:inherit;opacity:.85}
 .command-metrics strong{font-size:19px;font-variant-numeric:tabular-nums}.command-roles strong{font-size:11px;font-weight:550;line-height:1.45}
 @media(max-width:380px){.command-roles{grid-template-columns:1fr}}
+
+/* Multi-agent control panel stays inside existing responsive compose pane. */
+html body.agent-studio .workflow-panel{min-width:0;margin-top:14px;padding:12px;overflow-wrap:anywhere}
+.workflow-panel summary{cursor:pointer;font-weight:700;line-height:1.5}
+.workflow-panel>p{margin:8px 0;line-height:1.55;font-size:12px}
+.workflow-panel>label{display:block;margin:12px 0 5px;font-size:12px;line-height:1.5}
+.workflow-panel>textarea,.workflow-panel>select{box-sizing:border-box;width:100%;min-width:0}
+.workflow-actions{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0}
+.workflow-actions button,.workflow-panel>button{min-height:36px;max-width:100%;white-space:normal}
+.workflow-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.workflow-roles label{display:flex;align-items:flex-start;gap:6px;border:1px solid #60728d88;border-radius:8px;padding:7px;min-width:0;background:#24354a55}
+.workflow-roles label>span{min-width:0;display:grid;gap:4px}
+.workflow-roles small,.workflow-stages small{font-size:11px;line-height:1.4;color:inherit;opacity:.85;overflow-wrap:anywhere}
+.workflow-stages{padding:0;list-style:none;display:grid;gap:6px}
+.workflow-stages li{display:grid;gap:4px;min-width:0;padding:8px;border:1px solid #60728d80;border-radius:8px}
+.workflow-stages li[data-state="completed"]{border-color:#8ac6ad}
+.workflow-stages li[data-state="review"],.workflow-stages li[data-state="failed"]{border-color:#ffd0a4}
+.workflow-stages li button{width:fit-content;max-width:100%;min-height:32px}
+#workflow-draft{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;padding:10px;border:1px solid #60728d;border-radius:8px;background:#101a2b;color:#e5ecf8;font-size:12px;line-height:1.6}
+@media(max-width:430px){.workflow-roles{grid-template-columns:1fr}.workflow-actions button{flex:1 1 135px;min-height:44px}}
