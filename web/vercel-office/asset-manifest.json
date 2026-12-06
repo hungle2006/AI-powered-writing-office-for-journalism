@@ -18,8 +18,8 @@
     },
     {
       "path": "agent.html",
-      "size": 10759,
-      "sha1": "86b3e39685dffd08bfea601a0b922156d47eb3e8"
+      "size": 10772,
+      "sha1": "9d6a3872557924761d11e79e346039702ad5fd91"
     },
     {
       "path": "agent.mjs",
@@ -43,8 +43,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 12785,
-      "sha1": "eeb045dd0197a15ec5d55ffd2f180e6c85b2c989"
+      "size": 12798,
+      "sha1": "739bb766b03e98eede47f956f506636a7a56d8e4"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -208,8 +208,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 10400,
-      "sha1": "e251fbd1919aaed411bc4747e49261d2e7888785"
+      "size": 10413,
+      "sha1": "f97b1c022ec46abe18e96d7947f9f945f5aa4764"
     },
     {
       "path": "cloud.mjs",
@@ -288,8 +288,8 @@
     },
     {
       "path": "devices.html",
-      "size": 2129,
-      "sha1": "7d32e05f3b387a05175960cfecfdb44c6df2293b"
+      "size": 2142,
+      "sha1": "2b69890be5b1b8c998df3f6f5568418e2cbba0cf"
     },
     {
       "path": "devices.mjs",
@@ -308,8 +308,8 @@
     },
     {
       "path": "downloads.html",
-      "size": 3855,
-      "sha1": "b50dda5717d1efaa7d3ddd2850fdda3c5166c35f"
+      "size": 3868,
+      "sha1": "11e055eab6df9bdee8c51e755771762a5f28d445"
     },
     {
       "path": "downloads.mjs",
@@ -353,8 +353,8 @@
     },
     {
       "path": "evidence-review.html",
-      "size": 2272,
-      "sha1": "995a1162d5cd8b2ea75fde80fd25fbac2b057747"
+      "size": 2285,
+      "sha1": "67185655a44cf5bcf45b6c943e343007f971a618"
     },
     {
       "path": "evidence-review.mjs",
@@ -433,8 +433,8 @@
     },
     {
       "path": "hybrid.html",
-      "size": 7400,
-      "sha1": "c919532574424b1bc3c801ea2487705410e8c28c"
+      "size": 7413,
+      "sha1": "2168ce1cc14081a310c9a4d7cc33764c3cc9cabe"
     },
     {
       "path": "hybrid.mjs",
@@ -443,8 +443,8 @@
     },
     {
       "path": "index.html",
-      "size": 14125,
-      "sha1": "51e17507fb620c4ed1b99d94bdf181a6256c948b"
+      "size": 14138,
+      "sha1": "4830c9b03faffe151ba224419ed0b34cf5bf5286"
     },
     {
       "path": "live-ai.css",
@@ -483,8 +483,8 @@
     },
     {
       "path": "office-navigation.css",
-      "size": 18174,
-      "sha1": "c7d47179a8177bc5efc2fbf27b3c19d60890d8ba"
+      "size": 20624,
+      "sha1": "04cf801d1c7e2e4be1dc13bb30a84310e9af2f66"
     },
     {
       "path": "office-task-state.mjs",

@@ -289,3 +289,45 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
  html body[data-office-palette] > header.office-global-header #office-global-nav *::before,
  html body[data-office-palette] > header.office-global-header #office-global-nav *::after{animation:none!important;transition:none!important}
 }
+
+/* Mobile comfort: preserve eight equal touch targets and the liquid motion,
+   but leave more of the small viewport for the actual workspace. */
+@media(max-width:800px){
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav{
+  grid-auto-rows:minmax(56px,auto)!important;gap:4px!important;padding:7px 4px 4px!important;
+ }
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav > :is(a,button):nth-child(n){
+  min-height:56px!important;padding:2px 2px!important;
+ }
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready > :is(a,button):nth-child(n){
+  grid-template-rows:20px minmax(24px,auto) 5px!important;gap:1px!important;
+ }
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-icon{
+  width:20px!important;height:20px!important;
+ }
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav .liquid-nav-icon::after{
+  left:5px;top:15px;
+ }
+}
+/* The dashboard is ordinary content, not a fixed-height graphics viewport.
+   Use one native page scroll on narrow or short touch screens. No change to 3D or editor layout. */
+@media(max-width:800px), (max-width:1050px) and (max-height:500px){
+ html body.editorial-studio[data-v24-view="dashboard"]{
+  height:auto!important;min-height:100vh;min-height:100svh;max-height:none!important;
+  overflow-y:visible!important;overflow-x:clip;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header{
+  position:relative!important;top:auto!important;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] #office-panel{
+  flex:none!important;height:auto!important;min-height:0!important;max-height:none!important;
+  overflow:visible!important;padding:10px 0 max(16px,env(safe-area-inset-bottom))!important;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] .dashboard-overview{
+  height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+  overscroll-behavior:auto;scroll-behavior:auto;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] :is(.dashboard-overview,.welcome-card,.today-card,.dashboard-stats,.dashboard-stats article){
+  animation:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+}
