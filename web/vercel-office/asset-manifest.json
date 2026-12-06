@@ -48,8 +48,8 @@
     },
     {
       "path": "ai-task-shared.mjs",
-      "size": 2211,
-      "sha1": "2687c31a0674475d7c0b701e9d9b53d9eabc9a82"
+      "size": 2273,
+      "sha1": "86f3495f68a3b61997db208f40f9288f36090e26"
     },
     {
       "path": "app.mjs",
@@ -328,8 +328,8 @@
     },
     {
       "path": "editor.mjs",
-      "size": 13843,
-      "sha1": "c26ee43dbedbfa410419f41be3beef3c1cde7f39"
+      "size": 14107,
+      "sha1": "0bdb70134beeaf4c90221608ee9a59fc171f132a"
     },
     {
       "path": "editorial-palette.css",
@@ -443,8 +443,8 @@
     },
     {
       "path": "index.html",
-      "size": 14097,
-      "sha1": "abc4d99d127b19734f68045ffa7c690193a01098"
+      "size": 14096,
+      "sha1": "c4a78b1b9d04010f772b3e84c316d6e49fd2f260"
     },
     {
       "path": "live-ai.css",
@@ -518,8 +518,8 @@
     },
     {
       "path": "runtime-performance.mjs",
-      "size": 4611,
-      "sha1": "4dce456f6a93252a38de8782a9f038ac18b9e24c"
+      "size": 4820,
+      "sha1": "b5cf250a6e23bf41809457524506967f8f466f76"
     },
     {
       "path": "settings-studio.css",

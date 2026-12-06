@@ -1,9 +1,9 @@
 // Shared read-only task progress and presentation; callers retain account and replay guards.
 export function trackProgress(id,read,render,isCurrent,{schedule=setTimeout,cancel=clearTimeout}={}){
- let stopped=false,timer=null,count=0;
+ let stopped=false,timer=null,count=0,lastDraft=null;
  async function tick(){
   if(stopped||!isCurrent()||++count>50)return;
-  try{const {task}=await read(id);if(!stopped&&isCurrent()&&task?.request_id===id&&task.status==='reserved'&&typeof task.draft==='string'&&task.draft.trim())render(task.draft)}catch{}
+  try{const {task}=await read(id);if(!stopped&&isCurrent()&&task?.request_id===id&&task.status==='reserved'&&typeof task.draft==='string'&&task.draft.trim()&&task.draft!==lastDraft){render(task.draft);lastDraft=task.draft}}catch{}
   if(!stopped&&isCurrent())timer=schedule(tick,4000);
  }
  timer=schedule(tick,4000);

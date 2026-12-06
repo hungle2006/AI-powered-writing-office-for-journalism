@@ -21,9 +21,9 @@ export function officeVisible(panel,body,doc=document){
 /** Stops the GPU loop entirely when the office is not visible. */
 export function bindOfficeLoop(renderer,frame,viewport,onTransition=()=>{}){
  const panel=document.getElementById('office-panel');
- let intersecting=true,running=false,lost=false;
+ let intersecting=true,running=false,lost=false,disposed=false;
  const reconcile=()=>{
-  const next=!lost&&intersecting&&officeVisible(panel,document.body)&&document.body.dataset.officeNavBusy!=='true';
+  const next=!disposed&&!lost&&intersecting&&officeVisible(panel,document.body)&&document.body.dataset.officeNavBusy!=='true';
   if(next===running)return;
   running=next;onTransition();renderer.setAnimationLoop(next?frame:null);
  };
@@ -33,11 +33,13 @@ export function bindOfficeLoop(renderer,frame,viewport,onTransition=()=>{}){
  const intersection=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{intersecting=entries.at(-1)?.isIntersecting??true;reconcile()}):null;
  intersection?.observe(viewport);
  document.addEventListener('visibilitychange',reconcile);
- window.addEventListener('office-view',()=>queueMicrotask(reconcile));
+ const onView=()=>queueMicrotask(reconcile);
+ window.addEventListener('office-view',onView);
  window.addEventListener('office-nav-motion',reconcile);
- renderer.domElement.addEventListener('webglcontextlost',()=>{lost=true;reconcile()});
+ const onLost=()=>{lost=true;reconcile()};
+ renderer.domElement.addEventListener('webglcontextlost',onLost);
  reconcile();
- return ()=>{observer.disconnect();intersection?.disconnect();document.removeEventListener('visibilitychange',reconcile);window.removeEventListener('office-nav-motion',reconcile);lost=true;reconcile()};
+ return ()=>{if(disposed)return;disposed=true;observer.disconnect();intersection?.disconnect();document.removeEventListener('visibilitychange',reconcile);window.removeEventListener('office-view',onView);window.removeEventListener('office-nav-motion',reconcile);renderer.domElement.removeEventListener('webglcontextlost',onLost);reconcile()};
 }
 
 /** Pause new model requests and scene integration while writing or viewing overview. */

@@ -57,3 +57,10 @@ test('shared progress stops at 50 reads without scheduling new inference',async(
  while(timers.length)await timers.shift()();
  assert.equal(reads,50);stop();
 });
+
+test('unchanged checkpoint skips rendering, changed checkpoint remains visible',async()=>{
+ const timers=[],rendered=[],drafts=['part','part','part 2','part 2'];
+ const stop=helpers.trackProgress('id',async()=>({task:{request_id:'id',status:'reserved',draft:drafts.shift()}}),text=>rendered.push(text),()=>true,{schedule:fn=>{timers.push(fn);return 1},cancel:()=>{}});
+ for(let i=0;i<4;i++)await timers.shift()();
+ assert.deepEqual(rendered,['part','part 2']);stop();
+});

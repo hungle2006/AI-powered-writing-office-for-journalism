@@ -18,6 +18,22 @@ try{
  await page.locator('#office-tab').click();await page.waitForFunction(()=>window.fixtureOfficeLoaded===true);assert.equal(requests,1);
  await page.locator('#writing-tab').click();await page.locator('#office-tab').click();assert.equal(requests,1);
  assert.deepEqual(errors,[]);console.log('PERFORMANCE_FIXTURE PASS: writing route skips heavy 3D bundle, draft persisted, single lazy import, no page errors');
+ // A busy editorial request should not recreate source fields or lose their values.
+ const sourcePage=await browser.newPage({viewport:{width:1366,height:900}});
+ await sourcePage.route('**/api/editorial',async route=>{await route.fulfill({contentType:'application/json',body:JSON.stringify({draft:'# Fixture',notes:[],checks:[],stats:{sources:1,excerpts:1},status:'awaiting_approval'})})});
+ await sourcePage.goto(origin+'/#writing');await sourcePage.locator('#writing-panel').waitFor({state:'visible'});
+ await sourcePage.locator('#topic').fill('Source fixture');
+ await sourcePage.locator('#source-list input').first().fill('Fixture title');
+ await sourcePage.locator('#source-list textarea').fill('Fixture source text with enough characters.');
+ await sourcePage.evaluate(()=>{window.originalSource=document.querySelector('#source-list textarea')});
+ await sourcePage.locator('#editor-run').click();
+ await sourcePage.waitForFunction(()=>document.getElementById('draft').value==='# Fixture'&&!document.getElementById('editor-run').disabled);
+ assert.equal(await sourcePage.evaluate(()=>window.originalSource===document.querySelector('#source-list textarea')),true);
+ assert.equal(await sourcePage.locator('#source-list textarea').inputValue(),'Fixture source text with enough characters.');
+ assert.equal(await sourcePage.locator('#source-list textarea').isEnabled(),true);
+ assert.equal(await sourcePage.locator('#source-list button').isDisabled(),true);
+ console.log('SOURCE_DOM_FIXTURE PASS: existing source nodes survive busy transitions');
+ await sourcePage.close();
  // Browser-only acceptance of the editor handoff; mocked authorized HTTP, no provider.
  const editor=await browser.newPage({viewport:{width:1366,height:900},acceptDownloads:true});const editorErrors=[];editor.on('pageerror',e=>editorErrors.push(e.message));editor.on('dialog',d=>d.accept());
  const id='aaaaaaaa-1111-1111-1111-111111111111';let imports=0;

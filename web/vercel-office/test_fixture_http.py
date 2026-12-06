@@ -81,5 +81,33 @@ class FixtureHTTP(unittest.TestCase):
                              (400, {"error": "Invalid demo request"}))
 
 
+class EditorialPerformance(unittest.TestCase):
+    def test_reuses_topology_without_reusing_private_state(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import editorial
+        editorial.compiled_graph.cache_clear()
+        def run(i):
+            topic = "Isolated topic " + str(i)
+            source = "Unique source marker " + str(i) + " with sufficient text."
+            result = editorial.execute({"topic": topic, "sources": [{"title": topic, "text": source}]})
+            self.assertIn(topic, result["draft"])
+            self.assertEqual(result["evidence"], [{"source": "S1", "quote": source}])
+            self.assertEqual(len(result["notes"]), 12)
+            return result
+        try:
+            first = run(0)
+            graph = editorial.compiled_graph()
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                results = list(pool.map(run, range(1, 9)))
+            self.assertIs(editorial.compiled_graph(), graph)
+            self.assertEqual(editorial.compiled_graph.cache_info().misses, 1)
+            self.assertEqual(first, run(0))
+            self.assertEqual(len({r["draft"] for r in results}), 8)
+            with self.assertRaises(ValueError):
+                editorial.execute({})
+        finally:
+            editorial.compiled_graph.cache_clear()
+
+
 if __name__ == "__main__":
     unittest.main()
