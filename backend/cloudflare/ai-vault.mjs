@@ -42,7 +42,7 @@ export async function vaultAction(db,env,owner,d,now){
  if(!roles.includes(d.role))fail(400,'Nhân sự không hợp lệ');
  const row=await q('SELECT role,revision,iv,ciphertext FROM ai_role_vault WHERE owner_id=? AND role=?',owner,d.role).first();
  const revision=row?.revision||0,old=await open(row,key,owner);
- if(d.action==='ai_vault_credentials')return {revision,primary:old.primary,fallback:old.fallback,auto:old.auto};
+ if(d.action==='ai_vault_credentials')return {revision,primary:old.primary,fallback:old.fallback,auto:old.auto,providers:enabledProviders(env)};
  if(d.action!=='ai_vault_save')fail(400,'Thao tác kho API không hợp lệ');
  if(!Number.isSafeInteger(d.revision)||d.revision!==revision||revision>=1000000)fail(409,'Cấu hình đã thay đổi; tải lại trước khi lưu');
  if(typeof d.auto!=='boolean'||d.free_confirmed!==true)fail(400,'Xác nhận Free Only là bắt buộc');

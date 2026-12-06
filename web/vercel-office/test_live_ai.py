@@ -161,7 +161,7 @@ class OperatorEndpoint(unittest.TestCase):
   self.assertEqual(replies[0][0],200);self.assertFalse(replies[0][1]["enabled"])
   self.assertEqual(replies[1][0],403)
 
-if __name__=="__main__":unittest.main()
+
 
 class ExtendedProviders(unittest.TestCase):
  def test_fixed_endpoints_and_model_routes(self):
@@ -193,3 +193,10 @@ class ExtendedProviders(unittest.TestCase):
   env={"OFFICE_AI_KEY_ZAI":"fixture-key","OFFICE_AI_FREE_CONNECTIONS":json.dumps([entry])}
   self.assertEqual(catalog(env),{})
   self.assertEqual(len(catalog({**env,"OFFICE_AI_EXTENDED_FREE_PROVIDERS":"Z.ai"})),1)
+
+ def test_unapproved_primary_cannot_route_to_approved_fallback(self):
+  attempts=[]
+  r=execute({**D,"primary":{**A,"model":"unapproved"}},ENV,lambda *args:attempts.append(args))
+  self.assertEqual(r["status"],"paused");self.assertEqual(attempts,[])
+
+if __name__=="__main__":unittest.main()

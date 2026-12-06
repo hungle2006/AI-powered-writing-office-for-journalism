@@ -225,7 +225,7 @@ def execute(data,env=os.environ,adapter=call_provider):
   if slot is None or (label=="fallback" and slot==primary):continue
   if slot not in allowed:
    attempts.append({"slot":label,"status":"not_approved"})
-   continue
+   break
   try:
    result=adapter(slot,allowed[slot],role,task,mode)
    diagnostic=getattr(result,"diagnostic",None)

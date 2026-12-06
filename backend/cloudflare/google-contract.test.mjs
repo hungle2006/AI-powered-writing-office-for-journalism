@@ -115,3 +115,24 @@ test('workflow stage can advance only after completed predecessor and cannot ste
  assert.equal((await call('ai_workflow_get',{token_hash:ta,workflow_id:wid})).workflow.stages[1].status,'review');
  await assert.rejects(call('ai_workflow_create',{...args,workflow_id:'cccccccc-1111-1111-1111-111111111113'}),{status:409});
 });
+
+test('extended providers are disabled by default and vault policy is explicit and owner scoped',async()=>{
+ const {env,sql}=setup(),call=(action,data={})=>dispatch({action,...data},env.DB,env,{});
+ await call('google_login',{email:a,sub:'fixture-a',token_hash:ta});
+ await call('google_login',{email:b,sub:'fixture-b',token_hash:tb});
+ const args={token_hash:ta,role:'atlas',revision:0,auto:false,free_confirmed:true,primary:{provider:'Z.ai',model:'glm-4.7-flash',api_key:'synthetic-key-zai'},fallback:null};
+ assert.equal((await call('ai_vault_list',{token_hash:ta})).providers.length,3);
+ await assert.rejects(call('ai_vault_save',args),{status:409});
+ env.OFFICE_AI_EXTENDED_FREE_PROVIDERS='Z.ai,Cloudflare Workers AI,SambaNova,Cohere,Mistral AI,NVIDIA NIM';
+ assert.equal((await call('ai_vault_list',{token_hash:ta})).providers.length,6);
+ await assert.rejects(call('ai_vault_save',{...args,primary:{...args.primary,model:'glm-paid-model'}}),{status:400});
+ await assert.rejects(call('ai_vault_save',{...args,primary:{provider:'Cloudflare Workers AI',model:'https://evil.example',api_key:'synthetic-key'}}),{status:400});
+ const saved=await call('ai_vault_save',args);assert.equal(saved.saved.primary.provider,'Z.ai');assert.ok(!JSON.stringify(saved).includes('synthetic-key'));
+ assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary.api_key,'synthetic-key-zai');
+ assert.ok(!JSON.stringify(sql.prepare('SELECT * FROM ai_role_vault').all()).includes('synthetic-key'));
+ assert.deepEqual((await call('ai_vault_list',{token_hash:tb})).roles,[]);
+ env.OFFICE_AI_EVALUATION_MODE='1';
+ assert.equal((await call('ai_vault_list',{token_hash:ta})).providers.length,9);
+ delete env.OFFICE_AI_EXTENDED_FREE_PROVIDERS;
+ assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).providers.length,3);
+});
