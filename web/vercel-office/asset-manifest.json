@@ -378,8 +378,8 @@
     },
     {
       "path": "glassy-studio.css",
-      "size": 181308,
-      "sha1": "b2e4f5ac208dca625abbd9a281c7c9b03e1fcd47"
+      "size": 186435,
+      "sha1": "75561912d6a417f2a0b64b25bf4e765dde649491"
     },
     {
       "path": "glassy-ui.mjs",
@@ -443,8 +443,8 @@
     },
     {
       "path": "index.html",
-      "size": 14138,
-      "sha1": "4830c9b03faffe151ba224419ed0b34cf5bf5286"
+      "size": 14148,
+      "sha1": "16d0de20a7b68a25dd645f8e362bb59aaa619c43"
     },
     {
       "path": "live-ai.css",
