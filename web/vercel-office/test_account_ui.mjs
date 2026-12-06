@@ -6,15 +6,15 @@ const source=(await readFile(new URL('./public/account-ai.mjs',import.meta.url),
 const html=await readFile(new URL('./public/ai-settings.html',import.meta.url),'utf8');
 const ids=['live-result','live-run','live-task','live-consent','live-check','live-refresh','live-health','live-approved','live-mode','live-save-history','live-save-wrap','primary-provider','primary-model','primary-connection','fallback-provider','fallback-model','fallback-connection','auto','free','person-name','settings-form','people'];
 const flush=()=>new Promise(r=>setImmediate(r));
-function fixture({pending=null,enabled=true,recovery='completed',savedTask=null,runResult={status:'review',message:'unknown'}}={}){
+function fixture({pending=null,enabled=true,testSeparate=false,recovery='completed',savedTask=null,runResult={status:'review',message:'unknown'}}={}){
  const nodes=Object.fromEntries(ids.map(id=>[id,{value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},addEventListener(k,f){this.events[k]=f}}]));
  Object.assign(nodes['primary-provider'],{value:'Groq'});nodes['primary-model'].value='test-model';nodes['primary-connection'].value='one';nodes['person-name'].textContent='Atlas';nodes['live-mode'].value='test';nodes.free.checked=true;nodes.auto.checked=true;
  const calls=[],storage=new Map(pending?[['awo-ai-account-pending-v1',pending]]:[]);
- const fetch=async(url,opts)=>{const body=JSON.parse(opts.body);calls.push(body);const j=body.action==='ai_account_status'?{enabled,freeOnly:true,code:enabled?'ready':'account_disabled',remainingRequests:enabled?2:0,approvedConnections:enabled?[{provider:'Groq',model:'test-model',connection:'one'}]:[]}:body.action==='ai_account_get'?{status:recovery}:body.action==='ai_account_task'?{task:savedTask}:runResult;return {ok:true,json:async()=>j}};
+ const fetch=async(url,opts)=>{const body=JSON.parse(opts.body);calls.push(body);const j=body.action==='ai_account_status'?{enabled,freeOnly:true,code:enabled?'ready':'account_disabled',remainingRequests:enabled?2:0,testSeparate,testEnabled:testSeparate,approvedConnections:enabled||testSeparate?[{provider:'Groq',model:'test-model',connection:'one'}]:[]}:body.action==='ai_account_get'?{status:recovery}:body.action==='ai_account_task'?{task:savedTask}:runResult;return {ok:true,json:async()=>j}};
  new Function('document','fetch','sessionStorage','crypto','helpers',source)({getElementById:id=>nodes[id]},fetch,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{randomUUID:()=> 'aaaaaaaa-1111-1111-1111-111111111111'},helpers);
  return {nodes,calls,storage};
 }
-test('HTML activates only the session account UI with matching IDs',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('account-ai.mjs?v=rc3-p0-shared'));assert.ok(!html.includes('id="live-token"'));assert.ok(!html.includes('src="./live-ai.mjs'))});
+test('HTML activates only the session account UI with matching IDs',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('account-ai.mjs?v=independent-test-1'));assert.ok(!html.includes('id="live-token"'));assert.ok(!html.includes('src="./live-ai.mjs'))});
 test('ready requires approved slot, consent, and resets consent on editing',async()=>{const {nodes:n,calls}=fixture();await flush();assert.equal(n['live-run'].disabled,true);n['live-consent'].checked=true;n['live-consent'].events.change();assert.equal(n['live-run'].disabled,false);n['primary-model'].value='unapproved';n['settings-form'].events.input();assert.equal(n['live-consent'].checked,false);n['live-consent'].checked=true;n['live-consent'].events.change();assert.equal(n['live-run'].disabled,true);await n['live-run'].events.click();assert.equal(calls.length,1)});
 test('ambiguous request stores only ID and blocks replay until status is terminal',async()=>{const {nodes:n,calls,storage}=fixture();await flush();n['live-consent'].checked=true;n['live-consent'].events.change();await n['live-run'].events.click();assert.equal(n['live-run'].disabled,true);assert.equal(storage.get('awo-ai-account-pending-v1'),'aaaaaaaa-1111-1111-1111-111111111111');assert.equal(calls.filter(x=>x.action==='ai_account_run').length,1);await n['live-run'].events.click();await n['live-check'].events.click();assert.equal(storage.size,0);assert.equal(calls.filter(x=>x.action==='ai_account_run').length,1)});
 test('reload restores unresolved ID and account disabled never sends inference',async()=>{const {nodes:n,calls}=fixture({pending:'aaaaaaaa-1111-1111-1111-111111111111',enabled:false});await flush();assert.equal(n['live-run'].disabled,true);assert.equal(n['live-check'].disabled,false);await n['live-run'].events.click();assert.equal(calls.length,1)});
@@ -63,4 +63,12 @@ test('unchanged checkpoint skips rendering, changed checkpoint remains visible',
  const stop=helpers.trackProgress('id',async()=>({task:{request_id:'id',status:'reserved',draft:drafts.shift()}}),text=>rendered.push(text),()=>true,{schedule:fn=>{timers.push(fn);return 1},cancel:()=>{}});
  for(let i=0;i<4;i++)await timers.shift()();
  assert.deepEqual(rendered,['part','part 2']);stop();
+});
+
+test('test mode remains available with exhausted task quota, task mode stays locked',async()=>{
+ const {nodes:n,calls,storage}=fixture({enabled:false,testSeparate:true,runResult:{status:'paused',reservation:'test_rate_limited',message:'cooldown'}});
+ await flush();n['live-consent'].checked=true;n['live-consent'].events.change();assert.equal(n['live-run'].disabled,false);
+ n['live-mode'].value='task';n['live-mode'].events.change();n['live-task'].value='fixture';n['live-consent'].checked=true;n['live-consent'].events.change();assert.equal(n['live-run'].disabled,true);
+ n['live-mode'].value='test';n['live-mode'].events.change();n['live-consent'].checked=true;n['live-consent'].events.change();await n['live-run'].events.click();
+ assert.equal(calls.filter(x=>x.action==='ai_account_run').length,1);assert.equal(storage.size,0);
 });

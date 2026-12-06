@@ -56,7 +56,7 @@ def vault_context(owner,token,bridge,role,now,env=os.environ):
  supported=record.get("providers",list(LEGACY))
  if not isinstance(supported,list) or not all(isinstance(p,str) for p in supported):raise Problem(503,"Danh sách provider Cloud không hợp lệ")
  active=set(enabled_providers(env)).intersection(supported)
- entries=[];clean={"OFFICE_AI_ACCOUNT_ENABLED":"1","OFFICE_AI_ACCOUNT_OWNERS":owner,**{k:env[k] for k in POLICY_KEYS if k in env}};route={"primary":None,"fallback":None,"auto":False}
+ entries=[];clean={"OFFICE_AI_ACCOUNT_ENABLED":"1","OFFICE_AI_ACCOUNT_OWNERS":owner,**{k:env[k] for k in (*POLICY_KEYS,"OFFICE_AI_TEST_QUOTA_ENABLED") if k in env}};route={"primary":None,"fallback":None,"auto":False}
  for name in ("primary","fallback"):
   s=record.get(name)
   if s is None:continue
@@ -79,6 +79,14 @@ def account_status(owner,token,bridge,env,now):
  connections=sorted(live_ai.catalog(allowed))
  result["approvedConnectionCount"]=len(connections)
  result["approvedConnections"]=[dict(zip(("provider","model","connection"),slot)) for slot in connections]
+ if env.get("OFFICE_AI_TEST_QUOTA_ENABLED")=="1":
+  try:
+   test=bridge("ai_test_status",token_hash=token)
+   result["testEnabled"]=isinstance(test,dict) and test.get("enabled") is True and test.get("countsTowardTaskQuota") is False
+  except Exception as error:
+   if getattr(error,"status",None) in (401,403):raise
+   result["testEnabled"]=False
+  result["testSeparate"]=True
  try:
   quota=bridge("ai_quota_status",token_hash=token)
   if not isinstance(quota,dict) or any(type(quota.get(k)) is not int or quota[k]<0 for k in ("own","ownCap","total","totalCap","windowSeconds")) or min(quota["ownCap"],quota["totalCap"],quota["windowSeconds"])<=0 or quota["total"]<quota["own"]:raise ValueError()
@@ -168,8 +176,12 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  if primary not in available:raise Problem(503,"Kết nối chính chưa được duyệt; không tự chuyển API")
  fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False,allow_nan=False).encode()).hexdigest()
  lease=secrets.token_hex(32);args={"token_hash":token,"request_id":req,"fingerprint":fingerprint,"lease":lease}
- reservation=bridge("ai_task_reserve",**args,**({"workflow_id":workflow_id} if workflow_id else {}),role=payload["role"],prompt=payload["task"]) if persist else bridge("ai_quota_reserve",**args)
- if reservation.get("granted") is not True:return {"status":"paused","request_id":req,"message":"Quota hết hoặc yêu cầu đã được ghi nhận; không gọi lại.","reservation":reservation.get("status")}
+ separate_test=payload["mode"]=="test" and env.get("OFFICE_AI_TEST_QUOTA_ENABLED")=="1"
+ if separate_test and workflow_id is not None:raise Problem(400,"Không thể dùng kiểm tra kết nối trong quy trình")
+ reservation=bridge("ai_test_reserve",**args) if separate_test else bridge("ai_task_reserve",**args,**({"workflow_id":workflow_id} if workflow_id else {}),role=payload["role"],prompt=payload["task"]) if persist else bridge("ai_quota_reserve",**args)
+ if reservation.get("granted") is not True:
+  message="Kiểm tra quá nhanh; thử lại sau 60 giây. Không trừ quota nhiệm vụ." if reservation.get("status")=="test_rate_limited" else "Quota hết hoặc yêu cầu đã được ghi nhận; không gọi lại."
+  return {"status":"paused","request_id":req,"message":message,"reservation":reservation.get("status")}
  # Never replay an ambiguous upstream failure. Only an explicit 429 can fall back.
  def bounded(slot,key,role,task,mode):
   # Approval can expire while the request waits for its reservation or primary.
@@ -212,6 +224,6 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    if terminal=="review" and result.get("partial_text") and result.get("provider") and result.get("model"):
     saved={"draft":result["partial_text"],"provider":result["provider"],"model":result["model"]}
    bridge("ai_task_finish",**args,status=terminal,**saved)
-  else:bridge("ai_quota_finish",**args,status=terminal)
+  else:bridge("ai_test_finish" if separate_test else "ai_quota_finish",**args,status=terminal)
  except Exception:return {"status":"review","request_id":req,"message":"Chưa ghi nhận kết quả; không gửi lại yêu cầu."}
  return {**result,"status":terminal,"request_id":req}
