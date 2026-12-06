@@ -28,6 +28,22 @@ try{
    const layout=await page.evaluate(()=>{const nav=[...document.querySelectorAll('#office-global-nav > :is(a,button)')];const cards=[...document.querySelectorAll('.dashboard-stats article')];const center=r=>r.left+r.width/2;return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+2,panel:getComputedStyle(document.getElementById('office-panel')).overflowY,overview:getComputedStyle(document.querySelector('.dashboard-overview')).overflowY,blur:cards.map(c=>getComputedStyle(c).backdropFilter||getComputedStyle(c).webkitBackdropFilter),nav:nav.map(el=>({height:el.getBoundingClientRect().height,dotError:Math.abs(center(el.getBoundingClientRect())-center(el.querySelector('.liquid-nav-dot').getBoundingClientRect()))}))}});
    assert.equal(layout.width,viewport.width);assert.equal(layout.overflow,false);assert.equal(layout.panel,'visible');assert.equal(layout.overview,'visible');
    assert.equal(layout.nav.length,8);assert.ok(layout.nav.every(x=>x.height>=44&&x.dotError<=1.5));assert.ok(layout.blur.every(x=>x==='none'));
+   assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#10182A');
+   if(viewport.width<=800){
+    const polish=await page.evaluate(()=>{
+     const rect=sel=>document.querySelector(sel).getBoundingClientRect();
+     const header=rect('header.office-global-header'),heading=rect('.dashboard-heading'),hero=rect('.welcome-card'),stats=rect('.dashboard-stats');
+     const title=rect('.dashboard-heading h2'),today=rect('.today-card');
+     const actions=[...document.querySelectorAll('.hero-actions button')].map(el=>el.getBoundingClientRect());
+     return {header:header.left,heading:heading.left,hero:hero.left,stats:stats.left,title:title.left,heroHeight:hero.height,heroBottom:hero.bottom,statsTop:stats.top,todayHeight:today.height,actions:actions.map(r=>({h:r.height,w:r.width,top:r.top}))};
+    });
+    assert.ok(Math.abs(polish.header-polish.hero)<=2&&Math.abs(polish.heading-polish.hero)<=2&&Math.abs(polish.stats-polish.hero)<=2,'dashboard edge mismatch '+JSON.stringify(polish));
+    assert.ok(Math.abs(polish.title-polish.hero)<=4,'heading text inset mismatch');
+    assert.ok(polish.heroHeight<=240&&polish.todayHeight>0,'hero too tall or calendar missing');
+    assert.ok(polish.statsTop>=polish.heroBottom-1&&polish.statsTop-polish.heroBottom<=14,'hero/stats gap');
+    assert.equal(polish.actions.length,2);assert.ok(polish.actions.every(r=>r.h>=44&&r.w>=100));assert.ok(Math.abs(polish.actions[0].top-polish.actions[1].top)<=1);
+    console.log('DASHBOARD_POLISH PASS '+JSON.stringify({viewport,polish}));
+   }
    await page.locator('.dashboard-stats article').last().scrollIntoViewIfNeeded();const last=await page.locator('.dashboard-stats article').last().boundingBox();assert.ok(last&&last.y>=-2&&last.y+last.height<=viewport.height+2,'last card unreachable');
    await page.locator('#dashboard-write').click();await page.locator('#writing-panel').waitFor({state:'visible'});
    assert.equal(imports,0);assert.equal(heavy,0);
