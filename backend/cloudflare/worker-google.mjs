@@ -1,6 +1,7 @@
 import {deviceAction} from './devices.mjs';
 import {aiQuota} from './ai-quota.mjs';
 import {vaultAction} from './ai-vault.mjs';
+import {workflowAction} from './ai-workflows.mjs';
 // Recovered serving Google/HMAC contract; candidate only. Explicit environment configuration required.
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(status,message)=>{throw {status,message}};
@@ -133,6 +134,7 @@ export async function dispatch(d,db,env,ctx){
  if(!u||!allowedEmail(env,u.email))fail(401,'Cần đăng nhập Google');const owner=u.id;
  if(action==='status')return {user:userView(u),configured:true};
  if(['device_begin','device_list','device_revoke'].includes(action))return deviceAction(db,owner,d,now);
+ if(['ai_workflow_create','ai_workflow_get','ai_workflow_list'].includes(action))return workflowAction(db,env,owner,d,now);
  if(['ai_vault_list','ai_vault_save','ai_vault_credentials'].includes(action))return vaultAction(db,env,owner,d,now);
  if(['ai_quota_status','ai_quota_get','ai_quota_reserve','ai_quota_finish','ai_task_list','ai_task_get','ai_task_reserve','ai_task_checkpoint','ai_task_finish','ai_task_decide','ai_task_overview'].includes(action))return aiQuota(db,owner,d,now,env);
  if(typeof action==='string'&&action.startsWith('agent_'))return agentDispatch(d,env,ctx,owner,now);
