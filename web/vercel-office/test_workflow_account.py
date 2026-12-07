@@ -7,15 +7,16 @@ NOW=1796520000
 ENV={"OFFICE_AI_VAULT_ENABLED":"1","OFFICE_AI_WORKFLOW_ENABLED":"1"}
 class Workflow(unittest.TestCase):
  def setUp(self):
-  self.plan=None;self.goal=None;self.records={};self.attempts=[];self.rev=1;self.fail=False
+  self.plan=None;self.goal=None;self.records={};self.attempts=[];self.rev=1;self.fail=False;self.env=dict(ENV);self.providers=["Groq"];self.primary_provider="Groq";self.fallback_provider=None
  def vault(self,role,public=False):
-  slot={"provider":"Groq","model":"fixture","connection":"vault-"+role+"-primary","approved_until":NOW+1000,**({"has_key":True} if public else {"api_key":"fixture-key-"+role})}
-  return {"role":role,"revision":self.rev,"primary":slot,"fallback":None,"auto":False}
+  slot={"provider":self.primary_provider,"model":"fixture","connection":"vault-"+role+"-primary","approved_until":NOW+1000,**({"has_key":True} if public else {"api_key":"fixture-key-"+role})}
+  fallback={**slot,"provider":self.fallback_provider,"connection":"vault-"+role+"-fallback"} if self.fallback_provider else None
+  return {"role":role,"revision":self.rev,"primary":slot,"fallback":fallback,"auto":fallback is not None}
  def workflow(self):
   return {"workflow":{"workflow_id":WID,"goal":self.goal,"stages":[{**s,"status":self.records.get(s["request_id"],{}).get("status","pending"),"has_draft":bool(self.records.get(s["request_id"],{}).get("draft")),"decision":None} for s in self.plan]}}
  def bridge(self,action,**kw):
   if action=="status":return {"user":{"id":OWNER}}
-  if action=="ai_vault_list":return {"roles":[self.vault(r,True) for r in ("atlas","mia","eva","emma")]}
+  if action=="ai_vault_list":return {"roles":[self.vault(r,True) for r in ("atlas","mia","eva","emma")],"providers":self.providers,"testProviders":[*self.providers,"Cohere"]}
   if action=="ai_vault_credentials":return self.vault(kw["role"])
   if action=="ai_workflow_create":self.plan=kw["plan"];self.goal=kw["goal"];return self.workflow()
   if action=="ai_workflow_get":return self.workflow()
@@ -33,7 +34,7 @@ class Workflow(unittest.TestCase):
   if self.fail:raise Upstream(503,"provider unavailable")
   return "draft from "+role
  def request(self,action,**kw):
-  return dispatch_account({"action":"ai_account_workflow_"+action,"workflow_id":WID,"expected_owner":OWNER,"consent":True,**kw},"fixture-session",self.bridge,ENV,lambda:NOW,self.adapter)
+  return dispatch_account({"action":"ai_account_workflow_"+action,"workflow_id":WID,"expected_owner":OWNER,"consent":True,**kw},"fixture-session",self.bridge,self.env,lambda:NOW,self.adapter)
  def step(self,request_id):
   preview=self.request("preview",request_id=request_id)
   if preview["status"]=="ready":
@@ -69,6 +70,17 @@ class Workflow(unittest.TestCase):
   for kw in ({"consent":False},{"save_history":False},{"roles":["mia","atlas"],"revisions":{"mia":1,"atlas":1}},{"revisions":{"atlas":2,"mia":1,"eva":1}}):
    with self.assertRaises(Problem):self.create(**kw)
   self.assertEqual(self.attempts,[])
+ def test_test_only_and_mismatched_provider_rejected_before_plan_write(self):
+  for primary,fallback,providers in (("Cohere",None,["Groq"]),("Groq","Cohere",["Groq"]),("Cohere",None,["Groq","Cohere"]),("SambaNova",None,["Groq","SambaNova"])):
+   with self.subTest(primary=primary,fallback=fallback,providers=providers):
+    self.primary_provider=primary;self.fallback_provider=fallback;self.providers=providers
+    with self.assertRaises(Problem) as caught:self.create()
+    self.assertEqual(caught.exception.status,409)
+    self.assertIsNone(self.plan);self.assertEqual(self.records,{});self.assertEqual(self.attempts,[])
+ def test_explicit_preview_provider_accepted_at_both_boundaries(self):
+  self.primary_provider="Cohere";self.providers=["Groq","Cohere"]
+  self.env.update(OFFICE_AI_EXTENDED_FREE_PROVIDERS="Cohere",OFFICE_AI_EVALUATION_MODE="1",VERCEL_ENV="preview")
+  self.create();self.assertEqual(self.plan[0]["primary"]["provider"],"Cohere");self.assertEqual(self.attempts,[])
  def test_out_of_order_and_ambiguous_stop(self):
   self.create();self.assertFalse(self.request("step",request_id=self.plan[1]["request_id"])["dispatched"])
   self.fail=True;self.assertEqual(self.step(self.plan[0]["request_id"])["status"],"review")

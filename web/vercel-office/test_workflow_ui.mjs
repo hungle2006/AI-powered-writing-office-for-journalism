@@ -6,7 +6,7 @@ const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8')
 const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-run-consent','workflow-next','workflow-preview','workflow-input','workflow-draft'];
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
-function fixture({failure=false,stored=false,disabled=false}={}){
+function fixture({failure=false,stored=false,disabled=false,cohereSlot=null,providers=["Groq"],testProviders=["Groq","Cohere"]}={}){
  const make=(tag='')=>({tag,children:[],events:{},dataset:{},value:'',checked:false,disabled:false,hidden:false,textContent:'',addEventListener(k,f){this.events[k]=f},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c.flatMap(x=>x.tag==='fragment'?x.children:[x])},add(x){this.children.push(x)},get options(){return this.children}});
  const n=Object.fromEntries(ids.map(id=>[id,make()])),calls=[],events={};
  const slot=role=>({provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',has_key:true,approved_until:Math.floor(Date.now()/1000)+3600});
@@ -14,7 +14,7 @@ function fixture({failure=false,stored=false,disabled=false}={}){
  let workflow=stored?{workflow_id:wid,goal:'saved',stages:[{...stage('atlas'),status:'completed',has_draft:true},stage('mia')]}:null;
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let r;
   if(d.action==='ai_account_workflow_list')r={enabled:!disabled,owner_id:owner,workflows:workflow?[workflow]:[]};
-  else if(d.action==='ai_account_vault_list')r={enabled:true,owner_id:owner,roles:roles.map(role=>({role,primary:slot(role),revision:1,auto:false}))};
+  else if(d.action==='ai_account_vault_list')r={enabled:true,owner_id:owner,providers,testProviders,roles:roles.map(role=>({role,primary:role==="mia"&&cohereSlot==="primary"?{...slot(role),provider:"Cohere"}:slot(role),revision:1,auto:role==="mia"&&cohereSlot==="fallback",fallback:role==="mia"&&cohereSlot==="fallback"?{...slot(role),provider:"Cohere",connection:"vault-mia-fallback"}:null}))};
   else if(d.action==='status')r={user:{id:owner}};
   else if(d.action==='ai_account_workflow_create'){workflow={workflow_id:wid,goal:d.goal,stages:d.roles.map(stage)};r={workflow}}
   else if(d.action==='ai_account_workflow_get')r={workflow};
@@ -28,7 +28,7 @@ function fixture({failure=false,stored=false,disabled=false}={}){
  new Function('document','window','fetch','crypto','Option',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v});
  return {n,calls,events};
 }
-test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=3'));assert.ok(!/localStorage|sessionStorage/.test(src))});
+test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=4'));assert.ok(!/localStorage|sessionStorage/.test(src))});
 async function authorize(n){
  await n['workflow-preview'].onclick();assert.equal(n['workflow-input'].hidden,false);assert.match(n['workflow-input'].textContent,/Dữ liệu bước/);
  assert.equal(n['workflow-next'].disabled,true);n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();
@@ -58,4 +58,15 @@ test('saved workflow reload is read-only until exact next-step consent',async()=
 test('disabled server does not create plan or call AI',async()=>{
  const {n,calls}=fixture({disabled:true});await n['workflow-refresh'].onclick();n['workflow-goal'].value='goal';n['workflow-consent'].checked=true;n['workflow-consent'].onchange();await n['workflow-create'].onclick();
  assert.equal(n['workflow-create'].disabled,true);assert.equal(calls.length,1);
+});
+
+test('test-only provider blocks plan creation for primary or fallback',async()=>{
+ for(const cohereSlot of ['primary','fallback']){
+  const {n,calls}=fixture({cohereSlot});await n['workflow-refresh'].onclick();n['workflow-goal'].value='goal';n['workflow-goal'].oninput();n['workflow-consent'].checked=true;n['workflow-consent'].onchange();
+  assert.equal(n['workflow-create'].disabled,true);assert.match(n['workflow-cost'].textContent,/mia/);assert.match(n['workflow-roles'].children[6].children[1].children[1].textContent,/Cohere · chỉ kiểm tra mẫu/);
+  await n['workflow-create'].onclick();assert.ok(!calls.some(x=>x.action==='ai_account_workflow_create'));
+ }
+});
+test('explicit task capability unlocks configured provider',async()=>{
+ const {n}=fixture({cohereSlot:'primary',providers:['Groq','Cohere']});await n['workflow-refresh'].onclick();n['workflow-goal'].value='goal';n['workflow-goal'].oninput();n['workflow-consent'].checked=true;n['workflow-consent'].onchange();assert.equal(n['workflow-create'].disabled,false);
 });

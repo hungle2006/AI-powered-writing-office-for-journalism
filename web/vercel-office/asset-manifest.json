@@ -19,7 +19,7 @@
     {
       "path": "agent.html",
       "size": 13689,
-      "sha1": "e1ba44f032dfaa4ea4112304f0edcb87b75b7e92"
+      "sha1": "16ff6ca0c19a0314596bdb6086585a44a56ba3f5"
     },
     {
       "path": "agent.mjs",
@@ -778,8 +778,8 @@
     },
     {
       "path": "workflow-ui.mjs",
-      "size": 12049,
-      "sha1": "ee57975a3645bad1863210cd17cbe5ae05914df8"
+      "size": 12992,
+      "sha1": "c3d0964144f30b38a41fbb04c13c110f80b9ee26"
     }
   ]
 }
