@@ -1,21 +1,12 @@
 """Explicit one-time public asset recovery, with offline verification mode."""
-import argparse, concurrent.futures, hashlib, json, pathlib, tempfile, urllib.request, urllib.parse, os
+import argparse, concurrent.futures, json, pathlib, tempfile, urllib.request, urllib.parse, os, sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 MANIFEST=ROOT/"web/vercel-office/asset-manifest.json"
 PUBLIC=ROOT/"web/vercel-office/public"
-def sha(data): return hashlib.sha1(data).hexdigest()
-def path_for(root,name):
-    p=pathlib.PurePosixPath(name)
-    if not p.parts or p.is_absolute() or ".." in p.parts or "\\" in name or any(part.startswith(".") for part in p.parts):
-        raise ValueError("Unexpected manifest path")
-    path=root.joinpath(*p.parts)
-    if not path.resolve().is_relative_to(root.resolve()) or any(x.is_symlink() for x in [path,*path.parents] if x.is_relative_to(root)):
-        raise ValueError("Refuse symlink or path outside root")
-    return path
-def check(path,item):
-    data=path.read_bytes()
-    if (item["size"] is not None and len(data)!=item["size"]) or sha(data)!=item["sha1"]:
-        raise RuntimeError("Checksum mismatch: "+item["path"])
+# Use the same verifier as the standalone release build.
+sys.path.insert(0, str(PUBLIC.parent))
+from asset_verification import check, path_for, verify_assets
+
 def main():
     ap=argparse.ArgumentParser()
     mode=ap.add_mutually_exclusive_group(required=True)
@@ -27,8 +18,8 @@ def main():
     manifest=json.loads(args.manifest.read_text(encoding="utf-8"))
     entries=manifest["public_assets"]
     if args.verify:
-        for item in entries: check(path_for(PUBLIC,item["path"]),item)
-        print("Verified",len(entries),"pinned public assets without network")
+        count = verify_assets(PUBLIC, entries, exact_inventory=args.manifest.resolve() == MANIFEST.resolve())
+        print("Verified",count,"pinned public assets without network")
         return
     origin="https://ai-writing-office.vercel.app/"
     with tempfile.TemporaryDirectory() as d:
@@ -42,7 +33,7 @@ def main():
                     check(previous,item)
                     target.write_bytes(previous.read_bytes())
                     return
-                except RuntimeError:pass
+                except ValueError:pass
             url=origin+urllib.parse.quote(name,safe="/")
             req=urllib.request.Request(url,headers={"Cache-Control":"no-cache","User-Agent":"AI-Writing-Office-Recovery"})
             with urllib.request.urlopen(req,timeout=45) as r:

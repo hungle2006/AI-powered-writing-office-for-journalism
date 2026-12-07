@@ -247,4 +247,37 @@ class GroqClientRegression(unittest.TestCase):
     self.assertNotIn("private-key",json.dumps(r))
     self.assertEqual(len(r["attempts"]),1)
 
+class CohereClientRegression(unittest.TestCase):
+ def test_compatibility_request_and_visible_response(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  for model in ("command-a-plus-05-2026","command-a-reasoning-08-2025","command-a-03-2025"):
+   for mode in ("test","task"):
+    with self.subTest(model=model,mode=mode),patch("live_ai.build_opener") as opener:
+     opener.return_value.open.return_value=Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK","reasoning_content":"private-thought"}}]}')
+     result=call_provider(("Cohere",model,"fixture"),"synthetic-key","atlas","OK",mode)
+     self.assertEqual(result,"OK")
+     self.assertNotIn("private-thought",json.dumps(result.diagnostic))
+     req=opener.return_value.open.call_args.args[0];body=json.loads(req.data)
+     self.assertEqual(req.full_url,"https://api.cohere.ai/compatibility/v1/chat/completions")
+     self.assertEqual(req.get_header("Authorization"),"Bearer synthetic-key")
+     self.assertEqual(req.get_header("User-agent"),"AI-Writing-Office/1.0")
+     self.assertEqual(body["model"],model)
+     self.assertEqual(body["max_tokens"],256 if mode=="test" else 4096)
+     self.assertEqual([x["role"] for x in body["messages"]],["user"] if mode=="test" else ["developer","user"])
+     self.assertEqual(body.get("reasoning_effort"),None if model=="command-a-03-2025" else "none")
+     self.assertEqual(opener.return_value.open.call_args.kwargs["timeout"],25 if mode=="test" else 40)
+     self.assertEqual(opener.return_value.open.call_count,1)
+ def test_cohere_errors_are_sanitized_and_not_replayed(self):
+  for status,mapped,kind in ((422,400,"bad_request"),(498,401,"authentication"),(429,429,"rate_limit"),(402,402,"payment_required")):
+   with self.subTest(status=status),patch("live_ai.build_opener") as opener:
+    opener.return_value.open.side_effect=HTTPError("https://api.cohere.ai/compatibility/v1/chat/completions",status,"private-key",{},io.BytesIO(b"private-key"))
+    with self.assertRaises(Problem) as caught:call_provider(("Cohere","command-a-plus-05-2026","fixture"),"synthetic-key","atlas","OK","test")
+    self.assertEqual(caught.exception.status,mapped)
+    self.assertEqual(caught.exception.diagnostic["http_status"],status)
+    self.assertEqual(caught.exception.diagnostic["code"],kind)
+    self.assertNotIn("private-key",str(caught.exception))
+    self.assertEqual(opener.return_value.open.call_count,1)
+
 if __name__=="__main__":unittest.main()
