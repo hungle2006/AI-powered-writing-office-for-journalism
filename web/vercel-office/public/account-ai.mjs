@@ -13,8 +13,12 @@ function remember(id){last=id;try{if(id)sessionStorage.setItem(pendingKey,id);el
 function result(state,message){out.dataset.state=state;out.textContent=message}
 function setHealth(state,message){health.dataset.state=state;health.textContent=message}
 async function post(data){
- const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
- const j=await r.json();if(!r.ok)throw Error(j.error||'Cloud chưa sẵn sàng');return j;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),data.action==='ai_account_run'?195000:12000);
+ try{
+  const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal});
+  const j=await r.json();if(!r.ok)throw Error(j.error||'Cloud chưa sẵn sàng');return j;
+ }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ; có thể kiểm tra trạng thái hoặc chủ động gửi lượt mới.');throw e}
+ finally{clearTimeout(timeout)}
 }
 function slot(name){return Object.fromEntries(['provider','model','connection'].map(f=>[f,$(name+'-'+f).value.trim()]))}
 const same=(a,b)=>a.provider===b.provider&&a.model===b.model&&a.connection===b.connection;
@@ -25,7 +29,8 @@ function validSlots(){
 }
 function controls(){
  $('live-save-history').disabled=busy||checking||modeControl.value!=='task';
- go.disabled=!(modeControl.value==='test'?testReady:ready)||busy||checking||!!last||!validSlots()||!consent.checked||!$('free').checked||(modeControl.value==='task'&&!task.value.trim());
+ go.disabled=!(modeControl.value==='test'?testReady:ready)||busy||checking||!validSlots()||!consent.checked||!$('free').checked||(modeControl.value==='task'&&!task.value.trim());
+ go.textContent=busy?'Đang xử lý…':last?'Gửi lượt mới (có thể trùng)':'Thực hiện API thật';
  check.disabled=!last||busy||checking;refresh.disabled=busy||checking;
 }
 async function status(){
@@ -48,27 +53,32 @@ async function status(){
  finally{checking=false;controls();if(currentRole()!==role)status()}
 }
 go.addEventListener('click',async()=>{
- if(go.disabled||busy||checking||last||!validSlots()||!consent.checked||!$('free').checked)return;
+ if(go.disabled||busy||checking||!validSlots()||!consent.checked||!$('free').checked)return;
  const mode=modeControl.value,role=$('person-name').textContent.trim().toLowerCase();
  const payload={...(vaultMode?{vault_owner:vaultOwner,vault_revision:vaultRevision}:{}),role,mode,primary:slot('primary'),fallback:slot('fallback'),auto:$('auto').checked,free:true,consent:true,task:mode==='task'?task.value:'',save_history:mode==='task'&&$('live-save-history').checked};
- heldReview=null;remember(crypto.randomUUID());busy=true;consent.checked=false;controls();result('pending','Đang gửi yêu cầu có giới hạn…');
+ const prior=last;
+ heldReview=null;remember(crypto.randomUUID());busy=true;consent.checked=false;controls();result('pending','Đang gửi yêu cầu mới '+last+(prior?' · Lượt trước '+prior+' chưa rõ; lượt mới có thể dùng thêm quota.':'')+'…');
  const progressId=last;
  const stopProgress=payload.save_history&&payload.primary.provider==='Google Gemini'?trackProgress(last,id=>post({action:'ai_account_task',request_id:id}),text=>result('pending','ĐANG NHẬN NỘI DUNG · CHƯA HOÀN CHỈNH\n\n'+text),()=>last===progressId):()=>{};
  try{
   const j=await post({action:'ai_account_run',request_id:last,payload});stopProgress();
   result(j.status==='completed'?'success':'error',j.status==='completed'?'API thật · '+j.provider+' · '+j.model+'\n\n'+j.text+(mode==='test'?'\n\nKiểm tra kết nối thành công'+(testSeparate?' · không trừ quota nhiệm vụ.':'.'):'\n\nBản nháp · cần người dùng duyệt.')+diagnosticText(j):incompleteText(j));
   const terminal=['completed','failed','paused'];
-  if(terminal.includes(j.status)&&(!j.reservation||terminal.includes(j.reservation)||['quota_exhausted','test_rate_limited'].includes(j.reservation)))remember(null);
-  else {if(j.status==='review')heldReview={id:last,text:out.textContent};result('error',out.textContent+'\nYêu cầu '+last+' cần kiểm tra; không tự gửi lại.');}
+  if(j.recorded===true&&j.request_id===last&&[...terminal,'review'].includes(j.status)){
+   if(j.status==='review')result('error',out.textContent+'\nYêu cầu '+last+' đã kết thúc; có thể gửi lượt mới sau khi xác nhận.');
+   remember(null);
+  }else if(j.recorded!==false&&terminal.includes(j.status)&&(!j.reservation||terminal.includes(j.reservation)||['quota_exhausted','test_rate_limited'].includes(j.reservation)))remember(null);
+  else {if(j.status==='review')heldReview={id:last,text:out.textContent};result('error',out.textContent+'\nYêu cầu '+last+' chưa xác nhận hoàn tất. Có thể kiểm tra hoặc xác nhận gửi lượt mới; không tự gửi lại.');}
  }catch(e){result('error',e.message+'\nYêu cầu '+last+' chưa xác định. Kiểm tra trạng thái, không gửi lại.')}
- finally{stopProgress();busy=false;consent.checked=false;await status()}
+ finally{stopProgress();busy=false;consent.checked=false;await status();if(last)await recover(false)}
 });
-check.addEventListener('click',async()=>{
+async function recover(refreshAfter=true){
  if(!last||busy||checking)return;
  busy=true;controls();
  try{
   const j=await post({action:'ai_account_get',request_id:last});
-  result(j.status==='completed'?'success':'pending','Yêu cầu '+last+' · '+j.status+(j.status==='completed'?' — đã ghi nhận hoàn tất; nội dung không lưu trên ledger.':' — không tự gửi lại.'));
+  const priorText=heldReview?.id===last?heldReview.text+'\n\n':'';
+  result(j.status==='completed'?'success':'pending',priorText+'Yêu cầu '+last+' · '+j.status+(j.status==='completed'?' — đã ghi nhận hoàn tất; nội dung không lưu trên ledger.':' — có thể kiểm tra hoặc xác nhận gửi lượt mới; không tự gửi lại.'));
   let restored='';
   if(['review','reserved','completed'].includes(j.status)){
    try{const {task}=await post({action:'ai_account_task',request_id:last});if(task?.request_id===last)restored=recoveredDraft(task)}catch{}
@@ -78,9 +88,10 @@ check.addEventListener('click',async()=>{
   // A new request still requires new consent, ID and quota; never replay the old ID.
   if(j.status==='review'){const prior=heldReview?.id===last?heldReview.text+'\n\n':restored?restored+'\n\n':'';result('error',prior+'Yêu cầu '+last+' đã kết thúc nhưng chưa có kết quả hoàn chỉnh. Hạn mức cũ vẫn được giữ; có thể tạo yêu cầu mới sau khi xác nhận.');heldReview=null;remember(null);consent.checked=false;}
   else if(['completed','failed','paused'].includes(j.status)){remember(null);consent.checked=false;}
- }catch(e){result('error',e.message+' · Yêu cầu '+last)}
- finally{busy=false;await status()}
-});
+ }catch(e){result('error',(heldReview?.id===last?heldReview.text+'\n\n':'')+e.message+' · Yêu cầu '+last+'; có thể xác nhận gửi lượt mới.')}
+ finally{busy=false;controls();if(refreshAfter)await status()}
+}
+check.addEventListener('click',()=>recover());
 function invalidateConsent(){consent.checked=false;controls()}
 modeControl.addEventListener('change',()=>{task.hidden=modeControl.value!=='task';$('live-save-wrap').hidden=task.hidden;if(task.hidden)$('live-save-history').checked=false;invalidateConsent()});
 $('live-save-history').addEventListener('change',invalidateConsent);
@@ -90,7 +101,7 @@ $('settings-form').addEventListener('change',invalidateConsent);
 $('settings-form').addEventListener('office-vault-change',()=>{invalidateConsent();if($('settings-form').dataset.vaultBusy!=='1')status()});
 $('people').addEventListener('click',e=>{if(!e.target.closest('button[data-index]'))return;task.value='';invalidateConsent();if(!busy&&!last)result('idle','Chưa chạy. Kết quả chỉ là bản nháp, cần duyệt.')});
 consent.addEventListener('change',controls);
-refresh.addEventListener('click',status);
+refresh.addEventListener('click',async()=>{await status();if(last)await recover(false)});
 task.hidden=modeControl.value!=='task';$('live-save-wrap').hidden=task.hidden;
-if(last)result('pending','Yêu cầu '+last+' chưa xác định; hãy kiểm tra trạng thái, không tự gửi lại.');
-controls();status();
+if(last)result('pending','Đang kiểm tra yêu cầu '+last+'; không tự gửi lại.');
+controls();status().then(()=>{if(last&&(ready||testReady))return recover(false)});

@@ -19,7 +19,22 @@ class Account(unittest.TestCase):
   raise AssertionError(action)
  def run_req(self,env=ENV,adapter=lambda *a:"OK",req=REQ):return dispatch_account(req,"session",self.bridge,env,lambda:NOW,adapter)
  def test_happy(self):
-  self.assertEqual(self.run_req()["status"],"completed");self.assertEqual(self.calls,["status","ai_quota_reserve","ai_quota_finish"])
+  result=self.run_req();self.assertEqual(result["status"],"completed");self.assertIs(result["recorded"],True);self.assertEqual(self.calls,["status","ai_quota_reserve","ai_quota_finish"])
+ def test_confirmed_review_is_terminal_and_new_id_can_submit_same_payload(self):
+  attempts=[]
+  def adapter(*args):
+   attempts.append(args[0]);raise Upstream(503,"provider temporarily unavailable")
+  first=self.run_req(adapter=adapter)
+  self.assertEqual(first["status"],"review");self.assertIs(first["recorded"],True)
+  second=self.run_req(adapter=adapter,req={**REQ,"request_id":"bbbbbbbb-1111-1111-1111-111111111111"})
+  self.assertEqual(second["status"],"review");self.assertIs(second["recorded"],True)
+  self.assertEqual(len(attempts),2)
+ def test_finish_mismatched_ack_stays_unconfirmed(self):
+  def bridge(action,**kw):
+   if action=="ai_quota_finish":return {"status":"reserved"}
+   return self.bridge(action,**kw)
+  result=dispatch_account(REQ,"session",bridge,ENV,lambda:NOW,lambda *a:"OK")
+  self.assertEqual(result["status"],"review");self.assertIs(result["recorded"],False)
  def test_duplicate_no_provider(self):
   self.granted=False
   self.assertEqual(self.run_req(adapter=lambda *a:self.fail("unexpected call"))["status"],"paused")
@@ -91,7 +106,7 @@ class Account(unittest.TestCase):
   self.assertEqual(calls[-1][1]["status"],"review");self.assertEqual(calls[-1][1]["draft"],"partial visible text")
   self.assertEqual(len([x for x in calls if x[0]=="ai_task_reserve"]),1)
  def test_finish_uncertain(self):
-  self.finish_error=True;self.assertEqual(self.run_req()["status"],"review")
+  self.finish_error=True;result=self.run_req();self.assertEqual(result["status"],"review");self.assertIs(result["recorded"],False)
  def test_no_consent(self):
   with self.assertRaises(Problem):self.run_req(req={**REQ,"payload":{**REQ["payload"],"consent":False}})
  def test_oversized_padded_task_rejected_before_quota_reservation(self):
