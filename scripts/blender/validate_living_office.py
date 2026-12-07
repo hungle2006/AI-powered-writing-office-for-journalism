@@ -1,7 +1,7 @@
-import json,struct,sys
+import json,sys
+from asset_validation import doc
 from pathlib import Path
-p=Path(sys.argv[1]);b=(p/"office.glb").read_bytes();magic,v,n=struct.unpack_from("<4sII",b);assert magic==b"glTF" and v==2 and n==len(b)
-size=struct.unpack_from("<I",b,12)[0];d=json.loads(b[20:20+size]);agents=json.loads((p/"agents.json").read_text())
+p=Path(sys.argv[1]);d=doc(p/"office.glb");agents=json.loads((p/"agents.json").read_text())
 names=[n.get("name") for n in d["nodes"]];assert len(agents["agents"])==12 and all(names.count(a["node"])==1 for a in agents["agents"])
 assert len(d["skins"])==1 and len(d["skins"][0]["joints"])==53
 assert sum("skin" in n and "mesh" in n for n in d["nodes"])==9

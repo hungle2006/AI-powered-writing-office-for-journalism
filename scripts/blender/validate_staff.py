@@ -1,9 +1,7 @@
-import json,struct,sys
+import json,sys
+from asset_validation import doc
 from pathlib import Path
 p=Path(sys.argv[1]);m=json.loads((p/"agents.json").read_text());r=json.loads((p/"integration-report.json").read_text())
-def doc(path):
-    b=path.read_bytes();magic,v,n=struct.unpack_from("<4sII",b);assert magic==b"glTF" and v==2 and n==len(b)
-    return json.loads(b[20:20+struct.unpack_from("<I",b,12)[0]])
 base=doc(p/"office.glb");assert not base.get("skins")
 assert len(m["agents"])==12 and len({a["id"] for a in m["agents"]})==12
 assert not any(n.get("name","").startswith("Agent_") for n in base["nodes"])
