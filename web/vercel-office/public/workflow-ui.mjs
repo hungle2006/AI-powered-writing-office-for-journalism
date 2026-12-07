@@ -11,8 +11,13 @@ const resetDraft=()=>{$('workflow-draft').textContent='';$('workflow-draft').hid
 const clearPreview=()=>{prepared=null;$('workflow-run-consent').checked=false;$('workflow-input').hidden=true;$('workflow-input').textContent=''};
 const clearConsent=()=>{clearPreview();$('workflow-consent').checked=false;$('workflow-run-consent').checked=false};
 async function api(action,data={}){
- const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})});
- const j=await r.json();if(!r.ok)throw Error(j.error||'Không thể kết nối bộ điều phối');return j;
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),action==='ai_account_workflow_step'?195000:12000);
+ try{
+  const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:controller.signal});
+  const j=await r.json();if(!r.ok)throw Error(j.error||'Không thể kết nối bộ điều phối');return j;
+ }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ phản hồi');throw e}
+ finally{clearTimeout(timeout)}
 }
 function readySlot(s){return s?.has_key===true&&Number.isSafeInteger(s.approved_until)&&s.approved_until>Date.now()/1000&&taskProviders.has(s.provider)}
 function slotIssue(s){if(s?.has_key===true&&!taskProviders.has(s.provider))return s.provider+(testProviders.has(s.provider)?' · chỉ kiểm tra mẫu':' · chưa bật nhiệm vụ');return 'Chưa có kết nối được duyệt hoặc đã hết hạn'}
@@ -57,11 +62,28 @@ function renderWorkflow(){
  }
  $('workflow-stages').replaceChildren(frag);controls();
 }
-async function load(id){
+async function verifyOwner(expectedOwner){
+ const session=await api('status');
+ if(session.user?.id!==expectedOwner){owner=null;enabled=false;rows.clear();taskProviders.clear();testProviders.clear();current=null;resetDraft();renderRoles();throw Error('Tài khoản đã thay đổi; kiểm tra lại')}
+ if(owner!==expectedOwner||!enabled)throw Error('Phiên đã thay đổi; kiểm tra lại');
+}
+async function readWorkflow(id,expectedOwner){
  const r=await api('ai_account_workflow_get',{workflow_id:id});
- const session=await api('status');if(session.user?.id!==owner)throw Error('Tài khoản đã thay đổi; kiểm tra lại');
+ await verifyOwner(expectedOwner);
  if(r.workflow?.workflow_id!==id||!Array.isArray(r.workflow.stages))throw Error('Không xác minh được quy trình');
- current=r.workflow;renderWorkflow();return current;
+ return r.workflow;
+}
+async function load(id){
+ current=await readWorkflow(id,owner);renderWorkflow();return current;
+}
+function reportStep(workflow,requestId,message){
+ const done=workflow.stages.find(x=>x.request_id===requestId);
+ if(!done||done.status==='pending')return false;
+ current=workflow;
+ if(done.status==='completed'&&done.has_draft){
+  status(nextStage()?'Bước '+done.role+' đã có bản nháp. Xem dữ liệu bước tiếp trước khi gửi.':'Các bước đã có bản nháp. Mở Nhiệm vụ để kiểm duyệt.');
+ }else status(message||'Quy trình đã dừng tại bước '+done.role+'. Kiểm tra trạng thái; hệ thống không tự gửi lại.');
+ return true;
 }
 async function refresh(){
  if(busy||running)return;
@@ -125,13 +147,22 @@ $('workflow-next').onclick=async()=>{
  try{
   status('Đang thực hiện '+stage.role+'; không gửi lại nếu chưa rõ kết quả.');
   const r=await api('ai_account_workflow_step',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,consent:true,input_sha256});
-  const session=await api('status');if(session.user?.id!==expectedOwner){owner=null;enabled=false;rows.clear();current=null;resetDraft();renderRoles();throw Error('Tài khoản đã thay đổi')}
-  if(r.workflow?.workflow_id!==id)throw Error('Chưa xác minh được trạng thái');
-  current=r.workflow;renderWorkflow();
-  const done=current.stages.find(x=>x.request_id===stage.request_id);
-  if(r.status!=='completed'||done?.status!=='completed'||!done.has_draft)status(r.message||'Quy trình đã dừng; kiểm tra bước đang giữ.');
-  else status(nextStage()?'Bước '+stage.role+' đã hoàn tất. Xem dữ liệu bước tiếp trước khi gửi.':'Các bước đã có bản nháp. Mở Nhiệm vụ để kiểm duyệt.');
- }catch(e){status(e.message+' · Không tự gửi lại. Bấm Kiểm tra cấu hình trước khi tiếp tục.');current=null}
+  await verifyOwner(expectedOwner);
+  if(r.workflow?.workflow_id!==id||!Array.isArray(r.workflow.stages))throw Error('Chưa xác minh được trạng thái');
+  if(!reportStep(r.workflow,stage.request_id,r.message)){
+   current=null;status(r.message||'Chưa xác minh được bước. Bấm Kiểm tra cấu hình; hệ thống không tự gửi lại.');
+  }
+ }catch(e){
+  current=null;
+  // A lost HTTP response does not establish whether the provider call ran.
+  // Reconcile the original stage from Cloud once, without sending anything to AI.
+  if(enabled&&owner===expectedOwner){
+   try{
+    if(reportStep(await readWorkflow(id,expectedOwner),stage.request_id))return;
+   }catch(recovery){if(owner===null){status(recovery.message);return}}
+  }
+  status(e.message+' · Bấm Kiểm tra cấu hình trước khi tiếp tục. Hệ thống không tự gửi lại.');
+ }
  finally{running=false;renderWorkflow()}
 };
 window.addEventListener('pagehide',()=>{clearConsent();resetDraft();enabled=false});
