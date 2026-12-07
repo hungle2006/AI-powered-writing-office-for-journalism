@@ -160,7 +160,6 @@ body.editorial-studio {
 @media(max-width:800px) {
   .editorial-studio .studio-header { height: 112px; padding: 12px 18px 0; grid-template-rows: 44px 44px; gap: 12px; }
   .editorial-studio .brand h1 { font-size: 18px; }
-  .editorial-studio .brand .eyebrow { font-size: 9px; }
   .editorial-studio .workspace-nav { justify-self: stretch; justify-content: center; align-self: stretch; gap: 36px; }
   .editorial-studio .workspace-nav button { min-height: 44px; padding: 0 5px; }
   .editorial-studio .topright { gap: 4px; }
