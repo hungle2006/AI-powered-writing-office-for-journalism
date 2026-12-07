@@ -187,8 +187,14 @@ def call_provider(slot,key,role,task,mode,progress=None):
  try:url,model=target(slot[0],slot[1])
  except ValueError:raise Problem(400,"Provider hoặc model không hợp lệ") from None
  payload={"model":model,"messages":messages,"max_tokens":budget}
+ if slot[0]=="Cohere":
+  # Cohere Compatibility API documents the developer role and none/high effort.
+  # Keep text-only calls bounded; never consume a short probe on hidden reasoning.
+  if mode=="task":messages[0]["role"]="developer";timeout=40
+  if model in ("command-a-plus-05-2026","command-a-reasoning-08-2025"):
+   payload["reasoning_effort"]="none"
  headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"}
- if slot[0]=="Groq":headers["User-Agent"]=CLIENT_USER_AGENT
+ if slot[0] in ("Groq","Cohere"):headers["User-Agent"]=CLIENT_USER_AGENT
  req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers=headers,method="POST")
  started=time.monotonic()
  diag={"provider":slot[0],"http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":timeout}
@@ -229,6 +235,10 @@ def call_provider(slot,key,role,task,mode,progress=None):
   code=e.code
   detail=groq_permission_error(e) if slot[0]=="Groq" and code==403 else None
   e.close();diag["http_status"]=code if type(code) is int and 100<=code<=599 else None
+  if slot[0]=="Cohere" and code in (422,498):
+   mapped=400 if code==422 else 401
+   kind,message=HTTP_ERRORS[mapped]
+   raise Problem(mapped,"Cohere: "+message.replace("HTTP "+str(mapped),"HTTP "+str(code)),report(kind)) from None
   kind,message=detail or HTTP_ERRORS.get(code,("provider_http_error","Nhà cung cấp trả lỗi HTTP"))
   raise Problem(code if code in HTTP_ERRORS else 502,message,report(kind)) from None
  except (TimeoutError,socket.timeout):raise Problem(504,"Hết thời gian chờ nhà cung cấp; không tự gửi lại",report("timeout")) from None
