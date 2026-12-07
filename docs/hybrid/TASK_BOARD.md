@@ -110,3 +110,5 @@ Checkpoint khi bắt đầu: GitHub `main` và [Production](https://ai-writing-o
 | V1-DAG | P1 | V1-LIVE | TODO | Tái sử dụng kế hoạch bất biến, checkpoint và ledger; xác minh thứ tự phụ thuộc và ngân sách trước khi cho phép chạy DAG. |
 | V1-EVIDENCE | P2 | V1-LIVE | TODO | Tìm nguồn thật và liên kết nhận định với Evidence Pack đã duyệt. |
 | V1-HANDOFF | P3 | V1-EVIDENCE | TODO | Nghiệm thu luồng biên tập, xuất file và trạng thái 3D đúng dữ liệu; giữ nguyên giao diện hiện tại. |
+
+- **V1-PREVIEW-AUTH · P0:** Tách đăng nhập theo môi trường để thực hiện V1-LIVE: Production giữ nguyên tên miền/tài khoản; Preview chỉ dùng alias nhánh và danh sách tài khoản thử được cấu hình rõ. Đã xác minh Worker mang tên `-preview` thực tế là production, nên không kết nối hoặc chỉnh Worker/D1 đó. Các ca khóa sai host/môi trường, xác minh email và ký HMAC theo phạm vi nằm trong `test_google_gateway.py`. Nghiệm thu OAuth/provider thật và phát hành vẫn chưa đạt; xem quy trình mới trong `RELEASE_CHECKLIST.md`.
