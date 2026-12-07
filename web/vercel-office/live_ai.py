@@ -8,6 +8,7 @@ from provider_policy import ENDPOINTS,enabled_providers,test_providers,valid_mod
 # A 503 may be returned after inference began. Only an explicit rate-limit
 # rejection is safe to route to a second provider without human review.
 RETRY={429}
+HTTP_ERRORS={400:("bad_request","Nhà cung cấp từ chối tham số hoặc model (HTTP 400)"),401:("authentication","Nhà cung cấp từ chối xác thực (HTTP 401)"),402:("payment_required","Nhà cung cấp yêu cầu thanh toán hoặc credit (HTTP 402); Free Only không tự mua credit"),403:("permission","Nhà cung cấp từ chối quyền truy cập (HTTP 403)"),404:("model_not_found","Model hoặc endpoint không khả dụng (HTTP 404)"),429:("rate_limit","Nhà cung cấp giới hạn yêu cầu (HTTP 429)"),503:("provider_unavailable","Nhà cung cấp tạm thời không khả dụng (HTTP 503)")}
 class Problem(Exception):
  def __init__(self,status,message,diagnostic=None,partial=None):
   super().__init__(message);self.status=status;self.diagnostic=diagnostic;self.partial=partial
@@ -78,6 +79,8 @@ def validate_slot(s):
  if not p and not m and not c:return None
  if not valid_model(p,m) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}",c):raise Problem(400,"Chọn provider được hỗ trợ, model ID và tên kết nối hợp lệ")
  return (p,m,c)
+def diagnostic_report(diag,start,code):
+ return {**diag,"code":code,"elapsed_ms":max(0,min(300000,round((time.monotonic()-start)*1000)))}
 def gemini_stream(slot,key,system,task,mode,progress=None):
  # Model path is a single resource segment, never an arbitrary URL.
  model=slot[1].removeprefix("models/")
@@ -91,7 +94,7 @@ def gemini_stream(slot,key,system,task,mode,progress=None):
  req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers={"x-goog-api-key":key,"Content-Type":"application/json","Accept":"text/event-stream"},method="POST")
  start=time.monotonic();parts=[];size=0;wire=0;reason=None;published=0;last_publish=0
  diag={"provider":"Google Gemini","http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":40,"transport":"native_sse"}
- def report(code):return {**diag,"code":code,"elapsed_ms":max(0,min(300000,round((time.monotonic()-start)*1000)))}
+ def report(code):return diagnostic_report(diag,start,code)
  def partial():return "".join(parts) or None
  def fail(code,msg,kind,keep=False):raise Problem(code,msg,report(kind),partial() if keep else None)
  def event(raw):
@@ -153,9 +156,9 @@ def gemini_stream(slot,key,system,task,mode,progress=None):
   return ProviderText(partial(),report("complete"))
  except HTTPError as e:
   code=e.code;e.close();diag["http_status"]=code if type(code) is int and 100<=code<=599 else None
-  kinds={400:"bad_request",401:"authentication",403:"permission",404:"model_not_found",429:"rate_limit",503:"provider_unavailable"}
   # Never replay a request after any visible output.
-  fail(code if code in kinds and not parts else 502,"Gemini trả HTTP "+str(code),kinds.get(code,"provider_http_error"),bool(parts))
+  supported=code in HTTP_ERRORS and code!=402
+  fail(code if supported and not parts else 502,"Gemini trả HTTP "+str(code),HTTP_ERRORS[code][0] if supported else "provider_http_error",bool(parts))
  except (TimeoutError,socket.timeout):fail(504,"Hết thời gian chờ Gemini; không tự gửi lại","timeout",True)
  except (URLError,HTTPException,OSError):fail(504,"Luồng Gemini gián đoạn; không tự gửi lại","transport_error",True)
  except (ValueError,TypeError,KeyError,IndexError):fail(502,"Phản hồi Gemini không đúng định dạng","invalid_response")
@@ -189,8 +192,7 @@ def call_provider(slot,key,role,task,mode,progress=None):
  req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers=headers,method="POST")
  started=time.monotonic()
  diag={"provider":slot[0],"http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":timeout}
- def report(code):
-  return {**diag,"code":code,"elapsed_ms":max(0,min(300000,round((time.monotonic()-started)*1000)))}
+ def report(code):return diagnostic_report(diag,started,code)
  try:
   with build_opener(NoRedirect()).open(req,timeout=timeout) as r:
    diag["http_status"]=200
@@ -227,9 +229,8 @@ def call_provider(slot,key,role,task,mode,progress=None):
   code=e.code
   detail=groq_permission_error(e) if slot[0]=="Groq" and code==403 else None
   e.close();diag["http_status"]=code if type(code) is int and 100<=code<=599 else None
-  messages={400:("bad_request","Nhà cung cấp từ chối tham số hoặc model (HTTP 400)"),401:("authentication","Nhà cung cấp từ chối xác thực (HTTP 401)"),402:("payment_required","Nhà cung cấp yêu cầu thanh toán hoặc credit (HTTP 402); Free Only không tự mua credit"),403:("permission","Nhà cung cấp từ chối quyền truy cập (HTTP 403)"),404:("model_not_found","Model hoặc endpoint không khả dụng (HTTP 404)"),429:("rate_limit","Nhà cung cấp giới hạn yêu cầu (HTTP 429)"),503:("provider_unavailable","Nhà cung cấp tạm thời không khả dụng (HTTP 503)")}
-  kind,message=detail or messages.get(code,("provider_http_error","Nhà cung cấp trả lỗi HTTP"))
-  raise Problem(code if code in messages else 502,message,report(kind)) from None
+  kind,message=detail or HTTP_ERRORS.get(code,("provider_http_error","Nhà cung cấp trả lỗi HTTP"))
+  raise Problem(code if code in HTTP_ERRORS else 502,message,report(kind)) from None
  except (TimeoutError,socket.timeout):raise Problem(504,"Hết thời gian chờ nhà cung cấp; không tự gửi lại",report("timeout")) from None
  except URLError as e:
   kind="timeout" if isinstance(e.reason,(TimeoutError,socket.timeout)) else "transport_error"

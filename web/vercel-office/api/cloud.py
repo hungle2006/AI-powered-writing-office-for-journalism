@@ -83,10 +83,8 @@ def strict_json(raw):
 def password_hash(password,salt):
  return salt.hex()+":"+hashlib.scrypt(password.encode(),salt=salt,n=32768,r=8,p=3,dklen=32,maxmem=64*1024*1024).hex()
 def token(h):
- try:
-  c=SimpleCookie();c.load(h.headers.get("Cookie",""));v=c[COOKIE].value
-  return digest(v) if re.fullmatch(r"[A-Za-z0-9_-]{43}",v) else None
- except Exception:return None
+ v=cookie_value(h,COOKIE)
+ return digest(v) if re.fullmatch(r"[A-Za-z0-9_-]{43}",v) else None
 def uid(value):
  try:return str(uuid.UUID(str(value)))
  except (ValueError,TypeError):raise Problem(400,"ID không hợp lệ")
@@ -129,11 +127,10 @@ def dispatch(h,d):
  if action=="downloads_list":
   try:return dispatch_downloads(d,t,bridge)
   except DownloadProblem as e:raise Problem(e.status,str(e)) from None
- if action in ("agent_status","agent_list"):return bridge(action,token_hash=t)
+ if action in ("agent_status","agent_list","list"):return bridge(action,token_hash=t)
  if action=="agent_get":return bridge(action,token_hash=t,id=uid(d.get("id")))
  if action=="agent_create":
   raise Problem(403,"Luồng Agent cũ chỉ cho xem lịch sử. Giao nhiệm vụ qua AI theo tài khoản đã duyệt.")
- if action=="list":return bridge("list",token_hash=t)
  if action=="create":return bridge("create",token_hash=t,project=editable(d.get("project",{})))
  pid=uid(d.get("id"));args={"token_hash":t,"id":pid}
  if action in ("get","history"):return bridge(action,**args)
