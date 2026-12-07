@@ -20,6 +20,8 @@ COOKIE="office_google_session_v1"
 ALLOWED_EMAIL="hungle06.01.01@gmail.com"
 PUBLIC_ORIGIN="https://ai-writing-office.vercel.app"
 REDIRECT_URI=PUBLIC_ORIGIN+"/api/cloud"
+PUBLIC_HOST="ai-writing-office.vercel.app"
+PREVIEW_HOST=re.compile(r"ai-writing-office-git-[a-z0-9-]{1,46}-hope-1091\.vercel\.app")
 OAUTH_COOKIE="office_google_oauth_v1"
 class Problem(Exception):
  def __init__(self,status,message):self.status=status;self.message=message
@@ -35,7 +37,9 @@ def signed_headers(body):
  secret=os.getenv("OFFICE_HMAC_KEY_V1","")
  if not re.fullmatch(r"[a-f0-9]{64}",secret):return None
  stamp=str(int(time.time()));nonce=secrets.token_hex(16)
- message="\n".join(("ai-writing-office:production:v1","POST","/internal",stamp,nonce,hashlib.sha256(body).hexdigest()))
+ environment=os.getenv("VERCEL_ENV","production")
+ if environment not in ("production","preview"):return None
+ message="\n".join(("ai-writing-office:"+environment+":v1","POST","/internal",stamp,nonce,hashlib.sha256(body).hexdigest()))
  signature=hmac.new(bytes.fromhex(secret),message.encode(),hashlib.sha256).hexdigest()
  return {"X-Office-Auth":"hmac-v1","X-Office-Timestamp":stamp,"X-Office-Nonce":nonce,"X-Office-Signature":signature}
 def bridge_request(u,body,auth,allow_fallback=False):
@@ -109,7 +113,7 @@ def dispatch(h,d):
   try:return dispatch_device(d,t,bridge)
   except DeviceProblem as e:raise Problem(e.status,str(e)) from None
  if action=="status":
-  if not t:return {"configured":google_ready(),"user":None,"auth":"google"}
+  if not t:return {"configured":google_ready(h),"user":None,"auth":"google"}
   health=bridge("health")
   try:return {**health,**bridge("status",token_hash=t)}
   except Problem as e:
@@ -122,6 +126,9 @@ def dispatch(h,d):
   h.clear_session();return {"ok":True}
  if not t:raise Problem(401,"Cần đăng nhập")
  if action in ("ai_account_status","ai_account_get","ai_account_run","ai_account_history","ai_account_task","ai_account_decide","ai_account_overview","ai_account_vault_list","ai_account_vault_save","ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_preview","ai_account_workflow_step"):
+  try:return dispatch_account(d,t,bridge)
+  except AccountProblem as e:raise Problem(e.status,str(e)) from None
+ if action in ("ai_account_decision_status","ai_account_decision"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
  if action=="downloads_list":
@@ -149,11 +156,25 @@ def dispatch(h,d):
 
 from urllib.parse import urlencode,urlsplit,parse_qs
 from base64 import urlsafe_b64encode
-def google_ready():
- return bool(os.getenv("GOOGLE_CLIENT_ID","").endswith(".apps.googleusercontent.com") and os.getenv("GOOGLE_CLIENT_SECRET",""))
-def google_config():
- if not google_ready():raise Problem(503,"Chưa cấu hình đăng nhập Google")
- return os.environ["GOOGLE_CLIENT_ID"],os.environ["GOOGLE_CLIENT_SECRET"]
+def oauth_target(h):
+ host=h.headers.get("Host","")
+ environment=os.getenv("VERCEL_ENV","production")
+ if environment=="production" and host==PUBLIC_HOST:return REDIRECT_URI,(ALLOWED_EMAIL,)
+ if environment!="preview":return None
+ # The stable branch alias must be explicitly registered in the separate Google client.
+ # Never construct a credential-bearing callback from an untrusted forwarded host.
+ configured=os.getenv("OFFICE_GOOGLE_PREVIEW_HOST","")
+ if host!=configured or not PREVIEW_HOST.fullmatch(configured):return None
+ emails=tuple(x.strip() for x in os.getenv("OFFICE_GOOGLE_PREVIEW_EMAILS","").split(",") if x.strip())
+ if not 1<=len(emails)<=20 or len(set(emails))!=len(emails) or not all(
+     len(x)<=254 and re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+",x) for x in emails):return None
+ return "https://"+configured+"/api/cloud",emails
+def google_ready(h):
+ return bool(oauth_target(h) and os.getenv("GOOGLE_CLIENT_ID","").endswith(".apps.googleusercontent.com") and os.getenv("GOOGLE_CLIENT_SECRET",""))
+def google_config(h):
+ if not google_ready(h):raise Problem(503,"Chưa cấu hình đăng nhập Google")
+ redirect,emails=oauth_target(h)
+ return os.environ["GOOGLE_CLIENT_ID"],os.environ["GOOGLE_CLIENT_SECRET"],redirect,emails
 def b64url(v):return urlsafe_b64encode(v).decode().rstrip("=")
 def cookie_value(h,name):
  try:
@@ -165,26 +186,27 @@ def oauth_redirect(h,target,clear=False):
  for c in h.cookies:h.send_header("Set-Cookie",c)
  h.end_headers()
 def oauth_start(h):
- client,_=google_config()
+ client,_,redirect,emails=google_config(h)
  state=secrets.token_urlsafe(32);verifier=secrets.token_urlsafe(48);nonce=secrets.token_urlsafe(32)
  h.cookies.append(OAUTH_COOKIE+"="+state+"."+verifier+"."+nonce+"; Path=/api/cloud; Max-Age=600; Secure; HttpOnly; SameSite=Lax")
- url="https://accounts.google.com/o/oauth2/v2/auth?"+urlencode({"client_id":client,"redirect_uri":REDIRECT_URI,"response_type":"code","scope":"openid email","state":state,"nonce":nonce,"code_challenge":b64url(hashlib.sha256(verifier.encode()).digest()),"code_challenge_method":"S256","login_hint":ALLOWED_EMAIL,"prompt":"select_account"})
+ url="https://accounts.google.com/o/oauth2/v2/auth?"+urlencode({"client_id":client,"redirect_uri":redirect,"response_type":"code","scope":"openid email","state":state,"nonce":nonce,"code_challenge":b64url(hashlib.sha256(verifier.encode()).digest()),"code_challenge_method":"S256",**({"login_hint":emails[0]} if len(emails)==1 else {}),"prompt":"select_account"})
  oauth_redirect(h,url)
 def oauth_callback(h,params):
- client,secret=google_config()
+ client,secret,redirect,emails=google_config(h)
  state,verifier,nonce=(cookie_value(h,OAUTH_COOKIE).split(".")+["","",""])[:3]
  if len(params.get("state",[]))!=1 or len(params.get("code",[]))!=1:raise Problem(403,"Phiên đăng nhập không hợp lệ")
  received=params["state"][0];code=params["code"][0]
  if not state or not verifier or not nonce or not hmac.compare_digest(state,received) or not code or len(code)>4096 or "error" in params:raise Problem(403,"Phiên đăng nhập không hợp lệ")
- form=urlencode({"client_id":client,"client_secret":secret,"redirect_uri":REDIRECT_URI,"code":code,"grant_type":"authorization_code","code_verifier":verifier}).encode()
+ form=urlencode({"client_id":client,"client_secret":secret,"redirect_uri":redirect,"code":code,"grant_type":"authorization_code","code_verifier":verifier}).encode()
  with opener.open(Request("https://oauth2.googleapis.com/token",data=form,headers={"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},method="POST"),timeout=15) as response:
   tokens=json.loads(response.read(100000))
  from google.oauth2 import id_token
  from google.auth.transport import requests as google_requests
  claims=id_token.verify_oauth2_token(tokens["id_token"],google_requests.Request(),client)
- if claims.get("email")!=ALLOWED_EMAIL or claims.get("email_verified") is not True or claims.get("nonce")!=nonce or not isinstance(claims.get("sub"),str) or not 1<=len(claims["sub"])<=255:raise Problem(403,"Tài khoản Google không được phép")
+ email=claims.get("email")
+ if email not in emails or claims.get("email_verified") is not True or claims.get("nonce")!=nonce or not isinstance(claims.get("sub"),str) or not 1<=len(claims["sub"])<=255:raise Problem(403,"Tài khoản Google không được phép")
  raw=secrets.token_urlsafe(32)
- bridge("google_login",email=ALLOWED_EMAIL,sub=claims["sub"],token_hash=digest(raw))
+ bridge("google_login",email=email,sub=claims["sub"],token_hash=digest(raw))
  old=token(h)
  if old:
   try:bridge("logout",token_hash=old)
@@ -200,7 +222,7 @@ class handler(BaseHTTPRequestHandler):
   self.cookies=[]
   params=parse_qs(urlsplit(self.path).query)
   if params.get("google",[""])[0]=="start" or any(k in params for k in ("code","state","error")):
-   if self.headers.get("Host","")!="ai-writing-office.vercel.app":
+   if not oauth_target(self):
     self.send_response(400);self.send_header("Cache-Control","no-store");self.end_headers();return
    try:
     if params.get("google",[""])[0]=="start":oauth_start(self)

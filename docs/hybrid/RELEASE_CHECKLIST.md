@@ -60,3 +60,12 @@ Migration bổ sung đã áp dụng theo yêu cầu triển khai RC; không áp 
 
 ### Native Gemini + recoverable opt-in drafts
 Gemini uses native SSE with fixed HTTPS endpoint and API key header. No compatibility replay. Bounded SSE bytes, text, socket timeout and elapsed checks; thought/tool data excluded. For user-opted saved tasks, fenced monotonic checkpoints use existing draft field and ledger reserved state, not a schema change. Browser periodically reads owner-scoped task (4 seconds) during Gemini generation; not downstream SSE. No output saved without opt-in. Final incomplete text is review-only, no approval/editor handoff. Blocked terminal output clears checkpoint; abrupt process termination may leave an unverified reserved checkpoint. Other providers remain bounded non-streaming. Live provider/physical device acceptance still pending.
+
+## PR #29 · Cổng nghiệm thu Preview biệt lập
+
+**Không cấu hình theo tên tài nguyên.** Worker đang mang hậu tố `-preview` được xác minh có `OFFICE_AUTH_ENV=production`. Không dùng Worker hoặc D1 mà nó đang trỏ tới cho lần thử này. Không chỉnh bindings, OAuth, secret, cờ hoặc dữ liệu của Production.
+
+1. Chuẩn bị một Worker mới với `OFFICE_AUTH_ENV=preview` và một D1 mới (đối chiếu ID khác D1 đang phục vụ). Áp dụng schema/migration trên D1 này; kiểm tra bảo toàn dữ liệu, phiên và giới hạn của Provider. Giữ xác thực OIDC của dự án, dùng khóa riêng nếu bật dự phòng HMAC và vault.
+2. Dùng alias nhánh cố định của PR #29. Tạo OAuth client Google dành riêng cho Preview, đăng ký chính xác `https://<alias-nhánh>/api/cloud` và hai tài khoản thử được cho phép. Cài `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OFFICE_GOOGLE_PREVIEW_HOST` (chỉ hostname), `OFFICE_GOOGLE_PREVIEW_EMAILS` và `OFFICE_WORKER_URL` chỉ cho nhánh Preview. Danh sách email phải khớp Worker. Không gửi bí mật qua chat hay lưu trong Git.
+3. Xác minh health qua Vercel, thử đăng nhập bằng từng tài khoản, xác minh tài khoản khác bị từ chối. Bật vault/workflow chỉ trên Preview sau khi có Worker/D1 tương thích. Dùng một model Free Only đã được xác minh cho tài khoản thử; xác nhận nội dung gửi trước khi chạy.
+4. Tạo quy trình, mở lại cùng ID sau phản hồi không rõ, duyệt và mở tệp xuất; xác minh tài khoản thứ hai không đọc được kết quả tài khoản đầu. Lưu mã request, trạng thái, kết quả và CI/Preview đúng commit, không lưu prompt hoặc khóa. Chỉ đưa lên Production sau nghiệm thu; giữ nguyên tùy chọn rollback và không xóa dữ liệu.

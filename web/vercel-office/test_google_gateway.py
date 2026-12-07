@@ -203,6 +203,63 @@ class GoogleOwnerLogin(unittest.TestCase):
                 callback.assert_not_called()
                 self.assertEqual(handler.header("Location"), [])
 
+    preview_host = "ai-writing-office-git-work-workflow-readiness-cf06be-hope-1091.vercel.app"
+
+    def preview_env(self):
+        return patch.dict(os.environ, {"VERCEL_ENV": "preview",
+            "OFFICE_GOOGLE_PREVIEW_HOST": self.preview_host,
+            "OFFICE_GOOGLE_PREVIEW_EMAILS": "first@example.test,second@example.test"})
+
+    def test_preview_pins_redirect_and_ignores_forwarded_host(self):
+        with self.preview_env():
+            handler = Handler(host=self.preview_host, path="/api/cloud?google=start")
+            handler.headers["X-Forwarded-Host"] = "other.example.test"
+            cloud.handler.do_GET(handler)
+            query = parse_qs(urlsplit(handler.header("Location")[0]).query)
+            self.assertEqual(query["redirect_uri"], ["https://" + self.preview_host + "/api/cloud"])
+            self.assertNotIn("login_hint", query)
+            self.assertTrue(cloud.dispatch(handler, {"action": "status"})["configured"])
+
+    def test_preview_callbacks_use_the_same_redirect_and_only_allow_test_accounts(self):
+        for email, accepted in (("second@example.test", True), (cloud.ALLOWED_EMAIL, False)):
+            with self.subTest(email=email), self.preview_env(), \
+                    patch.object(cloud.opener, "open", return_value=Response({"id_token": "fixture"})) as transport, \
+                    patch("google.oauth2.id_token.verify_oauth2_token", return_value={
+                        "email": email, "email_verified": True, "nonce": "nonce", "sub": "preview-subject"}), \
+                    patch("google.auth.transport.requests.Request"), patch.object(cloud, "bridge") as bridge:
+                handler = Handler(cloud.OAUTH_COOKIE + "=state.verifier.nonce",
+                                  host=self.preview_host, path="/api/cloud?state=state&code=code")
+                cloud.handler.do_GET(handler)
+                self.assertEqual(parse_qs(transport.call_args.args[0].data.decode())["redirect_uri"],
+                                 ["https://" + self.preview_host + "/api/cloud"])
+                if accepted:
+                    self.assertEqual(handler.header("Location"), ["/cloud.html"])
+                    self.assertEqual(bridge.call_args.kwargs["email"], email)
+                else:
+                    self.assertEqual(handler.header("Location"), ["/cloud.html?auth_error=denied"])
+                    bridge.assert_not_called()
+
+    def test_preview_env_and_exact_alias_fail_closed(self):
+        scenarios = [
+            ("preview", cloud.PUBLIC_HOST, self.preview_host, "a@example.test"),
+            ("production", self.preview_host, self.preview_host, "a@example.test"),
+            ("preview", self.preview_host + ".other.test", self.preview_host, "a@example.test"),
+            ("preview", "unrelated.vercel.app", "unrelated.vercel.app", "a@example.test"),
+            ("preview", self.preview_host, self.preview_host, ""),
+            ("preview", self.preview_host, self.preview_host, "a@example.test,a@example.test"),
+        ]
+        for env, host, configured, emails in scenarios:
+            with self.subTest(env=env, host=host, emails=emails), patch.dict(os.environ, {
+                    "VERCEL_ENV": env, "OFFICE_GOOGLE_PREVIEW_HOST": configured,
+                    "OFFICE_GOOGLE_PREVIEW_EMAILS": emails}), patch.object(cloud.opener, "open") as transport:
+                handler = Handler(host=host, path="/api/cloud?google=start")
+                handler.headers["X-Forwarded-Host"] = self.preview_host
+                cloud.handler.do_GET(handler)
+                self.assertEqual(handler.status, 400)
+                self.assertEqual(handler.header("Location"), [])
+                self.assertFalse(cloud.dispatch(handler, {"action": "status"})["configured"])
+                transport.assert_not_called()
+
     def test_failed_callback_clears_oauth_cookie_and_only_redirects_locally(self):
         handler = Handler(path="/api/cloud?state=wrong&code=code&next=https://attacker.example")
         with patch.object(cloud.opener, "open") as transport:
@@ -305,6 +362,19 @@ class ServiceFallback(unittest.TestCase):
         for invalid in ("", "ab" * 31, "AB" * 32, "not-a-key"):
             with self.subTest(key_length=len(invalid)), patch.dict(os.environ, {"OFFICE_HMAC_KEY_V1": invalid}):
                 self.assertIsNone(cloud.signed_headers(body))
+
+    def test_preview_hmac_uses_separate_signature_context(self):
+        body = b'{"action":"health"}'
+        with patch.dict(os.environ, {"VERCEL_ENV":"preview"}), \
+                patch.object(cloud.time, "time", return_value=1796310000), \
+                patch.object(cloud.secrets, "token_hex", return_value="cd" * 16):
+            headers = cloud.signed_headers(body)
+        msg = "\n".join(("ai-writing-office:preview:v1", "POST", "/internal",
+                         "1796310000", "cd" * 16, hashlib.sha256(body).hexdigest()))
+        self.assertEqual(headers["X-Office-Signature"],
+                         hmac.new(bytes.fromhex("ab" * 32), msg.encode(), hashlib.sha256).hexdigest())
+        with patch.dict(os.environ, {"VERCEL_ENV":"development"}):
+            self.assertIsNone(cloud.signed_headers(body))
 
 
 if __name__ == "__main__":

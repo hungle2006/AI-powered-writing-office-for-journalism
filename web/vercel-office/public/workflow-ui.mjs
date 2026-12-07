@@ -3,20 +3,30 @@ const $=id=>document.getElementById(id);
 const roles=[['atlas','Atlas','Điều phối'],['sofia','Sofia','Nghiên cứu'],['leo','Leo','Dữ liệu'],['noah','Noah','Phân tích'],['oliver','Oliver','Trích dẫn'],['kai','Kai','Xác minh nguồn'],['mia','Mia','Viết nội dung'],['eva','Eva','Kiểm chứng'],['emma','Emma','Biên tập'],['luna','Luna','Định dạng'],['hugo','Hugo','Kiểm định'],['iris','Iris','Bàn giao']];
 const core=['atlas','sofia','mia','eva','emma'];
 const selected=new Set(core),checks=new Map();
+const legacyProviders=['Groq','Google Gemini','OpenRouter Free'];
+let taskProviders=new Set(),testProviders=new Set(),jevEnabled=false;
 let owner=null,enabled=false,busy=false,running=false,prepared=null,rows=new Map(),current=null,createdId=null,createSignature=null;
 const status=s=>$('workflow-status').textContent=s;
 const resetDraft=()=>{$('workflow-draft').textContent='';$('workflow-draft').hidden=true};
 const clearPreview=()=>{prepared=null;$('workflow-run-consent').checked=false;$('workflow-input').hidden=true;$('workflow-input').textContent=''};
 const clearConsent=()=>{clearPreview();$('workflow-consent').checked=false;$('workflow-run-consent').checked=false};
 async function api(action,data={}){
- const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})});
- const j=await r.json();if(!r.ok)throw Error(j.error||'Không thể kết nối bộ điều phối');return j;
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),action==='ai_account_workflow_step'?195000:12000);
+ try{
+  const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:controller.signal});
+  const j=await r.json();if(!r.ok)throw Error(j.error||'Không thể kết nối bộ điều phối');return j;
+ }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ phản hồi');throw e}
+ finally{clearTimeout(timeout)}
 }
-function readySlot(s){return s?.has_key===true&&Number.isSafeInteger(s.approved_until)&&s.approved_until>Date.now()/1000}
+function readySlot(s){return s?.has_key===true&&Number.isSafeInteger(s.approved_until)&&s.approved_until>Date.now()/1000&&taskProviders.has(s.provider)}
+function slotIssue(s){if(s?.has_key===true&&!taskProviders.has(s.provider))return s.provider+(testProviders.has(s.provider)?' · chỉ kiểm tra mẫu':' · chưa bật nhiệm vụ');return 'Chưa có kết nối được duyệt hoặc đã hết hạn'}
 function available(role){const r=rows.get(role);return Number.isSafeInteger(r?.revision)&&r.revision>0&&readySlot(r.primary)&&(!r.auto||readySlot(r.fallback))}
 function nextStage(){return current?.stages.find(s=>s.status!=='completed'||!s.has_draft||['rejected','revision_requested'].includes(s.decision))}
 function controls(){
  const locked=busy||running;
+ const canSuggest=enabled&&!!owner&&!locked&&!document.hidden&&!!$('workflow-goal').value.trim();
+ $('decision-local').disabled=!canSuggest;$('decision-consent').disabled=!canSuggest||!jevEnabled;$('decision-jev').disabled=!canSuggest||!jevEnabled||!$('decision-consent').checked;
  const chosen=roles.filter(([r])=>selected.has(r)).map(([r])=>r),missing=chosen.filter(r=>!available(r));
  for(const [id,n] of checks)n.disabled=locked||id==='atlas';
  $('workflow-cost').textContent=chosen.length+' bước · tối đa '+(chosen.length*2)+' lượt nhà cung cấp được giữ trước (hiện 2 lượt/bước). '+(missing.length?'Chưa sẵn sàng: '+missing.join(', '):'Kết nối đã duyệt; chưa kiểm thử tất cả nhà cung cấp.');
@@ -33,7 +43,7 @@ function renderRoles(){
  for(const [id,name,role] of roles){
   const label=document.createElement('label'),c=document.createElement('input'),body=document.createElement('span'),title=document.createElement('strong'),note=document.createElement('small');
   c.type='checkbox';c.checked=selected.has(id);checks.set(id,c);title.textContent=name+' · '+role;
-  const r=rows.get(id);note.textContent=available(id)?r.primary.provider+' / '+r.primary.model+(r.auto?' · dự phòng '+r.fallback.provider+' / '+r.fallback.model:''):'Chưa có kết nối được duyệt';
+  const r=rows.get(id);note.textContent=available(id)?r.primary.provider+' / '+r.primary.model+(r.auto?' · dự phòng '+r.fallback.provider+' / '+r.fallback.model:''):!readySlot(r?.primary)?slotIssue(r?.primary):'Dự phòng: '+slotIssue(r?.fallback);
   c.onchange=()=>{if(c.checked)selected.add(id);else selected.delete(id);clearConsent();controls()};
   body.append(title,note);label.append(c,body);frag.append(label);
  }
@@ -54,31 +64,65 @@ function renderWorkflow(){
  }
  $('workflow-stages').replaceChildren(frag);controls();
 }
-async function load(id){
- const r=await api('ai_account_workflow_get',{workflow_id:id});
- const session=await api('status');if(session.user?.id!==owner)throw Error('Tài khoản đã thay đổi; kiểm tra lại');
- if(r.workflow?.workflow_id!==id||!Array.isArray(r.workflow.stages))throw Error('Không xác minh được quy trình');
- current=r.workflow;renderWorkflow();return current;
+async function verifyOwner(expectedOwner){
+ const session=await api('status');
+ if(session.user?.id!==expectedOwner){owner=null;enabled=false;rows.clear();taskProviders.clear();testProviders.clear();current=null;resetDraft();renderRoles();throw Error('Tài khoản đã thay đổi; kiểm tra lại')}
+ if(owner!==expectedOwner||!enabled)throw Error('Phiên đã thay đổi; kiểm tra lại');
 }
+async function readWorkflow(id,expectedOwner){
+ const r=await api('ai_account_workflow_get',{workflow_id:id});
+ await verifyOwner(expectedOwner);
+ if(r.workflow?.workflow_id!==id||!Array.isArray(r.workflow.stages))throw Error('Không xác minh được quy trình');
+ return r.workflow;
+}
+async function load(id){
+ current=await readWorkflow(id,owner);renderWorkflow();return current;
+}
+function reportStep(workflow,requestId,message){
+ const done=workflow.stages.find(x=>x.request_id===requestId);
+ if(!done||done.status==='pending')return false;
+ current=workflow;
+ if(done.status==='completed'&&done.has_draft){
+  status(nextStage()?'Bước '+done.role+' đã có bản nháp. Xem dữ liệu bước tiếp trước khi gửi.':'Các bước đã có bản nháp. Mở Nhiệm vụ để kiểm duyệt.');
+ }else status(message||'Quy trình đã dừng tại bước '+done.role+'. Kiểm tra trạng thái; hệ thống không tự gửi lại.');
+ return true;
+}
+function clearDecision(){ $('decision-consent').checked=false;$('decision-status').textContent=jevEnabled?'Jev được cấp quyền riêng; chỉ gọi khi xác nhận phí.':'Jev chưa bật; gợi ý nội bộ không gọi AI.';}
+async function suggest(engine){
+ const button=$(engine==='jev'?'decision-jev':'decision-local');if(button.disabled)return;
+ const goal=$('workflow-goal').value,expectedOwner=owner,paid=$('decision-consent').checked;
+ busy=true;clearConsent();clearDecision();controls();$('decision-status').textContent='Đang phân loại mục tiêu…';
+ try{
+  const result=await api('ai_account_decision',{engine,goal,expected_owner:expectedOwner,...(engine==='jev'?{paid_consent:paid,request_id:crypto.randomUUID()}: {})});
+  await verifyOwner(expectedOwner);if(document.hidden||$('workflow-goal').value!==goal)throw Error('Mục tiêu hoặc trang đã thay đổi');
+  if(result.status!=='ready'||result.source!==engine||result.advisory!==true||!Array.isArray(result.roles)||result.roles[0]!=='atlas'||result.roles.length<2||new Set(result.roles).size!==result.roles.length||!result.roles.every(x=>roles.some(([r])=>r===x)))throw Error(result.message||'Chưa xác minh được gợi ý');
+  selected.clear();result.roles.forEach(r=>selected.add(r));clearConsent();renderRoles();$('decision-status').textContent=(engine==='jev'?'Jev':'Quy tắc nội bộ')+' đề xuất: '+result.roles.join(', ')+' · Kiểm tra kết nối và xác nhận trước khi tạo kế hoạch.';
+ }catch(e){$('decision-status').textContent=e.message+' · Không tự gửi lại.'}
+ finally{busy=false;controls()}
+}
+$('decision-local').onclick=()=>suggest('local');$('decision-jev').onclick=()=>suggest('jev');$('decision-consent').onchange=controls;
 async function refresh(){
  if(busy||running)return;
- const id=current?.workflow_id||$('workflow-list').value;busy=true;enabled=false;clearConsent();resetDraft();current=null;rows.clear();renderRoles();renderWorkflow();status('Đang kiểm tra tài khoản và cấu hình…');
+ const id=current?.workflow_id||$('workflow-list').value;busy=true;enabled=false;jevEnabled=false;clearDecision();clearConsent();resetDraft();current=null;rows.clear();taskProviders.clear();testProviders.clear();renderRoles();renderWorkflow();status('Đang kiểm tra tài khoản và cấu hình…');
  try{
   const list=await api('ai_account_workflow_list');if(list.enabled!==true){owner=null;status('Bộ điều phối chưa bật trên máy chủ.');return}
   const v=await api('ai_account_vault_list');if(v.enabled!==true||typeof v.owner_id!=='string'||v.owner_id!==list.owner_id)throw Error('Không xác minh được tài khoản');
-  owner=v.owner_id;rows=new Map(v.roles.map(x=>[x.role,x]));enabled=true;
+  const active=v.providers??legacyProviders,tests=v.testProviders??active;
+  if(!Array.isArray(active)||!active.every(p=>typeof p==='string')||!Array.isArray(tests)||!tests.every(p=>typeof p==='string')||!active.every(p=>tests.includes(p)))throw Error('Danh sách nhà cung cấp không hợp lệ');
+  taskProviders=new Set(active);testProviders=new Set(tests);owner=v.owner_id;rows=new Map(v.roles.map(x=>[x.role,x]));enabled=true;
+  try{const decision=await api('ai_account_decision_status');await verifyOwner(v.owner_id);jevEnabled=decision.jevEnabled===true;}catch(e){jevEnabled=false;if(!enabled)throw e}clearDecision();
   const el=$('workflow-list');el.replaceChildren(new Option('Chọn quy trình đã lưu',''));
   for(const w of list.workflows||[])el.add(new Option(w.goal.slice(0,100),w.workflow_id));
   if((list.workflows||[]).some(w=>w.workflow_id===id)){el.value=id;await load(id)}
   status('Cấu hình đã tải. Chọn nhân sự và tạo kế hoạch hoặc mở quy trình đã lưu.');
- }catch(e){owner=null;enabled=false;rows.clear();current=null;status(e.message)}
+ }catch(e){owner=null;enabled=false;rows.clear();taskProviders.clear();testProviders.clear();current=null;status(e.message)}
  finally{busy=false;renderRoles();renderWorkflow()}
 }
 $('workflow-panel').addEventListener('toggle',()=>{if($('workflow-panel').open&&!enabled&&!busy)refresh()});
 $('workflow-refresh').onclick=refresh;
 $('workflow-short').onclick=()=>{selected.clear();core.forEach(r=>selected.add(r));clearConsent();renderRoles()};
 $('workflow-full').onclick=()=>{selected.clear();roles.forEach(([r])=>selected.add(r));clearConsent();renderRoles()};
-$('workflow-goal').oninput=()=>{clearConsent();controls()};
+$('workflow-goal').oninput=()=>{clearConsent();clearDecision();controls()};
 $('workflow-consent').onchange=controls;$('workflow-run-consent').onchange=controls;
 $('workflow-create').onclick=async()=>{
  if($('workflow-create').disabled)return;
@@ -120,16 +164,25 @@ $('workflow-next').onclick=async()=>{
  try{
   status('Đang thực hiện '+stage.role+'; không gửi lại nếu chưa rõ kết quả.');
   const r=await api('ai_account_workflow_step',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,consent:true,input_sha256});
-  const session=await api('status');if(session.user?.id!==expectedOwner){owner=null;enabled=false;rows.clear();current=null;resetDraft();renderRoles();throw Error('Tài khoản đã thay đổi')}
-  if(r.workflow?.workflow_id!==id)throw Error('Chưa xác minh được trạng thái');
-  current=r.workflow;renderWorkflow();
-  const done=current.stages.find(x=>x.request_id===stage.request_id);
-  if(r.status!=='completed'||done?.status!=='completed'||!done.has_draft)status(r.message||'Quy trình đã dừng; kiểm tra bước đang giữ.');
-  else status(nextStage()?'Bước '+stage.role+' đã hoàn tất. Xem dữ liệu bước tiếp trước khi gửi.':'Các bước đã có bản nháp. Mở Nhiệm vụ để kiểm duyệt.');
- }catch(e){status(e.message+' · Không tự gửi lại. Bấm Kiểm tra cấu hình trước khi tiếp tục.');current=null}
+  await verifyOwner(expectedOwner);
+  if(r.workflow?.workflow_id!==id||!Array.isArray(r.workflow.stages))throw Error('Chưa xác minh được trạng thái');
+  if(!reportStep(r.workflow,stage.request_id,r.message)){
+   current=null;status(r.message||'Chưa xác minh được bước. Bấm Kiểm tra cấu hình; hệ thống không tự gửi lại.');
+  }
+ }catch(e){
+  current=null;
+  // A lost HTTP response does not establish whether the provider call ran.
+  // Reconcile the original stage from Cloud once, without sending anything to AI.
+  if(enabled&&owner===expectedOwner){
+   try{
+    if(reportStep(await readWorkflow(id,expectedOwner),stage.request_id))return;
+   }catch(recovery){if(owner===null){status(recovery.message);return}}
+  }
+  status(e.message+' · Bấm Kiểm tra cấu hình trước khi tiếp tục. Hệ thống không tự gửi lại.');
+ }
  finally{running=false;renderWorkflow()}
 };
-window.addEventListener('pagehide',()=>{clearConsent();resetDraft();enabled=false});
-window.addEventListener('pageshow',e=>{if(e.persisted){current=null;rows.clear();owner=null;renderRoles();renderWorkflow();if($('workflow-panel').open&&!running&&!busy)refresh()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)clearConsent();controls()});
+window.addEventListener('pagehide',()=>{clearConsent();jevEnabled=false;clearDecision();resetDraft();enabled=false});
+window.addEventListener('pageshow',e=>{if(e.persisted){current=null;rows.clear();taskProviders.clear();testProviders.clear();owner=null;renderRoles();renderWorkflow();if($('workflow-panel').open&&!running&&!busy)refresh()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearConsent();clearDecision()}controls()});
 renderRoles();renderWorkflow();

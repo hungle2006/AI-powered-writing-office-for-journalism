@@ -1,6 +1,7 @@
 """Server-owned sequential orchestration over the existing fenced account gateway."""
 import hashlib,hmac,uuid,json
 import live_ai
+from provider_policy import LEGACY,enabled_providers
 ORDER=("atlas","sofia","leo","noah","oliver","kai","mia","eva","emma","luna","hugo","iris")
 def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  Problem=account.Problem
@@ -15,14 +16,18 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   if d.get("expected_owner")!=owner or d.get("consent") is not True or d.get("free") is not True or d.get("save_history") is not True:raise Problem(400,"Cần xác nhận lưu và chuyển nội dung giữa các Agent")
   goal=d.get("goal");chosen=d.get("roles");revisions=d.get("revisions")
   if not isinstance(goal,str) or not goal.strip() or len(goal.encode("utf-16-le"))//2>1500 or not isinstance(chosen,list) or not 2<=len(chosen)<=12 or not all(isinstance(x,str) for x in chosen) or chosen[0]!="atlas" or chosen!=[x for x in ORDER if x in chosen] or not isinstance(revisions,dict) or set(revisions)!=set(chosen):raise Problem(400,"Đề tài hoặc thứ tự nhân sự không hợp lệ")
-  now=int(clock());rows=call("ai_vault_list").get("roles",[])
-  by_role={x["role"]:x for x in rows};plan=[]
+  now=int(clock());vault=call("ai_vault_list")
+  supported=vault.get("providers",list(LEGACY))
+  if not isinstance(supported,list) or not all(isinstance(p,str) for p in supported):raise Problem(503,"Danh sách provider Cloud không hợp lệ")
+  active=set(enabled_providers(env)).intersection(supported)
+  by_role={x["role"]:x for x in vault.get("roles",[])};plan=[]
   def slot(s,role,name):
    if not isinstance(s,dict) or s.get("has_key") is not True or type(s.get("approved_until")) is not int or not now<s["approved_until"]<=now+31*86400:raise Problem(409,"Kết nối "+role+" chưa được duyệt hoặc đã hết hạn")
    out={k:s.get(k) for k in ("provider","model","connection")}
    try:valid=live_ai.validate_slot(out)
    except live_ai.Problem as e:raise Problem(e.status,str(e)) from None
    if valid is None or out["connection"]!="vault-"+role+"-"+name or (out["provider"]=="OpenRouter Free" and not (out["model"].endswith(":free") or out["model"]=="openrouter/free")):raise Problem(409,"Kết nối không hợp lệ")
+   if out["provider"] not in active:raise Problem(409,"Nhân sự "+role+" · "+name+": nhà cung cấp chưa được duyệt cho nhiệm vụ thật")
    return out
   for role in chosen:
    row=by_role.get(role,{})

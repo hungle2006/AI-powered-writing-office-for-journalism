@@ -97,3 +97,18 @@ Same provider, owner, role and slot only; Cloudflare must preserve the account s
 
 ## Request recovery and explicit manual resend
 The gateway exposes recorded=true only on a matching fenced ledger finish; review is a terminal outcome, not a pending request. Settings and Agent reconcile a pending ID on reload/refresh and once after uncertain results via read-only owner status, with bounded client timeouts. Users can explicitly submit identical content again under a new UUID after fresh consent even if prior state is unknown/reserved; the button and consent warn of additional provider quota. Same-ID replay remains forbidden by the ledger, no automatic inference retries, no billing or provider policy changes. Existing workflow stages retain their immutable IDs and require review before advancing. Old unsaved outcomes remain ledger metadata only. No migration or modification of existing request rows.
+
+## V1.0 · Đợt tiếp theo theo Master Prompt — 07/12/2026
+
+Checkpoint khi bắt đầu: GitHub `main` và [Production](https://ai-writing-office.vercel.app/) đều ở `2c53e41`; Vercel READY, Cloud health HTTP 200. [PR #29](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/29) là nhánh thử nghiệm. Tại `f03d3f8`, CI push Safety, Source Recovery và Mobile WebKit đã đạt; không coi các kiểm tra đó là xác nhận cho commit tiếp theo. CSS ở PR #28 được giữ riêng.
+
+| ID | Ưu tiên | Phụ thuộc | Trạng thái | Bằng chứng và điều kiện tiếp theo |
+| --- | --- | --- | --- | --- |
+| V1-29-A | P0 | — | VERIFIED (CI/Preview, chưa live) | PR #29 chặn cấu hình chỉ được phép thử trước khi lưu kế hoạch; Python và JS kiểm tra cả kết nối chính/dự phòng. |
+| V1-29-B | P0 | V1-29-A | IMPLEMENTED | `workflow-ui.mjs` đặt thời hạn chờ; sau phản hồi bị mất, đọc lại trạng thái bước gốc một lần. Nếu chưa xác minh thì khóa nút gửi và yêu cầu kiểm tra lại. Không tự gọi lại provider. `test_workflow_ui.mjs` kiểm tra kết quả đã lưu, chưa rõ, còn giữ lượt, lỗi đọc và đổi tài khoản. Xem CI và Preview theo commit trên PR #29. |
+| V1-LIVE | P0 | V1-29-B | BLOCKED (chưa nghiệm thu live) | Preview cần Worker/D1/OAuth riêng và tài khoản được phép dùng model miễn phí. Kiểm tra mất phản hồi, mở lại cùng ID, bản nháp/duyệt/xuất và không lộ giữa hai tài khoản; không dùng secrets Production. |
+| V1-DAG | P1 | V1-LIVE | TODO | Tái sử dụng kế hoạch bất biến, checkpoint và ledger; xác minh thứ tự phụ thuộc và ngân sách trước khi cho phép chạy DAG. |
+| V1-EVIDENCE | P2 | V1-LIVE | TODO | Tìm nguồn thật và liên kết nhận định với Evidence Pack đã duyệt. |
+| V1-HANDOFF | P3 | V1-EVIDENCE | TODO | Nghiệm thu luồng biên tập, xuất file và trạng thái 3D đúng dữ liệu; giữ nguyên giao diện hiện tại. |
+
+- **V1-PREVIEW-AUTH · P0:** Tách đăng nhập theo môi trường để thực hiện V1-LIVE: Production giữ nguyên tên miền/tài khoản; Preview chỉ dùng alias nhánh và danh sách tài khoản thử được cấu hình rõ. Đã xác minh Worker mang tên `-preview` thực tế là production, nên không kết nối hoặc chỉnh Worker/D1 đó. Các ca khóa sai host/môi trường, xác minh email và ký HMAC theo phạm vi nằm trong `test_google_gateway.py`. Nghiệm thu OAuth/provider thật và phát hành vẫn chưa đạt; xem quy trình mới trong `RELEASE_CHECKLIST.md`.
