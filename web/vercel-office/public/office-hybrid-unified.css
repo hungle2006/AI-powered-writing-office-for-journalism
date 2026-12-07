@@ -84,7 +84,3 @@ html body:is(.editorial-studio,.settings-studio,.hybrid-workspace) .studio-heade
  html body.hybrid-workspace .hero {flex-wrap:wrap!important;}
  html body.hybrid-workspace :is(input,textarea,select) {font-size:16px!important;}
 }
-@media(max-width:359px) {
- html body:is(.editorial-studio,.settings-studio,.hybrid-workspace) .studio-header .workspace-nav,
- html body:is(.editorial-studio,.settings-studio,.hybrid-workspace) .studio-header .workspace-nav:has(#agent-tab) {grid-template-columns:repeat(3,minmax(0,1fr))!important;}
-}

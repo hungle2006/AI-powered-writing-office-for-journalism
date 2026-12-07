@@ -37,3 +37,11 @@ Run npm ci && npm test, Python safety suite, offline manifest verification, brow
 ## Follow-up safeguards
 
 No new character fetch or scene integration starts while writing/dashboard/background is active; an already in-flight request may finish. Economy mode also disables live backdrop blur on the 3D overlay. Build checks the complete public inventory and requires each immutable texture filename to match SHA256 of its actual bytes. Real WebGL smoke on headless software Edge checks 12 agents, finite rig transforms, zero new renders while writing, and resume. It reports timings but does not establish a speedup on physical hardware.
+
+## CSS cascade ownership
+
+- `public/office-navigation.css` is the last stylesheet for the shared header. It owns top menu columns and the motion geometry. Keep this layout out of page-specific `.workspace-nav` and `.agent-nav` rules. Mobile uses four columns at 800 px or below; above 800 px uses eight. Do not change the liquid animation when cleaning legacy declarations.
+- `public/editorial-palette.css` owns site-wide color tokens; use page styles for page-specific components. The Vercel HTML link order is part of the compatibility contract. Edit the pinned public sources, not archived Galaxy authoring or snapshots. Use the same versioned palette URL on every page so browser caching can reuse it.
+- `public/performance.css` loads only in the Office entry page and owns narrow/short-screen dashboard flow and 3D economy rules. Keep dashboard-only layout out of `glassy-studio.css` and the navigation stylesheet.
+- A repeated selector is not sufficient reason to delete it. Keep intentional state, breakpoint and specificity differences. A later duplicate can restore a value changed by an intervening declaration. Only remove a repeated rule when the equivalent declaration still wins wherever the sheet is loaded, or when a required page scope cannot occur on any consumer. Keep in mind that settings and cloud have authenticated states.
+- Before merging CSS-only cleanups, compare rendered styles at 320, 390, 800, 801 px and desktop; test indicator alignment and motion, settings provider fields and the Cloud and Agent states. Run the Mobile WebKit and existing palette/navigation suites; update the reviewed asset manifest for every edited CSS or HTML file.
