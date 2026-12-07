@@ -15,8 +15,12 @@ const pane=name=>{ $('agent-workspace').dataset.pane=name;document.querySelector
 document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.onclick=()=>pane(b.dataset.pane));
 const status=s=>$('agent-status').textContent=s;
 async function api(action,data={}){
- const response=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})});
- const result=await response.json();if(!response.ok){const e=new Error(result.error||'Không kết nối được');e.status=response.status;throw e}return result;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),action==='ai_account_run'?195000:12000);
+ try{
+  const response=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:controller.signal});
+  const result=await response.json();if(!response.ok){const e=new Error(result.error||'Không kết nối được');e.status=response.status;throw e}return result;
+ }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ; có thể kiểm tra trạng thái hoặc chủ động gửi lượt mới.');throw e}
+ finally{clearTimeout(timeout)}
 }
 function slot(id){const v=$(id).value;return v===''?null:catalog[Number(v)]||null}
 const commandRoles=[['atlas','Atlas'],['sofia','Sofia'],['leo','Leo'],['oliver','Oliver'],['mia','Mia'],['noah','Noah'],['eva','Eva'],['kai','Kai'],['emma','Emma'],['luna','Luna'],['hugo','Hugo'],['iris','Iris']];
@@ -56,8 +60,8 @@ function setReview(task){
 function validRole(){return commandRoles.some(([id])=>id===$('agent-role').value)}
 function controls(){
  const primary=slot('provider'),fallback=slot('fallback'),valid=primary&&(!fallback||primary!==fallback);
- $('submit-task').disabled=busy||checking||!authenticated||!ready||!!last||!valid||!validRole()||!$('agent-consent').checked||!$('prompt').value.trim();
- $('submit-task').textContent=busy?'Đang xử lý…':last?'Cần kiểm tra yêu cầu trước':'Giao nhiệm vụ';
+ $('submit-task').disabled=busy||checking||!authenticated||!ready||!valid||!validRole()||!$('agent-consent').checked||!$('prompt').value.trim();
+ $('submit-task').textContent=busy?'Đang xử lý…':last?'Gửi lượt mới (có thể trùng)':'Giao nhiệm vụ';
  $('agent-check').disabled=busy||checking||!authenticated||!last;
  $('refresh').disabled=busy||checking;
  $('agent-save-history').disabled=busy||checking||!historyReady;
@@ -146,7 +150,7 @@ async function refresh(){
 }
 $('prompt').addEventListener('input',()=>{$('counter').textContent=$('prompt').value.length+' / 4000';invalidate()});
 $('agent-role').onchange=()=>{invalidate();if(vaultMode){ready=false;controls();refresh()}};$('provider').onchange=invalidate;$('fallback').onchange=invalidate;$('agent-save-history').onchange=invalidate;$('agent-consent').addEventListener('change',controls);
-$('refresh').onclick=refresh;
+$('refresh').onclick=async()=>{await refresh();if(last&&authenticated)await recover(false)};
 $('review-confirm').addEventListener('change',controls);
 async function decide(decision){
  if(!review||review.decision||busy||checking||!authenticated||!$('review-confirm').checked)return;
@@ -172,10 +176,10 @@ $('handoff-draft').onclick=()=>{
  invalidate();pane('compose');
 };
 $('task-form').onsubmit=async e=>{
- e.preventDefault();if($('submit-task').disabled||busy||checking||last)return;
+ e.preventDefault();if($('submit-task').disabled||busy||checking)return;
  const role=$('agent-role').value,primary=slot('provider'),fallback=slot('fallback'),task=$('prompt').value.trim(),saveHistory=historyReady&&$('agent-save-history').checked;
  if(!validRole()||!primary||!task||task.length>4000||!$('agent-consent').checked||(handoffOwner!==null&&handoffOwner!==ownerId))return;
- heldReview=null;remember(crypto.randomUUID());busy=true;invalidate();show('Đang gửi yêu cầu','Yêu cầu '+last);
+ const prior=last;heldReview=null;remember(crypto.randomUUID());busy=true;invalidate();show('Đang gửi yêu cầu mới','Yêu cầu '+last+(prior?' · Lượt trước '+prior+' chưa rõ; lượt mới có thể dùng thêm quota.':''));
  const progressId=last;
  const stopProgress=saveHistory&&primary.provider==='Google Gemini'?trackProgress(last,id=>api('ai_account_task',{request_id:id}),text=>show('Đang nhận Gemini · chưa hoàn chỉnh',text),()=>last===progressId):()=>{};
  try{
@@ -183,22 +187,26 @@ $('task-form').onsubmit=async e=>{
   if(r.status==='completed'){show('Bản nháp · '+r.provider+' / '+r.model,r.text,true);if(saveHistory){selected=last;await savedDetail(last)}}
   else show(labels[r.status]||'Chưa hoàn tất',incompleteText(r));
   const terminal=['completed','failed','paused'];
-  if(terminal.includes(r.status)&&(!r.reservation||terminal.includes(r.reservation)||r.reservation==='quota_exhausted'))remember(null);
-  else {const description=incompleteText(r);if(r.status==='review')heldReview={id:last,text:description};show('Cần kiểm tra thủ công',description+'\n\nYêu cầu '+last+' — không tự gửi lại.');}
+  if(r.recorded===true&&r.request_id===last&&[...terminal,'review'].includes(r.status)){
+   if(r.status==='review')show('Đã kết thúc · cần kiểm tra',incompleteText(r)+'\n\nYêu cầu '+last+' đã kết thúc; có thể gửi lượt mới sau khi xác nhận.');
+   remember(null);
+  }else if(r.recorded!==false&&terminal.includes(r.status)&&(!r.reservation||terminal.includes(r.reservation)||r.reservation==='quota_exhausted'))remember(null);
+  else {const description=incompleteText(r);if(r.status==='review')heldReview={id:last,text:description};show('Chưa xác nhận hoàn tất',description+'\n\nYêu cầu '+last+' — có thể kiểm tra hoặc xác nhận gửi lượt mới; không tự gửi lại.');}
  }catch(e){show('Cần kiểm tra thủ công',e.message+' · '+last+' — không tự gửi lại.');if(e.status===401)deny(e)}
- finally{stopProgress();busy=false;await refresh()}
+ finally{stopProgress();busy=false;await refresh();if(last&&authenticated)await recover(false)}
 };
-$('agent-check').onclick=async()=>{
+async function recover(refreshAfter=true){
  if(!last||busy||checking||!authenticated)return;
  busy=true;controls();
- try{const r=await api('ai_account_get',{request_id:last});show(labels[r.status]||'Chưa xác định','Yêu cầu '+last+' · '+r.status+' — không tự gửi lại.');
-  if(r.status==='completed'){try{const {task}=await api('ai_account_task',{request_id:last});if(task?.draft){show('Bản nháp đã lưu · '+task.model,task.draft,true);setReview(task)}}catch(e){if(e.status===401)throw e}}
+ try{const r=await api('ai_account_get',{request_id:last});show(labels[r.status]||'Chưa xác định',(heldReview?.id===last?heldReview.text+'\n\n':'')+'Yêu cầu '+last+' · '+r.status+' — có thể kiểm tra hoặc xác nhận gửi lượt mới; không tự gửi lại.');
+  if(r.status==='completed'){try{const {task}=await api('ai_account_task',{request_id:last});if(task?.request_id===last&&task.status==='completed'&&task.draft){show('Bản nháp đã lưu · '+task.model,task.draft,true);setReview(task)}}catch(e){if(e.status===401)throw e}}
   let restored='';
   if(['review','reserved'].includes(r.status)){try{const {task}=await api('ai_account_task',{request_id:last});if(task?.request_id===last)restored=recoveredDraft(task)}catch(e){if(e.status===401)throw e}if(restored)show('Nội dung đã lưu · chưa hoàn chỉnh',restored)}
   if(r.status==='review'){const prior=heldReview?.id===last?heldReview.text+'\n\n':restored?restored+'\n\n':'';show('Đã kết thúc · cần kiểm tra',prior+'Yêu cầu '+last+' đã kết thúc nhưng chưa có bản nháp hoàn chỉnh. Không gửi lại yêu cầu cũ; yêu cầu mới cần xác nhận và hạn mức.');heldReview=null;remember(null);invalidate();}
   else if(['completed','failed','paused'].includes(r.status)){remember(null);invalidate();}
- }catch(e){show('Chưa xác định',e.message+' · '+last);if(e.status===401)deny(e)}
- finally{busy=false;await refresh()}
-};
-if(last)show('Yêu cầu chưa xác định',last+' — kiểm tra trạng thái trước khi giao việc mới.');
-controls();refresh();
+ }catch(e){show('Chưa xác định',(heldReview?.id===last?heldReview.text+'\n\n':'')+e.message+' · '+last+'; có thể xác nhận gửi lượt mới.');if(e.status===401)deny(e)}
+ finally{busy=false;invalidate();if(refreshAfter)await refresh()}
+}
+$('agent-check').onclick=()=>recover();
+if(last)show('Đang kiểm tra yêu cầu',last+' — không tự gửi lại.');
+controls();refresh().then(()=>{if(last&&authenticated)return recover(false)});

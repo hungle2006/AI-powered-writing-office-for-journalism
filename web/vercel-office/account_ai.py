@@ -247,7 +247,9 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    saved={"draft":result.get("text"),"provider":result.get("provider"),"model":result.get("model")} if terminal=="completed" else {}
    if terminal=="review" and result.get("partial_text") and result.get("provider") and result.get("model"):
     saved={"draft":result["partial_text"],"provider":result["provider"],"model":result["model"]}
-   bridge("ai_task_finish",**args,status=terminal,**saved)
-  else:bridge("ai_test_finish" if separate_test else "ai_quota_finish",**args,status=terminal)
- except Exception:return {"status":"review","request_id":req,"message":"Chưa ghi nhận kết quả; không gửi lại yêu cầu."}
- return {**result,"status":terminal,"request_id":req}
+   finished=bridge("ai_task_finish",**args,status=terminal,**saved)
+  else:finished=bridge("ai_test_finish" if separate_test else "ai_quota_finish",**args,status=terminal)
+  if not isinstance(finished,dict) or finished.get("status")!=terminal:raise RuntimeError("Unconfirmed ledger finish")
+ except Exception:
+  return {"status":"review","request_id":req,"recorded":False,"message":"Chưa xác nhận ghi nhận kết quả. Có thể kiểm tra trạng thái hoặc chủ động gửi yêu cầu mới.",**({"diagnostic":result["diagnostic"]} if isinstance(result.get("diagnostic"),dict) else {}),**({"partial_text":result["partial_text"]} if isinstance(result.get("partial_text"),str) else {})}
+ return {**result,"status":terminal,"request_id":req,"recorded":True}
