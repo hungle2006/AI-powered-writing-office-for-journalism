@@ -12,7 +12,8 @@ html body[data-office-palette] > header.office-global-header {
   width:calc(100% - 32px)!important;
   max-width:1800px!important;
   min-width:0!important;
-  margin:10px auto 0!important;
+  margin:18px auto 0!important;
+  top:18px;
   padding:10px 14px!important;
   height:auto!important;
   min-height:64px!important;
@@ -21,6 +22,9 @@ html body[data-office-palette] > header.office-global-header {
   border:1px solid #536580!important;
   border-radius:16px!important;
   box-shadow:0 5px 16px #080d182e!important;
+  overflow:visible!important;
+  /* Avoid live blur of the moving 3D scene beneath the header. */
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
 }
 html body[data-office-palette] > header.office-global-header > :first-child{
   grid-column:1!important;grid-row:1!important;order:0!important;
@@ -34,16 +38,20 @@ html body[data-office-palette] > header.office-global-header > :first-child :is(
 html body[data-office-palette] > header.office-global-header > :first-child :is(.eyebrow,small){
   font-size:9px!important;line-height:1.25!important;color:#B5C1D5!important;
 }
+/* Shared grid, including the plain-text navigation before the script loads. */
 html body[data-office-palette] > header.office-global-header > #office-global-nav{
   box-sizing:border-box!important;grid-column:2!important;grid-row:1!important;
-  order:0!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
-  align-items:stretch!important;justify-content:center!important;gap:3px!important;
+  order:0!important;display:grid!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  grid-template-columns:repeat(8,minmax(0,1fr))!important;grid-template-rows:auto!important;
+  grid-auto-flow:row!important;grid-auto-rows:auto!important;
+  align-items:stretch!important;justify-items:stretch!important;align-content:center!important;
+  justify-content:center!important;gap:3px!important;
   width:100%!important;min-width:0!important;max-width:none!important;
   height:auto!important;min-height:0!important;max-height:none!important;
-  margin:0!important;padding:4px!important;
-  background:#101A2B!important;border:1px solid #40516C!important;
-  border-radius:12px!important;box-shadow:none!important;
-  overflow:visible!important;
+  margin:0!important;padding:9px 5px 4px!important;
+  background:linear-gradient(145deg,#18243A,#101A2B)!important;border:1px solid #40516C!important;
+  border-radius:24px!important;box-shadow:none!important;
+  isolation:isolate;overflow:visible!important;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):nth-child(n){
   box-sizing:border-box!important;display:flex!important;flex:1 1 auto!important;
@@ -87,6 +95,7 @@ html body[data-office-palette] > header.office-global-header .cloud-header-end #
  html body[data-office-palette] > header.office-global-header{
   grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;
   gap:8px!important;min-height:0!important;
+  margin-top:10px!important;top:10px;
  }
  html body[data-office-palette] > header.office-global-header > #office-global-nav{
   grid-column:1/-1!important;grid-row:2!important;
@@ -95,48 +104,12 @@ html body[data-office-palette] > header.office-global-header .cloud-header-end #
   grid-column:2!important;grid-row:1!important;
  }
 }
-@media(max-width:800px){
- html body[data-office-palette] > header.office-global-header{
-  width:calc(100% - 16px)!important;margin:8px auto 0!important;padding:8px!important;gap:6px!important;border-radius:14px!important;
- }
- html body[data-office-palette] > header.office-global-header > #office-global-nav{
-  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(2,auto)!important;
-  grid-auto-rows:auto!important;gap:3px!important;padding:3px!important;
- }
- html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):nth-child(n){
-  width:100%!important;min-height:38px!important;padding:6px 3px!important;
-  font-size:clamp(10px,2.9vw,12px)!important;white-space:normal!important;overflow-wrap:normal!important;
- }
- html body[data-office-palette] > header.office-global-header > :first-child :is(h1,strong,b){font-size:14px!important;}
- html body[data-office-palette] > header.office-global-header > :is(.topright,.cloud-header-end,.agent-version,.account-label,.office-header-meta){
-  max-width:112px!important;font-size:10px!important;
- }
- html body[data-office-palette] > header.office-global-header .cloud-header-end .private-label{display:none!important}
- html body[data-office-palette] > header.office-global-header .topright #project-indicator{max-width:68px!important}
-}
 @media(forced-colors:active){
  html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a[aria-current],button[aria-pressed=true]){outline:2px solid Highlight!important}
 }
 
 /* Liquid navigation: equal cells, one real centered indicator per cell.
  * Reserve vertical space for the lifted droplet; do not use legacy tab pseudo-elements. */
-html body[data-office-palette] > header.office-global-header{
-  overflow:visible!important;
-  margin-top:18px!important;
-  top:18px;
-}
-html body[data-office-palette] > header.office-global-header > #office-global-nav{
-  display:grid!important;
-  grid-template-columns:repeat(8,minmax(0,1fr))!important;
-  grid-template-rows:auto!important;
-  grid-auto-flow:row!important;
-  grid-auto-rows:auto!important;
-  align-items:stretch!important;justify-items:stretch!important;align-content:center!important;
-  gap:3px!important;padding:9px 5px 4px!important;
-  border-radius:24px!important;
-  background:linear-gradient(145deg,#18243A,#101A2B)!important;
-  isolation:isolate;overflow:visible!important;
-}
 html body[data-office-palette] > header.office-global-header > #office-global-nav.liquid-ready > :is(a,button):nth-child(n){
   --liquid-rise:-20px;
   position:relative!important;display:grid!important;
@@ -198,10 +171,6 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
 }
 .liquid-nav-icon::before{inset:-5px;border-radius:50%;transform:scale(.7)}
 .liquid-nav-icon::after{width:13px;height:23px;left:6.5px;top:20px;border-radius:20% 20% 65% 65%;transform-origin:top;transform:scaleY(0)}
-/* Solid header needs no live blur of the moving 3D scene beneath it. */
-html body[data-office-palette] > header.office-global-header{
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
-}
 html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button){
   touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
@@ -230,43 +199,48 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
   32%,56%{opacity:0;transform:scaleY(.1)}
   78%{opacity:.5;transform:scaleY(.4)}
 }
-@media(max-width:1199px){
- html body[data-office-palette] > header.office-global-header{margin-top:10px!important;top:10px}
-}
+/* Four-column touch layout; desktop sizing and animation remain above. */
 @media(max-width:800px){
- /* The ID + shared class deliberately outrank legacy .workspace-nav:has(#agent-tab)
-    rules. Eight destinations fit in two equal rows, even on 320px phones. */
- html body[data-office-palette] > header.office-global-header{margin-top:8px!important;top:8px}
+ html body[data-office-palette] > header.office-global-header{
+  width:calc(100% - 16px)!important;margin:8px auto 0!important;top:8px;
+  padding:8px!important;gap:6px!important;border-radius:14px!important;
+ }
+ html body[data-office-palette] > header.office-global-header > :first-child :is(h1,strong,b){font-size:14px!important;}
+ html body[data-office-palette] > header.office-global-header > :is(.topright,.cloud-header-end,.agent-version,.account-label,.office-header-meta){
+  max-width:112px!important;font-size:10px!important;
+ }
+ html body[data-office-palette] > header.office-global-header .cloud-header-end .private-label{display:none!important}
+ html body[data-office-palette] > header.office-global-header .topright #project-indicator{max-width:68px!important}
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav{
   display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  grid-template-rows:none!important;grid-auto-rows:minmax(68px,auto)!important;grid-auto-flow:row!important;
+  grid-template-rows:none!important;grid-auto-rows:minmax(56px,auto)!important;grid-auto-flow:row!important;
   align-items:stretch!important;justify-items:stretch!important;align-content:start!important;
-  gap:6px!important;padding:9px 5px 5px!important;border-radius:17px!important;
+  gap:4px!important;padding:7px 4px 4px!important;border-radius:17px!important;
   background:linear-gradient(150deg,#19283D,#101A2B 70%)!important;
   border-color:#40516C!important;box-shadow:inset 0 1px 0 #ffffff0b!important;
   overflow:visible!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav > :is(a,button):nth-child(n){
   grid-column:auto!important;grid-row:auto!important;
-  min-height:68px!important;min-width:0!important;width:100%!important;
-  padding:4px 2px!important;margin:0!important;
+  min-height:56px!important;min-width:0!important;width:100%!important;
+  padding:2px 2px!important;margin:0!important;
   border-radius:12px!important;font-size:clamp(10px,2.85vw,12px)!important;
   white-space:normal!important;overflow-wrap:normal!important;
   background:#ffffff04!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready > :is(a,button):nth-child(n){
   --liquid-rise:-12px;
-  grid-template-rows:24px minmax(24px,auto) 5px!important;
-  gap:2px!important;align-content:center!important;
+  grid-template-rows:20px minmax(24px,auto) 5px!important;
+  gap:1px!important;align-content:center!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-icon{
-  width:24px!important;height:24px!important;
+  width:20px!important;height:20px!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-icon svg{
   width:19px!important;height:19px!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav .liquid-nav-icon::after{
-  width:10px;height:13px;left:7px;top:19px;
+  width:10px;height:13px;left:5px;top:15px;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-label{
   line-height:1.15!important;white-space:normal!important;
@@ -279,55 +253,8 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
   background:#ffb69d24!important;border-color:#ffb69d48!important;color:#FFB69D!important;
  }
 }
-@media(max-width:360px){
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav{
-  gap:4px!important;padding-inline:3px!important;
- }
-}
 @media(prefers-reduced-motion:reduce){
  html body[data-office-palette] > header.office-global-header #office-global-nav *,
  html body[data-office-palette] > header.office-global-header #office-global-nav *::before,
  html body[data-office-palette] > header.office-global-header #office-global-nav *::after{animation:none!important;transition:none!important}
-}
-
-/* Mobile comfort: preserve eight equal touch targets and the liquid motion,
-   but leave more of the small viewport for the actual workspace. */
-@media(max-width:800px){
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav{
-  grid-auto-rows:minmax(56px,auto)!important;gap:4px!important;padding:7px 4px 4px!important;
- }
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav > :is(a,button):nth-child(n){
-  min-height:56px!important;padding:2px 2px!important;
- }
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready > :is(a,button):nth-child(n){
-  grid-template-rows:20px minmax(24px,auto) 5px!important;gap:1px!important;
- }
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-icon{
-  width:20px!important;height:20px!important;
- }
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav .liquid-nav-icon::after{
-  left:5px;top:15px;
- }
-}
-/* The dashboard is ordinary content, not a fixed-height graphics viewport.
-   Use one native page scroll on narrow or short touch screens. No change to 3D or editor layout. */
-@media(max-width:800px), (max-width:1050px) and (max-height:500px){
- html body.editorial-studio[data-v24-view="dashboard"]{
-  height:auto!important;min-height:100vh;min-height:100svh;max-height:none!important;
-  overflow-y:visible!important;overflow-x:clip;
- }
- html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header{
-  position:relative!important;top:auto!important;
- }
- html body.editorial-studio[data-v24-view="dashboard"] #office-panel{
-  flex:none!important;height:auto!important;min-height:0!important;max-height:none!important;
-  overflow:visible!important;padding:10px 0 max(16px,env(safe-area-inset-bottom))!important;
- }
- html body.editorial-studio[data-v24-view="dashboard"] .dashboard-overview{
-  height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
-  overscroll-behavior:auto;scroll-behavior:auto;
- }
- html body.editorial-studio[data-v24-view="dashboard"] :is(.dashboard-overview,.welcome-card,.today-card,.dashboard-stats,.dashboard-stats article){
-  animation:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
- }
 }

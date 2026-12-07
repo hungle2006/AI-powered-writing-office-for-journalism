@@ -18,8 +18,8 @@
     },
     {
       "path": "agent.html",
-      "size": 13704,
-      "sha1": "b8c2c15c313029fd9ca2f8ca754104dadc5e0480"
+      "size": 13701,
+      "sha1": "6ae579ef785f0947ffe87e564bd88ee69b5828ac"
     },
     {
       "path": "agent.mjs",
@@ -43,8 +43,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 14221,
-      "sha1": "e8e9802f45a3c9ce36b4ff24b301723aa77a21e4"
+      "size": 14218,
+      "sha1": "82ab5fcde1ed82cbb522ed84b2490e1c82ce3d3e"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -208,8 +208,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 10456,
-      "sha1": "d2aa757954c9012ba2d5c713054530527c865a20"
+      "size": 10453,
+      "sha1": "4439510f0fce0d12a347e0d4494a900b3d5ba704"
     },
     {
       "path": "cloud.mjs",
@@ -288,8 +288,8 @@
     },
     {
       "path": "devices.html",
-      "size": 2142,
-      "sha1": "2b69890be5b1b8c998df3f6f5568418e2cbba0cf"
+      "size": 2139,
+      "sha1": "a961a3b2b952e9f5eb771a6e201f8ea981d65487"
     },
     {
       "path": "devices.mjs",
@@ -308,8 +308,8 @@
     },
     {
       "path": "downloads.html",
-      "size": 3868,
-      "sha1": "11e055eab6df9bdee8c51e755771762a5f28d445"
+      "size": 3865,
+      "sha1": "270f72f478e6e2cd9e04b33b1973cc601402e609"
     },
     {
       "path": "downloads.mjs",
@@ -353,8 +353,8 @@
     },
     {
       "path": "evidence-review.html",
-      "size": 2285,
-      "sha1": "67185655a44cf5bcf45b6c943e343007f971a618"
+      "size": 2282,
+      "sha1": "5a59cc27444880538a2da812dd6fd5a958d8bde7"
     },
     {
       "path": "evidence-review.mjs",
@@ -378,8 +378,8 @@
     },
     {
       "path": "glassy-studio.css",
-      "size": 185751,
-      "sha1": "105b82d418db8077d2114e350b9305b609a887ac"
+      "size": 180623,
+      "sha1": "51cbb64393192bf4268e9033168f19724f4e4ab9"
     },
     {
       "path": "glassy-ui.mjs",
@@ -433,8 +433,8 @@
     },
     {
       "path": "hybrid.html",
-      "size": 7414,
-      "sha1": "7fbd08aaf4cadb23e7e1a298ece11ba633775ff2"
+      "size": 7411,
+      "sha1": "38c22ce93f5ddd9b00c8a8bc773055fe3fad4df1"
     },
     {
       "path": "hybrid.mjs",
@@ -443,8 +443,8 @@
     },
     {
       "path": "index.html",
-      "size": 14105,
-      "sha1": "bc5ac678f685c3a65cb1b07fd0f7b35dbe9fe3a9"
+      "size": 14112,
+      "sha1": "e1517ec260ef4d92f6b8ef7190fe3e9f7ca6a715"
     },
     {
       "path": "live-ai.css",
@@ -483,8 +483,8 @@
     },
     {
       "path": "office-navigation.css",
-      "size": 20624,
-      "sha1": "04cf801d1c7e2e4be1dc13bb30a84310e9af2f66"
+      "size": 16750,
+      "sha1": "d94ebdc20133c83e86ac1675658ffd8c48de6743"
     },
     {
       "path": "office-task-state.mjs",
@@ -498,8 +498,8 @@
     },
     {
       "path": "performance.css",
-      "size": 627,
-      "sha1": "c68685166970108c3875f4272d1c11c1a1a4eb7e"
+      "size": 7131,
+      "sha1": "5940a297d259b9d9b21e753baa54c7bfc1ffe620"
     },
     {
       "path": "replay.mjs",
