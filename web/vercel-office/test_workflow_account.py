@@ -98,3 +98,27 @@ class Workflow(unittest.TestCase):
   for s in self.plan:self.assertEqual(self.step(s["request_id"])["status"],"completed")
   self.assertIn("draft from mia",self.attempts[-1][1]);self.assertIn("draft from eva",self.attempts[-1][1])
   self.assertLessEqual(len(self.attempts[-1][1].encode("utf-16-le"))//2,6000)
+
+ def test_handoff_exact_duplicate_only_and_no_internal_ids(self):
+  from workflow_account import handoff_context,handoff_prompt
+  a="Dữ kiện  \\n \"nguồn\" 🌿"
+  equal=handoff_context([("eva",a),("mia",a)])
+  self.assertEqual(equal,[{"roles":["eva","mia"],"draft_excerpt":a,"truncated":False}])
+  prompt=handoff_prompt("Mục tiêu",3,4,"emma",equal)
+  self.assertEqual(prompt.count("draft_excerpt"),1)
+  self.assertNotIn("request_id",prompt)
+  # Equal prefix is not equal draft; distinct text and its truncation markers stay separate.
+  different=handoff_context([("eva","a"*1800+"X"),("mia","a"*1800+"Y")])
+  self.assertEqual(len(different),2);self.assertTrue(all(x["truncated"] for x in different))
+  self.assertEqual([x["roles"] for x in different],[["eva"],["mia"]])
+ def test_optimized_preview_is_exact_dispatched_text_and_no_metadata_leak(self):
+  self.create(roles=["atlas","mia","eva","emma"],revisions={"atlas":1,"mia":1,"eva":1,"emma":1})
+  for s in self.plan[:3]:self.assertEqual(self.step(s["request_id"])["status"],"completed")
+  self.records[self.plan[1]["request_id"]]["draft"]="same source "*100
+  self.records[self.plan[2]["request_id"]]["draft"]="same source "*100
+  last=self.plan[-1];p=self.request("preview",request_id=last["request_id"])
+  self.assertEqual(p["prompt"].count("same source "),100)
+  self.assertNotIn(self.plan[1]["request_id"],p["prompt"])
+  self.assertNotIn(self.plan[2]["request_id"],p["prompt"])
+  self.assertEqual(self.request("step",request_id=last["request_id"],input_sha256=p["input_sha256"])["status"],"completed")
+  self.assertEqual(self.attempts[-1][1],p["prompt"])

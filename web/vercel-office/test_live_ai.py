@@ -200,7 +200,7 @@ class ExtendedProviders(unittest.TestCase):
    self.assertEqual(len(catalog(keys,"test")),1)
    invoked=[]
    self.assertEqual(execute({**D,"primary":slot,"fallback":None,"auto":False},keys,lambda *a:invoked.append(a) or "OK")["status"],"completed")
-   self.assertEqual(invoked[0][3],"Trả lời đúng một từ: OK.")
+   self.assertEqual(invoked[0][3],"Reply only: OK.")
    self.assertEqual(execute({**D,"mode":"task","task":"private","primary":slot,"fallback":None,"auto":False},keys,lambda *a:self.fail("task must be blocked"))["status"],"paused")
  def test_disabled_provider_never_enters_catalog(self):
   entry={"provider":"Z.ai","model":"glm-4.7-flash","connection":"fixture","key_env":"OFFICE_AI_KEY_ZAI","free_confirmed":True}
@@ -281,3 +281,45 @@ class CohereClientRegression(unittest.TestCase):
     self.assertEqual(opener.return_value.open.call_count,1)
 
 if __name__=="__main__":unittest.main()
+
+class TokenEfficiency(unittest.TestCase):
+ def test_all_provider_payloads_preserve_user_text_and_task_budget(self):
+  from live_ai import system_prompt
+  from provider_policy import ENDPOINTS
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  task="Phân tích dữ kiện:\\n  1. Trích dẫn \"nguồn\". 🌿"
+  for p in ENDPOINTS:
+   model={"Google Gemini":"gemini-4-hydrogen","Groq":"openai/gpt-oss-20b","OpenRouter Free":"example/free:free","Cloudflare Workers AI":"a"*32+"/@cf/openai/gpt-oss-20b","Cohere":"command-a-03-2025","Z.ai":"glm-4.7-flash"}.get(p,"fixture")
+   with self.subTest(provider=p),patch("live_ai.build_opener") as op:
+    raw=b'data: {"candidates":[{"content":{"parts":[{"text":"OK"}]},"finishReason":"STOP"} ]}\n\n' if p=="Google Gemini" else b'{"choices":[{"finish_reason":"stop","message":{"content":"OK"}}]}'
+    op.return_value.open.return_value=Response(raw)
+    self.assertEqual(call_provider((p,model,"fixture"),"synthetic","emma",task,"task"),"OK")
+    body=json.loads(op.return_value.open.call_args.args[0].data)
+    if p=="Google Gemini":
+     self.assertEqual(body["contents"][0]["parts"][0]["text"],task)
+     self.assertEqual(body["systemInstruction"]["parts"][0]["text"],system_prompt("emma"))
+     self.assertEqual(body["generationConfig"]["maxOutputTokens"],8192)
+    else:
+     self.assertEqual(body["messages"][1]["content"],task)
+     self.assertEqual(body["messages"][0]["content"],system_prompt("emma"))
+     self.assertEqual(body["max_tokens"],4096)
+     self.assertNotIn("reasoning_effort",body)
+    self.assertEqual(op.return_value.open.call_count,1)
+ def test_groq_only_probe_reasoning_and_no_extra_call(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  for model,mode,expected in (("openai/gpt-oss-20b","test","low"),("openai/gpt-oss-120b","test","low"),("openai/gpt-oss-20b","task",None),("other","test",None)):
+   with self.subTest(model=model,mode=mode),patch("live_ai.build_opener") as op:
+    op.return_value.open.return_value=Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK"}}]}')
+    call_provider(("Groq",model,"fixture"),"synthetic","atlas","Reply only: OK.",mode)
+    body=json.loads(op.return_value.open.call_args.args[0].data)
+    self.assertEqual(body.get("reasoning_effort"),expected);self.assertEqual(body["max_tokens"],256 if mode=="test" else 4096)
+    self.assertEqual(op.return_value.open.call_count,1)
+ def test_cache_metadata_only_when_reported_and_valid(self):
+  from live_ai import usage_meta
+  for cached,expected in ((0,0),(12,12),(30,None),(True,None),(-1,None),("12",None)):
+   self.assertEqual(usage_meta({"prompt_tokens":20,"prompt_tokens_details":{"cached_tokens":cached,"private":"text"}}).get("cached_tokens"),expected)
+  self.assertEqual(usage_meta({"prompt_tokens":20}),{"prompt_tokens":20})

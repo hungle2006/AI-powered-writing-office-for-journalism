@@ -288,7 +288,7 @@ class IndependentConnectionTest(unittest.TestCase):
   def probe(slot,key,role,task,mode):sent.append((task,mode));return "OK"
   result=dispatch_account({**REQ,"payload":{**REQ["payload"],"task":"private task must not be sent"}},"session",bridge,env,lambda:NOW,probe)
   self.assertEqual(result["status"],"completed")
-  self.assertEqual(sent,[("Trả lời đúng một từ: OK.","test")])
+  self.assertEqual(sent,[("Reply only: OK.","test")])
   self.assertEqual(calls,["status","ai_test_reserve","ai_test_finish"])
  def test_rate_limit_never_falls_back_to_task_ledger_or_provider(self):
   def bridge(action,**kw):
@@ -315,7 +315,7 @@ class EvaluationProbe(unittest.TestCase):
   status=run({"action":"ai_account_status","role":"atlas"})
   self.assertFalse(status["enabled"]);self.assertTrue(status["testEnabled"]);self.assertEqual(status["code"],"evaluation_only");self.assertEqual(status["approvedConnections"],[]);self.assertEqual(status["approvedTestConnections"],[primary]);self.assertNotIn(secret,json.dumps(status))
   payload={**REQ["payload"],"primary":primary,"fallback":None,"auto":False,"vault_owner":OWNER,"vault_revision":1,"task":"do not send this"}
-  calls.clear();self.assertEqual(run({**REQ,"payload":payload})["status"],"completed");self.assertEqual(sent,[("Trả lời đúng một từ: OK.","test")]);self.assertIn("ai_test_reserve",calls);self.assertNotIn("ai_quota_reserve",calls)
+  calls.clear();self.assertEqual(run({**REQ,"payload":payload})["status"],"completed");self.assertEqual(sent,[("Reply only: OK.","test")]);self.assertIn("ai_test_reserve",calls);self.assertNotIn("ai_quota_reserve",calls)
   calls.clear()
   with self.assertRaises(Problem):run({**REQ,"payload":{**payload,"mode":"task"}})
   self.assertNotIn("ai_test_reserve",calls);self.assertNotIn("ai_quota_reserve",calls);self.assertEqual(len(sent),1)
