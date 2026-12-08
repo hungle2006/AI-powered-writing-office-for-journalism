@@ -1,0 +1,21 @@
+name: Atlas AI Cloud safety
+on:
+  push:
+    branches: ['main','work/**']
+    paths: ['backend/ai-cloud/**','.github/workflows/atlas-ai-cloud.yml']
+  pull_request:
+    paths: ['backend/ai-cloud/**','.github/workflows/atlas-ai-cloud.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check backend/ai-cloud/worker.mjs
+      - run: node --test backend/ai-cloud/worker.test.mjs
+      - run: python -c "import sqlite3; db=sqlite3.connect(':memory:'); db.executescript(open('backend/ai-cloud/schema.sql').read()); assert db.execute('select count(*) from atlas_decisions').fetchone()==(0,)"
