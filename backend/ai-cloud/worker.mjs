@@ -1,4 +1,4 @@
-// Atlas AI Cloud v1 — isolated single-owner advisory service.
+// Office Intelligence Cloud v1 — isolated single-owner advisory service.
 // No browser login, generic AI proxy, external fallback, prompt logging or automatic retry.
 const MODEL="@cf/cloudflare/clef-flash";
 const CRITERIA=Object.freeze({quick:"Simple rewriting or summary",standard:"General editorial task",research:"Literature research and synthesis",science:"Scientific paper or experiment",journalism:"News reporting and verification",data:"Data analysis and statistics"});
@@ -7,11 +7,11 @@ const HEX=/^[a-f0-9]{64}$/;
 const enc=new TextEncoder();
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const prob=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0&&x<=1;
-const configured=(env,now)=>env.ATLAS_ENABLED==="1"&&env.ATLAS_FREE_CONFIRMED==="1"&&UUID.test(env.ATLAS_OWNER_ID||"")&&HEX.test(env.ATLAS_SIGNING_KEY||"")&&/^[0-9]{1,12}$/.test(env.ATLAS_APPROVED_UNTIL||"")&&Number(env.ATLAS_APPROVED_UNTIL)>now&&Number(env.ATLAS_APPROVED_UNTIL)<=now+31*86400&&!!env.DB&&!!env.AI;
+const configured=(env,now)=>env.INTELLIGENCE_ENABLED==="1"&&env.INTELLIGENCE_FREE_CONFIRMED==="1"&&UUID.test(env.INTELLIGENCE_OWNER_ID||"")&&HEX.test(env.INTELLIGENCE_SIGNING_KEY||"")&&/^[0-9]{1,12}$/.test(env.INTELLIGENCE_APPROVED_UNTIL||"")&&Number(env.INTELLIGENCE_APPROVED_UNTIL)>now&&Number(env.INTELLIGENCE_APPROVED_UNTIL)<=now+31*86400&&!!env.DB&&!!env.AI;
 async function signed(request,env,body,now){
  const stamp=request.headers.get("X-Atlas-Timestamp")||"",sig=request.headers.get("X-Atlas-Signature")||"";
  if(!/^[0-9]{10}$/.test(stamp)||Math.abs(now-Number(stamp))>60||!HEX.test(sig))return false;
- const key=await crypto.subtle.importKey("raw",Uint8Array.from(env.ATLAS_SIGNING_KEY.match(/../g),s=>parseInt(s,16)),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
+ const key=await crypto.subtle.importKey("raw",Uint8Array.from(env.INTELLIGENCE_SIGNING_KEY.match(/../g),s=>parseInt(s,16)),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
  const bytes=Uint8Array.from(sig.match(/../g),s=>parseInt(s,16));
  return crypto.subtle.verify("HMAC",key,bytes,enc.encode("atlas.v1\nPOST\n/v1/decide\n"+stamp+"\n"+body));
 }
@@ -31,13 +31,13 @@ export function validateDecision(raw){
 }
 export async function handle(request,env,now=Math.floor(Date.now()/1000)){
  const url=new URL(request.url);
- if(request.method==="GET"&&url.pathname==="/health")return json({service:"atlas-ai-cloud",version:"1.0",status:"installed"});
+ if(request.method==="GET"&&url.pathname==="/health")return json({service:"office-ai-cloud",version:"1.0",status:"installed"});
  if(request.method!=="POST"||url.pathname!=="/v1/decide"||url.search)return json({error:"not found"},404);
  if(!configured(env,now))return json({error:"decision service disabled"},503);
  if(request.headers.get("content-type")?.split(";")[0]!=="application/json")return json({error:"invalid content type"},415);
  let raw,d;
  try{raw=await boundedBody(request);if(!await signed(request,env,raw,now))return json({error:"unauthorized"},401);d=JSON.parse(raw)}catch{return json({error:"invalid request"},400)}
- if(!d||typeof d!=="object"||Array.isArray(d)||Object.keys(d).sort().join(",")!=="consent,goal,owner_id,request_id"||d.owner_id!==env.ATLAS_OWNER_ID||d.consent!==true||!UUID.test(d.request_id||"")||typeof d.goal!=="string"||!d.goal.trim()||d.goal.length>1500||enc.encode(d.goal).byteLength>4500)return json({error:"invalid owner or request"},403);
+ if(!d||typeof d!=="object"||Array.isArray(d)||Object.keys(d).sort().join(",")!=="consent,goal,owner_id,request_id"||d.owner_id!==env.INTELLIGENCE_OWNER_ID||d.consent!==true||!UUID.test(d.request_id||"")||typeof d.goal!=="string"||!d.goal.trim()||d.goal.length>1500||enc.encode(d.goal).byteLength>4500)return json({error:"invalid owner or request"},403);
  const id=d.request_id,day=new Date(now*1000).toISOString().slice(0,10);
  // Conservative per-day attempt cap, independent of provider quota; keep reservations after failure.
  // No automatic replay, even on transport failure. No goal or raw output stored.

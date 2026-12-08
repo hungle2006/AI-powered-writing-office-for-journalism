@@ -7,7 +7,7 @@ OWNER="11111111-1111-1111-1111-111111111111"
 REQ="22222222-2222-2222-2222-222222222222"
 NOW=1796700000
 KEY="a"*64
-ENV={"VERCEL_ENV":"production","OFFICE_ATLAS_ENABLED":"1","OFFICE_ATLAS_FREE_CONFIRMED":"1","OFFICE_ATLAS_OWNER_ID":OWNER,"OFFICE_ATLAS_ENDPOINT":"https://atlas-ai-cloud.fixture.workers.dev/v1/decide","OFFICE_ATLAS_SIGNING_KEY":KEY,"OFFICE_ATLAS_APPROVED_UNTIL":str(NOW+3600)}
+ENV={"VERCEL_ENV":"production","OFFICE_INTELLIGENCE_ENABLED":"1","OFFICE_INTELLIGENCE_FREE_CONFIRMED":"1","OFFICE_INTELLIGENCE_OWNER_ID":OWNER,"OFFICE_INTELLIGENCE_ENDPOINT":"https://office-ai-cloud.fixture.workers.dev/v1/decide","OFFICE_INTELLIGENCE_SIGNING_KEY":KEY,"OFFICE_INTELLIGENCE_APPROVED_UNTIL":str(NOW+3600)}
 class Atlas(unittest.TestCase):
  def setUp(self):self.email=atlas_cloud.OWNER_EMAIL;self.calls=[]
  def bridge(self,action,**kw):
@@ -18,7 +18,7 @@ class Atlas(unittest.TestCase):
   return dispatch_account({"action":"ai_account_decision","expected_owner":OWNER,"goal":"Viết bài báo khoa học","engine":"clef","free":True,"clef_consent":True,"request_id":REQ,**kw},"fixture",self.bridge,env or {},lambda:NOW)
  def test_disabled_wrong_email_preview_expired_or_bad_url(self):
   with patch.object(atlas_cloud,"transport") as t:
-   for env in ({},{**ENV,"VERCEL_ENV":"preview"},{**ENV,"OFFICE_ATLAS_FREE_CONFIRMED":"0"},{**ENV,"OFFICE_ATLAS_APPROVED_UNTIL":str(NOW)},{**ENV,"OFFICE_ATLAS_ENDPOINT":"https://example.com/v1/decide"},{**ENV,"OFFICE_ATLAS_OWNER_ID":REQ}):
+   for env in ({},{**ENV,"VERCEL_ENV":"preview"},{**ENV,"OFFICE_INTELLIGENCE_FREE_CONFIRMED":"0"},{**ENV,"OFFICE_INTELLIGENCE_APPROVED_UNTIL":str(NOW)},{**ENV,"OFFICE_INTELLIGENCE_ENDPOINT":"https://example.com/v1/decide"},{**ENV,"OFFICE_INTELLIGENCE_OWNER_ID":REQ}):
     with self.subTest(env=env),self.assertRaises(Problem):self.decide(env)
    self.email="other@example.com"
    with self.assertRaises(Problem):self.decide(ENV)
@@ -39,7 +39,7 @@ class Atlas(unittest.TestCase):
   with patch.object(atlas_cloud,"build_opener") as op:
    op.return_value.open.return_value=Response(json.dumps(response).encode())
    r=self.decide(ENV);self.assertEqual(r["roles"],list(PRESETS["science"]))
-   req=op.return_value.open.call_args.args[0];self.assertEqual(req.full_url,ENV["OFFICE_ATLAS_ENDPOINT"])
+   req=op.return_value.open.call_args.args[0];self.assertEqual(req.full_url,ENV["OFFICE_INTELLIGENCE_ENDPOINT"])
    body=json.loads(req.data);self.assertEqual(set(body),{"owner_id","request_id","goal","consent"});self.assertEqual(body["owner_id"],OWNER)
    expected=hmac.new(bytes.fromhex(KEY),b"atlas.v1\nPOST\n/v1/decide\n"+str(NOW).encode()+b"\n"+req.data,hashlib.sha256).hexdigest()
    self.assertEqual(req.get_header("X-atlas-signature"),expected)

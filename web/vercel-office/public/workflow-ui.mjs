@@ -88,7 +88,7 @@ function reportStep(workflow,requestId,message){
  }else status(message||'Quy trình đã dừng tại bước '+done.role+'. Kiểm tra trạng thái; hệ thống không tự gửi lại.');
  return true;
 }
-function clearDecision(){ $('decision-consent').checked=false;$('decision-clef-consent').checked=false;$('decision-status').textContent=(clefEnabled?'Clef-Flash đã cấu hình; cần xác nhận gửi mục tiêu.':'Atlas AI Cloud chưa được cấp quyền Free Only.')+' '+(jevEnabled?'Jev được cấp quyền riêng; cần xác nhận phí.':'Jev chưa bật; gợi ý nội bộ không gọi AI.');}
+function clearDecision(){ $('decision-consent').checked=false;$('decision-clef-consent').checked=false;$('decision-status').textContent=(clefEnabled?'Clef-Flash đã cấu hình; cần xác nhận gửi mục tiêu.':'Office Intelligence Cloud chưa được cấp quyền Free Only.')+' '+(jevEnabled?'Jev được cấp quyền riêng; cần xác nhận phí.':'Jev chưa bật; gợi ý nội bộ không gọi AI.');}
 async function suggest(engine){
  const button=$(engine==='jev'?'decision-jev':engine==='clef'?'decision-clef':'decision-local');if(button.disabled)return;
  const goal=$('workflow-goal').value,expectedOwner=owner,paid=$('decision-consent').checked,clefConsent=$('decision-clef-consent').checked;

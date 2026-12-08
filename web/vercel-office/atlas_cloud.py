@@ -1,4 +1,4 @@
-"""Private, opt-in Clef bridge. The existing Google session is authoritative.
+"""Shared Office Intelligence, private opt-in Clef bridge. The existing Google session is authoritative.
 No browser credential, arbitrary endpoint, external fallback, paid activation or automatic retry.
 """
 import hashlib,hmac,json,math,re
@@ -7,11 +7,11 @@ from urllib.error import HTTPError
 from live_ai import NoRedirect
 OWNER_EMAIL="hungle06.01.01@gmail.com"
 MODEL="@cf/cloudflare/clef-flash"
-ENDPOINT=re.compile(r"https://atlas-ai-cloud\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev/v1/decide")
+ENDPOINT=re.compile(r"https://office-ai-cloud\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev/v1/decide")
 HEX=re.compile(r"[0-9a-f]{64}")
 def configuration(env,owner,now):
- if env.get("VERCEL_ENV")!="production" or env.get("OFFICE_ATLAS_ENABLED")!="1" or env.get("OFFICE_ATLAS_FREE_CONFIRMED")!="1" or env.get("OFFICE_ATLAS_OWNER_ID")!=owner:return None
- endpoint,key,expiry=(env.get(k,"") for k in ("OFFICE_ATLAS_ENDPOINT","OFFICE_ATLAS_SIGNING_KEY","OFFICE_ATLAS_APPROVED_UNTIL"))
+ if env.get("VERCEL_ENV")!="production" or env.get("OFFICE_INTELLIGENCE_ENABLED")!="1" or env.get("OFFICE_INTELLIGENCE_FREE_CONFIRMED")!="1" or env.get("OFFICE_INTELLIGENCE_OWNER_ID")!=owner:return None
+ endpoint,key,expiry=(env.get(k,"") for k in ("OFFICE_INTELLIGENCE_ENDPOINT","OFFICE_INTELLIGENCE_SIGNING_KEY","OFFICE_INTELLIGENCE_APPROVED_UNTIL"))
  if not all(isinstance(s,str) for s in (endpoint,key,expiry)) or not ENDPOINT.fullmatch(endpoint) or not HEX.fullmatch(key) or not re.fullmatch(r"[0-9]{1,12}",expiry) or not now<int(expiry)<=now+31*86400:return None
  return endpoint,key
 def verified_owner(bridge,token,owner):
@@ -35,16 +35,16 @@ def transport(endpoint,key,owner,request_id,goal,now,presets):
  if data.get("status")!="ready" or not isinstance(choice,str) or choice not in presets or type(confidence) not in (int,float) or not math.isfinite(confidence) or not .75<=confidence<=1:raise ValueError("invalid decision")
  return {"status":"ready","source":"clef","advisory":True,"preset":choice,"roles":list(presets[choice]),"confidence":confidence,"request_id":request_id,"recorded":True}
 def decide(d,goal,owner,token,bridge,env,clock,account,presets):
- if d.get("clef_consent") is not True or d.get("free") is not True:raise account.Problem(400,"Cần xác nhận gửi mục tiêu đến Atlas AI Cloud trong chế độ Free Only")
+ if d.get("clef_consent") is not True or d.get("free") is not True:raise account.Problem(400,"Cần xác nhận gửi mục tiêu đến Office Intelligence Cloud trong chế độ Free Only")
  config=configuration(env,owner,int(clock()))
- if config is None or not verified_owner(bridge,token,owner):raise account.Problem(403,"Atlas AI Cloud chưa được cấp quyền Free Only cho tài khoản này")
+ if config is None or not verified_owner(bridge,token,owner):raise account.Problem(403,"Office Intelligence Cloud chưa được cấp quyền Free Only cho tài khoản này")
  if len(goal.encode("utf-8"))>4500:raise account.Problem(400,"Mục tiêu quá dài")
  req=account.request_id(d)
  # Second has the dedicated atomic daily limit and duplicate ledger. Never create a task or reserve ordinary agent quota here.
  # Recheck the session and time immediately before the only outbound request.
- if configuration(env,owner,int(clock()))!=config or not verified_owner(bridge,token,owner):raise account.Problem(403,"Quyền Atlas AI Cloud đã thay đổi")
+ if configuration(env,owner,int(clock()))!=config or not verified_owner(bridge,token,owner):raise account.Problem(403,"Quyền Office Intelligence Cloud đã thay đổi")
  try:return transport(*config,owner,req,goal,int(clock()),presets)
  except HTTPError as e:
   status=e.code;e.close()
-  return {"status":"review","source":"clef","advisory":True,"request_id":req,"message":"Atlas AI Cloud trả HTTP "+str(status)+"; không tự gửi lại."}
- except Exception:return {"status":"review","source":"clef","advisory":True,"request_id":req,"message":"Chưa xác minh được phản hồi Atlas AI Cloud; không tự gửi lại."}
+  return {"status":"review","source":"clef","advisory":True,"request_id":req,"message":"Office Intelligence Cloud trả HTTP "+str(status)+"; không tự gửi lại."}
+ except Exception:return {"status":"review","source":"clef","advisory":True,"request_id":req,"message":"Chưa xác minh được phản hồi Office Intelligence Cloud; không tự gửi lại."}
