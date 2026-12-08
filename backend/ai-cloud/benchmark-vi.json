@@ -1,0 +1,92 @@
+[
+  {
+    "id": "vi-01",
+    "goal": "Tóm tắt đoạn văn trong 5 câu",
+    "expected": "quick"
+  },
+  {
+    "id": "vi-02",
+    "goal": "Rút gọn đoạn giới thiệu",
+    "expected": "quick"
+  },
+  {
+    "id": "vi-03",
+    "goal": "Chỉnh sửa câu văn cho tự nhiên",
+    "expected": "quick"
+  },
+  {
+    "id": "vi-04",
+    "goal": "Soạn thông báo nội bộ về buổi họp",
+    "expected": "standard"
+  },
+  {
+    "id": "vi-05",
+    "goal": "Viết dàn ý cho bản báo cáo thường kỳ",
+    "expected": "standard"
+  },
+  {
+    "id": "vi-06",
+    "goal": "Soạn thư mời tham gia sự kiện",
+    "expected": "standard"
+  },
+  {
+    "id": "vi-07",
+    "goal": "Tìm tài liệu về trí tuệ nhân tạo trong trường học",
+    "expected": "research"
+  },
+  {
+    "id": "vi-08",
+    "goal": "Tổng hợp các nghiên cứu về học trực tuyến",
+    "expected": "research"
+  },
+  {
+    "id": "vi-09",
+    "goal": "Xây dựng tổng quan tài liệu về biến đổi khí hậu",
+    "expected": "research"
+  },
+  {
+    "id": "vi-10",
+    "goal": "Viết bài báo khoa học về AI trong giáo dục",
+    "expected": "science"
+  },
+  {
+    "id": "vi-11",
+    "goal": "Lập kế hoạch thí nghiệm đối chứng",
+    "expected": "science"
+  },
+  {
+    "id": "vi-12",
+    "goal": "Thiết kế phương pháp cho bài báo khoa học",
+    "expected": "science"
+  },
+  {
+    "id": "vi-13",
+    "goal": "Viết bản tin về hội thảo khoa học",
+    "expected": "journalism"
+  },
+  {
+    "id": "vi-14",
+    "goal": "Kiểm chứng nguồn tin báo chí",
+    "expected": "journalism"
+  },
+  {
+    "id": "vi-15",
+    "goal": "Xây dựng phóng sự về vấn đề môi trường",
+    "expected": "journalism"
+  },
+  {
+    "id": "vi-16",
+    "goal": "Phân tích dữ liệu khảo sát",
+    "expected": "data"
+  },
+  {
+    "id": "vi-17",
+    "goal": "Tính thống kê từ bộ dữ liệu thí nghiệm",
+    "expected": "data"
+  },
+  {
+    "id": "vi-18",
+    "goal": "So sánh các chỉ số trong tập dữ liệu",
+    "expected": "data"
+  }
+]
