@@ -83,8 +83,8 @@ async function memory(path,d,env,now){
   }catch{return memResult("review",{note_id:id,message:"Memory write uncertain; text is not returned until active. Explicitly forget pending note if needed."})}
  }
  if(path==="/v1/memory/forget"){
-  const row=await first(db,"UPDATE atlas_memory SET text=NULL,state='deleting' WHERE note_id=? AND owner_id=? AND state IN ('active','pending','deleting') RETURNING note_id",d.note_id,owner);
-  if(row?.note_id!==d.note_id)return memResult("review",{message:"Note not found or already deleted"});
+  const row=await first(db,"UPDATE atlas_memory SET text=NULL,state='deleting' WHERE note_id=? AND owner_id=? AND (state IN ('active','deleting') OR (state='pending' AND EXISTS (SELECT 1 FROM atlas_decisions WHERE request_id=atlas_memory.note_id AND status IN ('completed','review')))) RETURNING note_id",d.note_id,owner);
+  if(row?.note_id!==d.note_id)return memResult("review",{message:"Note not found, already deleted, or original write is still reserved; do not race a pending write"});
   try{
    const mutation=await vector.deleteByIds([d.note_id]);
    if(typeof mutation?.mutationId!=="string"||!mutation.mutationId)throw Error("unconfirmed deletion");

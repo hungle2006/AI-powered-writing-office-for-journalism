@@ -33,3 +33,15 @@ Worker-side modules use the same signed request envelope, timestamp and exact re
 - benchmark-vi.json and score-benchmark.mjs: 18 manually authored Vietnamese examples; preliminary, not representative, no actual benchmark scores yet. `node backend/ai-cloud/score-benchmark.mjs predictions.json` scores manually collected predictions offline. Expand and adjudicate before setting confidence threshold.
 
 Resources prepared: account Second has an empty 1024D cosine Vectorize index and a registered workers.dev route. The deployed v1 worker remains disabled. Never publish shared key in GitHub or chat; configure via Cloudflare and Vercel dashboards. 
+
+### Privacy acceptance guard
+
+Forget must not race a still-reserved original note write. Pending notes may be forgotten after their originating ledger row is terminal. Ambiguous reserved rows require operator investigation before cleanup. Deletion requests use duplicate protection but are not blocked by the 20-attempt daily AI cap; they can themselves contribute to the ledger's daily count. The count is a conservative operation-attempt total, not verified AI usage. Before exposing memory to the owner, verify Vectorize mutation completion, deletion under disabled inference, and recovery of pending records; do not promise physical erasure based only on queued acknowledgement. 
+
+### Activation checklist (operator dashboard only)
+
+1. Confirm Workers Free in the Second account. Do not upgrade or add a paid billing method merely to enable this service. Verify model pricing/limits and free cutoff; no overage or account rotation.
+2. In a trusted local environment generate a fresh 32-byte random secret encoded as 64 lowercase hexadecimal characters. Enter it directly as Cloudflare Worker secret ATLAS_SIGNING_KEY and Vercel Production sensitive variable OFFICE_ATLAS_SIGNING_KEY. Never paste it into chat, issue, repo, browser code, or logs.
+3. Set ATLAS_OWNER_ID and OFFICE_ATLAS_OWNER_ID from the exact authenticated Production Google owner's Primary UUID (never a user-entered email or a preview account ID). The UUID is configuration, not an authentication credential. Set matching future approval timestamps <=31 days only after free eligibility and consent. Keep ATLAS_ENABLED and OFFICE_ATLAS_ENABLED at 0 until verified.
+4. Confirm unauthorized and wrong-owner requests fail; run one explicitly approved synthetic Vietnamese task, confirm exactly one ledger record and no repeat call; verify Primary's current verified owner, ensure route only accepts authenticated requests, inspect usage; then enable for the personal user only. Real user data requires explicit per-operation consent.
+5. Phase 2 requires its own acceptance: apply memory.sql, bind MEMORY, verify embedding schema and exact dimensions, verify queue visibility and deletion using synthetic notes, then provide user-facing store/list/search/forget controls. Keep ATLAS_MEMORY_ENABLED=0 until these are complete. 

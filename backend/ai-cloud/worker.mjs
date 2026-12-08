@@ -47,7 +47,7 @@ export async function handle(request,env,now=Math.floor(Date.now()/1000)){
  // Conservative per-day attempt cap, independent of provider quota; keep reservations after failure.
  // No automatic replay, even on transport failure. No goal or raw output stored.
  let row;
- try{row=await env.DB.prepare("INSERT INTO atlas_decisions(request_id,day,created_at,status) SELECT ?,?,?,'reserved' WHERE (SELECT COUNT(*) FROM atlas_decisions WHERE day=?)<20 ON CONFLICT(request_id) DO NOTHING RETURNING request_id").bind(id,day,now,day).first()}catch{return json({error:"ledger unavailable"},503)}
+ try{row=path==="/v1/memory/forget"?await env.DB.prepare("INSERT INTO atlas_decisions(request_id,day,created_at,status) VALUES(?,?,?,'reserved') ON CONFLICT(request_id) DO NOTHING RETURNING request_id").bind(id,day,now).first():await env.DB.prepare("INSERT INTO atlas_decisions(request_id,day,created_at,status) SELECT ?,?,?,'reserved' WHERE (SELECT COUNT(*) FROM atlas_decisions WHERE day=?)<20 ON CONFLICT(request_id) DO NOTHING RETURNING request_id").bind(id,day,now,day).first()}catch{return json({error:"ledger unavailable"},503)}
  if(row?.request_id!==id)return json({status:"review",request_id:id,advisory:true,message:"Duplicate or daily limit; no inference"},409);
  let result={status:"review",source:decision?"clef":"atlas",advisory:true,message:"Operation not verified; do not retry automatically"};
  try{
