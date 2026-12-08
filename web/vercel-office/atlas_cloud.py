@@ -46,5 +46,6 @@ def decide(d,goal,owner,token,bridge,env,clock,account,presets):
  try:return transport(*config,owner,req,goal,int(clock()),presets)
  except HTTPError as e:
   status=e.code;e.close()
+  if status==429:return {"status":"review","source":"clef","advisory":True,"request_id":req,"message":"Office Intelligence Cloud bị giới hạn (HTTP 429). Nếu đã hết Neurons Free, hạn mức làm mới lúc 07:00 giờ Việt Nam. Không tự gửi lại."}
   return {"status":"review","source":"clef","advisory":True,"request_id":req,"message":"Office Intelligence Cloud trả HTTP "+str(status)+"; không tự gửi lại."}
  except Exception:return {"status":"review","source":"clef","advisory":True,"request_id":req,"message":"Chưa xác minh được phản hồi Office Intelligence Cloud; không tự gửi lại."}

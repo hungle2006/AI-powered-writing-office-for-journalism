@@ -56,3 +56,8 @@ class Atlas(unittest.TestCase):
     op.return_value.open.return_value=Response(json.dumps({**base,**edit}).encode())
     self.assertEqual(self.decide(ENV)["status"],"review")
     op.return_value.open.assert_called_once()
+
+ def test_provider_limit_is_reported_without_retry(self):
+  from urllib.error import HTTPError
+  with patch.object(atlas_cloud,"transport",side_effect=HTTPError(ENV["OFFICE_INTELLIGENCE_ENDPOINT"],429,"private",{},io.BytesIO(b"private"))) as t:
+   result=self.decide(ENV);self.assertEqual(result["status"],"review");self.assertIn("07:00",result["message"]);self.assertNotIn("private",str(result));t.assert_called_once()
