@@ -11,3 +11,11 @@ Phase 1 isolates inference from the primary application. Primary remains authori
 - Next: Vercel bridge, explicit UI suggestion, Vietnamese evaluation set; then semantic memory with consent + owner isolation; evidence retrieval with source URLs and human review. Vectorize/R2/Modal not required for phase 1.
 
 Official references: https://developers.cloudflare.com/workers-ai/models/clef-flash/ ; https://developers.cloudflare.com/workers-ai/concepts/decision-models/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/workers/configuration/secrets/ .
+
+## Vercel bridge implementation
+
+The existing authenticated account decision endpoint now offers `clef` as a distinct advisory engine. Only a verified Primary session with the exact permitted email and matching owner UUID can use it. Separate explicit consent, strict HTTPS worker hostname, HMAC signature, single outbound call, bounded response, closed preset validation and confidence floor. No automatic provider or account switching. It does not consume agent-task quota; Second enforces its dedicated durable 20/day attempt cap.
+
+Server-only activation variables (Production only): OFFICE_ATLAS_ENABLED=1, OFFICE_ATLAS_FREE_CONFIRMED=1, OFFICE_ATLAS_OWNER_ID (same UUID as Worker), OFFICE_ATLAS_ENDPOINT (exact atlas-ai-cloud.<registered-subdomain>.workers.dev/v1/decide HTTPS URL), OFFICE_ATLAS_SIGNING_KEY (unique 64 hex chars, shared via secure environment secret), OFFICE_ATLAS_APPROVED_UNTIL (same expiry, <=31 days). Do not place secrets in source or chat. Second's workers.dev subdomain was not registered as of 2026-12-08; no route or inference enabled. Billing plan read was denied on the previous inspection; operator must verify Free plan, no automatic overage, and approve actual data transmission. Preview can exercise fixtures only, not Production Second. Use a separate isolated worker for real preview acceptance if needed.
+
+Disable either side's enable flag to stop inference. No database changes to Primary. No copy of keys or user records. UI displays configuration readiness, not a verified live inference claim. Local rules remain available without network AI.

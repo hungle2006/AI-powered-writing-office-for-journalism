@@ -5,6 +5,7 @@ import hashlib,json,math,re,secrets,unicodedata
 from urllib.request import Request,build_opener
 from urllib.error import HTTPError
 from live_ai import NoRedirect
+import atlas_cloud
 ENDPOINT="https://api.typesafe.ai/v1/systemone"
 MODEL="jev-latest"
 PRESETS={
@@ -43,11 +44,12 @@ def jev_choice(goal,key):
 def dispatch(d,owner,token,bridge,env,clock,account):
  Problem=account.Problem
  if d["action"]=="ai_account_decision_status":
-  return {"jevEnabled":credentials(env,owner,int(clock())) is not None,"localEnabled":True,"paid":True,"model":MODEL}
+  return {"jevEnabled":credentials(env,owner,int(clock())) is not None,"clefEnabled":atlas_cloud.available(env,owner,token,bridge,int(clock())),"localEnabled":True,"paid":True,"model":MODEL}
  if d.get("expected_owner")!=owner:raise Problem(409,"Tài khoản đã thay đổi")
  goal=d.get("goal")
  if not isinstance(goal,str) or not goal.strip() or len(goal.encode("utf-16-le"))//2>1500:raise Problem(400,"Mục tiêu cần từ 1 đến 1500 ký tự")
  if d.get("engine")=="local":return recommendation(local_choice(goal),"local")
+ if d.get("engine")=="clef":return atlas_cloud.decide(d,goal,owner,token,bridge,env,clock,account,PRESETS)
  if d.get("engine")!="jev" or d.get("paid_consent") is not True:raise Problem(400,"Cần xác nhận riêng chi phí và dữ liệu gửi Jev")
  key=credentials(env,owner,int(clock()))
  if key is None:raise Problem(403,"Jev chưa được cấp quyền trả phí cho tài khoản này")
