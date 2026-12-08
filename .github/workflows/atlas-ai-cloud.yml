@@ -17,5 +17,6 @@ jobs:
         with:
           node-version: '24'
       - run: node --check backend/ai-cloud/worker.mjs
-      - run: node --test backend/ai-cloud/worker.test.mjs
-      - run: python -c "import sqlite3; db=sqlite3.connect(':memory:'); db.executescript(open('backend/ai-cloud/schema.sql').read()); assert db.execute('select count(*) from atlas_decisions').fetchone()==(0,)"
+      - run: node --test backend/ai-cloud/*.test.mjs
+      - run: node backend/ai-cloud/score-benchmark.mjs
+      - run: python -c "import sqlite3; db=sqlite3.connect(':memory:'); db.executescript(open('backend/ai-cloud/schema.sql').read()); db.executescript(open('backend/ai-cloud/memory.sql').read()); assert db.execute('select count(*) from atlas_decisions').fetchone()==(0,)"
