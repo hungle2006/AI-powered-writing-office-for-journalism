@@ -56,4 +56,4 @@ export async function handle(request,env,now=Math.floor(Date.now()/1000)){
  }catch{return json({status:"review",request_id:id,advisory:true,message:"Ledger not confirmed; do not retry"},503)}
  return json({...result,request_id:id,recorded:true});
 }
-export default {fetch:handle};
+export default {fetch(request,env){return handle(request,env)}};
