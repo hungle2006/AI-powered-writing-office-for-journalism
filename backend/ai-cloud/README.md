@@ -1,0 +1,21 @@
+# Atlas AI Cloud V1 — Second account, private operator
+
+Phase 1 isolates inference from the primary application. Primary remains authoritative for users, Google sessions, vault, tasks and drafts; Vercel's Production OAuth already permits only the verified operator email. No separate sign-in or account replication on Second. Second never receives a Google cookie, user email, API vault key, or entire document. Only a bounded explicitly approved goal, verified owner UUID and request UUID may be sent by the future Vercel bridge.
+
+## Deployment/activation
+- Deploy worker.mjs as an ES module to the Second account with native AI and D1 DB bindings. Apply schema.sql only to a new isolated database. No public application or CORS; public health, if a route is eventually enabled, reveals only install status.
+- Default ATLAS_ENABLED=0; do not publish a route or call inference until operator verifies Workers Free plan, confirms data permission, and configures a unique 32-byte secret in both runtimes, verified operator UUID, ATLAS_FREE_CONFIRMED=1 and ATLAS_APPROVED_UNTIL (Unix timestamp within 31 days). No paid plan, no billing changes, no auto-fallback between accounts. A 20 attempts/day application cap is not a monetary cap. Provider free quota remains authoritative; stop on failure.
+- Vercel bridge must use Primary's authenticated status including verified exact email, never a user-supplied owner/email. Sign raw JSON with HMAC-SHA256 over atlas.v1 + LF + POST + LF + /v1/decide + LF + timestamp + LF + body. Headers X-Atlas-Timestamp and X-Atlas-Signature. Request JSON exact keys owner_id, request_id, consent, goal. HTTPS only, no redirects; per-click consent and durable request ID. Worker validates signature, time window, UUID, consent, fixed schema, cap and deduplication. Never auto-retry ambiguous outcomes.
+- Keep all user-facing integration disabled until a real authorized end-to-end test and an unauthorized-account rejection test. No real data used for initial acceptance.
+- Worker logs no goal or AI output; D1 stores only request ID, day, time, status. Review retention before enabling. No external raw output or automatic task execution.
+- Next: Vercel bridge, explicit UI suggestion, Vietnamese evaluation set; then semantic memory with consent + owner isolation; evidence retrieval with source URLs and human review. Vectorize/R2/Modal not required for phase 1.
+
+Official references: https://developers.cloudflare.com/workers-ai/models/clef-flash/ ; https://developers.cloudflare.com/workers-ai/concepts/decision-models/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/workers/configuration/secrets/ .
+
+## Vercel bridge implementation
+
+The existing authenticated account decision endpoint now offers `clef` as a distinct advisory engine. Only a verified Primary session with the exact permitted email and matching owner UUID can use it. Separate explicit consent, strict HTTPS worker hostname, HMAC signature, single outbound call, bounded response, closed preset validation and confidence floor. No automatic provider or account switching. It does not consume agent-task quota; Second enforces its dedicated durable 20/day attempt cap.
+
+Server-only activation variables (Production only): OFFICE_ATLAS_ENABLED=1, OFFICE_ATLAS_FREE_CONFIRMED=1, OFFICE_ATLAS_OWNER_ID (same UUID as Worker), OFFICE_ATLAS_ENDPOINT (exact atlas-ai-cloud.<registered-subdomain>.workers.dev/v1/decide HTTPS URL), OFFICE_ATLAS_SIGNING_KEY (unique 64 hex chars, shared via secure environment secret), OFFICE_ATLAS_APPROVED_UNTIL (same expiry, <=31 days). Do not place secrets in source or chat. Second's workers.dev subdomain was not registered as of 2026-12-08; no route or inference enabled. Billing plan read was denied on the previous inspection; operator must verify Free plan, no automatic overage, and approve actual data transmission. Preview can exercise fixtures only, not Production Second. Use a separate isolated worker for real preview acceptance if needed.
+
+Disable either side's enable flag to stop inference. No database changes to Primary. No copy of keys or user records. UI displays configuration readiness, not a verified live inference claim. Local rules remain available without network AI.
