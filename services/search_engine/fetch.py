@@ -79,7 +79,7 @@ def fetch(url):
         raw = r.read(MAX_BYTES+1)
         if len(raw)>MAX_BYTES:
             raise FetchError("Body too large")
-        return status,content_type,raw
+        return status,content_type,raw,r.getheader("X-Robots-Tag","")
     except (OSError,http.client.HTTPException) as exc:
         raise FetchError("HTTPS request failed") from exc
     finally:

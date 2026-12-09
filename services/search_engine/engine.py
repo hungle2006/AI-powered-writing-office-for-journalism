@@ -7,6 +7,7 @@ import time
 import unicodedata
 from urllib.parse import urlsplit, urljoin
 from urllib.robotparser import RobotFileParser
+from xml.etree.ElementTree import ParseError
 from .fetch import canonical, fetch, FetchError, UA
 from .extract import extract
 
@@ -59,13 +60,17 @@ class Engine:
         root="https://"+p.hostname
         if root not in cache:
             self._pace(p.hostname,1,sleep,clock)
-            status,_,raw=transport(root+"/robots.txt")
+            status,_,raw,*_=transport(root+"/robots.txt")
             robot=RobotFileParser()
             robot.set_url(root+"/robots.txt")
             if status in (404,410):
                 robot.parse(["User-agent: *","Disallow:"])
             elif status==200:
-                robot.parse(raw.decode("utf-8",errors="replace").splitlines())
+                rules=raw.decode("utf-8",errors="replace").splitlines()
+                # robotparser cannot reliably interpret all wildcard rules; fail closed.
+                if any(re.match(r"\s*(?:allow|disallow)\s*:",line,re.I) and any(c in line.split("#",1)[0].split(":",1)[1] for c in ("*","$")) for line in rules):
+                    raise FetchError("Complex robots rules require review")
+                robot.parse(rules)
             else:
                 raise FetchError("Robots unavailable or denied")
             cache[root]=robot
@@ -112,12 +117,16 @@ class Engine:
                     stats["denied"]+=1
                 else:
                     self._pace(host,delay,sleep,clock)
-                    status,media,raw=transport(url)
+                    status,media,raw,*headers=transport(url)
                     if status==429:
                         blocked_hosts.add(host)
                     if status!=200:
                         raise FetchError("HTTP "+str(status))
                     title,body,links,noindex=extract(url,media,raw)
+                    directives=set(re.findall(r"[a-z]+",str(headers[0]).lower())) if headers else set()
+                    noindex=noindex or bool(directives & {"noindex","none"})
+                    if directives & {"nofollow","none"}:
+                        links=[]
                     if body and not noindex:
                         self._save(url,title,body,raw)
                         stats["indexed"]+=1
@@ -134,7 +143,7 @@ class Engine:
                             except ValueError:
                                 pass
                     state,reason="done","noindex" if noindex else "ok"
-            except (ValueError,OSError,RuntimeError) as exc:
+            except (ValueError,OSError,RuntimeError,ParseError) as exc:
                 state,reason="error",type(exc).__name__
                 stats["errors"]+=1
             with self.db:
