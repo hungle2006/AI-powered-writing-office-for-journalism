@@ -153,7 +153,11 @@ try{
    await page.getByText('Điều phối nhiều Agent · RC3.4',{exact:true}).click();
    await page.getByText(/Cấu hình đã tải/).waitFor();
    const suggestions=page.getByText('Decision Center · Phân tích và lập kế hoạch',{exact:true});
-   await suggestions.click();assert.equal(await page.locator('#decision-jev').isDisabled(),true);
+   await suggestions.click();
+   assert.equal(await page.locator('#decision-jev, #decision-jev-consent').count(),0);
+   assert.equal(await page.locator('#decision-clef').isDisabled(),true);
+   assert.equal(await page.locator('#decision-modal').isDisabled(),true);
+   assert.equal(await page.locator('#decision-modal-consent').isDisabled(),true);
    await page.locator('#workflow-goal').fill('Dịch đoạn văn sang tiếng Anh');
    await page.locator('#decision-local').click();
    await page.locator('#decision-center').waitFor({state:'visible'});

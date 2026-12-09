@@ -7,7 +7,7 @@ def fingerprint(goal,owner,project,engine,vault,env):
     # Keys and cookies are never included. Approval/configuration changes
     # invalidate reuse, even if a caller keeps the same project and goal.
     from decision_intelligence import VERSION
-    config={k:v for k,v in env.items() if k.startswith(('OFFICE_AI_','OFFICE_INTELLIGENCE_','OFFICE_MODAL_','OFFICE_JEV_','OFFICE_DECISION_')) and not any(term in k for term in ('KEY','SECRET','TOKEN'))}
+    config={k:v for k,v in env.items() if k.startswith(('OFFICE_AI_','OFFICE_INTELLIGENCE_','OFFICE_MODAL_','OFFICE_DECISION_')) and not any(term in k for term in ('KEY','SECRET','TOKEN'))}
     # Metadata projection supplied by the existing account gateway contains no key.
     return hashlib.sha256(json.dumps([PROTOCOL,VERSION,env.get("VERCEL_GIT_COMMIT_SHA"),owner,project,goal,engine,vault,config],sort_keys=True,ensure_ascii=True).encode()).hexdigest()
 

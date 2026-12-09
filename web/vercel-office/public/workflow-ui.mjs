@@ -6,7 +6,7 @@ const core=['atlas','sofia','mia','eva','emma'];
 const selected=new Set(core),checks=new Map();
 const legacyProviders=['Groq','Google Gemini','OpenRouter Free'];
 let semanticEnabled=false;
-let taskProviders=new Set(),testProviders=new Set(),jevEnabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,localEnabled=false,decisionStoreEnabled=false,decisionSingle=null,reasoningConfigured=false,decisionNeedsReview=false,decisionRequest=null,pendingDecision=null,sessionEpoch=0;
+let taskProviders=new Set(),testProviders=new Set(),clefEnabled=false,modalEnabled=false,modalConfigured=false,modalStatus='not_configured',localEnabled=false,decisionStoreEnabled=false,decisionSingle=null,reasoningConfigured=false,decisionNeedsReview=false,decisionRequest=null,pendingDecision=null,sessionEpoch=0;
 let owner=null,enabled=false,busy=false,running=false,prepared=null,rows=new Map(),current=null,createdId=null,createSignature=null;
 const status=s=>$('workflow-status').textContent=s;
 const clearPreview=()=>{prepared=null;$('workflow-run-consent').checked=false;$('workflow-input').hidden=true;$('workflow-input').textContent=''};
@@ -34,7 +34,7 @@ function controls(){
  $('decision-reasoning-consent').disabled=!canSuggest||!reasoningConfigured;$('decision-reasoning').disabled=!canSuggest||!reasoningConfigured||!$('decision-reasoning-consent').checked;
  $('decision-clef-consent').disabled=!canSuggest||!clefEnabled||!semanticEnabled;$('decision-clef').disabled=!canSuggest||!clefEnabled||!semanticEnabled||!$('decision-clef-consent').checked;
  $('decision-modal-consent').disabled=!canUsePaid||!modalEnabled||!semanticEnabled;$('decision-modal').disabled=!canUsePaid||!modalEnabled||!semanticEnabled||!$('decision-modal-consent').checked;
- $('decision-local').disabled=!canSuggest||!localEnabled;$('decision-consent').disabled=!canUsePaid||!jevEnabled||!semanticEnabled;$('decision-jev').disabled=!canUsePaid||!jevEnabled||!semanticEnabled||!$('decision-consent').checked;
+ $('decision-local').disabled=!canSuggest||!localEnabled;
  const chosen=roles.filter(([r])=>selected.has(r)).map(([r])=>r),missing=chosen.filter(r=>!available(r));
  for(const [id,n] of checks)n.disabled=locked||(id==='atlas'&&selected.has('atlas'));
  $('workflow-cost').textContent=chosen.length+' bước · tối đa '+(chosen.length*2)+' lượt nhà cung cấp được giữ trước (hiện 2 lượt/bước). '+(missing.length?'Chưa sẵn sàng: '+missing.join(', '):'Kết nối đã duyệt; chưa kiểm thử tất cả nhà cung cấp.');
@@ -82,7 +82,7 @@ function renderWorkflow(){
  controls();
 }
 function resetDecisionReadiness(){
- localEnabled=false;jevEnabled=false;clefEnabled=false;modalEnabled=false;modalConfigured=false;clearDecision();
+ localEnabled=false;clefEnabled=false;modalEnabled=false;modalConfigured=false;modalStatus='not_configured';clearDecision();
 }
 function clearOwner(){
  $('decision-center').hidden=true;$('decision-audit').replaceChildren();
@@ -111,7 +111,7 @@ function reportStep(workflow,requestId,message){
  }else status(message||'Quy trình đã dừng tại bước '+done.role+'. Kiểm tra trạng thái; hệ thống không tự gửi lại.');
  return true;
 }
-function clearDecision(){ pendingDecision=null;$('decision-apply').hidden=true;decisionRequest=null;decisionNeedsReview=false;$('decision-review-label').hidden=true;$('decision-review').checked=false;$('decision-reasoning-consent').checked=false;decisionSingle=null;$('decision-single').hidden=true;$('decision-center').hidden=true; $('decision-consent').checked=false;$('decision-clef-consent').checked=false;$('decision-modal-consent').checked=false;$('decision-status').textContent=(clefEnabled?'Clef-Flash đã cấu hình; cần xác nhận gửi mục tiêu.':'Office Intelligence Cloud chưa được cấp quyền Free Only.')+' '+(modalEnabled?'Jeeves Modal đã được cấp quyền GPU; cần xác nhận chi phí mỗi lượt.':modalConfigured?'Jeeves Modal đã có cấu hình; chờ phê duyệt chi phí GPU.':'Jeeves Modal chưa cấu hình.')+' '+(jevEnabled?'TypeSafe Jev được cấp quyền riêng.':'Gợi ý nội bộ không gọi AI.');}
+function clearDecision(){ pendingDecision=null;$('decision-apply').hidden=true;decisionRequest=null;decisionNeedsReview=false;$('decision-review-label').hidden=true;$('decision-review').checked=false;$('decision-reasoning-consent').checked=false;decisionSingle=null;$('decision-single').hidden=true;$('decision-center').hidden=true; $('decision-clef-consent').checked=false;$('decision-modal-consent').checked=false;$('decision-status').textContent=(clefEnabled?'Clef-Flash đã cấu hình; cần xác nhận gửi mục tiêu.':'Office Intelligence Cloud chưa được cấp quyền Free Only.')+' '+(modalEnabled?'Jeeves Modal đã được cấp quyền GPU; cần xác nhận chi phí mỗi lượt.':modalStatus==='approval_expiry_required'?'Jeeves Modal cần thời hạn phê duyệt GPU hợp lệ.':modalStatus==='cost_approval_required'?'Jeeves Modal cần phê duyệt chi phí GPU.':modalStatus==='production_only'?'Jeeves chỉ hỗ trợ Production.':modalStatus==='owner_unavailable'?'Jeeves chưa được cấp quyền cho phiên này.':modalConfigured?'Jeeves Modal đã có cấu hình nhưng chưa bật.':'Jeeves Modal chưa cấu hình.')+' '+'Gợi ý nội bộ không gọi AI.';}
 function renderIntelligence(result){
  const d=result.intelligence;if(!d||d.version!=='office-decision-1.1.0'||!Array.isArray(d.plan?.steps))return;
  decisionNeedsReview=d.needsReview===true;$('decision-review-label').hidden=!decisionNeedsReview;$('decision-review').checked=false;
@@ -137,17 +137,17 @@ function renderIntelligence(result){
 }
 function applyDecision(result,engine){
  selected.clear();result.roles.forEach(r=>selected.add(r));clearConsent();renderRoles();decisionRequest=result.decisionRecorded===true?result.decisionRequestId:null;pendingDecision=null;$('decision-apply').hidden=true;
- $('decision-status').textContent=(engine==='reasoning'?'Model suy luận Atlas':engine==='clef'?'Clef-Flash':engine==='jev'?'TypeSafe Jev':engine==='modal'?'Jeeves Modal':'Quy tắc nội bộ')+' đề xuất: '+result.roles.join(', ')+(enabled?' · Kiểm tra kết nối và xác nhận trước khi tạo kế hoạch.':' · Chỉ gợi ý; bộ điều phối chưa bật.');
+ $('decision-status').textContent=(engine==='reasoning'?'Model suy luận Atlas':engine==='clef'?'Clef-Flash':engine==='modal'?'Jeeves Modal':'Quy tắc nội bộ')+' đề xuất: '+result.roles.join(', ')+(enabled?' · Kiểm tra kết nối và xác nhận trước khi tạo kế hoạch.':' · Chỉ gợi ý; bộ điều phối chưa bật.');
 }
 async function suggest(engine){
- const button=$(engine==='auto'?'decision-auto':engine==='reasoning'?'decision-reasoning':engine==='modal'?'decision-modal':engine==='jev'?'decision-jev':engine==='clef'?'decision-clef':'decision-local');if(button.disabled)return;
+ const button=$(engine==='auto'?'decision-auto':engine==='reasoning'?'decision-reasoning':engine==='modal'?'decision-modal':engine==='clef'?'decision-clef':'decision-local');if(button.disabled)return;
  const saveDecision=$('decision-save').checked&&decisionStoreEnabled,reasoningConsent=$('decision-reasoning-consent').checked;
- const goal=$('workflow-goal').value,expectedOwner=owner,paid=$('decision-consent').checked,clefConsent=$('decision-clef-consent').checked,modalConsent=$('decision-modal-consent').checked;
+ const goal=$('workflow-goal').value,expectedOwner=owner,clefConsent=$('decision-clef-consent').checked,modalConsent=$('decision-modal-consent').checked;
  busy=true;clearConsent();clearDecision();controls();$('decision-status').textContent='Đang phân loại mục tiêu…';
  const notice=setTimeout(()=>{if(busy&&owner===expectedOwner)$('decision-status').textContent='Đã quá thời gian chờ thông thường; vẫn đợi kết quả, không hủy hoặc gửi lại.'},12000);
  try{
-  const result=await api('ai_account_decision',{engine,goal,expected_owner:expectedOwner,protocol:'office.p11.v2',request_id:crypto.randomUUID(),...(saveDecision?{save_decision:true,allow_cache:engine==='local'}:{}),...(engine==='auto'?{clef_consent:clefConsent,free:true}:engine==='reasoning'?{reasoning_consent:reasoningConsent,free:true}:engine==='modal'?{modal_consent:modalConsent,request_id:crypto.randomUUID()}:engine==='jev'?{paid_consent:paid,request_id:crypto.randomUUID()}:engine==='clef'?{clef_consent:clefConsent,free:true,request_id:crypto.randomUUID()}: {})});
-  await verifyOwner(expectedOwner,engine==='modal'||engine==='jev');if(document.hidden||$('workflow-goal').value!==goal)throw Error('Mục tiêu hoặc trang đã thay đổi');
+  const result=await api('ai_account_decision',{engine,goal,expected_owner:expectedOwner,protocol:'office.p11.v2',request_id:crypto.randomUUID(),...(saveDecision?{save_decision:true,allow_cache:engine==='local'}:{}),...(engine==='auto'?{clef_consent:clefConsent,free:true}:engine==='reasoning'?{reasoning_consent:reasoningConsent,free:true}:engine==='modal'?{modal_consent:modalConsent,request_id:crypto.randomUUID()}:engine==='clef'?{clef_consent:clefConsent,free:true,request_id:crypto.randomUUID()}: {})});
+  await verifyOwner(expectedOwner,engine==='modal');if(document.hidden||$('workflow-goal').value!==goal)throw Error('Mục tiêu hoặc trang đã thay đổi');
   renderIntelligence(result);
   if(!['ready','review'].includes(result.status)||(engine==='auto'?!['local','clef'].includes(result.source):result.source!==engine)||result.advisory!==true||!Array.isArray(result.roles)||(result.roles.length>1&&result.roles[0]!=='atlas')||result.roles.length<1||new Set(result.roles).size!==result.roles.length||!result.roles.every(x=>roles.some(([r])=>r===x)))throw Error(result.message||'Chưa xác minh được gợi ý');
   if(result.status==='review'||result.intelligence?.needsReview){pendingDecision=result;$('decision-apply').hidden=false;$('decision-status').textContent='Phân tích còn điểm chưa chắc chắn. Rà soát thông tin, đánh dấu xác nhận rồi áp dụng đội hình; chưa gọi Agent.';return}
@@ -176,7 +176,7 @@ $('decision-auto').onclick=()=>suggest('auto');
 $('decision-reasoning').onclick=()=>suggest('reasoning');$('decision-reasoning-consent').onchange=controls;$('decision-review').onchange=controls;
 $('decision-clef').onclick=()=>suggest('clef');$('decision-clef-consent').onchange=controls;
 $('decision-modal').onclick=()=>suggest('modal');$('decision-modal-consent').onchange=controls;
-$('decision-local').onclick=()=>suggest('local');$('decision-jev').onclick=()=>suggest('jev');$('decision-consent').onchange=controls;
+$('decision-local').onclick=()=>suggest('local');
 async function refresh(){
  if(busy||running)return;
  const id=current?.workflow_id||$('workflow-list').value,epoch=sessionEpoch;
@@ -189,7 +189,7 @@ async function refresh(){
   owner=idFromSession;
   try{
    const decision=await api('ai_account_decision_status');await verifyOwner(idFromSession,false);
-   localEnabled=decision.localEnabled===true;jevEnabled=decision.jevEnabled===true;clefEnabled=decision.clefEnabled===true;modalEnabled=decision.modalEnabled===true;modalConfigured=decision.modalConfigured===true;semanticEnabled=decision.semanticEnabled===true;decisionStoreEnabled=decision.storeEnabled===true;reasoningConfigured=decision.reasoningConfigured===true;
+   localEnabled=decision.localEnabled===true;clefEnabled=decision.clefEnabled===true;modalEnabled=decision.modalEnabled===true;modalConfigured=decision.modalConfigured===true;modalStatus=decision.modalStatus||'not_configured';semanticEnabled=decision.semanticEnabled===true;decisionStoreEnabled=decision.storeEnabled===true;reasoningConfigured=decision.reasoningConfigured===true;
   }catch(e){resetDecisionReadiness();if(owner!==idFromSession)throw e}
   clearDecision();
   const list=await api('ai_account_workflow_list');
