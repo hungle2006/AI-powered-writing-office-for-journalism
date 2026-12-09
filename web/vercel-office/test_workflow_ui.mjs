@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {taskWaitNotice,TASK_WAIT_NOTICE_SECONDS} from './public/ai-task-shared.mjs';
 const src=(await readFile(new URL('./public/workflow-ui.mjs',import.meta.url),'utf8')).replace("import {taskWaitNotice} from './ai-task-shared.mjs?v=2';",'');
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
-const ids=['workflow-science-load','workflow-science-project','workflow-science-operation','workflow-science-query','workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-progress-box','workflow-progress-text','workflow-progress','workflow-run-consent','workflow-next','workflow-preview','workflow-input','decision-local','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent','decision-center','decision-summary','decision-plan','decision-warnings','decision-audit','decision-save','decision-history','decision-history-list','decision-single','decision-reasoning','decision-reasoning-consent','decision-review','decision-review-label','decision-auto','decision-apply'];
+const ids=['workflow-science-record','workflow-science-load','workflow-science-project','workflow-science-operation','workflow-science-query','workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-progress-box','workflow-progress-text','workflow-progress','workflow-run-consent','workflow-next','workflow-preview','workflow-input','decision-local','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent','decision-center','decision-summary','decision-plan','decision-warnings','decision-audit','decision-save','decision-history','decision-history-list','decision-single','decision-reasoning','decision-reasoning-consent','decision-review','decision-review-label','decision-auto','decision-apply'];
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
 function fixture({failure=false,stored=false,disabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,decisionOwnerChanged=false,interruption=null,cohereSlot=null,cohereTaskAllowed,providers=["Groq"],testProviders=["Groq","Cohere"],scheduleNotice=taskWaitNotice,delayedStage=null,storedDecision=null,intelligenceResult=null}={}){
@@ -20,6 +20,7 @@ function fixture({failure=false,stored=false,disabled=false,clefEnabled=false,mo
   else if(d.action==='ai_account_decision_status')r={localEnabled:true,semanticEnabled:true,protocol:'office.p11.v2',clefEnabled,modalEnabled,modalConfigured};
   else if(d.action==='ai_account_decision'){assert.equal(opts.signal,undefined);decisionDispatched=true;r={status:'ready',source:d.engine,advisory:true,roles:['atlas','mia','emma'],...(intelligenceResult?{intelligence:intelligenceResult}:{})}}
   else if(d.action==='list')r={projects:[{id:'project-fixture',topic:'Research',revision:2}]};
+  else if(d.action==='get')r={project:{id:'project-fixture',revision:2,scientific_records:[{record_id:'record-fixture',operation:'statistics',project_revision:1}]}};
   else if(d.action==='status')r={user:{id:(dispatched&&interruption==='account_changed')||(decisionDispatched&&decisionOwnerChanged)?'another-owner':owner}};
   else if(d.action==='ai_account_workflow_create'){workflow={workflow_id:wid,goal:d.goal,stages:d.roles.map(stage)};r={workflow}}
   else if(d.action==='ai_account_workflow_get'){if(dispatched&&interruption==='read_failed')throw Error('Cloud chưa phản hồi');r={workflow}}
@@ -237,4 +238,13 @@ test('scientific project context is optional and bound to the exact preview',asy
  const preview=calls.filter(x=>x.action==='ai_account_workflow_preview').at(-1),step=calls.filter(x=>x.action==='ai_account_workflow_step').at(-1);
  assert.deepEqual(preview.scientific_context,{id:'project-fixture',revision:2,operation:'knowledge',query:'research'});
  assert.deepEqual(step.scientific_context,preview.scientific_context);
+});
+
+test('saved scientific result can be selected without replaying tools or model before consent',async()=>{
+ const {n,calls}=fixture({stored:true});await n['workflow-refresh'].onclick();n['workflow-list'].value=wid;await n['workflow-list'].onchange();
+ await n['workflow-science-load'].onclick();n['workflow-science-project'].value='project-fixture';await n['workflow-science-project'].onchange();
+ n['workflow-science-operation'].value='record';n['workflow-science-record'].value='record-fixture';
+ await n['workflow-preview'].onclick();assert.equal(calls.filter(x=>x.action==='ai_account_workflow_step').length,0);
+ n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();
+ assert.deepEqual(calls.filter(x=>x.action==='ai_account_workflow_step').at(-1).scientific_context,{id:'project-fixture',revision:2,operation:'record',record_id:'record-fixture'});
 });

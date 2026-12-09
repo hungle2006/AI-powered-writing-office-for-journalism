@@ -1,3 +1,7 @@
+## Scientific Runtime — P0–P7 candidate (09/12/2026)
+
+PR [#69](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/69) extends the existing project; see [scientific runtime implementation and acceptance](SCIENTIFIC_RUNTIME_P0.md). Algorithm-first, no new AI provider or Windows install. P1–P6 implemented incrementally with bounded scopes; P7 pending exact latest CI and live authenticated acceptance. Remaining: autonomous model-selected tool loop, large/scanned PDFs, persistent semantic/vector retrieval, journal-specific templates and semantic review quality; do not label as fully finished. Production flag remains off.
+
 ## Unified Harness H0
 
 Complete PR #67 and verify retirement before opening a runtime flag. Then reuse the Sofia queue and approved evidence preview for the first H1 acceptance. See [Unified Agent Harness](UNIFIED_AGENT_HARNESS.md).

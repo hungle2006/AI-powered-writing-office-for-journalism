@@ -27,7 +27,7 @@ function slotIssue(s){if(s?.has_key===true&&!taskProviders.has(s.provider))retur
 function available(role){const r=rows.get(role);return Number.isSafeInteger(r?.revision)&&r.revision>0&&readySlot(r.primary)&&(!r.auto||readySlot(r.fallback))}
 function nextStage(){return current?.stages.find(s=>s.status!=='completed'||!s.has_draft||['rejected','revision_requested'].includes(s.decision))}
 function controls(){
- const locked=busy||running;for(const id of ['workflow-science-load','workflow-science-project','workflow-science-operation','workflow-science-query'])$(id).disabled=locked||!owner;$('decision-apply').disabled=locked||!pendingDecision||!$('decision-review').checked;
+ const locked=busy||running;for(const id of ['workflow-science-load','workflow-science-project','workflow-science-operation','workflow-science-query','workflow-science-record'])$(id).disabled=locked||!owner;$('decision-apply').disabled=locked||!pendingDecision||!$('decision-review').checked;
  $('decision-save').disabled=!owner||locked||!decisionStoreEnabled;$('decision-history').disabled=!owner||locked||!decisionStoreEnabled;$('decision-history-list').disabled=!owner||locked||!decisionStoreEnabled;
  $('decision-single').disabled=!owner||locked||!decisionSingle||!!pendingDecision||(decisionNeedsReview&&!$('decision-review').checked);
  const canSuggest=!!owner&&!locked&&!document.hidden&&!!$('workflow-goal').value.trim();
@@ -85,7 +85,7 @@ function renderWorkflow(){
 function resetDecisionReadiness(){
  localEnabled=false;clefEnabled=false;modalEnabled=false;modalConfigured=false;modalStatus='not_configured';clearDecision();
 }
-function clearOwner(){scientificProjects.clear();$('workflow-science-project').replaceChildren(new Option('Không sử dụng',''));$('workflow-science-project').value='';$('workflow-science-query').value='';
+function clearOwner(){scientificProjects.clear();$('workflow-science-project').replaceChildren(new Option('Không sử dụng',''));$('workflow-science-project').value='';$('workflow-science-query').value='';$('workflow-science-record').replaceChildren(new Option('Chọn kết quả',''));
  $('decision-center').hidden=true;$('decision-audit').replaceChildren();
  owner=null;enabled=false;decisionStoreEnabled=false;decisionSingle=null;reasoningConfigured=false;semanticEnabled=false;decisionRequest=null;decisionNeedsReview=false;$('decision-save').checked=false;$('decision-single').hidden=true;$('decision-history-list').replaceChildren(new Option('Chọn quyết định',''));rows.clear();taskProviders.clear();testProviders.clear();current=null;clearConsent();resetDecisionReadiness();
 }
@@ -240,7 +240,7 @@ function scienceSpec(){
  const project=scientificProjects.get(id);
  if(!project)throw Error('Tải lại dự án khoa học');
  const operation=$('workflow-science-operation').value,query=$('workflow-science-query').value.trim();
- return {id,revision:project.revision,operation,...(operation==='review'?{}:{query})};
+ return {id,revision:project.revision,operation,...(operation==='record'?{record_id:$('workflow-science-record').value}:operation==='review'?{}:{query})};
 }
 $('workflow-science-load').onclick=async()=>{
  if(busy||running||!owner)return;
@@ -252,7 +252,17 @@ $('workflow-science-load').onclick=async()=>{
   select.value='';status('Đã tải dự án; chọn nguồn và xem trước bước AI.');
  }catch(e){status(e.message)}finally{busy=false;controls()}
 };
-for(const id of ['workflow-science-project','workflow-science-operation','workflow-science-query'])$(id).oninput=()=>{clearPreview();controls()};
+$('workflow-science-project').onchange=async()=>{
+ if(busy||running)return;
+ clearPreview();const id=$('workflow-science-project').value,expected=owner,el=$('workflow-science-record');el.replaceChildren(new Option('Chọn kết quả',''));
+ if(!id){controls();return}
+ busy=true;controls();
+ try{const r=await api('get',{id});await verifyOwner(expected,false);if(r.project?.id!==id||!Number.isSafeInteger(r.project.revision))throw Error('Không xác minh được dự án');
+ scientificProjects.set(id,r.project);for(const row of r.project.scientific_records||[])el.add(new Option(row.operation+' · v'+row.project_revision,row.record_id));
+ status('Đã tải phiên bản và kết quả nghiên cứu của dự án.');
+ }catch(e){$('workflow-science-project').value='';status(e.message)}finally{busy=false;controls()}
+};
+for(const id of ['workflow-science-project','workflow-science-operation','workflow-science-query','workflow-science-record'])$(id).oninput=()=>{clearPreview();controls()};
 
 $('workflow-preview').onclick=async()=>{
  if($('workflow-preview').disabled)return;
