@@ -1,7 +1,7 @@
 """Fixed provider endpoints and fail-closed extended provider policy.
 No entitlement or billing claim is inferred from an API key or a model name.
 """
-import re
+import re,time
 LEGACY=("Groq","Google Gemini","OpenRouter Free")
 EXTENDED=("Cloudflare Workers AI","Cohere","SambaNova","Z.ai","Mistral AI","NVIDIA NIM")
 EVALUATION=("Cohere","Mistral AI","NVIDIA NIM")
@@ -17,11 +17,26 @@ ENDPOINTS={
  "NVIDIA NIM":"https://integrate.api.nvidia.com/v1/chat/completions"}
 CF_ROUTE=r"([a-f0-9]{32})/(@cf/openai/gpt-oss-(?:20b|120b))"
 ZAI_FREE=("glm-4.7-flash","glm-4.5-flash","glm-4.6v-flash")
-POLICY_KEYS=("OFFICE_AI_EXTENDED_FREE_PROVIDERS","OFFICE_AI_EVALUATION_MODE","OFFICE_AI_EVAL_TEST_PROVIDERS","VERCEL_ENV")
-def enabled_providers(env):
+COHERE_TASK_MODEL="command-a-plus-05-2026"
+COHERE_PRODUCTION_UNTIL="OFFICE_AI_COHERE_PRODUCTION_UNTIL"
+COHERE_PRODUCTION_SLOTS="OFFICE_AI_COHERE_PRODUCTION_SLOTS"
+POLICY_KEYS=(COHERE_PRODUCTION_UNTIL,COHERE_PRODUCTION_SLOTS,"OFFICE_AI_EXTENDED_FREE_PROVIDERS","OFFICE_AI_EVALUATION_MODE","OFFICE_AI_EVAL_TEST_PROVIDERS","VERCEL_ENV")
+def cohere_production(env,now=None):
+ if env.get("VERCEL_ENV")!="production":return False
+ expiry=env.get(COHERE_PRODUCTION_UNTIL,"")
+ if not isinstance(expiry,str) or not re.fullmatch(r"[0-9]{1,12}",expiry):return False
+ now=int(time.time() if now is None else now)
+ return now<int(expiry)<=now+31*86400 and bool(cohere_production_slots(env))
+def cohere_production_slots(env):
+ raw=env.get(COHERE_PRODUCTION_SLOTS,"")
+ if not isinstance(raw,str) or not raw or len(raw)>700:return set()
+ entries=raw.split(",")
+ if not all(re.fullmatch(r"(?:atlas|sofia|leo|noah|oliver|kai|mia|eva|emma|luna|hugo|iris):[1-9][0-9]{0,14}:(?:primary|fallback)",s) for s in entries):return set()
+ return set(entries)
+def enabled_providers(env,now=None):
  requested={p.strip() for p in env.get("OFFICE_AI_EXTENDED_FREE_PROVIDERS","").split(",")}
  evaluation=env.get("OFFICE_AI_EVALUATION_MODE")=="1" and env.get("VERCEL_ENV")=="preview"
- return [*LEGACY,*[p for p in EXTENDED if p in requested and (p not in EVALUATION or evaluation)]]
+ return [*LEGACY,*[p for p in EXTENDED if p in requested and (p not in EVALUATION or evaluation or (p=="Cohere" and cohere_production(env,now)))]]
 def test_providers(env):
  # Separate synthetic probes from real editorial tasks. No account is assumed
  # to have free entitlement; an expiring user approval is still mandatory.
@@ -36,6 +51,9 @@ def valid_model(provider,model):
  if provider=="OpenRouter Free":return model.endswith(":free") or model=="openrouter/free"
  if provider=="Z.ai":return model in ZAI_FREE
  return True
+def task_model_allowed(provider,model,env,now=None,*,role=None,revision=None,slot=None):
+ return (provider in enabled_providers(env,now) and valid_model(provider,model)
+         and (provider!="Cohere" or env.get("VERCEL_ENV")!="production" or (model==COHERE_TASK_MODEL and type(revision) is int and f"{role}:{revision}:{slot}" in cohere_production_slots(env))))
 def target(provider,model):
  if not valid_model(provider,model):raise ValueError("invalid provider/model")
  if provider=="Cloudflare Workers AI":

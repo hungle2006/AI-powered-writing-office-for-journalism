@@ -122,3 +122,34 @@ class Workflow(unittest.TestCase):
   self.assertNotIn(self.plan[2]["request_id"],p["prompt"])
   self.assertEqual(self.request("step",request_id=last["request_id"],input_sha256=p["input_sha256"])["status"],"completed")
   self.assertEqual(self.attempts[-1][1],p["prompt"])
+
+ def test_cohere_production_needs_exact_reviewed_slot_and_skips_probe(self):
+  from unittest.mock import patch
+  def cohere_vault(role,public=False):
+   row=original(role,public)
+   if not public:row.update(providers=self.providers,testProviders=self.providers)
+   if role=="emma":
+    row["primary"].update(provider="Cohere",model="command-a-plus-05-2026")
+   return row
+  original=self.vault
+  self.vault=cohere_vault
+  self.providers=["Groq","Cohere"]
+  self.env.update(VERCEL_ENV="production",OFFICE_AI_EXTENDED_FREE_PROVIDERS="Cohere",
+                  OFFICE_AI_EVALUATION_MODE="1",OFFICE_AI_TEST_QUOTA_ENABLED="1",
+                  OFFICE_AI_EVAL_TEST_PROVIDERS="Cohere")
+  target={"roles":["atlas","emma"],"revisions":{"atlas":1,"emma":1}}
+  with patch("provider_policy.time.time",return_value=NOW):
+   with self.assertRaises(Problem):self.create(**target)
+   self.env["OFFICE_AI_COHERE_PRODUCTION_UNTIL"]=str(NOW+600)
+   for denied_slots in ("emma:2:primary","emma:1:fallback","emma:1:primary,invalid"):
+    self.env["OFFICE_AI_COHERE_PRODUCTION_SLOTS"]=denied_slots
+    with self.assertRaises(Problem):self.create(**target)
+   self.env["OFFICE_AI_COHERE_PRODUCTION_SLOTS"]="emma:1:primary"
+   self.create(**target)
+   self.assertEqual(self.step(self.plan[0]["request_id"])["status"],"completed")
+   p=self.request("preview",request_id=self.plan[1]["request_id"])
+   self.assertEqual(p["status"],"ready",p)
+   self.assertEqual(p["primary"]["provider"],"Cohere")
+   self.assertIn("draft from atlas",p["prompt"])
+   self.assertEqual(self.request("step",request_id=self.plan[1]["request_id"],input_sha256=p["input_sha256"])["status"],"completed")
+   self.assertEqual([r for r,_ in self.attempts],["atlas","emma"])

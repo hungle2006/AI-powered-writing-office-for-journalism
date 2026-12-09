@@ -19,8 +19,8 @@ async function api(action,data={}){
  }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ phản hồi');throw e}
  finally{clearTimeout(timeout)}
 }
-function readySlot(s){return s?.has_key===true&&Number.isSafeInteger(s.approved_until)&&s.approved_until>Date.now()/1000&&taskProviders.has(s.provider)}
-function slotIssue(s){if(s?.has_key===true&&!taskProviders.has(s.provider))return s.provider+(testProviders.has(s.provider)?' · chỉ kiểm tra mẫu':' · chưa bật nhiệm vụ');return 'Chưa có kết nối được duyệt hoặc đã hết hạn'}
+function readySlot(s){return s?.has_key===true&&s.task_allowed!==false&&Number.isSafeInteger(s.approved_until)&&s.approved_until>Date.now()/1000&&taskProviders.has(s.provider)}
+function slotIssue(s){if(s?.has_key===true&&!taskProviders.has(s.provider))return s.provider+(testProviders.has(s.provider)?' · chỉ kiểm tra mẫu':' · chưa bật nhiệm vụ');if(s?.task_allowed===false)return s.provider+' · model chưa được bật cho nhiệm vụ thật';return 'Chưa có kết nối được duyệt hoặc đã hết hạn'}
 function available(role){const r=rows.get(role);return Number.isSafeInteger(r?.revision)&&r.revision>0&&readySlot(r.primary)&&(!r.auto||readySlot(r.fallback))}
 function nextStage(){return current?.stages.find(s=>s.status!=='completed'||!s.has_draft||['rejected','revision_requested'].includes(s.decision))}
 function controls(){

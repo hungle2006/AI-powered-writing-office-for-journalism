@@ -5,7 +5,7 @@ import os,json,re,time,uuid,hashlib,secrets,sys
 import workflow_account
 import decision_engine
 import live_ai
-from provider_policy import LEGACY,POLICY_KEYS,enabled_providers,test_providers,valid_model
+from provider_policy import LEGACY,POLICY_KEYS,enabled_providers,test_providers,valid_model,task_model_allowed
 class Problem(Exception):
  def __init__(self,status,message):super().__init__(message);self.status=status
 def owner_for(bridge,token):
@@ -42,11 +42,13 @@ def configuration(env,owner,now,mode="task"):
  except (ValueError,TypeError,live_ai.Problem):raise Problem(503,"Cấu hình Free Only chưa hợp lệ") from None
 def approved_env(env,owner,now,mode="task"):
  return configuration(env,owner,now,mode)[0]
-def vault_public(row):
+def vault_public(row,env=None):
  # Explicit output projection; do not trust unexpected fields from upstream.
  out={"role":row["role"],"revision":row["revision"],"auto":row["auto"]}
  for name in ("primary","fallback"):
   s=row.get(name);out[name]=None if s is None else {k:s[k] for k in ("provider","model","connection","has_key","approved_until")}
+  if s is not None and env is not None and s["provider"]=="Cohere":
+   out[name]["task_allowed"]=task_model_allowed(s["provider"],s["model"],env,role=row["role"],revision=row["revision"],slot=name)
  return out
 def vault_enabled(env):
  return env.get("OFFICE_AI_VAULT_ENABLED")=="1"
@@ -69,7 +71,7 @@ def vault_context(owner,token,bridge,role,now,env=os.environ):
   if s["provider"] not in active_test:continue
   key_env="OFFICE_AI_KEY_VAULT_"+name.upper()
   clean[key_env]=s["api_key"]
-  entries.append({**{k:s.get(k) for k in ("provider","model","connection","approved_until")},"key_env":key_env,"free_confirmed":True,**({"test_only":True} if s["provider"] not in active else {})})
+  entries.append({**{k:s.get(k) for k in ("provider","model","connection","approved_until")},"key_env":key_env,"free_confirmed":True,**({"cohere_role":role,"cohere_revision":record["revision"],"cohere_slot":name} if s["provider"]=="Cohere" else {}),**({"test_only":True} if s["provider"] not in active or not task_model_allowed(s["provider"],s["model"],env,now,role=role,revision=record["revision"],slot=name) else {})})
  route["auto"]=record["auto"] and route["fallback"] is not None
  clean["OFFICE_AI_FREE_CONNECTIONS"]=json.dumps(entries)
  return clean,route,record["revision"]
@@ -140,7 +142,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   if not isinstance(supported_test,list) or not all(isinstance(p,str) for p in supported_test) or not set(supported).issubset(supported_test):raise Problem(503,"Danh sách provider thử nghiệm Cloud không hợp lệ")
   providers=[p for p in enabled_providers(env) if p in supported]
   tests=[p for p in test_providers(env) if p in supported_test]
-  return {"enabled":True,"owner_id":owner,"providers":providers,"testProviders":tests,"roles":[vault_public(x) for x in result["roles"]]}
+  return {"enabled":True,"owner_id":owner,"providers":providers,"testProviders":tests,"roles":[vault_public(x,env) for x in result["roles"]]}
  if action=="ai_account_vault_save":
   if not vault_enabled(env):raise Problem(503,"Kho API chưa được bật")
   if d.get("expected_owner")!=owner:raise Problem(409,"Tài khoản đã thay đổi; tải lại trang")

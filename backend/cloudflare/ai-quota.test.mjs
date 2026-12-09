@@ -71,3 +71,21 @@ test('unlimited tasks accept distinct requests beyond both old caps while preser
  await assert.rejects(aiQuota(db,owner,data(104),now,env),{status:409});
  assert.equal((await aiQuota(db,owner,data(105),now)).status,'quota_exhausted');
 });
+
+test('Cohere Production policy requires unexpired verified exact slot and leaves other providers unchanged',async()=>{
+ const {enabledProviders,taskModelAllowed,testProviders}=await import('./ai-provider-policy.mjs');
+ const env={OFFICE_AUTH_ENV:'production',OFFICE_AI_EXTENDED_FREE_PROVIDERS:'Cohere,Z.ai',OFFICE_AI_EVALUATION_MODE:'1',OFFICE_AI_TEST_QUOTA_ENABLED:'1',OFFICE_AI_EVAL_TEST_PROVIDERS:'Cohere'};
+ const model='command-a-plus-05-2026',identity={role:'emma',revision:4,slot:'primary'};
+ assert.ok(testProviders(env).includes('Cohere'));
+ assert.ok(!enabledProviders(env,now).includes('Cohere'));
+ const approved={...env,OFFICE_AI_COHERE_PRODUCTION_UNTIL:String(now+600),OFFICE_AI_COHERE_PRODUCTION_SLOTS:'emma:4:primary,luna:2:primary'};
+ assert.ok(taskModelAllowed('Cohere',model,approved,now,identity));
+ assert.ok(taskModelAllowed('Groq','fixture',approved,now));
+ for(const args of [
+  ['command-a-plus-other',approved,now,identity],
+  [model,approved,now+600,identity],
+  [model,approved,now,{...identity,revision:5}],
+  [model,approved,now,{...identity,slot:'fallback'}],
+  [model,{...approved,OFFICE_AI_COHERE_PRODUCTION_SLOTS:'emma:4:primary,invalid'},now,identity],
+ ])assert.equal(taskModelAllowed('Cohere',...args),false);
+});

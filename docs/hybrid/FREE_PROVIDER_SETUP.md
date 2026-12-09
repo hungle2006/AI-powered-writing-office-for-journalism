@@ -61,3 +61,24 @@ Trong cùng một nhân sự và cùng slot chính/dự phòng, giữ nguyên pr
 ## Cohere compatibility adapter (2026-12-07)
 
 Use the same encrypted primary/fallback slot and model-switch/key-reuse flow. Suggested text model for evaluation: `command-a-plus-05-2026` (or `command-a-03-2025` if authorized). The fixed compatibility endpoint sends developer instructions for tasks, disables thinking for the two documented reasoning model IDs to preserve the output budget, and reports HTTP 422/498 as parameter/authentication errors without exposing the upstream body. A task uses a bounded 40-second read timeout; a test uses 25 seconds. No automatic replay on ambiguous errors. These changes do not change the provider's approval policy: Trial keys are not permitted in commercial or production use; only explicitly approved synthetic probes may run in Production, and approved evaluation tasks require the existing Preview gates on both Vercel and Worker. Do not enable paid inference or assume an API key proves free entitlement. See https://docs.cohere.com/docs/compatibility-api and https://cohere.com/pricing .
+
+## Cohere Command A+ cho nhiệm vụ thật
+
+Mặc định Cohere vẫn chỉ kiểm tra mẫu. Chỉ kích hoạt `command-a-plus-05-2026`
+trên Production sau khi chủ tài khoản xác nhận khóa được cấp quyền chạy tác vụ
+thật và giới hạn chi phí phù hợp. Phản hồi thành công của probe hoặc API kiểm tra
+khóa không chứng minh loại khóa. Không nhận khóa qua chat; thay khóa trong vault
+bằng giao diện hiện có và kiểm tra grant cho cả khóa chính và dự phòng nếu dùng.
+Xem [Going Live](https://docs.cohere.com/docs/going-live) và [Command A+](https://docs.cohere.com/docs/command-a-plus).
+
+Trên Vercel **và** Worker Production: giữ danh sách provider có sẵn và bổ sung
+`Cohere` trong `OFFICE_AI_EXTENDED_FREE_PROVIDERS`; đặt
+`OFFICE_AI_COHERE_PRODUCTION_UNTIL` bằng Unix seconds trong tương lai, tối đa 31 ngày,
+và `OFFICE_AI_COHERE_PRODUCTION_SLOTS` theo định dạng
+`emma:<revision>:primary,luna:<revision>:primary` (thêm từng fallback đã xác minh,
+nếu có). Không phê duyệt dự phòng chỉ vì khóa chính được chấp thuận.
+Thay đổi vault làm đổi revision và yêu cầu xét lại. Không áp vào Preview.
+Triển khai hai phía khi cờ còn tắt; sau phê duyệt mới bật và chạy một nhiệm vụ
+không nhạy cảm có đồng ý riêng. Không cần probe trước khi chạy.
+Rollback: bỏ mốc hết hạn ở một phía để ngừng gửi mới, giữ nguyên vault, bản nháp
+và lịch sử. Không bật Evaluation Mode trong Production.
