@@ -71,7 +71,7 @@ def doi(value):
     return value.lower()
 
 def text_field(value, cap=500):
-    return value[:cap] if isinstance(value, str) else ""
+    return "".join(c for c in value if ord(c)>=32 and not 0xd800<=ord(c)<=0xdfff)[:cap] if isinstance(value,str) else ""
 
 def metadata(item):
     if not isinstance(item, dict):
@@ -109,18 +109,18 @@ def retrieve(project, query):
     terms = tokens(bounded(query, 180))
     require(bool(terms), "Query needs searchable terms")
     hits = []
-    for ident, title, text in sources(project):
-        digest = fingerprint(text)
-        for match in re.finditer(r"[^\n.!?。]+(?:[.!?。]+|$)", text):
-            start, end = match.span()
-            while start < end and text[start].isspace():
-                start += 1
-            end = min(end, start+500)
-            excerpt = text[start:end]
-            score = len(terms & tokens(excerpt))
-            if score:
-                hits.append({"source_id":ident,"title":title,"start":start,"end":end,
-                             "source_sha256":digest,"text":excerpt,"matched_terms":score})
+    for ident,title,text in sources(project):
+        digest=fingerprint(text)
+        for match in re.finditer(r"[^\n.!?。]+(?:[.!?。]+|$)",text):
+            start,stop=match.span()
+            while start<stop and text[start].isspace():start+=1
+            for offset in range(start,stop,450):
+                end=min(offset+500,stop)
+                excerpt=text[offset:end];score=len(terms & tokens(excerpt))
+                if score:
+                    evidence_id="ev-"+fingerprint(ident+":"+digest+":"+str(offset)+":"+str(end))
+                    hits.append({"source_id":ident,"evidence_id":evidence_id,"title":title,"start":offset,"end":end,
+                                 "source_sha256":digest,"text":excerpt,"matched_terms":score})
     corpus=[tokens(text) for _,_,text in sources(project)]
     weights={t:math.log(1+(len(corpus)-sum(t in row for row in corpus)+0.5)/(sum(t in row for row in corpus)+0.5)) for t in terms}
     for hit in hits:

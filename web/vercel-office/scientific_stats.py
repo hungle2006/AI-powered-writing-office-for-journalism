@@ -1,4 +1,4 @@
-"""Deterministic statistics, no LLM or external dependencies."""
+"""Bounded scientific statistics; mpmath for distribution tails, no LLM."""
 import math,statistics
 from scientific_runtime import require
 def sample(values):
@@ -6,6 +6,9 @@ def sample(values):
     return values
 def analyze(data):
     method=data.get("method")
+    if method in ("paired_t","welch_t","anova","chi_square"):
+        from scientific_inference import infer
+        return infer(data,sample)
     x=sample(data.get("values"));y=sample(data.get("paired_values"))
     require(len(x)==len(y),"Paired samples must have equal length")
     if method=="paired_sign":

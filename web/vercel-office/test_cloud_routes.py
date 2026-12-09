@@ -71,6 +71,26 @@ class CloudRoutes(unittest.TestCase):
    self.assertEqual(status,200);self.assertEqual(body["mean"],2)
    self.assertEqual(body["llm_calls"],0)
   self.assertEqual(len(self.calls),2)
+ def test_scientific_retention_uses_existing_owner_revision_and_preserves_records(self):
+  os.environ["OFFICE_SCIENTIFIC_ENABLED"]="1"
+  project={"id":OWNER,"revision":2,"topic":"Paper","kind":"academic","sources":[],"draft":"Draft","notes":[],"checks":[],"status":"draft"}
+  def upstream(action,**kw):
+   self.assertEqual(kw["token_hash"],HASH)
+   self.assertEqual(kw["id"],OWNER)
+   if action=="get":return {"project":dict(project)}
+   self.assertEqual(action,"save");self.assertEqual(kw["revision"],project["revision"])
+   project.update(kw["project"]);project["revision"]+=1
+   return {"project":dict(project)}
+  with patch.object(cloud,"bridge",side_effect=upstream):
+   data={"action":"scientific_run","id":OWNER,"revision":2,"operation":"statistics","parameters":{"values":[1,2,3]},"retain":True}
+   status,body,_=self.post(data)
+   self.assertEqual(status,200);self.assertTrue(body["retained"]);self.assertEqual(project["revision"],3)
+   self.assertEqual(len(project["scientific_records"]),1)
+   status,_,_=self.post(data);self.assertEqual(status,409)
+   status,_,_=self.post({"action":"save","id":OWNER,"revision":3,"project":{"topic":"Edited","kind":"academic","sources":[],"draft":"New","scientific_records":[]}})
+   self.assertEqual(status,200);self.assertEqual(len(project["scientific_records"]),1)
+   status,_,_=self.post({"action":"scientific_record_delete","id":OWNER,"revision":4,"record_id":body["record_id"],"consent":True})
+   self.assertEqual(status,200);self.assertEqual(project["scientific_records"],[])
  def test_account_route_is_reachable_but_disabled(self):
   status,body,headers=self.post({"action":"ai_account_status"})
   self.assertEqual(status,200);self.assertIs(body["enabled"],False)

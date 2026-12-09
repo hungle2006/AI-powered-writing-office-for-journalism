@@ -62,6 +62,43 @@ class ScientificRuntimeTests(unittest.TestCase):
             r=self.invoke("search",registry="openalex",query="AI",approved_public_value="AI")
             self.assertEqual(r["records"][0]["year"],2025)
             self.assertNotIn("test-key",str(r))
+    def test_inference_reference_values(self):
+        cases=[
+          ("paired_t",{"values":[1,2,3,4,5],"paired_values":[2,4,4,5,8]},0.016130089900092546),
+          ("welch_t",{"values":[1,2,3,4,5],"paired_values":[3,5,7,9]},0.10008380903500758),
+          ("anova",{"groups":[[1,2,3],[2,3,4],[5,6,7]]},0.006591796875),
+          ("chi_square",{"groups":[[10,20],[20,10]]},0.009823274507519235)]
+        for method,params,expected in cases:
+            with self.subTest(method=method):
+                self.assertAlmostEqual(self.invoke("statistics",method=method,**params)["p_value"],expected,places=11)
+        with self.assertRaises(EngineProblem):self.invoke("statistics",method="chi_square",groups=[[1,1],[1,1]])
+    def test_pdf_export_real_bytes(self):
+        import base64,io
+        from pypdf import PdfReader
+        from fontTools.ttLib import TTFont
+        from pathlib import Path
+        draft=self.project["draft"]
+        with TTFont(Path(__file__).with_name("public")/"fonts"/"studio-sans-400.woff2") as font:
+            if all(ord(c) in font.getBestCmap() for c in "Tiếng Việt"):
+                draft+="\nTiếng Việt"
+        self.project["draft"]=draft
+        raw=base64.b64decode(self.invoke("publication",format="pdf")["content_base64"])
+        self.assertTrue(raw.startswith(b"%PDF-"))
+        text=" ".join(page.extract_text() for page in PdfReader(io.BytesIO(raw)).pages)
+        self.assertIn("AI improved scores",text)
+        if "Tiếng Việt" in draft:self.assertIn("Tiếng Việt",text)
+    def test_records_and_historical_context(self):
+        import scientific_records as rec
+        from scientific_tools import context
+        request={"operation":"statistics","parameters":{"values":[1,2,3]},"retain":True}
+        rec.before_run(self.project,request)
+        rows,record=rec.append(self.project,request,run(self.project,request))
+        self.project["scientific_records"]=rows
+        self.assertEqual(rec.preserve(self.project,{})["scientific_records"],rows)
+        spec={"id":"fixture","revision":2,"operation":"record","record_id":record["record_id"]}
+        self.assertIn('"mean":2',context("leo",self.project,spec))
+        with self.assertRaises(EngineProblem):context("sofia",self.project,spec)
+        self.assertEqual(rec.remove(self.project,record["record_id"]),[])
     def test_real_small_pdf_worker(self):
         import base64,os
         if os.name!="posix":self.skipTest("POSIX worker only")

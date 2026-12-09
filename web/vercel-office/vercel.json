@@ -43,7 +43,8 @@
   ],
   "functions": {
     "api/cloud.py": {
-      "maxDuration": 180
+      "maxDuration": 180,
+      "includeFiles": "{scientific_pdf_worker.py,public/fonts/studio-sans-400.woff2}"
     }
   }
 }
