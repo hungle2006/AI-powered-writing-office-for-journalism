@@ -55,6 +55,24 @@ def groq_permission_error(error):
   code=value.get("code") if isinstance(value,dict) else None
   return GROQ_PERMISSION_CODES.get(code) if isinstance(code,str) else None
  except Exception:return None
+COHERE_REJECTIONS=(
+ (r"\b(model|deployment)\b.{0,72}\b(not (?:found|available|supported|enabled|authorized)|unavailable|unknown|does not exist)\b|\b(unknown|invalid) model\b","cohere_model_access","Cohere không chấp nhận model trên kết nối này; kiểm tra quyền model hoặc endpoint."),
+ (r"\b(thinking|reasoning(?:_effort)?)\b","cohere_reasoning_parameter","Cohere từ chối cấu hình suy luận của yêu cầu."),
+ (r"\bmax[ _]tokens\b|\btoken(?:s)? limit\b","cohere_token_parameter","Cohere từ chối giới hạn token của yêu cầu."),
+ (r"\bmessages?\.[0-9]+|\b(?:message|chat_history) roles?\b|\binvalid role\b|\bsystem turn\b","cohere_message_schema","Cohere từ chối định dạng tin nhắn của yêu cầu."),
+)
+def cohere_rejection(error):
+ """Inspect bounded JSON internally; expose only fixed categories, never upstream text."""
+ try:
+  raw=error.read(8193)
+  if len(raw)>8192:return None
+  body=json.loads(raw)
+  msg=body.get("message") if isinstance(body,dict) else None
+  if not isinstance(msg,str) or len(msg)>4000:return None
+  for pattern,code,explanation in COHERE_REJECTIONS:
+   if re.search(pattern,msg.lower()):return code,explanation+f" (HTTP {error.code})."
+ except Exception:pass
+ return None
 def authorized(value,env=os.environ):
  secret=env.get("OFFICE_AI_ACCESS_TOKEN","")
  return len(secret)>=32 and len(value)<=512 and hmac.compare_digest(value.encode(),("Bearer "+secret).encode())
@@ -270,12 +288,14 @@ def call_provider(slot,key,role,task,mode,progress=None):
    return ProviderText(result,report("complete"))
  except HTTPError as e:
   code=e.code
-  detail=groq_permission_error(e) if slot[0]=="Groq" and code==403 else None
+  detail=groq_permission_error(e) if slot[0]=="Groq" and code==403 else cohere_rejection(e) if slot[0]=="Cohere" and code in (400,404,422) else None
   e.close();diag["http_status"]=code if type(code) is int and 100<=code<=599 else None
   if slot[0]=="Cohere" and code in (422,498):
    mapped=400 if code==422 else 401
    kind,message=HTTP_ERRORS[mapped]
-   raise Problem(mapped,"Cohere: "+message.replace("HTTP "+str(mapped),"HTTP "+str(code)),report(kind)) from None
+   if detail is not None:kind,message=detail
+   else:message="Cohere: "+message.replace("HTTP "+str(mapped),"HTTP "+str(code))
+   raise Problem(mapped,message,report(kind)) from None
   kind,message=detail or HTTP_ERRORS.get(code,("provider_http_error","Nhà cung cấp trả lỗi HTTP"))
   raise Problem(code if code in HTTP_ERRORS else 502,message,report(kind)) from None
  except (TimeoutError,socket.timeout):raise Problem(504,"Hết thời gian chờ nhà cung cấp; không tự gửi lại",report("timeout")) from None

@@ -295,6 +295,24 @@ class CohereClientRegression(unittest.TestCase):
     self.assertEqual(body["thinking"],{"type":"disabled"})
     self.assertNotIn("reasoning_effort",body);self.assertNotIn("tools",body)
     self.assertEqual(op.return_value.open.call_count,1)
+ def test_native_400_diagnostic_uses_fixed_categories_only(self):
+  cases=(
+   ("model command-secret not available","cohere_model_access"),
+   ("invalid request thinking override private-secret","cohere_reasoning_parameter"),
+   ("max_tokens is out of range private-secret","cohere_token_parameter"),
+   ("invalid role at index 0 private-secret","cohere_message_schema"),
+   ("unrecognized private-secret input","bad_request"),
+  )
+  for message,expected in cases:
+   for status in (400,422):
+    with self.subTest(status=status,expected=expected),patch("live_ai.build_opener") as op:
+     op.return_value.open.side_effect=HTTPError("https://api.cohere.ai/v2/chat",status,"private-secret",{},io.BytesIO(json.dumps({"message":message}).encode()))
+     with self.assertRaises(Problem) as caught:call_provider(("Cohere","command-a-plus-05-2026","fixture"),"synthetic","emma","Test","task")
+     self.assertEqual(caught.exception.status,400)
+     self.assertEqual(caught.exception.diagnostic["http_status"],status)
+     self.assertEqual(caught.exception.diagnostic["code"],expected)
+     self.assertNotIn("secret",str(caught.exception)+json.dumps(caught.exception.diagnostic))
+     self.assertEqual(op.return_value.open.call_count,1)
  def test_cohere_errors_are_sanitized_and_not_replayed(self):
   for status,mapped,kind in ((422,400,"bad_request"),(498,401,"authentication"),(429,429,"rate_limit"),(402,402,"payment_required")):
    with self.subTest(status=status),patch("live_ai.build_opener") as opener:
