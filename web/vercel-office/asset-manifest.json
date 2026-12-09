@@ -408,13 +408,13 @@
     },
     {
       "path": "hybrid-desk.css",
-      "size": 12697,
-      "sha1": "17426133b485a17f6c38ea3e3fd7ccf4e9731776"
+      "size": 16686,
+      "sha1": "c9fdcdf6ae85ba9cdf802185bf7d7191f5f97f65"
     },
     {
       "path": "hybrid-desk.mjs",
-      "size": 1485,
-      "sha1": "62ee1ba58ffed7c6095a0e794312dd357e420fdf"
+      "size": 2474,
+      "sha1": "6b72d92f288eee59b3d81afb1431645c7ab5e2b4"
     },
     {
       "path": "hybrid-nav.css",
@@ -438,13 +438,13 @@
     },
     {
       "path": "hybrid.html",
-      "size": 7413,
-      "sha1": "2168ce1cc14081a310c9a4d7cc33764c3cc9cabe"
+      "size": 8364,
+      "sha1": "0a998c718976169de1cefd75dbcad612f65e5b29"
     },
     {
       "path": "hybrid.mjs",
-      "size": 6374,
-      "sha1": "229f665fca524b5b77908110e27adfe5350c4585"
+      "size": 13260,
+      "sha1": "7a9bf357e64fb3dd45af2dc2e256faa7601b985d"
     },
     {
       "path": "index.html",
