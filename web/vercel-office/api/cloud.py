@@ -223,6 +223,12 @@ class handler(BaseHTTPRequestHandler):
   params=parse_qs(urlsplit(self.path).query)
   if params.get("google",[""])[0]=="start" or any(k in params for k in ("code","state","error")):
    if not oauth_target(self):
+    # Only a fresh start on this deployment's exact platform-assigned host may
+    # move to the canonical origin. Never forward OAuth codes, state or cookies.
+    host=self.headers.get("Host","")
+    deployment_host=os.getenv("VERCEL_URL","")
+    if os.getenv("VERCEL_ENV")=="production" and host==deployment_host and re.fullmatch(r"ai-writing-office-[a-z0-9]{9}-hope-1091\.vercel\.app",host) and params=={"google":["start"]}:
+     oauth_redirect(self,REDIRECT_URI+"?google=start");return
     self.send_response(400);self.send_header("Cache-Control","no-store");self.end_headers();return
    try:
     if params.get("google",[""])[0]=="start":oauth_start(self)
