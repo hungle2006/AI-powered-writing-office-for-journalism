@@ -682,3 +682,44 @@ html body.agent-studio #pane-result #task-output{width:min(100%,72ch);margin-inl
  #pane-result .result-toolbar :is(button,a){width:100%;margin:0}
  html body.agent-studio #pane-result #task-output{font-size:16px}
 }
+
+/* Draft approval: scoped to the shared result pane; preserves native controls. */
+html body.agent-studio #pane-result #agent-review {
+  --review-border:#506987; --review-ink:#edf4ff; --review-muted:#bdcce1;
+  min-width:0; margin:0; padding:clamp(14px,2vw,22px);
+  border:1px solid var(--review-border)!important; border-radius:16px;
+  background:linear-gradient(145deg,#20344b,#15243b)!important;
+  color:var(--review-ink)!important; box-shadow:0 5px 16px #0a12252b;
+}
+#pane-result #agent-review[hidden]{display:none!important}
+#pane-result .draft-review-head{display:flex;align-items:center;gap:12px;min-width:0}
+#pane-result .draft-review-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:12px;border:1px solid #79d9c15c;background:#79d9c11a;color:#9fe5d5}
+#pane-result .draft-review-icon svg{width:23px;height:23px}
+#pane-result .draft-review-head>div{min-width:0}
+#pane-result .draft-review-head h3{margin:0;font-size:16px;font-weight:720;line-height:1.3;color:var(--review-ink)}
+html body.agent-studio #pane-result #review-status{display:block;width:fit-content;max-width:100%;margin:5px 0 0;padding:4px 9px;border:1px solid #d7ad694d;border-radius:7px;background:#d7ad6914!important;color:#ffdda5!important;font-size:12px;font-weight:650;line-height:1.45;overflow-wrap:anywhere}
+html body.agent-studio #pane-result .draft-review-note{margin:13px 0;padding:0;color:var(--review-muted)!important;font-size:13px;line-height:1.65}
+html body.agent-studio #pane-result .draft-review-confirm{display:flex;align-items:center;gap:10px;min-height:46px;padding:10px 12px;border:1px solid #7187a653;border-radius:11px;background:#111d3090!important;color:var(--review-ink)!important;font-size:13px;line-height:1.5;cursor:pointer;box-sizing:border-box}
+#pane-result .draft-review-confirm input{appearance:auto;flex:0 0 18px;width:18px;height:18px;margin:0;accent-color:#8be1cf;cursor:pointer}
+#pane-result .draft-review-confirm:has(input:checked){border-color:#7ee0cb;background:#7ee0cb12!important}
+#pane-result .draft-review-confirm:has(input:disabled){cursor:default}
+#pane-result .draft-review-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+html body.agent-studio #pane-result .draft-review-actions button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;width:100%;min-height:46px;margin:0;padding:10px 8px;border-radius:10px;font-size:13px;font-weight:680;line-height:1.35;white-space:normal;box-shadow:none!important;transition:background-color .15s,border-color .15s}
+#pane-result .draft-review-actions svg{width:16px;height:16px;flex-shrink:0}
+html body.agent-studio #pane-result #review-approve{background:#8be1cf!important;border:1px solid #8be1cf!important;color:#12372f!important}
+html body.agent-studio #pane-result #review-revise{background:#344a64!important;border:1px solid #8197b4!important;color:#eef5ff!important}
+html body.agent-studio #pane-result #review-reject{background:#e78a8a12!important;border:1px solid #ca77777d!important;color:#ffb9b9!important}
+html body.agent-studio #pane-result .draft-review-actions button:disabled{opacity:.52;cursor:not-allowed;transform:none}
+html body.agent-studio #pane-result .draft-review-actions button:not(:disabled):hover{filter:brightness(1.12)}
+#pane-result .draft-review-actions button:focus-visible,#pane-result .draft-review-confirm:focus-within,#pane-result .draft-review-log summary:focus-visible{outline:2px solid #9de5d6;outline-offset:3px}
+html body.agent-studio #pane-result .draft-review-log{border:1px solid #50698780!important;border-radius:12px;padding:0 12px;background:#15243b80!important;min-width:0}
+html body.agent-studio #pane-result .draft-review-log summary{display:flex;align-items:center;gap:9px;list-style:none;color:#d4e2f6!important;font-size:13px;font-weight:650;min-height:44px;padding:10px 0;box-sizing:border-box}
+#pane-result .draft-review-log summary::-webkit-details-marker{display:none}
+#pane-result .draft-review-log summary svg{width:17px;height:17px;flex-shrink:0;color:#9fc4e8}
+#pane-result .draft-review-log summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+#pane-result .draft-review-log[open] summary::after{transform:rotate(225deg)}
+#pane-result .draft-review-log #events{margin:0 0 13px;padding-left:25px}
+#pane-result .draft-review-log #events:empty::after{content:"Chưa có nhật ký trạng thái.";color:#bdcce1}
+@media(max-width:650px){#pane-result .draft-review-actions{grid-template-columns:repeat(2,minmax(0,1fr))}#pane-result #review-approve{grid-column:1/-1}}
+@media(max-width:360px){#pane-result .draft-review-actions{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#pane-result .draft-review-actions button{transition:none!important}}
