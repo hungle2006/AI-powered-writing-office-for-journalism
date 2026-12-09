@@ -40,7 +40,7 @@ class Store(unittest.TestCase):
   for index,value in [(1,'other'),(2,'other-project'),(3,'clef'),(4,{'revision':2}),(5,{'VERCEL_GIT_COMMIT_SHA':'next'})]:
    edited=list(args);edited[index]=value;self.assertNotEqual(first,fingerprint(*edited))
  def test_missing_paid_consent_never_reserves(self):
-  with self.assertRaises(account_ai.Problem):self.decide(engine='jev')
+  with self.assertRaises(account_ai.Problem):self.decide(engine='modal')
   self.assertNotIn('ai_decision_reserve',self.calls)
  def test_auto_uses_no_ai_without_free_cloud_consent(self):
   with patch('atlas_cloud.decide') as provider:
