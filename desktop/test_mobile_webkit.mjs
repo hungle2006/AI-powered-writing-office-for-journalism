@@ -92,6 +92,13 @@ try{
    assert.equal(await page.locator('#task-output li').count(),2);
    assert.equal(await page.locator('#review-approve').isDisabled(),true);
    assert.equal(await page.locator('#copy').isEnabled(),true);
+   assert.equal(await page.locator('#result-paper').getAttribute('aria-busy'),'false');
+   assert.equal(await page.locator('#task-list button[aria-current="true"]').count(),1);
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'result-heading');
+   if(viewport.width<=800)await page.getByRole('button',{name:'Nhiệm vụ',exact:true}).click();
+   await page.getByRole('button',{name:/Nhiệm vụ kiểm thử/}).press('Enter');
+   await page.getByRole('heading',{name:'Bản nháp tiếng Việt',exact:true}).waitFor();
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'result-heading');
    assert.equal(requestedAI,0);
    const reading=await page.evaluate(()=>{
     const panel=document.querySelector('#pane-result'),reader=document.querySelector('#task-output');

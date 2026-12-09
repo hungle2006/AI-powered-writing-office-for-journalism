@@ -18,7 +18,7 @@
  <button id="workflow-create" class="primary" type="button" disabled>Tạo kế hoạch điều phối</button></section>
  <section class="workflow-group" aria-labelledby="flow-run-title"><h3 id="flow-run-title"><span aria-hidden="true">03</span> Tiến độ và bản nháp</h3><label for="workflow-list">Quy trình đã lưu</label><select id="workflow-list"><option value="">Chưa chọn</option></select>
  <div id="workflow-progress-box" class="workflow-progress-box" hidden><p id="workflow-progress-text"></p><progress id="workflow-progress" aria-label="Số bước đã có bản nháp" value="0" max="12"></progress></div>
- <ol id="workflow-stages" class="workflow-stages"></ol>
+ <ol id="workflow-stages" class="workflow-stages" role="list" aria-label="Các bước của quy trình"></ol>
  <button id="workflow-preview" type="button" disabled>Xem dữ liệu bước tiếp theo</button>
  <pre id="workflow-input" hidden aria-label="Dữ liệu sẽ gửi cho bước tiếp theo"></pre>
  <label><input id="workflow-run-consent" type="checkbox"> Tôi đã xem và đồng ý gửi đúng nội dung trên đến kết nối đã hiển thị.</label>
@@ -37,11 +37,11 @@
  <button id="handoff-draft" type="button" disabled>Chuyển bản nháp sang nhiệm vụ mới</button>
 </div>
 <p id="result-feedback" role="status" aria-live="polite"></p><p id="task-state" role="status">Chọn nhiệm vụ để xem chi tiết.</p>
-<div class="result-paper"><div id="result-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6"/></svg><strong>Chưa mở bản nháp</strong><p>Chọn nhiệm vụ đã lưu hoặc bấm Xem bản nháp ở một bước điều phối.</p></div><div id="task-output" class="result-reading" hidden></div></div>
+<div class="result-paper" id="result-paper" aria-busy="false"><div id="result-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6"/></svg><strong>Chưa mở bản nháp</strong><p>Chọn nhiệm vụ đã lưu hoặc bấm Xem bản nháp ở một bước điều phối.</p></div><div id="task-output" class="result-reading" hidden></div></div>
 <section id="agent-review" class="capabilities draft-review" hidden aria-label="Duyệt bản nháp">
  <div class="draft-review-head"><span class="draft-review-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span><div><h3>Quyết định biên tập</h3><p id="review-status" role="status"></p></div></div>
  <p class="draft-review-note">Quyết định chỉ áp dụng cho bản nháp đã lưu này, không tự xuất bản hoặc gọi AI. Sau khi quyết định, cần tạo nhiệm vụ mới nếu muốn sửa.</p>
  <label class="draft-review-confirm" for="review-confirm"><input id="review-confirm" type="checkbox"><span>Tôi đã đọc và xác nhận quyết định.</span></label>
  <div class="draft-review-actions"><button id="review-approve" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Phê duyệt</button><button id="review-revise" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 6 5 5M4 20l5-1 11-11-4-4L5 15l-1 5Z"/></svg>Yêu cầu sửa</button><button id="review-reject" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>Từ chối</button></div>
 </section><details class="capabilities draft-review-log"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Nhật ký trạng thái</span></summary><ol id="events"></ol></details></section></section>
-</main><script type="module" src="./agent.mjs?v=workspace-9"></script><script type="module" src="./workflow-ui.mjs?v=14"></script><script type="module" src="./office-navigation-motion.mjs?v=4"></script></body></html>
+</main><script type="module" src="./agent.mjs?v=workspace-10"></script><script type="module" src="./workflow-ui.mjs?v=15"></script><script type="module" src="./office-navigation-motion.mjs?v=4"></script></body></html>
