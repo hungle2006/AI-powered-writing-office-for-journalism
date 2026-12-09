@@ -1,9 +1,10 @@
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from services.search_engine.engine import Engine
-from services.search_engine.fetch import canonical, resolve_public, FetchError
+from services.search_engine.fetch import canonical, fetch, resolve_public, FetchError
 from services.search_engine.tools import execute, prepare_research
 
 class NativeSearchTests(unittest.TestCase):
@@ -57,6 +58,34 @@ class NativeSearchTests(unittest.TestCase):
         self.engine.enqueue("https://example.org/")
         self.engine.crawl(2,2,transport=lambda u:(503,"text/plain",b""),sleep=lambda _:None)
         self.assertEqual(self.engine.status()["pages"],0)
+    def test_wall_deadline_covers_resolver_and_io(self):
+        with patch("services.search_engine.fetch.subprocess.run",side_effect=subprocess.TimeoutExpired("worker",20)) as runner:
+            with self.assertRaises(FetchError) as rejected:
+                fetch("https://example.org/")
+            self.assertEqual(rejected.exception.code,"request_deadline")
+            self.assertEqual(runner.call_args.kwargs["timeout"],20)
+    def test_second_crawler_does_not_send_requests_and_lock_is_released(self):
+        self.engine.enqueue("https://example.org/")
+        other=Engine(self.path)
+        try:
+            with self.engine._crawl_lock():
+                with self.assertRaisesRegex(ValueError,"Another crawler"):
+                    other.crawl(1,0,transport=self.fetch,sleep=lambda _:None)
+                self.assertEqual(self.calls,[])
+            self.assertEqual(other.crawl(1,0,transport=self.fetch,sleep=lambda _:None)["indexed"],1)
+        finally:
+            other.close()
+    def test_error_categories_and_explicit_recovery(self):
+        self.engine.enqueue("https://example.org/")
+        def unavailable(_):
+            raise FetchError("untrusted details not kept","dns_failure")
+        failed=self.engine.crawl(1,0,transport=unavailable,sleep=lambda _:None)
+        self.assertEqual(failed["error_reasons"],{"dns_failure":1})
+        self.engine.close()
+        self.engine=Engine(self.path)
+        self.assertEqual(self.engine.crawl(1,0,transport=self.fetch,sleep=lambda _:None)["attempted"],0)
+        self.assertTrue(self.engine.refresh("https://example.org/"))
+        self.assertEqual(self.engine.crawl(1,0,transport=self.fetch,sleep=lambda _:None)["indexed"],1)
     def test_invalid_tool(self):
         with self.assertRaises(ValueError):execute(self.engine,"shell",{})
         with self.assertRaises(ValueError):execute(self.engine,"web_search",{"query":"abc","limit":1000})

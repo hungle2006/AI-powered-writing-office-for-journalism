@@ -21,3 +21,5 @@ Triển khai trên `work/p11-decision-engine-20261209` từ `e642551`. Chi tiế
 - Chạy Safety CI và Mobile WebKit cùng đúng SHA. Giao diện Evidence Review giữ CSP `connect-src 'none'`; không thêm gọi mạng, lưu Cloud hay model trả phí.
 - Quick/standard/evidence/long/thinking là trường hợp kiểm thử ngân sách. Khác biệt mức trần không phải lượng token thực chạy; chưa tuyên bố mức tiết kiệm.
 - Không áp migration, không bật GPU và không gộp nguyên PR #32 chưa được rebase. Cần kế hoạch nghiệm thu riêng cho Cloud Memory và nguồn nghiên cứu thật.
+
+Native Search/Deep Research: require bounded live HTTPS retrieval, durable reopen, original excerpt offsets and honest verification labels. A one-page smoke is necessary but insufficient for multi-source, multi-round Research or product release. See [Native Search](NATIVE_SEARCH_ENGINE.md) for the acceptance command and outstanding gates.

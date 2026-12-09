@@ -27,3 +27,23 @@ Run bridge fixture tests: `python -m unittest discover -s tests/local_engine -p 
 
 ## Local service
 Set OFFICE_SEARCH_TOKEN locally to a strong random 32–128 character URL-safe secret (never commit it). Run `python -m services.search_engine.api --db office-search.sqlite`. The listener is 127.0.0.1:8765 only. Use Authorization: Bearer <token> with GET /v1/tools, GET /v1/status, POST /v1/tools/execute (JSON name and args), or POST /v1/research (JSON query and optional limit). The connection opens the index in SQLite read-only mode; no crawler command or arbitrary fetch is exposed. This is not a remote Vercel integration; do not expose the port publicly. A private TLS gateway and owner authorization must be reviewed before remote deployment.
+
+## P0 hardening and live acceptance gate
+- The crawler now serializes runs for each local SQLite index via a sidecar
+  SQLite lock. Use a single local disk and a consistent database path. Do not
+  remove the sidecar while a crawler is active. An interrupted process releases
+  the lock; pending URLs remain durable, and failed URLs require explicit
+  refresh instead of an automatic replay.
+- Each HTTPS fetch now has a 20-second overall deadline including DNS and TLS,
+  along with existing I/O and byte limits. Crawl output groups failures by a
+  reason code, without retaining response text in diagnostics.
+- Run `python scripts/smoke_native_search.py` or the **Native Search live smoke**
+  workflow. It checks one IANA example-domain page under normal robots handling,
+  reopens the private FTS index, and checks a verbatim excerpt and provenance.
+  A pass is one-page HTTPS/index retrieval only, not deep research, corpus
+  quality, independent claim verification, or a production deployment.
+- The managed coding environment returned DNS failure for both IANA example
+  domains in a bounded baseline probe. Do not infer the sites were unavailable
+  or substitute fixture tests for a live result. The hosted CI result is separate.
+- Public/remote Search remains disabled. Egress isolation, source removal and
+  retention, broader live coverage, and integration acceptance are still open.

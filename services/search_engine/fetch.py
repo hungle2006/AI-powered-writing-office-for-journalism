@@ -1,16 +1,23 @@
 """Bounded HTTPS transport. No redirects, proxies, cookies or private addresses."""
+import base64
 import http.client
+import json
 import ipaddress
 import re
 import socket
 import ssl
+import subprocess
+import sys
 from urllib.parse import urlsplit, urlunsplit
 
 UA = "OfficeResearchBot"
 MAX_BYTES = 1_000_000
+TOTAL_SECONDS = 20
 
 class FetchError(ValueError):
-    pass
+    def __init__(self,message,code="fetch_error"):
+        super().__init__(message)
+        self.code=code
 
 def canonical(url):
     if not isinstance(url, str) or not 1 <= len(url) <= 2048 or re.search(r"[\x00-\x20\\\x7f]", url):
@@ -35,13 +42,13 @@ def resolve_public(host):
     try:
         addresses = list(dict.fromkeys(row[4][0] for row in socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)))
     except OSError as exc:
-        raise FetchError("DNS failure") from exc
+        raise FetchError("DNS failure","dns_failure") from exc
     if not addresses or len(addresses)>32:
-        raise FetchError("Invalid DNS response")
+        raise FetchError("Invalid DNS response","dns_response_denied")
     for value in addresses:
         ip = ipaddress.ip_address(value)
         if not ip.is_global or ip.is_multicast or ip.is_reserved or getattr(ip, "ipv4_mapped", None) or getattr(ip,"scope_id",None):
-            raise FetchError("Non-public DNS address")
+            raise FetchError("Non-public DNS address","dns_address_denied")
     return addresses
 
 class PinnedHTTPS(http.client.HTTPSConnection):
@@ -57,7 +64,7 @@ class PinnedHTTPS(http.client.HTTPSConnection):
             sock.close()
             raise
 
-def fetch(url):
+def _fetch_https(url):
     url = canonical(url)
     p = urlsplit(url)
     address = resolve_public(p.hostname)[0]
@@ -72,15 +79,59 @@ def fetch(url):
         if status != 200:
             return status,content_type,b""
         if r.getheader("Content-Encoding","identity").lower() != "identity":
-            raise FetchError("Unsupported encoding")
+            raise FetchError("Unsupported encoding","unsupported_content_encoding")
         if content_type not in ("text/html","text/plain","application/xhtml+xml","application/xml","text/xml","application/rss+xml","application/atom+xml"):
-            raise FetchError("Unsupported media")
+            raise FetchError("Unsupported media","unsupported_media")
         # Cap bytes; no auto-decompression.
         raw = r.read(MAX_BYTES+1)
         if len(raw)>MAX_BYTES:
-            raise FetchError("Body too large")
+            raise FetchError("Body too large","body_limit")
         return status,content_type,raw,r.getheader("X-Robots-Tag","")
+    except TimeoutError as exc:
+        raise FetchError("HTTPS I/O timed out","io_timeout") from exc
+    except ssl.SSLError as exc:
+        raise FetchError("TLS connection failed","tls_error") from exc
     except (OSError,http.client.HTTPException) as exc:
-        raise FetchError("HTTPS request failed") from exc
+        raise FetchError("HTTPS request failed","https_error") from exc
     finally:
         conn.close()
+
+
+def fetch(url):
+    """Bound resolver, TLS, headers and body together, not just socket idle time."""
+    url = canonical(url)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "services.search_engine.fetch"],
+            input=url.encode("ascii"), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=TOTAL_SECONDS, check=True,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise FetchError("Request deadline exceeded", "request_deadline") from exc
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise FetchError("Fetch worker unavailable", "fetch_worker_error") from exc
+    try:
+        value = json.loads(result.stdout)
+        if "error" in value:
+            raise FetchError("Fetch rejected", value["error"])
+        status, media, encoded, directive = value["response"]
+        raw = base64.b64decode(encoded, validate=True)
+        if len(raw) > MAX_BYTES:
+            raise ValueError("Worker exceeded byte limit")
+        return status, media, raw, directive
+    except FetchError:
+        raise
+    except (ValueError, KeyError, TypeError) as exc:
+        raise FetchError("Invalid fetch worker response", "fetch_worker_error") from exc
+
+def _worker():
+    try:
+        response = _fetch_https(sys.stdin.buffer.read(2049).decode("ascii"))
+        status, media, raw, *headers = response
+        result = {"response": [status, media, base64.b64encode(raw).decode("ascii"), headers[0] if headers else ""]}
+    except FetchError as exc:
+        result = {"error": exc.code}
+    print(json.dumps(result, separators=(",", ":")))
+
+if __name__ == "__main__":
+    _worker()

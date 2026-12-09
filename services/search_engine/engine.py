@@ -1,4 +1,5 @@
 """Durable bounded public corpus, discovery, FTS5 retrieval and source snapshots."""
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import re
@@ -28,6 +29,7 @@ def now_iso():
 
 class Engine:
     def __init__(self,path,readonly=False):
+        self.path = None if str(path)==":memory:" else Path(path).resolve()
         self.db=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=10) if readonly else sqlite3.connect(path,timeout=10)
         self.db.row_factory=sqlite3.Row
         if readonly:
@@ -73,10 +75,10 @@ class Engine:
                 rules=raw.decode("utf-8",errors="replace").splitlines()
                 # robotparser cannot reliably interpret all wildcard rules; fail closed.
                 if any(re.match(r"\s*(?:allow|disallow)\s*:",line,re.I) and any(c in line.split("#",1)[0].split(":",1)[1] for c in ("*","$")) for line in rules):
-                    raise FetchError("Complex robots rules require review")
+                    raise FetchError("Complex robots rules require review","robots_complex")
                 robot.parse(rules)
             else:
-                raise FetchError("Robots unavailable or denied")
+                raise FetchError("Robots unavailable or denied",f"robots_http_{status}")
             cache[root]=robot
             for sitemap in (robot.site_maps() or [])[:10]:
                 try:
@@ -95,12 +97,33 @@ class Engine:
             self.db.execute("INSERT INTO pages_fts VALUES(?,?,?,?)",(url,snapshot_id,normalize(title),normalize(body)))
             self.db.execute("INSERT OR REPLACE INTO current_pages VALUES(?,?)",(url,snapshot_id))
         return snapshot_id
+    @contextmanager
+    def _crawl_lock(self):
+        """A local sidecar transaction releases automatically on exit or process death."""
+        if self.path is None:
+            yield
+            return
+        lock = sqlite3.connect(self.path.with_name(self.path.name+".crawl-lock"), timeout=0)
+        try:
+            try:
+                lock.execute("BEGIN EXCLUSIVE")
+            except sqlite3.OperationalError as exc:
+                if getattr(exc,"sqlite_errorcode",None) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                    raise ValueError("Another crawler is active for this index") from exc
+                raise
+            yield
+        finally:
+            lock.close()
     def crawl(self,limit=20,max_depth=2,*,transport=fetch,sleep=time.sleep,clock=time.time):
+        with self._crawl_lock():
+            return self._crawl(limit,max_depth,transport,sleep,clock)
+    def _crawl(self,limit,max_depth,transport,sleep,clock):
         if type(limit)is not int or not 1<=limit<=100 or type(max_depth)is not int or not 0<=max_depth<=5:
             raise ValueError("Crawl budget out of range")
         robots={}
         stats={"attempted":0,"indexed":0,"denied":0,"errors":0,"discovered":0}
         blocked_hosts=set()
+        failures={}
         for _ in range(limit):
             row=self.db.execute("SELECT url,depth FROM frontier WHERE state='pending' AND depth<=? ORDER BY depth,url LIMIT 1",(max_depth,)).fetchone()
             if not row:
@@ -111,7 +134,7 @@ class Engine:
             state,reason="denied","robots"
             try:
                 if host in blocked_hosts:
-                    raise FetchError("Host paused")
+                    raise FetchError("Host paused","host_paused")
                 robot=self._robots(url,transport,sleep,clock,robots)
                 delay=max(1,robot.crawl_delay(UA) or 1)
                 rate=robot.request_rate(UA)
@@ -125,7 +148,7 @@ class Engine:
                     if status==429:
                         blocked_hosts.add(host)
                     if status!=200:
-                        raise FetchError("HTTP "+str(status))
+                        raise FetchError("HTTP "+str(status),f"http_{status}")
                     title,body,links,noindex=extract(url,media,raw)
                     directives=set(re.findall(r"[a-z]+",str(headers[0]).lower())) if headers else set()
                     noindex=noindex or bool(directives & {"noindex","none"})
@@ -148,11 +171,12 @@ class Engine:
                                 pass
                     state,reason="done","noindex" if noindex else "ok"
             except (ValueError,OSError,RuntimeError,ParseError) as exc:
-                state,reason="error",type(exc).__name__
+                state,reason="error",exc.code if isinstance(exc,FetchError) else type(exc).__name__
+                failures[reason]=failures.get(reason,0)+1
                 stats["errors"]+=1
             with self.db:
                 self.db.execute("UPDATE frontier SET state=?,reason=?,updated=? WHERE url=?",(state,reason,clock(),url))
-        return stats
+        return {**stats,"error_reasons":failures}
     def search(self,query,limit=10):
         if type(limit)is not int or not 1<=limit<=20:
             raise ValueError("Result limit 1–20")
