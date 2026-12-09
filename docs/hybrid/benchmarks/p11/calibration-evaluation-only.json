@@ -1,0 +1,30 @@
+{
+  "protocol": "office.p11.v2",
+  "modelRevision": "clef-flash",
+  "datasetDigest": "b0696dc266c62693ad948ba9108f25c09ffa22df072cd2f84eee77e259cb33bd",
+  "method": "held_out_histogram",
+  "fitCount": 54,
+  "bins": [
+    {
+      "low": 0.4,
+      "high": 0.6000000000000001,
+      "count": 4,
+      "accuracy": 1.0
+    },
+    {
+      "low": 0.6,
+      "high": 0.8,
+      "count": 6,
+      "accuracy": 0.8333333333333334
+    },
+    {
+      "low": 0.8,
+      "high": 1,
+      "count": 44,
+      "accuracy": 1.0
+    }
+  ],
+  "forEvaluationOnly": true,
+  "activationAllowed": false,
+  "reason": "Authored synthetic population and provider alias, not immutable weights revision; no production calibration claim."
+}

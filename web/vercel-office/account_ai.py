@@ -132,7 +132,7 @@ def request_id(d):
  except (ValueError,TypeError):raise Problem(400,"ID yêu cầu không hợp lệ") from None
 def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider,*,workflow_id=None):
  owner=owner_for(bridge,token);action=d.get("action")
- if action in ("ai_account_decision_status","ai_account_decision"):
+ if action in ("ai_account_decision_status","ai_account_decision","ai_account_decision_history","ai_account_decision_get","ai_account_decision_delete"):
   return decision_engine.dispatch(d,owner,token,bridge,env,clock,sys.modules[__name__])
  if action in ("ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_preview","ai_account_workflow_step"):
   return workflow_account.dispatch(d,owner,token,bridge,env,clock,adapter,sys.modules[__name__])
@@ -195,7 +195,8 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  if vault_enabled(env):
   policy_env,route,vault_revision=vault_context(owner,token,bridge,payload["role"],now,env)
   if payload.get("vault_owner")!=owner or type(payload.get("vault_revision")) is not int or payload["vault_revision"]!=vault_revision:raise Problem(409,"Tài khoản hoặc phiên bản cấu hình đã thay đổi; tải lại")
-  if payload.get("primary")!=route["primary"] or payload.get("auto") is not route["auto"] or (route["auto"] and payload.get("fallback")!=route["fallback"]):
+  narrowed=d.get("single_attempt") is True and payload.get("auto") is False and payload.get("fallback") is None
+  if payload.get("primary")!=route["primary"] or (not narrowed and (payload.get("auto") is not route["auto"] or (route["auto"] and payload.get("fallback")!=route["fallback"]))):
    raise Problem(409,"Cấu hình Agent đã thay đổi; tải lại trước khi gửi")
   allowed=approved_env(policy_env,owner,now,mode)
  if allowed is None:raise Problem(503,"Chưa có cấu hình AI được duyệt")
@@ -207,6 +208,14 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   available=live_ai.catalog(allowed,mode)
  except live_ai.Problem as e:raise Problem(e.status,str(e)) from None
  if primary not in available:raise Problem(503,"Kết nối chính chưa được duyệt; không tự chuyển API")
+ if mode=="task":
+  from decision_model_router import load_profiles,rank
+  from decision_intelligence import analyze
+  slot_meta={"provider":primary[0],"model":primary[1],"connection":primary[2]}
+  ranked=rank({"primary":slot_meta},payload["role"],analyze(payload["task"]),payload["task"],load_profiles(env,int(clock())))
+  if ranked["recommended"] is None:raise Problem(409,"Model đã chọn không đáp ứng giới hạn context/token/quota đã xác minh")
+ from decision_store import validate_task_link
+ decision_link=validate_task_link(d,payload,owner,token,bridge,env,vault_revision,primary,sys.modules[__name__])
  fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False,allow_nan=False).encode()).hexdigest()
  lease=secrets.token_hex(32);args={"token_hash":token,"request_id":req,"fingerprint":fingerprint,"lease":lease}
  separate_test=payload["mode"]=="test" and env.get("OFFICE_AI_TEST_QUOTA_ENABLED")=="1"
@@ -215,6 +224,17 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  if reservation.get("granted") is not True:
   message="Kiểm tra quá nhanh; thử lại sau 60 giây. Không trừ quota nhiệm vụ." if reservation.get("status")=="test_rate_limited" else "Quota hết hoặc yêu cầu đã được ghi nhận; không gọi lại."
   return {"status":"paused","request_id":req,"message":message,"reservation":reservation.get("status")}
+ if decision_link:
+  try:
+   linked=bridge("ai_decision_bind_task",**decision_link,task_request_id=req)
+   if linked.get("bound") is not True:raise ValueError("unconfirmed binding")
+  except Exception:
+   recorded=False
+   try:
+    terminal=bridge("ai_task_finish" if persist else "ai_quota_finish",**args,status="paused")
+    recorded=terminal.get("status")=="paused"
+   except Exception:pass
+   return {"status":"paused" if recorded else "review","request_id":req,"recorded":recorded,"message":"Chưa xác nhận liên kết quyết định; chưa gọi model. Kiểm tra trạng thái trước khi tiếp tục."}
  step_deadline=time.monotonic()+live_ai.STEP_PROVIDER_BUDGET_SECONDS if mode=="task" else None
  # Never replay an ambiguous upstream failure. Only an explicit 429 can fall back.
  def bounded(slot,key,role,task,mode):
@@ -229,6 +249,12 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    current_catalog=live_ai.catalog(current,mode) if current is not None else {}
   except (Problem,live_ai.Problem):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu") from None
   if slot not in current_catalog or not secrets.compare_digest(key.encode(),current_catalog[slot].encode()):raise live_ai.Problem(403,"Kết nối không còn được duyệt Free Only; không gửi thêm yêu cầu")
+  if mode=="task":
+   from decision_model_router import load_profiles,rank
+   from decision_intelligence import analyze
+   selected={"provider":slot[0],"model":slot[1],"connection":slot[2]}
+   if rank({"primary":selected},role,analyze(task),task,load_profiles(env,moment))["recommended"] is None:
+    raise live_ai.Problem(409,"Kết nối không đáp ứng giới hạn đã xác minh; không tự chuyển provider")
   def checkpoint(text):
    # Only user-opted saved tasks may write response text to Cloud.
    try:bridge("ai_task_checkpoint",**args,draft=text,provider=slot[0],model=slot[1])

@@ -1,0 +1,28 @@
+{
+  "schema": "office.p11.d1-acceptance.v2",
+  "databaseId": "8e45288c-8428-4db9-8f24-a891b1e35745",
+  "isolated": true,
+  "passed": 18,
+  "checks": [
+    "additive migration rerun preserves project",
+    "concurrent duplicate reserved once",
+    "other owner cannot read decision",
+    "same request rejects changed fingerprint",
+    "foreign project is rejected",
+    "stale finish cannot persist",
+    "exact finish persisted",
+    "exact scoped cache can read",
+    "cache does not cross owners",
+    "cache invalidates config fingerprint",
+    "terminal result is immutable",
+    "decision binds exact owner workflow and goal",
+    "changed goal rejects decision binding",
+    "other owner deletion cannot erase snapshot",
+    "expired snapshots not returned",
+    "expired snapshots purged on owner access",
+    "foreign keys valid",
+    "D1 quick_check"
+  ],
+  "liveInference": false,
+  "googleOAuth": false
+}

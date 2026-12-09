@@ -1,3 +1,7 @@
+# P1.1 v2 — candidate đang hoàn thiện
+
+Nguồn chuẩn và rollout: [P11_V2_IMPLEMENTATION.md](P11_V2_IMPLEMENTATION.md). Đã có 108 phản hồi Clef thật và 18 kiểm tra D1 biệt lập; chưa coi đó là nghiệm thu qua phiên Google hoặc Production. Bộ 100 câu đơn giản của v1 là bằng chứng lịch sử, không chứng minh độ chính xác ngữ nghĩa.
+
 # P1.1 Intelligent Decision Engine · candidate 09/12/2026
 
 Triển khai trên `work/p11-decision-engine-20261209` từ `e642551`. Chi tiết module, bằng chứng và giới hạn: [P11_IMPLEMENTATION.md](P11_IMPLEMENTATION.md); benchmark synthetic 100 đề bài: [P11_BENCHMARK.json](P11_BENCHMARK.json). Chưa đánh dấu hoàn tất P1.1: cần CI/Preview/Production theo SHA mới, nghiệm thu phiên thật và so sánh model live nếu đủ điều kiện. Không đổi Worker/D1/OAuth hoặc bật GPU.

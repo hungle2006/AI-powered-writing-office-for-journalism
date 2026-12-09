@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const labels={queued:'Chờ thực thi',running:'Đang tạo nội dung',completed:'Đã có bản nháp',failed:'Thất bại',interrupted:'Gián đoạn',reserved:'Đã giữ quota',review:'Cần kiểm tra',paused:'Tạm dừng',unknown:'Chưa xác định'};
 const pendingKey='awo-ai-account-pending-v1';
-let heldReview=null;
+let heldReview=null,decisionHandoff=null;
 
 import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice,renderDraft} from './ai-task-shared.mjs?v=3';
 
@@ -16,6 +16,10 @@ function remember(id){last=id;try{if(id)sessionStorage.setItem(pendingKey,id);el
 const pane=name=>{ $('agent-workspace').dataset.pane=name;document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===name)));if(matchMedia('(max-width:800px)').matches)document.querySelector('.agent-shell').scrollTop=0 };
 document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.onclick=()=>pane(b.dataset.pane));
 const status=s=>$('agent-status').textContent=s;
+document.addEventListener('office:decision-handoff',e=>{
+ const d=e.detail;if(!d||d.owner!==ownerId||typeof d.requestId!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(d.requestId)||typeof d.goal!=='string'||d.role!==$('agent-role').value||d.goal.trim()!==$('prompt').value.trim())return;
+ decisionHandoff={requestId:d.requestId,owner:ownerId,role:d.role,goal:d.goal.trim()};
+});
 async function api(action,data={}){
  const isLiveTask=action==='ai_account_run'&&data.payload?.mode==='task';
  const controller=isLiveTask?null:new AbortController(),timeout=controller?setTimeout(()=>controller.abort(),action==='ai_account_run'?195000:12000):null;
@@ -232,7 +236,9 @@ $('task-form').onsubmit=async e=>{
  const stopNotice=taskWaitNotice(role,seconds=>{if(last===progressId&&busy)$('task-state').textContent='Đã chờ '+seconds+' giây · '+role+' vẫn đang xử lý; yêu cầu chưa bị hủy.'});
  const stopProgress=saveHistory&&primary.provider==='Google Gemini'?trackProgress(last,id=>api('ai_account_task',{request_id:id}),text=>show('Đang nhận Gemini · chưa hoàn chỉnh',text),()=>last===progressId):()=>{};
  try{
-  const r=await api('ai_account_run',{request_id:last,payload:{...(vaultMode?{vault_owner:vaultOwner,vault_revision:vaultRevision}:{}),role,mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});stopNotice();stopProgress();
+  const linked=decisionHandoff&&decisionHandoff.owner===ownerId&&decisionHandoff.role===role&&decisionHandoff.goal===task?{decision_request_id:decisionHandoff.requestId}:{};
+  decisionHandoff=null;
+  const r=await api('ai_account_run',{request_id:last,...linked,payload:{...(vaultMode?{vault_owner:vaultOwner,vault_revision:vaultRevision}:{}),role,mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});stopNotice();stopProgress();
   if(r.status==='completed'){show('Bản nháp · Chờ duyệt',r.text,true,draftContext({...r,role}));if(saveHistory){selected=last;await savedDetail(last)}}
   else show(labels[r.status]||'Chưa hoàn tất',incompleteText(r));
   const terminal=['completed','failed','paused'];

@@ -15,6 +15,7 @@ from token_policy import output_budget
 from workflow_account import ORDER, handoff_prompt
 
 VERSION = "office-decision-1.1.0"
+PROTOCOL = "office.p11.v2"
 LABELS = {"writing": "Viết nội dung", "research": "Nghiên cứu", "science": "Nghiên cứu khoa học",
           "data": "Phân tích dữ liệu", "journalism": "Báo chí", "editing": "Biên tập",
           "verification": "Kiểm chứng", "planning": "Lập kế hoạch", "translation": "Dịch thuật",
@@ -34,13 +35,26 @@ CUES = {
 LEADS = {"translation": "emma", "coding": "noah", "science": "sofia", "data": "leo",
          "verification": "kai", "journalism": "mia", "research": "sofia", "editing": "emma",
          "planning": "atlas", "writing": "mia", "general": "atlas"}
-TEAMS = {"translation": ("atlas", "emma"), "coding": ("atlas", "noah", "hugo"),
+TEAMS = {"translation": ("emma",), "coding": ("atlas", "noah", "hugo"),
          "science": ("atlas", "sofia", "leo", "noah", "oliver", "kai", "mia", "eva", "emma", "hugo"),
          "data": ("atlas", "leo", "noah", "eva"), "verification": ("atlas", "oliver", "kai", "eva"),
          "journalism": ("atlas", "sofia", "kai", "mia", "eva", "emma"),
          "research": ("atlas", "sofia", "oliver", "kai", "mia", "eva"),
-         "editing": ("atlas", "mia", "emma"), "planning": ("atlas", "noah"),
-         "writing": ("atlas", "mia", "emma"), "general": ("atlas", "mia", "emma")}
+         "editing": ("emma",), "planning": ("atlas",),
+         "writing": ("mia",), "general": ("atlas", "mia", "emma")}
+ACCEPTANCE = {
+ 'atlas':'Mục tiêu, phạm vi, phụ thuộc, giả định và điều kiện hoàn tất rõ ràng.',
+ 'sofia':'Câu hỏi, phương pháp tìm nguồn và khoảng trống bằng chứng; không nhận đã tìm web nếu chưa dùng công cụ.',
+ 'leo':'Phương pháp và tính toán phân biệt với dữ liệu thực có; không bịa số liệu.',
+ 'noah':'Lập luận, phương án và giới hạn; nếu có mã thì phân biệt đề xuất với mã đã chạy.',
+ 'oliver':'Trích dẫn truy được vào tài liệu được cung cấp; đánh dấu DOI hoặc thông tin còn thiếu.',
+ 'kai':'Nguồn gốc, mức tin cậy, mâu thuẫn và việc còn phải xác minh được chỉ rõ.',
+ 'mia':'Bản nháp đáp ứng mục tiêu, giữ dữ kiện và đánh dấu điều chưa được hỗ trợ.',
+ 'eva':'Nhận định được đối chiếu bằng chứng đầu vào; không chứng nhận sự thật ngoài dữ liệu.',
+ 'emma':'Bố cục, diễn đạt, ngữ pháp hoặc bản dịch giữ đúng ý, tên riêng và trích dẫn.',
+ 'luna':'Định dạng, bảng biểu, tiêu đề và cấu trúc rõ; không nhận đã xuất tệp.',
+ 'hugo':'Kiểm tra chất lượng, mâu thuẫn và điểm chặn; tách điều đã kiểm tra và chưa kiểm tra.',
+ 'iris':'Bàn giao sản phẩm và điều kiện duyệt/xuất; không tự công bố.'}
 TOOLS = {"research": ["reviewed_source_search"], "science": ["reviewed_source_search", "citation_review"],
          "verification": ["source_review", "citation_review"], "data": ["supplied_data_analysis"],
          "coding": ["code_review"], "journalism": ["source_review"]}
@@ -54,6 +68,15 @@ def has(text, term):
     return bool(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text))
 
 
+def local_clear(primary,text,level,risk,evidence,injection):
+    if risk or evidence or injection or level>2:return False
+    prefixes=r"^(?:(?:hay|vui long|giup toi|ban hay|can|toi muon|please|could you) )*"
+    patterns={"translation":r"(?:dich(?! (?:benh|vu|te)\b)|translate)\b", "editing":r"(?:viet lai|rut gon|tom tat|chinh sua|bien tap|doi tieu de|rewrite|summarize|edit|proofread)\b",
+              "writing":r"(?:viet|soan|write|draft|compose)\b", "planning":r"(?:lap ke hoach|plan|build a roadmap)\b"}
+    if primary=='writing' and (not any(has(text,x) for x in ('email','thu moi','cau chuyen','loi chao','thong bao','loi dan','story','invitation','newsletter','message','note','announcement','prose')) or any(has(text,x) for x in ('tin','bai bao','phong su','news','report'))):return False
+    return primary in patterns and bool(re.search(prefixes+patterns[primary],text))
+
+
 def analyze(goal):
     text = fold(goal)
     # Ignore explicit negation of research, without discarding other requirements.
@@ -61,6 +84,8 @@ def analyze(goal):
     matches = {kind: [cue for cue in cues if has(text, cue)] for kind, cues in CUES.items()}
     if re.search(r"\bDOI\b|\b10\.\d{4,9}/", goal) or re.search(r"\b(?:giu|ma|so|trich dan) doi\b", text):
         matches["research"].append("doi")
+    if matches["translation"]==["dich"] and not re.search(r"(?:^|[.!?]\s*)(?:(?:hay|vui long|giup toi|ban hay|can|toi muon) )*dich(?! (?:benh|vu|te)\b)|\bdich .{1,80} sang\b",text):
+        matches["translation"]=[]
     intents = [kind for kind, cues in matches.items() if cues]
     primary = intents[0] if intents else "general"
     # Generic writing/planning verbs describe the deliverable, not independent domains.
@@ -76,6 +101,8 @@ def analyze(goal):
     score = .4 if primary == "general" else .68 if len(domains) > 1 else .88
     if injection:
         score = min(score, .3)
+    clear=local_clear(primary,text,level,risk,evidence,injection)
+    if not clear:score=min(score,.4)
     team = set(TEAMS[primary])
     for kind in domains[1:]:
         team.update(TEAMS[kind])
@@ -83,7 +110,7 @@ def analyze(goal):
         team.add("luna")
     if any(has(text, x) for x in ("ban giao", "handoff", "dong goi", "publication")):
         team.add("iris")
-    return {"primary": primary, "label": LABELS[primary], "intents": intents or ["general"],
+    return {"primary": primary, "clearLocalRule":clear, "label": LABELS[primary], "intents": intents or ["general"],
             "multidisciplinary": len(domains) > 1, "complexity": {"level": level, "label": ("Simple", "Standard", "Advanced", "Expert", "Research")[level-1],
             "factors": {"evidence": evidence, "highRisk": risk, "deepReasoning": deep, "largeData": large, "multipleDomains": len(domains) > 1}},
             "lead": LEADS[primary], "roles": [r for r in ORDER if r in team],
@@ -133,6 +160,12 @@ def safe_route(row, role, providers, now, env, account):
 
 def enrich(result, goal, owner, token, bridge, env, clock, account, started):
     analysis = analyze(goal)
+    local_analysis = analysis
+    if result.get("analysis") is not None:
+        from decision_analysis import from_model
+        raw=result["analysis"]
+        analysis=from_model({"answers":raw["answers"],"model":raw.get("modelRevision"),"usage":raw.get("usage",{})},local_analysis,threshold(env))
+        result={**result,"roles":analysis["roles"]}
     # External choice remains authoritative only as a proposal of a known preset.
     roles = result.get("roles", analysis["roles"])
     if result.get("source") == "local":
@@ -165,49 +198,67 @@ def enrich(result, goal, owner, token, bridge, env, clock, account, started):
     if not score_from_provider:
         score = analysis["confidence"]
     cutoff = threshold(env)
-    needs_review = score < cutoff or analysis["injectionWarning"] or analysis["primary"] == "general" or result.get("status") != "ready"
+    calibrated=None
+    if analysis.get("intentProbabilities") and analysis.get("modelRevision"):
+        from decision_calibration import calibrated_probability
+        try:profile=json.loads(env.get("OFFICE_DECISION_CALIBRATION","null"))
+        except (ValueError,TypeError):profile=None
+        calibrated=calibrated_probability(analysis["intentProbabilities"][analysis["primary"]],profile,analysis["modelRevision"])
+
+    needs_review = score < cutoff or analysis["injectionWarning"] or analysis["primary"] == "general" or result.get("status") != "ready" or analysis.get("requiresReview",False)
     if analysis["injectionWarning"]:
         warnings.append("Có chỉ dẫn liên quan quyền hệ thống; chỉ xử lý như dữ liệu, không cấp quyền hay gọi công cụ.")
     if score < cutoff:
         warnings.append("Điểm tin cậy dưới ngưỡng; cần làm rõ mục tiêu hoặc duyệt kế hoạch thủ công.")
     if result.get("status") != "ready":
         warnings.append("Model chưa xác nhận quyết định. Có thể chọn Gợi ý nội bộ; không tự gọi thêm API.")
+    from decision_model_router import load_profiles, rank
+    profiles=load_profiles(env,int(clock()))
     steps = []
     for i, role in enumerate(roles):
         route = routes.get(role, {"status": "blocked", "primary": None, "fallback": None, "reasons": ["not_verified"]})
+        route["modelRanking"]=rank(route,role,analysis,goal,profiles)
         primary = route["primary"]
         budget, policy = output_budget(primary["provider"], primary["model"], role, handoff_prompt(goal, i, len(roles), role, []), "task") if primary else (None, "unconfigured")
         steps.append({"id": role, "role": role, "position": i+1, "dependsOn": roles[i-1:i],
                       "purpose": ROLE_INSTRUCTIONS[role], "route": route,
+                      "selectionReason":analysis.get("roleSelectionReasons",{}).get(role,"Theo vai trò chuyên môn và mục tiêu đã nhận diện"),
+                      "fitScore":analysis.get("roleFits",{}).get(role),"fitScoreKind":"model_role_fit_not_calibrated" if analysis.get("roleFits") else "not_measured",
                       "outputTokenCeiling": budget, "tokenPolicy": policy,
-                      "completionCriteria": ["Bản nháp hoàn tất và đã ghi nhận", "Không bịa dữ kiện hoặc trích dẫn", "Người dùng duyệt trước khi sử dụng"],
+                      "completionCriteria": [ACCEPTANCE[role], "Bản nháp hoàn tất và đã ghi nhận", "Người dùng duyệt trước khi sử dụng"],
                       "tools": [{"id": t, "status": "manual_or_separate_approval_required"} for t in TOOLS.get(analysis["primary"], [])]})
-    ready = all(s["route"]["status"] == "configured" for s in steps) and quota["status"] in ("available", "open_app_quota")
+    ready = all(s["route"]["status"] == "configured" and s["route"]["modelRanking"]["recommendedSlot"]=="primary" for s in steps) and quota["status"] in ("available", "open_app_quota")
     if not ready:
         warnings.append("Kết nối hoặc hạn mức chưa sẵn sàng cho toàn bộ kế hoạch.")
-    digest = hashlib.sha256(json.dumps([VERSION, owner, goal, result.get("source"), roles, routes, quota, cutoff], sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps([VERSION, PROTOCOL, owner, result.get("_project", ""), goal, result.get("source"), analysis, roles, routes, quota, cutoff, env.get("OFFICE_DECISION_CALIBRATION")], sort_keys=True).encode()).hexdigest()
     ceiling = sum(s["outputTokenCeiling"] for s in steps) if all(s["outputTokenCeiling"] is not None for s in steps) else None
     details = {"version": VERSION, "decisionId": digest, "intent": analysis,
-               "confidence": {"score": score, "threshold": cutoff, "calibrated": False,
-                              "kind": "provider_reported" if score_from_provider else "heuristic",
+               "confidence": {"score": score, "threshold": cutoff, "calibrated": calibrated is not None, "probabilityCorrect": calibrated,
+                              "kind": "llm_self_reported" if result.get("source")=="reasoning" else "provider_reported" if score_from_provider else "heuristic",
                               "uncertainty": "needs_review" if needs_review else "manual_acceptance_required"},
                "alternatives": [{"intent": k, "lead": LEADS[k]} for k in analysis["intents"] if k != analysis["primary"]],
                "selectionReason": "Nhân sự theo nhiệm vụ; Atlas điều phối, chuyên môn theo định nghĩa vai trò hiện hành.",
                "lead": analysis["lead"] if analysis["lead"] in roles else roles[0],
                "support": [r for r in roles if r != analysis["lead"]],
-               "plan": {"execution": "sequential", "steps": steps, "routingReady": ready,
+               "plan": {"execution": "single_agent" if len(steps)==1 else "sequential", "steps": steps, "routingReady": ready,
                         "quota": quota, "outputTokenCeiling": ceiling, "tokenEstimate": None,
                         "budgetNote": "Mức trần đầu ra theo chính sách; không phải token thực dùng hoặc tổng chi phí."},
                "needsReview": needs_review, "warnings": warnings,
                "metrics": {"latencyMs": round((time.perf_counter()-started)*1000, 3),
-                           "providerCalls": 0 if result.get("source") == "local" else None,
+                           "providerCalls": 0 if result.get("source") == "local" else result.get("providerCalls"),
                            "usage": result.get("usage"), "cache": "disabled_no_goal_retention"},
                "lifecycle": {"state": "needs_review" if needs_review else "ready", "authority": "advisory_only",
                              "executionAuthority": "existing_workflow_ledger",
                              "events": ["analyzing", "classified", "planned", "needs_review" if needs_review else "ready"]}}
     # No prompt, owner ID or credential included in the audit summary.
+    if analysis.get("intentProbabilities"):
+        alternatives=sorted(((k,p) for k,p in analysis["intentProbabilities"].items() if k!=analysis["primary"]),key=lambda x:x[1],reverse=True)[:3]
+        details["alternatives"]=[{"intent":k,"label":LABELS[k],"lead":LEADS[k],"probability":p,"calibrated":False} for k,p in alternatives]
+    details["protocol"] = PROTOCOL
+    details["analysisSource"] = "model" if result.get("analysis") else "local"
     details["audit"] = {"decisionId": digest, "version": VERSION, "source": result.get("source"),
-                        "model": VERSION if result.get("source") == "local" else {"clef": "@cf/cloudflare/clef-flash", "jev": "jev-latest", "modal": "jeeves-latest"}.get(result.get("source")),
-                        "modelRevision": "not_reported" if result.get("source") != "local" else VERSION,
-                        "status": details["lifecycle"]["state"], "timestamp": int(clock())}
+                        "model": result.get("decisionModel") or (VERSION if result.get("source") == "local" else {"clef": "@cf/cloudflare/clef-flash", "jev": "jev-latest", "modal": "jeeves-latest"}.get(result.get("source"))),
+                        "modelRevision": analysis.get("modelRevision") or ("not_reported" if result.get("source") != "local" else VERSION),
+                        "status": details["lifecycle"]["state"], "timestamp": int(clock()),
+                        "goalHash": hashlib.sha256(json.dumps(["office.decision.goal.v2",owner,goal],ensure_ascii=False,separators=(",",":")).encode()).hexdigest()}
     return {**result, "intelligence": details}
