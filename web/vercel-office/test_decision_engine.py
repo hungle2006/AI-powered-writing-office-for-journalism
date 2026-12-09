@@ -44,3 +44,21 @@ class Decision(unittest.TestCase):
     else:
      with self.assertRaises(ValueError):engine.jev_choice("fixture","fixture-key")
     req=op.return_value.open.call_args.args[0];body=json.loads(req.data);self.assertEqual(req.full_url,engine.ENDPOINT);self.assertEqual(req.get_header("Authorization"),"Bearer fixture-key");self.assertEqual(body["model"],"jev-latest");self.assertEqual(set(body["questions"]["workflow"]["criteria"]),set(engine.PRESETS))
+
+ def test_recheck_after_reservation_and_ledger_failure(self):
+  original=self.bridge
+  env=dict(ENV)
+  def revoke(action,**kw):
+   result=original(action,**kw)
+   if action=="ai_quota_reserve":env["OFFICE_JEV_ENABLED"]="0"
+   return result
+  self.bridge=revoke
+  with patch.object(engine,"jev_choice") as api:
+   self.assertEqual(self.run_decision(env)["status"],"review");api.assert_not_called()
+  self.bridge=original;self.reserved=False
+  def fail_finish(action,**kw):
+   if action=="ai_quota_finish":return {"status":"unknown"}
+   return original(action,**kw)
+  self.bridge=fail_finish
+  with patch.object(engine,"jev_choice",return_value=engine.recommendation("science","jev",.9)) as api:
+   result=self.run_decision(ENV);self.assertEqual(result["status"],"review");self.assertNotIn("recorded",result);api.assert_called_once()

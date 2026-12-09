@@ -40,7 +40,7 @@ def decide(d,goal,owner,token,bridge,env,clock,account,presets):
  if config is None or not verified_owner(bridge,token,owner):raise account.Problem(403,"Office Intelligence Cloud chưa được cấp quyền Free Only cho tài khoản này")
  if len(goal.encode("utf-8"))>4500:raise account.Problem(400,"Mục tiêu quá dài")
  req=account.request_id(d)
- # Second has the dedicated atomic daily limit and duplicate ledger. Never create a task or reserve ordinary agent quota here.
+ # Second has its own provider-quota hold and duplicate ledger. Never reserve ordinary agent quota here.
  # Recheck the session and time immediately before the only outbound request.
  if configuration(env,owner,int(clock()))!=config or not verified_owner(bridge,token,owner):raise account.Problem(403,"Quyền Office Intelligence Cloud đã thay đổi")
  try:return transport(*config,owner,req,goal,int(clock()),presets)

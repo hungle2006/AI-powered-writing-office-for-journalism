@@ -1,3 +1,14 @@
+# Bằng chứng hiện hành — 09/12/2026
+
+| Thay đổi | Bằng chứng | Giới hạn |
+|---|---|---|
+| PR #35 | [Worker CI 48092948032](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48092948032), [Safety 48092948106](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48092948106) SUCCESS | Quota fixture/SQLite; chưa inference thật |
+| PR #36 | [Safety 48217768424](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48217768424) SUCCESS cả 4 jobs, Preview READY | Modal contract, consent, UI fixture, không chạy GPU |
+| PR #37 | [Safety 48220162071](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48220162071) SUCCESS cả 4 jobs, merged 01faf98 | OAuth fixture, không xác nhận user session |
+| Bảo trì mới | Xem CI của PR refactor theo exact SHA | Không suy ra PASS trước khi CI hoàn tất |
+
+Production checkpoint 7fb5599 READY trước merge #37. Tài liệu cũ ở dưới chỉ để tra cứu lịch sử.
+
 # Checkpoint đã merge · 04/12/2026
 
 - PR #4 merged theo yêu cầu người dùng tại ea6fa1d. [Safety CI main 47316820301](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47316820301): SUCCESS.

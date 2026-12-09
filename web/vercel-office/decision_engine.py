@@ -1,12 +1,12 @@
 """Advisory workflow selection; Jev is a separate, explicit paid opt-in.
 No provider switching, execution, memory, or publication is authorized here.
 """
-import hashlib,json,math,re,secrets,unicodedata
+import json,math,re,secrets,unicodedata
 from urllib.request import Request,build_opener
-from urllib.error import HTTPError
 from live_ai import NoRedirect
 import atlas_cloud
 import modal_decision
+from decision_lifecycle import run_reserved
 ENDPOINT="https://api.typesafe.ai/v1/systemone"
 MODEL="jev-latest"
 PRESETS={
@@ -59,23 +59,17 @@ def dispatch(d,owner,token,bridge,env,clock,account):
  key=credentials(env,owner,int(clock()))
  if key is None:raise Problem(403,"Jev chưa được cấp quyền trả phí cho tài khoản này")
  req=account.request_id(d)
- fingerprint=hashlib.sha256(json.dumps(["office.jev.v1",owner,MODEL,goal],ensure_ascii=True).encode()).hexdigest()
- args={"token_hash":token,"request_id":req,"fingerprint":fingerprint,"lease":secrets.token_hex(32)}
- reservation=bridge("ai_quota_reserve",**args)
- if reservation.get("granted") is not True:return {"status":"review","request_id":req,"message":"Yêu cầu đã được ghi nhận hoặc không đủ quota; không tự gửi lại.","advisory":True}
- terminal="review"
- try:
+ def recheck():
   current=credentials(env,owner,int(clock()))
-  if current is None or not secrets.compare_digest(current.encode(),key.encode()):raise ValueError("approval changed")
-  result=jev_choice(goal,key)
-  if result.get("status")=="ready":terminal="completed"
- except HTTPError as e:
-  code=e.code;e.close()
-  result={"status":"review","source":"jev","message":"Jev trả HTTP "+str(code)+"; không tự gọi lại.","advisory":True}
- except Exception:
-  result={"status":"review","source":"jev","message":"Chưa xác minh được phản hồi Jev; không tự gọi lại.","advisory":True}
- try:
-  finished=bridge("ai_quota_finish",**args,status=terminal)
-  if finished.get("status")!=terminal:raise ValueError("unconfirmed")
- except Exception:return {"status":"review","request_id":req,"message":"Chưa xác minh được ledger; không tự gọi lại.","advisory":True}
- return {**result,"request_id":req,"recorded":True}
+  return current is not None and secrets.compare_digest(current.encode(),key.encode())
+ def review(message,**fields):
+  return {"status":"review","message":message,"advisory":True,**fields}
+ return run_reserved(
+  bridge=bridge,token=token,owner=owner,request_id=req,goal=goal,
+  namespace="office.jev.v1",model=MODEL,recheck=recheck,
+  invoke=lambda:jev_choice(goal,key),
+  on_http_error=lambda code:review("Jev trả HTTP "+str(code)+"; không tự gọi lại.",source="jev"),
+  on_failure=lambda:review("Chưa xác minh được phản hồi Jev; không tự gọi lại.",source="jev"),
+  on_denied=lambda:review("Yêu cầu đã được ghi nhận hoặc không đủ quota; không tự gửi lại.",request_id=req),
+  on_ledger_failure=lambda:review("Chưa xác minh được ledger; không tự gọi lại.",request_id=req),
+ )
