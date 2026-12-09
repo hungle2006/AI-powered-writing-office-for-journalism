@@ -1,5 +1,13 @@
 # Clean architecture — 2026-12-07
 
+## Maintenance pass on `a5b45eb`
+
+- Tracked baseline: 585 files; 349 code/config files and 34,688 newline-delimited lines, counting Python, JS/MJS, TS, HTML/CSS, Rust, YAML and SQL (including tests and the pinned renderer; excluding lockfiles, docs and binary assets).
+- Removed the unused authoring copy of `hybrid-viewport.css`. Its exact public counterpart and the historical recovery manifest are still pinned; the authoring desk script only recognizes the old link in HTML and never reads that copy.
+- Scientific evidence/knowledge retrieval now validates the source list once, computes document frequency once per matching term per document and tokenizes each evidence excerpt once. Keep original evidence IDs, offsets, scores, order, and output structure.
+- The `office_graph.py` and PDF worker pairs still serve independent roots. Do not remove either copy without standalone Vercel, offline and local packaging checks. Keep CSS consolidation separate from cleanup until browser equivalence is verified across viewports.
+- Run `python scripts/recover_production_ui.py --verify` to make sure pinned public assets are unchanged. The reduction is intentionally bounded; do not use minification, delete tests or remove recovery files to meet a line-count target.
+
 ## Baseline and boundaries
 
 GitHub main and Vercel Production were independently verified at `810b6879d6a606cab57330ad0fb3fa8506e1859d`, deployment `dpl_3HPZiLQ2GoVgiNsYx2APmvUKmGh3` READY. The recursive Git tree contained 482 tracked files (34,734,521 bytes), not including Git history. This is an initial cleanup, not a complete semantic dependency audit or a release.
