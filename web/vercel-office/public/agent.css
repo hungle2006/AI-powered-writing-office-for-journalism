@@ -296,65 +296,6 @@ html body pre,html body code {background:#0b1326!important;color:#cde8f2!importa
 }
 @media(prefers-reduced-motion:reduce) {html {scroll-behavior:auto;}html body *,html body *::before,html body *::after {animation:none!important;transition:none!important;}}
 
-/* Craft pass: larger coral surfaces, quieter typography and a fitted 3D frame. */
-html body .welcome-card {background:radial-gradient(ellipse at 96% 20%,#d67a6660,transparent 58%),linear-gradient(115deg,#242342 12%,#2a2748 54%,#76434b 100%)!important;}
-html body .team-orbit {border-color:#ffb29b80!important;}
-html body .orbit-center {border-color:#ffaf96!important;border-left-color:#ffaf9633;background:#30253c!important;box-shadow:0 0 48px #ff987b25!important;}
-html body .orbit-center span {color:#f1c4b9!important;}
-html body .dashboard-stats .stat-accent {background:linear-gradient(135deg,#ffa58a,#f28b7a)!important;border-color:#ffb39c!important;}
-html body .dashboard-stats .stat-accent :is(strong,.stat-label,small) {color:#302035!important;}
-html body .dashboard-stats article.stat-accent .stat-icon {color:#4e2938!important;background:#43223714!important;border-color:#43223726!important;}
-html body .workspace-nav button[aria-pressed=true] {background:#ff987b!important;color:#2b1d2d!important;box-shadow:0 4px 18px #ff987b1a!important;}
-html body .stage {background:#141d32!important;border-color:#b68d934d!important;box-shadow:0 16px 64px #0004,inset 0 1px #ffb89d20!important;}
-html body.editorial-studio .stage .scene-top {position:relative;top:auto;left:auto;right:auto;bottom:auto;grid-row:1;grid-column:1;align-self:stretch;align-items:center;padding:14px 24px;gap:20px;background:#141d32!important;border-bottom:1px solid #8b9bbb22;box-sizing:border-box;}
-html body .campus-label {position:relative;padding-left:14px;}
-html body.editorial-studio .stage .scene-top .campus-label {padding-left:14px;}
-html body.editorial-studio .stage .scene-top .campus-label h2 {font-size:21px;line-height:1.25;margin:0 0 4px;}
-html body .campus-label::before {content:"";position:absolute;left:0;top:3px;bottom:3px;width:3px;border-radius:4px;background:#ff987b!important;}
-html body .campus-label>.eyebrow {display:none;}
-html body .campus-label h2 {font-size:21px;line-height:1.25;margin:0 0 4px;}
-html body .campus-label p {font-size:12px;line-height:1.4;margin:0;color:#b1bdd6!important;}
-html body .stage #team-toggle {background:#ff987b!important;color:#2b1d2d!important;border-color:#ff987b!important;box-shadow:0 4px 20px #ff987b14!important;}
-html body .stage #team-toggle:disabled {background:#ff987b33!important;color:#ffb89f!important;border-color:#ff987b55!important;opacity:.7;}
-html body.editorial-studio .stage #viewport {background:linear-gradient(#111c3277,#111c3299),url('./mirror-office.webp') center/cover no-repeat!important;}
-html body .studio-dock {border-color:#ff987b3d!important;background:#17213a!important;}
-html body .studio-dock #light {color:#ffd0bf!important;}
-html body .studio-dock #light[aria-pressed=true] {background:#ff987b1a!important;color:#ffb29b!important;}
-html body .dashboard-heading>div>p:empty {display:none;}
-/* Fixed-height workspaces: fields scroll, while the primary action stays visible. */
-html body.editorial-studio #writing-panel .editor-shell {height:100%;min-height:0;min-width:0;overflow:hidden;padding:0;gap:16px;}
-html body.editorial-studio #writing-panel .editor-main {min-height:0;min-width:0;overflow:hidden;gap:16px;}
-html body.editorial-studio #writing-panel .prepare-pane {display:flex;flex-direction:column;min-height:0;overflow:hidden;gap:0;padding:20px;}
-html body.editorial-studio #writing-panel .prepare-fields {display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;gap:8px;padding-right:6px;scrollbar-width:thin;scrollbar-color:#8495b955 transparent;}
-html body.editorial-studio #writing-panel .prepare-fields>* {flex-shrink:0;}
-html body.editorial-studio #writing-panel .prepare-fields>.eyebrow {display:none;}
-html body.editorial-studio #writing-panel .prepare-fields h2 {font-size:24px;line-height:1.25;margin:0 0 10px;}
-html body.editorial-studio #writing-panel .prepare-fields label {font-size:13px;margin:0;line-height:1.5;}
-html body.editorial-studio #writing-panel .prepare-fields :is(input,select,textarea) {font-size:14px;min-height:44px;padding:10px 12px;}
-html body.editorial-studio #writing-panel #kind-cards {margin-bottom:10px;}
-html body.editorial-studio #writing-panel .source-heading {margin:4px 0 0;}
-html body.editorial-studio #writing-panel .source-note {font-size:12px;line-height:1.5;margin:0 0 4px;}
-html body.editorial-studio #writing-panel #source-list {overflow:visible;flex:0 0 auto;min-height:0;}
-html body.editorial-studio #writing-panel .prepare-action {position:static;flex:0 0 auto;margin:12px 0 0;padding:12px 0 0;border-top:1px solid #7486b333!important;background:#141d36!important;}
-html body.editorial-studio #writing-panel #editor-run {min-height:46px;}
-html body.editorial-studio #writing-panel #editor-status {flex:0 0 auto;font-size:11px;line-height:1.5;margin:8px 0 0;padding:0;}
-html body.editorial-studio #writing-panel .draft-pane {display:flex;flex-direction:column;min-height:0;overflow:hidden;gap:12px;}
-html body.editorial-studio #writing-panel .draft-heading {flex:0 0 auto;min-height:44px;}
-html body.editorial-studio #writing-panel .draft-toolbar {flex:0 0 auto;margin:0;padding:0 0 10px;}
-html body.editorial-studio #writing-panel .paper {flex:1 1 0;min-height:0;height:auto;max-height:none;overflow:auto;scrollbar-width:thin;scrollbar-color:#8495b955 transparent;}
-html body.editorial-studio #writing-panel .paper:has(.empty-draft) {overflow:hidden;display:flex;align-items:center;justify-content:center;}
-html body.editorial-studio #writing-panel .empty-draft {min-height:0;height:auto;max-width:38ch;margin:auto;padding:12px 0;font-size:14px;line-height:1.7;}
-html body.editorial-studio #writing-panel #draft-edit-wrap:not([hidden]) {display:flex;flex-direction:column;height:100%;min-height:0;gap:8px;}
-html body.editorial-studio #writing-panel #draft {flex:1 1 0;min-height:120px;resize:none;}
-html body.editorial-studio #writing-panel #review-status {flex:0 0 auto;margin:0;font-size:12px;padding:6px 10px;}
-html body.editorial-studio #writing-panel #editor-activity {flex:0 0 auto;margin:0;max-height:130px;overflow:auto;scrollbar-width:thin;}
-@media(max-width:1050px){html body.editorial-studio #writing-panel .editor-shell {gap:10px;}html body.editorial-studio #writing-panel .prepare-pane {padding:16px;}html body.editorial-studio #writing-panel .prepare-fields :is(input,select,textarea) {font-size:16px;}}
-@media(max-width:800px){
- html body.editorial-studio .stage .scene-top {padding:12px 14px;gap:12px;}
- html body.editorial-studio .stage .campus-label h2 {font-size:18px;}
- html body.editorial-studio .stage .campus-label p {font-size:11px;}
- html body.editorial-studio .stage #team-toggle {font-size:12px;padding:10px 12px;min-width:86px;}
-}
 
 /* Agent workspace craft pass: preserve all form IDs, API behavior and hidden states. */
 @font-face{font-family:"Studio Sans";src:url('./fonts/studio-sans-400.woff2') format('woff2');font-weight:400;font-display:swap}
@@ -482,31 +423,10 @@ html body:is(.editorial-studio,.mirror-cloud,.agent-studio,.settings-studio)::af
 @keyframes aurora-breathe {from{opacity:.55}to{opacity:1}}
 html body :is(button,a,summary,input,select,textarea):focus-visible {outline-color:var(--galaxy-lime)!important;}
 html body :is(.mark,.cloud-mark,.agent-mark) {background:linear-gradient(140deg,#a989f22b,#d6ff801a)!important;color:#d6ff80!important;border-color:#d6ff8054!important;box-shadow:inset 0 1px #d6ff801a,0 0 24px #d6ff8008!important;}
-html body .hero-label {background:#d6ff800c!important;color:#d6ff80!important;border-color:#d6ff8054!important;}
-html body .welcome-card {background:radial-gradient(ellipse at 85% 12%,#bdfb7836,transparent 48%),radial-gradient(ellipse at 100% 110%,#ff987b5e,transparent 64%),linear-gradient(115deg,#262347,#2d2b4d 52%,#3d4652)!important;}
-html body .team-orbit {border-color:#d6ff804a!important;}
-html body .orbit-center {border-color:#d6ff80!important;border-left-color:#d6ff802a;background:#222b3d!important;box-shadow:0 0 42px #d6ff801b,inset 0 0 28px #d6ff8007!important;}
-html body .orbit-center span {color:#dceabc!important;}
-html body .dashboard-stats article:nth-child(4) {background:linear-gradient(135deg,#e1ff9c,#c7ed7c)!important;border-color:#e6ffad!important;box-shadow:0 8px 32px #bfe07712!important;}
-html body .dashboard-stats article:nth-child(4) :is(strong,.stat-label,small) {color:#263329!important;}
-html body .dashboard-stats article:nth-child(4) .stat-icon {background:#293c2012!important;border-color:#3046202e!important;color:#354b2b!important;}
-html body .calendar-week .is-today {background:#d6ff80!important;color:#233124!important;box-shadow:0 0 18px #d6ff800c!important;}
-html body .backup-connection {border-color:#d6ff804f!important;box-shadow:inset 0 3px #d6ff80a6!important;}
-html body .backup-connection .connection-symbol {background:#d6ff8010!important;color:#d6ff80!important;border-color:#d6ff8033!important;}
-html body .settings-count {background:#d6ff800b!important;border-color:#d6ff8036!important;}
-html body .count-graphic {background:#d6ff8012!important;color:#d6ff80!important;}
-html body .settings-count strong {color:#d6ff80!important;}
 html body.agent-studio[data-agent-auth=ready] #agent-status {background:#d6ff800a!important;color:#dcf3b5!important;border-color:#d6ff8033!important;}
 html body.agent-studio[data-agent-auth=ready] #agent-status::before {background:#d6ff80!important;box-shadow:0 0 10px #d6ff8033!important;}
 html body .agent-panel #task-list button[aria-current=true] {background:#d6ff8009!important;border-color:#d6ff8066!important;box-shadow:inset 3px 0 #d6ff80!important;}
 html body .result-paper #result-empty svg {color:#d6ff80!important;background:#d6ff800a!important;border-color:#d6ff802b!important;}
-/* The transparent WebGL canvas reveals this sky without tinting the 3D model. */
-html body.editorial-studio .stage #viewport[data-graphics=webgl] {
- background:radial-gradient(ellipse at 80% 0%,#b7e99121,transparent 55%),radial-gradient(ellipse at 10% 12%,#9d71f62e,transparent 50%),radial-gradient(1px 1px at 24px 37px,#f0eaff60 80%,transparent),radial-gradient(1px 1px at 136px 94px,#d6ff8040 80%,transparent),linear-gradient(160deg,#18243e,#101b30 55%,#172737)!important;
- background-size:auto,auto,293px 241px,467px 353px,auto!important;
-}
-html body.editorial-studio .stage[data-night=true] #viewport[data-graphics=webgl] {background-color:#080f20!important;}
-html body .stage .campus-label::before {background:#d6ff80!important;box-shadow:0 0 12px #d6ff8020!important;}
 @media(max-width:800px),(prefers-reduced-motion:reduce){
  html body:is(.editorial-studio,.mirror-cloud,.agent-studio,.settings-studio)::after {animation:none;opacity:.7;}
 }
@@ -623,26 +543,6 @@ html body.agent-studio .result-paper #result-empty svg {color:var(--ec-cyan)!imp
 .command-metrics strong{font-size:19px;font-variant-numeric:tabular-nums}.command-roles strong{font-size:11px;font-weight:550;line-height:1.45}
 @media(max-width:380px){.command-roles{grid-template-columns:1fr}}
 
-/* Multi-agent control panel stays inside existing responsive compose pane. */
-html body.agent-studio .workflow-panel{min-width:0;margin-top:14px;padding:12px;overflow-wrap:anywhere}
-.workflow-panel summary{cursor:pointer;font-weight:700;line-height:1.5}
-.workflow-panel>p{margin:8px 0;line-height:1.55;font-size:12px}
-.workflow-panel>label{display:block;margin:12px 0 5px;font-size:12px;line-height:1.5}
-.workflow-panel>textarea,.workflow-panel>select{box-sizing:border-box;width:100%;min-width:0}
-.workflow-actions{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0}
-.workflow-actions button,.workflow-panel>button{min-height:36px;max-width:100%;white-space:normal}
-.workflow-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
-.workflow-roles label{display:flex;align-items:flex-start;gap:6px;border:1px solid #60728d88;border-radius:8px;padding:7px;min-width:0;background:#24354a55}
-.workflow-roles label>span{min-width:0;display:grid;gap:4px}
-.workflow-roles small,.workflow-stages small{font-size:11px;line-height:1.4;color:inherit;opacity:.85;overflow-wrap:anywhere}
-.workflow-stages{padding:0;list-style:none;display:grid;gap:6px}
-.workflow-stages li{display:grid;gap:4px;min-width:0;padding:8px;border:1px solid #60728d80;border-radius:8px}
-.workflow-stages li[data-state="completed"]{border-color:#8ac6ad}
-.workflow-stages li[data-state="review"],.workflow-stages li[data-state="failed"]{border-color:#ffd0a4}
-.workflow-stages li button{width:fit-content;max-width:100%;min-height:32px}
-@media(max-width:430px){.workflow-roles{grid-template-columns:1fr}.workflow-actions button{flex:1 1 135px;min-height:44px}}
-
-#workflow-input{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;padding:.75rem;border:1px solid currentColor;border-radius:.6rem}
 
 /* Shared reader for task history and workflow drafts. Scope to the result pane. */
 #pane-result {

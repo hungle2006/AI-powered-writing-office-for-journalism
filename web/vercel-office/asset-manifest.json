@@ -12,19 +12,24 @@
       "sha1": "866ea5a265175c36a57231b97b95af3a3ca29f90"
     },
     {
+      "path": "agent-workspace.css",
+      "size": 5894,
+      "sha1": "8b228a929cd9f7486903b13ab2476d67459f6f3c"
+    },
+    {
       "path": "agent.css",
-      "size": 82129,
-      "sha1": "767f6d986d2ab9532d75dd3226e0c26599547bae"
+      "size": 71110,
+      "sha1": "b7599e09f4653d278a658fd1820c94ce687bbb50"
     },
     {
       "path": "agent.html",
-      "size": 16820,
-      "sha1": "642c632d5eaf209bbcf7c9e5f557bbbafd8efc8f"
+      "size": 17776,
+      "sha1": "210c6baad2179e66fdde34a84dfd11d972c21313"
     },
     {
       "path": "agent.mjs",
-      "size": 23583,
-      "sha1": "c63e5f4ea08c0b0526ea133f5bad99a65976e535"
+      "size": 23997,
+      "sha1": "bb37e6b643b7b93fcdc707f8435a272e0fc09eb3"
     },
     {
       "path": "agents.json",
@@ -778,8 +783,8 @@
     },
     {
       "path": "workflow-ui.mjs",
-      "size": 19159,
-      "sha1": "ff80b4f71dc2f815dddd1ba78415b4c5af0fe292"
+      "size": 19547,
+      "sha1": "90ced0346ffeaa3c0192e46d52a756bd56e7aa0e"
     }
   ]
 }
