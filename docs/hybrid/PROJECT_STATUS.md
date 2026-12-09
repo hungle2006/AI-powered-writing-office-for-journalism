@@ -1,11 +1,13 @@
 # Checkpoint hiện hành — 09/12/2026
 
-Nguồn chuẩn: main. Tại thời điểm audit, Production READY ở `7fb5599b1c662720fd1e98676e0b418335878ba2` (dpl_5yGDbgiFZBQnSZUx22w6ynTvouYE); sau đó PR #37 merged tại `01faf98695e5e428161fd2af98b86c6670a24b01`. Kiểm tra alias Vercel trước khi xác nhận phiên bản live mới. Không xem snapshot này là giám sát liên tục.
+Nguồn chuẩn: main. Production được xác minh READY tại `1b7eed41a98e72b9b9ceaa9bcdcd42e25c85d7cb` (PR #39, dpl_DSESwmtb758sQAGrkJQRRyHqiKf2). Bản trước `3ff1869` (PR #38, dpl_Czq2wTVydBoHbKyA5BgJ71gxskFb) giữ để rollback. Đây không phải nghiệm thu V1.0 Official.
 
 - PR #34: tối ưu prompt và loại context trùng chính xác, đã merge; chưa đo token thực tế.
 - PR #35: quota Clef theo lỗi provider, thay cap 20/ngày, đã merge và Worker đã cập nhật; vẫn cần inference thật.
 - PR #36: Jeeves Modal adapter và consent riêng, đã merge và Production READY. Hai secret có trên Production; Modal chưa bật (ENABLED=0, COST_APPROVED=0); chưa có GPU acceptance.
 - PR #37: sửa OAuth start từ deployment host, 4 CI jobs PASS, đã merge; chưa nghiệm thu phiên Google thật.
+- PR #38: vòng đời gợi ý Jev/Modal dùng chung; không đổi chính sách chi phí, lưu trữ hay tài nguyên giao diện.
+- PR #39: deployment host chính xác có thể hiện nút bắt đầu đăng nhập; callback Production chỉ về tên miền chính. Đã mở Cloud bằng phiên thật có sẵn, tải lại giữ phiên và thử gợi ý nội bộ ra Atlas/Mia/Emma trong khi điều phối tắt. Chưa thử đăng nhập mới/thu hồi phiên hoặc gọi Clef, Modal.
 - Primary Cloud giữ người dùng và dữ liệu; Second chỉ quyết định Clef. Hai hệ thống không thay API riêng của Agent. Giữ Free Only và không tự chuyển GPU.
 - Desktop pin 0.30.1 Windows x64; chưa signed/chưa clean-machine acceptance.
 - 4 nhóm tệp trùng bytes có ranh giới build/authoring; không xóa chỉ vì hash giống.

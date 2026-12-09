@@ -62,3 +62,15 @@ class Decision(unittest.TestCase):
   self.bridge=fail_finish
   with patch.object(engine,"jev_choice",return_value=engine.recommendation("science","jev",.9)) as api:
    result=self.run_decision(ENV);self.assertEqual(result["status"],"review");self.assertNotIn("recorded",result);api.assert_called_once()
+
+ def test_vietnamese_editing_and_citation_cues(self):
+  for goal in ("Đổi tiêu đề cho gọn","Rút gọn đoạn mở bài, không cần nghiên cứu thêm","Viết lại lời mở đầu cho gọn","Rewrite this paragraph without further research"):
+   with self.subTest(goal=goal):
+    r=dispatch_account({"action":"ai_account_decision","expected_owner":OWNER,"goal":goal,"engine":"local"},"fixture",self.bridge,ENV,lambda:NOW)
+    self.assertEqual(r["preset"],"quick")
+    self.assertEqual(r["roles"],["atlas","mia","emma"])
+    self.assertEqual(r["routing_hint"],"local")
+  for goal in ("Tóm tắt các bài đã có, giữ DOI","Đối chiếu 10.1234/example","Tìm tài liệu nghiên cứu","Rút gọn phần mở đầu rồi nghiên cứu các tài liệu mới"):
+   with self.subTest(goal=goal):
+    self.assertEqual(engine.local_choice(goal),"research")
+  self.assertEqual(set(self.calls),{"status"})
