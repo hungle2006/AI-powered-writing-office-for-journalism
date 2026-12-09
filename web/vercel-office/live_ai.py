@@ -1,6 +1,6 @@
 """Bounded, opt-in external inference. Never log prompts or secrets."""
 import json, os, re, hmac, socket, time
-from http.client import HTTPException
+from http.client import HTTPException, HTTPResponse
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 ROLES=("atlas","sofia","leo","oliver","mia","noah","eva","kai","emma","luna","hugo","iris")
@@ -8,6 +8,34 @@ from provider_policy import ENDPOINTS,task_model_allowed,test_providers,valid_mo
 # A 503 may be returned after inference began. Only an explicit rate-limit
 # rejection is safe to route to a second provider without human review.
 RETRY={429}
+# Real tasks have role-specific limits, independent of the credential/model.
+# One step's attempts share a ceiling below the deployed 180s function limit.
+# Keep headroom for Cloud authorization, checkpointing and the final ledger write.
+ROLE_TASK_WAIT_SECONDS={
+ "atlas":85,"sofia":90,"leo":65,"oliver":70,"mia":95,"noah":90,
+ "eva":75,"kai":95,"emma":110,"luna":105,"hugo":90,"iris":70,
+}
+STEP_PROVIDER_BUDGET_SECONDS=125
+def remaining_task_wait(deadline):
+ seconds=deadline-time.monotonic()
+ if seconds<=0:raise TimeoutError()
+ return seconds
+def body_wait(response,deadline):
+ seconds=remaining_task_wait(deadline)
+ # urllib's real HTTPResponse owns a buffered socket. Tighten its idle
+ # timeout as the deadline approaches; BytesIO fixtures have no socket.
+ sock=getattr(getattr(getattr(response,"fp",None),"raw",None),"_sock",None)
+ if sock is not None:sock.settimeout(seconds)
+def read_task_body(response,deadline,limit):
+ chunks=[];size=0;read=response.read1 if isinstance(response,HTTPResponse) else response.read
+ while size<limit:
+  body_wait(response,deadline)
+  part=read(min(65536,limit-size))
+  remaining_task_wait(deadline)
+  if not isinstance(part,bytes):raise ValueError("invalid response bytes")
+  if not part:break
+  chunks.append(part);size+=len(part)
+ return b"".join(chunks)
 HTTP_ERRORS={400:("bad_request","Nhà cung cấp từ chối tham số hoặc model (HTTP 400)"),401:("authentication","Nhà cung cấp từ chối xác thực (HTTP 401)"),402:("payment_required","Nhà cung cấp yêu cầu thanh toán hoặc credit (HTTP 402); Free Only không tự mua credit"),403:("permission","Nhà cung cấp từ chối quyền truy cập (HTTP 403)"),404:("model_not_found","Model hoặc endpoint không khả dụng (HTTP 404)"),429:("rate_limit","Nhà cung cấp giới hạn yêu cầu (HTTP 429)"),503:("provider_unavailable","Nhà cung cấp tạm thời không khả dụng (HTTP 503)")}
 class Problem(Exception):
  def __init__(self,status,message,diagnostic=None,partial=None):
@@ -105,7 +133,7 @@ def validate_slot(s):
  return (p,m,c)
 def diagnostic_report(diag,start,code):
  return {**diag,"code":code,"elapsed_ms":max(0,min(300000,round((time.monotonic()-start)*1000)))}
-def gemini_stream(slot,key,system,task,mode,progress=None):
+def gemini_stream(slot,key,system,task,mode,progress=None,deadline=None):
  # Model path is a single resource segment, never an arbitrary URL.
  model=slot[1].removeprefix("models/")
  if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,159}",model):raise Problem(400,"Gemini model ID không hợp lệ")
@@ -117,7 +145,8 @@ def gemini_stream(slot,key,system,task,mode,progress=None):
  url="https://generativelanguage.googleapis.com/v1beta/models/"+model+":streamGenerateContent?alt=sse"
  req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers={"x-goog-api-key":key,"Content-Type":"application/json","Accept":"text/event-stream"},method="POST")
  start=time.monotonic();parts=[];size=0;wire=0;reason=None;published=0;last_publish=0
- diag={"provider":"Google Gemini","http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":40,"transport":"native_sse"}
+ wait=40 if deadline is None else max(0,round(deadline-start,3))
+ diag={"provider":"Google Gemini","http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":wait,"transport":"native_sse"}
  def report(code):return diagnostic_report(diag,start,code)
  def partial():return "".join(parts) or None
  def fail(code,msg,kind,keep=False):raise Problem(code,msg,report(kind),partial() if keep else None)
@@ -159,11 +188,14 @@ def gemini_stream(slot,key,system,task,mode,progress=None):
   if progress and size>published and partial().strip() and (published==0 or now-last_publish>=3) and reason is None:
    progress(partial());published=size;last_publish=now
  try:
-  with build_opener(NoRedirect()).open(req,timeout=40) as r:
+  with build_opener(NoRedirect()).open(req,timeout=40 if deadline is None else remaining_task_wait(deadline)) as r:
    diag["http_status"]=200;lines=[]
    while True:
-    if time.monotonic()-start>85:fail(504,"Hết thời gian nhận luồng Gemini","timeout",True)
+    if deadline is None:
+     if time.monotonic()-start>85:fail(504,"Hết thời gian nhận luồng Gemini","timeout",True)
+    else:body_wait(r,deadline)
     line=r.readline(262145)
+    if deadline is not None:remaining_task_wait(deadline)
     if not line:break
     wire+=len(line)
     if len(line)>262144 or wire>1048576:fail(502,"Luồng vượt giới hạn 1 MiB","response_too_large",True)
@@ -221,14 +253,17 @@ def cohere_chat_output(data):
  tokens=usage.get("tokens") if isinstance(usage,dict) else None
  metadata={"prompt_tokens":tokens.get("input_tokens"),"completion_tokens":tokens.get("output_tokens")} if isinstance(tokens,dict) else {}
  return {"usage":metadata,"choices":[{"index":0,"finish_reason":reason,"message":{"content":text,"tool_calls":message.get("tool_calls")}}]}
-def call_provider(slot,key,role,task,mode,progress=None):
+def call_provider(slot,key,role,task,mode,progress=None,*,step_deadline=None):
+ start=time.monotonic()
+ deadline=start+ROLE_TASK_WAIT_SECONDS[role] if mode=="task" else None
+ if deadline is not None and step_deadline is not None:deadline=min(deadline,step_deadline)
  system=system_prompt(role) if mode=="task" else ""
  # The connection test is intentionally simple. Use the same provider/credential,
  # but do not spend an editorial task's context on a one-word smoke test.
  messages=[{"role":"user","content":task}] if mode=="test" else [{"role":"system","content":system},{"role":"user","content":task}]
- if slot[0]=="Google Gemini":return gemini_stream(slot,key,system,task,mode,progress)
+ if slot[0]=="Google Gemini":return gemini_stream(slot,key,system,task,mode,progress,deadline)
  budget=256 if mode=="test" else 4096
- timeout=25
+ timeout=25 if deadline is None else max(0,round(deadline-start,3))
  try:url,model=target(slot[0],slot[1])
  except ValueError:raise Problem(400,"Provider hoặc model không hợp lệ") from None
  native_cohere=slot[0]=="Cohere" and model==COHERE_COMMAND_A_PLUS and mode=="task"
@@ -238,7 +273,6 @@ def call_provider(slot,key,role,task,mode,progress=None):
  if mode=="test" and slot[0]=="Groq" and model in ("openai/gpt-oss-20b","openai/gpt-oss-120b"):
   payload["reasoning_effort"]="low"
  if slot[0]=="Cohere":
-  if mode=="task":timeout=40
   if native_cohere:
    # Command A+ uses the native schema and provider-default reasoning.
    # Do not send a reasoning override: the live endpoint rejected it.
@@ -255,9 +289,9 @@ def call_provider(slot,key,role,task,mode,progress=None):
  diag={"provider":slot[0],"http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":timeout}
  def report(code):return diagnostic_report(diag,started,code)
  try:
-  with build_opener(NoRedirect()).open(req,timeout=timeout) as r:
+  with build_opener(NoRedirect()).open(req,timeout=timeout if deadline is None else remaining_task_wait(deadline)) as r:
    diag["http_status"]=200
-   data=r.read(1048577)
+   data=r.read(1048577) if deadline is None else read_task_body(r,deadline,1048577)
    if len(data)>1048576:raise Problem(502,"Phản hồi vượt giới hạn 1 MiB",report("response_too_large"))
    j=json.loads(data)
    if not isinstance(j,dict):raise Problem(502,"Phản hồi model không hợp lệ",report("invalid_response"))
@@ -315,13 +349,14 @@ def execute(data,env=os.environ,adapter=call_provider):
  primary=validate_slot(data.get("primary"))
  fallback=validate_slot(data.get("fallback")) if data.get("auto") is True else None
  allowed=catalog(env,mode);attempts=[]
+ direct_deadline=time.monotonic()+STEP_PROVIDER_BUDGET_SECONDS if mode=="task" and adapter is call_provider else None
  for label,slot in (("primary",primary),("fallback",fallback)):
   if slot is None or (label=="fallback" and slot==primary):continue
   if slot not in allowed:
    attempts.append({"slot":label,"status":"not_approved"})
    break
   try:
-   result=adapter(slot,allowed[slot],role,task,mode)
+   result=adapter(slot,allowed[slot],role,task,mode,step_deadline=direct_deadline) if direct_deadline is not None else adapter(slot,allowed[slot],role,task,mode)
    diagnostic=getattr(result,"diagnostic",None)
    return {"status":"completed","mode":mode,"role":role,"slot":label,"provider":slot[0],"model":slot[1],"text":str(result),"attempts":attempts+[{"slot":label,"status":"completed"}],**({"diagnostic":diagnostic} if diagnostic else {})}
   except Problem as e:
