@@ -77,7 +77,7 @@ def _fetch_https(url):
         status = r.status
         content_type = r.headers.get_content_type()
         if status != 200:
-            return status,content_type,b""
+            return status,content_type,b"","",None
         if r.getheader("Content-Encoding","identity").lower() != "identity":
             raise FetchError("Unsupported encoding","unsupported_content_encoding")
         if content_type not in ("text/html","text/plain","application/xhtml+xml","application/xml","text/xml","application/rss+xml","application/atom+xml"):
@@ -86,7 +86,7 @@ def _fetch_https(url):
         raw = r.read(MAX_BYTES+1)
         if len(raw)>MAX_BYTES:
             raise FetchError("Body too large","body_limit")
-        return status,content_type,raw,r.getheader("X-Robots-Tag","")
+        return status,content_type,raw,r.getheader("X-Robots-Tag",""),r.headers.get_content_charset()
     except TimeoutError as exc:
         raise FetchError("HTTPS I/O timed out","io_timeout") from exc
     except ssl.SSLError as exc:
@@ -114,11 +114,11 @@ def fetch(url):
         value = json.loads(result.stdout)
         if "error" in value:
             raise FetchError("Fetch rejected", value["error"])
-        status, media, encoded, directive = value["response"]
+        status, media, encoded, directive, charset = value["response"]
         raw = base64.b64decode(encoded, validate=True)
         if len(raw) > MAX_BYTES:
             raise ValueError("Worker exceeded byte limit")
-        return status, media, raw, directive
+        return status, media, raw, directive, charset
     except FetchError:
         raise
     except (ValueError, KeyError, TypeError) as exc:
@@ -127,8 +127,8 @@ def fetch(url):
 def _worker():
     try:
         response = _fetch_https(sys.stdin.buffer.read(2049).decode("ascii"))
-        status, media, raw, *headers = response
-        result = {"response": [status, media, base64.b64encode(raw).decode("ascii"), headers[0] if headers else ""]}
+        status, media, raw, directive, charset = response
+        result = {"response": [status, media, base64.b64encode(raw).decode("ascii"), directive, charset]}
     except FetchError as exc:
         result = {"error": exc.code}
     print(json.dumps(result, separators=(",", ":")))

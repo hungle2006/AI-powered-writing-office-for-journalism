@@ -149,7 +149,7 @@ class Engine:
                         blocked_hosts.add(host)
                     if status!=200:
                         raise FetchError("HTTP "+str(status),f"http_{status}")
-                    title,body,links,noindex=extract(url,media,raw)
+                    title,body,links,noindex=extract(url,media,raw,headers[1] if len(headers)>1 else None)
                     directives=set(re.findall(r"[a-z]+",str(headers[0]).lower())) if headers else set()
                     noindex=noindex or bool(directives & {"noindex","none"})
                     if directives & {"nofollow","none"}:
