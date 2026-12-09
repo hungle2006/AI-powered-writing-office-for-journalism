@@ -18,7 +18,7 @@ def benchmark():
         start = time.perf_counter()
         decision = analyze(goal)
         rows.append({'intentCorrect': decision['primary'] == intent, 'leadCorrect': decision['lead'] == lead,
-                     'workflowValid': len(set(decision['roles'])) == len(decision['roles']) and decision['roles'][0] == 'atlas' and lead in decision['roles'],
+                     'workflowValid': len(set(decision['roles'])) == len(decision['roles']) and (len(decision['roles'])==1 or decision['roles'][0] == 'atlas') and lead in decision['roles'],
                      'confidence': decision['confidence'], 'latencyMs': (time.perf_counter()-start)*1000})
     bins = []
     for lo in (0, .5, .7, .8, .9):

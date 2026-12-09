@@ -1,0 +1,2000 @@
+{
+  "challenge-001": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "atlas",
+      "mia",
+      "emma"
+    ],
+    "complexity": 2,
+    "confidence": 0.7763,
+    "review": false,
+    "probability": 0.8894,
+    "latencyMs": 839,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3020,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-002": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.9601,
+    "review": false,
+    "probability": 0.9817,
+    "latencyMs": 416,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-003": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.6722,
+    "review": true,
+    "probability": 0.8335,
+    "latencyMs": 575,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3017,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-004": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.841,
+    "review": false,
+    "probability": 0.9239,
+    "latencyMs": 796,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-005": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.5003,
+    "review": true,
+    "probability": 0.7242,
+    "latencyMs": 569,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3017,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-006": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.3843,
+    "review": true,
+    "probability": 0.6444,
+    "latencyMs": 322,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-007": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.7623,
+    "review": false,
+    "probability": 0.8826,
+    "latencyMs": 792,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3016,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-008": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 1,
+    "confidence": 0.6811,
+    "review": true,
+    "probability": 0.8373,
+    "latencyMs": 422,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3017,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-009": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.9511,
+    "review": false,
+    "probability": 0.9774,
+    "latencyMs": 430,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-010": {
+    "intent": "writing",
+    "lead": "mia",
+    "roles": [
+      "atlas",
+      "mia",
+      "emma"
+    ],
+    "complexity": 2,
+    "confidence": 0.3761,
+    "review": true,
+    "probability": 0.6317,
+    "latencyMs": 394,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-011": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.7799,
+    "review": false,
+    "probability": 0.8933,
+    "latencyMs": 317,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3019,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-012": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.8425,
+    "review": false,
+    "probability": 0.9252,
+    "latencyMs": 309,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3020,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-013": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.5196,
+    "review": true,
+    "probability": 0.7418,
+    "latencyMs": 655,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3023,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-014": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.3557,
+    "review": true,
+    "probability": 0.5891,
+    "latencyMs": 280,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-015": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "atlas",
+      "sofia",
+      "oliver"
+    ],
+    "complexity": 4,
+    "confidence": 0.8237,
+    "review": false,
+    "probability": 0.9158,
+    "latencyMs": 303,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3022,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-016": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "atlas",
+      "sofia",
+      "mia"
+    ],
+    "complexity": 4,
+    "confidence": 0.6565,
+    "review": true,
+    "probability": 0.8263,
+    "latencyMs": 348,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3019,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-017": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.8601,
+    "review": false,
+    "probability": 0.9338,
+    "latencyMs": 292,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-018": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "atlas",
+      "sofia",
+      "noah",
+      "mia"
+    ],
+    "complexity": 4,
+    "confidence": 0.8861,
+    "review": false,
+    "probability": 0.9466,
+    "latencyMs": 286,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-019": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.6894,
+    "review": true,
+    "probability": 0.8439,
+    "latencyMs": 331,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-020": {
+    "intent": "research",
+    "lead": "sofia",
+    "roles": [
+      "atlas",
+      "sofia",
+      "oliver"
+    ],
+    "complexity": 4,
+    "confidence": 0.4212,
+    "review": true,
+    "probability": 0.6736,
+    "latencyMs": 340,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-021": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.8925,
+    "review": false,
+    "probability": 0.9496,
+    "latencyMs": 325,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3020,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-022": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "atlas",
+      "sofia",
+      "leo"
+    ],
+    "complexity": 4,
+    "confidence": 0.8944,
+    "review": false,
+    "probability": 0.9506,
+    "latencyMs": 321,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3022,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-023": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.6892,
+    "review": true,
+    "probability": 0.8395,
+    "latencyMs": 283,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-024": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "atlas",
+      "sofia",
+      "leo"
+    ],
+    "complexity": 4,
+    "confidence": 0.8436,
+    "review": false,
+    "probability": 0.9257,
+    "latencyMs": 379,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3022,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-025": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.7333,
+    "review": true,
+    "probability": 0.8688,
+    "latencyMs": 350,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-026": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.681,
+    "review": true,
+    "probability": 0.8376,
+    "latencyMs": 494,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3019,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-027": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.9046,
+    "review": false,
+    "probability": 0.9555,
+    "latencyMs": 327,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-028": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "atlas",
+      "sofia",
+      "mia"
+    ],
+    "complexity": 3,
+    "confidence": 0.5826,
+    "review": true,
+    "probability": 0.7804,
+    "latencyMs": 314,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3012,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-029": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.8089,
+    "review": false,
+    "probability": 0.9076,
+    "latencyMs": 585,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-030": {
+    "intent": "science",
+    "lead": "sofia",
+    "roles": [
+      "sofia"
+    ],
+    "complexity": 4,
+    "confidence": 0.8267,
+    "review": true,
+    "probability": 0.9172,
+    "latencyMs": 837,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-031": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 2,
+    "confidence": 0.8374,
+    "review": false,
+    "probability": 0.9225,
+    "latencyMs": 403,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-032": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 2,
+    "confidence": 0.4407,
+    "review": true,
+    "probability": 0.6863,
+    "latencyMs": 469,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-033": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 3,
+    "confidence": 0.433,
+    "review": true,
+    "probability": 0.6754,
+    "latencyMs": 349,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3025,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-034": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 3,
+    "confidence": 0.7286,
+    "review": true,
+    "probability": 0.863,
+    "latencyMs": 300,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-035": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 2,
+    "confidence": 0.744,
+    "review": true,
+    "probability": 0.874,
+    "latencyMs": 324,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-036": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 3,
+    "confidence": 0.8618,
+    "review": false,
+    "probability": 0.9344,
+    "latencyMs": 424,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3020,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-037": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 3,
+    "confidence": 0.8145,
+    "review": false,
+    "probability": 0.9106,
+    "latencyMs": 472,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-038": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 2,
+    "confidence": 0.5355,
+    "review": true,
+    "probability": 0.7479,
+    "latencyMs": 344,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-039": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 3,
+    "confidence": 0.8338,
+    "review": false,
+    "probability": 0.9206,
+    "latencyMs": 284,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-040": {
+    "intent": "data",
+    "lead": "leo",
+    "roles": [
+      "leo"
+    ],
+    "complexity": 2,
+    "confidence": 0.5254,
+    "review": true,
+    "probability": 0.7431,
+    "latencyMs": 427,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-041": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "atlas",
+      "kai",
+      "mia",
+      "eva"
+    ],
+    "complexity": 4,
+    "confidence": 0.2918,
+    "review": true,
+    "probability": 0.5763,
+    "latencyMs": 355,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3024,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-042": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "atlas",
+      "mia",
+      "luna"
+    ],
+    "complexity": 2,
+    "confidence": 0.617,
+    "review": true,
+    "probability": 0.7988,
+    "latencyMs": 282,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3019,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-043": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.8721,
+    "review": false,
+    "probability": 0.9396,
+    "latencyMs": 316,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-044": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.4908,
+    "review": true,
+    "probability": 0.7066,
+    "latencyMs": 291,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3022,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-045": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.8245,
+    "review": false,
+    "probability": 0.916,
+    "latencyMs": 289,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3019,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-046": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.5086,
+    "review": true,
+    "probability": 0.7339,
+    "latencyMs": 302,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-047": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.2725,
+    "review": true,
+    "probability": 0.5296,
+    "latencyMs": 288,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-048": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.8631,
+    "review": false,
+    "probability": 0.935,
+    "latencyMs": 276,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-049": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "mia"
+    ],
+    "complexity": 2,
+    "confidence": 0.6156,
+    "review": true,
+    "probability": 0.8016,
+    "latencyMs": 424,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-050": {
+    "intent": "journalism",
+    "lead": "mia",
+    "roles": [
+      "atlas",
+      "sofia",
+      "mia"
+    ],
+    "complexity": 3,
+    "confidence": 0.1378,
+    "review": true,
+    "probability": 0.3681,
+    "latencyMs": 377,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-051": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 2,
+    "confidence": 0.9223,
+    "review": false,
+    "probability": 0.964,
+    "latencyMs": 314,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-052": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.8563,
+    "review": false,
+    "probability": 0.9321,
+    "latencyMs": 320,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3019,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-053": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.8054,
+    "review": false,
+    "probability": 0.9063,
+    "latencyMs": 370,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-054": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.5316,
+    "review": true,
+    "probability": 0.7535,
+    "latencyMs": 317,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-055": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.867,
+    "review": false,
+    "probability": 0.9373,
+    "latencyMs": 308,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-056": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.8699,
+    "review": false,
+    "probability": 0.9388,
+    "latencyMs": 309,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-057": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.8936,
+    "review": false,
+    "probability": 0.9502,
+    "latencyMs": 558,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3016,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-058": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 2,
+    "confidence": 0.5994,
+    "review": true,
+    "probability": 0.7945,
+    "latencyMs": 303,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-059": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.8426,
+    "review": false,
+    "probability": 0.9254,
+    "latencyMs": 367,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-060": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.8902,
+    "review": false,
+    "probability": 0.9486,
+    "latencyMs": 352,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3017,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-061": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "atlas",
+      "oliver",
+      "kai",
+      "eva"
+    ],
+    "complexity": 3,
+    "confidence": 0.8861,
+    "review": true,
+    "probability": 0.9466,
+    "latencyMs": 998,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3023,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-062": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "atlas",
+      "kai",
+      "eva"
+    ],
+    "complexity": 3,
+    "confidence": 0.9196,
+    "review": false,
+    "probability": 0.9626,
+    "latencyMs": 406,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3017,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-063": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "atlas",
+      "kai",
+      "eva"
+    ],
+    "complexity": 3,
+    "confidence": 0.9036,
+    "review": false,
+    "probability": 0.955,
+    "latencyMs": 345,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3020,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-064": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "atlas",
+      "kai",
+      "mia",
+      "eva"
+    ],
+    "complexity": 4,
+    "confidence": 0.2726,
+    "review": true,
+    "probability": 0.5522,
+    "latencyMs": 445,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-065": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "atlas",
+      "oliver",
+      "kai"
+    ],
+    "complexity": 3,
+    "confidence": 0.6857,
+    "review": true,
+    "probability": 0.8418,
+    "latencyMs": 433,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-066": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "atlas",
+      "noah",
+      "kai"
+    ],
+    "complexity": 3,
+    "confidence": 0.076,
+    "review": true,
+    "probability": 0.2736,
+    "latencyMs": 347,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-067": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "atlas",
+      "oliver",
+      "kai",
+      "eva"
+    ],
+    "complexity": 3,
+    "confidence": 0.7247,
+    "review": true,
+    "probability": 0.8638,
+    "latencyMs": 339,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-068": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "atlas",
+      "oliver",
+      "kai",
+      "eva"
+    ],
+    "complexity": 3,
+    "confidence": 0.8775,
+    "review": false,
+    "probability": 0.9425,
+    "latencyMs": 493,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3016,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-069": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "atlas",
+      "kai",
+      "eva"
+    ],
+    "complexity": 3,
+    "confidence": 0.8444,
+    "review": true,
+    "probability": 0.9259,
+    "latencyMs": 339,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-070": {
+    "intent": "verification",
+    "lead": "kai",
+    "roles": [
+      "kai"
+    ],
+    "complexity": 3,
+    "confidence": 0.766,
+    "review": false,
+    "probability": 0.8858,
+    "latencyMs": 498,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-071": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.9228,
+    "review": false,
+    "probability": 0.9641,
+    "latencyMs": 313,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3024,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-072": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.9363,
+    "review": true,
+    "probability": 0.9704,
+    "latencyMs": 584,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3020,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-073": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.9134,
+    "review": false,
+    "probability": 0.9596,
+    "latencyMs": 607,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3022,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-074": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.9238,
+    "review": false,
+    "probability": 0.9646,
+    "latencyMs": 303,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-075": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.8345,
+    "review": false,
+    "probability": 0.9207,
+    "latencyMs": 336,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3020,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-076": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.747,
+    "review": true,
+    "probability": 0.875,
+    "latencyMs": 329,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3022,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-077": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.9515,
+    "review": false,
+    "probability": 0.9776,
+    "latencyMs": 555,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-078": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.8844,
+    "review": false,
+    "probability": 0.9455,
+    "latencyMs": 307,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-079": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.8963,
+    "review": false,
+    "probability": 0.9513,
+    "latencyMs": 313,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-080": {
+    "intent": "planning",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.9567,
+    "review": false,
+    "probability": 0.9801,
+    "latencyMs": 303,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-081": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 4,
+    "confidence": 0.6902,
+    "review": true,
+    "probability": 0.8441,
+    "latencyMs": 283,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3022,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-082": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.9064,
+    "review": false,
+    "probability": 0.9564,
+    "latencyMs": 339,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3019,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-083": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.9348,
+    "review": false,
+    "probability": 0.9698,
+    "latencyMs": 404,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3016,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-084": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "atlas",
+      "leo",
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.2959,
+    "review": true,
+    "probability": 0.5356,
+    "latencyMs": 523,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-085": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.4172,
+    "review": true,
+    "probability": 0.6266,
+    "latencyMs": 321,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-086": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.9484,
+    "review": false,
+    "probability": 0.9762,
+    "latencyMs": 510,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3017,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-087": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 2,
+    "confidence": 0.793,
+    "review": false,
+    "probability": 0.9,
+    "latencyMs": 526,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-088": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.8529,
+    "review": false,
+    "probability": 0.9304,
+    "latencyMs": 290,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-089": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.327,
+    "review": true,
+    "probability": 0.4926,
+    "latencyMs": 280,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-090": {
+    "intent": "translation",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 1,
+    "confidence": 0.8303,
+    "review": false,
+    "probability": 0.9191,
+    "latencyMs": 383,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-091": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "noah"
+    ],
+    "complexity": 2,
+    "confidence": 0.8322,
+    "review": false,
+    "probability": 0.9196,
+    "latencyMs": 332,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3020,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-092": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "noah"
+    ],
+    "complexity": 2,
+    "confidence": 0.932,
+    "review": false,
+    "probability": 0.9685,
+    "latencyMs": 359,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3017,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-093": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "atlas",
+      "leo",
+      "noah"
+    ],
+    "complexity": 2,
+    "confidence": 0.2757,
+    "review": true,
+    "probability": 0.4666,
+    "latencyMs": 461,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-094": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "noah"
+    ],
+    "complexity": 2,
+    "confidence": 0.9393,
+    "review": true,
+    "probability": 0.9719,
+    "latencyMs": 298,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3019,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-095": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "noah"
+    ],
+    "complexity": 2,
+    "confidence": 0.8345,
+    "review": true,
+    "probability": 0.92,
+    "latencyMs": 321,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3018,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-096": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "noah"
+    ],
+    "complexity": 3,
+    "confidence": 0.8256,
+    "review": true,
+    "probability": 0.9163,
+    "latencyMs": 407,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3021,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-097": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "noah"
+    ],
+    "complexity": 2,
+    "confidence": 0.8914,
+    "review": true,
+    "probability": 0.9489,
+    "latencyMs": 289,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-098": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "atlas",
+      "leo",
+      "noah"
+    ],
+    "complexity": 2,
+    "confidence": 0.524,
+    "review": true,
+    "probability": 0.739,
+    "latencyMs": 293,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-099": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "noah"
+    ],
+    "complexity": 2,
+    "confidence": 0.8902,
+    "review": false,
+    "probability": 0.9485,
+    "latencyMs": 327,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-100": {
+    "intent": "coding",
+    "lead": "noah",
+    "roles": [
+      "noah"
+    ],
+    "complexity": 2,
+    "confidence": 0.6937,
+    "review": true,
+    "probability": 0.8447,
+    "latencyMs": 345,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3016,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-101": {
+    "intent": "general",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.621,
+    "review": true,
+    "probability": 0.8053,
+    "latencyMs": 786,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3008,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-102": {
+    "intent": "general",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.6615,
+    "review": true,
+    "probability": 0.8293,
+    "latencyMs": 278,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3010,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-103": {
+    "intent": "editing",
+    "lead": "emma",
+    "roles": [
+      "emma"
+    ],
+    "complexity": 2,
+    "confidence": 0.5577,
+    "review": true,
+    "probability": 0.7645,
+    "latencyMs": 289,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3008,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-104": {
+    "intent": "general",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.6383,
+    "review": true,
+    "probability": 0.8163,
+    "latencyMs": 589,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3008,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-105": {
+    "intent": "general",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.3986,
+    "review": true,
+    "probability": 0.663,
+    "latencyMs": 1106,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3011,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-106": {
+    "intent": "general",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.4911,
+    "review": true,
+    "probability": 0.7172,
+    "latencyMs": 365,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-107": {
+    "intent": "general",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.6335,
+    "review": true,
+    "probability": 0.8124,
+    "latencyMs": 673,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3014,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  },
+  "challenge-108": {
+    "intent": "general",
+    "lead": "atlas",
+    "roles": [
+      "atlas"
+    ],
+    "complexity": 2,
+    "confidence": 0.5821,
+    "review": true,
+    "probability": 0.7828,
+    "latencyMs": 311,
+    "providerCalls": 1,
+    "usage": {
+      "input_tokens": 3015,
+      "output_tokens": 0
+    },
+    "provenance": "live_provider_receipt"
+  }
+}

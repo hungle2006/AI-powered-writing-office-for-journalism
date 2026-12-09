@@ -17,7 +17,7 @@ function fixture({legacyPending=null,clipboard=null,enabled=true,unlimitedTasks=
  new Function('document','fetch','sessionStorage','crypto','Option','matchMedia','navigator','helpers',source)(document,fetch,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{randomUUID:()=> (++seq===1?'aaaaaaaa':'bbbbbbbb')+'-1111-1111-1111-111111111111'},function(t,v){this.text=t;this.value=v},()=>({matches:false}),{clipboard},helpers);
  return {n,calls,storage,handlers};
 }
-test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=workspace-11'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
+test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=workspace-12'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
 test('Agent permits manual resend of same task with fresh consent and a new ID',async()=>{
  let recovery='unknown';const {n,calls,storage}=fixture({recovery:()=>recovery});await tick();assert.equal(n['submit-task'].disabled,true);n.provider.value='0';n.provider.onchange();n.prompt.value='fixture';n.prompt.events.input();
  n['agent-consent'].checked=true;n['agent-consent'].events.change();assert.equal(n['submit-task'].disabled,false);await n['task-form'].onsubmit({preventDefault(){}});
@@ -122,4 +122,15 @@ test('history cards communicate that a refresh is pending instead of ignoring cl
  finish();await tick();
  assert.equal(n['task-list']['aria-busy'],'false');assert.equal(card.disabled,false);
  card.onclick();await tick();assert.equal(n['pane-result'].dataset.result,'draft');
+});
+
+
+test('a decision handoff is bound to owner, role and exact goal and consumed once',async()=>{
+ const {n,calls,handlers}=fixture({runResult:{status:'completed',recorded:true,text:'done'}});await tick();
+ n.provider.value='0';n.provider.onchange();n.prompt.value='fixture goal';n.prompt.events.input();
+ handlers['office:decision-handoff']({detail:{owner:'other',role:'atlas',goal:'fixture goal',requestId:'cccccccc-1111-1111-1111-111111111111'}});
+ handlers['office:decision-handoff']({detail:{owner:'fixture',role:'atlas',goal:'fixture goal',requestId:'cccccccc-1111-1111-1111-111111111111'}});
+ n['agent-consent'].checked=true;n['agent-consent'].events.change();await n['task-form'].onsubmit({preventDefault(){}});
+ const run=calls.find(x=>x.action==='ai_account_run');assert.equal(run.decision_request_id,'cccccccc-1111-1111-1111-111111111111');
+ assert.equal(calls.filter(x=>x.action==='ai_account_run').length,1);
 });

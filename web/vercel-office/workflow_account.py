@@ -46,7 +46,13 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    if type(revisions[role]) is not int or row.get("revision")!=revisions[role] or revisions[role]<1:raise Problem(409,"Cấu hình "+role+" đã thay đổi hoặc chưa lưu")
    auto=row.get("auto") is True
    plan.append({"role":role,"request_id":str(uuid.uuid5(uuid.UUID(wid),owner+":"+role)),"revision":row["revision"],"primary":slot(row.get("primary"),role,"primary",row["revision"]),"fallback":slot(row.get("fallback"),role,"fallback",row["revision"]) if auto else None,"auto":auto})
-  return call("ai_workflow_create",workflow_id=wid,goal=goal.strip(),plan=plan)
+  result=call("ai_workflow_create",workflow_id=wid,goal=goal.strip(),plan=plan)
+  if d.get("decision_request_id"):
+   if env.get("OFFICE_DECISIONS_ENABLED")!="1":raise Problem(503,"Lưu quyết định chưa bật")
+   decision_id=account.request_id({"request_id":d["decision_request_id"]})
+   bound=call("ai_decision_bind",request_id=decision_id,workflow_id=wid)
+   if bound.get("bound") is not True:raise Problem(409,"Quy trình đã tạo; chưa xác nhận liên kết quyết định, cần kiểm tra lịch sử")
+  return result
  data=call("ai_workflow_get",workflow_id=wid)
  if action=="ai_account_workflow_get":return data
  if action not in ("ai_account_workflow_preview","ai_account_workflow_step"):raise Problem(400,"Thao tác quy trình không hợp lệ")

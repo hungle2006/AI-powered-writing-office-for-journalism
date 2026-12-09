@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {taskWaitNotice,TASK_WAIT_NOTICE_SECONDS} from './public/ai-task-shared.mjs';
 const src=(await readFile(new URL('./public/workflow-ui.mjs',import.meta.url),'utf8')).replace("import {taskWaitNotice} from './ai-task-shared.mjs?v=2';",'');
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
-const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-progress-box','workflow-progress-text','workflow-progress','workflow-run-consent','workflow-next','workflow-preview','workflow-input','decision-local','decision-jev','decision-consent','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent','decision-center','decision-summary','decision-plan','decision-warnings','decision-audit'];
+const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-progress-box','workflow-progress-text','workflow-progress','workflow-run-consent','workflow-next','workflow-preview','workflow-input','decision-local','decision-jev','decision-consent','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent','decision-center','decision-summary','decision-plan','decision-warnings','decision-audit','decision-save','decision-history','decision-history-list','decision-single','decision-reasoning','decision-reasoning-consent','decision-review','decision-review-label','decision-auto','decision-apply'];
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
 function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,decisionOwnerChanged=false,interruption=null,cohereSlot=null,cohereTaskAllowed,providers=["Groq"],testProviders=["Groq","Cohere"],scheduleNotice=taskWaitNotice,delayedStage=null,storedDecision=null,intelligenceResult=null}={}){
@@ -17,7 +17,7 @@ function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,cle
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let r;
   if(d.action==='ai_account_workflow_list')r={enabled:!disabled,owner_id:owner,workflows:workflow?[workflow]:[]};
   else if(d.action==='ai_account_vault_list')r={enabled:true,owner_id:owner,providers,testProviders,roles:roles.map(role=>({role,primary:role==="mia"&&cohereSlot==="primary"?{...slot(role),provider:"Cohere",task_allowed:cohereTaskAllowed}:slot(role),revision:1,auto:role==="mia"&&cohereSlot==="fallback",fallback:role==="mia"&&cohereSlot==="fallback"?{...slot(role),provider:"Cohere",connection:"vault-mia-fallback"}:null}))};
-  else if(d.action==='ai_account_decision_status')r={localEnabled:true,jevEnabled,clefEnabled,modalEnabled,modalConfigured};
+  else if(d.action==='ai_account_decision_status')r={localEnabled:true,semanticEnabled:true,protocol:'office.p11.v2',jevEnabled,clefEnabled,modalEnabled,modalConfigured};
   else if(d.action==='ai_account_decision'){assert.equal(opts.signal,undefined);decisionDispatched=true;r={status:'ready',source:d.engine,advisory:true,roles:['atlas','mia','emma'],...(intelligenceResult?{intelligence:intelligenceResult}:{})}}
   else if(d.action==='status')r={user:{id:(dispatched&&interruption==='account_changed')||(decisionDispatched&&decisionOwnerChanged)?'another-owner':owner}};
   else if(d.action==='ai_account_workflow_create'){workflow={workflow_id:wid,goal:d.goal,stages:d.roles.map(stage)};r={workflow}}
@@ -38,7 +38,7 @@ function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,cle
  new Function('document','window','fetch','crypto','Option','taskWaitNotice',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v},scheduleNotice);
  return {n,calls,events};
 }
-test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=16'));assert.ok(!/localStorage|sessionStorage/.test(src))});
+test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=17'));assert.ok(!/localStorage|sessionStorage/.test(src))});
 async function authorize(n){
  await n['workflow-preview'].onclick();assert.equal(n['workflow-input'].hidden,false);assert.match(n['workflow-input'].textContent,/Dữ liệu bước/);
  assert.equal(n['workflow-next'].disabled,true);n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();

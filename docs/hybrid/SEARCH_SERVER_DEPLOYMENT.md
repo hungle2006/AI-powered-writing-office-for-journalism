@@ -35,3 +35,8 @@ Use the maintenance CLI inside the container: python -m services.search_engine.m
 3. Named TLS tunnel with Access deny/allow smoke, owner isolation, error handling, no query/credential logging.
 4. Vercel Preview same-origin authenticated real query; test disabled flag and rejected owner.
 5. Verify production host, firewall/egress isolation, backups and storage limits; only then enable production. This candidate is not an online acceptance result. No existing D1, OAuth, AI quota or GPU configuration changed.
+
+## Measured container acceptance — 2026-12-09
+[Push container CI #48322938276](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48322938276) passed on `e19e272`: one live IANA page indexed, one source returned over authenticated local HTTP before and after restart, database backup opened successfully. [PR container CI #48322982841](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48322982841) and [Safety CI #48322982855](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48322982855) passed as well. No AI calls. The gateway session and transport in that CI are fixtures; remote TLS and Vercel owner acceptance are NOT demonstrated. Subsequent changes require new CI on the reconciled commit.
+
+PR #60 updated the Decision Engine and overlapped the Cloud gateway and Safety CI file. The Search branch reconciles those changes without overwriting Decision Engine routes/tests. Added local TLS transport checks for trusted/untrusted certificates, hostname mismatch and redirect rejection, and a same-origin gateway route test for the owner boundary. Local TLS fixture is not a real Cloudflare Access test.

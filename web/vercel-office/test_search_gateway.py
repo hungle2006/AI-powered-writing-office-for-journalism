@@ -43,3 +43,64 @@ class GatewayTests(unittest.TestCase):
     def test_fixed_https_origin(self):
         for url in ("http://search.example.org","https://search.example.org/path","https://user@search.example.org","https://127.0.0.1","https://search.example.org:8443","https://search.internal"):
             with self.assertRaises(g.Problem):g.configuration({**ENV,"OFFICE_SEARCH_URL":url})
+
+
+class RealTLSTransportTests(unittest.TestCase):
+    """Locally trusted TLS exercise of actual urllib transport; no cloud credentials."""
+    def test_tls_certificate_and_no_redirect(self):
+        import http.server
+        import json
+        import shutil
+        import ssl
+        import subprocess
+        import tempfile
+        import threading
+        from pathlib import Path
+        from unittest.mock import patch
+        if not shutil.which("openssl"):
+            self.skipTest("openssl is required for local TLS fixture")
+        requests=[]
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self,*args):pass
+            def do_POST(self):
+                requests.append((self.path,self.headers.get("Authorization"),
+                                 self.headers.get("CF-Access-Client-Id"),
+                                 self.headers.get("CF-Access-Client-Secret"),
+                                 json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                if self.path=="/redirect":
+                    self.send_response(307)
+                    self.send_header("Location","/should-not-follow")
+                    self.end_headers()
+                    return
+                body=b'{"results":[],"scope":"local public index"}'
+                self.send_response(200)
+                self.send_header("Content-Type","application/json")
+                self.send_header("Content-Length",str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+        with tempfile.TemporaryDirectory() as work:
+            cert=Path(work)/"cert.pem";key=Path(work)/"key.pem"
+            subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1",
+                "-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost","-keyout",str(key),"-out",str(cert)],
+                check=True,capture_output=True)
+            server=http.server.HTTPServer(("127.0.0.1",0),Handler)
+            tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(cert,key)
+            server.socket=tls.wrap_socket(server.socket,server_side=True)
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            try:
+                url="https://localhost:"+str(server.server_port)
+                _,headers=g.configuration(ENV)
+                payload={"name":"web_search","args":{"query":"public evidence","limit":5}}
+                # The untrusted self-signed certificate must fail under normal trust.
+                with self.assertRaises(g.Problem):g.upstream(url,headers,"/v1/tools/execute",payload)
+                self.assertEqual(requests,[])
+                trust=ssl.create_default_context(cafile=str(cert))
+                with patch.object(ssl,"_create_default_https_context",return_value=trust):
+                    result=g.upstream(url,headers,"/v1/tools/execute",payload)
+                    self.assertEqual(result["results"],[])
+                    with self.assertRaises(g.Problem):g.upstream(url,headers,"/redirect",payload)
+                    with self.assertRaises(g.Problem):g.upstream(url.replace("localhost","127.0.0.1"),headers,"/v1/tools/execute",payload)
+                self.assertEqual([r[0] for r in requests],["/v1/tools/execute","/redirect"])
+                self.assertEqual(requests[0][1:],(headers["Authorization"],headers["CF-Access-Client-Id"],headers["CF-Access-Client-Secret"],payload))
+            finally:
+                server.shutdown();server.server_close();thread.join(5)

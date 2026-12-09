@@ -118,13 +118,14 @@ try{
    const draft='## Bản nháp tiếng Việt\n\n- Dữ kiện thứ nhất.\n- Không tự công bố.\n\n'+('Dòng văn bản dài để kiểm tra xuống dòng trên màn hình nhỏ. '.repeat(65))+'\n\nDòng cuối để kiểm tra cuộn.';
    const task={request_id:taskId,title:'Nhiệm vụ kiểm thử',role:'iris',status:'completed',draft,provider:'Groq',model:'fixture-model',review_sha256:'a'.repeat(64)};
    const workflow={workflow_id:workflowId,goal:'Quy trình kiểm thử',stages:[{role:'iris',request_id:taskId,status:'completed',has_draft:true,primary:slot}]};
-   let requestedAI=0;
+   let requestedAI=0,singleDecision=false;
+   const singleFixture=structuredClone(decisionFixture);singleFixture.roles=['emma'];singleFixture.intelligence.lead='emma';singleFixture.intelligence.intent.roles=['emma'];singleFixture.intelligence.plan.steps=singleFixture.intelligence.plan.steps.filter(x=>x.role==='emma');singleFixture.intelligence.plan.steps[0].position=1;singleFixture.intelligence.plan.steps[0].dependsOn=[];
    await page.route('**/api/cloud',async route=>{
     const {action}=route.request().postDataJSON();
     if(action==='ai_account_run'||action==='ai_account_workflow_step')requestedAI++;
     const body={
      ai_account_decision_status:{localEnabled:true,jevEnabled:false,clefEnabled:false,modalEnabled:false},
-     ai_account_decision:decisionFixture,
+     ai_account_decision:singleDecision?singleFixture:decisionFixture,
      status:{user:{id:owner}},ai_account_status:{enabled:true,freeOnly:true,code:'ready',remainingRequests:10,approvedConnections:[slot]},
      ai_account_history:{tasks:[task]},ai_account_task:{task},agent_list:{tasks:[]},
      ai_account_workflow_list:{enabled:true,owner_id:owner,workflows:[workflow]},
@@ -161,6 +162,10 @@ try{
    assert.equal(await page.locator('#decision-audit > li').count(),1);
    const decisionLayout=await page.locator('#decision-center').evaluate(el=>({overflow:el.scrollWidth>el.clientWidth+2||document.documentElement.scrollWidth>innerWidth+2,width:el.getBoundingClientRect().width}));
    assert.equal(decisionLayout.overflow,false);assert.ok(decisionLayout.width>0);
+   singleDecision=true;await page.locator('#workflow-goal').fill('Dịch lời mời sang tiếng Anh');
+   await page.locator('#decision-local').click();await page.locator('#decision-single').waitFor({state:'visible'});
+   await page.locator('#decision-single').click();assert.equal(await page.locator('#agent-role').inputValue(),'emma');assert.equal(await page.locator('#prompt').inputValue(),'Dịch lời mời sang tiếng Anh');assert.equal(requestedAI,0);
+   console.log('DECISION_SINGLE_HANDOFF_FIXTURE PASS '+JSON.stringify({viewport}));
    await page.locator('#workflow-goal').fill('Mục tiêu đã đổi');
    assert.equal(await page.locator('#decision-center').isVisible(),false);
    assert.equal(requestedAI,0);

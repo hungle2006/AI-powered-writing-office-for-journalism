@@ -42,11 +42,11 @@ class Intelligence(unittest.TestCase):
         self.assertGreaterEqual(correct/len(cases), .95)
     def test_structured_live_policy_projection_no_inference_or_secret(self):
         r = self.decide(); d = r['intelligence']
-        self.assertEqual(r['roles'], ['atlas','emma'])
+        self.assertEqual(r['roles'], ['emma'])
         self.assertTrue(d['plan']['routingReady'])
         self.assertFalse(d['confidence']['calibrated'])
-        self.assertEqual(d['plan']['steps'][1]['dependsOn'], ['atlas'])
-        self.assertEqual(d['plan']['steps'][1]['route']['primary']['model'], MODEL)
+        self.assertEqual(d['plan']['steps'][0]['dependsOn'], [])
+        self.assertEqual(d['plan']['steps'][0]['route']['primary']['model'], MODEL)
         self.assertEqual(d['metrics']['providerCalls'], 0)
         self.assertNotIn('MUST-NOT-LEAK', json.dumps(r))
         self.assertNotIn('api_key', json.dumps(r))
@@ -55,9 +55,9 @@ class Intelligence(unittest.TestCase):
         for change in ({'approved_until':NOW}, {'approved_until':NOW+32*86400}, {'has_key':False},
                        {'provider':'Cohere'}, {'connection':'vault-other-primary'}, {'model':'invalid model'}, {'task_allowed':False}):
             with self.subTest(change=change):
-                self.setUp(); self.rows[0]['primary'].update(change)
+                self.setUp(); self.rows[8]['primary'].update(change)
                 self.assertFalse(self.decide()['intelligence']['plan']['routingReady'])
-        self.setUp();self.rows[0]['auto']=True
+        self.setUp();self.rows[8]['auto']=True
         self.assertFalse(self.decide()['intelligence']['plan']['routingReady'])
     def test_quota_failure_is_closed_and_no_private_output(self):
         for quota in ({}, {'own':9,'ownCap':10,'total':9,'totalCap':10}, {'own':False,'ownCap':10,'total':0,'totalCap':10}, {'appRateLimited':False}):
@@ -66,7 +66,7 @@ class Intelligence(unittest.TestCase):
     def test_owner_goal_configuration_and_threshold_fingerprints(self):
         first=self.decide()['intelligence']['decisionId']
         self.assertNotEqual(first,self.decide('Dịch email sang tiếng Anh')['intelligence']['decisionId'])
-        self.rows[0]['revision']+=1
+        self.rows[8]['revision']+=1
         self.assertNotEqual(first,self.decide()['intelligence']['decisionId'])
         with self.assertRaises(account.Problem):self.decide(expected_owner='other')
         self.assertEqual(intelligence.threshold({'OFFICE_DECISION_CONFIDENCE_THRESHOLD':'NaN'}),.75)
@@ -92,7 +92,7 @@ class Intelligence(unittest.TestCase):
             with patch.object(engine,'jev_choice',side_effect=HTTPError('https://fixture',code,'PRIVATE',{},None)) as invoke:
                 r=account.dispatch_account({'action':'ai_account_decision','goal':'Research sources','expected_owner':OWNER,'engine':'jev','request_id':REQ,'paid_consent':True},'fixture',bridge,JEV_ENV,lambda:JEV_NOW)
                 self.assertEqual(r['status'],'review');self.assertTrue(r['intelligence']['needsReview'])
-                self.assertEqual(r['intelligence']['metrics']['providerCalls'],None)
+                self.assertEqual(r['intelligence']['metrics']['providerCalls'],1)
                 self.assertNotIn('PRIVATE',str(r));invoke.assert_called_once()
     def test_policy_does_not_change_models_or_keys(self):
         before=json.dumps(self.rows,sort_keys=True)

@@ -1,0 +1,1840 @@
+{
+  "schema": "office.decision.evaluation.v2",
+  "engine": "clef-flash",
+  "evaluationMode": "live_native_model_plus_local_role_policy_on_authored_synthetic_cases",
+  "version": "office-decision-1.1.0",
+  "count": 108,
+  "missing": 0,
+  "intentAccuracy": 0.9907407407407407,
+  "leadAccuracy": 0.9907407407407407,
+  "workflowValidity": 1.0,
+  "reviewHandling": 1.0,
+  "latencyMs": {
+    "p50": 344.5,
+    "p95": 786
+  },
+  "calibration": {
+    "count": 108,
+    "accuracy": 0.9907407407407407,
+    "ece": 0.14975648148148152,
+    "brier": 0.05035422324074074,
+    "bins": [
+      {
+        "count": 1,
+        "meanProbability": 0.2736,
+        "accuracy": 1.0
+      },
+      {
+        "count": 1,
+        "meanProbability": 0.3681,
+        "accuracy": 1.0
+      },
+      {
+        "count": 2,
+        "meanProbability": 0.4796,
+        "accuracy": 1.0
+      },
+      {
+        "count": 5,
+        "meanProbability": 0.5565599999999999,
+        "accuracy": 1.0
+      },
+      {
+        "count": 7,
+        "meanProbability": 0.6572857142857143,
+        "accuracy": 1.0
+      },
+      {
+        "count": 14,
+        "meanProbability": 0.7520142857142857,
+        "accuracy": 0.9285714285714286
+      },
+      {
+        "count": 23,
+        "meanProbability": 0.8482304347826087,
+        "accuracy": 1.0
+      },
+      {
+        "count": 55,
+        "meanProbability": 0.9418927272727272,
+        "accuracy": 1.0
+      }
+    ]
+  },
+  "providerCalls": 108,
+  "wrongCases": [
+    "challenge-103"
+  ],
+  "comparisonStatus": {
+    "local": "evaluated on same authored challenge set",
+    "clef": "108 successful native API receipts; not an authenticated app run",
+    "jev": "not_run_paid_approval_required",
+    "modal": "not_run_gpu_approval_required",
+    "reasoning": "not_run_authenticated_owner_vault_required"
+  },
+  "cases": [
+    {
+      "id": "challenge-001",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8894,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3020,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-002",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9817,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-003",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8335,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3017,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-004",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9239,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-005",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7242,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3017,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-006",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.6444,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-007",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8826,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3016,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-008",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8373,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3017,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-009",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9774,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-010",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.6317,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-011",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8933,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3019,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-012",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9252,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3020,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-013",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7418,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3023,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-014",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.5891,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-015",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9158,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3022,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-016",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8263,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3019,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-017",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9338,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-018",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9466,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-019",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8439,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-020",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.6736,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-021",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9496,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3020,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-022",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9506,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3022,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-023",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8395,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-024",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9257,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3022,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-025",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8688,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-026",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8376,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3019,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-027",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9555,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-028",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7804,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3012,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-029",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9076,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-030",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9172,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-031",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9225,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-032",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.6863,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-033",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.6754,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3025,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-034",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.863,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-035",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.874,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-036",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9344,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3020,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-037",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9106,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-038",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7479,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-039",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9206,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-040",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7431,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-041",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.5763,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3024,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-042",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7988,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3019,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-043",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9396,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-044",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7066,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3022,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-045",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.916,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3019,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-046",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7339,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-047",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.5296,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-048",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.935,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-049",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8016,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-050",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.3681,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-051",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.964,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-052",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9321,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3019,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-053",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9063,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-054",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7535,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-055",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9373,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-056",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9388,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-057",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9502,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3016,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-058",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7945,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-059",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9254,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-060",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9486,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3017,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-061",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9466,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3023,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-062",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9626,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3017,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-063",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.955,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3020,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-064",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.5522,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-065",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8418,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-066",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.2736,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-067",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8638,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-068",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9425,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3016,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-069",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9259,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-070",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8858,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-071",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9641,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3024,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-072",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9704,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3020,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-073",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9596,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3022,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-074",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9646,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-075",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9207,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3020,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-076",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.875,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3022,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-077",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9776,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-078",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9455,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-079",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9513,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-080",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9801,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-081",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8441,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3022,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-082",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9564,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3019,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-083",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9698,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3016,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-084",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.5356,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-085",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.6266,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-086",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9762,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3017,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-087",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-088",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9304,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-089",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.4926,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-090",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9191,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-091",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9196,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3020,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-092",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9685,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3017,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-093",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.4666,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-094",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9719,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3019,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-095",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.92,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3018,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-096",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9163,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3021,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-097",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9489,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-098",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.739,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-099",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.9485,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-100",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8447,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3016,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-101",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8053,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3008,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-102",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8293,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3010,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-103",
+      "missing": false,
+      "intentCorrect": false,
+      "leadCorrect": false,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7645,
+      "correct": false,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3008,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-104",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8163,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3008,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-105",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.663,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3011,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-106",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7172,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-107",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.8124,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3014,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    },
+    {
+      "id": "challenge-108",
+      "missing": false,
+      "intentCorrect": true,
+      "leadCorrect": true,
+      "workflowValid": true,
+      "reviewCorrect": true,
+      "topProbability": 0.7828,
+      "correct": true,
+      "providerCalls": 1,
+      "usage": {
+        "input_tokens": 3015,
+        "output_tokens": 0
+      },
+      "provenance": "live_provider_receipt"
+    }
+  ],
+  "modelSuggestedLeadAccuracy": 0.7592592592592593,
+  "resolvedLeadPolicy": "canonical responsibility after model intent; support roles use model noul judgments",
+  "datasetSHA256": "176daf8f1395caf39858270d8cc806ac3574d085a4d2daaa18e7d797168424f6",
+  "contractSHA256": "92d1ae9b92b2a548aee95ae79f39f4f7f3cdb4a17c50fa689d9691d020e62e62",
+  "inputTokens": 325889,
+  "outputTokens": 0,
+  "reviewCount": 57,
+  "applicationGoogleAcceptance": false,
+  "localComparison": {
+    "intentAccuracy": 0.4537037037037037,
+    "leadAccuracy": 0.5462962962962963,
+    "reviewHandling": 1.0,
+    "automaticClearRuleCoverage": 0.08333333333333333,
+    "automaticClearRuleAccuracy": 1.0,
+    "automaticWrongCases": []
+  },
+  "calibrationHoldout": {
+    "fitCount": 54,
+    "holdoutCount": 54,
+    "appliedHoldoutCount": 34,
+    "metrics": {
+      "count": 34,
+      "accuracy": 1.0,
+      "ece": 0.0,
+      "brier": 0.0,
+      "bins": [
+        {
+          "count": 34,
+          "meanProbability": 1.0,
+          "accuracy": 1.0
+        }
+      ]
+    },
+    "activated": false
+  }
+}
