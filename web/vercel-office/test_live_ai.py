@@ -292,7 +292,7 @@ class CohereClientRegression(unittest.TestCase):
     self.assertEqual(req.full_url,"https://api.cohere.ai/v2/chat")
     self.assertEqual([x["role"] for x in body["messages"]],["system","user"])
     self.assertEqual(body["messages"][1]["content"],"Bản thử")
-    self.assertEqual(body["thinking"],{"type":"disabled"})
+    self.assertNotIn("thinking",body);self.assertEqual(body["max_tokens"],4096)
     self.assertNotIn("reasoning_effort",body);self.assertNotIn("tools",body)
     self.assertEqual(op.return_value.open.call_count,1)
  def test_native_400_diagnostic_uses_fixed_categories_only(self):
