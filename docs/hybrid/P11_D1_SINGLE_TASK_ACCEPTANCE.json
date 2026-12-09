@@ -1,0 +1,15 @@
+{
+  "schema": "office.p11.d1-single-task.v2",
+  "databaseId": "8e45288c-8428-4db9-8f24-a891b1e35745",
+  "isolated": true,
+  "passed": 6,
+  "checks": [
+    "changed goal rejected",
+    "wrong role rejected",
+    "stale revision rejected",
+    "other owner rejected",
+    "single task bound",
+    "task link persisted"
+  ],
+  "liveInference": false
+}

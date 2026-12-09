@@ -68,7 +68,7 @@ class Decision(unittest.TestCase):
    with self.subTest(goal=goal):
     r=dispatch_account({"action":"ai_account_decision","expected_owner":OWNER,"goal":goal,"engine":"local"},"fixture",self.bridge,ENV,lambda:NOW)
     self.assertEqual(r["preset"],"quick")
-    self.assertEqual(r["roles"],["atlas","mia","emma"])
+    self.assertEqual(r["roles"],["emma"])
     self.assertEqual(r["routing_hint"],"local")
   for goal in ("Tóm tắt các bài đã có, giữ DOI","Đối chiếu 10.1234/example","Tìm tài liệu nghiên cứu","Rút gọn phần mở đầu rồi nghiên cứu các tài liệu mới"):
    with self.subTest(goal=goal):

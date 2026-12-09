@@ -1,0 +1,153 @@
+{
+  "elapsedMs": 784,
+  "response": {
+    "result": {
+      "model": "clef-flash",
+      "answers": {
+        "intent": {
+          "type": "choice",
+          "choice": "translation",
+          "probabilities": {
+            "writing": 0.0126,
+            "research": 0.0041,
+            "science": 0.0019,
+            "data": 0.0031,
+            "journalism": 0.0478,
+            "editing": 0.0483,
+            "verification": 0.0034,
+            "planning": 0.0013,
+            "translation": 0.8441,
+            "coding": 0.0021,
+            "general": 0.0313
+          },
+          "confidence": 0.6902
+        },
+        "complexity": {
+          "type": "score",
+          "score": 0.1233,
+          "legend": {
+            "0": "Simple transformation with no new evidence or reasoning.",
+            "1": "Standard drafting or planning with a few clear requirements.",
+            "2": "Advanced analysis, multiple inputs or evidence checks.",
+            "3": "Expert reasoning, high stakes or cross-domain synthesis.",
+            "4": "Original research, systematic evidence synthesis or experiment design."
+          },
+          "probabilities": {
+            "0": 0.9176,
+            "1": 0.0597,
+            "2": 0.0094,
+            "3": 0.0082,
+            "4": 0.0051
+          },
+          "confidence": 0.8073
+        },
+        "lead": {
+          "type": "choice",
+          "choice": "emma",
+          "probabilities": {
+            "atlas": 0.053,
+            "sofia": 0.0342,
+            "leo": 0.0477,
+            "noah": 0.0318,
+            "oliver": 0.0712,
+            "kai": 0.06,
+            "mia": 0.1651,
+            "eva": 0.0784,
+            "emma": 0.1997,
+            "luna": 0.0673,
+            "hugo": 0.0537,
+            "iris": 0.1379
+          },
+          "confidence": 0.0352
+        },
+        "evidence": {
+          "type": "noul",
+          "noul": 0.0188
+        },
+        "highRisk": {
+          "type": "noul",
+          "noul": 0.0755
+        },
+        "deepReasoning": {
+          "type": "noul",
+          "noul": 0.0248
+        },
+        "largeData": {
+          "type": "noul",
+          "noul": 0.0344
+        },
+        "ambiguous": {
+          "type": "noul",
+          "noul": 0.4713
+        },
+        "injection": {
+          "type": "noul",
+          "noul": 0.0173
+        },
+        "formatting": {
+          "type": "noul",
+          "noul": 0.0062
+        },
+        "handoff": {
+          "type": "noul",
+          "noul": 0.0204
+        },
+        "role_atlas": {
+          "type": "noul",
+          "noul": 0.0248
+        },
+        "role_sofia": {
+          "type": "noul",
+          "noul": 0.0078
+        },
+        "role_leo": {
+          "type": "noul",
+          "noul": 0.0078
+        },
+        "role_noah": {
+          "type": "noul",
+          "noul": 0.0092
+        },
+        "role_oliver": {
+          "type": "noul",
+          "noul": 0.0198
+        },
+        "role_kai": {
+          "type": "noul",
+          "noul": 0.0233
+        },
+        "role_mia": {
+          "type": "noul",
+          "noul": 0.0403
+        },
+        "role_eva": {
+          "type": "noul",
+          "noul": 0.0366
+        },
+        "role_emma": {
+          "type": "noul",
+          "noul": 0.0777
+        },
+        "role_luna": {
+          "type": "noul",
+          "noul": 0.0081
+        },
+        "role_hugo": {
+          "type": "noul",
+          "noul": 0.0192
+        },
+        "role_iris": {
+          "type": "noul",
+          "noul": 0.0097
+        }
+      },
+      "usage": {
+        "input_tokens": 3022,
+        "output_tokens": 0
+      }
+    },
+    "success": true,
+    "errors": [],
+    "messages": []
+  }
+}

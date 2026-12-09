@@ -1,3 +1,4 @@
+import {decisionAction} from './ai-decisions.mjs';
 import {deviceAction} from './devices.mjs';
 import {aiQuota} from './ai-quota.mjs';
 import {vaultAction} from './ai-vault.mjs';
@@ -134,6 +135,7 @@ export async function dispatch(d,db,env,ctx){
  if(!u||!allowedEmail(env,u.email))fail(401,'Cần đăng nhập Google');const owner=u.id;
  if(action==='status')return {user:userView(u),configured:true};
  if(['device_begin','device_list','device_revoke'].includes(action))return deviceAction(db,owner,d,now);
+ if(['ai_decision_bind_task','ai_decision_bind','ai_decision_reserve','ai_decision_finish','ai_decision_get','ai_decision_list','ai_decision_cache','ai_decision_delete'].includes(action))return decisionAction(db,env,owner,d,now);
  if(['ai_workflow_create','ai_workflow_get','ai_workflow_list'].includes(action))return workflowAction(db,env,owner,d,now);
  if(['ai_vault_list','ai_vault_save','ai_vault_credentials'].includes(action))return vaultAction(db,env,owner,d,now);
  if(['ai_test_status','ai_test_reserve','ai_test_finish','ai_quota_status','ai_quota_get','ai_quota_reserve','ai_quota_finish','ai_task_list','ai_task_get','ai_task_reserve','ai_task_checkpoint','ai_task_finish','ai_task_decide','ai_task_overview'].includes(action))return aiQuota(db,owner,d,now,env);

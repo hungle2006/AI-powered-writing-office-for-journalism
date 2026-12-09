@@ -27,10 +27,12 @@ def run_reserved(*, bridge, token, owner, request_id, goal, namespace, model,
         return on_denied()
 
     terminal = "review"
+    provider_calls = 0
     try:
         # Revalidate approval immediately before the single external call.
         if not recheck():
             raise ValueError("approval changed")
+        provider_calls += 1
         result = invoke()
         if result.get("status") == "ready":
             terminal = "completed"
@@ -48,4 +50,18 @@ def run_reserved(*, bridge, token, owner, request_id, goal, namespace, model,
     except Exception:
         return on_ledger_failure()
 
-    return {**result, "request_id": request_id, "recorded": True}
+    return {**result, "request_id": request_id, "recorded": True, "providerCalls": provider_calls}
+
+
+def workflow_state(workflow):
+    """Read-only projection of the existing fenced ledger, never a second state."""
+    stages=workflow.get('stages',[]) if isinstance(workflow,dict) else []
+    if not stages:return {'state':'pending','authority':'existing_workflow_ledger'}
+    if any(s.get('status')=='failed' for s in stages):state='failed'
+    elif any(s.get('status')=='review' or s.get('decision') in ('rejected','revision_requested') for s in stages):state='needs_review'
+    elif any(s.get('status')=='paused' for s in stages):state='warning'
+    elif any(s.get('status')=='reserved' for s in stages):state='running'
+    elif all(s.get('status')=='completed' and s.get('has_draft') for s in stages):state='completed'
+    else:state='ready'
+    return {'state':state,'authority':'existing_workflow_ledger',
+            'runningConfirmed':False,'note':'Reserved means awaiting recorded outcome; it does not prove active model computation.'}
