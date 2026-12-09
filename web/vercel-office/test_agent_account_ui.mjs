@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as helpers from './public/ai-task-shared.mjs';
-const source=(await readFile(new URL('./public/agent.mjs',import.meta.url),'utf8')).replace("import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=1';","const {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText}=helpers;");
+const source=(await readFile(new URL('./public/agent.mjs',import.meta.url),'utf8')).replace("import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice} from './ai-task-shared.mjs?v=2';","const {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice}=helpers;");
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
 const ids=['agent-workspace','agent-status','provider','fallback','submit-task','agent-consent','agent-save-history','agent-check','refresh','prompt','task-state','task-output','result-empty','copy','events','agent-auth','task-list','provider-note','quota','counter','task-form','agent-review','review-status','review-confirm','review-approve','review-revise','review-reject','command-status','command-metrics','command-roles','command-provider','edit-saved-draft','agent-role','handoff-draft','handoff-note'];
 const tick=()=>new Promise(r=>setImmediate(r));
@@ -17,7 +17,7 @@ function fixture({enabled=true,unlimitedTasks=false,pending=null,logged=true,sav
  new Function('document','fetch','sessionStorage','crypto','Option','matchMedia','navigator','helpers',source)(document,fetch,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{randomUUID:()=> (++seq===1?'aaaaaaaa':'bbbbbbbb')+'-1111-1111-1111-111111111111'},function(t,v){this.text=t;this.value=v},()=>({matches:false}),{},helpers);
  return {n,calls,storage};
 }
-test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=manual-resend-6'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
+test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=soft-wait-7'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
 test('Agent permits manual resend of same task with fresh consent and a new ID',async()=>{
  let recovery='unknown';const {n,calls,storage}=fixture({recovery:()=>recovery});await tick();assert.equal(n['submit-task'].disabled,true);n.provider.value='0';n.provider.onchange();n.prompt.value='fixture';n.prompt.events.input();
  n['agent-consent'].checked=true;n['agent-consent'].events.change();assert.equal(n['submit-task'].disabled,false);await n['task-form'].onsubmit({preventDefault(){}});

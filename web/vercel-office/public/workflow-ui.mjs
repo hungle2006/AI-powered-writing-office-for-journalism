@@ -1,4 +1,5 @@
 // Explicit, tab-driven orchestration. No stored credentials, no auto-resume or replay.
+import {taskWaitNotice} from './ai-task-shared.mjs?v=2';
 const $=id=>document.getElementById(id);
 const roles=[['atlas','Atlas','Điều phối'],['sofia','Sofia','Nghiên cứu'],['leo','Leo','Dữ liệu'],['noah','Noah','Phân tích'],['oliver','Oliver','Trích dẫn'],['kai','Kai','Xác minh nguồn'],['mia','Mia','Viết nội dung'],['eva','Eva','Kiểm chứng'],['emma','Emma','Biên tập'],['luna','Luna','Định dạng'],['hugo','Hugo','Kiểm định'],['iris','Iris','Bàn giao']];
 const core=['atlas','sofia','mia','eva','emma'];
@@ -11,13 +12,13 @@ const resetDraft=()=>{$('workflow-draft').textContent='';$('workflow-draft').hid
 const clearPreview=()=>{prepared=null;$('workflow-run-consent').checked=false;$('workflow-input').hidden=true;$('workflow-input').textContent=''};
 const clearConsent=()=>{clearPreview();$('workflow-consent').checked=false;$('workflow-run-consent').checked=false};
 async function api(action,data={}){
- const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),action==='ai_account_workflow_step'?195000:action==='ai_account_decision'&&data.engine==='modal'?165000:12000);
+ const controller=action==='ai_account_workflow_step'?null:new AbortController();
+ const timeout=controller?setTimeout(()=>controller.abort(),action==='ai_account_decision'&&data.engine==='modal'?165000:12000):null;
  try{
-  const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:controller.signal});
+  const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:controller?.signal});
   const j=await r.json();if(!r.ok)throw Error(j.error||'Không thể kết nối bộ điều phối');return j;
  }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ phản hồi');throw e}
- finally{clearTimeout(timeout)}
+ finally{if(timeout!==null)clearTimeout(timeout)}
 }
 function readySlot(s){return s?.has_key===true&&s.task_allowed!==false&&Number.isSafeInteger(s.approved_until)&&s.approved_until>Date.now()/1000&&taskProviders.has(s.provider)}
 function slotIssue(s){if(s?.has_key===true&&!taskProviders.has(s.provider))return s.provider+(testProviders.has(s.provider)?' · chỉ kiểm tra mẫu':' · chưa bật nhiệm vụ');if(s?.task_allowed===false)return s.provider+' · model chưa được bật cho nhiệm vụ thật';return 'Chưa có kết nối được duyệt hoặc đã hết hạn'}
@@ -186,15 +187,18 @@ $('workflow-next').onclick=async()=>{
  if($('workflow-next').disabled)return;
  const id=current.workflow_id,stage=nextStage(),expectedOwner=owner,input_sha256=prepared.input_sha256;
  running=true;clearPreview();resetDraft();renderWorkflow();
+ const stopNotice=taskWaitNotice(stage.role,seconds=>{if(running&&owner===expectedOwner&&current?.workflow_id===id)status('Đã chờ '+seconds+' giây · '+stage.role+' vẫn đang xử lý. Đợi bản nháp trước khi chuyển bước.');});
  try{
   status('Đang thực hiện '+stage.role+'; không gửi lại nếu chưa rõ kết quả.');
   const r=await api('ai_account_workflow_step',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,consent:true,input_sha256});
+  stopNotice();
   await verifyOwner(expectedOwner);
   if(r.workflow?.workflow_id!==id||!Array.isArray(r.workflow.stages))throw Error('Chưa xác minh được trạng thái');
   if(!reportStep(r.workflow,stage.request_id,r.message)){
    current=null;status(r.message||'Chưa xác minh được bước. Bấm Kiểm tra cấu hình; hệ thống không tự gửi lại.');
   }
  }catch(e){
+  stopNotice();
   current=null;
   // A lost HTTP response does not establish whether the provider call ran.
   // Reconcile the original stage from Cloud once, without sending anything to AI.
@@ -205,7 +209,7 @@ $('workflow-next').onclick=async()=>{
   }
   status(e.message+' · Bấm Kiểm tra cấu hình trước khi tiếp tục. Hệ thống không tự gửi lại.');
  }
- finally{running=false;renderWorkflow()}
+ finally{stopNotice();running=false;renderWorkflow()}
 };
 window.addEventListener('pagehide',()=>{sessionEpoch++;clearOwner();renderRoles();renderWorkflow()});
 window.addEventListener('pageshow',e=>{if(e.persisted){clearOwner();renderRoles();renderWorkflow();if($('workflow-panel').open&&!running&&!busy)refresh()}});

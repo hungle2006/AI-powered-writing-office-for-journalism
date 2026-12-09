@@ -214,6 +214,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  if reservation.get("granted") is not True:
   message="Kiểm tra quá nhanh; thử lại sau 60 giây. Không trừ quota nhiệm vụ." if reservation.get("status")=="test_rate_limited" else "Quota hết hoặc yêu cầu đã được ghi nhận; không gọi lại."
   return {"status":"paused","request_id":req,"message":message,"reservation":reservation.get("status")}
+ step_deadline=time.monotonic()+live_ai.STEP_PROVIDER_BUDGET_SECONDS if mode=="task" else None
  # Never replay an ambiguous upstream failure. Only an explicit 429 can fall back.
  def bounded(slot,key,role,task,mode):
   # Approval can expire while the request waits for its reservation or primary.
@@ -232,8 +233,8 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    try:bridge("ai_task_checkpoint",**args,draft=text,provider=slot[0],model=slot[1])
    except Exception:pass # Final fenced write may still succeed; never retry inference.
   try:
-   if adapter is live_ai.call_provider and persist and slot[0]=="Google Gemini":
-    return adapter(slot,key,role,task,mode,progress=checkpoint)
+   if adapter is live_ai.call_provider:
+    return adapter(slot,key,role,task,mode,progress=checkpoint if persist and slot[0]=="Google Gemini" else None,step_deadline=step_deadline)
    return adapter(slot,key,role,task,mode)
   except live_ai.Problem as e:
    if e.status==503:raise live_ai.Problem(502,str(e) if e.diagnostic else "Nhà cung cấp tạm thời không khả dụng (HTTP 503); không gửi lại",e.diagnostic) from None

@@ -34,3 +34,15 @@ export function quotaHint(data){
 export function incompleteText(data){
  return (data.message||data.status||'Không hoàn tất')+(typeof data.partial_text==='string'&&data.partial_text.trim()?'\n\nNỘI DUNG MỘT PHẦN — CHƯA HOÀN CHỈNH, KHÔNG ĐƯỢC PHÊ DUYỆT\n'+data.partial_text:'')+diagnosticText(data);
 }
+
+// A soft notification, never a cancellation or a trigger for more API calls.
+export const TASK_WAIT_NOTICE_SECONDS=Object.freeze({
+ atlas:85,sofia:90,leo:65,oliver:70,mia:95,noah:90,
+ eva:75,kai:95,emma:110,luna:105,hugo:90,iris:70,
+});
+export function taskWaitNotice(role,render,{schedule=setTimeout,cancel=clearTimeout}={}){
+ const seconds=Object.hasOwn(TASK_WAIT_NOTICE_SECONDS,role)?TASK_WAIT_NOTICE_SECONDS[role]:null;
+ if(seconds===null)return ()=>{};
+ const timer=schedule(()=>render(seconds),seconds*1000);
+ return ()=>cancel(timer);
+}

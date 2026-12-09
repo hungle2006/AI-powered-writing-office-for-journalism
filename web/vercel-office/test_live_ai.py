@@ -2,7 +2,7 @@ import unittest,json,io
 from http.client import IncompleteRead, RemoteDisconnected
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
-from live_ai import execute,authorized,Problem,catalog,call_provider
+from live_ai import execute,authorized,Problem,catalog,call_provider,ROLES,STEP_PROVIDER_BUDGET_SECONDS
 A={"provider":"Groq","model":"test-model","connection":"primary"}
 B={"provider":"OpenRouter Free","model":"test/model:free","connection":"backup"}
 ENV={"OFFICE_AI_ACCESS_TOKEN":"x"*40,"OFFICE_AI_KEY_A":"test-key-a","OFFICE_AI_KEY_B":"test-key-b","OFFICE_AI_FREE_CONNECTIONS":json.dumps([{**A,"key_env":"OFFICE_AI_KEY_A","free_confirmed":True},{**B,"key_env":"OFFICE_AI_KEY_B","free_confirmed":True}])}
@@ -247,6 +247,48 @@ class GroqClientRegression(unittest.TestCase):
     self.assertNotIn("private-key",json.dumps(r))
     self.assertEqual(len(r["attempts"]),1)
 
+class TaskWaitPolicy(unittest.TestCase):
+ def test_all_roles_can_continue_past_notice_before_service_limit(self):
+  now=[100.]
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  for role in ROLES:
+   now[0]=100.
+   def late(req,timeout):
+    self.assertEqual(timeout,145)
+    now[0]+=120
+    return Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK"}}]}')
+   with self.subTest(role=role),patch("live_ai.time.monotonic",side_effect=lambda:now[0]),patch("live_ai.build_opener") as opener:
+    opener.return_value.open.side_effect=late
+    result=call_provider(("Groq","test-model","fixture"),"synthetic",role,"draft","task")
+    self.assertEqual(result.diagnostic["elapsed_ms"],120000)
+    self.assertEqual(opener.return_value.open.call_count,1)
+ def test_expired_shared_deadline_does_not_dispatch_a_second_request(self):
+  with patch("live_ai.time.monotonic",return_value=150),patch("live_ai.build_opener") as opener:
+   with self.assertRaises(Problem) as err:
+    call_provider(("Groq","test-model","fixture"),"synthetic","emma","draft","task",step_deadline=149)
+   self.assertEqual(err.exception.diagnostic["code"],"timeout")
+   opener.return_value.open.assert_not_called()
+ def test_explicit_429_fallback_has_only_the_remaining_step_budget(self):
+  now=[100.]
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  def dispatch(req,timeout):
+   timeouts.append(timeout)
+   if len(timeouts)==1:
+    now[0]=175.
+    raise HTTPError(req.full_url,429,"bounded rate limit",{},io.BytesIO(b""))
+   return Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK"}}]}')
+  timeouts=[]
+  with patch("live_ai.time.monotonic",side_effect=lambda:now[0]),patch("live_ai.build_opener") as opener:
+   opener.return_value.open.side_effect=dispatch
+   result=execute({**D,"mode":"task","role":"atlas","task":"draft"},ENV)
+  self.assertEqual(result["slot"],"fallback")
+  self.assertEqual(timeouts,[145,70])
+  self.assertEqual(result["diagnostic"]["timeout_seconds"],70)
+
 class CohereClientRegression(unittest.TestCase):
  def test_compatibility_request_and_visible_response(self):
   class Response(io.BytesIO):
@@ -268,7 +310,7 @@ class CohereClientRegression(unittest.TestCase):
      self.assertEqual(body["max_tokens"],256 if mode=="test" else 4096)
      self.assertEqual([x["role"] for x in body["messages"]],["user"] if mode=="test" else ["developer","user"])
      self.assertEqual(body.get("reasoning_effort"),None if model=="command-a-03-2025" else "none")
-     self.assertEqual(opener.return_value.open.call_args.kwargs["timeout"],25 if mode=="test" else 40)
+     self.assertAlmostEqual(opener.return_value.open.call_args.kwargs["timeout"],25 if mode=="test" else 145,delta=0.5)
      self.assertEqual(opener.return_value.open.call_count,1)
  def test_command_a_plus_task_uses_native_cohere_and_safe_text(self):
   class Response(io.BytesIO):
