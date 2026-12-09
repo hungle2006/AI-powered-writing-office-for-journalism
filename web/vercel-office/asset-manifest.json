@@ -438,13 +438,13 @@
     },
     {
       "path": "hybrid.html",
-      "size": 8364,
-      "sha1": "0a998c718976169de1cefd75dbcad612f65e5b29"
+      "size": 8448,
+      "sha1": "a02d66aa505c56859e1f1d72a0d9c31d4edddc74"
     },
     {
       "path": "hybrid.mjs",
-      "size": 13260,
-      "sha1": "7a9bf357e64fb3dd45af2dc2e256faa7601b985d"
+      "size": 13982,
+      "sha1": "f3b7bfa83d8411544ca9035344b8f8400512b7bc"
     },
     {
       "path": "index.html",

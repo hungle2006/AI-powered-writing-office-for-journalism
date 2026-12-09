@@ -66,7 +66,7 @@ try {
       await el('#files').setInputFiles([
         upload('Đề cương — ' + 'tên-tệp-rất-dài-'.repeat(10) + '.txt', 'Dữ liệu mẫu, không phải tài liệu thật.'),
         upload('thongke.csv', 'Mẫu,Số ca\nA,10\nB,14\n'),
-        upload('loi.json', '{sai'),
+        upload('loi.json', 'DO_NOT_LEAK_JSON_INPUT'),
         upload('tailieu.pdf', 'metadata'),
         upload('.env', 'excluded'),
       ]);
@@ -105,6 +105,9 @@ try {
       assert.equal(pack.schema, 'awo-evidence-v1');
       assert.equal(pack.containsExcerpts, false);
       assert.equal(pack.files.length, 3);
+      assert.match(pack.files.find(file => file.path === 'loi.json').error, /JSON không hợp lệ/);
+      assert.ok(!JSON.stringify(pack).includes('DO_NOT_LEAK_JSON_INPUT'));
+      assert.ok(!(await el('#output').innerText()).includes('DO_NOT_LEAK_JSON_INPUT'));
       if (compact) await el('#desk-tab-task').click();
       await el('#excerpt').check();
       assert.equal(await el('#export').isDisabled(), true);

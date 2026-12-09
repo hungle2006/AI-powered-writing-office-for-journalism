@@ -12,6 +12,11 @@ const LABELS = {
   metadata: 'Chỉ danh mục', excluded: 'Bỏ qua an toàn',
 };
 const state = { items: [], selected: new Set(), pack: null, busy: false };
+const SAFE_CSV_ERRORS = new Set([
+  'CSV trống',
+  'CSV không hợp lệ sau dấu ngoặc kép',
+  'CSV có trường chưa đóng ngoặc kép',
+]);
 const number = new Intl.NumberFormat('vi-VN');
 const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const readable = item => ['csv', 'json', 'text'].includes(item.kind) && item.file.size <= MAX_BYTES;
@@ -28,6 +33,12 @@ function message(text, tone = 'neutral', announce = true) {
   $('status').textContent = text;
   $('status').dataset.tone = tone;
   if (announce) $('desk-announcement').textContent = text;
+}
+
+function fileWarning(text = '') {
+  const status = $('selection-warning');
+  status.hidden = !text;
+  status.textContent = text;
 }
 
 function exportMessage(text, tone = 'neutral') {
@@ -65,6 +76,7 @@ function updateControls() {
 }
 
 function selectionMessage() {
+  fileWarning();
   if (!state.items.length) message('Chọn nguồn để bắt đầu.');
   else if (!state.selected.size) message('Chưa chọn tệp có thể phân tích. Chọn tệp CSV, JSON hoặc văn bản không quá 2 MB.', 'warning');
   else message('Đã chọn ' + state.selected.size + ' tệp. Bạn có thể phân tích cục bộ.');
@@ -110,7 +122,9 @@ function renderList({ resetScroll = false } = {}) {
     check.addEventListener('change', () => {
       if (check.checked && state.selected.size >= MAX_FILES) {
         check.checked = false;
-        message('Đã chọn tối đa 40 tệp. Bỏ chọn một tệp để thêm tệp khác.', 'warning');
+        const warning = 'Đã chọn tối đa 40 tệp. Bỏ chọn một tệp để thêm tệp khác.';
+        fileWarning(warning);
+        message(warning, 'warning');
         return;
       }
       if (check.checked) state.selected.add(item.id);
@@ -254,7 +268,12 @@ $('analyze').addEventListener('click', async () => {
       try {
         results.push({ ...meta, ...await analyzeFile(item, opts.excerpt) });
       } catch (error) {
-        results.push({ ...meta, error: String(error.message).slice(0, 200) });
+        // A JSON parser can include the actual input in its error message.
+        // Never put raw parser errors in the UI or exported pack.
+        const safeError = item.kind === 'json' ? 'JSON không hợp lệ hoặc không đọc được.'
+          : item.kind === 'csv' && SAFE_CSV_ERRORS.has(error?.message) ? error.message
+          : 'Không thể đọc tệp này.';
+        results.push({ ...meta, error: safeError });
       }
     }
     await waitForNavIdle();
