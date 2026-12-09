@@ -20,16 +20,15 @@ for p in sorted(pub.rglob("*.bin")):
  dest,row=encode(p);buffers[p.resolve()]=dest;report.append(row)
 manifest=json.loads((pub/"agents.json").read_text());models=[(pub/manifest["office_asset"],manifest,"office_asset")]+[(pub/a["asset"],a,"asset") for a in manifest["agents"]]
 for p,obj,key in models:
- d=json.loads(p.read_text());old=json.loads(p.read_text())
+ raw=p.read_text()
+ old,d=json.loads(raw),json.loads(raw)  # Independent baseline for round-trip verification.
  for buf in d["buffers"]:
   if "uri" not in buf:continue
   original=(p.parent/buf["uri"]).resolve()
   if original in buffers:buf["uri"]=buffers[original].relative_to(p.parent).as_posix()
  def normalize(x):
-  x=json.loads(json.dumps(x))
-  for b in x["buffers"]:
-   if "uri" in b:b["uri"]=b["uri"].removesuffix(".gz").removesuffix(".zst")
-  return x
+  return {**x,"buffers":[{**b,"uri":b["uri"].removesuffix(".gz").removesuffix(".zst")}
+                         if "uri" in b else b for b in x["buffers"]]}
  assert normalize(d)==normalize(old),p
  p.write_text(json.dumps(d,separators=(",",":"),ensure_ascii=False))
  dest,row=encode(p);obj[key]=str(dest.relative_to(pub));report.append(row)

@@ -3,7 +3,7 @@
 Provider confidence and P(correct) are different. Calibration applies only to
 an exact model revision, protocol and evaluation population, never universally.
 """
-import json,math
+import math
 from decision_questions import PROTOCOL
 
 

@@ -2,7 +2,7 @@ name: Hybrid source recovery
 on:
   push:
     branches: ['main', 'work/**']
-    paths:
+    paths: &recovery_paths
       - 'scripts/recover_production_ui.py'
       - 'scripts/audit_production_source.py'
       - 'docs/hybrid/production-baseline.json'
@@ -12,15 +12,7 @@ on:
       - 'web/vercel-office/build_ui.py'
       - 'web/vercel-office/asset-manifest.json'
   pull_request:
-    paths:
-      - 'scripts/recover_production_ui.py'
-      - 'scripts/audit_production_source.py'
-      - 'docs/hybrid/production-baseline.json'
-      - '.github/workflows/hybrid-source-recovery.yml'
-      - 'services/ai/api_router_foundation.py'
-      - 'services/ai/test_api_router_foundation.py'
-      - 'web/vercel-office/build_ui.py'
-      - 'web/vercel-office/asset-manifest.json'
+    paths: *recovery_paths
   workflow_dispatch:
 permissions:
   contents: read

@@ -129,7 +129,8 @@ class Memory:
             ORDER BY created DESC,id''',(owner,project,role,self.queue.clock())).fetchall()
         results = []
         for row in rows:
-            if all(t in _fold(row['title']+' '+row['content']) for t in tokens):
+            text = _fold(row['title'] + ' ' + row['content']) if tokens else ''
+            if all(t in text for t in tokens):
                 results.append(self._view(row))
                 if len(results)==limit:
                     break

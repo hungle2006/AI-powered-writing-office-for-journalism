@@ -16,6 +16,18 @@ class ScientificRuntimeTests(unittest.TestCase):
             hit=self.invoke(op,query="AI scores")["matches"][0]
             self.assertEqual(hit["text"],self.project["sources"][0]["text"][hit["start"]:hit["end"]])
             self.assertEqual(hit["source_id"],"S1")
+    def test_retrieval_ranking_preserves_source_order_and_offsets(self):
+        self.project["sources"] = [
+            {"title": "First", "text": "  AI results. Evidence results."},
+            {"title": "Second", "text": "AI results."},
+            {"title": "Third", "text": "Other results."},
+        ]
+        matches = self.invoke("evidence", query="AI evidence")["matches"]
+        self.assertEqual([(m["source_id"], m["start"], m["text"], m["relevance"]) for m in matches], [
+            ("S1", 14, "Evidence results.", 0.98082925),
+            ("S1", 2, "AI results.", 0.47000363),
+            ("S2", 0, "AI results.", 0.47000363),
+        ])
     def test_stats(self):
         r=self.invoke("statistics",values=[1,2,3])
         self.assertEqual(r["mean"],2)

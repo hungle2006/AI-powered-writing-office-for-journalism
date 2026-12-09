@@ -7,7 +7,7 @@ import sqlite3
 import time
 import unicodedata
 from pathlib import Path
-from urllib.parse import urlsplit, urljoin
+from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 from xml.etree.ElementTree import ParseError
 from .fetch import canonical, fetch, FetchError, UA

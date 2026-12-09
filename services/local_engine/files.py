@@ -175,18 +175,18 @@ def csv_evidence(grant, name, *, split):
             rows += 1
             if rows > 20000 or len(row) != len(headers):
                 raise Denied('CSV row budget or column count invalid')
-            for i, value in enumerate(row):
-                s = summaries[i]
-                if not value.strip():
+            for s, value in zip(summaries, row):
+                value = value.strip()
+                if not value:
                     s['missing'] += 1
                     continue
                 try:
-                    number = Decimal(value.strip())
+                    number = Decimal(value)
                 except InvalidOperation:
                     s['non_numeric'] += 1
                     continue
-                if (not number.is_finite() or len(number.as_tuple().digits) > 30
-                        or abs(number.as_tuple().exponent) > 30):
+                fields = number.as_tuple()
+                if not number.is_finite() or len(fields.digits) > 30 or abs(fields.exponent) > 30:
                     raise Denied('Non-finite or excessive numeric precision')
                 s['count'] += 1
                 s['sum'] += number

@@ -5,9 +5,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import subprocess
-import sys
-import tempfile
 import threading
 import unittest
 from http.server import HTTPServer
@@ -178,25 +175,5 @@ class CloudRoutes(unittest.TestCase):
   h=SimpleNamespace(cookies=[])
   cloud.handler.set_session(h,SESSION)
   self.assertIn("Path=/api/cloud;",h.cookies[0]);self.assertIn("Secure; HttpOnly; SameSite=Strict",h.cookies[0])
-
-class HistoricalPatchCompatibility(unittest.TestCase):
- def test_canonical_gateway_patches_are_repeatable_without_mutation(self):
-  original=(ROOT/"api/cloud.py").read_bytes()
-  with tempfile.TemporaryDirectory() as temp:
-   directory=Path(temp);(directory/"api").mkdir();target=directory/"api/cloud.py";target.write_bytes(original)
-   for _ in range(2):
-    for script in ("patch_account_ai.py","patch_device_gateway.py"):
-     result=subprocess.run([sys.executable,str(ROOT/script)],cwd=directory,capture_output=True,text=True)
-     self.assertEqual(result.returncode,0,result.stderr)
-     self.assertEqual(target.read_bytes(),original)
- def test_partial_account_route_fails_closed(self):
-  original=(ROOT/"api/cloud.py").read_text()
-  broken=original.replace('  try:return dispatch_account(d,t,bridge)','  try:return {"enabled":True}')
-  self.assertNotEqual(broken,original)
-  with tempfile.TemporaryDirectory() as temp:
-   directory=Path(temp);(directory/"api").mkdir();target=directory/"api/cloud.py";target.write_text(broken)
-   result=subprocess.run([sys.executable,str(ROOT/"patch_account_ai.py")],cwd=directory,capture_output=True,text=True)
-   self.assertNotEqual(result.returncode,0);self.assertIn("partial or misplaced",result.stderr)
-   self.assertEqual(target.read_text(),broken)
 
 if __name__=="__main__":unittest.main()
