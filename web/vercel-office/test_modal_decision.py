@@ -57,7 +57,9 @@ class ModalDecision(unittest.TestCase):
  def test_status_read_only_local_never_calls_gpu(self):
   with patch.object(modal,"transport") as api:
    s=dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,ENV,lambda:NOW)
-   self.assertTrue(s["modalEnabled"]);self.assertTrue(s["modalConfigured"])
+   self.assertTrue(s["modalEnabled"]);self.assertTrue(s["modalConfigured"]);self.assertEqual(s["modalStatus"],"ready")
+   s=dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,{**ENV,"OFFICE_MODAL_APPROVED_UNTIL":""},lambda:NOW)
+   self.assertFalse(s["modalEnabled"]);self.assertEqual(s["modalStatus"],"approval_expiry_required")
    s=dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,{**ENV,"OFFICE_MODAL_ENABLED":"0"},lambda:NOW)
    self.assertFalse(s["modalEnabled"]);self.assertTrue(s["modalConfigured"])
    self.assertEqual(self.decision(engine="local",goal="Viết lại câu này")["routing_hint"],"local")
