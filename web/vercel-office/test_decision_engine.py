@@ -1,4 +1,4 @@
-import unittest,json,io
+import unittest
 from unittest.mock import patch
 from account_ai import dispatch_account,Problem
 import decision_engine as engine
@@ -16,53 +16,18 @@ class Decision(unittest.TestCase):
   if action=="ai_quota_finish":return {"status":kw["status"]}
   raise AssertionError(action)
  def run_decision(self,env=None,**kw):
-  return dispatch_account({"action":"ai_account_decision","expected_owner":OWNER,"goal":"Viết bài báo khoa học","engine":"jev","request_id":REQ,"paid_consent":True,**kw},"fixture",self.bridge,env or {},lambda:NOW)
- def test_local_and_disabled(self):
-  with patch.object(engine,"jev_choice") as api:
-   r=self.run_decision(engine="local");self.assertEqual(r["preset"],"science");self.assertEqual(r["source"],"local")
-   with self.assertRaises(Problem):self.run_decision()
-   with self.assertRaises(Problem):self.run_decision(ENV,paid_consent=False)
-   with self.assertRaises(Problem):self.run_decision({**ENV,"OFFICE_JEV_OWNER":"other"})
-   with self.assertRaises(Problem):self.run_decision({**ENV,"OFFICE_JEV_APPROVED_UNTIL":str(NOW)})
-   api.assert_not_called();self.assertNotIn("ai_quota_reserve",self.calls)
- def test_paid_opt_in_once_and_no_replay(self):
-  with patch.object(engine,"jev_choice",return_value=engine.recommendation("science","jev",0.9)) as api:
-   r=self.run_decision(ENV);self.assertTrue(r["recorded"]);self.assertEqual(r["status"],"ready")
-   self.assertEqual(self.run_decision(ENV)["status"],"review");api.assert_called_once()
- def test_ambiguous_error_never_retried(self):
-  with patch.object(engine,"jev_choice",side_effect=TimeoutError("secret")) as api:
-   r=self.run_decision(ENV);self.assertEqual(r["status"],"review");self.assertNotIn("secret",str(r));api.assert_called_once()
- def test_http_contract_and_invalid_choice(self):
-  class Response(io.BytesIO):
-   def __enter__(self):return self
-   def __exit__(self,*args):self.close()
-  probs={k:1 if k=="science" else 0 for k in engine.PRESETS}
-  for choice,confidence,valid in (("science",0.9,True),("science",0.4,True),("unknown",0.9,False)):
-   with self.subTest(choice=choice,confidence=confidence),patch.object(engine,"build_opener") as op:
-    op.return_value.open.return_value=Response(json.dumps({"answers":{"workflow":{"type":"choice","choice":choice,"confidence":confidence,"probabilities":probs}}}).encode())
-    if valid:self.assertEqual(engine.jev_choice("fixture","fixture-key")["status"],"ready" if confidence>=0.75 else "review")
-    else:
-     with self.assertRaises(ValueError):engine.jev_choice("fixture","fixture-key")
-    req=op.return_value.open.call_args.args[0];body=json.loads(req.data);self.assertEqual(req.full_url,engine.ENDPOINT);self.assertEqual(req.get_header("Authorization"),"Bearer fixture-key");self.assertEqual(body["model"],"jev-latest");self.assertEqual(set(body["questions"]["workflow"]["criteria"]),set(engine.PRESETS))
-
- def test_recheck_after_reservation_and_ledger_failure(self):
-  original=self.bridge
-  env=dict(ENV)
-  def revoke(action,**kw):
-   result=original(action,**kw)
-   if action=="ai_quota_reserve":env["OFFICE_JEV_ENABLED"]="0"
-   return result
-  self.bridge=revoke
-  with patch.object(engine,"jev_choice") as api:
-   self.assertEqual(self.run_decision(env)["status"],"review");api.assert_not_called()
-  self.bridge=original;self.reserved=False
-  def fail_finish(action,**kw):
-   if action=="ai_quota_finish":return {"status":"unknown"}
-   return original(action,**kw)
-  self.bridge=fail_finish
-  with patch.object(engine,"jev_choice",return_value=engine.recommendation("science","jev",.9)) as api:
-   result=self.run_decision(ENV);self.assertEqual(result["status"],"review");self.assertNotIn("recorded",result);api.assert_called_once()
-
+  return dispatch_account({"action":"ai_account_decision","expected_owner":OWNER,"goal":"Viết bài báo khoa học","engine":"local","request_id":REQ,**kw},"fixture",self.bridge,env or {},lambda:NOW)
+ def test_local_and_retired_jev(self):
+  with patch.object(engine.modal_decision,"transport") as api, patch.object(engine.atlas_cloud,"decide") as clef:
+   r=self.run_decision();self.assertEqual(r["preset"],"science");self.assertEqual(r["source"],"local")
+   # Stale clients and old credentials cannot revive the removed paid route.
+   for env in ({},ENV):
+    with self.assertRaises(Problem) as caught:self.run_decision(env,engine="jev",paid_consent=True,save_decision=True)
+    self.assertEqual(caught.exception.status,400)
+   api.assert_not_called();clef.assert_not_called();self.assertNotIn("ai_quota_reserve",self.calls);self.assertNotIn("ai_decision_reserve",self.calls)
+ def test_legacy_status_reports_disabled_and_modal_model(self):
+  r=dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,ENV,lambda:NOW)
+  self.assertFalse(r["jevEnabled"]);self.assertEqual(r["model"],engine.modal_decision.MODEL)
  def test_vietnamese_editing_and_citation_cues(self):
   for goal in ("Đổi tiêu đề cho gọn","Rút gọn đoạn mở bài, không cần nghiên cứu thêm","Viết lại lời mở đầu cho gọn","Rewrite this paragraph without further research"):
    with self.subTest(goal=goal):
