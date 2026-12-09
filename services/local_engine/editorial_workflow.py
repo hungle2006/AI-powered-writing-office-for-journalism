@@ -1,6 +1,6 @@
 """Local 12-role editorial DAG. External roles remain paused until authorized integration exists."""
-import json,re
-from .queue import Queue,ROLES
+import re
+from .queue import ROLES
 from .files import Denied
 def plan(pack,kind,topic):
  if kind not in ("journalism","academic") or not isinstance(topic,str) or not 1<=len(topic.strip())<=180:raise Denied("Invalid workflow")
