@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {webkit,devices} from 'playwright-core';
+import {webkit,chromium,devices} from 'playwright-core';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
 const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.json':'application/json'};
 const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;if(path.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'});res.end('{"error":"fixture"}');return}const file=resolve(root,'.'+(path==='/'?'/index.html':path));if(!file.startsWith(root+sep))throw Error('invalid path');const data=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
@@ -11,15 +11,16 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
- browser=await webkit.launch({headless:true});
+ browser=process.env.OFFICE_CHROMIUM_PATH?await chromium.launch({headless:true,executablePath:process.env.OFFICE_CHROMIUM_PATH,args:['--no-sandbox']}):await webkit.launch({headless:true});
  const {defaultBrowserType,...device}=devices['iPhone 13'];
- for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390}]){
-  const context=await browser.newContext({...device,viewport,screen:viewport});
+ for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]){
+  const context=await browser.newContext({...viewport.width<1000?device:{},viewport,screen:viewport});
   try{
    const page=await context.newPage(),errors=[];let heavy=0,imports=0;
    page.on('pageerror',e=>errors.push(e.message));
    page.on('request',r=>{if(/\/(?:characters|textures|room|details)\//.test(new URL(r.url()).pathname))heavy++});
    await page.route('**/app.mjs?*',async route=>{imports++;await route.fulfill({contentType:'text/javascript',body:'window.fixtureOfficeLoaded=true;'})});
+   if(viewport.width<1000 && !process.env.OFFICE_AGENT_READER_ONLY){
    await page.goto(origin+'/',{waitUntil:'load'});
    await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
    await page.locator('#office-global-nav.liquid-ready').waitFor();
@@ -53,6 +54,50 @@ try{
    await page.locator('#office-tab').click();await page.waitForFunction(()=>window.fixtureOfficeLoaded===true);
    assert.equal(imports,1);assert.deepEqual(errors,[]);
    console.log('MOBILE_WEBKIT PASS '+JSON.stringify({viewport,layout,inputFont:font,imports,heavy}));
+   }
+   const roleNames=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
+   const taskId='bbbbbbbb-1111-1111-1111-111111111111',workflowId='cccccccc-1111-1111-1111-111111111111', owner='fixture';
+   const slot={provider:'Groq',model:'fixture-model',connection:'fixture',has_key:true,approved_until:Math.floor(Date.now()/1000)+86400};
+   const draft='## Bản nháp tiếng Việt\n\n- Dữ kiện thứ nhất.\n- Không tự công bố.\n\n'+('Dòng văn bản dài để kiểm tra xuống dòng trên màn hình nhỏ. '.repeat(65))+'\n\nDòng cuối để kiểm tra cuộn.';
+   const task={request_id:taskId,title:'Nhiệm vụ kiểm thử',role:'iris',status:'completed',draft,provider:'Groq',model:'fixture-model',review_sha256:'a'.repeat(64)};
+   const workflow={workflow_id:workflowId,goal:'Quy trình kiểm thử',stages:[{role:'iris',request_id:taskId,status:'completed',has_draft:true,primary:slot}]};
+   let requestedAI=0;
+   await page.route('**/api/cloud',async route=>{
+    const {action}=route.request().postDataJSON();
+    if(action==='ai_account_run'||action==='ai_account_workflow_step')requestedAI++;
+    const body={
+     status:{user:{id:owner}},ai_account_status:{enabled:true,freeOnly:true,code:'ready',remainingRequests:10,approvedConnections:[slot]},
+     ai_account_history:{tasks:[task]},ai_account_task:{task},agent_list:{tasks:[]},
+     ai_account_workflow_list:{enabled:true,owner_id:owner,workflows:[workflow]},
+     ai_account_workflow_get:{workflow},ai_account_vault_list:{enabled:true,owner_id:owner,providers:['Groq'],roles:roleNames.map(role=>({role,primary:slot,revision:1}))}
+    }[action]||{};
+    await route.fulfill({json:body});
+   });
+   await page.goto(origin+'/agent.html',{waitUntil:'load'});
+   await page.locator('#agent-status').filter({hasText:'Free Only'}).waitFor({timeout:8000});
+   await page.getByText('Điều phối nhiều Agent · RC3.4',{exact:true}).click();
+   await page.getByText(/Cấu hình đã tải/).waitFor();
+   await page.locator('#workflow-list').selectOption(workflowId);
+   await page.getByRole('button',{name:'Xem bản nháp',exact:true}).click();
+   await page.getByRole('heading',{name:'Bản nháp tiếng Việt',exact:true}).waitFor();
+   assert.equal(await page.locator('#agent-workspace').getAttribute('data-pane'),'result');
+   assert.equal(await page.locator('#result-context').textContent(),'Iris · Groq · fixture-model');
+   assert.equal(await page.locator('#task-output li').count(),2);
+   assert.equal(await page.locator('#review-approve').isDisabled(),true);
+   assert.equal(await page.locator('#copy').isEnabled(),true);
+   assert.equal(requestedAI,0);
+   const reading=await page.evaluate(()=>{
+    const panel=document.querySelector('#pane-result'),reader=document.querySelector('#task-output');
+    const buttons=[...panel.querySelectorAll('.result-toolbar :is(button,a)')].filter(n=>!n.hidden);
+    return {overflow:panel.scrollWidth>panel.clientWidth+2||document.documentElement.scrollWidth>innerWidth+2,
+     nestedScroll:['scroll','auto'].includes(getComputedStyle(reader).overflowY),font:parseFloat(getComputedStyle(reader).fontSize),
+     actions:buttons.map(n=>n.getBoundingClientRect().height),tail:reader.lastElementChild.textContent};
+   });
+   assert.equal(reading.overflow,false);assert.equal(reading.nestedScroll,false);assert.ok(reading.font>=15);
+   assert.ok(reading.actions.length>=2&&reading.actions.every(h=>h>=44));assert.match(reading.tail,/Dòng cuối/);
+   await page.locator('#task-output p').last().scrollIntoViewIfNeeded();
+   assert.deepEqual(errors,[]);
+   console.log('AGENT_READER PASS '+JSON.stringify({viewport,reading}));
   }finally{await context.close()}
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r))}

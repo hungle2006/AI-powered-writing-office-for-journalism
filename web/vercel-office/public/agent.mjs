@@ -5,7 +5,7 @@ const labels={queued:'Chờ thực thi',running:'Đang tạo nội dung',complet
 const pendingKey='awo-ai-account-pending-v1';
 let heldReview=null;
 
-import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice} from './ai-task-shared.mjs?v=2';
+import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice,renderDraft} from './ai-task-shared.mjs?v=3';
 
 let handoffOwner=null,vaultMode=false,vaultOwner=null,vaultRevision=null;
 let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null,historyReady=false,review=null,ownerId=null;
@@ -74,9 +74,11 @@ function controls(){
 }
 function invalidate(){ $('agent-consent').checked=false;controls() }
 function clearHandoff(){if(handoffOwner!==null){$('prompt').value='';$('counter').textContent='0 / 4000';handoffOwner=null;} $('handoff-note').textContent='';invalidate() }
-function show(state,text,copyable=false){
+function clearResultContext(){const n=$('result-context');n.textContent='';n.hidden=true;$('pane-result').dataset.result='empty'}
+function show(state,text,copyable=false,context=''){
  clearReview();selected=null;output=copyable?text:'';
- $('task-state').textContent=state;$('task-output').textContent=text;$('task-output').hidden=false;$('result-empty').hidden=true;$('copy').disabled=!output;$('events').replaceChildren();pane('result');
+ const meta=$('result-context'),reader=$('task-output');meta.textContent=context;meta.hidden=!context;$('pane-result').dataset.result=copyable?'draft':'notice';
+ $('task-state').textContent=state;if(copyable)renderDraft(reader,text,document);else reader.textContent=text;reader.hidden=false;$('result-empty').hidden=true;$('copy').disabled=!output;$('events').replaceChildren();pane('result');
 }
 function applyCatalog(values){
  const old=slot('provider'),backup=slot('fallback');catalog=values;
@@ -88,24 +90,40 @@ function applyCatalog(values){
  }
 }
 function deny(e){
- if(e.status===401){heldReview=null;clearHandoff();clearCommand('Cần đăng nhập để xem dữ liệu.');clearReview();ownerId=null;authenticated=false;ready=false;output='';selected=null;$('task-output').textContent='';$('task-output').hidden=true;$('task-list').replaceChildren();$('events').replaceChildren();$('copy').disabled=true;$('result-empty').hidden=false;document.body.dataset.agentAuth='required';$('agent-auth').hidden=false;$('agent-workspace').hidden=true;status('Cần đăng nhập Google.')}
+ if(e.status===401){clearResultContext();heldReview=null;clearHandoff();clearCommand('Cần đăng nhập để xem dữ liệu.');clearReview();ownerId=null;authenticated=false;ready=false;output='';selected=null;$('task-output').textContent='';$('task-output').hidden=true;$('task-list').replaceChildren();$('events').replaceChildren();$('copy').disabled=true;$('result-empty').hidden=false;document.body.dataset.agentAuth='required';$('agent-auth').hidden=false;$('agent-workspace').hidden=true;status('Cần đăng nhập Google.')}
  else{status(e.message);$('refresh').hidden=false}
 }
 async function details(id){
- clearReview();controls();
- try{const {task,events}=await api('agent_get',{id});if(selected!==id)return;
+ const expected=ownerId;clearReview();clearResultContext();controls();
+ try{const {task,events}=await api('agent_get',{id});if(selected!==id||ownerId!==expected)return;
   $('task-state').textContent='Lịch sử cũ · '+(labels[task.state]||task.state)+' · '+task.model;
-  output=task.output||'';$('task-output').textContent=output||task.error||task.prompt;$('task-output').hidden=false;$('result-empty').hidden=true;$('copy').disabled=!output;
+  output=task.output||'';$('pane-result').dataset.result=output?'draft':'notice';if(output)renderDraft($('task-output'),output,document);else $('task-output').textContent=task.error||task.prompt;$('task-output').hidden=false;$('result-empty').hidden=true;$('copy').disabled=!output;
   $('events').replaceChildren(...events.map(e=>{const li=document.createElement('li');li.textContent=(labels[e.state]||e.state)+' · '+new Date(e.created_at*1000).toLocaleString('vi-VN');return li}));
  }catch(e){deny(e)}
 }
-async function savedDetail(id){
- clearReview();controls();
- try{const {task}=await api('ai_account_task',{request_id:id});if(selected!==id)return;
-  if(!task){show('Không tìm thấy','Không có bản ghi nội dung được lưu.');return}
-  show('V1 · '+(labels[task.status]||task.status)+(task.model?' · '+task.model:''),task.status==='completed'?(task.draft||task.prompt):(recoveredDraft(task)||task.prompt),task.status==='completed'&&!!task.draft);setReview(task);
- }catch(e){deny(e)}
+function draftContext(task){
+ const name=commandRoles.find(([role])=>role===task.role)?.[1];
+ const model=typeof task.model==='string'?task.model.replace(/^[a-f0-9]{32}\//i,''):'';
+ return [name,task.provider,model].filter(x=>typeof x==='string'&&x).join(' · ');
 }
+async function savedDetail(id,verifySession=false){
+ const expected=ownerId;clearReview();controls();
+ try{const {task}=await api('ai_account_task',{request_id:id});
+  if(verifySession){const s=await api('status');if(s.user?.id!==expected){if(selected===id&&ownerId===expected)show('Phiên đã thay đổi','Làm mới phiên trước khi mở bản nháp.');return}}
+  if(selected!==id||!expected||ownerId!==expected)return;
+  if(!task||task.request_id!==id){show('Không tìm thấy','Không có bản ghi nội dung được lưu.');return}
+  const complete=task.status==='completed'&&typeof task.draft==='string'&&!!task.draft;
+  show(complete?(reviewLabels[task.review_decision]||'Bản nháp · Chờ duyệt'):(labels[task.status]||'Cần kiểm tra'),complete?task.draft:(recoveredDraft(task)||task.prompt),complete,draftContext(task));setReview(task);
+  $('pane-result').scrollTop=0;
+ }catch(e){if(selected!==id||ownerId!==expected)return;deny(e);if(e.status!==401)show('Không mở được bản nháp',e.message)}
+}
+document.addEventListener('office:open-agent-draft',ev=>{
+ const {requestId,owner}=ev.detail||{};
+ if(busy||checking||!authenticated||!owner||owner!==ownerId||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(requestId||''))return;
+ ev.preventDefault();
+ show('Đang mở bản nháp','Đang đọc kết quả đã lưu. Không gọi AI.');
+ selected=requestId;$('result-heading').focus?.();void savedDetail(requestId,true);
+});
 async function history(){
  const list=$('task-list');list.replaceChildren();historyReady=false;
  try{
@@ -127,7 +145,7 @@ async function refresh(){
  try{
   const session=await api('status');
   if(!session.user){const e=Error('Cần đăng nhập');e.status=401;throw e}
-  if(ownerId!==null&&ownerId!==session.user.id){heldReview=null;clearHandoff();clearReview();selected=null;output='';$('task-output').textContent='';$('task-output').hidden=true;$('result-empty').hidden=false;$('copy').disabled=true}
+  if(ownerId!==null&&ownerId!==session.user.id){clearResultContext();heldReview=null;clearHandoff();clearReview();selected=null;output='';$('task-output').textContent='';$('task-output').hidden=true;$('result-empty').hidden=false;$('copy').disabled=true}
   ownerId=session.user.id;authenticated=true;document.body.dataset.agentAuth='ready';$('agent-auth').hidden=true;$('agent-workspace').hidden=false;$('refresh').hidden=false;
   try{
    const data=await api('ai_account_status',{role:$('agent-role').value});
@@ -186,7 +204,7 @@ $('task-form').onsubmit=async e=>{
  const stopProgress=saveHistory&&primary.provider==='Google Gemini'?trackProgress(last,id=>api('ai_account_task',{request_id:id}),text=>show('Đang nhận Gemini · chưa hoàn chỉnh',text),()=>last===progressId):()=>{};
  try{
   const r=await api('ai_account_run',{request_id:last,payload:{...(vaultMode?{vault_owner:vaultOwner,vault_revision:vaultRevision}:{}),role,mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});stopNotice();stopProgress();
-  if(r.status==='completed'){show('Bản nháp · '+r.provider+' / '+r.model,r.text,true);if(saveHistory){selected=last;await savedDetail(last)}}
+  if(r.status==='completed'){show('Bản nháp · Chờ duyệt',r.text,true,draftContext({...r,role}));if(saveHistory){selected=last;await savedDetail(last)}}
   else show(labels[r.status]||'Chưa hoàn tất',incompleteText(r));
   const terminal=['completed','failed','paused'];
   if(r.recorded===true&&r.request_id===last&&[...terminal,'review'].includes(r.status)){

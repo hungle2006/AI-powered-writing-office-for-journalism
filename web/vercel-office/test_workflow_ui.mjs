@@ -4,11 +4,11 @@ import {readFile} from 'node:fs/promises';
 import {taskWaitNotice,TASK_WAIT_NOTICE_SECONDS} from './public/ai-task-shared.mjs';
 const src=(await readFile(new URL('./public/workflow-ui.mjs',import.meta.url),'utf8')).replace("import {taskWaitNotice} from './ai-task-shared.mjs?v=2';",'');
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
-const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-run-consent','workflow-next','workflow-preview','workflow-input','workflow-draft','decision-local','decision-jev','decision-consent','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent'];
+const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-run-consent','workflow-next','workflow-preview','workflow-input','decision-local','decision-jev','decision-consent','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent'];
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
 function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,decisionOwnerChanged=false,interruption=null,cohereSlot=null,cohereTaskAllowed,providers=["Groq"],testProviders=["Groq","Cohere"],scheduleNotice=taskWaitNotice,delayedStage=null}={}){
- const make=(tag='')=>({tag,children:[],events:{},dataset:{},value:'',checked:false,disabled:false,hidden:false,textContent:'',addEventListener(k,f){this.events[k]=f},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c.flatMap(x=>x.tag==='fragment'?x.children:[x])},add(x){this.children.push(x)},get options(){return this.children}});
+ const make=(tag='')=>({tag,children:[],events:{},dataset:{},value:'',checked:false,disabled:false,hidden:false,textContent:'',addEventListener(k,f){this.events[k]=f},setAttribute(k,v){this[k]=v},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c.flatMap(x=>x.tag==='fragment'?x.children:[x])},add(x){this.children.push(x)},get options(){return this.children}});
  const n=Object.fromEntries(ids.map(id=>[id,make()])),calls=[],events={};
  const slot=role=>({provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',has_key:true,approved_until:Math.floor(Date.now()/1000)+3600});
  const stage=role=>({role,request_id:'stage-'+role,status:'pending',has_draft:false,decision:null,primary:slot(role),fallback:null,auto:false,revision:1});
@@ -34,11 +34,11 @@ function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,cle
   else throw Error(d.action);
   return {ok:true,json:async()=>JSON.parse(JSON.stringify(r))};
  };
- const doc={getElementById:id=>n[id],createElement:make,createDocumentFragment:()=>make('fragment'),addEventListener(k,f){events[k]=f},hidden:false};
+ const doc={getElementById:id=>n[id],createElement:make,createDocumentFragment:()=>make('fragment'),addEventListener(k,f){events[k]=f},dispatchEvent(e){events.last=e;return false},hidden:false};
  new Function('document','window','fetch','crypto','Option','taskWaitNotice',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v},scheduleNotice);
  return {n,calls,events};
 }
-test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=12'));assert.ok(!/localStorage|sessionStorage/.test(src))});
+test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=13'));assert.ok(!/localStorage|sessionStorage/.test(src))});
 async function authorize(n){
  await n['workflow-preview'].onclick();assert.equal(n['workflow-input'].hidden,false);assert.match(n['workflow-input'].textContent,/Dữ liệu bước/);
  assert.equal(n['workflow-next'].disabled,true);n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();
@@ -178,4 +178,14 @@ test('a late workflow stage warns without cancelling, replaying or starting the 
  release();await running;
  assert.match(n['workflow-status'].textContent,/bản nháp|hoàn tất/i);
  assert.equal(calls.filter(x=>x.action==='ai_account_workflow_step').length,1);
+});
+
+test('the stage draft button opens the shared result without executing a provider',async()=>{
+ const {n,calls,events}=fixture({stored:true});
+ await n['workflow-refresh'].onclick();n['workflow-list'].value=wid;await n['workflow-list'].onchange();
+ const button=n['workflow-stages'].children[0].children.find(el=>el.tag==='button');
+ assert.equal(button['aria-controls'],'pane-result');button.onclick();
+ assert.equal(events.last.type,'office:open-agent-draft');
+ assert.deepEqual(events.last.detail,{requestId:'stage-atlas',owner});
+ assert.ok(!calls.some(x=>x.action==='ai_account_workflow_step'||x.action==='ai_account_task'));
 });

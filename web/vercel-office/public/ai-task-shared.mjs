@@ -46,3 +46,41 @@ export function taskWaitNotice(role,render,{schedule=setTimeout,cancel=clearTime
  const timer=schedule(()=>render(seconds),seconds*1000);
  return ()=>cancel(timer);
 }
+
+// Render a small Markdown subset as inert text nodes. No HTML, links, or images
+// from drafts are interpreted, and callers keep original text for copy/handoff.
+export function renderDraft(target,text,document){
+ const lines=text.replace(/\r\n?/g,'\n').split('\n'),nodes=[];
+ let pending=[],list=null,listTag=null,inCode=false,code=[];
+ const insert=(n,value)=>{
+  const matches=value.matchAll(/(?<!\\)\*\*([^*\n]+)\*\*|(?<!\\)`([^`\n]+)`/g);
+  let cursor=0;
+  for(const m of matches){
+   if(m.index>cursor)n.append(document.createTextNode(value.slice(cursor,m.index)));
+   const part=document.createElement(m[1]?'strong':'code');part.textContent=m[1]||m[2];n.append(part);
+   cursor=m.index+m[0].length;
+  }
+  if(!cursor)n.textContent=value;else if(cursor<value.length)n.append(document.createTextNode(value.slice(cursor)));
+ };
+ const add=(tag,value)=>{const n=document.createElement(tag);if(tag==='pre')n.textContent=value;else insert(n,value);nodes.push(n);return n};
+ const flush=()=>{if(pending.length){add('p',pending.join('\n'));pending=[]}};
+ const flushCode=()=>{add('pre',code.join('\n'));code=[]};
+ for(const line of lines){
+  if(/^\s*```/.test(line)){
+   if(inCode)flushCode();else flush();
+   inCode=!inCode;list=null;continue;
+  }
+  if(inCode){code.push(line);continue}
+  if(!line.trim()){flush();list=null;continue}
+  const head=line.match(/^\s{0,3}(#{1,6})[ \t]+(.+)$/);
+  if(head){flush();list=null;add(head[1].length<3?'h3':'h4',head[2]);continue}
+  const bullet=line.match(/^\s{0,4}([-*+]|[0-9]+[.)])[ \t]+(.+)$/);
+  if(bullet){flush();const tag=/^\d/.test(bullet[1])?'ol':'ul';if(!list||listTag!==tag){list=add(tag,'');listTag=tag;if(tag==='ol')list.start=Number.parseInt(bullet[1],10)||1}
+   const li=document.createElement('li');insert(li,bullet[2]);list.append(li);continue
+  }
+  const quote=line.match(/^\s{0,3}>[ \t]?(.*)$/);
+  if(quote){flush();list=null;add('blockquote',quote[1]);continue}
+  list=null;pending.push(line);
+ }
+ if(inCode)flushCode();flush();target.replaceChildren(...nodes);
+}

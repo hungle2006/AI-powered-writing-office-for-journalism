@@ -8,7 +8,6 @@ const legacyProviders=['Groq','Google Gemini','OpenRouter Free'];
 let taskProviders=new Set(),testProviders=new Set(),jevEnabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,localEnabled=false,sessionEpoch=0;
 let owner=null,enabled=false,busy=false,running=false,prepared=null,rows=new Map(),current=null,createdId=null,createSignature=null;
 const status=s=>$('workflow-status').textContent=s;
-const resetDraft=()=>{$('workflow-draft').textContent='';$('workflow-draft').hidden=true};
 const clearPreview=()=>{prepared=null;$('workflow-run-consent').checked=false;$('workflow-input').hidden=true;$('workflow-input').textContent=''};
 const clearConsent=()=>{clearPreview();$('workflow-consent').checked=false;$('workflow-run-consent').checked=false};
 async function api(action,data={}){
@@ -60,10 +59,13 @@ function renderWorkflow(){
   li.dataset.state=s.status;head.textContent=(roles.find(x=>x[0]===s.role)?.[1]||s.role)+' · '+(states[s.status]||s.status);
   note.textContent=s.primary.provider+' / '+s.primary.model+(s.decision?' · quyết định: '+s.decision:'');
   li.append(head,note);
-  if(s.has_draft){const b=document.createElement('button');b.type='button';b.textContent='Xem bản nháp';b.disabled=busy||running;b.onclick=async()=>{if(busy||running)return;const id=current?.workflow_id,expectedOwner=owner;resetDraft();try{
-   const result=await api('ai_account_task',{request_id:s.request_id});const session=await api('status');if(owner!==expectedOwner||session.user?.id!==expectedOwner||current?.workflow_id!==id)return;
-   if(result.task?.request_id===s.request_id&&typeof result.task.draft==='string'){$('workflow-draft').textContent=(result.task.status==='completed'?'BẢN NHÁP — CẦN DUYỆT':'CHƯA HOÀN CHỈNH')+'\n\n'+result.task.draft;$('workflow-draft').hidden=false}
-  }catch(e){status(e.message)}};li.append(b)}
+  if(s.has_draft){
+   const b=document.createElement('button');b.type='button';b.textContent='Xem bản nháp';b.disabled=busy||running;b.setAttribute('aria-controls','pane-result');
+   b.onclick=()=>{if(busy||running||!owner)return;
+    const event=new CustomEvent('office:open-agent-draft',{detail:{requestId:s.request_id,owner},cancelable:true});
+    if(document.dispatchEvent(event))status('Khung Kết quả chưa sẵn sàng. Bạn có thể mở từ Nhiệm vụ.');
+   };li.append(b);
+  }
   frag.append(li);
  }
  $('workflow-stages').replaceChildren(frag);controls();
@@ -72,7 +74,7 @@ function resetDecisionReadiness(){
  localEnabled=false;jevEnabled=false;clefEnabled=false;modalEnabled=false;modalConfigured=false;clearDecision();
 }
 function clearOwner(){
- owner=null;enabled=false;rows.clear();taskProviders.clear();testProviders.clear();current=null;clearConsent();resetDraft();resetDecisionReadiness();
+ owner=null;enabled=false;rows.clear();taskProviders.clear();testProviders.clear();current=null;clearConsent();resetDecisionReadiness();
 }
 async function verifyOwner(expectedOwner,requiresWorkflow=true){
  const session=await api('status');
@@ -155,7 +157,7 @@ $('workflow-create').onclick=async()=>{
  const chosen=roles.filter(([r])=>selected.has(r)).map(([r])=>r),revisions=Object.fromEntries(chosen.map(r=>[r,rows.get(r).revision]));
  const data={goal:$('workflow-goal').value.trim(),roles:chosen,revisions,expected_owner:owner,consent:true,free:true,save_history:true};
  const signature=JSON.stringify(data);if(signature!==createSignature){createdId=crypto.randomUUID();createSignature=signature}
- busy=true;clearConsent();controls();resetDraft();status('Đang lưu kế hoạch; chưa gọi AI…');
+ busy=true;clearConsent();controls();status('Đang lưu kế hoạch; chưa gọi AI…');
  try{
   const r=await api('ai_account_workflow_create',{...data,workflow_id:createdId});
   if(r.workflow?.workflow_id!==createdId)throw Error('Chưa xác minh được kế hoạch');
@@ -165,7 +167,7 @@ $('workflow-create').onclick=async()=>{
  finally{busy=false;renderWorkflow()}
 };
 $('workflow-list').onchange=async()=>{
- if(busy||running)return;const id=$('workflow-list').value;current=null;clearConsent();resetDraft();if(!id){renderWorkflow();return}
+ if(busy||running)return;const id=$('workflow-list').value;current=null;clearConsent();if(!id){renderWorkflow();return}
  busy=true;controls();try{await load(id);status('Đã tải quy trình; kiểm tra trạng thái trước khi tiếp tục.')}catch(e){status(e.message)}finally{busy=false;renderWorkflow()}
 };
 $('workflow-preview').onclick=async()=>{
@@ -186,7 +188,7 @@ $('workflow-preview').onclick=async()=>{
 $('workflow-next').onclick=async()=>{
  if($('workflow-next').disabled)return;
  const id=current.workflow_id,stage=nextStage(),expectedOwner=owner,input_sha256=prepared.input_sha256;
- running=true;clearPreview();resetDraft();renderWorkflow();
+ running=true;clearPreview();renderWorkflow();
  const stopNotice=taskWaitNotice(stage.role,seconds=>{if(running&&owner===expectedOwner&&current?.workflow_id===id)status('Đã chờ '+seconds+' giây · '+stage.role+' vẫn đang xử lý. Đợi bản nháp trước khi chuyển bước.');});
  try{
   status('Đang thực hiện '+stage.role+'; không gửi lại nếu chưa rõ kết quả.');
