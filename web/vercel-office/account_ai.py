@@ -43,13 +43,14 @@ def configuration(env,owner,now,mode="task"):
 def approved_env(env,owner,now,mode="task"):
  return configuration(env,owner,now,mode)[0]
 def task_slot_allowed(s,env,role,revision,slot,now=None):
- return ((s["provider"]!="Cohere" or env.get("VERCEL_ENV")!="production" or s.get("task_allowed") is True)
+ return (s.get("task_allowed") is not False and (s["provider"]!="Cohere" or env.get("VERCEL_ENV")!="production" or s.get("task_allowed") is True)
          and task_model_allowed(s["provider"],s["model"],env,now,role=role,revision=revision,slot=slot))
 def vault_public(row,env=None):
  # Explicit output projection; do not trust unexpected fields from upstream.
  out={"role":row["role"],"revision":row["revision"],"auto":row["auto"]}
  for name in ("primary","fallback"):
   s=row.get(name);out[name]=None if s is None else {k:s[k] for k in ("provider","model","connection","has_key","approved_until")}
+  if s is not None and s.get("task_allowed") is False:out[name]["task_allowed"]=False
   if s is not None and env is not None and s["provider"]=="Cohere":
    out[name]["task_allowed"]=task_slot_allowed(s,env,row["role"],row["revision"],name)
  return out

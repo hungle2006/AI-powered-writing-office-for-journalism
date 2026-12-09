@@ -1,0 +1,62 @@
+{
+  "version": "office-decision-1.1.0",
+  "evaluation": "synthetic_local_offline_not_live_acceptance",
+  "count": 100,
+  "intentAccuracy": 1,
+  "agentLeadAccuracy": 1,
+  "workflowValidity": 1,
+  "latencyMs": {
+    "p50": 0.16436000004205198,
+    "p95": 0.2731060000087382
+  },
+  "decisionProviderCalls": 0,
+  "decisionInputTokens": 0,
+  "decisionOutputTokens": 0,
+  "calibration": {
+    "calibrated": false,
+    "bins": [
+      {
+        "from": 0.5,
+        "to": 0.7,
+        "count": 1,
+        "meanScore": 0.68,
+        "accuracy": 1
+      },
+      {
+        "from": 0.8,
+        "to": 0.9,
+        "count": 99,
+        "meanScore": 0.88,
+        "accuracy": 1
+      }
+    ],
+    "diagnosticECE": 0.12199999999999998,
+    "limitation": "Heuristic score on authored synthetic cases; no independent held-out calibration or semantic accuracy claim."
+  },
+  "comparisons": {
+    "clef": {
+      "status": "not_run",
+      "reason": "No live inference performed; requires configured model, consent, quota and identical evaluation inputs."
+    },
+    "jev": {
+      "status": "not_run",
+      "reason": "No live inference performed; requires configured model, consent, quota and identical evaluation inputs."
+    },
+    "modal": {
+      "status": "not_run",
+      "reason": "No live inference performed; requires configured model, consent, quota and identical evaluation inputs."
+    },
+    "llm_router": {
+      "status": "not_run",
+      "reason": "No live inference performed; requires configured model, consent, quota and identical evaluation inputs."
+    }
+  },
+  "notMeasured": [
+    "live_completion_rate",
+    "provider_latency",
+    "provider_quota",
+    "actual_workflow_tokens",
+    "model_routing_quality",
+    "real_world_error_rate"
+  ]
+}

@@ -1,3 +1,7 @@
+# P1.1 Intelligent Decision Engine · candidate 09/12/2026
+
+Triển khai trên `work/p11-decision-engine-20261209` từ `e642551`. Chi tiết module, bằng chứng và giới hạn: [P11_IMPLEMENTATION.md](P11_IMPLEMENTATION.md); benchmark synthetic 100 đề bài: [P11_BENCHMARK.json](P11_BENCHMARK.json). Chưa đánh dấu hoàn tất P1.1: cần CI/Preview/Production theo SHA mới, nghiệm thu phiên thật và so sánh model live nếu đủ điều kiện. Không đổi Worker/D1/OAuth hoặc bật GPU.
+
 # Bảng việc hiện hành — 09/12/2026
 
 **Theo dõi P1 Dual Intelligence theo Master Prompt tại [P1_ACCEPTANCE.md](P1_ACCEPTANCE.md).** Bảng P1 cũ bên dưới dùng mã lịch sử, không phải bảy mục trong Master Prompt.
