@@ -56,6 +56,62 @@ try{
    assert.equal(imports,1);assert.deepEqual(errors,[]);
    console.log('MOBILE_WEBKIT PASS '+JSON.stringify({viewport,layout,inputFont:font,imports,heavy}));
    }
+   if(!process.env.OFFICE_AGENT_READER_ONLY){
+    let editorialRequests=0;
+    await page.route('**/api/editorial',async route=>{
+     editorialRequests++;
+     const body=route.request().postDataJSON();assert.equal(body.topic,'Lịch đọc thử ở thư viện');assert.equal(body.sources.length,1);
+     await route.fulfill({json:{draft:'# Lịch đọc thử ở thư viện\n\n> Có chương trình đọc sách. [S1]\n\n'+('Bản kiểm thử nội bộ. '.repeat(70))+'\n\nDòng cuối.',notes:[],checks:[],status:'draft',stats:{sources:1,excerpts:1}}});
+    });
+    await page.goto(origin+'/#writing',{waitUntil:'load'});
+    await page.locator('#writing-panel').waitFor({state:'visible'});
+    assert.match(await page.locator('#writing-source-help').innerText(),/không mở liên kết/);
+    await page.locator('#topic').fill('Lịch đọc thử ở thư viện');
+    const paneNav=page.locator('.compact-editor-nav');
+    if(viewport.width<=1050){
+     await paneNav.getByRole('button',{name:'Bản thảo',exact:true}).click();
+     await page.locator('#draft-preview .empty-draft strong').waitFor({state:'visible'});
+     await paneNav.getByRole('button',{name:'Chuẩn bị',exact:true}).click();
+    }
+    await page.locator('#add-source').click();
+    assert.equal((await page.locator('#writing-source-count').innerText()).trim(),'2 / 12 nguồn');
+    assert.equal(await page.getByRole('textbox',{name:'Tên nguồn 2',exact:true}).evaluate(el=>document.activeElement===el),true);
+    await page.getByRole('button',{name:'Xóa nguồn 2',exact:true}).click();
+    assert.equal((await page.locator('#writing-source-count').innerText()).trim(),'1 / 12 nguồn');
+    await page.getByRole('textbox',{name:'Tên nguồn 1',exact:true}).fill('Thông báo thử');
+    await page.getByRole('textbox',{name:/Nội dung tài liệu.* 1$/}).fill('Dữ liệu giả lập: Có chương trình đọc sách tại thư viện vào thứ Bảy.');
+    await page.locator('#editor-run').click();
+    await page.locator('#editor-status').filter({hasText:'Đã xử lý'}).waitFor({state:'visible'});
+    if(viewport.width<=1050)await paneNav.getByRole('button',{name:'Bản thảo',exact:true}).click();
+    await page.locator('#draft-preview blockquote').waitFor({state:'visible'});
+    assert.match(await page.locator('#draft-preview blockquote').innerText(),/\[S1\]/);
+    assert.equal(await page.locator('#export-draft-html').isDisabled(),true);
+    assert.equal(await page.locator('#approve-draft').isVisible(),false);
+    page.once('dialog',d=>d.accept());
+    await page.locator('#request-draft-review').click();
+    assert.equal(await page.locator('#approve-draft').isVisible(),true);
+    page.once('dialog',d=>d.accept());
+    await page.locator('#approve-draft').click();
+    assert.equal(await page.locator('#export-draft-html').isEnabled(),true);
+    assert.equal(await page.locator('#approve-draft').isVisible(),false);
+    const fit=await page.evaluate(()=>{
+     const pane=document.querySelector('.draft-pane'),paper=pane.querySelector('.paper');
+     const buttons=[...pane.querySelectorAll('.draft-toolbar button')];
+     return {overflow:document.documentElement.scrollWidth>innerWidth+2||pane.scrollWidth>pane.clientWidth+2,
+      paper:paper.getBoundingClientRect().height,controls:buttons.map(b=>b.getBoundingClientRect().height)};
+    });
+    assert.equal(fit.overflow,false);
+    assert.ok(fit.paper>=100,JSON.stringify(fit));
+    if(viewport.width<=1050)assert.ok(fit.controls.every(h=>h>=44),JSON.stringify(fit));
+    if(process.env.OFFICE_WRITING_CAPTURE && viewport.height>400)await page.screenshot({path:process.env.OFFICE_WRITING_CAPTURE+'/desk-'+viewport.width+'.png'});
+    await page.locator('#draft-edit').click();
+    await page.locator('#draft').fill('# Nội dung đã sửa');
+    assert.equal(await page.locator('#export-draft-html').isDisabled(),true);
+    assert.equal(editorialRequests,1);
+    await page.unroute('**/api/editorial');
+    assert.deepEqual(errors,[]);
+    console.log('WRITING_DESK PASS '+JSON.stringify({viewport,fit}));
+   }
    const roleNames=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
    const taskId='bbbbbbbb-1111-1111-1111-111111111111',workflowId='cccccccc-1111-1111-1111-111111111111', owner='fixture';
    const slot={provider:'Groq',model:'fixture-model',connection:'fixture',has_key:true,approved_until:Math.floor(Date.now()/1000)+86400};

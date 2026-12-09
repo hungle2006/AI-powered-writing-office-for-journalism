@@ -32,8 +32,14 @@ function readFields(){
 }
 function renderReview(){
  const p=active(),isApproved=approved(p),hasDraft=!!p.draft.trim();if(p.status==='approved'&&!isApproved){p.status='draft';delete p.approvedContent}const status=p.status;
- const label=({approved:'Đã duyệt trên thiết bị này',rejected:'Yêu cầu chỉnh sửa',awaiting_approval:'Chờ người dùng duyệt',manual_review:'Cần kiểm tra thủ công'})[status]||'Chưa duyệt';
- if($('review-status').textContent!==label)$('review-status').textContent=label;
+ const stage=hasDraft?status:'empty';$('writing-review').dataset.stage=stage;
+ const label=!hasDraft?'Chưa có nội dung · Chỉ tải được sau khi duyệt':({approved:'Đã duyệt trên thiết bị này',rejected:'Yêu cầu chỉnh sửa',awaiting_approval:'Chờ người dùng duyệt',manual_review:'Cần kiểm tra thủ công'})[status]||'Chưa duyệt';
+ const reviewStatus=$('review-status');if(reviewStatus.textContent!==label)reviewStatus.textContent=label;
+ const actions=$('writing-review-actions'),before=document.activeElement;
+ $('request-draft-review').hidden=!hasDraft||isApproved||status==='awaiting_approval';
+ $('approve-draft').hidden=$('reject-draft').hidden=status!=='awaiting_approval';
+ actions.hidden=[...actions.children].every(b=>b.hidden);
+ if(actions.contains(before)&&(before.hidden||actions.hidden))reviewStatus.focus({preventScroll:true});
  $('approve-draft').disabled=busy||status!=='awaiting_approval';$('reject-draft').disabled=busy||status!=='awaiting_approval';$('export-draft').disabled=busy||!isApproved;$('export-draft-html').disabled=busy||!isApproved;$('request-draft-review').disabled=busy||!hasDraft||status==='awaiting_approval'||status==='approved';$('save-draft-version').disabled=busy||!hasDraft;$('restore-draft-version').disabled=busy||!$('draft-version-list').value;
 }
 function renderEvents(){
@@ -52,13 +58,22 @@ function renderSources(){
  const p=active(),frag=document.createDocumentFragment();
  p.sources.forEach((source,index)=>{
   const card=document.createElement('div');card.className='source-card';
-  for(const [key,label,limit] of [['title','Tên nguồn',180],['url','URL (tùy chọn)',1500],['text','Nội dung tài liệu (ít nhất 20 ký tự)',10000]]){
-   const field=document.createElement(key==='text'?'textarea':'input');field.placeholder=label;field.setAttribute('aria-label',label+' '+(index+1));field.maxLength=limit;if(key==='text')field.rows=4;field.value=source[key]||'';field.disabled=busy;
-   field.oninput=()=>{source[key]=field.value;changed()};card.append(field);
+  const heading=document.createElement('div');heading.className='writing-source-card-heading';
+  const number=document.createElement('span');number.textContent='Nguồn '+String(index+1).padStart(2,'0');heading.append(number);
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Xóa';remove.setAttribute('aria-label','Xóa nguồn '+(index+1));remove.disabled=busy||p.sources.length===1;
+  remove.onclick=()=>{p.sources.splice(index,1);invalidateReview();persistence.save();renderSources();const cards=$('source-list').children;(cards[Math.min(index,cards.length-1)]?.querySelector('input')||$('add-source')).focus()};
+  heading.append(remove);card.append(heading);
+  for(const [key,title,placeholder,limit] of [['title','Tên nguồn','Ví dụ: Thông báo của thư viện',180],['url','URL (tùy chọn)','https://…',1500],['text','Nội dung tài liệu (ít nhất 20 ký tự)','Dán đoạn tài liệu liên quan…',10000]]){
+   const label=document.createElement('label');label.className='writing-source-field';
+   const caption=document.createElement('span');caption.textContent=title;
+   const field=document.createElement(key==='text'?'textarea':'input');field.placeholder=placeholder;field.setAttribute('aria-label',title+' '+(index+1));field.maxLength=limit;if(key==='text')field.rows=4;if(key==='url')field.inputMode='url';field.value=source[key]||'';field.disabled=busy;
+   field.oninput=()=>{source[key]=field.value;changed()};label.append(caption,field);card.append(label);
   }
-  const remove=document.createElement('button');remove.textContent='Xóa nguồn';remove.disabled=busy||p.sources.length===1;
-  remove.onclick=()=>{p.sources.splice(index,1);invalidateReview();persistence.save();renderSources()};card.append(remove);frag.append(card);
- });$('source-list').replaceChildren(frag);
+  frag.append(card);
+ });
+ $('source-list').replaceChildren(frag);
+ $('writing-source-count').textContent=p.sources.length+' / 12 nguồn';
+ $('add-source').disabled=busy||p.sources.length>=12;
 }
 function showProject(){
  if(!active()){const p=newProject();projects.unshift(p);selectedId=p.id;persistence.save()}
@@ -67,6 +82,7 @@ function showProject(){
 }
 function setBusy(value){
  busy=value;for(const id of ['topic','kind','draft','add-source','new-project','delete-project','editor-run','import-agent-draft'])$(id).disabled=value;
+ $('add-source').disabled=value||active().sources.length>=12;
  const sources=$('source-list');for(const field of sources.querySelectorAll('input,textarea'))field.disabled=value;
  for(const button of sources.querySelectorAll('button'))button.disabled=value||active().sources.length===1;
  for(const button of entries.values())button.disabled=value;renderReview();
@@ -89,7 +105,7 @@ $('office-tab').onclick=()=>switchView(false);$('writing-tab').onclick=()=>switc
 window.addEventListener('office-select-dashboard',()=>switchView(false,true));
 $('view-replay').onclick=()=>{switchView(false);$('replay-start').click()};
 $('new-project').onclick=()=>{readFields();const p=newProject();projects.unshift(p);selectedId=p.id;persistence.save();showProject()};
-$('add-source').onclick=()=>{const p=active();if(p.sources.length>=12)return;p.sources.push({title:'',url:'',text:''});invalidateReview();persistence.save();renderSources()};
+$('add-source').onclick=()=>{const p=active();if(p.sources.length>=12)return;p.sources.push({title:'',url:'',text:''});invalidateReview();persistence.save();renderSources();$('source-list').lastElementChild.querySelector('input').focus()};
 for(const id of ['topic','kind','draft'])$(id).addEventListener('input',changed);
 $('editor-run').onclick=async()=>{
  if(busy)return;readFields();persistence.save();const p=active();

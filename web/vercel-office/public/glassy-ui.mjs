@@ -87,12 +87,10 @@ if(preparePane&&!preparePane.querySelector('.prepare-fields')){
  const fields=document.createElement('div');fields.className='prepare-fields';
  const action=preparePane.querySelector('.prepare-action');
  for(const child of [...preparePane.children]){
-  if(child===action||child.id==='editor-status')continue;
+  if(child===action||child.id==='editor-status'||child.classList.contains('writing-prepare-heading'))continue;
   fields.append(child);
  }
- preparePane.prepend(fields);
- const note=fields.querySelector('.source-note');
- if(note){note.title=note.textContent;note.textContent='URL chỉ dùng để ghi nguồn.';}
+ preparePane.insertBefore(fields,action);
  document.getElementById('new-project')?.addEventListener('click',()=>{fields.scrollTop=0;});
  document.querySelector('.compact-editor-nav')?.addEventListener('click',()=>{fields.scrollTop=0;});
 }
