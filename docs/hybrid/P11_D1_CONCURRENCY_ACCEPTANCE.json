@@ -1,0 +1,11 @@
+{
+  "schema": "office.p11.d1-concurrency.v2",
+  "databaseId": "8e45288c-8428-4db9-8f24-a891b1e35745",
+  "isolated": true,
+  "passed": 2,
+  "checks": [
+    "concurrent task links admit one winner and reject one conflict",
+    "winner link persisted"
+  ],
+  "liveInference": false
+}

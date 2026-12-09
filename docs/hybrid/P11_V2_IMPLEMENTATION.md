@@ -1,6 +1,6 @@
-# P1.1 v2 — complete implementation candidate
+# P1.1 v2 — released code, authenticated acceptance pending
 
-Baseline code: `aae5156` (PR #55); current main subsequently includes PR #56/#54/#57/#58/#59. Branch: `work/p11-complete-20261209`. This candidate is not a completed production acceptance claim.
+Baseline code: `aae5156` (PR #55); current main subsequently includes PR #56/#54/#57/#58/#59. Branch: `work/p11-complete-20261209`. PR #60 is merged as `5de0fe5`. Candidate `312fc9e` passed all three CI workflows. This is not a completed authenticated production acceptance claim.
 
 | Requirement | Implementation and evidence |
 |---|---|
@@ -28,7 +28,7 @@ Baseline code: `aae5156` (PR #55); current main subsequently includes PR #56/#54
 
 ## Remote database acceptance
 
-`P11_D1_ACCEPTANCE.json`: 18 checks passed against new disposable D1 `8e45288c-8428-4db9-8f24-a891b1e35745`, using actual module SQL through Cloudflare API. Migration reapplication preserves pre-existing synthetic project; concurrency, owner isolation, cache invalidation, terminal fencing, goal-bound workflow linkage, expiry purge, foreign keys and quick_check verified. This is not Google OAuth or deployed HTTP inference acceptance. `P11_D1_SINGLE_TASK_ACCEPTANCE.json` adds six remote checks for single-task linkage, stale revisions and owner/goal/role mismatch.
+`P11_D1_ACCEPTANCE.json`: 18 checks passed against new disposable D1 `8e45288c-8428-4db9-8f24-a891b1e35745`, using actual module SQL through Cloudflare API. There are 26 remote checks total across three reports. Migration reapplication preserves pre-existing synthetic project; concurrency, owner isolation, cache invalidation, terminal fencing, goal-bound workflow linkage, expiry purge, foreign keys and quick_check verified. This is not Google OAuth or deployed HTTP inference acceptance. `P11_D1_SINGLE_TASK_ACCEPTANCE.json` adds six remote checks for single-task linkage, stale revisions and owner/goal/role mismatch.
 
 ## Rollout order
 
@@ -43,3 +43,9 @@ Baseline code: `aae5156` (PR #55); current main subsequently includes PR #56/#54
 Jev paid and Modal GPU inference are not run without their existing separate approvals. Reasoning uses only an already approved Free Only role connection and still needs authenticated acceptance. Provider capacity/quality/remaining quota is not universally published; profiles without verifiable data do not acquire invented values. A real model alias does not identify immutable weights. Full P1.1 must not be called certified until the authenticated acceptance and release checks are recorded.
 
 Rollback: disable Vercel new flags first, retain additive table and existing data, restore recorded prior Worker/Vercel versions if needed. Never reset the vault or delete production D1.
+
+## Deployed backend checkpoint
+
+Second Worker version `a93ba323-02fd-4acb-b097-c73ddd4cad0b`; Primary Worker version `991b4e6d-1773-4292-b930-09e009087790`. Retrieved deployed module SHA256 values match the reviewed source. Existing bindings are preserved and only `OFFICE_DECISIONS_ENABLED=1` added on Primary after additive migration; quick_check remains ok. Vercel semantic/history flags are enabled; per-call consent still applies. See `P11_RELEASE_CHECKPOINT.json` for prior rollback versions. Google device approval is pending; no authenticated app/Agent success is claimed.
+
+Production application deployment `dpl_Bi9YkpQA2Hb7tZsbqxG2Gc36iXeC` is READY at the official domain for `5de0fe5`. `P11_PRODUCTION_SMOKE.json` compares served HTML/JS/CSS bytes with release source and checks the public AI status endpoint. This remains public-release smoke evidence, not authenticated acceptance.

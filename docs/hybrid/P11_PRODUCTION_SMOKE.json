@@ -1,0 +1,44 @@
+{
+  "schema": "office.p11.production-smoke.v2",
+  "commit": "5de0fe5ad82a10aa09378ca0a9f4c4f651de9311",
+  "deployment": "dpl_Bi9YkpQA2Hb7tZsbqxG2Gc36iXeC",
+  "checks": [
+    {
+      "path": "/agent.html",
+      "status": 200,
+      "bytes": 19767,
+      "matchesReleaseSource": true
+    },
+    {
+      "path": "/agent.mjs?v=workspace-12",
+      "status": 200,
+      "bytes": 25946,
+      "matchesReleaseSource": true
+    },
+    {
+      "path": "/workflow-ui.mjs?v=17",
+      "status": 200,
+      "bytes": 29500,
+      "matchesReleaseSource": true
+    },
+    {
+      "path": "/agent-workspace.css?v=4-p11",
+      "status": 200,
+      "bytes": 8351,
+      "matchesReleaseSource": true
+    },
+    {
+      "path": "/api/ai-live",
+      "status": 200,
+      "bytes": 117,
+      "responseKeys": [
+        "mode",
+        "enabled",
+        "providers",
+        "freeOnly"
+      ],
+      "enabled": false
+    }
+  ],
+  "authenticatedAcceptance": false
+}

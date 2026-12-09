@@ -1,0 +1,177 @@
+{
+  "schema": "office.p11.release-checkpoint.v2",
+  "candidate": "312fc9efeb32b6a7eb95043822d2bfd91043b300",
+  "pullRequest": 60,
+  "ci": [
+    {
+      "run": 48322187097,
+      "name": "Atlas AI Cloud safety",
+      "conclusion": "success"
+    },
+    {
+      "run": 48322187196,
+      "name": "Mobile WebKit acceptance",
+      "conclusion": "success"
+    },
+    {
+      "run": 48322187524,
+      "name": "Local engine and AI safety",
+      "conclusion": "success"
+    }
+  ],
+  "second": {
+    "before": {
+      "id": "00510130-053e-4df5-a220-02113bb72ad0",
+      "source": "api",
+      "strategy": "percentage",
+      "author_email": "leminhhungleminhhung01012006@gmail.com",
+      "annotations": {
+        "workers/message": "Automatic deployment on upload.",
+        "workers/triggered_by": "upload"
+      },
+      "versions": [
+        {
+          "version_id": "a8f72255-0d4f-46c5-9440-f6c95108a357",
+          "percentage": 100
+        }
+      ],
+      "created_on": "2026-12-08T15:24:42.779476Z"
+    },
+    "after": {
+      "id": "b8a75940-62e4-4934-ac00-43acb037f705",
+      "source": "api",
+      "strategy": "percentage",
+      "author_email": "leminhhungleminhhung01012006@gmail.com",
+      "annotations": {
+        "workers/message": "Automatic deployment on upload.",
+        "workers/triggered_by": "upload"
+      },
+      "versions": [
+        {
+          "version_id": "a93ba323-02fd-4acb-b097-c73ddd4cad0b",
+          "percentage": 100
+        }
+      ],
+      "created_on": "2026-12-09T14:18:21.857095Z"
+    },
+    "hashes": [
+      {
+        "name": "decision-analysis.mjs",
+        "sha256": "3d95ac9dd9dcce8cd2c1f8197d86dcd55f816bb14ff2d93cce37b47a323cd0d9"
+      },
+      {
+        "name": "decision-contract.mjs",
+        "sha256": "9e1b530f9395166bdadf01515444c61bab3aa28e7e529b4c159940c9e3cd6406"
+      },
+      {
+        "name": "worker.mjs",
+        "sha256": "2605e74bb2fbd073ad2d11b0776cfc10d869c38bd8a8fb31dab4bff694bf0b49"
+      }
+    ]
+  },
+  "primary": {
+    "before": {
+      "id": "b5a7e15e-0e79-474d-bac0-2f28a8c7ebd3",
+      "source": "api",
+      "strategy": "percentage",
+      "author_email": "hungle06.01.01@gmail.com",
+      "annotations": {
+        "workers/message": "Enable user-confirmed Free Only Cohere for Emma and Luna",
+        "workers/triggered_by": "deployment"
+      },
+      "versions": [
+        {
+          "version_id": "5904f98f-607c-480a-ba55-890f08a701bd",
+          "percentage": 100
+        }
+      ],
+      "created_on": "2026-12-09T04:36:53.077278Z"
+    },
+    "after": {
+      "id": "c910d4af-0687-4f4f-b084-49be43caa0c2",
+      "source": "api",
+      "strategy": "percentage",
+      "author_email": "hungle06.01.01@gmail.com",
+      "annotations": {
+        "workers/message": "Automatic deployment on upload.",
+        "workers/triggered_by": "upload"
+      },
+      "versions": [
+        {
+          "version_id": "991b4e6d-1773-4292-b930-09e009087790",
+          "percentage": 100
+        }
+      ],
+      "created_on": "2026-12-09T14:21:12.102651Z"
+    },
+    "hashes": [
+      {
+        "name": "ai-decisions.mjs",
+        "sha256": "ae0ab97bb21a6d4c399f5425e2cc4abc92c83a4a853542e6ab4ea7bd9d9340bb"
+      },
+      {
+        "name": "ai-provider-policy.mjs",
+        "sha256": "4a043b31cd6b43d338cf67b5384ac60c931afb064410908fd26a5894f13200dc"
+      },
+      {
+        "name": "ai-quota.mjs",
+        "sha256": "8b876fe9f163a0e33120148e28f7150abd87f3e681a65d85d0e0741500925c03"
+      },
+      {
+        "name": "ai-vault.mjs",
+        "sha256": "55ed3dc269157534a5aac508f3e3f62fa61eb8b81df77a57abd4930a49c415cf"
+      },
+      {
+        "name": "ai-workflows.mjs",
+        "sha256": "544097f9daba1c726916b9a2f565661d001be21e33080654fa09732e8a71d7f4"
+      },
+      {
+        "name": "devices.mjs",
+        "sha256": "a80013547c0f980aa4b6d912fa1c3d8f715efa7afea28a19a19e2db26ac7ab39"
+      },
+      {
+        "name": "worker-google.mjs",
+        "sha256": "591abcfea385d9a0ad12649357391bfc422f5f8bcd0ee408158c87dd6562d44e"
+      }
+    ],
+    "databaseHealth": "quick_check ok",
+    "additiveDecisionTable": true
+  },
+  "remoteIsolatedD1Checks": 26,
+  "authenticatedApplicationAcceptance": "pending Google device verification",
+  "productionApplicationDeployment": {
+    "id": "dpl_Bi9YkpQA2Hb7tZsbqxG2Gc36iXeC",
+    "commit": "5de0fe5ad82a10aa09378ca0a9f4c4f651de9311",
+    "state": "READY",
+    "alias": "https://ai-writing-office.vercel.app",
+    "errorLogScan": "No error/fatal runtime logs observed in the deployment window; not proof of authenticated flows"
+  },
+  "paidJevOrModalActivated": false,
+  "productionCalibrationEnabled": false,
+  "productionCI": [
+    {
+      "run": 48323025051,
+      "name": "Atlas AI Cloud safety",
+      "conclusion": "success"
+    },
+    {
+      "run": 48323025061,
+      "name": "Hybrid source recovery",
+      "conclusion": "success"
+    },
+    {
+      "run": 48323024969,
+      "name": "Local engine and AI safety",
+      "conclusion": "success"
+    },
+    {
+      "run": 48323025155,
+      "name": "Mobile WebKit acceptance",
+      "conclusion": "success"
+    }
+  ],
+  "isolatedTestDatabaseCleanup": {
+    "deleted": "8e45288c-8428-4db9-8f24-a891b1e35745",
+    "productionDatabasesUntouched": true
+  }
+}
