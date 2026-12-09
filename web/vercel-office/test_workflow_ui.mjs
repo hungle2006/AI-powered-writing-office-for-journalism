@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const src=await readFile(new URL('./public/workflow-ui.mjs',import.meta.url),'utf8');
+import {taskWaitNotice,TASK_WAIT_NOTICE_SECONDS} from './public/ai-task-shared.mjs';
+const src=(await readFile(new URL('./public/workflow-ui.mjs',import.meta.url),'utf8')).replace("import {taskWaitNotice} from './ai-task-shared.mjs?v=2';",'');
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
 const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-run-consent','workflow-next','workflow-preview','workflow-input','workflow-draft','decision-local','decision-jev','decision-consent','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent'];
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
-function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,decisionOwnerChanged=false,interruption=null,cohereSlot=null,cohereTaskAllowed,providers=["Groq"],testProviders=["Groq","Cohere"]}={}){
+function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,decisionOwnerChanged=false,interruption=null,cohereSlot=null,cohereTaskAllowed,providers=["Groq"],testProviders=["Groq","Cohere"],scheduleNotice=taskWaitNotice,delayedStage=null}={}){
  const make=(tag='')=>({tag,children:[],events:{},dataset:{},value:'',checked:false,disabled:false,hidden:false,textContent:'',addEventListener(k,f){this.events[k]=f},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c.flatMap(x=>x.tag==='fragment'?x.children:[x])},add(x){this.children.push(x)},get options(){return this.children}});
  const n=Object.fromEntries(ids.map(id=>[id,make()])),calls=[],events={};
  const slot=role=>({provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',has_key:true,approved_until:Math.floor(Date.now()/1000)+3600});
@@ -23,7 +24,7 @@ function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,cle
   else if(d.action==='ai_account_workflow_get'){if(dispatched&&interruption==='read_failed')throw Error('Cloud chưa phản hồi');r={workflow}}
   else if(d.action==='ai_account_workflow_preview')r={status:'ready',request_id:d.request_id,input_sha256:'a'.repeat(64),primary:slot('atlas'),prompt:'Dữ liệu bước '+d.request_id};
   else if(d.action==='ai_account_workflow_step'){
-   assert.equal(d.input_sha256,'a'.repeat(64));assert.ok(opts.signal instanceof AbortSignal);dispatched=true;
+   assert.equal(d.input_sha256,'a'.repeat(64));assert.equal(opts.signal,undefined);dispatched=true;if(delayedStage)await delayedStage;
    const s=workflow.stages.find(x=>x.request_id===d.request_id);
    s.status=interruption==='pending'?'pending':interruption==='reserved'?'reserved':failure?'review':'completed';s.has_draft=s.status==='completed';
    if(interruption)throw new DOMException('Timed out','AbortError');
@@ -34,10 +35,10 @@ function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,cle
   return {ok:true,json:async()=>JSON.parse(JSON.stringify(r))};
  };
  const doc={getElementById:id=>n[id],createElement:make,createDocumentFragment:()=>make('fragment'),addEventListener(k,f){events[k]=f},hidden:false};
- new Function('document','window','fetch','crypto','Option',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v});
+ new Function('document','window','fetch','crypto','Option','taskWaitNotice',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v},scheduleNotice);
  return {n,calls,events};
 }
-test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=11'));assert.ok(!/localStorage|sessionStorage/.test(src))});
+test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=12'));assert.ok(!/localStorage|sessionStorage/.test(src))});
 async function authorize(n){
  await n['workflow-preview'].onclick();assert.equal(n['workflow-input'].hidden,false);assert.match(n['workflow-input'].textContent,/Dữ liệu bước/);
  assert.equal(n['workflow-next'].disabled,true);n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();
@@ -161,4 +162,20 @@ test('Cohere with an unapproved live slot stays disabled even if the provider is
  assert.equal(n['workflow-create'].disabled,true);
  assert.match(n['workflow-roles'].children[6].children[1].children[1].textContent,/Cohere · model chưa được bật/);
  assert.ok(!calls.some(x=>x.action==='ai_account_workflow_create'));
+});
+
+test('a late workflow stage warns without cancelling, replaying or starting the next agent',async()=>{
+ let release,notify,scheduledMs;const pending=new Promise(resolve=>{release=resolve});
+ const {n,calls}=fixture({stored:true,delayedStage:pending,scheduleNotice:(role,render)=>taskWaitNotice(role,render,{schedule:(fn,ms)=>{notify=fn;scheduledMs=ms;return 1},cancel:()=>{}})});
+ await n['workflow-refresh'].onclick();n['workflow-list'].value=wid;await n['workflow-list'].onchange();
+ await n['workflow-preview'].onclick();n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();
+ const running=n['workflow-next'].onclick();
+ assert.equal(scheduledMs,TASK_WAIT_NOTICE_SECONDS.mia*1000);
+ assert.deepEqual(Object.keys(TASK_WAIT_NOTICE_SECONDS).sort(),[...roles].sort());
+ notify();assert.match(n['workflow-status'].textContent,/vẫn đang xử lý/);
+ assert.equal(n['workflow-next'].disabled,true);
+ assert.equal(calls.filter(x=>x.action==='ai_account_workflow_step').length,1);
+ release();await running;
+ assert.match(n['workflow-status'].textContent,/bản nháp|hoàn tất/i);
+ assert.equal(calls.filter(x=>x.action==='ai_account_workflow_step').length,1);
 });

@@ -8,14 +8,10 @@ from provider_policy import ENDPOINTS,task_model_allowed,test_providers,valid_mo
 # A 503 may be returned after inference began. Only an explicit rate-limit
 # rejection is safe to route to a second provider without human review.
 RETRY={429}
-# Real tasks have role-specific limits, independent of the credential/model.
-# One step's attempts share a ceiling below the deployed 180s function limit.
-# Keep headroom for Cloud authorization, checkpointing and the final ledger write.
-ROLE_TASK_WAIT_SECONDS={
- "atlas":85,"sofia":90,"leo":65,"oliver":70,"mia":95,"noah":90,
- "eva":75,"kai":95,"emma":110,"luna":105,"hugo":90,"iris":70,
-}
-STEP_PROVIDER_BUDGET_SECONDS=125
+# The UI's per-role thresholds are warnings only. All real tasks may
+# continue beyond them, within the existing 180s service execution window.
+# Reserve headroom for Cloud checkpoints and final ledger persistence.
+STEP_PROVIDER_BUDGET_SECONDS=145
 def remaining_task_wait(deadline):
  seconds=deadline-time.monotonic()
  if seconds<=0:raise TimeoutError()
@@ -255,7 +251,7 @@ def cohere_chat_output(data):
  return {"usage":metadata,"choices":[{"index":0,"finish_reason":reason,"message":{"content":text,"tool_calls":message.get("tool_calls")}}]}
 def call_provider(slot,key,role,task,mode,progress=None,*,step_deadline=None):
  start=time.monotonic()
- deadline=start+ROLE_TASK_WAIT_SECONDS[role] if mode=="task" else None
+ deadline=start+STEP_PROVIDER_BUDGET_SECONDS if mode=="task" else None
  if deadline is not None and step_deadline is not None:deadline=min(deadline,step_deadline)
  system=system_prompt(role) if mode=="task" else ""
  # The connection test is intentionally simple. Use the same provider/credential,
@@ -333,7 +329,7 @@ def call_provider(slot,key,role,task,mode,progress=None,*,step_deadline=None):
    raise Problem(mapped,message,report(kind)) from None
   kind,message=detail or HTTP_ERRORS.get(code,("provider_http_error","Nhà cung cấp trả lỗi HTTP"))
   raise Problem(code if code in HTTP_ERRORS else 502,message,report(kind)) from None
- except (TimeoutError,socket.timeout):raise Problem(504,"Hết thời gian chờ nhà cung cấp; không tự gửi lại",report("timeout")) from None
+ except (TimeoutError,socket.timeout):raise Problem(504,"Nhà cung cấp chưa phản hồi trong giới hạn xử lý của dịch vụ; không tự gửi lại",report("timeout")) from None
  except URLError as e:
   kind="timeout" if isinstance(e.reason,(TimeoutError,socket.timeout)) else "transport_error"
   raise Problem(504,"Kết nối nhà cung cấp gián đoạn; không tự gửi lại",report(kind)) from None

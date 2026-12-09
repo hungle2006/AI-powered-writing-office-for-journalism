@@ -5,7 +5,7 @@ const labels={queued:'Chờ thực thi',running:'Đang tạo nội dung',complet
 const pendingKey='awo-ai-account-pending-v1';
 let heldReview=null;
 
-import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=1';
+import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice} from './ai-task-shared.mjs?v=2';
 
 let handoffOwner=null,vaultMode=false,vaultOwner=null,vaultRevision=null;
 let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null,historyReady=false,review=null,ownerId=null;
@@ -15,12 +15,13 @@ const pane=name=>{ $('agent-workspace').dataset.pane=name;document.querySelector
 document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.onclick=()=>pane(b.dataset.pane));
 const status=s=>$('agent-status').textContent=s;
 async function api(action,data={}){
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),action==='ai_account_run'?195000:12000);
+ const isLiveTask=action==='ai_account_run'&&data.payload?.mode==='task';
+ const controller=isLiveTask?null:new AbortController(),timeout=controller?setTimeout(()=>controller.abort(),action==='ai_account_run'?195000:12000):null;
  try{
-  const response=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:controller.signal});
+  const response=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:controller?.signal});
   const result=await response.json();if(!response.ok){const e=new Error(result.error||'Không kết nối được');e.status=response.status;throw e}return result;
  }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ; có thể kiểm tra trạng thái hoặc chủ động gửi lượt mới.');throw e}
- finally{clearTimeout(timeout)}
+ finally{if(timeout!==null)clearTimeout(timeout)}
 }
 function slot(id){const v=$(id).value;return v===''?null:catalog[Number(v)]||null}
 const commandRoles=[['atlas','Atlas'],['sofia','Sofia'],['leo','Leo'],['oliver','Oliver'],['mia','Mia'],['noah','Noah'],['eva','Eva'],['kai','Kai'],['emma','Emma'],['luna','Luna'],['hugo','Hugo'],['iris','Iris']];
@@ -181,9 +182,10 @@ $('task-form').onsubmit=async e=>{
  if(!validRole()||!primary||!task||task.length>4000||!$('agent-consent').checked||(handoffOwner!==null&&handoffOwner!==ownerId))return;
  const prior=last;heldReview=null;remember(crypto.randomUUID());busy=true;invalidate();show('Đang gửi yêu cầu mới','Yêu cầu '+last+(prior?' · Lượt trước '+prior+' chưa rõ; lượt mới có thể dùng thêm quota.':''));
  const progressId=last;
+ const stopNotice=taskWaitNotice(role,seconds=>{if(last===progressId&&busy)$('task-state').textContent='Đã chờ '+seconds+' giây · '+role+' vẫn đang xử lý; yêu cầu chưa bị hủy.'});
  const stopProgress=saveHistory&&primary.provider==='Google Gemini'?trackProgress(last,id=>api('ai_account_task',{request_id:id}),text=>show('Đang nhận Gemini · chưa hoàn chỉnh',text),()=>last===progressId):()=>{};
  try{
-  const r=await api('ai_account_run',{request_id:last,payload:{...(vaultMode?{vault_owner:vaultOwner,vault_revision:vaultRevision}:{}),role,mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});stopProgress();
+  const r=await api('ai_account_run',{request_id:last,payload:{...(vaultMode?{vault_owner:vaultOwner,vault_revision:vaultRevision}:{}),role,mode:'task',task,primary,fallback,auto:!!fallback,free:true,consent:true,save_history:saveHistory}});stopNotice();stopProgress();
   if(r.status==='completed'){show('Bản nháp · '+r.provider+' / '+r.model,r.text,true);if(saveHistory){selected=last;await savedDetail(last)}}
   else show(labels[r.status]||'Chưa hoàn tất',incompleteText(r));
   const terminal=['completed','failed','paused'];
@@ -193,7 +195,7 @@ $('task-form').onsubmit=async e=>{
   }else if(r.recorded!==false&&terminal.includes(r.status)&&(!r.reservation||terminal.includes(r.reservation)||r.reservation==='quota_exhausted'))remember(null);
   else {const description=incompleteText(r);if(r.status==='review')heldReview={id:last,text:description};show('Chưa xác nhận hoàn tất',description+'\n\nYêu cầu '+last+' — có thể kiểm tra hoặc xác nhận gửi lượt mới; không tự gửi lại.');}
  }catch(e){show('Cần kiểm tra thủ công',e.message+' · '+last+' — không tự gửi lại.');if(e.status===401)deny(e)}
- finally{stopProgress();busy=false;await refresh();if(last&&authenticated)await recover(false)}
+ finally{stopNotice();stopProgress();busy=false;await refresh();if(last&&authenticated)await recover(false)}
 };
 async function recover(refreshAfter=true){
  if(!last||busy||checking||!authenticated)return;
