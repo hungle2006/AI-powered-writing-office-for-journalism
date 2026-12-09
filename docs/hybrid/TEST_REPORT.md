@@ -5,9 +5,10 @@
 | PR #35 | [Worker CI 48092948032](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48092948032), [Safety 48092948106](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48092948106) SUCCESS | Quota fixture/SQLite; chưa inference thật |
 | PR #36 | [Safety 48217768424](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48217768424) SUCCESS cả 4 jobs, Preview READY | Modal contract, consent, UI fixture, không chạy GPU |
 | PR #37 | [Safety 48220162071](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48220162071) SUCCESS cả 4 jobs, merged 01faf98 | OAuth fixture, không xác nhận user session |
-| Bảo trì mới | Xem CI của PR refactor theo exact SHA | Không suy ra PASS trước khi CI hoàn tất |
+| PR #38 | [Safety 48220776304](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48220776304) 4 jobs thành công; Preview READY; Production 3ff1869 | Không chạy AI, giữ cấu hình |
+| PR #39 | [Safety 48222275422](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48222275422), [WebKit 48222275469](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48222275469) thành công; Preview READY, 165 Python / 18 UI / 156 asset pins; Production 1b7eed4 | Phiên Cloud thật có sẵn giữ qua tải lại; gợi ý nội bộ Atlas/Mia/Emma trên Agent với điều phối tắt. Không xác nhận đăng nhập mới, Clef inference hoặc Modal GPU |
 
-Production checkpoint 7fb5599 READY trước merge #37. Tài liệu cũ ở dưới chỉ để tra cứu lịch sử.
+Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) cho SHA và rollback đã xác minh. Tài liệu cũ ở dưới chỉ để tra cứu lịch sử.
 
 # Checkpoint đã merge · 04/12/2026
 

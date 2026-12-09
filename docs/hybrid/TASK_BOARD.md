@@ -4,11 +4,11 @@ Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết checkpoint, [TEST_REPORT
 
 | Ưu tiên | Hạng mục | Hiện trạng | Điều kiện hoàn thành |
 |---|---|---|---|
-| P0.1 | OAuth Cloud | PR #37 merged, CI xanh | Canonical login thật và xác minh phiên/dữ liệu sau refresh; deployment redirect chỉ cho start |
+| P0.1 | OAuth Cloud | PR #37/#39 đã phát hành; phiên có sẵn giữ sau tải lại | Nghiệm thu đăng nhập mới, thu hồi phiên, và nút bắt đầu trên deployment URL bảo vệ |
 | P0.2 | Một Agent thật | Adapter/vault/workflow có sẵn | Mẫu Việt, provider đã duyệt, usage thật, bản nháp bền vững, kiểm tra lỗi 429/503/token_limit |
-| P0.3 | Clef Second | Đã bật cấu hình Free; quota hold | Quyết định thật, kiểm tra ledger và provider quota; rà soát expiry 15/12/2026 |
+| P0.3 | Clef Second | Cấu hình Free bật; gợi ý nội bộ không cần điều phối đã chạy thật | Xác minh gói/hạn mức, chạy một quyết định thử có đồng ý và đối chiếu ledger; quyền hết hạn 15/12/2026 22:00 (VN) |
 | P0.4 | Jeeves Modal | Adapter đã merge, GPU tắt | Kiểm tra credit/giới hạn tiền, volume, L4, idle timeout, phê duyệt chi phí, 1 inference có phép |
-| P0.5 | Refactor an toàn | Tách lifecycle Jev/Modal trong ứng viên bảo trì | CI exact SHA + preview; không đổi fingerprint, quyền, quota, endpoint hoặc hành vi |
+| P0.5 | Refactor an toàn | PR #38 đã phát hành sau CI và Preview | Các đợt tách tiếp theo cần nghiệm thu riêng; giữ fingerprint, quyền, quota và endpoint |
 | P1.1 | Multi-Agent | Quy trình tuần tự có duyệt | Một luồng thật đầu-cuối; mở rộng 12 Agent theo bằng chứng, retry có chủ đích, không replay tự động |
 | P1.2 | Adaptive Token Engine | Prompt/dedupe nền tảng | Baseline token/độ đầy đủ, context selector, ngân sách từng role, không cắt evidence quan trọng |
 | P1.3 | Evidence/Quality/Memory | PR #32 cũ, chưa merge | Port lên INTELLIGENCE, schema cô lập, Choice/Score/Noul, BGE-M3, quyền lưu/xóa/retention; đánh giá Việt |
