@@ -42,13 +42,16 @@ def configuration(env,owner,now,mode="task"):
  except (ValueError,TypeError,live_ai.Problem):raise Problem(503,"Cấu hình Free Only chưa hợp lệ") from None
 def approved_env(env,owner,now,mode="task"):
  return configuration(env,owner,now,mode)[0]
+def task_slot_allowed(s,env,role,revision,slot,now=None):
+ return ((s["provider"]!="Cohere" or env.get("VERCEL_ENV")!="production" or s.get("task_allowed") is True)
+         and task_model_allowed(s["provider"],s["model"],env,now,role=role,revision=revision,slot=slot))
 def vault_public(row,env=None):
  # Explicit output projection; do not trust unexpected fields from upstream.
  out={"role":row["role"],"revision":row["revision"],"auto":row["auto"]}
  for name in ("primary","fallback"):
   s=row.get(name);out[name]=None if s is None else {k:s[k] for k in ("provider","model","connection","has_key","approved_until")}
   if s is not None and env is not None and s["provider"]=="Cohere":
-   out[name]["task_allowed"]=task_model_allowed(s["provider"],s["model"],env,role=row["role"],revision=row["revision"],slot=name)
+   out[name]["task_allowed"]=task_slot_allowed(s,env,row["role"],row["revision"],name)
  return out
 def vault_enabled(env):
  return env.get("OFFICE_AI_VAULT_ENABLED")=="1"
@@ -71,7 +74,7 @@ def vault_context(owner,token,bridge,role,now,env=os.environ):
   if s["provider"] not in active_test:continue
   key_env="OFFICE_AI_KEY_VAULT_"+name.upper()
   clean[key_env]=s["api_key"]
-  entries.append({**{k:s.get(k) for k in ("provider","model","connection","approved_until")},"key_env":key_env,"free_confirmed":True,**({"cohere_role":role,"cohere_revision":record["revision"],"cohere_slot":name} if s["provider"]=="Cohere" else {}),**({"test_only":True} if s["provider"] not in active or not task_model_allowed(s["provider"],s["model"],env,now,role=role,revision=record["revision"],slot=name) else {})})
+  entries.append({**{k:s.get(k) for k in ("provider","model","connection","approved_until")},"key_env":key_env,"free_confirmed":True,**({"cohere_role":role,"cohere_revision":record["revision"],"cohere_slot":name} if s["provider"]=="Cohere" else {}),**({"test_only":True} if s["provider"] not in active or not task_slot_allowed(s,env,role,record["revision"],name,now) else {})})
  route["auto"]=record["auto"] and route["fallback"] is not None
  clean["OFFICE_AI_FREE_CONNECTIONS"]=json.dumps(entries)
  return clean,route,record["revision"]

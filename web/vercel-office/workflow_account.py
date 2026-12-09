@@ -1,7 +1,7 @@
 """Server-owned sequential orchestration over the existing fenced account gateway."""
 import hashlib,hmac,uuid,json
 import live_ai
-from provider_policy import LEGACY,enabled_providers,task_model_allowed
+from provider_policy import LEGACY,enabled_providers
 ORDER=("atlas","sofia","leo","noah","oliver","kai","mia","eva","emma","luna","hugo","iris")
 def handoff_context(sources):
  """Deduplicate only exactly equal full drafts; never normalize or rewrite source text."""
@@ -39,7 +39,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    try:valid=live_ai.validate_slot(out)
    except live_ai.Problem as e:raise Problem(e.status,str(e)) from None
    if valid is None or out["connection"]!="vault-"+role+"-"+name or (out["provider"]=="OpenRouter Free" and not (out["model"].endswith(":free") or out["model"]=="openrouter/free")):raise Problem(409,"Kết nối không hợp lệ")
-   if out["provider"] not in active or not task_model_allowed(out["provider"],out["model"],env,now,role=role,revision=revision,slot=name):raise Problem(409,"Nhân sự "+role+" · "+name+": nhà cung cấp chưa được duyệt cho nhiệm vụ thật")
+   if out["provider"] not in active or not account.task_slot_allowed(s,env,role,revision,name,now):raise Problem(409,"Nhân sự "+role+" · "+name+": nhà cung cấp chưa được duyệt cho nhiệm vụ thật")
    return out
   for role in chosen:
    row=by_role.get(role,{})

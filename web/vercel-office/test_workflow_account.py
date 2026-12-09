@@ -129,9 +129,10 @@ class Workflow(unittest.TestCase):
    row=original(role,public)
    if not public:row.update(providers=self.providers,testProviders=self.providers)
    if role=="emma":
-    row["primary"].update(provider="Cohere",model="command-a-plus-05-2026")
+    row["primary"].update(provider="Cohere",model="command-a-plus-05-2026",task_allowed=self.worker_cohere_allowed)
    return row
   original=self.vault
+  self.worker_cohere_allowed=False
   self.vault=cohere_vault
   self.providers=["Groq","Cohere"]
   self.env.update(VERCEL_ENV="production",OFFICE_AI_EXTENDED_FREE_PROVIDERS="Cohere",
@@ -145,6 +146,8 @@ class Workflow(unittest.TestCase):
     self.env["OFFICE_AI_COHERE_PRODUCTION_SLOTS"]=denied_slots
     with self.assertRaises(Problem):self.create(**target)
    self.env["OFFICE_AI_COHERE_PRODUCTION_SLOTS"]="emma:1:primary"
+   with self.assertRaises(Problem):self.create(**target)
+   self.worker_cohere_allowed=True
    self.create(**target)
    self.assertEqual(self.step(self.plan[0]["request_id"])["status"],"completed")
    p=self.request("preview",request_id=self.plan[1]["request_id"])
