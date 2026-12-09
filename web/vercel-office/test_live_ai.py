@@ -438,9 +438,9 @@ class TokenEfficiency(unittest.TestCase):
 
 class OutputContract(unittest.TestCase):
  def test_emma_translation_takes_precedence_over_rewriting(self):
-  from live_ai import ROLE_INSTRUCTIONS
-  self.assertIn("translate into the requested target language",ROLE_INSTRUCTIONS['emma'])
-  self.assertIn("do not merely rewrite the source language",ROLE_INSTRUCTIONS['emma'])
+  from live_ai import system_prompt
+  self.assertIn("translate into the requested target language",system_prompt('emma'))
+  self.assertIn("do not merely rewrite the source language",system_prompt('emma'))
  def test_role_defaults_do_not_override_task_language_or_json(self):
   from live_ai import system_prompt
   for role in ROLES:
