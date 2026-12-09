@@ -13,13 +13,13 @@
     },
     {
       "path": "agent.css",
-      "size": 77239,
-      "sha1": "35797a46dd440793f2d2f103e94ce6e01e787a4e"
+      "size": 82129,
+      "sha1": "767f6d986d2ab9532d75dd3226e0c26599547bae"
     },
     {
       "path": "agent.html",
-      "size": 15541,
-      "sha1": "6e88b035850fb33c15e173b6bd1790f8f4641200"
+      "size": 16820,
+      "sha1": "642c632d5eaf209bbcf7c9e5f557bbbafd8efc8f"
     },
     {
       "path": "agent.mjs",
