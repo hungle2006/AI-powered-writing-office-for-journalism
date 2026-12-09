@@ -1,4 +1,4 @@
-import {validProviderModel,enabledProviders} from './ai-provider-policy.mjs';
+import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
@@ -24,8 +24,8 @@ export async function workflowAction(db,env,owner,d,now){
  if(!uuid(d.workflow_id))fail(400,'ID quy trình không hợp lệ');
  if(d.action==='ai_workflow_create'){
   if(typeof d.goal!=='string'||!d.goal.trim()||d.goal.length>1500)fail(400,'Đề tài không hợp lệ');
-  const stages=validate(d.plan),active=enabledProviders(env);
-  if(stages.some(s=>!active.includes(s.primary.provider)||(s.auto&&!active.includes(s.fallback.provider))))fail(409,'Nhà cung cấp chưa được bật trên Cloud');
+  const stages=validate(d.plan);
+  if(stages.some(s=>!taskModelAllowed(s.primary.provider,s.primary.model,env,now,{role:s.role,revision:s.revision,slot:"primary"})||(s.auto&&!taskModelAllowed(s.fallback.provider,s.fallback.model,env,now,{role:s.role,revision:s.revision,slot:"fallback"}))))fail(409,'Nhà cung cấp chưa được bật trên Cloud');
   const plan=JSON.stringify(stages);
   // Atomic count limit; identical repeated creation is read-only.
   const r=await q("INSERT INTO ai_workflows(owner_id,workflow_id,goal,plan_json,created_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM ai_workflows WHERE owner_id=?)<100 AND NOT EXISTS(SELECT 1 FROM ai_request_ledger l,json_each(?) p WHERE l.owner_id=? AND l.request_id=json_extract(p.value,'$.request_id')) ON CONFLICT(owner_id,workflow_id) DO NOTHING RETURNING workflow_id",owner,d.workflow_id,d.goal,plan,now,owner,plan,owner).first();

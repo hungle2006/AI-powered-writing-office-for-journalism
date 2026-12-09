@@ -33,19 +33,19 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   if not isinstance(supported,list) or not all(isinstance(p,str) for p in supported):raise Problem(503,"Danh sách provider Cloud không hợp lệ")
   active=set(enabled_providers(env)).intersection(supported)
   by_role={x["role"]:x for x in vault.get("roles",[])};plan=[]
-  def slot(s,role,name):
+  def slot(s,role,name,revision):
    if not isinstance(s,dict) or s.get("has_key") is not True or type(s.get("approved_until")) is not int or not now<s["approved_until"]<=now+31*86400:raise Problem(409,"Kết nối "+role+" chưa được duyệt hoặc đã hết hạn")
    out={k:s.get(k) for k in ("provider","model","connection")}
    try:valid=live_ai.validate_slot(out)
    except live_ai.Problem as e:raise Problem(e.status,str(e)) from None
    if valid is None or out["connection"]!="vault-"+role+"-"+name or (out["provider"]=="OpenRouter Free" and not (out["model"].endswith(":free") or out["model"]=="openrouter/free")):raise Problem(409,"Kết nối không hợp lệ")
-   if out["provider"] not in active:raise Problem(409,"Nhân sự "+role+" · "+name+": nhà cung cấp chưa được duyệt cho nhiệm vụ thật")
+   if out["provider"] not in active or not account.task_slot_allowed(s,env,role,revision,name,now):raise Problem(409,"Nhân sự "+role+" · "+name+": nhà cung cấp chưa được duyệt cho nhiệm vụ thật")
    return out
   for role in chosen:
    row=by_role.get(role,{})
    if type(revisions[role]) is not int or row.get("revision")!=revisions[role] or revisions[role]<1:raise Problem(409,"Cấu hình "+role+" đã thay đổi hoặc chưa lưu")
    auto=row.get("auto") is True
-   plan.append({"role":role,"request_id":str(uuid.uuid5(uuid.UUID(wid),owner+":"+role)),"revision":row["revision"],"primary":slot(row.get("primary"),role,"primary"),"fallback":slot(row.get("fallback"),role,"fallback") if auto else None,"auto":auto})
+   plan.append({"role":role,"request_id":str(uuid.uuid5(uuid.UUID(wid),owner+":"+role)),"revision":row["revision"],"primary":slot(row.get("primary"),role,"primary",row["revision"]),"fallback":slot(row.get("fallback"),role,"fallback",row["revision"]) if auto else None,"auto":auto})
   return call("ai_workflow_create",workflow_id=wid,goal=goal.strip(),plan=plan)
  data=call("ai_workflow_get",workflow_id=wid)
  if action=="ai_account_workflow_get":return data

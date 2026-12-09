@@ -4,7 +4,7 @@ from http.client import HTTPException
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 ROLES=("atlas","sofia","leo","oliver","mia","noah","eva","kai","emma","luna","hugo","iris")
-from provider_policy import ENDPOINTS,enabled_providers,test_providers,valid_model,target
+from provider_policy import ENDPOINTS,task_model_allowed,test_providers,valid_model,target
 # A 503 may be returned after inference began. Only an explicit rate-limit
 # rejection is safe to route to a second provider without human review.
 RETRY={429}
@@ -68,7 +68,9 @@ def catalog(env=os.environ,mode="task"):
    name=x.get("connection","");provider=x.get("provider","");model=x.get("model","");key=x.get("key_env","")
    if not all(isinstance(v,str) for v in (name,provider,model,key)):raise ValueError()
    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}",name) or not valid_model(provider,model) or not re.fullmatch(r"OFFICE_AI_KEY_[A-Z0-9_]{1,48}",key) or x.get("free_confirmed") is not True:raise ValueError()
-   if provider not in (test_providers(env) if mode=="test" else enabled_providers(env)) or (mode!="test" and x.get("test_only") is True):continue
+   if mode=="test":
+    if provider not in test_providers(env):continue
+   elif x.get("test_only") is True or not task_model_allowed(provider,model,env,role=x.get("cohere_role"),revision=x.get("cohere_revision"),slot=x.get("cohere_slot")):continue
    slot=(provider,model,name)
    if slot in result:raise ValueError()
    value=env.get(key,"")
