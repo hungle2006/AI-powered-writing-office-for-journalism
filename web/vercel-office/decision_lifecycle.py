@@ -1,4 +1,4 @@
-"""Shared one-shot advisory lifecycle for explicitly approved paid engines.
+"""Shared one-shot advisory lifecycle for explicitly approved external decisions.
 
 Provider-specific authorization, request validation, wire format, response
 validation and error wording remain in their own adapters. Clef intentionally
