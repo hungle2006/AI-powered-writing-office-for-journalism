@@ -99,3 +99,21 @@ class Intelligence(unittest.TestCase):
         self.decide('Nghiên cứu tài liệu và phân tích dữ liệu')
         self.assertEqual(before,json.dumps(self.rows,sort_keys=True))
         self.assertNotIn('ai_vault_credentials',self.calls)
+
+
+class FallbackProvenance(unittest.TestCase):
+ def test_reasoning_failure_uses_local_confidence_kind(self):
+  base=Intelligence();base.setUp()
+  with patch.object(engine,'_dispatch',return_value={'status':'review','source':'reasoning','advisory':True}):
+   result=base.decide('Phân tích kế hoạch')
+  self.assertEqual(result['intelligence']['confidence']['kind'],'heuristic')
+  self.assertEqual(result['intelligence']['audit']['source'],'local')
+  self.assertEqual(result['intelligence']['audit']['attemptedSource'],'reasoning')
+
+
+class LocalTeamInvariant(unittest.TestCase):
+ def test_optional_formatting_and_handoff_preserve_coordinator_for_multiple_roles(self):
+  cases=[('Dịch email và định dạng bảng biểu',['atlas','emma','luna']),('Viết email và bàn giao',['atlas','mia','iris']),('Lập kế hoạch và định dạng',['atlas','luna'])]
+  for goal,roles in cases:
+   with self.subTest(goal=goal):self.assertEqual(intelligence.analyze(goal)['roles'],roles)
+  self.assertEqual(intelligence.analyze('Dịch email')['roles'],['emma'])

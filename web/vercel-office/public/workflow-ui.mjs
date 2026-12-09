@@ -28,7 +28,7 @@ function nextStage(){return current?.stages.find(s=>s.status!=='completed'||!s.h
 function controls(){
  const locked=busy||running;$('decision-apply').disabled=locked||!pendingDecision||!$('decision-review').checked;
  $('decision-save').disabled=!owner||locked||!decisionStoreEnabled;$('decision-history').disabled=!owner||locked||!decisionStoreEnabled;$('decision-history-list').disabled=!owner||locked||!decisionStoreEnabled;
- $('decision-single').disabled=!owner||locked||!decisionSingle;
+ $('decision-single').disabled=!owner||locked||!decisionSingle||!!pendingDecision||(decisionNeedsReview&&!$('decision-review').checked);
  const canSuggest=!!owner&&!locked&&!document.hidden&&!!$('workflow-goal').value.trim();
  const canUsePaid=canSuggest&&enabled;$('decision-auto').disabled=!canSuggest||!localEnabled;
  $('decision-reasoning-consent').disabled=!canSuggest||!reasoningConfigured;$('decision-reasoning').disabled=!canSuggest||!reasoningConfigured||!$('decision-reasoning-consent').checked;

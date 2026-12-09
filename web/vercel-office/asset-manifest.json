@@ -24,7 +24,7 @@
     {
       "path": "agent.html",
       "size": 19767,
-      "sha1": "9d1c1c727d4c006ab0f38be2934123ba82d20fd9"
+      "sha1": "c5609bd978087c0ebc34d7d7e5521acaa7f08e68"
     },
     {
       "path": "agent.mjs",
@@ -783,8 +783,8 @@
     },
     {
       "path": "workflow-ui.mjs",
-      "size": 29500,
-      "sha1": "c993e4dee3871b75d0a2447ea258eb3ff17e27f5"
+      "size": 29573,
+      "sha1": "5f95a9f6d118d0b1736166c872fe6257d9763c36"
     },
     {
       "path": "writing-desk.css",

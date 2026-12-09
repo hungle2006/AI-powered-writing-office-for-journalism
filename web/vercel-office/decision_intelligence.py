@@ -110,6 +110,8 @@ def analyze(goal):
         team.add("luna")
     if any(has(text, x) for x in ("ban giao", "handoff", "dong goi", "publication")):
         team.add("iris")
+    if len(team)>1:
+        team.add("atlas")
     return {"primary": primary, "clearLocalRule":clear, "label": LABELS[primary], "intents": intents or ["general"],
             "multidisciplinary": len(domains) > 1, "complexity": {"level": level, "label": ("Simple", "Standard", "Advanced", "Expert", "Research")[level-1],
             "factors": {"evidence": evidence, "highRisk": risk, "deepReasoning": deep, "largeData": large, "multipleDomains": len(domains) > 1}},
@@ -234,7 +236,7 @@ def enrich(result, goal, owner, token, bridge, env, clock, account, started):
     ceiling = sum(s["outputTokenCeiling"] for s in steps) if all(s["outputTokenCeiling"] is not None for s in steps) else None
     details = {"version": VERSION, "decisionId": digest, "intent": analysis,
                "confidence": {"score": score, "threshold": cutoff, "calibrated": calibrated is not None, "probabilityCorrect": calibrated,
-                              "kind": "llm_self_reported" if result.get("source")=="reasoning" else "provider_reported" if score_from_provider else "heuristic",
+                              "kind": "llm_self_reported" if result.get("source")=="reasoning" and score_from_provider else "provider_reported" if score_from_provider else "heuristic",
                               "uncertainty": "needs_review" if needs_review else "manual_acceptance_required"},
                "alternatives": [{"intent": k, "lead": LEADS[k]} for k in analysis["intents"] if k != analysis["primary"]],
                "selectionReason": "Nhân sự theo nhiệm vụ; Atlas điều phối, chuyên môn theo định nghĩa vai trò hiện hành.",
