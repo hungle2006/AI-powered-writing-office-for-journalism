@@ -131,6 +131,26 @@ def dispatch(h,d):
  if action in ("ai_account_decision_status","ai_account_decision","ai_account_decision_history","ai_account_decision_get","ai_account_decision_delete"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
+ if action in ("scientific_run","scientific_record_delete"):
+  if os.getenv("OFFICE_SCIENTIFIC_ENABLED")!="1":raise Problem(503,"Scientific Runtime chưa bật")
+  from scientific_runtime import run as scientific_run,EngineProblem
+  import scientific_records as records
+  pid=uid(d.get("id"));ver=revision(d.get("revision"))
+  p=bridge("get",token_hash=t,id=pid)["project"]
+  if p["revision"]!=ver:raise Problem(409,"Phiên bản đã thay đổi")
+  try:
+   if action=="scientific_record_delete":
+    if d.get("consent") is not True:raise Problem(400,"Cần xác nhận xóa kết quả")
+    saved=bridge("save",token_hash=t,id=pid,revision=ver,project=records.payload(p,records.remove(p,d.get("record_id"))))
+    return {"project":saved["project"]}
+   records.before_run(p,d)
+   result=scientific_run(p,d)
+   if d.get("retain") is True:
+    rows,record=records.append(p,d,result)
+    saved=bridge("save",token_hash=t,id=pid,revision=ver,project=records.payload(p,rows))
+    return {**result,"retained":True,"record_id":record["record_id"],"saved_project_revision":saved["project"]["revision"]}
+   return result
+  except EngineProblem as e:raise Problem(e.status,str(e)) from None
  if action=="downloads_list":
   try:return dispatch_downloads(d,t,bridge)
   except DownloadProblem as e:raise Problem(e.status,str(e)) from None
@@ -143,7 +163,15 @@ def dispatch(h,d):
  if action in ("get","history"):return bridge(action,**args)
  ver=revision(d.get("revision"));args["revision"]=ver
  if action in ("version","delete","approve","reject"):return bridge(action,**args)
- if action=="save":return bridge("save",**args,project=editable(d.get("project",{})))
+ if action=="save":
+  from scientific_records import preserve
+  from scientific_runtime import EngineProblem
+  data=editable(d.get("project",{}))
+  p=bridge("get",token_hash=t,id=pid)["project"]
+  if p["revision"]!=ver:raise Problem(409,"Phiên bản đã thay đổi")
+  try:data=preserve(p,data)
+  except EngineProblem as e:raise Problem(e.status,str(e)) from None
+  return bridge("save",**args,project=data)
  if action=="run":
   p=bridge("get",token_hash=t,id=pid)["project"]
   if p["revision"]!=ver:raise Problem(409,"Phiên bản đã thay đổi")
@@ -151,6 +179,10 @@ def dispatch(h,d):
   except ValueError as e:raise Problem(400,str(e))
   data={k:p[k] for k in ("topic","kind","sources")}
   data.update({k:r[k] for k in ("draft","notes","checks","status")})
+  from scientific_records import preserve
+  from scientific_runtime import EngineProblem
+  try:data=preserve(p,data)
+  except EngineProblem as e:raise Problem(e.status,str(e)) from None
   return bridge("run_result",**args,project=data)
  raise Problem(400,"Thao tác không hợp lệ")
 

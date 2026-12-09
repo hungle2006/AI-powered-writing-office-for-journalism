@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 19554,
-      "sha1": "59f8c7db18daeb4e05f1cb12da584897a9679a43"
+      "size": 20504,
+      "sha1": "ec67f9c544da4d4ffdebd94f9410d4da8c3a9c86"
     },
     {
       "path": "agent.mjs",
@@ -193,8 +193,8 @@
     },
     {
       "path": "cloud-google.mjs",
-      "size": 7044,
-      "sha1": "dac5251898d930cf7587528fcab97a9c40fc850e"
+      "size": 14432,
+      "sha1": "6d8e22c9da341b0cfcdcb5d631299b399530cb34"
     },
     {
       "path": "cloud-workspace-polish.css",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 10413,
-      "sha1": "f97b1c022ec46abe18e96d7947f9f945f5aa4764"
+      "size": 14365,
+      "sha1": "1690efc456e272153997dab0ccd25d4fe39506df"
     },
     {
       "path": "cloud.mjs",
@@ -783,8 +783,8 @@
     },
     {
       "path": "workflow-ui.mjs",
-      "size": 29413,
-      "sha1": "25f633b78f554dbbdfa22e2419abb4d9e04b4e8e"
+      "size": 32283,
+      "sha1": "ff3e2008ecc946efa7bd4b3da7fb0675cfe8ba0b"
     },
     {
       "path": "writing-desk.css",

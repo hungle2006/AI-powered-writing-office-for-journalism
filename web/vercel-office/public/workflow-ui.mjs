@@ -7,6 +7,7 @@ const selected=new Set(core),checks=new Map();
 const legacyProviders=['Groq','Google Gemini','OpenRouter Free'];
 let semanticEnabled=false;
 let taskProviders=new Set(),testProviders=new Set(),clefEnabled=false,modalEnabled=false,modalConfigured=false,modalStatus='not_configured',localEnabled=false,decisionStoreEnabled=false,decisionSingle=null,reasoningConfigured=false,decisionNeedsReview=false,decisionRequest=null,pendingDecision=null,sessionEpoch=0;
+let scientificProjects=new Map();
 let owner=null,enabled=false,busy=false,running=false,prepared=null,rows=new Map(),current=null,createdId=null,createSignature=null;
 const status=s=>$('workflow-status').textContent=s;
 const clearPreview=()=>{prepared=null;$('workflow-run-consent').checked=false;$('workflow-input').hidden=true;$('workflow-input').textContent=''};
@@ -26,7 +27,7 @@ function slotIssue(s){if(s?.has_key===true&&!taskProviders.has(s.provider))retur
 function available(role){const r=rows.get(role);return Number.isSafeInteger(r?.revision)&&r.revision>0&&readySlot(r.primary)&&(!r.auto||readySlot(r.fallback))}
 function nextStage(){return current?.stages.find(s=>s.status!=='completed'||!s.has_draft||['rejected','revision_requested'].includes(s.decision))}
 function controls(){
- const locked=busy||running;$('decision-apply').disabled=locked||!pendingDecision||!$('decision-review').checked;
+ const locked=busy||running;for(const id of ['workflow-science-load','workflow-science-project','workflow-science-operation','workflow-science-query','workflow-science-record'])$(id).disabled=locked||!owner;$('decision-apply').disabled=locked||!pendingDecision||!$('decision-review').checked;
  $('decision-save').disabled=!owner||locked||!decisionStoreEnabled;$('decision-history').disabled=!owner||locked||!decisionStoreEnabled;$('decision-history-list').disabled=!owner||locked||!decisionStoreEnabled;
  $('decision-single').disabled=!owner||locked||!decisionSingle||!!pendingDecision||(decisionNeedsReview&&!$('decision-review').checked);
  const canSuggest=!!owner&&!locked&&!document.hidden&&!!$('workflow-goal').value.trim();
@@ -84,7 +85,7 @@ function renderWorkflow(){
 function resetDecisionReadiness(){
  localEnabled=false;clefEnabled=false;modalEnabled=false;modalConfigured=false;modalStatus='not_configured';clearDecision();
 }
-function clearOwner(){
+function clearOwner(){scientificProjects.clear();$('workflow-science-project').replaceChildren(new Option('Không sử dụng',''));$('workflow-science-project').value='';$('workflow-science-query').value='';$('workflow-science-record').replaceChildren(new Option('Chọn kết quả',''));
  $('decision-center').hidden=true;$('decision-audit').replaceChildren();
  owner=null;enabled=false;decisionStoreEnabled=false;decisionSingle=null;reasoningConfigured=false;semanticEnabled=false;decisionRequest=null;decisionNeedsReview=false;$('decision-save').checked=false;$('decision-single').hidden=true;$('decision-history-list').replaceChildren(new Option('Chọn quyết định',''));rows.clear();taskProviders.clear();testProviders.clear();current=null;clearConsent();resetDecisionReadiness();
 }
@@ -232,16 +233,48 @@ $('workflow-list').onchange=async()=>{
  if(busy||running)return;const id=$('workflow-list').value;current=null;clearConsent();if(!id){renderWorkflow();return}
  busy=true;controls();try{await load(id);status('Đã tải quy trình; kiểm tra trạng thái trước khi tiếp tục.')}catch(e){status(e.message)}finally{busy=false;renderWorkflow()}
 };
+
+function scienceSpec(){
+ const id=$('workflow-science-project').value;
+ if(!id)return null;
+ const project=scientificProjects.get(id);
+ if(!project)throw Error('Tải lại dự án khoa học');
+ const operation=$('workflow-science-operation').value,query=$('workflow-science-query').value.trim();
+ return {id,revision:project.revision,operation,...(operation==='record'?{record_id:$('workflow-science-record').value}:operation==='review'?{}:{query})};
+}
+$('workflow-science-load').onclick=async()=>{
+ if(busy||running||!owner)return;
+ const expected=owner;busy=true;clearPreview();controls();
+ try{
+  const data=await api('list');await verifyOwner(expected,false);
+  scientificProjects=new Map((data.projects||[]).filter(p=>typeof p.id==='string'&&Number.isSafeInteger(p.revision)).map(p=>[p.id,p]));
+  const select=$('workflow-science-project');select.replaceChildren(new Option('Không sử dụng',''));for(const p of scientificProjects.values())select.add(new Option((p.topic||'Dự án')+' · v'+p.revision,p.id));
+  select.value='';status('Đã tải dự án; chọn nguồn và xem trước bước AI.');
+ }catch(e){status(e.message)}finally{busy=false;controls()}
+};
+$('workflow-science-project').onchange=async()=>{
+ if(busy||running)return;
+ clearPreview();const id=$('workflow-science-project').value,expected=owner,el=$('workflow-science-record');el.replaceChildren(new Option('Chọn kết quả',''));
+ if(!id){controls();return}
+ busy=true;controls();
+ try{const r=await api('get',{id});await verifyOwner(expected,false);if(r.project?.id!==id||!Number.isSafeInteger(r.project.revision))throw Error('Không xác minh được dự án');
+ scientificProjects.set(id,r.project);for(const row of r.project.scientific_records||[])el.add(new Option(row.operation+' · v'+row.project_revision,row.record_id));
+ status('Đã tải phiên bản và kết quả nghiên cứu của dự án.');
+ }catch(e){$('workflow-science-project').value='';status(e.message)}finally{busy=false;controls()}
+};
+for(const id of ['workflow-science-project','workflow-science-operation','workflow-science-query','workflow-science-record'])$(id).oninput=()=>{clearPreview();controls()};
+
 $('workflow-preview').onclick=async()=>{
  if($('workflow-preview').disabled)return;
  const id=current.workflow_id,stage=nextStage(),expectedOwner=owner;
  busy=true;clearPreview();controls();
  try {
-  const r=await api('ai_account_workflow_preview',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner});
+  const scientific_context=scienceSpec();
+  const r=await api('ai_account_workflow_preview',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,...(scientific_context?{scientific_context}:{})});
   const session=await api('status');if(session.user?.id!==expectedOwner||owner!==expectedOwner||current?.workflow_id!==id||document.hidden)throw Error('Tài khoản hoặc trang đã thay đổi; kiểm tra lại');
   if(r.status!=='ready'||r.request_id!==stage.request_id||typeof r.prompt!=='string'||!r.primary||!(/^[a-f0-9]{64}$/).test(r.input_sha256))throw Error(r.message||'Chưa xác minh được dữ liệu');
   const route=s=>s.provider+' / '+s.model;
-  prepared=r;
+  prepared={...r,scientific_context};
   $('workflow-input').textContent='Kết nối chính: '+route(r.primary)+(r.fallback?' · dự phòng khi gặp 429: '+route(r.fallback):'')+'\n\n'+r.prompt;
   $('workflow-input').hidden=false;status('Chưa gửi dữ liệu. Xem và xác nhận nội dung của bước này.');
  }catch(e){status(e.message)}
@@ -249,12 +282,12 @@ $('workflow-preview').onclick=async()=>{
 };
 $('workflow-next').onclick=async()=>{
  if($('workflow-next').disabled)return;
- const id=current.workflow_id,stage=nextStage(),expectedOwner=owner,input_sha256=prepared.input_sha256;
+ const id=current.workflow_id,stage=nextStage(),expectedOwner=owner,input_sha256=prepared.input_sha256,scientific_context=prepared.scientific_context;
  running=true;clearPreview();renderWorkflow();
  const stopNotice=taskWaitNotice(stage.role,seconds=>{if(running&&owner===expectedOwner&&current?.workflow_id===id)status('Đã chờ '+seconds+' giây · '+stage.role+' vẫn đang xử lý. Đợi bản nháp trước khi chuyển bước.');});
  try{
   status('Đang thực hiện '+stage.role+'; không gửi lại nếu chưa rõ kết quả.');
-  const r=await api('ai_account_workflow_step',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,consent:true,input_sha256});
+  const r=await api('ai_account_workflow_step',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,consent:true,input_sha256,...(scientific_context?{scientific_context}:{})});
   stopNotice();
   await verifyOwner(expectedOwner);
   if(r.workflow?.workflow_id!==id||!Array.isArray(r.workflow.stages))throw Error('Chưa xác minh được trạng thái');
