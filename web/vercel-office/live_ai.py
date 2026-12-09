@@ -5,6 +5,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 ROLES=("atlas","sofia","leo","oliver","mia","noah","eva","kai","emma","luna","hugo","iris")
 from provider_policy import ENDPOINTS,task_model_allowed,test_providers,valid_model,target
+from token_policy import output_budget
 # A 503 may be returned after inference began. Only an explicit rate-limit
 # rejection is safe to route to a second provider without human review.
 RETRY={429}
@@ -129,11 +130,11 @@ def validate_slot(s):
  return (p,m,c)
 def diagnostic_report(diag,start,code):
  return {**diag,"code":code,"elapsed_ms":max(0,min(300000,round((time.monotonic()-start)*1000)))}
-def gemini_stream(slot,key,system,task,mode,progress=None,deadline=None):
+def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None):
  # Model path is a single resource segment, never an arbitrary URL.
  model=slot[1].removeprefix("models/")
  if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,159}",model):raise Problem(400,"Gemini model ID không hợp lệ")
- budget=2048 if mode=="test" else 8192
+ budget,budget_policy=output_budget(slot[0],slot[1],role,task,mode)
  cfg={"maxOutputTokens":budget,"candidateCount":1}
  if re.match(r"^gemini-(?:3|4)(?:[.\-]|$)",model):cfg["thinkingConfig"]={"thinkingLevel":"LOW","includeThoughts":False}
  payload={"contents":[{"role":"user","parts":[{"text":task}]}],"generationConfig":cfg}
@@ -142,7 +143,7 @@ def gemini_stream(slot,key,system,task,mode,progress=None,deadline=None):
  req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers={"x-goog-api-key":key,"Content-Type":"application/json","Accept":"text/event-stream"},method="POST")
  start=time.monotonic();parts=[];size=0;wire=0;reason=None;published=0;last_publish=0
  wait=40 if deadline is None else max(0,round(deadline-start,3))
- diag={"provider":"Google Gemini","http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":wait,"transport":"native_sse"}
+ diag={"provider":"Google Gemini","http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"budget_policy":budget_policy,"timeout_seconds":wait,"transport":"native_sse"}
  def report(code):return diagnostic_report(diag,start,code)
  def partial():return "".join(parts) or None
  def fail(code,msg,kind,keep=False):raise Problem(code,msg,report(kind),partial() if keep else None)
@@ -257,8 +258,8 @@ def call_provider(slot,key,role,task,mode,progress=None,*,step_deadline=None):
  # The connection test is intentionally simple. Use the same provider/credential,
  # but do not spend an editorial task's context on a one-word smoke test.
  messages=[{"role":"user","content":task}] if mode=="test" else [{"role":"system","content":system},{"role":"user","content":task}]
- if slot[0]=="Google Gemini":return gemini_stream(slot,key,system,task,mode,progress,deadline)
- budget=256 if mode=="test" else 4096
+ if slot[0]=="Google Gemini":return gemini_stream(slot,key,system,role,task,mode,progress,deadline)
+ budget,budget_policy=output_budget(slot[0],slot[1],role,task,mode)
  timeout=25 if deadline is None else max(0,round(deadline-start,3))
  try:url,model=target(slot[0],slot[1])
  except ValueError:raise Problem(400,"Provider hoặc model không hợp lệ") from None
@@ -282,7 +283,7 @@ def call_provider(slot,key,role,task,mode,progress=None,*,step_deadline=None):
  if slot[0] in ("Groq","Cohere"):headers["User-Agent"]=CLIENT_USER_AGENT
  req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers=headers,method="POST")
  started=time.monotonic()
- diag={"provider":slot[0],"http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"timeout_seconds":timeout}
+ diag={"provider":slot[0],"http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"budget_policy":budget_policy,"timeout_seconds":timeout}
  def report(code):return diagnostic_report(diag,started,code)
  try:
   with build_opener(NoRedirect()).open(req,timeout=timeout if deadline is None else remaining_task_wait(deadline)) as r:

@@ -343,23 +343,23 @@
     },
     {
       "path": "evidence-review-core.mjs",
-      "size": 5746,
-      "sha1": "5a736435dfde4c843889bd580620db6808236bb8"
+      "size": 6981,
+      "sha1": "52410c4e2f8fb46f02a919a81d5ff491a8b22e3a"
     },
     {
       "path": "evidence-review.css",
-      "size": 1575,
-      "sha1": "487ec1c9b3252a3fbd642a65d083a1e3c81f3662"
+      "size": 1751,
+      "sha1": "afe0f1711c7cd38d3cd3cd8e7e9e17ac8b159bdb"
     },
     {
       "path": "evidence-review.html",
-      "size": 2285,
-      "sha1": "67185655a44cf5bcf45b6c943e343007f971a618"
+      "size": 2794,
+      "sha1": "75281777c115afc4c6c657c0d6d5c52748afc938"
     },
     {
       "path": "evidence-review.mjs",
-      "size": 2013,
-      "sha1": "a3c1d2f7989af895cc8e3d55d5df0a9ad5258dd6"
+      "size": 3330,
+      "sha1": "d5039771a96df843404cd31073c21766c14facbc"
     },
     {
       "path": "fonts/LICENSE-Open-Sans.txt",
