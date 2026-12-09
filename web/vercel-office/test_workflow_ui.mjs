@@ -38,7 +38,7 @@ function fixture({failure=false,stored=false,disabled=false,clefEnabled=false,mo
  new Function('document','window','fetch','crypto','Option','taskWaitNotice',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v},scheduleNotice);
  return {n,calls,events};
 }
-test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=18'));assert.ok(!/localStorage|sessionStorage/.test(src))});
+test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.match(html, /<script type="module" src="\.\/workflow-ui\.mjs\?v=[^"]+">/);assert.doesNotMatch(html, /id="decision-jev(?:-consent)?"/);assert.ok(!/localStorage|sessionStorage/.test(src))});
 async function authorize(n){
  await n['workflow-preview'].onclick();assert.equal(n['workflow-input'].hidden,false);assert.match(n['workflow-input'].textContent,/Dữ liệu bước/);
  assert.equal(n['workflow-next'].disabled,true);n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();

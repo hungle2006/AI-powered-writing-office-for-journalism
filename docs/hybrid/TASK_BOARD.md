@@ -1,3 +1,7 @@
+## Unified Harness H0
+
+Complete PR #67 and verify retirement before opening a runtime flag. Then reuse the Sofia queue and approved evidence preview for the first H1 acceptance. See [Unified Agent Harness](UNIFIED_AGENT_HARNESS.md).
+
 # P1.1 v2 — đã phát hành, nghiệm thu lõi thành công
 
 Production `0e23e2b` đã READY. Đã xác minh Google login; Local/Clef phân loại và chọn nhân sự; liên kết quyết định → Emma/Cohere; bản nháp và lịch sử sau reload; cổng duyệt buộc xác nhận rồi Áp dụng. Mẫu dịch sau PR #66 đã trả tiếng Anh. Phân tích sâu Atlas bị provider Gemini trả HTTP 503 (`provider_unavailable`), kết thúc review và không tự gửi lại; chưa chứng nhận thành công engine này. Jev trả phí và Modal GPU chưa kích hoạt. Bản nháp vẫn cần duyệt chất lượng.

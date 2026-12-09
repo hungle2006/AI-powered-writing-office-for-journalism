@@ -77,15 +77,25 @@ class CloudRoutes(unittest.TestCase):
   status,_,_=self.post({"action":"ai_vault_credentials","role":"atlas"})
   self.assertEqual(status,400)
   self.assertFalse(any(action=="ai_vault_credentials" for action,_ in self.calls))
- def test_decision_route_is_authenticated_and_paid_disabled(self):
+ def test_local_decision_route_requires_session(self):
   status,_,_=self.post({"action":"ai_account_decision_status"},cookie=False)
   self.assertEqual(status,401);self.assertEqual(self.calls,[])
   status,body,_=self.post({"action":"ai_account_decision_status"})
   self.assertEqual(status,200);self.assertFalse(body["jevEnabled"])
   status,body,_=self.post({"action":"ai_account_decision","expected_owner":OWNER,"engine":"local","goal":"Viết bài báo khoa học"})
   self.assertEqual(status,200);self.assertEqual(body["preset"],"science")
-  status,_,_=self.post({"action":"ai_account_decision","expected_owner":OWNER,"engine":"jev","goal":"fixture","paid_consent":True})
-  self.assertEqual(status,403);self.assertTrue(all(action=="status" for action,_ in self.calls))
+  self.assertTrue(all(action=="status" for action,_ in self.calls))
+ def test_retired_jev_rejects_legacy_clients_without_reservation_or_modal_fallback(self):
+  os.environ.update({"OFFICE_JEV_ENABLED":"1","OFFICE_JEV_KEY":"retired-fixture"})
+  legacy={"action":"ai_account_decision","expected_owner":OWNER,"engine":"jev","goal":"fixture","paid_consent":True}
+  status,_,_=self.post(legacy,cookie=False)
+  self.assertEqual(status,401);self.assertEqual(self.calls,[])
+  with patch("modal_decision.transport") as modal, patch("decision_store.store_context") as reserve:
+   status,body,_=self.post(legacy)
+   self.assertEqual(status,400)
+   self.assertEqual(body["error"],"Decision Engine không hợp lệ")
+   self.assertEqual(self.calls,[("status",{"token_hash":HASH})])
+   modal.assert_not_called();reserve.assert_not_called()
  def test_account_route_requires_session(self):
   status,_,_=self.post({"action":"ai_account_status"},cookie=False)
   self.assertEqual(status,401);self.assertEqual(self.calls,[])
