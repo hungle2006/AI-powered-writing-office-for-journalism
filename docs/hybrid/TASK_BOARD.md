@@ -143,3 +143,8 @@ Checkpoint khi bắt đầu: GitHub `main` và [Production](https://ai-writing-o
 | V1-HANDOFF | P3 | V1-EVIDENCE | TODO | Nghiệm thu luồng biên tập, xuất file và trạng thái 3D đúng dữ liệu; giữ nguyên giao diện hiện tại. |
 
 - **V1-PREVIEW-AUTH · P0:** Tách đăng nhập theo môi trường để thực hiện V1-LIVE: Production giữ nguyên tên miền/tài khoản; Preview chỉ dùng alias nhánh và danh sách tài khoản thử được cấu hình rõ. Đã xác minh Worker mang tên `-preview` thực tế là production, nên không kết nối hoặc chỉnh Worker/D1 đó. Các ca khóa sai host/môi trường, xác minh email và ký HMAC theo phạm vi nằm trong `test_google_gateway.py`. Nghiệm thu OAuth/provider thật và phát hành vẫn chưa đạt; xem quy trình mới trong `RELEASE_CHECKLIST.md`.
+
+### P1.7 · Native Search and Deep Research acceptance
+- **P0 local safety:** Exclusive per-index crawl, bounded request deadline and reason codes implemented. Retention, broader live crawl and network controls remain open.
+- **Live gate:** One-page IANA smoke runs separately from deterministic fixtures. No Research feature activation until end-to-end evidence, hosting and owner-isolation gates pass.
+- **Next integration:** Offline web evidence with a separate schema → read-only Sofia handoff → scoped remote Research only after acceptance. Keep the existing Queue and AccountGateway.

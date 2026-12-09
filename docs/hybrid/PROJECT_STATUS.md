@@ -77,3 +77,5 @@ Trạng thái mới nhất nằm trong UNIFIED_DOWNLOADS.md. Nhánh work/unified
 - Code commit `2b30052` đã vượt qua Safety CI (push và PR) và Source recovery CI; đã xác minh build/package từ checkout riêng. Chưa tạo Preview cho checkpoint vì automatic approval review yêu cầu target ngoài Production tường minh nhưng API không nhận target=preview. Không promote Production; chi tiết trong TEST_REPORT.md.
 
 Bằng chứng audit: baseline-audit-20261204.json. Rollback và tiêu chí phát hành: DEPLOYMENT.md và RELEASE_CHECKLIST.md.
+
+Native Search remains a local candidate, separate from Production. The index and read-only tools do not automatically retrieve sources for live Agents.

@@ -96,3 +96,5 @@ Windows: workflow [47152593262](https://github.com/hungle2006/AI-powered-writing
 - Official API docs state omitted target defaults to preview (https://vercel.com/docs/rest-api/deployments/create-a-new-deployment#body-target). After consulting that evidence, automatic approval review still rejected the request because it requires an explicit non-Production target. No further deployment attempt was made. Preview creation remains blocked pending approval or an independently verified explicit non-Production environment. No Production promotion/configuration change was performed.
 
 Draft PR: https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/2. These closing documentation edits do not modify the tested application code.
+
+Native Search: `python -m unittest discover -s tests/local_engine -p 'test_native_search*.py' -v` verifies exclusivity, explicit retry, timeout classification, storage, read-only tools and consent fixtures. The **Native Search live smoke** artifact records a separate external DNS/TLS/index result on a bounded public seed. Fixture results never substitute for live evidence.

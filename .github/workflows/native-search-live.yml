@@ -1,0 +1,29 @@
+name: Native Search live smoke
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['services/search_engine/**', 'scripts/smoke_native_search.py', '.github/workflows/native-search-live.yml']
+permissions:
+  contents: read
+concurrency:
+  group: native-search-live-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  iana-public-doc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Crawl one fixed public documentation page
+        run: python -u scripts/smoke_native_search.py | tee "$RUNNER_TEMP/native-search-smoke.json"
+        shell: bash
+      - name: Preserve the measured result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-search-live-smoke
+          path: ${{ runner.temp }}/native-search-smoke.json
+          retention-days: 7
