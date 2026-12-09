@@ -77,8 +77,15 @@ try{
    await page.locator('#agent-status').filter({hasText:'Free Only'}).waitFor({timeout:8000});
    await page.getByText('Điều phối nhiều Agent · RC3.4',{exact:true}).click();
    await page.getByText(/Cấu hình đã tải/).waitFor();
+   const suggestions=page.getByText('Công cụ gợi ý nhân sự',{exact:true});
+   await suggestions.click();assert.equal(await page.locator('#decision-jev').isDisabled(),true);await suggestions.click();
+   await page.emulateMedia({reducedMotion:'reduce'});
+   assert.equal(await page.locator('#workflow-panel > summary').evaluate(el=>getComputedStyle(el,'::after').transitionDuration),'0s');
    await page.locator('#workflow-list').selectOption(workflowId);
-   await page.getByRole('button',{name:'Xem bản nháp',exact:true}).click();
+   const draftButton=page.getByRole('button',{name:'Xem bản nháp',exact:true});
+   assert.ok((await draftButton.boundingBox()).height>=44);
+   assert.equal(await page.locator('#workflow-progress-text').textContent(),'1 / 1 bước đã có bản nháp');
+   await draftButton.click();
    await page.getByRole('heading',{name:'Bản nháp tiếng Việt',exact:true}).waitFor();
    assert.equal(await page.locator('#agent-workspace').getAttribute('data-pane'),'result');
    assert.equal(await page.locator('#result-context').textContent(),'Iris · Groq · fixture-model');

@@ -19,6 +19,7 @@ async function api(action,data={}){
  }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ phản hồi');throw e}
  finally{if(timeout!==null)clearTimeout(timeout)}
 }
+function routeLabel(s){return s.provider+' / '+String(s.model).replace(/^[a-f0-9]{32}\//i,'')}
 function readySlot(s){return s?.has_key===true&&s.task_allowed!==false&&Number.isSafeInteger(s.approved_until)&&s.approved_until>Date.now()/1000&&taskProviders.has(s.provider)}
 function slotIssue(s){if(s?.has_key===true&&!taskProviders.has(s.provider))return s.provider+(testProviders.has(s.provider)?' · chỉ kiểm tra mẫu':' · chưa bật nhiệm vụ');if(s?.task_allowed===false)return s.provider+' · model chưa được bật cho nhiệm vụ thật';return 'Chưa có kết nối được duyệt hoặc đã hết hạn'}
 function available(role){const r=rows.get(role);return Number.isSafeInteger(r?.revision)&&r.revision>0&&readySlot(r.primary)&&(!r.auto||readySlot(r.fallback))}
@@ -46,7 +47,7 @@ function renderRoles(){
  for(const [id,name,role] of roles){
   const label=document.createElement('label'),c=document.createElement('input'),body=document.createElement('span'),title=document.createElement('strong'),note=document.createElement('small');
   c.type='checkbox';c.checked=selected.has(id);checks.set(id,c);title.textContent=name+' · '+role;
-  const r=rows.get(id);note.textContent=available(id)?r.primary.provider+' / '+r.primary.model+(r.auto?' · dự phòng '+r.fallback.provider+' / '+r.fallback.model:''):!readySlot(r?.primary)?slotIssue(r?.primary):'Dự phòng: '+slotIssue(r?.fallback);
+  const r=rows.get(id);note.textContent=available(id)?routeLabel(r.primary)+(r.auto?' · dự phòng '+routeLabel(r.fallback):''):!readySlot(r?.primary)?slotIssue(r?.primary):'Dự phòng: '+slotIssue(r?.fallback);
   c.onchange=()=>{if(c.checked)selected.add(id);else selected.delete(id);clearConsent();controls()};
   body.append(title,note);label.append(c,body);frag.append(label);
  }
@@ -57,7 +58,7 @@ function renderWorkflow(){
  for(const s of current?.stages||[]){
   const li=document.createElement('li'),head=document.createElement('strong'),note=document.createElement('small');
   li.dataset.state=s.status;head.textContent=(roles.find(x=>x[0]===s.role)?.[1]||s.role)+' · '+(states[s.status]||s.status);
-  note.textContent=s.primary.provider+' / '+s.primary.model+(s.decision?' · quyết định: '+s.decision:'');
+  note.textContent=routeLabel(s.primary)+(s.decision?' · quyết định: '+s.decision:'');
   li.append(head,note);
   if(s.has_draft){
    const b=document.createElement('button');b.type='button';b.textContent='Xem bản nháp';b.disabled=busy||running;b.setAttribute('aria-controls','pane-result');
@@ -68,7 +69,12 @@ function renderWorkflow(){
   }
   frag.append(li);
  }
- $('workflow-stages').replaceChildren(frag);controls();
+ $('workflow-stages').replaceChildren(frag);
+ const stages=current?.stages||[],done=stages.filter(s=>s.status==='completed'&&s.has_draft).length;
+ $('workflow-progress-box').hidden=!stages.length;
+ $('workflow-progress').max=stages.length||12;$('workflow-progress').value=done;
+ $('workflow-progress-text').textContent=stages.length?done+' / '+stages.length+' bước đã có bản nháp':'';
+ controls();
 }
 function resetDecisionReadiness(){
  localEnabled=false;jevEnabled=false;clefEnabled=false;modalEnabled=false;modalConfigured=false;clearDecision();

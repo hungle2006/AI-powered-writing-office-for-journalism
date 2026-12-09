@@ -74,10 +74,10 @@ function controls(){
 }
 function invalidate(){ $('agent-consent').checked=false;controls() }
 function clearHandoff(){if(handoffOwner!==null){$('prompt').value='';$('counter').textContent='0 / 4000';handoffOwner=null;} $('handoff-note').textContent='';invalidate() }
-function clearResultContext(){const n=$('result-context');n.textContent='';n.hidden=true;$('pane-result').dataset.result='empty'}
+function clearResultContext(){$('result-feedback').textContent='';const n=$('result-context');n.textContent='';n.hidden=true;$('pane-result').dataset.result='empty'}
 function show(state,text,copyable=false,context=''){
  clearReview();selected=null;output=copyable?text:'';
- const meta=$('result-context'),reader=$('task-output');meta.textContent=context;meta.hidden=!context;$('pane-result').dataset.result=copyable?'draft':'notice';
+ $('result-feedback').textContent='';const meta=$('result-context'),reader=$('task-output');meta.textContent=context;meta.hidden=!context;$('pane-result').dataset.result=copyable?'draft':'notice';
  $('task-state').textContent=state;if(copyable)renderDraft(reader,text,document);else reader.textContent=text;reader.hidden=false;$('result-empty').hidden=true;$('copy').disabled=!output;$('events').replaceChildren();pane('result');
 }
 function applyCatalog(values){
@@ -131,7 +131,15 @@ async function history(){
   if(!Array.isArray(data.tasks))throw Error('Lịch sử V1 chưa sẵn sàng');
   historyReady=true;
   const heading=document.createElement('p');heading.textContent=data.tasks.length?'Nhiệm vụ V1 đã lưu':'Chưa có nhiệm vụ V1 đã lưu.';list.append(heading);
-  for(const t of data.tasks){const b=document.createElement('button'),strong=document.createElement('strong'),small=document.createElement('small');b.type='button';strong.textContent=t.title||t.request_id;small.textContent=reviewLabels[t.review_decision]||labels[t.status]||t.status;b.append(strong,small);b.onclick=()=>{if(busy||checking)return;selected=t.request_id;savedDetail(t.request_id)};list.append(b)}
+  for(const t of data.tasks){
+   const b=document.createElement('button'),meta=document.createElement('span'),name=document.createElement('span'),strong=document.createElement('strong'),small=document.createElement('small');
+   b.type='button';b.dataset.taskState=t.review_decision||t.status||'unknown';strong.textContent=t.title||t.request_id;
+   name.textContent=commandRoles.find(([role])=>role===t.role)?.[1]||'Agent';
+   small.textContent=reviewLabels[t.review_decision]||labels[t.status]||t.status;
+   meta.className='task-card-meta';meta.append(name,small);b.append(meta,strong);
+   b.onclick=()=>{if(busy||checking)return;selected=t.request_id;savedDetail(t.request_id)};
+   list.append(b);
+  }
  }catch(e){$('agent-save-history').checked=false;if(e.status===401){deny(e);return}const p=document.createElement('p');p.textContent='Chưa thể lưu lịch sử V1 trên Cloud.';list.append(p)}
 
  try{const data=await api('agent_list');if(!Array.isArray(data.tasks))throw Error('Lịch sử cũ chưa sẵn sàng');
@@ -183,7 +191,7 @@ async function decide(decision){
 $('review-approve').onclick=()=>decide('approved');
 $('review-revise').onclick=()=>decide('revision_requested');
 $('review-reject').onclick=()=>decide('rejected');
-$('copy').onclick=async()=>{if(output)try{await navigator.clipboard.writeText(output);status('Đã sao chép kết quả.')}catch{status('Không thể sao chép tự động; hãy chọn văn bản.')}};
+$('copy').onclick=async()=>{if(output)try{await navigator.clipboard.writeText(output);$('result-feedback').textContent='Đã sao chép bản nháp.'}catch{$('result-feedback').textContent='Không thể sao chép tự động; hãy chọn văn bản.'}};
 $('handoff-draft').onclick=()=>{
  if($('handoff-draft').disabled||!review||!ownerId||!output)return;
  const prior=$('prompt').value.trim();
