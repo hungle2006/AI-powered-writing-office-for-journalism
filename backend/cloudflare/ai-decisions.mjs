@@ -25,7 +25,7 @@ export async function decisionAction(db,env,owner,d,now){
   const s=JSON.parse(row.result_json),steps=s.plan?.steps;
   if(s.audit?.goalHash!==d.goal_hash||!Array.isArray(steps)||steps.length!==1||steps[0].role!==d.role||steps[0].route.revision!==d.revision||['provider','model','connection'].some(k=>steps[0].route.primary?.[k]!==d.primary?.[k]))fail(409,'Nhiệm vụ khác đề xuất đã lưu');
   if(s.audit.taskRequestId&&s.audit.taskRequestId!==d.task_request_id)fail(409,'Quyết định đã gắn nhiệm vụ khác');
-  await q("UPDATE ai_decisions SET result_json=json_set(result_json,'$.audit.taskRequestId',?) WHERE owner_id=? AND request_id=?",d.task_request_id,owner,d.request_id).run();return {bound:true};
+  const write=await q("UPDATE ai_decisions SET result_json=json_set(result_json,'$.audit.taskRequestId',?) WHERE owner_id=? AND request_id=? AND (json_extract(result_json,'$.audit.taskRequestId') IS NULL OR json_extract(result_json,'$.audit.taskRequestId')=?)",d.task_request_id,owner,d.request_id,d.task_request_id).run();if(!(write.meta?.changes??write.changes))fail(409,'Quyết định đã gắn nhiệm vụ khác');return {bound:true};
  }
  if(d.action==='ai_decision_bind'){
   if(!id(d.workflow_id))fail(400,'ID workflow không hợp lệ');
@@ -37,7 +37,7 @@ export async function decisionAction(db,env,owner,d,now){
   if(snapshot.audit?.goalHash!==goalHash)fail(409,'Mục tiêu workflow đã thay đổi');
   if(!Array.isArray(snapshot.plan?.steps)||JSON.stringify(plan.map(x=>x.role))!==JSON.stringify(snapshot.plan.steps.map(x=>x.role))||plan.some((x,i)=>x.revision!==snapshot.plan.steps[i].route.revision||['provider','model','connection'].some(k=>x.primary[k]!==snapshot.plan.steps[i].route.primary?.[k])))fail(409,'Workflow khác đề xuất; không gắn quyết định cũ');
   if(decision.workflow_id&&decision.workflow_id!==d.workflow_id)fail(409,'Quyết định đã gắn workflow khác');
-  await q('UPDATE ai_decisions SET workflow_id=? WHERE owner_id=? AND request_id=? AND (workflow_id IS NULL OR workflow_id=?)',d.workflow_id,owner,d.request_id,d.workflow_id).run();return {bound:true};
+  const write=await q('UPDATE ai_decisions SET workflow_id=? WHERE owner_id=? AND request_id=? AND (workflow_id IS NULL OR workflow_id=?)',d.workflow_id,owner,d.request_id,d.workflow_id).run();if(!(write.meta?.changes??write.changes))fail(409,'Quyết định đã gắn workflow khác');return {bound:true};
  }
  if(d.action==='ai_decision_delete'){
   await q('DELETE FROM ai_decisions WHERE owner_id=? AND request_id=?',owner,d.request_id).run();return {deleted:true};

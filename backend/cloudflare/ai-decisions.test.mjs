@@ -49,6 +49,11 @@ test('a single task binds only matching goal, role, route and revision',async()=
  await assert.rejects(decisionAction(db,env,owner,{...link,role:'mia'},now),{status:409});
  await assert.rejects(decisionAction(db,env,owner,{...link,revision:2},now),{status:409});
  await assert.rejects(decisionAction(db,env,other,link,now),{status:404});
+ const second='77777777-7777-7777-7777-777777777777';
+ sql.prepare("INSERT INTO ai_request_ledger(owner_id,request_id,fingerprint,lease,created_at,reserved,status) VALUES(?,?,?,?,?,2,'reserved')").run(owner,second,'a'.repeat(64),'b'.repeat(64),now);
+ const competing=await Promise.allSettled([decisionAction(db,env,owner,link,now),decisionAction(db,env,owner,{...link,task_request_id:second},now)]);
+ assert.equal(competing.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal(competing.find(x=>x.status==='rejected').reason.status,409);
  assert.equal((await decisionAction(db,env,owner,link,now)).bound,true);
  const saved=(await decisionAction(db,env,owner,{action:'ai_decision_get',request_id},now)).decision;
  assert.equal(saved.result.audit.taskRequestId,task);
