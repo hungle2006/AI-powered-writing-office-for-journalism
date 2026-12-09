@@ -125,6 +125,13 @@ def dispatch(h,d):
   if t:bridge("logout",token_hash=t)
   h.clear_session();return {"ok":True}
  if not t:raise Problem(401,"Cần đăng nhập")
+ if action=="scientific_run":
+  if os.getenv("OFFICE_SCIENTIFIC_ENABLED")!="1":raise Problem(503,"Scientific Runtime chưa bật")
+  from scientific_runtime import run as scientific_run,EngineProblem
+  p=bridge("get",token_hash=t,id=uid(d.get("id")))["project"]
+  if p["revision"]!=revision(d.get("revision")):raise Problem(409,"Phiên bản đã thay đổi")
+  try:return scientific_run(p,d)
+  except EngineProblem as e:raise Problem(e.status,str(e)) from None
  if action in ("ai_account_status","ai_account_get","ai_account_run","ai_account_history","ai_account_task","ai_account_decide","ai_account_overview","ai_account_vault_list","ai_account_vault_save","ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_preview","ai_account_workflow_step"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
