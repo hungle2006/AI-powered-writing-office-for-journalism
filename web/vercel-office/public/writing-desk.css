@@ -1,0 +1,157 @@
+/* Presentation layer for #writing-panel only. Workflow, storage and global nav stay independent. */
+html body.editorial-studio #writing-panel {
+  --desk-text:#f1f3fa; --desk-muted:#b3bfd2; --desk-line:#63718e;
+  --desk-violet:#d5c7f7; --desk-coral:#ffc3ae; --desk-mint:#a4e2d7;
+  --desk-panel-radius:18px;
+}
+#writing-panel .writing-kicker {
+  margin:0 0 5px; color:var(--desk-violet)!important; font-size:10px; font-weight:750; letter-spacing:.135em; line-height:1.4;
+}
+html body.editorial-studio #writing-panel :is(.projects,.prepare-pane,.draft-pane) {
+  border-radius:var(--desk-panel-radius);
+  box-shadow:0 12px 34px #070c171c!important;
+}
+html body.editorial-studio #writing-panel .prepare-pane {
+  background:linear-gradient(160deg,#312a40,#222941 50%,#1a263b)!important;
+}
+html body.editorial-studio #writing-panel .draft-pane {
+  background:linear-gradient(155deg,#213842,#1c293d 50%,#182438)!important;
+  gap:9px;
+}
+#writing-panel .writing-prepare-heading {flex:0 0 auto;padding:0 0 12px; margin:0 0 5px; border-bottom:1px solid #b4a1c436}
+html body.editorial-studio #writing-panel .writing-prepare-heading h2,
+html body.editorial-studio #writing-panel .draft-heading h2 {
+  margin:0; color:var(--desk-text)!important; font-size:clamp(20px,2vw,25px);
+  line-height:1.24; letter-spacing:-.02em; overflow-wrap:anywhere;
+}
+#writing-panel .writing-prepare-heading > p:last-child {font-size:13px;line-height:1.5;color:var(--desk-muted)!important;margin:7px 0 0}
+html body.editorial-studio #writing-panel :is(.projects-heading h2,.source-heading h3) {
+  color:var(--desk-text)!important; font-size:15px;line-height:1.35;
+}
+html body.editorial-studio #writing-panel :is(#projects-toggle,.draft-menu>summary) {min-height:44px;min-width:44px}
+html body.editorial-studio #writing-panel #project-list .project-entry {
+  white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding:10px 12px;min-height:46px;
+}
+html body.editorial-studio #writing-panel .local-caption {
+  display:grid;gap:4px;margin:0;padding:12px 0 0;border-top:1px solid #a5b4d02f;
+  color:var(--desk-muted)!important;font-size:12px;line-height:1.4;
+}
+#writing-panel .local-caption strong {color:var(--desk-text);font-size:12px}
+#writing-panel .local-caption a {width:fit-content}
+html body.editorial-studio #writing-panel #kind-cards button {min-height:44px;white-space:normal;padding:5px 6px;overflow-wrap:anywhere}
+html body.editorial-studio #writing-panel .source-heading {margin:4px 0 0;gap:10px}
+#writing-panel #writing-source-count {display:block;color:var(--desk-muted);font-size:11px;margin-top:3px;font-variant-numeric:tabular-nums}
+html body.editorial-studio #writing-panel #writing-source-help {color:var(--desk-muted)!important;margin:0 0 4px}
+html body.editorial-studio #writing-panel #source-list {display:grid;gap:10px;content-visibility:visible}
+html body.editorial-studio #writing-panel .source-card {
+  display:grid;gap:8px;margin:0;padding:11px;border-radius:12px;background:#162237!important;border-color:#63718e!important;
+}
+#writing-panel .writing-source-card-heading {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#writing-panel .writing-source-card-heading span {
+  color:var(--desk-violet);font-size:11px;font-weight:750;letter-spacing:.08em;
+  background:#bba6ef14;border:1px solid #bba6ef49;border-radius:8px;padding:5px 8px;
+}
+html body.editorial-studio #writing-panel .writing-source-card-heading button {min-height:38px;width:auto;margin:0;padding:5px 12px}
+html body.editorial-studio #writing-panel .writing-source-field {display:grid;gap:4px;line-height:1.35;color:var(--desk-muted)!important}
+html body.editorial-studio #writing-panel :is(.writing-source-field input,.writing-source-field textarea) {
+  width:100%;min-width:0;box-sizing:border-box;margin:0;line-height:1.45;
+}
+html body.editorial-studio #writing-panel .prepare-action {background:transparent!important;margin-top:9px;padding-top:9px}
+html body.editorial-studio #writing-panel #editor-status {color:var(--desk-muted)!important}
+html body.editorial-studio #writing-panel .draft-heading {padding:0;margin:0;min-height:44px}
+#writing-panel .writing-review {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px;
+  flex:0 0 auto;padding:8px 10px;border:1px solid #8a9dbe53;border-radius:11px;background:#142238;
+}
+#writing-panel .writing-review[data-stage="approved"] {border-color:#75d3bf71;background:#163438}
+#writing-panel .writing-review:is([data-stage="awaiting_approval"],[data-stage="manual_review"],[data-stage="rejected"]) {
+  border-color:#dca88e88;background:#3d303a;
+}
+html body.editorial-studio #writing-panel .writing-review #review-status {
+  padding:0;margin:0;background:transparent!important;color:var(--desk-text)!important;font-weight:650;line-height:1.45;
+}
+#writing-panel .writing-review-actions,#writing-panel .writing-export {display:flex;flex-wrap:wrap;gap:6px}
+#writing-panel .writing-review-actions[hidden] {display:none}
+html body.editorial-studio #writing-panel :is(#request-draft-review,#approve-draft):not(:disabled) {
+  background:#a4e2d7!important;color:#102723!important;border-color:#bceee6!important;font-weight:700;
+}
+html body.editorial-studio #writing-panel .draft-toolbar {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;padding:0 0 8px;
+}
+html body.editorial-studio #writing-panel .read-edit {width:auto;min-width:0;flex:0 1 auto;padding:3px}
+html body.editorial-studio #writing-panel :is(.read-edit,.writing-review-actions,.writing-export) button {
+  min-height:38px;min-width:0;margin:0;line-height:1.25;padding:6px 10px;white-space:normal;
+}
+html body.editorial-studio #writing-panel .paper {
+  padding:clamp(16px,2.5vw,35px);border-radius:14px;background:#111b2c!important;border-color:#627692!important;
+}
+#writing-panel #draft-preview {max-width:69ch;margin-inline:auto;overflow-wrap:anywhere;font-size:clamp(15px,1.2vw,17px);line-height:1.7}
+html body.editorial-studio #writing-panel #draft-preview h1 {font-size:clamp(22px,2.25vw,31px);line-height:1.22;letter-spacing:-.025em}
+html body.editorial-studio #writing-panel #draft-preview h2 {font-size:clamp(17px,1.55vw,22px);line-height:1.35}
+html body.editorial-studio #writing-panel #draft-preview blockquote {
+  margin:12px 0;padding:10px 14px;background:#23404866!important;border-inline-start:2px solid #8fd3c7!important;border-radius:0 8px 8px 0;
+}
+#writing-panel #draft-preview blockquote p {margin:0}
+#writing-panel #draft-preview pre {white-space:pre-wrap;overflow-wrap:anywhere}
+html body.editorial-studio #writing-panel .empty-draft {text-align:center;color:var(--desk-muted)!important}
+#writing-panel .empty-draft strong {display:block;color:var(--desk-text);font-size:17px;margin:6px 0}
+#writing-panel .empty-draft p {margin:0;color:var(--desk-muted)!important}
+#writing-panel .writing-details {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;flex:0 0 auto}
+html body.editorial-studio #writing-panel .writing-details details {
+  min-width:0;max-height:134px;overflow:auto;margin:0;padding:0 9px;
+  border:1px solid #a0b3d44d;border-radius:9px;background:#152135!important;
+}
+#writing-panel .writing-details summary {min-height:38px;padding:10px 0;color:var(--desk-text)!important;font-size:12px;line-height:1.4}
+#writing-panel .writing-detail-body {display:flex;gap:6px;flex-wrap:wrap;padding:0 0 8px}
+#writing-panel .writing-detail-body :is(select,pre,p,#editor-events) {max-width:100%;min-width:0}
+#writing-panel .writing-detail-body :is(pre,p,#editor-events) {flex-basis:100%;overflow-wrap:anywhere;white-space:pre-wrap}
+html body.editorial-studio #writing-panel :is(button,summary,.paper,#review-status):focus-visible {outline:2px solid var(--desk-mint)!important;outline-offset:-2px}
+@media(max-width:1050px){
+  html body.editorial-studio #writing-panel .writing-details details {max-height:none;overflow:visible!important}
+  html body.editorial-studio #writing-panel :is(.read-edit,.writing-review-actions,.writing-export,.writing-source-card-heading,.writing-detail-body) button,
+  #writing-panel .writing-details summary {min-height:44px}
+}
+@media(max-width:480px){
+  html body.editorial-studio #writing-panel .draft-pane {padding:13px!important}
+  html body.editorial-studio #writing-panel .draft-toolbar {align-items:stretch}
+  html body.editorial-studio #writing-panel .draft-toolbar :is(.read-edit,.writing-export) button {flex:1 1 auto}
+  #writing-panel .writing-details {grid-template-columns:minmax(0,1fr)}
+}
+@supports selector(::-webkit-scrollbar) {
+ @media(forced-colors:none) {
+  html body.editorial-studio #writing-panel :is(.prepare-fields,.paper,#project-list,.writing-details details) {scrollbar-width:auto;scrollbar-color:auto}
+  #writing-panel :is(.prepare-fields,.paper,#project-list,.writing-details details)::-webkit-scrollbar {width:12px;height:12px}
+  #writing-panel :is(.prepare-fields,.paper,#project-list,.writing-details details)::-webkit-scrollbar-button {display:none;width:0;height:0}
+  #writing-panel :is(.prepare-fields,.paper,#project-list,.writing-details details)::-webkit-scrollbar-track:vertical {margin-block:6px}
+  #writing-panel :is(.prepare-fields,.paper,#project-list,.writing-details details)::-webkit-scrollbar-thumb {
+   background:#8295b6 padding-box;border:3px solid transparent;border-radius:16px;
+  }
+ }
+}
+
+/* Landscape phones and tablets use the same single page scroll as portrait.
+   The old fixed-height grid could leave Thêm nguồn behind the run button. */
+@media (min-width:801px) and (max-width:1050px) {
+ html body.editorial-studio:has(#writing-panel:not([hidden])) {
+  height:auto!important; min-height:100dvh; overflow-y:auto!important; overflow-x:hidden;
+ }
+ html body.editorial-studio #writing-panel:not([hidden]) {
+  display:block; flex:none; height:auto!important; min-height:0; max-height:none; overflow:visible;
+ }
+ html body.editorial-studio #writing-panel .editor-shell[data-compact-pane] {
+  display:flex;flex-direction:column;height:auto!important;overflow:visible;
+ }
+ html body.editorial-studio #writing-panel .editor-shell[data-compact-pane] > .editor-main {
+  display:block;height:auto!important;min-height:0;max-height:none;overflow:visible;
+ }
+ html body.editorial-studio #writing-panel .editor-shell[data-compact-pane] :is(.projects,.prepare-pane,.draft-pane) {
+  height:auto!important;min-height:0;max-height:none;overflow:visible;position:relative;inset:auto;
+ }
+ html body.editorial-studio #writing-panel .prepare-fields {
+  flex:none;height:auto;min-height:0;overflow:visible;padding-right:0;
+ }
+ html body.editorial-studio #writing-panel :is(.paper,#project-list) {
+  flex:none;height:auto;min-height:180px;max-height:none;overflow:visible;
+ }
+ html body.editorial-studio #writing-panel #draft {min-height:260px}
+}

@@ -333,8 +333,8 @@
     },
     {
       "path": "editor.mjs",
-      "size": 14107,
-      "sha1": "0bdb70134beeaf4c90221608ee9a59fc171f132a"
+      "size": 15744,
+      "sha1": "51e75e98a70b527574c807ec67040402573db098"
     },
     {
       "path": "editorial-palette.css",
@@ -388,8 +388,8 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 8011,
-      "sha1": "1cc32a5d2689e28d7f1e67326a06a40923460c46"
+      "size": 7932,
+      "sha1": "b4605bf0010c9211f5aa0c76349de8a126ef7bdb"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -448,8 +448,8 @@
     },
     {
       "path": "index.html",
-      "size": 14148,
-      "sha1": "16d0de20a7b68a25dd645f8e362bb59aaa619c43"
+      "size": 16235,
+      "sha1": "9c8df4220e94cc590fda005c2e26514eb0dc1f7e"
     },
     {
       "path": "live-ai.css",
@@ -548,8 +548,8 @@
     },
     {
       "path": "studio-ui.mjs",
-      "size": 5955,
-      "sha1": "caceed2b2dace4f40586137735bfa282bde88411"
+      "size": 6156,
+      "sha1": "b7703399e88d99762cb26c5bf7c03d0162a6bbf2"
     },
     {
       "path": "style.css",
@@ -785,6 +785,11 @@
       "path": "workflow-ui.mjs",
       "size": 22730,
       "sha1": "ba4dc96ffbc13e5a54d506528b75ea977da27543"
+    },
+    {
+      "path": "writing-desk.css",
+      "size": 10803,
+      "sha1": "b9de9588d4541c9f1c1a3fcb7bfd94b44d0a50e4"
     }
   ]
 }
