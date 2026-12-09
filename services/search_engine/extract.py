@@ -7,6 +7,64 @@ import re
 SKIP={"script","style","noscript","template","svg","nav","footer","header","aside"}
 BLOCK={"p","div","article","section","h1","h2","h3","h4","li","br","tr","blockquote"}
 
+XML_MEDIA={"application/xml","text/xml","application/rss+xml","application/atom+xml"}
+ENCODINGS={
+    "utf-8":"utf-8", "utf8":"utf-8",
+    "iso-8859-1":"latin-1", "iso8859-1":"latin-1", "latin-1":"latin-1", "latin1":"latin-1",
+    "windows-1252":"cp1252", "cp1252":"cp1252",
+    "windows-1258":"cp1258", "cp1258":"cp1258",
+}
+HTML_CHARSET=re.compile(r"""(?:^|;)\s*charset\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s]+))""",re.I)
+XML_DECLARATION=re.compile(br"""^<\?xml(?=\s)[^?]*?\bencoding\s*=\s*(?:"([^"]+)"|'([^']+)')[^?]*\?>""",re.I)
+
+def allowed_encoding(label):
+    if not isinstance(label,str) or len(label)>80 or not label.isascii():
+        return None
+    return ENCODINGS.get(label.strip().lower())
+
+class HtmlEncoding(HTMLParser):
+    """Recognize declared encodings from a bounded HTML prefix, never body text."""
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.encoding=None
+        self.done=False
+
+    def handle_starttag(self,tag,attrs):
+        if tag=="body":
+            self.done=True
+        if self.done or self.encoding or tag!="meta":
+            return
+        attrs=dict(attrs)
+        self.encoding=allowed_encoding(attrs.get("charset"))
+        if not self.encoding and (attrs.get("http-equiv") or "").strip().lower()=="content-type":
+            match=HTML_CHARSET.search(attrs.get("content") or "")
+            if match:
+                self.encoding=allowed_encoding(next(x for x in match.groups() if x is not None))
+
+    def handle_endtag(self,tag):
+        if tag=="head":
+            self.done=True
+
+def decode(media,raw,charset):
+    """UTF-8 BOM > supported HTTP charset > supported document declaration > UTF-8."""
+    xml=media in XML_MEDIA
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw.decode("utf-8-sig",errors="strict" if xml else "replace")
+    encoding=allowed_encoding(charset)
+    if encoding is None and xml:
+        declaration=XML_DECLARATION.match(raw[:1024])
+        if declaration:
+            label=next(x for x in declaration.groups() if x is not None).decode("ascii",errors="replace")
+            encoding=allowed_encoding(label)
+            if encoding is None:
+                raise ValueError("Unsupported XML encoding")
+    elif encoding is None and media in {"text/html","application/xhtml+xml"}:
+        prescan=HtmlEncoding()
+        prescan.feed(raw[:1024].decode("latin-1"))
+        prescan.close()
+        encoding=prescan.encoding
+    return raw.decode(encoding or "utf-8",errors="strict" if xml else "replace")
+
 def clean(s):
     return " ".join("".join(c for c in s if ord(c)>=32 or c in "\n\t").split())
 
@@ -48,9 +106,11 @@ class Page(HTMLParser):
         elif not self.skip:
             self.parts.append(data)
 
-def extract(url,media,raw):
-    s=raw.decode("utf-8",errors="replace")
-    if media in ("application/xml","text/xml","application/rss+xml","application/atom+xml"):
+def extract(url,media,raw,charset=None):
+    s=decode(media,raw,charset)
+    if media in XML_MEDIA:
+        if "\x00" in s:
+            raise ValueError("NUL prohibited in XML")
         if re.search(r"<!\s*(?:DOCTYPE|ENTITY)",s,re.I):
             raise ValueError("DTD prohibited")
         root=ET.fromstring(s)

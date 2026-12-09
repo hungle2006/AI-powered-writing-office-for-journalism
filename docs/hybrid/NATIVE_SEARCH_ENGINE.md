@@ -47,3 +47,16 @@ Set OFFICE_SEARCH_TOKEN locally to a strong random 32–128 character URL-safe s
   or substitute fixture tests for a live result. The hosted CI result is separate.
 - Public/remote Search remains disabled. Egress isolation, source removal and
   retention, broader live coverage, and integration acceptance are still open.
+
+[First measured live result](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/48320172012):
+1/1 IANA page indexed, 1 source retrieved after reopening SQLite; crawl
+1208.42 ms and local search 0.78 ms on that single CI run, with zero AI calls.
+The one-page corpus is not a ranking or multi-domain benchmark.
+
+### Text encodings
+HTML and plain text can use a bounded HTTP charset allowlist; HTML also
+recognizes a declaration in the first 1024 bytes. A UTF-8 BOM takes precedence.
+XML is decoded strictly and DTDs remain forbidden. UTF-8, Latin-1, Windows-1252
+and Windows-1258 are covered by fixtures, including accented retrieval and a
+verbatim excerpt kept in the original script. This is not live multilingual
+acceptance, PDF support or a full browser encoding implementation.
