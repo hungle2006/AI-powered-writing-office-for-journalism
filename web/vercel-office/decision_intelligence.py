@@ -10,7 +10,8 @@ import re
 import time
 import unicodedata
 
-from live_ai import ROLE_INSTRUCTIONS, validate_slot
+from agent_registry import ROLE_INSTRUCTIONS
+from live_ai import validate_slot
 from token_policy import output_budget
 from workflow_account import ORDER, handoff_prompt
 

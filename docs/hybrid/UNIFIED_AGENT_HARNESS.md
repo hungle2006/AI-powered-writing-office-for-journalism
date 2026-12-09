@@ -24,3 +24,5 @@ Local, Clef Free and approved Atlas reasoning are separate decision options. Mod
 1. Close #67 regression gates at the exact reviewed SHA: authenticated retirement/no reserve/no fallback, mobile absence of the old control, preserved gated alternatives, safety and source recovery. Verify Preview and canonical Production separately.
 2. Prove one Sofia research job offline first: bounded snapshot tool, exact transfer approval, saved draft, independent claim-to-excerpt review and reopen. Include valid-but-swapped citation IDs, a missing source and a lost response. None may be counted as verified claims or cause an automatic redispatch.
 3. Only after an authorized no-cost live run, source review, reload and export are confirmed should the application add wider orchestration and accurate 3D state. Fixture tests do not establish live model, research coverage or quality. MCP, GPU sandbox, persistent memory, DAG and the official release are not part of this checkpoint.
+
+H1 candidate work is tracked in [Agent Registry](AGENT_REGISTRY.md), including the offline Sofia checkpoint/reopen acceptance. It does not enable the harness in Production or add a public route.

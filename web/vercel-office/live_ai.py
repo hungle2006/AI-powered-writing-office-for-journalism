@@ -3,7 +3,7 @@ import json, os, re, hmac, socket, time
 from http.client import HTTPException, HTTPResponse
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
-ROLES=("atlas","sofia","leo","oliver","mia","noah","eva","kai","emma","luna","hugo","iris")
+from agent_registry import ROLE_IDS as ROLES, ROLE_INSTRUCTIONS
 from provider_policy import ENDPOINTS,task_model_allowed,test_providers,valid_model,target
 from token_policy import output_budget
 # A 503 may be returned after inference began. Only an explicit rate-limit
@@ -216,21 +216,6 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None):
  except (TimeoutError,socket.timeout):fail(504,"Hết thời gian chờ Gemini; không tự gửi lại","timeout",True)
  except (URLError,HTTPException,OSError):fail(504,"Luồng Gemini gián đoạn; không tự gửi lại","transport_error",True)
  except (ValueError,TypeError,KeyError,IndexError):fail(502,"Phản hồi Gemini không đúng định dạng","invalid_response")
-# Stable instructions precede dynamic task data; no new cache storage or extra API calls.
-ROLE_INSTRUCTIONS={
- "atlas":"Plan objectives, milestones, dependencies, assumptions and acceptance; no claims of external assignment.",
- "sofia":"Define research questions, search terms, credible databases, evidence gaps and collection methods; no claims of browsing.",
- "leo":"Design/audit data preparation and analysis (quantitative/qualitative); compute only supplied data; distinguish methods from findings.",
- "noah":"Analyze arguments, alternatives and implications; distinguish evidence and assumptions.",
- "oliver":"Audit citations; mark missing author, title, year, DOI or source; never invent references.",
- "kai":"Assess provenance, credibility and verification gaps; label unverified claims and suggest checks.",
- "mia":"Draft coherent, evidence-bounded text; explicitly mark uncertainty.",
- "eva":"Check text against supplied evidence; flag unsupported claims, never certify them.",
- "emma":"Improve structure, clarity, tone, consistency and grammar; preserve facts and citations.",
- "luna":"Propose structure, headings, tables and layout; never claim export.",
- "hugo":"Review editorial quality, blockers, verified and unchecked items.",
- "iris":"Prepare publication handoff and packaging checklist; never publish, submit or claim approval."
-}
 def system_prompt(role):
  # Execution instructions can specialize a task without changing the versioned
  # semantic role-selection rubric consumed by the native Clef contract.

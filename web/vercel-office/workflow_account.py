@@ -2,7 +2,7 @@
 import hashlib,hmac,uuid,json
 import live_ai
 from provider_policy import LEGACY,enabled_providers
-ORDER=("atlas","sofia","leo","noah","oliver","kai","mia","eva","emma","luna","hugo","iris")
+from agent_registry import WORKFLOW_ORDER as ORDER
 def handoff_context(sources):
  """Deduplicate only exactly equal full drafts; never normalize or rewrite source text."""
  limit=1800 if len(sources)>1 else 2500
