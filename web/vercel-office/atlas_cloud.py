@@ -8,6 +8,7 @@ from live_ai import NoRedirect
 from decision_questions import PROTOCOL,validate as validate_analysis
 OWNER_EMAIL="hungle06.01.01@gmail.com"
 MODEL="@cf/cloudflare/clef-flash"
+USER_AGENT="AI-Writing-Office/0.21.3 (+https://ai-writing-office.vercel.app/)"
 ENDPOINT=re.compile(r"https://office-ai-cloud\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev/v1/decide")
 HEX=re.compile(r"[0-9a-f]{64}")
 def configuration(env,owner,now):
@@ -25,7 +26,7 @@ def transport(endpoint,key,owner,request_id,goal,now,presets,protocol=None):
  body=json.dumps({"owner_id":owner,"request_id":request_id,"consent":True,"goal":goal,**({"protocol":PROTOCOL} if protocol==PROTOCOL else {})},ensure_ascii=False,separators=(",",":")).encode("utf-8")
  stamp=str(now)
  sig=hmac.new(bytes.fromhex(key),b"atlas.v1\nPOST\n/v1/decide\n"+stamp.encode()+b"\n"+body,hashlib.sha256).hexdigest()
- req=Request(endpoint,data=body,headers={"Content-Type":"application/json","Accept":"application/json","X-Atlas-Timestamp":stamp,"X-Atlas-Signature":sig},method="POST")
+ req=Request(endpoint,data=body,headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":USER_AGENT,"X-Atlas-Timestamp":stamp,"X-Atlas-Signature":sig},method="POST")
  with build_opener(NoRedirect()).open(req,timeout=8) as response:
   raw=response.read(16385)
   if len(raw)>16384:raise ValueError("oversize")

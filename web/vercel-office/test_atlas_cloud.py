@@ -40,6 +40,7 @@ class Atlas(unittest.TestCase):
    op.return_value.open.return_value=Response(json.dumps(response).encode())
    r=self.decide(ENV);self.assertEqual(r["roles"],list(PRESETS["science"]))
    req=op.return_value.open.call_args.args[0];self.assertEqual(req.full_url,ENV["OFFICE_INTELLIGENCE_ENDPOINT"])
+   self.assertEqual(req.get_header("User-agent"),atlas_cloud.USER_AGENT)
    body=json.loads(req.data);self.assertEqual(set(body),{"owner_id","request_id","goal","consent"});self.assertEqual(body["owner_id"],OWNER)
    expected=hmac.new(bytes.fromhex(KEY),b"atlas.v1\nPOST\n/v1/decide\n"+str(NOW).encode()+b"\n"+req.data,hashlib.sha256).hexdigest()
    self.assertEqual(req.get_header("X-atlas-signature"),expected)

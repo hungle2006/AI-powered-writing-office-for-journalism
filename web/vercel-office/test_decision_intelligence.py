@@ -91,7 +91,7 @@ class Intelligence(unittest.TestCase):
                 raise AssertionError(action)
             with patch.object(engine,'jev_choice',side_effect=HTTPError('https://fixture',code,'PRIVATE',{},None)) as invoke:
                 r=account.dispatch_account({'action':'ai_account_decision','goal':'Research sources','expected_owner':OWNER,'engine':'jev','request_id':REQ,'paid_consent':True},'fixture',bridge,JEV_ENV,lambda:JEV_NOW)
-                self.assertEqual(r['status'],'review');self.assertTrue(r['intelligence']['needsReview'])
+                self.assertEqual(r['status'],'review');self.assertTrue(r['intelligence']['needsReview']);self.assertEqual(r['intelligence']['audit']['source'],'local');self.assertEqual(r['intelligence']['audit']['attemptedSource'],'jev')
                 self.assertEqual(r['intelligence']['metrics']['providerCalls'],1)
                 self.assertNotIn('PRIVATE',str(r));invoke.assert_called_once()
     def test_policy_does_not_change_models_or_keys(self):
