@@ -8,13 +8,15 @@ import hmac
 import json
 import os
 import re
+import time
+from collections import deque
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from .engine import Engine
 from .tools import execute,TOOLS,prepare_research
 
 MAX_REQUEST=8192
 
-def make_server(database,token,port=8765):
+def make_server(database,token,port=8765,*,container_bind=False):
     if not isinstance(token,str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,128}",token):
         raise ValueError("Set a strong OFFICE_SEARCH_TOKEN (32–128 URL-safe characters)")
     if type(port)is not int or not 0<=port<=65535:
@@ -23,6 +25,7 @@ def make_server(database,token,port=8765):
     # Fail early if there is no initialized index.
     e=Engine(database,readonly=True)
     e.close()
+    recent=deque()
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -51,6 +54,12 @@ def make_server(database,token,port=8765):
             if self.headers.get("Origin") or self.headers.get("Transfer-Encoding"):
                 self.reply(403,{"error":"Browser origins and transfer encoding unsupported"})
                 return False
+            now=time.monotonic()
+            while recent and recent[0]<=now-60:recent.popleft()
+            if len(recent)>=60:
+                self.reply(429,{"error":"Rate limit"})
+                return False
+            recent.append(now)
             return True
         def do_GET(self):
             if not self.authorized():return
@@ -92,7 +101,7 @@ def make_server(database,token,port=8765):
         finally:
             if e is not None:e.close()
         handler.reply(200,result)
-    return HTTPServer(("127.0.0.1",port),Handler)
+    return HTTPServer(("0.0.0.0" if container_bind else "127.0.0.1",port),Handler)
 
 def main():
     p=argparse.ArgumentParser()

@@ -86,6 +86,35 @@ class CloudRoutes(unittest.TestCase):
   self.assertEqual(status,200);self.assertEqual(body["preset"],"science")
   status,_,_=self.post({"action":"ai_account_decision","expected_owner":OWNER,"engine":"jev","goal":"fixture","paid_consent":True})
   self.assertEqual(status,403);self.assertTrue(all(action=="status" for action,_ in self.calls))
+ def test_search_routes_are_disabled_and_authenticated(self):
+  status,_,_=self.post({"action":"search_status"},cookie=False)
+  self.assertEqual(status,401);self.assertEqual(self.calls,[])
+  status,body,_=self.post({"action":"search_status"})
+  self.assertEqual(status,200);self.assertFalse(body["enabled"])
+  status,_,_=self.post({"action":"search_query","query":"public"})
+  self.assertEqual(status,503)
+ def test_enabled_search_route_uses_verified_owner(self):
+  os.environ.update({"OFFICE_SEARCH_ENABLED":"1","OFFICE_SEARCH_OWNERS":OWNER,
+   "OFFICE_SEARCH_URL":"https://search.example.org","OFFICE_SEARCH_TOKEN":"a"*64,
+   "OFFICE_SEARCH_ACCESS_ID":"b"*32,"OFFICE_SEARCH_ACCESS_SECRET":"c"*64})
+  def send(url,headers,path,payload):
+   self.assertEqual(url,"https://search.example.org")
+   self.assertEqual(path,"/v1/tools/execute")
+   self.assertEqual(payload,{"name":"web_search","args":{"query":"public evidence","limit":5}})
+   self.assertEqual(headers["Authorization"],"Bearer "+"a"*64)
+   return {"results":[],"scope":"local public index"}
+  with patch("search_gateway.upstream",side_effect=send) as transport:
+   # dispatch's default parameter is bound at definition; patch the call site
+   original=cloud.search_gateway.dispatch
+   with patch.object(cloud.search_gateway,"dispatch",side_effect=lambda d,t,b,o:original(d,t,b,o,transport=transport)):
+    status,body,_=self.post({"action":"search_query","expected_owner":OWNER,"consent":True,"query":"public evidence"})
+    self.assertEqual(status,200);self.assertEqual(body["results"],[])
+    status,_,_=self.post({"action":"search_query","expected_owner":"22222222-2222-2222-2222-222222222222","consent":True,"query":"public evidence"})
+    self.assertEqual(status,409)
+    status,_,_=self.post({"action":"search_query","expected_owner":OWNER,"consent":True,"query":"public evidence","project":"private"})
+    self.assertEqual(status,400)
+    transport.assert_called_once()
+  self.assertTrue(all(a=="status" and kw=={"token_hash":HASH} for a,kw in self.calls))
  def test_account_route_requires_session(self):
   status,_,_=self.post({"action":"ai_account_status"},cookie=False)
   self.assertEqual(status,401);self.assertEqual(self.calls,[])
