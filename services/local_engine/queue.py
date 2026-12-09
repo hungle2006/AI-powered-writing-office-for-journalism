@@ -117,8 +117,8 @@ class Queue:
         self.db.close()
 
     @contextmanager
-    def transaction(self):
-        self.db.execute('BEGIN IMMEDIATE')
+    def transaction(self, *, write=True):
+        self.db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         try:
             yield
             self.db.execute('COMMIT')
@@ -132,6 +132,14 @@ class Queue:
         if row is None:
             raise PermissionError('Job unavailable')
         return row
+
+    def find_request(self, owner, request_key):
+        """Look up an existing job without submitting, claiming or resuming it."""
+        row = self.db.execute('SELECT id FROM local_jobs WHERE owner=? AND request_key=?',
+                              (identifier(owner), identifier(request_key))).fetchone()
+        if row is None:
+            raise PermissionError('Job unavailable')
+        return row['id']
 
     def submit(self, owner, request_key, tasks):
         identifier(owner)

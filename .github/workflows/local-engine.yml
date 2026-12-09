@@ -24,6 +24,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_download_publish.py -v
       - run: python -m unittest discover -s services/ai -p test_api_router_foundation.py -v
       - run: PYTHONPATH=web/vercel-office python -m unittest discover -s services/ai/tests -v
+      - run: python -m unittest discover -s web/vercel-office -p test_agent_registry.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_live_ai.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_fixture_http.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_account_ai.py -v

@@ -50,13 +50,16 @@ def run(queue,gateway,request_key,engine,query,primary,approved_sha256,limit=3):
     if claim:
         ids={s["evidence_id"] for s in transfer["packet"]["sources"]}
         checkpoint={"schema":"office.web-research-result.v1","request_id":request_id,"packet_sha256":transfer["packet_sha256"],
-                    "evidence_ids":sorted(ids),"status":"manual_review","verification":"Citation ID check only; independent fact verification not performed"}
+                    "evidence_ids":sorted(ids),"status":"manual_review","citation_id_check":"unavailable",
+                    "claim_review":"required","verification":"Citation ID check only; independent fact verification not performed"}
         try:
             result=gateway.execute(request_id,transfer["payload"])
             if (isinstance(result,dict) and result.get("status")=="completed" and result.get("request_id")==request_id
                 and result.get("role")=="sofia" and isinstance(result.get("text"),str) and 1<=len(result["text"])<=12000):
                 cited=set(re.findall(r"\[(web-[^\]\n]+)\]",result["text"]))
                 checkpoint.update(text=result["text"],cited_ids=sorted(cited),unknown_ids=sorted(cited-ids))
+                checkpoint["citation_id_check"] = ("missing" if not cited else
+                                                    "unknown" if cited-ids else "known_ids_only")
                 if cited and cited<=ids:
                     checkpoint["status"]="drafted"
         except Exception:
@@ -70,3 +73,26 @@ def run(queue,gateway,request_key,engine,query,primary,approved_sha256,limit=3):
     if snapshot["status"]=="waiting_approval":
         result["review_sha256"]=queue.review_digest(owner,job)
     return result
+
+
+def reopen(queue, gateway, request_key):
+    """Read an owner-scoped Sofia checkpoint and its approved evidence; never dispatch."""
+    owner = gateway.verified_owner()
+    with queue.transaction(write=False):
+        job = queue.find_request(owner, request_key)
+        snapshot = queue.snapshot(owner, job)
+        tasks = snapshot["tasks"]
+        if (len(tasks)!=1 or tasks[0]["id"]!="research"
+                or tasks[0]["role"]!="sofia" or tasks[0]["kind"]!="external"):
+            raise PermissionError("Research job unavailable")
+        frozen = queue.task_input(owner, job, "research")
+        packet = frozen.get("packet")
+        if (frozen.get("schema")!="office.web-research-transfer.v1" or not isinstance(packet,dict)
+                or packet.get("schema")!="office.web-evidence.v1"):
+            raise PermissionError("Research job unavailable")
+        # Keep verification labels separate from job progress, including old checkpoints.
+        reviewed = {"id":job,"status":snapshot["status"],"tasks":tasks,
+                    "evidence":packet,"packet_sha256":frozen["packet_sha256"],"claim_review":"required"}
+        if snapshot["status"]=="waiting_approval":
+            reviewed["review_sha256"] = queue.review_digest(owner, job)
+        return reviewed
