@@ -16,6 +16,7 @@ class Workflow(unittest.TestCase):
   return {"workflow":{"workflow_id":WID,"goal":self.goal,"stages":[{**s,"status":self.records.get(s["request_id"],{}).get("status","pending"),"has_draft":bool(self.records.get(s["request_id"],{}).get("draft")),"decision":None} for s in self.plan]}}
  def bridge(self,action,**kw):
   if action=="status":return {"user":{"id":OWNER}}
+  if action=="get":return {"project":self.scientific_project}
   if action=="ai_vault_list":return {"roles":[self.vault(r,True) for r in ("atlas","mia","eva","emma")],"providers":self.providers,"testProviders":[*self.providers,"Cohere"]}
   if action=="ai_vault_credentials":return self.vault(kw["role"])
   if action=="ai_workflow_create":self.plan=kw["plan"];self.goal=kw["goal"];return self.workflow()
@@ -156,3 +157,20 @@ class Workflow(unittest.TestCase):
    self.assertIn("draft from atlas",p["prompt"])
    self.assertEqual(self.request("step",request_id=self.plan[1]["request_id"],input_sha256=p["input_sha256"])["status"],"completed")
    self.assertEqual([r for r,_ in self.attempts],["atlas","emma"])
+
+ def test_scientific_context_is_exact_preview(self):
+  self.env["OFFICE_SCIENTIFIC_ENABLED"]="1"
+  self.scientific_project={"revision":1,"sources":[{"title":"Fixture","text":"Evidence says results are mixed."}],"draft":""}
+  self.create()
+  first=self.plan[0]["request_id"]
+  spec={"id":OWNER,"revision":1,"operation":"knowledge","query":"results"}
+  p=self.request("preview",request_id=first,scientific_context=spec)
+  self.assertIn("Evidence says results are mixed",p["prompt"])
+  self.assertEqual(self.attempts,[])
+  with self.assertRaises(Problem):self.request("step",request_id=first,input_sha256=p["input_sha256"])
+  self.scientific_project["sources"][0]["text"]="Other results are mixed."
+  with self.assertRaises(Problem):self.request("step",request_id=first,input_sha256=p["input_sha256"],scientific_context=spec)
+  self.assertEqual(self.attempts,[])
+  p=self.request("preview",request_id=first,scientific_context=spec)
+  self.assertEqual(self.request("step",request_id=first,input_sha256=p["input_sha256"],scientific_context=spec)["status"],"completed")
+  self.assertEqual(self.attempts[0][1],p["prompt"])

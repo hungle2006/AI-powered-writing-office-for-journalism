@@ -9,6 +9,7 @@ import math
 import re
 import statistics
 import unicodedata
+import os
 from urllib.parse import urlencode, quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
@@ -39,21 +40,24 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 
-def registry(path):
+def registry(path, *, service="crossref", key=None):
     # Paths are constructed here only; no user-controlled host or redirect.
-    request = Request("https://api.crossref.org/works" + path, headers={
-        "Accept": "application/json", "User-Agent": "AIWritingOffice/1.0 (public bibliographic metadata)"})
+    hosts={"crossref":"https://api.crossref.org/works","openalex":"https://api.openalex.org/works"}
+    headers={"Accept":"application/json","User-Agent":"AIWritingOffice/1.0 (public bibliographic metadata)"}
+    if key:headers["Authorization"]="Bearer "+key
+    request = Request(hosts[service] + path, headers=headers)
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=8) as response:
             raw = response.read(1_000_001)
     except HTTPError as e:
-        raise EngineProblem(e.code if e.code in (404,429) else 502, "Crossref request failed; no retry") from None
+        raise EngineProblem(e.code if e.code in (404,429) else 502, "Bibliographic registry request failed; no retry") from None
     except (URLError, TimeoutError, OSError):
-        raise EngineProblem(503, "Crossref unavailable; no retry") from None
+        raise EngineProblem(503, "Bibliographic registry unavailable; no retry") from None
     if len(raw) > 1_000_000:
         raise EngineProblem(502, "Registry response too large")
     try:
-        message = json.loads(raw)["message"]
+        parsed = json.loads(raw)
+        message = parsed["message"] if service=="crossref" else parsed
         if not isinstance(message, dict):
             raise ValueError()
         return message, hashlib.sha256(raw).hexdigest()
@@ -80,7 +84,14 @@ def metadata(item):
     title = text_field(titles[0]) if isinstance(titles, list) and titles else ""
     if not title:
         return None
+    authors=item.get("author",[])
+    authors=[" ".join(filter(None,[text_field(a.get("given"),100),text_field(a.get("family"),100)])) for a in authors[:20] if isinstance(a,dict)] if isinstance(authors,list) else []
+    date=item.get("published",{})
+    parts=date.get("date-parts",[]) if isinstance(date,dict) else []
+    year=parts[0][0] if isinstance(parts,list) and parts and isinstance(parts[0],list) and parts[0] and type(parts[0][0]) is int else None
+    journal=item.get("container-title")
     return {"doi": ident, "title": title, "url": "https://doi.org/"+quote(ident,safe="/"),
+            "authors":authors,"year":year,"journal":text_field(journal[0]) if isinstance(journal,list) and journal else "",
             "verification": "registry_metadata_only"}
 
 def sources(project):
@@ -110,7 +121,11 @@ def retrieve(project, query):
             if score:
                 hits.append({"source_id":ident,"title":title,"start":start,"end":end,
                              "source_sha256":digest,"text":excerpt,"matched_terms":score})
-    hits.sort(key=lambda x:(-x["matched_terms"],x["source_id"],x["start"]))
+    corpus=[tokens(text) for _,_,text in sources(project)]
+    weights={t:math.log(1+(len(corpus)-sum(t in row for row in corpus)+0.5)/(sum(t in row for row in corpus)+0.5)) for t in terms}
+    for hit in hits:
+        hit["relevance"]=round(sum(weights[t] for t in terms & tokens(hit["text"])),8)
+    hits.sort(key=lambda x:(-x["relevance"],x["source_id"],x["start"]))
     return hits[:10]
 
 def run(project, request):
@@ -127,11 +142,23 @@ def run(project, request):
         if op=="search":
             limit=data.get("limit",5)
             require(type(limit) is int and 1<=limit<=10,"Invalid result limit")
-            message, digest=registry("?"+urlencode({"query.bibliographic":value,"rows":limit,"select":"DOI,title"}))
-            items=message.get("items")
+            service=data.get("registry","crossref")
+            require(service in ("crossref","openalex"),"Unknown registry")
+            if service=="crossref":
+                message,digest=registry("?"+urlencode({"query.bibliographic":value,"rows":limit,"select":"DOI,title,author,published,container-title"}))
+                items=message.get("items")
+            else:
+                key=os.getenv("OFFICE_OPENALEX_KEY","")
+                if not key or os.getenv("OFFICE_OPENALEX_ENABLED")!="1":
+                    raise EngineProblem(503,"OpenAlex is not configured; no fallback")
+                message,digest=registry("?"+urlencode({"search":value,"per_page":limit,"select":"id,doi,title,publication_year,is_retracted"}),service="openalex",key=key)
+                items=message.get("results")
+                if isinstance(items,list):
+                    items=[{"DOI":x.get("doi"),"title":[x.get("title")],"published":{"date-parts":[[x.get("publication_year")]]},"openalex_id":x.get("id"),"is_retracted":x.get("is_retracted")} for x in items[:limit] if isinstance(x,dict)]
             if not isinstance(items,list):
                 raise EngineProblem(502,"Invalid search response")
         else:
+            service="crossref"
             ident=doi(value)
             message,digest=registry("/"+quote(ident,safe="/"))
             items=[message]
@@ -139,15 +166,23 @@ def run(project, request):
         for item in items[:10]:
             record=metadata(item)
             if record:
+                if service=="openalex":
+                    record.update(openalex_id=text_field(item.get("openalex_id"),150),is_retracted=item.get("is_retracted") if type(item.get("is_retracted")) is bool else None)
                 records[record["doi"]]=record
         if op=="citation" and ident not in records:
             raise EngineProblem(502,"Registry DOI mismatch")
-        return {**base,"network_used":True,"registry":"crossref","response_sha256":digest,
+        return {**base,"network_used":True,"registry":service,"response_sha256":digest,
                 "records":list(records.values()),"limitation":"Metadata only; not full text or support for a claim."}
+    if op=="evidence" and data.get("pdf_base64") is not None:
+        from scientific_formats import extract_pdf
+        return {**base,**extract_pdf(data.get("pdf_base64"))}
     if op in ("evidence","knowledge"):
         return {**base,"matches":retrieve(project,data.get("query")),
                 "limitation":"Lexical retrieval from saved project only; excerpts are not verified claims."}
     if op=="statistics":
+        if data.get("method","descriptive")!="descriptive":
+            from scientific_stats import analyze
+            return {**base,**analyze(data)}
         values=data.get("values")
         require(isinstance(values,list) and 2<=len(values)<=10000 and all(
             type(v) in (int,float) and abs(v)<=1e100 and math.isfinite(v) for v in values),"Invalid numeric sample")
@@ -164,6 +199,8 @@ def run(project, request):
                 "source_reference_present":bool(refs & ids),"headings":sorted(headings)[:50]},
                 "requires_human_review":True,"limitation":"Structural checks only; semantic and methodological review pending."}
     require(bool(draft.strip()),"No draft to export")
-    require(data.get("format","markdown")=="markdown","Only Markdown supported in this milestone")
+    if data.get("format","markdown")!="markdown":
+        from scientific_formats import export_draft
+        return {**base,**export_draft(draft,data.get("format"))}
     return {**base,"format":"markdown","filename":"manuscript-draft.md","content":draft,
             "sha256":fingerprint(draft),"limitation":"Unmodified draft; not journal-ready or approved for submission."}

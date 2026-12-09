@@ -44,5 +44,31 @@ class ScientificRuntimeTests(unittest.TestCase):
         with self.assertRaises(EngineProblem):
             self.invoke("shell")
 
+    def test_advanced_statistics_and_exports(self):
+        import base64,io,zipfile
+        self.assertEqual(self.invoke("statistics",method="paired_sign",values=[1,2,3,4],paired_values=[2,3,4,5])["p_value"],0.125)
+        self.assertAlmostEqual(self.invoke("statistics",method="linear_regression",values=[1,2,3],paired_values=[3,5,7])["slope"],2)
+        doc=self.invoke("publication",format="docx")
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(doc["content_base64"]))) as z:
+            self.assertIn(b"AI improved scores",z.read("word/document.xml"))
+        latex=base64.b64decode(self.invoke("publication",format="latex")["content_base64"]).decode()
+        self.assertIn(r"\# Methods",latex)
+        with self.assertRaises(EngineProblem):self.invoke("evidence",pdf_base64="invalid")
+    def test_openalex_opt_in(self):
+        with patch.dict("os.environ",{},clear=True),patch("scientific_runtime.registry") as registry:
+            with self.assertRaises(EngineProblem):self.invoke("search",registry="openalex",query="AI",approved_public_value="AI")
+            registry.assert_not_called()
+        with patch.dict("os.environ",{"OFFICE_OPENALEX_ENABLED":"1","OFFICE_OPENALEX_KEY":"test-key"}),patch("scientific_runtime.registry",return_value=({"results":[{"doi":"https://doi.org/10.1234/test","title":"Study","publication_year":2025,"is_retracted":False}]},"a"*64)):
+            r=self.invoke("search",registry="openalex",query="AI",approved_public_value="AI")
+            self.assertEqual(r["records"][0]["year"],2025)
+            self.assertNotIn("test-key",str(r))
+    def test_role_context_permissions(self):
+        from scientific_tools import context,ROLE_TOOLS
+        self.assertEqual(len(ROLE_TOOLS),12)
+        spec={"id":"fixture","revision":2,"operation":"evidence","query":"AI"}
+        self.assertIn("AI improved scores",context("sofia",self.project,spec))
+        with self.assertRaises(EngineProblem):context("iris",self.project,spec)
+        with self.assertRaises(EngineProblem):context("sofia",self.project,{**spec,"revision":3})
+
 if __name__=="__main__":
     unittest.main()

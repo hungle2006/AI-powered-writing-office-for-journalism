@@ -85,7 +85,20 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    if not t or t.get("status")!="completed" or t.get("role")!=prev["role"] or t.get("review_decision") in ("rejected","revision_requested") or not isinstance(t.get("draft"),str):raise Problem(409,"Không thể xác minh bàn giao")
    sources.append((prev["role"],t["draft"]))
  context=handoff_context(sources)
- def assemble():return handoff_prompt(wf["goal"],index,len(stages),stage["role"],context)
+ scientific=""
+ spec=d.get("scientific_context")
+ if spec is not None:
+  if env.get("OFFICE_SCIENTIFIC_ENABLED")!="1":raise Problem(503,"Scientific Runtime chưa bật")
+  from scientific_tools import context as scientific_context
+  from scientific_runtime import EngineProblem
+  if not isinstance(spec,dict) or not isinstance(spec.get("id"),str):raise Problem(400,"Dự án khoa học không hợp lệ")
+  try:pid=str(uuid.UUID(spec["id"]))
+  except ValueError:raise Problem(400,"Dự án khoa học không hợp lệ") from None
+  p=call("get",id=pid)["project"]
+  if p["revision"]!=spec.get("revision"):raise Problem(409,"Phiên bản dự án đã thay đổi")
+  try:scientific=scientific_context(stage["role"],p,spec)
+  except EngineProblem as e:raise Problem(e.status,str(e)) from None
+ def assemble():return handoff_prompt(wf["goal"],index,len(stages),stage["role"],context)+scientific
  prompt=assemble()
  # Explicitly labelled excerpts can be shortened to fit the existing UTF-16 budget.
  while len(prompt.encode("utf-16-le"))//2>6000 and context:
