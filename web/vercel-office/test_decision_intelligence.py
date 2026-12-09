@@ -80,18 +80,18 @@ class Intelligence(unittest.TestCase):
         self.assertEqual(intelligence.analyze('Dịch '+('đoạn văn '*90))['complexity']['level'],1)
         self.assertGreaterEqual(intelligence.analyze('Viết tư vấn y tế')['complexity']['level'],4)
     def test_all_provider_errors_preserve_review_and_no_retry(self):
-        from test_decision_engine import ENV as JEV_ENV, NOW as JEV_NOW, REQ
+        from test_modal_decision import ENV as MODAL_ENV, NOW as MODAL_NOW, REQ, OWNER_EMAIL
         for code in (403,429,503):
             calls=[]
             def bridge(action,**kw):
                 calls.append(action)
-                if action=='status':return {'user':{'id':OWNER}}
+                if action=='status':return {'user':{'id':OWNER,'email':OWNER_EMAIL}}
                 if action=='ai_quota_reserve':return {'granted':True}
                 if action=='ai_quota_finish':return {'status':kw['status']}
                 raise AssertionError(action)
-            with patch.object(engine,'jev_choice',side_effect=HTTPError('https://fixture',code,'PRIVATE',{},None)) as invoke:
-                r=account.dispatch_account({'action':'ai_account_decision','goal':'Research sources','expected_owner':OWNER,'engine':'jev','request_id':REQ,'paid_consent':True},'fixture',bridge,JEV_ENV,lambda:JEV_NOW)
-                self.assertEqual(r['status'],'review');self.assertTrue(r['intelligence']['needsReview']);self.assertEqual(r['intelligence']['audit']['source'],'local');self.assertEqual(r['intelligence']['audit']['attemptedSource'],'jev')
+            with patch.object(engine.modal_decision,'transport',side_effect=HTTPError('https://fixture',code,'PRIVATE',{},None)) as invoke:
+                r=account.dispatch_account({'action':'ai_account_decision','goal':'Research sources','expected_owner':OWNER,'engine':'modal','request_id':REQ,'modal_consent':True},'fixture',bridge,MODAL_ENV,lambda:MODAL_NOW)
+                self.assertEqual(r['status'],'review');self.assertTrue(r['intelligence']['needsReview']);self.assertEqual(r['intelligence']['audit']['source'],'local');self.assertEqual(r['intelligence']['audit']['attemptedSource'],'modal')
                 self.assertEqual(r['intelligence']['metrics']['providerCalls'],1)
                 self.assertNotIn('PRIVATE',str(r));invoke.assert_called_once()
     def test_policy_does_not_change_models_or_keys(self):
