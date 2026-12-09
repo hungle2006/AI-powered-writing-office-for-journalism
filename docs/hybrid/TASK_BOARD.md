@@ -1,3 +1,28 @@
+# Bảng việc hiện hành — 09/12/2026
+
+Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết checkpoint, [TEST_REPORT.md](TEST_REPORT.md) để biết giới hạn bằng chứng. Trạng thái chỉ cập nhật khi có SHA và chứng cứ mới. Không gọi một tính năng hoàn thành chỉ vì có adapter hoặc fixture.
+
+| Ưu tiên | Hạng mục | Hiện trạng | Điều kiện hoàn thành |
+|---|---|---|---|
+| P0.1 | OAuth Cloud | PR #37 merged, CI xanh | Canonical login thật và xác minh phiên/dữ liệu sau refresh; deployment redirect chỉ cho start |
+| P0.2 | Một Agent thật | Adapter/vault/workflow có sẵn | Mẫu Việt, provider đã duyệt, usage thật, bản nháp bền vững, kiểm tra lỗi 429/503/token_limit |
+| P0.3 | Clef Second | Đã bật cấu hình Free; quota hold | Quyết định thật, kiểm tra ledger và provider quota; rà soát expiry 15/12/2026 |
+| P0.4 | Jeeves Modal | Adapter đã merge, GPU tắt | Kiểm tra credit/giới hạn tiền, volume, L4, idle timeout, phê duyệt chi phí, 1 inference có phép |
+| P0.5 | Refactor an toàn | Tách lifecycle Jev/Modal trong ứng viên bảo trì | CI exact SHA + preview; không đổi fingerprint, quyền, quota, endpoint hoặc hành vi |
+| P1.1 | Multi-Agent | Quy trình tuần tự có duyệt | Một luồng thật đầu-cuối; mở rộng 12 Agent theo bằng chứng, retry có chủ đích, không replay tự động |
+| P1.2 | Adaptive Token Engine | Prompt/dedupe nền tảng | Baseline token/độ đầy đủ, context selector, ngân sách từng role, không cắt evidence quan trọng |
+| P1.3 | Evidence/Quality/Memory | PR #32 cũ, chưa merge | Port lên INTELLIGENCE, schema cô lập, Choice/Score/Noul, BGE-M3, quyền lưu/xóa/retention; đánh giá Việt |
+| P1.4 | Research Engine | Local retrieval/evidence nền tảng | Nguồn thật, DOI/link, đối chiếu mâu thuẫn, trích dẫn đúng; không bịa nguồn |
+| P2.1 | Frontend CSS | PR #28 cũ | Rebase từng nhóm selector, test viewport desktop/mobile, palette ngày/đêm, nav giọt nước |
+| P2.2 | 3D source parity | Runtime pin, authoring khác bytes | Visual parity, lazy load, kiểm tra 12 nhân vật, đo INP/LCP/CLS và FPS thiết bị thật |
+| P2.3 | Gateway modularity | api/cloud.py còn nhiều nhiệm vụ | Tách OAuth/transport/dispatch sau login acceptance, giữ HMAC/OIDC/cookie/origin |
+| P2.4 | Desktop | Windows 0.30.1 pin | Cài/gỡ máy sạch, ký, đồng bộ, thu hồi quyền; một installer duy nhất |
+| P2.5 | Repo/PR hygiene | PR #12 cũ có 4 commit riêng; #28/#32 còn nội dung | So sánh/cherry-pick hoặc ghi rõ superseded trước đóng; giữ lịch sử và rollback |
+| P3.1 | Security + E2E | Fixture đã có | Owner isolation môi trường biệt lập, hết hạn, quota, recovery, export PDF/DOCX, web/desktop sync |
+| P3.2 | V1.0 Official | Chưa đủ nghiệm thu | Tất cả gate trên, release notes, rollback test và bằng chứng live |
+
+**Các checkpoint lịch sử bên dưới không ghi đè bảng hiện hành.**
+
 # Bảng công việc V1.0 · 04/12/2026
 
 [PR #4](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/4) đã merge theo yêu cầu người dùng, checkpoint ứng dụng `ea6fa1d33b7b8c61f555ed3c5c2565a133273b28`. [Safety CI trên main](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/47316820301) thành công. Production được xác minh READY tại checkpoint này, deployment `dpl_5L7k541N6JkpyQaNziwCpo18EpBh`; web/Download/AI/Cloud health HTTP 200. AI vẫn tắt. Baseline `97d30d9` và deployment `dpl_E85yDcsPFj8sZ84BGGP3FuLAKBxg` được giữ làm rollback. Đây chưa phải nghiệm thu V1.0 Official. Các cập nhật dọn tài liệu sau checkpoint không thay mã ứng dụng.

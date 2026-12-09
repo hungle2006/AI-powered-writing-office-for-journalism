@@ -1,3 +1,18 @@
+# Checkpoint hiện hành — 09/12/2026
+
+Nguồn chuẩn: main. Tại thời điểm audit, Production READY ở `7fb5599b1c662720fd1e98676e0b418335878ba2` (dpl_5yGDbgiFZBQnSZUx22w6ynTvouYE); sau đó PR #37 merged tại `01faf98695e5e428161fd2af98b86c6670a24b01`. Kiểm tra alias Vercel trước khi xác nhận phiên bản live mới. Không xem snapshot này là giám sát liên tục.
+
+- PR #34: tối ưu prompt và loại context trùng chính xác, đã merge; chưa đo token thực tế.
+- PR #35: quota Clef theo lỗi provider, thay cap 20/ngày, đã merge và Worker đã cập nhật; vẫn cần inference thật.
+- PR #36: Jeeves Modal adapter và consent riêng, đã merge và Production READY. Hai secret có trên Production; Modal chưa bật (ENABLED=0, COST_APPROVED=0); chưa có GPU acceptance.
+- PR #37: sửa OAuth start từ deployment host, 4 CI jobs PASS, đã merge; chưa nghiệm thu phiên Google thật.
+- Primary Cloud giữ người dùng và dữ liệu; Second chỉ quyết định Clef. Hai hệ thống không thay API riêng của Agent. Giữ Free Only và không tự chuyển GPU.
+- Desktop pin 0.30.1 Windows x64; chưa signed/chưa clean-machine acceptance.
+- 4 nhóm tệp trùng bytes có ranh giới build/authoring; không xóa chỉ vì hash giống.
+- Roadmap duy nhất cho công việc mới: [TASK_BOARD.md](TASK_BOARD.md); quy tắc cấu trúc: [MAINTENANCE.md](MAINTENANCE.md); chứng cứ: [TEST_REPORT.md](TEST_REPORT.md).
+
+**Nội dung bên dưới là lịch sử, không phải trạng thái live.**
+
 # Trạng thái dự án — 04/12/2026
 
 ## Production V1.0 RC

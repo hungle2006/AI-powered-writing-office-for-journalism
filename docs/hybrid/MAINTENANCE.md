@@ -1,3 +1,13 @@
+# Quy tắc bảo trì hiện hành — 09/12/2026
+
+- Web Production duy nhất: web/vercel-office. Primary Worker: backend/cloudflare. Second: backend/ai-cloud. Desktop: desktop. Authoring và pinned runtime là hai ranh giới build khác nhau.
+- decision_engine.py điều phối lựa chọn. modal_decision.py và atlas_cloud.py giữ giao thức riêng. decision_lifecycle.py dùng chung vòng đời giữ lượt/gọi một lần/kết thúc ledger của Jev và Modal; Clef giữ ledger Second.
+- Không đổi fingerprint, model, endpoint, chính sách chi phí, secret, schema D1, asset manifest hoặc release pin trong refactor thuần.
+- Inventory tại 7fb5599: 500 blobs, 34,836,716 bytes; 156 public assets; CSS 557,931 bytes; app.mjs 664,766 bytes. Có 4 nhóm trùng hash giữa runtime/authoring/recovery. Giữ cho đến khi kiểm tra phụ thuộc.
+- PR #12 diverged (4 commit chỉ trên head, 60 commit chỉ trên main ở baseline audit): không merge/đóng vội. #28 CSS và #32 engines cần port theo main; giữ nguyên lịch sử.
+- Trước mỗi PR: đọc TASK_BOARD, kiểm tra SHA đang phục vụ, thay đổi nhỏ, test hành vi và checksum, không commit khóa. Sau merge: verify alias, log và smoke có quyền; giữ rollback.
+- Các số liệu bên dưới là lịch sử; roadmap hiện hành ở TASK_BOARD.md.
+
 # Maintenance and performance — 2026-12-04
 
 Canonical release root: web/vercel-office. Baseline Production 5fe2b76c70367178f479dbc748d22d516f17a53f (dpl_G9FQYDxueYoxFdQicESsxBCd4iK2). Keep API paths, login, project storage key, Desktop pin, and packed 3D assets stable.

@@ -62,3 +62,22 @@ class ModalDecision(unittest.TestCase):
    self.assertFalse(s["modalEnabled"]);self.assertTrue(s["modalConfigured"])
    self.assertEqual(self.decision(engine="local",goal="Viết lại câu này")["routing_hint"],"local")
    api.assert_not_called();self.assertNotIn("ai_quota_reserve",self.calls)
+
+ def test_revoked_session_after_reserve_never_invokes_transport(self):
+  original=self.bridge
+  def bridge(action,**kw):
+   result=original(action,**kw)
+   if action=="ai_quota_reserve":self.email="revoked@example.test"
+   return result
+  self.bridge=bridge
+  with patch.object(modal,"transport") as api:
+   self.assertEqual(self.decision()["status"],"review")
+   api.assert_not_called();self.assertIn("ai_quota_finish",self.calls)
+ def test_unconfirmed_finalization_no_retry(self):
+  original=self.bridge
+  def bridge(action,**kw):
+   if action=="ai_quota_finish":return {"status":"unknown"}
+   return original(action,**kw)
+  self.bridge=bridge
+  with patch.object(modal,"transport",return_value=engine.recommendation("science","modal",.9)) as api:
+   result=self.decision();self.assertEqual(result["status"],"review");self.assertNotIn("recorded",result);api.assert_called_once()

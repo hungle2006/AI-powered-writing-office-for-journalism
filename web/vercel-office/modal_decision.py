@@ -1,9 +1,9 @@
 """Private opt-in Jeeves decision support; never auto-escalate to GPU."""
-import hashlib,hmac,json,math,re,secrets
+import hmac,json,math,re
 from urllib.request import Request,build_opener
-from urllib.error import HTTPError
 from live_ai import NoRedirect
 from atlas_cloud import verified_owner
+from decision_lifecycle import run_reserved
 
 ENDPOINT="https://hungle2006--office-jeeves-serve.us-east.modal.run/v1/systemone"
 MODEL="jeeves-latest"
@@ -42,22 +42,17 @@ def decide(d,goal,owner,token,bridge,env,clock,account,presets,criteria):
  config=configuration(env,owner,int(clock()))
  if config is None or not verified_owner(bridge,token,owner):raise account.Problem(403,"Jeeves Modal chưa được cấp quyền sử dụng GPU")
  req=account.request_id(d)
- fingerprint=hashlib.sha256(json.dumps(["office.modal.jeeves.v1",owner,MODEL,goal],ensure_ascii=True).encode()).hexdigest()
- args={"token_hash":token,"request_id":req,"fingerprint":fingerprint,"lease":secrets.token_hex(32)}
- reservation=bridge("ai_quota_reserve",**args)
- if reservation.get("granted") is not True:return {"status":"review","source":"modal","advisory":True,"request_id":req,"message":"Yêu cầu đã ghi nhận hoặc không đủ quota ứng dụng; không tự gửi lại."}
- terminal="review"
- try:
+ def recheck():
   current=configuration(env,owner,int(clock()))
-  if current is None or not all(hmac.compare_digest(a,b) for a,b in zip(current,config)) or not verified_owner(bridge,token,owner):raise ValueError("approval changed")
-  result=transport(goal,config,presets,criteria)
-  if result.get("status")=="ready":terminal="completed"
- except HTTPError as e:
-  code=e.code;e.close();result={"status":"review","source":"modal","advisory":True,"message":"Jeeves Modal trả HTTP "+str(code)+"; không tự gửi lại."}
- except Exception:
-  result={"status":"review","source":"modal","advisory":True,"message":"Chưa xác minh được phản hồi Jeeves Modal (GPU có thể đang khởi động); không tự gửi lại."}
- try:
-  finished=bridge("ai_quota_finish",**args,status=terminal)
-  if finished.get("status")!=terminal:raise ValueError("unconfirmed")
- except Exception:return {"status":"review","source":"modal","advisory":True,"request_id":req,"message":"Chưa xác nhận ghi nhận ledger; không tự gửi lại."}
- return {**result,"request_id":req,"recorded":True}
+  return current is not None and all(hmac.compare_digest(a,b) for a,b in zip(current,config)) and verified_owner(bridge,token,owner)
+ def review(message,**fields):
+  return {"status":"review","source":"modal","advisory":True,"message":message,**fields}
+ return run_reserved(
+  bridge=bridge,token=token,owner=owner,request_id=req,goal=goal,
+  namespace="office.modal.jeeves.v1",model=MODEL,recheck=recheck,
+  invoke=lambda:transport(goal,config,presets,criteria),
+  on_http_error=lambda code:review("Jeeves Modal trả HTTP "+str(code)+"; không tự gửi lại."),
+  on_failure=lambda:review("Chưa xác minh được phản hồi Jeeves Modal (GPU có thể đang khởi động); không tự gửi lại."),
+  on_denied=lambda:review("Yêu cầu đã ghi nhận hoặc không đủ quota ứng dụng; không tự gửi lại.",request_id=req),
+  on_ledger_failure=lambda:review("Chưa xác nhận ghi nhận ledger; không tự gửi lại.",request_id=req),
+ )
