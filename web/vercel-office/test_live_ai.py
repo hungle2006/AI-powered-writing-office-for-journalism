@@ -75,6 +75,7 @@ class ProviderTransport(unittest.TestCase):
    self.assertEqual(payload["generationConfig"]["thinkingConfig"]["thinkingLevel"],"LOW")
    self.assertTrue(req.full_url.endswith("/gemini-4-hydrogen:streamGenerateContent?alt=sse"))
    self.assertEqual(req.get_header("X-goog-api-key"),"private-test-key")
+   self.assertEqual(req.get_header("User-agent"),"AI-Writing-Office/1.0")
    self.assertEqual(opener.return_value.open.call_count,1)
  def test_native_stream_chunks_and_thoughts_and_interruption(self):
   class Response(io.BytesIO):
@@ -436,6 +437,10 @@ class TokenEfficiency(unittest.TestCase):
 
 
 class OutputContract(unittest.TestCase):
+ def test_emma_translation_takes_precedence_over_rewriting(self):
+  from live_ai import ROLE_INSTRUCTIONS
+  self.assertIn("translate into the requested target language",ROLE_INSTRUCTIONS['emma'])
+  self.assertIn("do not merely rewrite the source language",ROLE_INSTRUCTIONS['emma'])
  def test_role_defaults_do_not_override_task_language_or_json(self):
   from live_ai import system_prompt
   for role in ROLES:

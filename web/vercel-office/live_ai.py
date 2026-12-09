@@ -140,7 +140,7 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None):
  payload={"contents":[{"role":"user","parts":[{"text":task}]}],"generationConfig":cfg}
  if mode=="task":payload["systemInstruction"]={"parts":[{"text":system}]}
  url="https://generativelanguage.googleapis.com/v1beta/models/"+model+":streamGenerateContent?alt=sse"
- req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers={"x-goog-api-key":key,"Content-Type":"application/json","Accept":"text/event-stream"},method="POST")
+ req=Request(url,data=json.dumps(payload,ensure_ascii=False).encode(),headers={"x-goog-api-key":key,"Content-Type":"application/json","Accept":"text/event-stream","User-Agent":CLIENT_USER_AGENT},method="POST")
  start=time.monotonic();parts=[];size=0;wire=0;reason=None;published=0;last_publish=0
  wait=40 if deadline is None else max(0,round(deadline-start,3))
  diag={"provider":"Google Gemini","http_status":None,"finish_reason":None,"usage":{},"max_tokens":budget,"budget_policy":budget_policy,"timeout_seconds":wait,"transport":"native_sse"}
@@ -226,7 +226,7 @@ ROLE_INSTRUCTIONS={
  "kai":"Assess provenance, credibility and verification gaps; label unverified claims and suggest checks.",
  "mia":"Draft coherent, evidence-bounded text; explicitly mark uncertainty.",
  "eva":"Check text against supplied evidence; flag unsupported claims, never certify them.",
- "emma":"Improve structure, clarity, tone, consistency and grammar; preserve facts and citations.",
+ "emma":"When translation is requested, translate into the requested target language, preserving meaning, names and citations; do not merely rewrite the source language. Otherwise improve structure, clarity, tone, consistency and grammar; preserve facts and citations.",
  "luna":"Propose structure, headings, tables and layout; never claim export.",
  "hugo":"Review editorial quality, blockers, verified and unchecked items.",
  "iris":"Prepare publication handoff and packaging checklist; never publish, submit or claim approval."
