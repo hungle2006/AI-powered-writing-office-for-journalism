@@ -1,0 +1,49 @@
+{
+  "schema": "office.p11.production-smoke.v2",
+  "commit": "0e23e2b05cd3587bf554909dc0635ac0e956f19e",
+  "deployment": "dpl_88aVu7oDZVS3joR21cM9aRRC78c3",
+  "checks": [
+    {
+      "path": "/agent.html",
+      "status": 200,
+      "bytes": 19767,
+      "matchesReleaseSource": true
+    },
+    {
+      "path": "/agent.mjs?v=workspace-12",
+      "status": 200,
+      "bytes": 25946,
+      "matchesReleaseSource": true
+    },
+    {
+      "path": "/workflow-ui.mjs?v=18",
+      "status": 200,
+      "bytes": 29573,
+      "matchesReleaseSource": true
+    },
+    {
+      "path": "/agent-workspace.css?v=4-p11",
+      "status": 200,
+      "bytes": 8351,
+      "matchesReleaseSource": true
+    }
+  ],
+  "authenticatedAcceptance": "See separate P11_AUTHENTICATED_ACCEPTANCE.json; core flows verified, Gemini reasoning HTTP503",
+  "unauthenticatedChecks": [
+    {
+      "action": "ai_account_decision_status",
+      "status": 401,
+      "unauthenticatedDenied": true
+    },
+    {
+      "action": "ai_account_decision_history",
+      "status": 401,
+      "unauthenticatedDenied": true
+    },
+    {
+      "action": "ai_account_decision",
+      "status": 401,
+      "unauthenticatedDenied": true
+    }
+  ]
+}
