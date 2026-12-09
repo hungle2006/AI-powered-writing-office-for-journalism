@@ -8,7 +8,7 @@ const routes=[['/index.html#dashboard','Tổng quan'],['/index.html#writing','B�
 const expected=['Tổng quan','Văn phòng 3D','Bàn biên tập','Cấu hình AI','Agent','Không gian tệp','Cloud','Download'];
 try{
  browser=await chromium.launch({channel:'msedge',headless:true});
- for(const viewport of [{width:1530,height:864},{width:1366,height:900},{width:1024,height:768},{width:768,height:1024},{width:390,height:844},{width:360,height:800}]){
+ for(const viewport of [{width:1530,height:864},{width:1366,height:900},{width:1024,height:768},{width:844,height:390},{width:801,height:800},{width:800,height:800},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:320,height:568}]){
   const page=await browser.newPage({viewport});
   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for nav QA'}));
   for(const [path,active] of routes){
