@@ -76,3 +76,18 @@ html body.agent-studio #workflow-panel {
 @media(prefers-reduced-motion:reduce) {
   #agent-workspace :is(button,a,summary),#agent-workspace summary::after {transition:none!important;animation:none!important}
 }
+
+/* Decision Center: proposal data, no simulated execution states. */
+.decision-center {margin-top:14px;padding:14px;border:1px solid var(--agent-edge);border-radius:12px;background:var(--agent-surface,transparent);min-width:0}
+.decision-center[hidden] {display:none}
+.decision-center h4 {margin:0 0 12px;color:var(--agent-strong)}
+.decision-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.decision-summary>div {min-width:0;padding:10px;border:1px solid var(--agent-edge);border-radius:8px}
+.decision-summary dt {font-size:12px;opacity:.75;margin-bottom:5px}
+.decision-summary dd {margin:0;font-weight:600;overflow-wrap:anywhere}
+.decision-plan {padding-left:24px;display:grid;gap:10px}
+.decision-plan li {padding:10px;border-bottom:1px solid var(--agent-edge);overflow-wrap:anywhere}
+.decision-plan p {margin:5px 0}.decision-plan small {display:block;line-height:1.6}
+#decision-audit {padding-left:22px;overflow-wrap:anywhere;font-size:12px;line-height:1.8}
+@media(max-width:700px) {.decision-summary {grid-template-columns:repeat(2,minmax(0,1fr))}.decision-center {padding:10px}}
+@media(max-width:380px) {.decision-summary {grid-template-columns:minmax(0,1fr)}}

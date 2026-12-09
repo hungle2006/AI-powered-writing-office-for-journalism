@@ -1,7 +1,8 @@
 """Advisory workflow selection; Jev is a separate, explicit paid opt-in.
 No provider switching, execution, memory, or publication is authorized here.
 """
-import json,math,re,secrets,unicodedata
+import json,math,re,secrets,unicodedata,time
+import decision_intelligence
 from urllib.request import Request,build_opener
 from live_ai import NoRedirect
 import atlas_cloud
@@ -46,7 +47,7 @@ def jev_choice(goal,key):
  if answer.get("type")!="choice" or choice not in PRESETS or not probability(confidence) or not isinstance(probabilities,dict) or set(probabilities)!=set(PRESETS) or not all(probability(p) for p in probabilities.values()) or abs(sum(probabilities.values())-1)>0.02 or probabilities[choice]<max(probabilities.values()):raise ValueError("invalid answer")
  if confidence<0.75:return {"status":"review","source":"jev","message":"Jev chưa đủ tin cậy; hãy chọn nhân sự thủ công.","advisory":True}
  return recommendation(choice,"jev",confidence)
-def dispatch(d,owner,token,bridge,env,clock,account):
+def _dispatch(d,owner,token,bridge,env,clock,account):
  Problem=account.Problem
  if d["action"]=="ai_account_decision_status":
   now=int(clock())
@@ -77,3 +78,10 @@ def dispatch(d,owner,token,bridge,env,clock,account):
   on_denied=lambda:review("Yêu cầu đã được ghi nhận hoặc không đủ quota; không tự gửi lại.",request_id=req),
   on_ledger_failure=lambda:review("Chưa xác minh được ledger; không tự gọi lại.",request_id=req),
  )
+
+
+def dispatch(d,owner,token,bridge,env,clock,account):
+ started=time.perf_counter()
+ result=_dispatch(d,owner,token,bridge,env,clock,account)
+ if d["action"]=="ai_account_decision_status":return {**result,"intelligenceVersion":decision_intelligence.VERSION}
+ return decision_intelligence.enrich(result,d["goal"],owner,token,bridge,env,clock,account,started)

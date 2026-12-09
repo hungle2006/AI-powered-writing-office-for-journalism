@@ -1,3 +1,7 @@
+# P1.1 Intelligent Decision Engine · candidate 09/12/2026
+
+Triển khai trên `work/p11-decision-engine-20261209` từ `e642551`. Chi tiết module, bằng chứng và giới hạn: [P11_IMPLEMENTATION.md](P11_IMPLEMENTATION.md); benchmark synthetic 100 đề bài: [P11_BENCHMARK.json](P11_BENCHMARK.json). Chưa đánh dấu hoàn tất P1.1: cần CI/Preview/Production theo SHA mới, nghiệm thu phiên thật và so sánh model live nếu đủ điều kiện. Không đổi Worker/D1/OAuth hoặc bật GPU.
+
 # Checkpoint hiện hành — 09/12/2026
 
 Nguồn chuẩn: main. Production được xác minh READY tại `1b7eed41a98e72b9b9ceaa9bcdcd42e25c85d7cb` (PR #39, dpl_DSESwmtb758sQAGrkJQRRyHqiKf2). Bản trước `3ff1869` (PR #38, dpl_Czq2wTVydBoHbKyA5BgJ71gxskFb) giữ để rollback. Đây không phải nghiệm thu V1.0 Official.

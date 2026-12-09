@@ -1,3 +1,7 @@
+# P1.1 Intelligent Decision Engine · candidate 09/12/2026
+
+Triển khai trên `work/p11-decision-engine-20261209` từ `e642551`. Chi tiết module, bằng chứng và giới hạn: [P11_IMPLEMENTATION.md](P11_IMPLEMENTATION.md); benchmark synthetic 100 đề bài: [P11_BENCHMARK.json](P11_BENCHMARK.json). Chưa đánh dấu hoàn tất P1.1: cần CI/Preview/Production theo SHA mới, nghiệm thu phiên thật và so sánh model live nếu đủ điều kiện. Không đổi Worker/D1/OAuth hoặc bật GPU.
+
 # P1 · Dual Intelligence — kiểm tra ngày 09/12/2026
 
 Đối chiếu theo **Master Prompt V1.0 Official**; đánh số bên dưới theo Master Prompt, không theo bảng lịch sử. Checkpoint Production đã xác minh: `497a693` (PR #46). Hai lượt Free Only riêng biệt trên cùng bản đều lưu đủ 12 bản nháp sau reload. Mỗi lượt dùng mục tiêu thư viện giả lập và gọi model thật; đây là bằng chứng về vận hành, không phải kiểm chứng nguồn hoặc chất lượng nghiên cứu.

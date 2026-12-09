@@ -1,3 +1,7 @@
+# P1.1 Intelligent Decision Engine · candidate 09/12/2026
+
+Triển khai trên `work/p11-decision-engine-20261209` từ `e642551`. Chi tiết module, bằng chứng và giới hạn: [P11_IMPLEMENTATION.md](P11_IMPLEMENTATION.md); benchmark synthetic 100 đề bài: [P11_BENCHMARK.json](P11_BENCHMARK.json). Chưa đánh dấu hoàn tất P1.1: cần CI/Preview/Production theo SHA mới, nghiệm thu phiên thật và so sánh model live nếu đủ điều kiện. Không đổi Worker/D1/OAuth hoặc bật GPU.
+
 # Quy tắc bảo trì hiện hành — 09/12/2026
 
 - Web Production duy nhất: web/vercel-office. Primary Worker: backend/cloudflare. Second: backend/ai-cloud. Desktop: desktop. Authoring và pinned runtime là hai ranh giới build khác nhau.
