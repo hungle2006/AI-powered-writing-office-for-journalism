@@ -203,6 +203,39 @@ class GoogleOwnerLogin(unittest.TestCase):
                 callback.assert_not_called()
                 self.assertEqual(handler.header("Location"), [])
 
+    def test_production_deployment_start_redirects_to_canonical_without_credentials(self):
+        host = "ai-writing-office-d1o8si33v-hope-1091.vercel.app"
+        with patch.dict(os.environ, {"VERCEL_ENV":"production","VERCEL_URL":host}), \
+                patch.object(cloud,"oauth_start") as start, patch.object(cloud,"oauth_callback") as callback:
+            h = Handler(host=host,path="/api/cloud?google=start",cookie="fixture=private")
+            cloud.handler.do_GET(h)
+            self.assertEqual(h.status,303)
+            self.assertEqual(h.header("Location"),[cloud.REDIRECT_URI+"?google=start"])
+            self.assertEqual(h.header("Set-Cookie"),[])
+            self.assertEqual(h.header("Referrer-Policy"),["no-referrer"])
+            start.assert_not_called()
+            callback.assert_not_called()
+
+    def test_deployment_never_forwards_callback_or_untrusted_start(self):
+        host = "ai-writing-office-d1o8si33v-hope-1091.vercel.app"
+        for environment, request_host, path in (
+            ("production",host,"/api/cloud?code=private&state=private"),
+            ("production",host,"/api/cloud?google=start&code=private"),
+            ("production",host,"/api/cloud?google=start&next=https://other.test"),
+            ("production","ai-writing-office-aaaaaaaaa-hope-1091.vercel.app","/api/cloud?google=start"),
+            ("production","other.test","/api/cloud?google=start"),
+            ("preview",host,"/api/cloud?google=start")):
+            with self.subTest(environment=environment,host=request_host,path=path), patch.dict(os.environ, {"VERCEL_ENV":environment,"VERCEL_URL":host}), \
+                    patch.object(cloud,"oauth_start") as start, patch.object(cloud,"oauth_callback") as callback:
+                h=Handler(host=request_host,path=path)
+                h.headers["X-Forwarded-Host"]=host
+                cloud.handler.do_GET(h)
+                self.assertEqual(h.status,400)
+                self.assertEqual(h.header("Location"),[])
+                self.assertEqual(h.header("Set-Cookie"),[])
+                start.assert_not_called()
+                callback.assert_not_called()
+
     preview_host = "ai-writing-office-git-work-workflow-readiness-cf06be-hope-1091.vercel.app"
 
     def preview_env(self):
