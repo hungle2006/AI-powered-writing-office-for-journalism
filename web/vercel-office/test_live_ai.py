@@ -254,6 +254,7 @@ class CohereClientRegression(unittest.TestCase):
    def __exit__(self,*args):self.close()
   for model in ("command-a-plus-05-2026","command-a-reasoning-08-2025","command-a-03-2025"):
    for mode in ("test","task"):
+    if model=="command-a-plus-05-2026" and mode=="task":continue
     with self.subTest(model=model,mode=mode),patch("live_ai.build_opener") as opener:
      opener.return_value.open.return_value=Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK","reasoning_content":"private-thought"}}]}')
      result=call_provider(("Cohere",model,"fixture"),"synthetic-key","atlas","OK",mode)
@@ -269,6 +270,31 @@ class CohereClientRegression(unittest.TestCase):
      self.assertEqual(body.get("reasoning_effort"),None if model=="command-a-03-2025" else "none")
      self.assertEqual(opener.return_value.open.call_args.kwargs["timeout"],25 if mode=="test" else 40)
      self.assertEqual(opener.return_value.open.call_count,1)
+ def test_command_a_plus_task_uses_native_cohere_and_safe_text(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  base={"role":"assistant","content":[{"type":"thinking","thinking":"private-thought"},{"type":"text","text":"Bản nháp."}]}
+  for reason,extra,expect in (("COMPLETE",{},"complete"),("MAX_TOKENS",{},"token_limit"),("TOOL_CALL",{"tool_calls":[{"secret":"private-tool"}]},"tool_request"),("ERROR",{},"unknown_finish"),("COMPLETE",{"content":[{"type":"image","text":"private-data"}]},"invalid_response")):
+   with self.subTest(reason=reason,expect=expect),patch("live_ai.build_opener") as op:
+    data={"finish_reason":reason,"message":{**base,**extra},"usage":{"tokens":{"input_tokens":14,"output_tokens":4},"billed_units":{"input_tokens":1}}}
+    op.return_value.open.return_value=Response(json.dumps(data).encode())
+    if expect=="complete":
+     r=call_provider(("Cohere","command-a-plus-05-2026","fixture"),"synthetic-key","emma","Bản thử","task")
+     self.assertEqual(r,"Bản nháp.");self.assertEqual(r.diagnostic["usage"]["prompt_tokens"],14)
+     diag=r.diagnostic
+    else:
+     with self.assertRaises(Problem) as e:call_provider(("Cohere","command-a-plus-05-2026","fixture"),"synthetic-key","emma","Bản thử","task")
+     diag=e.exception.diagnostic
+     if expect=="token_limit":self.assertEqual(e.exception.partial,"Bản nháp.")
+    self.assertEqual(diag["code"],expect);self.assertNotIn("private-",json.dumps(diag))
+    req=op.return_value.open.call_args.args[0];body=json.loads(req.data)
+    self.assertEqual(req.full_url,"https://api.cohere.ai/v2/chat")
+    self.assertEqual([x["role"] for x in body["messages"]],["system","user"])
+    self.assertEqual(body["messages"][1]["content"],"Bản thử")
+    self.assertEqual(body["thinking"],{"type":"disabled"})
+    self.assertNotIn("reasoning_effort",body);self.assertNotIn("tools",body)
+    self.assertEqual(op.return_value.open.call_count,1)
  def test_cohere_errors_are_sanitized_and_not_replayed(self):
   for status,mapped,kind in ((422,400,"bad_request"),(498,401,"authentication"),(429,429,"rate_limit"),(402,402,"payment_required")):
    with self.subTest(status=status),patch("live_ai.build_opener") as opener:
