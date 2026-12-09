@@ -1,4 +1,13 @@
-# Modal Jeeves adapter — private decision support
+# Modal Jeeves — sole paid decision adapter (candidate)
+
+TypeSafe Jev transport, credentials handling and UI are removed from the active decision path. Old callers receive HTTP 400 before reservation; legacy status reports jevEnabled=false to prevent stale UI enabling it. Historical records remain intact. Local, consented Clef Free and approved Atlas reasoning stay available. Jeeves is the sole opt-in paid decision option, not a generative Agent provider or an automatic fallback.
+
+Integration: reuse the existing office.p11.v2 structured analysis, role/plan projection, decision history, review/apply and single-Agent/multi-Agent handoff. A future shared Agent Harness should consume the typed advisory result through the existing backend, not create a second direct GPU client. Remote sandbox, embeddings and document processing are separate future capabilities and are not enabled here.
+
+Status exposes only a coarse readiness code, never credentials or live GPU health. Configuration checks never launch GPU. The expiry and cost approval must be set by the operator after verifying actual Modal workspace limits; no production environment variable or deployment was changed by this candidate. Run a single approved bounded inference and verify the ledger and GPU billing/idle behavior before claiming live acceptance.
+
+## Existing operational contract
+
 Fixed endpoint: https://hungle2006--office-jeeves-serve.us-east.modal.run/v1/systemone
 Model: jeeves-latest, deployed separately by operator. No GPU is launched by config checks.
 Production-only settings: OFFICE_MODAL_ENDPOINT (exact URL), OFFICE_MODAL_KEY (sensitive), OFFICE_MODAL_SECRET (sensitive), OFFICE_MODAL_ENABLED=0, OFFICE_MODAL_COST_APPROVED=0, OFFICE_MODAL_APPROVED_UNTIL (Unix seconds, max 31 days), existing OFFICE_INTELLIGENCE_OWNER_ID. Explicit cost approval and expiry required before enabling. Keep secrets out of source and chat.
