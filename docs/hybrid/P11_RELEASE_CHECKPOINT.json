@@ -138,17 +138,76 @@
     "additiveDecisionTable": true
   },
   "remoteIsolatedD1Checks": 26,
-  "authenticatedApplicationAcceptance": "Google login, Local/Clef decisions, D1 task binding and durable history verified; language/review regression PR65 awaiting final live check; Atlas typed reasoning not verified",
+  "authenticatedApplicationAcceptance": "Core Google/Local/Clef/decision-to-task persistence, reload, review gate and English target-language sample verified. Atlas System Two reached Gemini HTTP503 provider_unavailable, safely held in review; no successful typed analysis claim.",
   "productionApplicationDeployment": {
+    "id": "dpl_88aVu7oDZVS3joR21cM9aRRC78c3",
+    "commit": "0e23e2b05cd3587bf554909dc0635ac0e956f19e",
+    "state": "READY",
+    "alias": "https://ai-writing-office.vercel.app",
+    "errorLogScan": "No error/fatal level logs observed; provider Gemini503 is separately captured as an informational transport diagnostic."
+  },
+  "paidJevOrModalActivated": false,
+  "productionCalibrationEnabled": false,
+  "productionCI": [
+    {
+      "run": 48329919183,
+      "commit": "0e23e2b05cd3587bf554909dc0635ac0e956f19e",
+      "name": "Local engine and AI safety",
+      "conclusion": "success"
+    },
+    {
+      "run": 48327790454,
+      "commit": "209ddf8a15651527aa8dc34af4e9bffaf200d7e8",
+      "name": "Mobile WebKit acceptance",
+      "conclusion": "success",
+      "scope": "Same public assets as final release; served bytes independently verified"
+    }
+  ],
+  "isolatedTestDatabaseCleanup": {
+    "deleted": "8e45288c-8428-4db9-8f24-a891b1e35745",
+    "productionDatabasesUntouched": true
+  },
+  "followupReleases": [
+    {
+      "pr": 63,
+      "commit": "21052ebe7ce18da293842ced3a1e786407fc2fe5",
+      "deployment": "dpl_GKdb8NWFXSYkFqrzKk6Sds87opPA",
+      "state": "READY",
+      "candidateCI": 48324881883
+    },
+    {
+      "pr": 65,
+      "commit": "209ddf8a15651527aa8dc34af4e9bffaf200d7e8",
+      "deployment": "dpl_E9m785v54qSk7xBESnWiFHSXHu7V",
+      "state": "READY",
+      "candidateCI": [
+        48327319083,
+        48327318855
+      ],
+      "mainCI": [
+        48327790563,
+        48327790454,
+        48327790739
+      ]
+    },
+    {
+      "pr": 66,
+      "commit": "0e23e2b05cd3587bf554909dc0635ac0e956f19e",
+      "deployment": "dpl_88aVu7oDZVS3joR21cM9aRRC78c3",
+      "candidateCI": 48329183616,
+      "state": "READY",
+      "semanticContractUnchanged": true,
+      "mainCI": 48329919183
+    }
+  ],
+  "initialProductionApplicationDeployment": {
     "id": "dpl_Bi9YkpQA2Hb7tZsbqxG2Gc36iXeC",
     "commit": "5de0fe5ad82a10aa09378ca0a9f4c4f651de9311",
     "state": "READY",
     "alias": "https://ai-writing-office.vercel.app",
     "errorLogScan": "No error/fatal runtime logs observed in the deployment window; not proof of authenticated flows"
   },
-  "paidJevOrModalActivated": false,
-  "productionCalibrationEnabled": false,
-  "productionCI": [
+  "baselineProductionCI": [
     {
       "run": 48323025051,
       "name": "Atlas AI Cloud safety",
@@ -168,29 +227,6 @@
       "run": 48323025155,
       "name": "Mobile WebKit acceptance",
       "conclusion": "success"
-    }
-  ],
-  "isolatedTestDatabaseCleanup": {
-    "deleted": "8e45288c-8428-4db9-8f24-a891b1e35745",
-    "productionDatabasesUntouched": true
-  },
-  "followupReleases": [
-    {
-      "pr": 63,
-      "commit": "21052ebe7ce18da293842ced3a1e786407fc2fe5",
-      "deployment": "dpl_GKdb8NWFXSYkFqrzKk6Sds87opPA",
-      "state": "READY",
-      "candidateCI": 48324881883
-    },
-    {
-      "pr": 65,
-      "commit": "209ddf8a15651527aa8dc34af4e9bffaf200d7e8",
-      "deployment": "dpl_E9m785v54qSk7xBESnWiFHSXHu7V",
-      "state": "pending verification",
-      "candidateCI": [
-        48327319083,
-        48327318855
-      ]
     }
   ]
 }

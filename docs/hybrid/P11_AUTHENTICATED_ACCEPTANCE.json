@@ -101,5 +101,50 @@
     "status": "completed transport; draft requires review",
     "targetLanguageCorrect": false,
     "remainingFix": "PR66 explicitly aligns Emma role with translation responsibilities"
+  },
+  "finalRelease": {
+    "commit": "0e23e2b05cd3587bf554909dc0635ac0e956f19e",
+    "deployment": "dpl_88aVu7oDZVS3joR21cM9aRRC78c3",
+    "state": "READY"
+  },
+  "translationAfterExplicitEmmaInstruction": {
+    "decision": {
+      "request_id": "cde569ab-191d-4a0e-b605-962dd3ec1dd1",
+      "state": "ready",
+      "source": "local",
+      "attempted_source": "local",
+      "task_request_id": "d84ce96f-a23a-46c7-9dec-28e04e80b8a1"
+    },
+    "ledger": {
+      "request_id": "d84ce96f-a23a-46c7-9dec-28e04e80b8a1",
+      "status": "completed"
+    },
+    "targetLanguageCorrect": true,
+    "provider": "Cohere",
+    "model": "command-a-plus-05-2026",
+    "draft": "The Lotus Library invites you to a book reading session at 9 a.m. on Saturday.",
+    "qualityScope": "Target language regression only; proper names and editorial content still require human review",
+    "editorialApproval": "not submitted"
+  },
+  "reasoningFinal": {
+    "decision": {
+      "request_id": "fc0a891b-df91-41a0-a24d-b75ffe12da4a",
+      "state": "needs_review",
+      "source": "local",
+      "attempted_source": "reasoning",
+      "task_request_id": null
+    },
+    "ledger": {
+      "request_id": "fc0a891b-df91-41a0-a24d-b75ffe12da4a",
+      "status": "review"
+    },
+    "provider": "Google Gemini",
+    "model": "gemini-4-hydrogen",
+    "httpStatus": 503,
+    "diagnosticCode": "provider_unavailable",
+    "successfulTypedAnalysis": false,
+    "automaticRetry": false,
+    "paidOrGpuFallback": false,
+    "source": "sanitized Vercel office_ai_diagnostic log"
   }
 }

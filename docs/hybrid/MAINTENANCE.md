@@ -1,6 +1,8 @@
-# P1.1 v2 — production và nghiệm thu thực tế
+# P1.1 v2 — đã phát hành, nghiệm thu lõi thành công
 
-PR #60 triển khai nền tảng đầy đủ, PR #63 sửa đường gọi Clef và nguồn phân tích dự phòng. Đã xác minh đăng nhập Google, Local/Clef → Emma → Cohere, liên kết ledger và đọc lịch sử sau reload. 108 mẫu Clef native và 26 kiểm tra D1 biệt lập là các bộ bằng chứng riêng. PR #65 đã phát hành; cổng duyệt đã qua kiểm thử trực tiếp. Mẫu dịch vẫn cần kiểm tra chất lượng; PR #66 bổ sung chỉ dẫn dịch riêng cho Emma và định danh kết nối Gemini. Phân tích sâu qua Atlas chưa tạo được kết quả typed hợp lệ; không tự gửi lại. Chi tiết: [P11_V2_IMPLEMENTATION.md](P11_V2_IMPLEMENTATION.md), [P11_AUTHENTICATED_ACCEPTANCE.json](P11_AUTHENTICATED_ACCEPTANCE.json).
+Production `0e23e2b` đã READY. Đã xác minh Google login; Local/Clef phân loại và chọn nhân sự; liên kết quyết định → Emma/Cohere; bản nháp và lịch sử sau reload; cổng duyệt buộc xác nhận rồi Áp dụng. Mẫu dịch sau PR #66 đã trả tiếng Anh. Phân tích sâu Atlas bị provider Gemini trả HTTP 503 (`provider_unavailable`), kết thúc review và không tự gửi lại; chưa chứng nhận thành công engine này. Jev trả phí và Modal GPU chưa kích hoạt. Bản nháp vẫn cần duyệt chất lượng.
+
+108 mẫu Clef native và 26 kiểm tra D1 biệt lập là các bộ bằng chứng riêng, không thay thế nghiệm thu ứng dụng. Chi tiết: [P11_V2_IMPLEMENTATION.md](P11_V2_IMPLEMENTATION.md), [P11_AUTHENTICATED_ACCEPTANCE.json](P11_AUTHENTICATED_ACCEPTANCE.json), [P11_RELEASE_CHECKPOINT.json](P11_RELEASE_CHECKPOINT.json).
 
 Bằng chứng v1 được giữ tại [P11_IMPLEMENTATION.md](P11_IMPLEMENTATION.md); checkpoint v2 ở trên là trạng thái hiện hành.
 

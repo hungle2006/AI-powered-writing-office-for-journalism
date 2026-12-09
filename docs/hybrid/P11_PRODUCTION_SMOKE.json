@@ -1,7 +1,7 @@
 {
   "schema": "office.p11.production-smoke.v2",
-  "commit": "5de0fe5ad82a10aa09378ca0a9f4c4f651de9311",
-  "deployment": "dpl_Bi9YkpQA2Hb7tZsbqxG2Gc36iXeC",
+  "commit": "0e23e2b05cd3587bf554909dc0635ac0e956f19e",
+  "deployment": "dpl_88aVu7oDZVS3joR21cM9aRRC78c3",
   "checks": [
     {
       "path": "/agent.html",
@@ -16,9 +16,9 @@
       "matchesReleaseSource": true
     },
     {
-      "path": "/workflow-ui.mjs?v=17",
+      "path": "/workflow-ui.mjs?v=18",
       "status": 200,
-      "bytes": 29500,
+      "bytes": 29573,
       "matchesReleaseSource": true
     },
     {
@@ -26,21 +26,9 @@
       "status": 200,
       "bytes": 8351,
       "matchesReleaseSource": true
-    },
-    {
-      "path": "/api/ai-live",
-      "status": 200,
-      "bytes": 117,
-      "responseKeys": [
-        "mode",
-        "enabled",
-        "providers",
-        "freeOnly"
-      ],
-      "enabled": false
     }
   ],
-  "authenticatedAcceptance": false,
+  "authenticatedAcceptance": "See separate P11_AUTHENTICATED_ACCEPTANCE.json; core flows verified, Gemini reasoning HTTP503",
   "unauthenticatedChecks": [
     {
       "action": "ai_account_decision_status",
