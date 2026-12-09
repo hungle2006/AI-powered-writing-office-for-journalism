@@ -1,10 +1,8 @@
-# P1.1 v2 — code đã hợp nhất, chờ nghiệm thu phiên thật
+# P1.1 v2 — production và nghiệm thu thực tế
 
-Nguồn chuẩn và rollout: [P11_V2_IMPLEMENTATION.md](P11_V2_IMPLEMENTATION.md). Đã có 108 phản hồi Clef thật và 26 kiểm tra D1 biệt lập; chưa coi đó là nghiệm thu qua phiên Google hoặc Production. Bộ 100 câu đơn giản của v1 là bằng chứng lịch sử, không chứng minh độ chính xác ngữ nghĩa. PR #60 đã hợp nhất thành `5de0fe5`; cả ba luồng CI của candidate `312fc9e` thành công. Worker Second/Primary đã triển khai và xác minh checksum; D1 quick_check=ok. Production `5de0fe5` đã READY trên tên miền chính; bốn CI trên main đều thành công và tệp HTML/JS/CSS phục vụ khớp nguồn phát hành. Chưa chứng nhận luồng sau đăng nhập vì còn chờ Google xác minh thiết bị.
+PR #60 triển khai nền tảng đầy đủ, PR #63 sửa đường gọi Clef và nguồn phân tích dự phòng. Đã xác minh đăng nhập Google, Local/Clef → Emma → Cohere, liên kết ledger và đọc lịch sử sau reload. 108 mẫu Clef native và 26 kiểm tra D1 biệt lập là các bộ bằng chứng riêng. PR #65 đã phát hành; cổng duyệt đã qua kiểm thử trực tiếp. Mẫu dịch vẫn cần kiểm tra chất lượng; PR #66 bổ sung chỉ dẫn dịch riêng cho Emma và định danh kết nối Gemini. Phân tích sâu qua Atlas chưa tạo được kết quả typed hợp lệ; không tự gửi lại. Chi tiết: [P11_V2_IMPLEMENTATION.md](P11_V2_IMPLEMENTATION.md), [P11_AUTHENTICATED_ACCEPTANCE.json](P11_AUTHENTICATED_ACCEPTANCE.json).
 
-# Historical checkpoint: P1.1 v1 candidate (superseded by v2 above)
-
-Triển khai trên `work/p11-decision-engine-20261209` từ `e642551`. Chi tiết module, bằng chứng và giới hạn: [P11_IMPLEMENTATION.md](P11_IMPLEMENTATION.md); benchmark synthetic 100 đề bài: [P11_BENCHMARK.json](P11_BENCHMARK.json). Chưa đánh dấu hoàn tất P1.1: cần CI/Preview/Production theo SHA mới, nghiệm thu phiên thật và so sánh model live nếu đủ điều kiện. Không đổi Worker/D1/OAuth hoặc bật GPU.
+Bằng chứng v1 được giữ tại [P11_IMPLEMENTATION.md](P11_IMPLEMENTATION.md); checkpoint v2 ở trên là trạng thái hiện hành.
 
 # P1 · Dual Intelligence — kiểm tra ngày 09/12/2026
 

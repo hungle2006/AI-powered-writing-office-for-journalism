@@ -11,7 +11,7 @@ import json
 import os
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 
@@ -433,3 +433,11 @@ class ServiceFallback(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RequestLogging(unittest.TestCase):
+    def test_oauth_and_other_query_values_never_enter_access_log(self):
+        target=Mock(command='GET',request_version='HTTP/1.1')
+        target.path='/api/cloud?code=NEVER_LOG&state=PRIVATE_STATE'
+        cloud.handler.log_request(target,303)
+        self.assertEqual(target.log_message.call_args.args, ('"%s %s %s" %s %s','GET','/api/cloud','HTTP/1.1','303','-'))

@@ -40,5 +40,22 @@
       "enabled": false
     }
   ],
-  "authenticatedAcceptance": false
+  "authenticatedAcceptance": false,
+  "unauthenticatedChecks": [
+    {
+      "action": "ai_account_decision_status",
+      "status": 401,
+      "unauthenticatedDenied": true
+    },
+    {
+      "action": "ai_account_decision_history",
+      "status": 401,
+      "unauthenticatedDenied": true
+    },
+    {
+      "action": "ai_account_decision",
+      "status": 401,
+      "unauthenticatedDenied": true
+    }
+  ]
 }

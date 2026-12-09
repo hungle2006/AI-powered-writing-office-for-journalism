@@ -38,7 +38,7 @@ function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,cle
  new Function('document','window','fetch','crypto','Option','taskWaitNotice',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v},scheduleNotice);
  return {n,calls,events};
 }
-test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=17'));assert.ok(!/localStorage|sessionStorage/.test(src))});
+test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=18'));assert.ok(!/localStorage|sessionStorage/.test(src))});
 async function authorize(n){
  await n['workflow-preview'].onclick();assert.equal(n['workflow-input'].hidden,false);assert.match(n['workflow-input'].textContent,/Dữ liệu bước/);
  assert.equal(n['workflow-next'].disabled,true);n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();
@@ -217,4 +217,15 @@ test('Decision Center renders proposal safely, clears on edits and never starts 
  assert.ok(!calls.some(x=>['ai_account_workflow_create','ai_account_workflow_step'].includes(x.action)));
  n['workflow-goal'].value='Mục tiêu khác';n['workflow-goal'].oninput();assert.equal(n['decision-center'].hidden,true);
  await n['workflow-refresh'].onclick();assert.equal(n['decision-audit'].children.length,0);
+});
+
+
+test('single-Agent handoff stays blocked until an uncertain proposal is reviewed and applied',async()=>{
+ const d=JSON.parse(await readFile(new URL('../../tests/decision/proposal.json',import.meta.url),'utf8')).intelligence;
+ d.plan.steps=d.plan.steps.filter(s=>s.role==='emma');d.needsReview=true;
+ const {n,calls}=fixture({intelligenceResult:d});await n['workflow-refresh'].onclick();n['workflow-goal'].value='Làm tốt hơn';n['workflow-goal'].oninput();await n['decision-local'].onclick();
+ assert.equal(n['decision-apply'].disabled,true);assert.equal(n['decision-single'].disabled,true);
+ n['decision-review'].checked=true;n['decision-review'].onchange();assert.equal(n['decision-apply'].disabled,false);assert.equal(n['decision-single'].disabled,true);
+ n['decision-apply'].onclick();assert.equal(n['decision-single'].disabled,false);
+ assert.ok(!calls.some(c=>['ai_account_run','ai_account_workflow_create','ai_account_workflow_step'].includes(c.action)));
 });

@@ -91,7 +91,7 @@ class Intelligence(unittest.TestCase):
                 raise AssertionError(action)
             with patch.object(engine,'jev_choice',side_effect=HTTPError('https://fixture',code,'PRIVATE',{},None)) as invoke:
                 r=account.dispatch_account({'action':'ai_account_decision','goal':'Research sources','expected_owner':OWNER,'engine':'jev','request_id':REQ,'paid_consent':True},'fixture',bridge,JEV_ENV,lambda:JEV_NOW)
-                self.assertEqual(r['status'],'review');self.assertTrue(r['intelligence']['needsReview'])
+                self.assertEqual(r['status'],'review');self.assertTrue(r['intelligence']['needsReview']);self.assertEqual(r['intelligence']['audit']['source'],'local');self.assertEqual(r['intelligence']['audit']['attemptedSource'],'jev')
                 self.assertEqual(r['intelligence']['metrics']['providerCalls'],1)
                 self.assertNotIn('PRIVATE',str(r));invoke.assert_called_once()
     def test_policy_does_not_change_models_or_keys(self):
@@ -99,3 +99,21 @@ class Intelligence(unittest.TestCase):
         self.decide('Nghiên cứu tài liệu và phân tích dữ liệu')
         self.assertEqual(before,json.dumps(self.rows,sort_keys=True))
         self.assertNotIn('ai_vault_credentials',self.calls)
+
+
+class FallbackProvenance(unittest.TestCase):
+ def test_reasoning_failure_uses_local_confidence_kind(self):
+  base=Intelligence();base.setUp()
+  with patch.object(engine,'_dispatch',return_value={'status':'review','source':'reasoning','advisory':True}):
+   result=base.decide('Phân tích kế hoạch')
+  self.assertEqual(result['intelligence']['confidence']['kind'],'heuristic')
+  self.assertEqual(result['intelligence']['audit']['source'],'local')
+  self.assertEqual(result['intelligence']['audit']['attemptedSource'],'reasoning')
+
+
+class LocalTeamInvariant(unittest.TestCase):
+ def test_optional_formatting_and_handoff_preserve_coordinator_for_multiple_roles(self):
+  cases=[('Dịch email và định dạng bảng biểu',['atlas','emma','luna']),('Viết email và bàn giao',['atlas','mia','iris']),('Lập kế hoạch và định dạng',['atlas','luna'])]
+  for goal,roles in cases:
+   with self.subTest(goal=goal):self.assertEqual(intelligence.analyze(goal)['roles'],roles)
+  self.assertEqual(intelligence.analyze('Dịch email')['roles'],['emma'])

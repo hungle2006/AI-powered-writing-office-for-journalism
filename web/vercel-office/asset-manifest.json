@@ -24,7 +24,7 @@
     {
       "path": "agent.html",
       "size": 19767,
-      "sha1": "9d1c1c727d4c006ab0f38be2934123ba82d20fd9"
+      "sha1": "c5609bd978087c0ebc34d7d7e5521acaa7f08e68"
     },
     {
       "path": "agent.mjs",
@@ -408,13 +408,13 @@
     },
     {
       "path": "hybrid-desk.css",
-      "size": 12697,
-      "sha1": "17426133b485a17f6c38ea3e3fd7ccf4e9731776"
+      "size": 16686,
+      "sha1": "c9fdcdf6ae85ba9cdf802185bf7d7191f5f97f65"
     },
     {
       "path": "hybrid-desk.mjs",
-      "size": 1485,
-      "sha1": "62ee1ba58ffed7c6095a0e794312dd357e420fdf"
+      "size": 2474,
+      "sha1": "6b72d92f288eee59b3d81afb1431645c7ab5e2b4"
     },
     {
       "path": "hybrid-nav.css",
@@ -438,13 +438,13 @@
     },
     {
       "path": "hybrid.html",
-      "size": 7413,
-      "sha1": "2168ce1cc14081a310c9a4d7cc33764c3cc9cabe"
+      "size": 8448,
+      "sha1": "a02d66aa505c56859e1f1d72a0d9c31d4edddc74"
     },
     {
       "path": "hybrid.mjs",
-      "size": 6374,
-      "sha1": "229f665fca524b5b77908110e27adfe5350c4585"
+      "size": 13982,
+      "sha1": "f3b7bfa83d8411544ca9035344b8f8400512b7bc"
     },
     {
       "path": "index.html",
@@ -783,8 +783,8 @@
     },
     {
       "path": "workflow-ui.mjs",
-      "size": 29500,
-      "sha1": "c993e4dee3871b75d0a2447ea258eb3ff17e27f5"
+      "size": 29573,
+      "sha1": "5f95a9f6d118d0b1736166c872fe6257d9763c36"
     },
     {
       "path": "writing-desk.css",

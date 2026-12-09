@@ -2,9 +2,9 @@ name: Mobile WebKit acceptance
 on:
   push:
     branches: ['main', 'work/**']
-    paths: ['web/vercel-office/public/**', 'desktop/test_mobile_webkit.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
+    paths: ['web/vercel-office/public/**', 'desktop/test_mobile_webkit.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
   pull_request:
-    paths: ['web/vercel-office/public/**', 'desktop/test_mobile_webkit.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
+    paths: ['web/vercel-office/public/**', 'desktop/test_mobile_webkit.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,4 +22,6 @@ jobs:
       - run: npx --no-install playwright-core install --with-deps webkit
         working-directory: desktop
       - run: node test_mobile_webkit.mjs
+        working-directory: desktop
+      - run: node test_hybrid_workspace.mjs
         working-directory: desktop

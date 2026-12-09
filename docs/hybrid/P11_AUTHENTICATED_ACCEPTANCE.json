@@ -1,0 +1,105 @@
+{
+  "schema": "office.p11.authenticated-acceptance.v2",
+  "application": "https://ai-writing-office.vercel.app/agent.html",
+  "productionCommit": "5de0fe5ad82a10aa09378ca0a9f4c4f651de9311",
+  "googleLogin": "Verified target Cloud page and Agent UI after Google device approval; no login bypass",
+  "localSingleAgent": {
+    "decision": {
+      "request_id": "fd16a249-3f98-4c22-8616-f4eccaa7cbfe",
+      "state": "ready",
+      "source": "local",
+      "task_request_id": "5e50ba61-9c72-4a31-a657-7186a402f797"
+    },
+    "task": {
+      "request_id": "5e50ba61-9c72-4a31-a657-7186a402f797",
+      "status": "completed"
+    },
+    "decisionEngineCalls": 0,
+    "executionProvider": "Cohere",
+    "executionModel": "command-a-plus-05-2026",
+    "generatedDraft": "Hoa Sen Library invites you to a book reading session at 9 a.m. on Saturday.",
+    "savedHistoryAfterReload": true,
+    "historyReadOnly": true,
+    "editorialApproval": "not submitted"
+  },
+  "initialClefAttempt": {
+    "decisionRequestId": "ab7c2c54-4992-496f-87c6-c90b6294947b",
+    "status": "review",
+    "httpStatus": 403,
+    "automaticReplay": false,
+    "fixPullRequest": 63
+  },
+  "clefAfterFix": {
+    "decision": {
+      "request_id": "3959b508-16d0-49e5-b8f6-c5b0015e409a",
+      "state": "ready",
+      "source": "clef",
+      "task_request_id": "43453f9e-9cf5-45e6-9384-d77ab021552d",
+      "analysis_source": "model",
+      "intent": "translation",
+      "provider_calls": 1,
+      "usage": "{\"input_tokens\":3037,\"output_tokens\":0}",
+      "confidence": 0.9483,
+      "application_latency_ms": 5123.414
+    },
+    "task": {
+      "request_id": "43453f9e-9cf5-45e6-9384-d77ab021552d",
+      "status": "completed"
+    },
+    "second": {
+      "decisionLedger": {
+        "request_id": "3959b508-16d0-49e5-b8f6-c5b0015e409a",
+        "status": "completed"
+      }
+    },
+    "productionCommit": "21052ebe7ce18da293842ced3a1e786407fc2fe5",
+    "applicationHmacAuthenticated": true,
+    "classification": "passed",
+    "singleAgentTaskLink": "passed",
+    "outputLanguageCheck": "one subsequent Cohere output remained Vietnamese; regression fix PR65 pending"
+  },
+  "reasoning": {
+    "decision": {
+      "request_id": "a55a4f57-2f9b-4f70-94ee-1ad56ee7e265",
+      "state": "needs_review"
+    },
+    "ledger": {
+      "request_id": "a55a4f57-2f9b-4f70-94ee-1ad56ee7e265",
+      "status": "review"
+    },
+    "status": "review; no automatic replay",
+    "successfulTypedAnalysis": false
+  },
+  "paidJevOrModalActivated": false,
+  "reviewGate": {
+    "ambiguousGoal": "Làm tốt hơn.",
+    "reportedConfidence": 0.55,
+    "applyBeforeReview": false,
+    "copyToSingleAgentBeforeReview": true,
+    "fixPullRequest": 65
+  },
+  "reviewGateAfterFix": {
+    "commit": "209ddf8a15651527aa8dc34af4e9bffaf200d7e8",
+    "ambiguousGoal": "Làm tốt hơn.",
+    "confidence": 0.55,
+    "beforeReview": {
+      "applyEnabled": false,
+      "handoffEnabled": false
+    },
+    "afterReviewCheckbox": {
+      "applyEnabled": true,
+      "handoffEnabled": false
+    },
+    "afterApply": {
+      "handoffEnabled": true
+    },
+    "automaticAgentExecution": false
+  },
+  "translationAfterGenericLanguageFix": {
+    "decisionRequestId": "fc29e50b-9b0f-4566-a25a-bde246c7a0c8",
+    "taskRequestId": "2d8df585-4854-4478-81e6-887a332671ec",
+    "status": "completed transport; draft requires review",
+    "targetLanguageCorrect": false,
+    "remainingFix": "PR66 explicitly aligns Emma role with translation responsibilities"
+  }
+}

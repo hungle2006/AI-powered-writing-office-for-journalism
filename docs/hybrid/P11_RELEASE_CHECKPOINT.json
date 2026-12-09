@@ -138,7 +138,7 @@
     "additiveDecisionTable": true
   },
   "remoteIsolatedD1Checks": 26,
-  "authenticatedApplicationAcceptance": "pending Google device verification",
+  "authenticatedApplicationAcceptance": "Google login, Local/Clef decisions, D1 task binding and durable history verified; language/review regression PR65 awaiting final live check; Atlas typed reasoning not verified",
   "productionApplicationDeployment": {
     "id": "dpl_Bi9YkpQA2Hb7tZsbqxG2Gc36iXeC",
     "commit": "5de0fe5ad82a10aa09378ca0a9f4c4f651de9311",
@@ -173,5 +173,24 @@
   "isolatedTestDatabaseCleanup": {
     "deleted": "8e45288c-8428-4db9-8f24-a891b1e35745",
     "productionDatabasesUntouched": true
-  }
+  },
+  "followupReleases": [
+    {
+      "pr": 63,
+      "commit": "21052ebe7ce18da293842ced3a1e786407fc2fe5",
+      "deployment": "dpl_GKdb8NWFXSYkFqrzKk6Sds87opPA",
+      "state": "READY",
+      "candidateCI": 48324881883
+    },
+    {
+      "pr": 65,
+      "commit": "209ddf8a15651527aa8dc34af4e9bffaf200d7e8",
+      "deployment": "dpl_E9m785v54qSk7xBESnWiFHSXHu7V",
+      "state": "pending verification",
+      "candidateCI": [
+        48327319083,
+        48327318855
+      ]
+    }
+  ]
 }

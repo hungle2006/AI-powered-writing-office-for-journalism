@@ -1,6 +1,6 @@
-# P1.1 v2 — released code, authenticated acceptance pending
+# P1.1 v2 — production implementation and live acceptance
 
-Baseline code: `aae5156` (PR #55); current main subsequently includes PR #56/#54/#57/#58/#59. Branch: `work/p11-complete-20261209`. PR #60 is merged as `5de0fe5`. Candidate `312fc9e` passed all three CI workflows. This is not a completed authenticated production acceptance claim.
+Baseline code: `aae5156` (PR #55); current main subsequently includes PR #56/#54/#57/#58/#59. Branch: `work/p11-complete-20261209`. PR #60 is merged as `5de0fe5`. Candidate `312fc9e` passed all three CI workflows. Authenticated acceptance subsequently found and fixed the Python transport identifier (PR #63). Detailed live receipts are separate from the native model benchmark.
 
 | Requirement | Implementation and evidence |
 |---|---|
@@ -49,3 +49,13 @@ Rollback: disable Vercel new flags first, retain additive table and existing dat
 Second Worker version `a93ba323-02fd-4acb-b097-c73ddd4cad0b`; Primary Worker version `991b4e6d-1773-4292-b930-09e009087790`. Retrieved deployed module SHA256 values match the reviewed source. Existing bindings are preserved and only `OFFICE_DECISIONS_ENABLED=1` added on Primary after additive migration; quick_check remains ok. Vercel semantic/history flags are enabled; per-call consent still applies. See `P11_RELEASE_CHECKPOINT.json` for prior rollback versions. Google device approval is pending; no authenticated app/Agent success is claimed.
 
 Production application deployment `dpl_Bi9YkpQA2Hb7tZsbqxG2Gc36iXeC` is READY at the official domain for `5de0fe5`. `P11_PRODUCTION_SMOKE.json` compares served HTML/JS/CSS bytes with release source and checks the public AI status endpoint. This remains public-release smoke evidence, not authenticated acceptance.
+
+## Authenticated production observations
+
+Google sign-in succeeded. Local decision `fd16a249-3f98-4c22-8616-f4eccaa7cbfe` handed off to Emma/Cohere, generated the expected English translation, persisted and reopened after reload. Clef decision `3959b508-16d0-49e5-b8f6-c5b0015e409a` used exactly one inference; both Second and Primary ledgers confirm completion and the owner task link. Typed semantic confidence 0.9483, 3,037 input tokens, 5,123.414 ms application latency for this one sample; this is not a latency distribution.
+
+A subsequent Cohere draft stayed Vietnamese despite the English request. The unconditional language instruction is corrected in PR #65 and requires a fresh live regression. An ambiguous Clef goal was held at confidence 0.55; the explicit Apply gate worked, but the single-Agent copy button was too permissive and is corrected in the same PR. Local tasks adding formatting/handoff now preserve Atlas for multi-Agent plans.
+
+The explicit Atlas reasoning request ended in review without a valid typed analysis; no automatic replay or provider/configuration switch occurred. No claim of successful System Two inference is made. Paid Jev and Modal GPU remain unactivated.
+
+PR #65 production `209ddf8` passed the live review gate: handoff disabled before review and after checking the box, enabled only after Apply. The translation sample still remained Vietnamese, so output language is not marked passed; PR #66 aligns Emma’s role with its existing translation responsibility. No draft was editorially approved.
