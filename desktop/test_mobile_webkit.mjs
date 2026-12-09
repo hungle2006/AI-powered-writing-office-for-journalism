@@ -78,6 +78,21 @@ try{
    });
    await page.goto(origin+'/agent.html',{waitUntil:'load'});
    await page.locator('#agent-status').filter({hasText:'Free Only'}).waitFor({timeout:8000});
+   const tracks=await page.evaluate(()=>{
+    const styled=CSS.supports('selector(::-webkit-scrollbar)')&&matchMedia('(forced-colors: none)').matches;
+    const selectors=['.agent-shell','#pane-compose','#pane-history','#pane-result'];
+    return selectors.map(selector=>{
+     const pane=document.querySelector(selector),style=getComputedStyle(pane);
+     const arrow=getComputedStyle(pane,'::-webkit-scrollbar-button');
+     return {selector,styled,overflow:style.overflowY,arrow:arrow.display,width:arrow.width,height:arrow.height};
+    });
+   });
+   for(const track of tracks){
+    const shouldScroll=viewport.width<=800?track.selector==='.agent-shell':track.selector!=='.agent-shell';
+    if(shouldScroll)assert.ok(['auto','scroll'].includes(track.overflow),track.selector);
+    if(track.styled)assert.deepEqual([track.arrow,track.width,track.height],['none','0px','0px'],track.selector);
+   }
+   console.log('AGENT_SCROLLBARS PASS '+JSON.stringify({viewport,tracks}));
    await page.getByText('Điều phối nhiều Agent · RC3.4',{exact:true}).click();
    await page.getByText(/Cấu hình đã tải/).waitFor();
    const suggestions=page.getByText('Decision Center · Phân tích và lập kế hoạch',{exact:true});

@@ -91,3 +91,37 @@ html body.agent-studio #workflow-panel {
 #decision-audit {padding-left:22px;overflow-wrap:anywhere;font-size:12px;line-height:1.8}
 @media(max-width:700px) {.decision-summary {grid-template-columns:repeat(2,minmax(0,1fr))}.decision-center {padding:10px}}
 @media(max-width:380px) {.decision-summary {grid-template-columns:minmax(0,1fr)}}
+
+/* Keep the native scroll surface; remove the OS arrow caps only on Agent panes.
+   Firefox and forced-colors keep their existing platform scrollbars. */
+@supports selector(::-webkit-scrollbar) {
+ @media (forced-colors: none) {
+  html body.agent-studio :is(.agent-panel,.agent-shell) {
+   scrollbar-width:auto;
+   scrollbar-color:auto;
+  }
+  html body.agent-studio :is(.agent-panel,.agent-shell)::-webkit-scrollbar {
+   width:12px;
+   height:12px;
+  }
+  html body.agent-studio :is(.agent-panel,.agent-shell)::-webkit-scrollbar-button {
+   display:none;
+   width:0;
+   height:0;
+  }
+  html body.agent-studio :is(.agent-panel,.agent-shell)::-webkit-scrollbar-track:vertical {
+   margin-block:6px;
+  }
+  html body.agent-studio :is(.agent-panel,.agent-shell)::-webkit-scrollbar-thumb {
+   border:3px solid transparent;
+   border-radius:999px;
+   background:#8295b6 padding-box;
+  }
+  html body.agent-studio :is(.agent-panel,.agent-shell)::-webkit-scrollbar-thumb:hover {
+   background:#adbedb padding-box;
+  }
+  html body.agent-studio :is(.agent-panel,.agent-shell)::-webkit-scrollbar-corner {
+   background:transparent;
+  }
+ }
+}
