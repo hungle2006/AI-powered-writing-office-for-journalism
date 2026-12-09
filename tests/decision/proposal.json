@@ -1,0 +1,173 @@
+{
+  "status": "ready",
+  "source": "local",
+  "preset": "standard",
+  "roles": [
+    "atlas",
+    "emma"
+  ],
+  "confidence": null,
+  "advisory": true,
+  "routing_hint": "clef",
+  "intelligence": {
+    "version": "office-decision-1.1.0",
+    "decisionId": "caafba656353e53ea655818015161d3288eb855e16e2e7f235e5431dbbe6f9f0",
+    "intent": {
+      "primary": "translation",
+      "label": "Dịch thuật",
+      "intents": [
+        "translation"
+      ],
+      "multidisciplinary": false,
+      "complexity": {
+        "level": 1,
+        "label": "Simple",
+        "factors": {
+          "evidence": false,
+          "highRisk": false,
+          "deepReasoning": false,
+          "largeData": false,
+          "multipleDomains": false
+        }
+      },
+      "lead": "emma",
+      "roles": [
+        "atlas",
+        "emma"
+      ],
+      "confidence": 0.88,
+      "injectionWarning": false,
+      "matchedCues": [
+        "dich"
+      ]
+    },
+    "confidence": {
+      "score": 0.88,
+      "threshold": 0.75,
+      "calibrated": false,
+      "kind": "heuristic",
+      "uncertainty": "manual_acceptance_required"
+    },
+    "alternatives": [],
+    "selectionReason": "Nhân sự theo nhiệm vụ; Atlas điều phối, chuyên môn theo định nghĩa vai trò hiện hành.",
+    "lead": "emma",
+    "support": [
+      "atlas"
+    ],
+    "plan": {
+      "execution": "sequential",
+      "steps": [
+        {
+          "id": "atlas",
+          "role": "atlas",
+          "position": 1,
+          "dependsOn": [],
+          "purpose": "Plan objectives, milestones, dependencies, assumptions and acceptance; no claims of external assignment.",
+          "route": {
+            "status": "configured",
+            "primary": {
+              "provider": "Groq",
+              "model": "llama-3.3-70b-versatile",
+              "connection": "vault-atlas-primary"
+            },
+            "fallback": null,
+            "revision": 2,
+            "reasons": [],
+            "selectionPolicy": "owner_configured_primary; fallback_only_after_explicit_429",
+            "capacity": {
+              "contextWindow": null,
+              "providerQuotaRemaining": null,
+              "rateLimit": null,
+              "latencyMs": null,
+              "cost": null,
+              "vietnameseQuality": null
+            },
+            "capacityStatus": "not_verified"
+          },
+          "outputTokenCeiling": 4096,
+          "tokenPolicy": "standard",
+          "completionCriteria": [
+            "Bản nháp hoàn tất và đã ghi nhận",
+            "Không bịa dữ kiện hoặc trích dẫn",
+            "Người dùng duyệt trước khi sử dụng"
+          ],
+          "tools": []
+        },
+        {
+          "id": "emma",
+          "role": "emma",
+          "position": 2,
+          "dependsOn": [
+            "atlas"
+          ],
+          "purpose": "Improve structure, clarity, tone, consistency and grammar; preserve facts and citations.",
+          "route": {
+            "status": "configured",
+            "primary": {
+              "provider": "Groq",
+              "model": "llama-3.3-70b-versatile",
+              "connection": "vault-emma-primary"
+            },
+            "fallback": null,
+            "revision": 2,
+            "reasons": [],
+            "selectionPolicy": "owner_configured_primary; fallback_only_after_explicit_429",
+            "capacity": {
+              "contextWindow": null,
+              "providerQuotaRemaining": null,
+              "rateLimit": null,
+              "latencyMs": null,
+              "cost": null,
+              "vietnameseQuality": null
+            },
+            "capacityStatus": "not_verified"
+          },
+          "outputTokenCeiling": 4096,
+          "tokenPolicy": "standard",
+          "completionCriteria": [
+            "Bản nháp hoàn tất và đã ghi nhận",
+            "Không bịa dữ kiện hoặc trích dẫn",
+            "Người dùng duyệt trước khi sử dụng"
+          ],
+          "tools": []
+        }
+      ],
+      "routingReady": true,
+      "quota": {
+        "status": "open_app_quota",
+        "remainingRequests": null
+      },
+      "outputTokenCeiling": 8192,
+      "tokenEstimate": null,
+      "budgetNote": "Mức trần đầu ra theo chính sách; không phải token thực dùng hoặc tổng chi phí."
+    },
+    "needsReview": false,
+    "warnings": [],
+    "metrics": {
+      "latencyMs": 0,
+      "providerCalls": 0,
+      "usage": null,
+      "cache": "disabled_no_goal_retention"
+    },
+    "lifecycle": {
+      "state": "ready",
+      "authority": "advisory_only",
+      "executionAuthority": "existing_workflow_ledger",
+      "events": [
+        "analyzing",
+        "classified",
+        "planned",
+        "ready"
+      ]
+    },
+    "audit": {
+      "decisionId": "caafba656353e53ea655818015161d3288eb855e16e2e7f235e5431dbbe6f9f0",
+      "version": "office-decision-1.1.0",
+      "source": "local",
+      "model": "office-decision-1.1.0",
+      "modelRevision": "office-decision-1.1.0",
+      "status": "ready",
+      "timestamp": 1796807000
+    }
+  }
+}

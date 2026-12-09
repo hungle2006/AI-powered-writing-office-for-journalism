@@ -36,4 +36,6 @@ Nghiệm thu Local trên phiên Google thật, Preview và Production theo đún
 
 Không đổi schema D1, migration, Worker, OAuth, Desktop hoặc bundle 3D. Rollback bằng revert commit của PR; không xóa dữ liệu hay deployment rollback trước đó.
 
-Kiểm tra local: 182 Python tests tại web/vercel-office và 72 Node tests giao diện đều PASS; manifest/build/recovery xác minh 157 public assets. Không có phiên Google trong trình duyệt kiểm thử hiện tại; chưa nghiệm thu API có xác thực.
+Kiểm tra local: 182 Python tests tại web/vercel-office và 73 Node tests giao diện đều PASS; manifest/build/recovery xác minh 157 public assets. Không có phiên Google trong trình duyệt kiểm thử hiện tại; chưa nghiệm thu API có xác thực.
+
+Đã đồng bộ main `616c99e` (PR #53) và giữ bản sửa lịch sử nhiệm vụ. PR #55. Bổ sung nghiệm thu Decision Center trong Mobile WebKit tại 320/390/844/1440 px: đọc proposal fixture, kiểm tra bước/lead/nhật ký, chống tràn và vô hiệu hóa khi đổi mục tiêu. Fixture không gọi provider thật.

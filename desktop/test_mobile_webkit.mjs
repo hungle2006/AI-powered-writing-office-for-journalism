@@ -5,6 +5,7 @@ import {resolve,extname,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {webkit,chromium,devices} from 'playwright-core';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
+const decisionFixture=JSON.parse(await readFile(resolve(root,'../../../tests/decision/proposal.json'),'utf8'));
 const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.json':'application/json'};
 const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;if(path.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'});res.end('{"error":"fixture"}');return}const file=resolve(root,'.'+(path==='/'?'/index.html':path));if(!file.startsWith(root+sep))throw Error('invalid path');const data=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -66,6 +67,8 @@ try{
     const {action}=route.request().postDataJSON();
     if(action==='ai_account_run'||action==='ai_account_workflow_step')requestedAI++;
     const body={
+     ai_account_decision_status:{localEnabled:true,jevEnabled:false,clefEnabled:false,modalEnabled:false},
+     ai_account_decision:decisionFixture,
      status:{user:{id:owner}},ai_account_status:{enabled:true,freeOnly:true,code:'ready',remainingRequests:10,approvedConnections:[slot]},
      ai_account_history:{tasks:[task]},ai_account_task:{task},agent_list:{tasks:[]},
      ai_account_workflow_list:{enabled:true,owner_id:owner,workflows:[workflow]},
@@ -77,8 +80,21 @@ try{
    await page.locator('#agent-status').filter({hasText:'Free Only'}).waitFor({timeout:8000});
    await page.getByText('Điều phối nhiều Agent · RC3.4',{exact:true}).click();
    await page.getByText(/Cấu hình đã tải/).waitFor();
-   const suggestions=page.getByText('Công cụ gợi ý nhân sự',{exact:true});
-   await suggestions.click();assert.equal(await page.locator('#decision-jev').isDisabled(),true);await suggestions.click();
+   const suggestions=page.getByText('Decision Center · Phân tích và lập kế hoạch',{exact:true});
+   await suggestions.click();assert.equal(await page.locator('#decision-jev').isDisabled(),true);
+   await page.locator('#workflow-goal').fill('Dịch đoạn văn sang tiếng Anh');
+   await page.locator('#decision-local').click();
+   await page.locator('#decision-center').waitFor({state:'visible'});
+   assert.match(await page.locator('#decision-summary').innerText(),/Dịch thuật/);
+   assert.equal(await page.locator('#decision-plan > li').count(),2);
+   assert.equal(await page.locator('#decision-audit > li').count(),1);
+   const decisionLayout=await page.locator('#decision-center').evaluate(el=>({overflow:el.scrollWidth>el.clientWidth+2||document.documentElement.scrollWidth>innerWidth+2,width:el.getBoundingClientRect().width}));
+   assert.equal(decisionLayout.overflow,false);assert.ok(decisionLayout.width>0);
+   await page.locator('#workflow-goal').fill('Mục tiêu đã đổi');
+   assert.equal(await page.locator('#decision-center').isVisible(),false);
+   assert.equal(requestedAI,0);
+   console.log('DECISION_CENTER_FIXTURE PASS '+JSON.stringify({viewport,decisionLayout}));
+   await suggestions.click();
    await page.emulateMedia({reducedMotion:'reduce'});
    assert.equal(await page.locator('#workflow-panel > summary').evaluate(el=>getComputedStyle(el,'::after').transitionDuration),'0s');
    await page.locator('#workflow-list').selectOption(workflowId);

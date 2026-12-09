@@ -137,7 +137,7 @@ def enrich(result, goal, owner, token, bridge, env, clock, account, started):
     roles = result.get("roles", analysis["roles"])
     if result.get("source") == "local":
         roles = analysis["roles"]
-        result = {**result, "roles": roles}
+        result = {**result, "roles": roles, "routing_hint": "local" if analysis["complexity"]["level"] <= 2 else "clef"}
     routes = {}
     quota = {"status": "not_verified", "remainingRequests": None}
     warnings = []
