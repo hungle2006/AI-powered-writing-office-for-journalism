@@ -29,6 +29,7 @@ jobs:
       - run: python -m unittest discover -s web/vercel-office -p test_account_ai.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_workflow_account.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_decision_engine.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_modal_decision.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_atlas_cloud.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_device_gateway.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_cloud_routes.py -v
