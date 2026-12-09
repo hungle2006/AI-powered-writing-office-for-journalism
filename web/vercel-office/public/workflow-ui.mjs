@@ -53,12 +53,13 @@ function renderRoles(){
  }
  $('workflow-roles').replaceChildren(frag);controls();
 }
+const decisionLabels={approved:"Đã phê duyệt",rejected:"Đã từ chối",revision_requested:"Yêu cầu sửa"};
 function renderWorkflow(){
  const frag=document.createDocumentFragment(),states={pending:'Chưa chạy',reserved:'Đã giữ lượt · cần kiểm tra',completed:'Đã có bản nháp',review:'Cần kiểm tra',failed:'Thất bại',paused:'Tạm dừng'};
  for(const s of current?.stages||[]){
   const li=document.createElement('li'),head=document.createElement('strong'),note=document.createElement('small');
   li.dataset.state=s.status;head.textContent=(roles.find(x=>x[0]===s.role)?.[1]||s.role)+' · '+(states[s.status]||s.status);
-  note.textContent=routeLabel(s.primary)+(s.decision?' · quyết định: '+s.decision:'');
+  note.textContent=routeLabel(s.primary)+(Object.hasOwn(decisionLabels,s.decision)?' · '+decisionLabels[s.decision]:'');
   li.append(head,note);
   if(s.has_draft){
    const b=document.createElement('button');b.type='button';b.textContent='Xem bản nháp';b.disabled=busy||running;b.setAttribute('aria-controls','pane-result');
