@@ -6,18 +6,18 @@ const source=(await readFile(new URL('./public/agent.mjs',import.meta.url),'utf8
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
 const ids=['agent-workspace','agent-status','provider','fallback','submit-task','agent-consent','agent-save-history','agent-check','refresh','prompt','task-state','task-output','result-empty','result-context','result-feedback','result-heading','result-paper','pane-result','copy','events','agent-auth','task-list','provider-note','quota','counter','task-form','agent-review','review-status','review-confirm','review-approve','review-revise','review-reject','command-status','command-metrics','command-roles','command-provider','edit-saved-draft','agent-role','handoff-draft','handoff-note'];
 const tick=()=>new Promise(r=>setImmediate(r));
-function fixture({clipboard=null,enabled=true,unlimitedTasks=false,pending=null,logged=true,saved=false,overviewReady=false,recovery='unknown',runResult={status:'review',message:'unknown'}}={}){
+function fixture({legacyPending=null,clipboard=null,enabled=true,unlimitedTasks=false,pending=null,logged=true,saved=false,overviewReady=false,recovery='unknown',runResult={status:'review',message:'unknown'}}={}){
  const make=(tag)=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],focus(){this.focused=true},setAttribute(n,v){this[n]=v},removeAttribute(n){delete this[n]},addEventListener(k,f){this.events[k]=f},replaceChildren(...c){this.children=c},append(...c){this.children.push(...c)},add(c){this.children.push(c)}});
  const n=Object.fromEntries(ids.map(id=>[id,make()]));n['agent-role'].value='atlas';let seq=0;const calls=[],storage=new Map(pending?[['awo-ai-account-pending-v1',pending]]:[]);
  const savedTask={request_id:'bbbbbbbb-1111-1111-1111-111111111111',title:'Saved',status:'completed',draft:'Bản nháp thử nghiệm',model:'fixture',review_sha256:'a'.repeat(64),review_decision:null};
  const counts={total:1,reserved:0,completed:1,failed:0,paused:0,review:0,waiting_approval:1,approved:0,rejected:0,revision_requested:0};
  const overview={schema:'office.command-summary.v1',scope:'saved_v1_tasks',as_of:1796300000,totals:counts,roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map((role,i)=>({role,...Object.fromEntries(Object.entries(counts).map(([k,v])=>[k,i?0:v]))}))};
- const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);if(d.action==='ai_account_decide')savedTask.review_decision=d.decision;const j=d.action==='status'?{user:logged?{id:'fixture'}:null}:d.action==='ai_account_status'?{enabled,freeOnly:true,code:enabled?'ready':'account_disabled',remainingRequests:unlimitedTasks?null:enabled?2:0,taskNoAppRateLimit:unlimitedTasks,approvedConnections:enabled?[{provider:'Groq',model:'test-model',connection:'one'}]:[]}:d.action==='ai_account_overview'?(overviewReady?overview:{}):d.action==='agent_list'?{tasks:[]}:d.action==='ai_account_history'?{tasks:saved?[savedTask]:[]}:d.action==='ai_account_task'?{task:saved?savedTask:null}:d.action==='ai_account_decide'?{decision:savedTask.review_decision}:d.action==='ai_account_get'?{status:typeof recovery==='function'?recovery():recovery}:runResult;return {ok:true,json:async()=>j}};
+ const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);if(d.action==='agent_list'&&legacyPending)await legacyPending;if(d.action==='ai_account_decide')savedTask.review_decision=d.decision;const j=d.action==='status'?{user:logged?{id:'fixture'}:null}:d.action==='ai_account_status'?{enabled,freeOnly:true,code:enabled?'ready':'account_disabled',remainingRequests:unlimitedTasks?null:enabled?2:0,taskNoAppRateLimit:unlimitedTasks,approvedConnections:enabled?[{provider:'Groq',model:'test-model',connection:'one'}]:[]}:d.action==='ai_account_overview'?(overviewReady?overview:{}):d.action==='agent_list'?{tasks:[]}:d.action==='ai_account_history'?{tasks:saved?[savedTask]:[]}:d.action==='ai_account_task'?{task:saved?savedTask:null}:d.action==='ai_account_decide'?{decision:savedTask.review_decision}:d.action==='ai_account_get'?{status:typeof recovery==='function'?recovery():recovery}:runResult;return {ok:true,json:async()=>j}};
  const handlers={},document={getElementById:id=>n[id],querySelectorAll:()=>[],body:{dataset:{}},createElement:make,addEventListener:(k,fn)=>{handlers[k]=fn}};
  new Function('document','fetch','sessionStorage','crypto','Option','matchMedia','navigator','helpers',source)(document,fetch,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{randomUUID:()=> (++seq===1?'aaaaaaaa':'bbbbbbbb')+'-1111-1111-1111-111111111111'},function(t,v){this.text=t;this.value=v},()=>({matches:false}),{clipboard},helpers);
  return {n,calls,storage,handlers};
 }
-test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=workspace-10'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
+test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=workspace-11'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
 test('Agent permits manual resend of same task with fresh consent and a new ID',async()=>{
  let recovery='unknown';const {n,calls,storage}=fixture({recovery:()=>recovery});await tick();assert.equal(n['submit-task'].disabled,true);n.provider.value='0';n.provider.onchange();n.prompt.value='fixture';n.prompt.events.input();
  n['agent-consent'].checked=true;n['agent-consent'].events.change();assert.equal(n['submit-task'].disabled,false);await n['task-form'].onsubmit({preventDefault(){}});
@@ -111,4 +111,15 @@ test('opening from history focuses the reader and marks the exact displayed task
  assert.equal(button['aria-current'],'true');
  assert.equal(n['pane-result'].dataset.result,'draft');
  assert.equal(calls.filter(x=>x.action==='ai_account_run').length,0);
+});
+
+test('history cards communicate that a refresh is pending instead of ignoring clicks',async()=>{
+ let finish;
+ const {n,calls}=fixture({saved:true,legacyPending:new Promise(done=>{finish=done})});
+ await tick();const card=n['task-list'].children.find(x=>typeof x.onclick==='function');
+ assert.equal(n['task-list']['aria-busy'],'true');assert.equal(card.disabled,true);
+ card.onclick();assert.equal(calls.filter(x=>x.action==='ai_account_task').length,0);
+ finish();await tick();
+ assert.equal(n['task-list']['aria-busy'],'false');assert.equal(card.disabled,false);
+ card.onclick();await tick();assert.equal(n['pane-result'].dataset.result,'draft');
 });
