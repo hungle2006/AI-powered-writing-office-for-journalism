@@ -2,22 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as helpers from './public/ai-task-shared.mjs';
-const source=(await readFile(new URL('./public/agent.mjs',import.meta.url),'utf8')).replace("import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice} from './ai-task-shared.mjs?v=2';","const {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice}=helpers;");
+const source=(await readFile(new URL('./public/agent.mjs',import.meta.url),'utf8')).replace("import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice,renderDraft} from './ai-task-shared.mjs?v=3';","const {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice,renderDraft}=helpers;");
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
-const ids=['agent-workspace','agent-status','provider','fallback','submit-task','agent-consent','agent-save-history','agent-check','refresh','prompt','task-state','task-output','result-empty','copy','events','agent-auth','task-list','provider-note','quota','counter','task-form','agent-review','review-status','review-confirm','review-approve','review-revise','review-reject','command-status','command-metrics','command-roles','command-provider','edit-saved-draft','agent-role','handoff-draft','handoff-note'];
+const ids=['agent-workspace','agent-status','provider','fallback','submit-task','agent-consent','agent-save-history','agent-check','refresh','prompt','task-state','task-output','result-empty','result-context','result-heading','pane-result','copy','events','agent-auth','task-list','provider-note','quota','counter','task-form','agent-review','review-status','review-confirm','review-approve','review-revise','review-reject','command-status','command-metrics','command-roles','command-provider','edit-saved-draft','agent-role','handoff-draft','handoff-note'];
 const tick=()=>new Promise(r=>setImmediate(r));
 function fixture({enabled=true,unlimitedTasks=false,pending=null,logged=true,saved=false,overviewReady=false,recovery='unknown',runResult={status:'review',message:'unknown'}}={}){
- const make=()=>({value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},replaceChildren(...c){this.children=c},append(...c){this.children.push(...c)},add(c){this.children.push(c)}});
+ const make=(tag)=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},replaceChildren(...c){this.children=c},append(...c){this.children.push(...c)},add(c){this.children.push(c)}});
  const n=Object.fromEntries(ids.map(id=>[id,make()]));n['agent-role'].value='atlas';let seq=0;const calls=[],storage=new Map(pending?[['awo-ai-account-pending-v1',pending]]:[]);
  const savedTask={request_id:'bbbbbbbb-1111-1111-1111-111111111111',title:'Saved',status:'completed',draft:'Bản nháp thử nghiệm',model:'fixture',review_sha256:'a'.repeat(64),review_decision:null};
  const counts={total:1,reserved:0,completed:1,failed:0,paused:0,review:0,waiting_approval:1,approved:0,rejected:0,revision_requested:0};
  const overview={schema:'office.command-summary.v1',scope:'saved_v1_tasks',as_of:1796300000,totals:counts,roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map((role,i)=>({role,...Object.fromEntries(Object.entries(counts).map(([k,v])=>[k,i?0:v]))}))};
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);if(d.action==='ai_account_decide')savedTask.review_decision=d.decision;const j=d.action==='status'?{user:logged?{id:'fixture'}:null}:d.action==='ai_account_status'?{enabled,freeOnly:true,code:enabled?'ready':'account_disabled',remainingRequests:unlimitedTasks?null:enabled?2:0,taskNoAppRateLimit:unlimitedTasks,approvedConnections:enabled?[{provider:'Groq',model:'test-model',connection:'one'}]:[]}:d.action==='ai_account_overview'?(overviewReady?overview:{}):d.action==='agent_list'?{tasks:[]}:d.action==='ai_account_history'?{tasks:saved?[savedTask]:[]}:d.action==='ai_account_task'?{task:saved?savedTask:null}:d.action==='ai_account_decide'?{decision:savedTask.review_decision}:d.action==='ai_account_get'?{status:typeof recovery==='function'?recovery():recovery}:runResult;return {ok:true,json:async()=>j}};
- const document={getElementById:id=>n[id],querySelectorAll:()=>[],body:{dataset:{}},createElement:make};
+ const handlers={},document={getElementById:id=>n[id],querySelectorAll:()=>[],body:{dataset:{}},createElement:make,addEventListener:(k,fn)=>{handlers[k]=fn}};
  new Function('document','fetch','sessionStorage','crypto','Option','matchMedia','navigator','helpers',source)(document,fetch,{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},{randomUUID:()=> (++seq===1?'aaaaaaaa':'bbbbbbbb')+'-1111-1111-1111-111111111111'},function(t,v){this.text=t;this.value=v},()=>({matches:false}),{},helpers);
- return {n,calls,storage};
+ return {n,calls,storage,handlers};
 }
-test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=soft-wait-7'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
+test('Agent HTML preserves history, uses approved slots and consent',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('agent.mjs?v=draft-reader-8'));assert.ok(!html.includes('value="openai"'));assert.ok(!html.includes('value="workers-ai"'));assert.ok(!source.includes("'agent_create'"))});
 test('Agent permits manual resend of same task with fresh consent and a new ID',async()=>{
  let recovery='unknown';const {n,calls,storage}=fixture({recovery:()=>recovery});await tick();assert.equal(n['submit-task'].disabled,true);n.provider.value='0';n.provider.onchange();n.prompt.value='fixture';n.prompt.events.input();
  n['agent-consent'].checked=true;n['agent-consent'].events.change();assert.equal(n['submit-task'].disabled,false);await n['task-form'].onsubmit({preventDefault(){}});
@@ -67,4 +67,26 @@ test('unlimited task mode renders no app cap and permits a fresh approved reques
  assert.match(n.quota.textContent,/Không giới hạn lượt nhiệm vụ/);
  n.provider.value='0';n.provider.onchange();n.prompt.value='fixture';n.prompt.events.input();n['agent-consent'].checked=true;n['agent-consent'].events.change();
  assert.equal(n['submit-task'].disabled,false);await n['task-form'].onsubmit({preventDefault(){}});assert.equal(calls.filter(x=>x.action==='ai_account_run').length,1);
+});
+
+test('workflow opens saved output in the result reader without running inference',async()=>{
+ const {n,calls,handlers}=fixture({saved:true});await tick();
+ const id='bbbbbbbb-1111-1111-1111-111111111111',open=handlers['office:open-agent-draft'];let handled=false;
+ open({detail:{requestId:id,owner:'wrong-owner'},preventDefault(){handled=true}});
+ await tick();assert.equal(handled,false);
+ open({detail:{requestId:id,owner:'fixture'},preventDefault(){handled=true}});
+ await tick();assert.equal(handled,true);assert.equal(n['agent-workspace'].dataset.pane,'result');
+ assert.equal(n['task-output'].children[0].textContent,'Bản nháp thử nghiệm');
+ assert.equal(n['pane-result'].dataset.result,'draft');assert.equal(n['review-confirm'].checked,false);
+ assert.equal(calls.filter(x=>x.action==='ai_account_task').length,1);
+ assert.ok(!calls.some(x=>x.action==='ai_account_run'||x.action==='ai_account_workflow_step'));
+});
+test('formatted draft keeps malformed or dangerous markup as inert text',()=>{
+ const createElement=tag=>({tag,textContent:'',children:[],append(x){this.children.push(x)}});
+ const output={replaceChildren(...n){this.children=n}};
+ helpers.renderDraft(output,'## Tựa đề\n\n- <img src=x onerror=evil()>\n- [ngoài](javascript:evil())\n\n> Nhận xét\n\n```html\n<script>x</script>\n```',{createElement});
+ assert.deepEqual(output.children.map(x=>x.tag),['h3','ul','blockquote','pre']);
+ assert.equal(output.children[1].children[0].textContent,'<img src=x onerror=evil()>');
+ assert.equal(output.children[1].children[1].textContent,'[ngoài](javascript:evil())');
+ assert.equal(output.children[3].textContent,'<script>x</script>');
 });
