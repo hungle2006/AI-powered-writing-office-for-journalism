@@ -19,8 +19,12 @@ PRESETS={
 CRITERIA={"quick":"Simple writing or rewriting with little research","standard":"General editorial task","research":"Literature search or research synthesis","science":"Scientific paper or experiment planning","journalism":"News reporting and fact checking","data":"Data analysis or statistics"}
 def local_choice(goal):
  normalized="".join(c for c in unicodedata.normalize("NFD",goal.lower().replace("đ","d")) if not unicodedata.combining(c))
- for label,terms in (("science",("bai bao khoa hoc","scientific paper","thi nghiem","experiment")),("journalism",("bao chi","tin tuc","journalism","news report")),("data",("du lieu","thong ke","dataset","statistics","data analysis")),("research",("nghien cuu","tai lieu","literature","research","doi")),("quick",("viet lai","rut gon","tom tat","rewrite","summarize","chinh sua"))):
-  if any(re.search(r"(?<!\w)"+re.escape(term)+r"(?!\w)",normalized) for term in terms):return label
+ # Accent folding must not turn the Vietnamese verb “đổi” into a DOI.
+ doi=bool(re.search(r"\bDOI\b|\b10\.\d{4,9}/",goal) or re.search(r"\b(?:ma|so|trich dan|giu) doi\b|\bdoi\.org/",normalized))
+ research_context=re.sub(r"\b(?:khong (?:can|phai|yeu cau)(?: (?:them|phai))?|bo qua|(?:no|without)(?: additional| further)?) (?:nghien cuu|tai lieu|literature|research)\b","",normalized)
+ for label,terms in (("science",("bai bao khoa hoc","scientific paper","thi nghiem","experiment")),("journalism",("bao chi","tin tuc","journalism","news report")),("data",("du lieu","thong ke","dataset","statistics","data analysis")),("research",("nghien cuu","tai lieu","literature","research")),("quick",("viet lai","rut gon","tom tat","rewrite","summarize","chinh sua","doi tieu de"))):
+  context=research_context if label=="research" else normalized
+  if (label=="research" and doi) or any(re.search(r"(?<!\w)"+re.escape(term)+r"(?!\w)",context) for term in terms):return label
  return "standard"
 def credentials(env,owner,now):
  if env.get("OFFICE_JEV_ENABLED")!="1" or env.get("OFFICE_JEV_PAID_APPROVED")!="1" or env.get("OFFICE_JEV_OWNER")!=owner:return None
