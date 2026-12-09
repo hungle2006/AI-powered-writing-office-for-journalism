@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const src=await readFile(new URL('./public/workflow-ui.mjs',import.meta.url),'utf8');
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
-const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-run-consent','workflow-next','workflow-preview','workflow-input','workflow-draft','decision-local','decision-jev','decision-consent','decision-status','decision-clef','decision-clef-consent'];
+const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-run-consent','workflow-next','workflow-preview','workflow-input','workflow-draft','decision-local','decision-jev','decision-consent','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent'];
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
-function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,clefEnabled=false,interruption=null,cohereSlot=null,providers=["Groq"],testProviders=["Groq","Cohere"]}={}){
+function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,interruption=null,cohereSlot=null,providers=["Groq"],testProviders=["Groq","Cohere"]}={}){
  const make=(tag='')=>({tag,children:[],events:{},dataset:{},value:'',checked:false,disabled:false,hidden:false,textContent:'',addEventListener(k,f){this.events[k]=f},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c.flatMap(x=>x.tag==='fragment'?x.children:[x])},add(x){this.children.push(x)},get options(){return this.children}});
  const n=Object.fromEntries(ids.map(id=>[id,make()])),calls=[],events={};
  const slot=role=>({provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',has_key:true,approved_until:Math.floor(Date.now()/1000)+3600});
@@ -16,7 +16,7 @@ function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,cle
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let r;
   if(d.action==='ai_account_workflow_list')r={enabled:!disabled,owner_id:owner,workflows:workflow?[workflow]:[]};
   else if(d.action==='ai_account_vault_list')r={enabled:true,owner_id:owner,providers,testProviders,roles:roles.map(role=>({role,primary:role==="mia"&&cohereSlot==="primary"?{...slot(role),provider:"Cohere"}:slot(role),revision:1,auto:role==="mia"&&cohereSlot==="fallback",fallback:role==="mia"&&cohereSlot==="fallback"?{...slot(role),provider:"Cohere",connection:"vault-mia-fallback"}:null}))};
-  else if(d.action==='ai_account_decision_status')r={jevEnabled,clefEnabled};
+  else if(d.action==='ai_account_decision_status')r={jevEnabled,clefEnabled,modalEnabled,modalConfigured};
   else if(d.action==='ai_account_decision')r={status:'ready',source:d.engine,advisory:true,roles:['atlas','mia','emma']};
   else if(d.action==='status')r={user:{id:dispatched&&interruption==='account_changed'?'another-owner':owner}};
   else if(d.action==='ai_account_workflow_create'){workflow={workflow_id:wid,goal:d.goal,stages:d.roles.map(stage)};r={workflow}}
@@ -37,7 +37,7 @@ function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,cle
  new Function('document','window','fetch','crypto','Option',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v});
  return {n,calls,events};
 }
-test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=8'));assert.ok(!/localStorage|sessionStorage/.test(src))});
+test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=9'));assert.ok(!/localStorage|sessionStorage/.test(src))});
 async function authorize(n){
  await n['workflow-preview'].onclick();assert.equal(n['workflow-input'].hidden,false);assert.match(n['workflow-input'].textContent,/Dữ liệu bước/);
  assert.equal(n['workflow-next'].disabled,true);n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();
@@ -108,3 +108,14 @@ test('Jev requires separate cost consent and never starts a workflow',async()=>{
 
 test('Clef requires explicit data consent, has no paid consent or auto execution',async()=>{const {n,calls}=fixture({clefEnabled:true});await n['workflow-refresh'].onclick();n['workflow-goal'].value='nghiên cứu';n['workflow-goal'].oninput();assert.equal(n['decision-clef'].disabled,true);n['decision-clef-consent'].checked=true;n['decision-clef-consent'].onchange();assert.equal(n['decision-clef'].disabled,false);await n['decision-clef'].onclick();assert.equal(n['decision-clef-consent'].checked,false);assert.equal(n['workflow-create'].disabled,true);const d=calls.find(x=>x.action==='ai_account_decision');assert.equal(d.engine,'clef');assert.equal(d.free,true);assert.equal(d.clef_consent,true);assert.equal(d.expected_owner,owner);assert.ok(d.request_id);assert.equal(d.paid_consent,undefined);assert.ok(!calls.some(x=>x.action==='ai_account_workflow_create'||x.action==='ai_account_workflow_step'))});
 test('Clef disabled does not dispatch, editing goal revokes its consent',async()=>{const {n,calls}=fixture();await n['workflow-refresh'].onclick();n['workflow-goal'].value='goal';n['workflow-goal'].oninput();assert.equal(n['decision-clef'].disabled,true);await n['decision-clef'].onclick();assert.ok(!calls.some(x=>x.action==='ai_account_decision'));const c=fixture({clefEnabled:true});await c.n['workflow-refresh'].onclick();c.n['workflow-goal'].value='goal';c.n['workflow-goal'].oninput();c.n['decision-clef-consent'].checked=true;c.n['decision-clef-consent'].onchange();c.n['workflow-goal'].value='different';c.n['workflow-goal'].oninput();assert.equal(c.n['decision-clef'].disabled,true)});
+
+test('Modal separate GPU consent; no automatic fallback or workflow execution',async()=>{
+ const {n,calls}=fixture({clefEnabled:true,modalEnabled:true,modalConfigured:true});await n['workflow-refresh'].onclick();n['workflow-goal'].value='research';n['workflow-goal'].oninput();
+ assert.equal(n['decision-modal'].disabled,true);n['decision-clef-consent'].checked=true;n['decision-clef-consent'].onchange();assert.equal(n['decision-modal'].disabled,true);
+ n['decision-modal-consent'].checked=true;n['decision-modal-consent'].onchange();assert.equal(n['decision-modal'].disabled,false);await n['decision-modal'].onclick();assert.equal(n['decision-modal-consent'].checked,false);assert.equal(n['workflow-create'].disabled,true);
+ const d=calls.filter(x=>x.action==='ai_account_decision');assert.equal(d.length,1);assert.equal(d[0].engine,'modal');assert.equal(d[0].modal_consent,true);assert.equal(d[0].free,undefined);assert.ok(d[0].request_id);assert.ok(!calls.some(x=>x.action==='ai_account_workflow_create'||x.action==='ai_account_workflow_step'));
+});
+test('Modal configured but disabled; edits revoke consent',async()=>{
+ const f=fixture({modalConfigured:true});await f.n['workflow-refresh'].onclick();f.n['workflow-goal'].value='goal';f.n['workflow-goal'].oninput();assert.equal(f.n['decision-modal'].disabled,true);await f.n['decision-modal'].onclick();assert.ok(!f.calls.some(x=>x.action==='ai_account_decision'));
+ const c=fixture({modalEnabled:true,modalConfigured:true});await c.n['workflow-refresh'].onclick();c.n['workflow-goal'].value='goal';c.n['workflow-goal'].oninput();c.n['decision-modal-consent'].checked=true;c.n['decision-modal-consent'].onchange();c.n['workflow-goal'].value='changed';c.n['workflow-goal'].oninput();assert.equal(c.n['decision-modal'].disabled,true);
+});
