@@ -1,0 +1,184 @@
+"""Durable bounded public corpus, discovery, FTS5 retrieval and source snapshots."""
+from datetime import datetime, timezone
+import hashlib
+import re
+import sqlite3
+import time
+import unicodedata
+from pathlib import Path
+from urllib.parse import urlsplit, urljoin
+from urllib.robotparser import RobotFileParser
+from xml.etree.ElementTree import ParseError
+from .fetch import canonical, fetch, FetchError, UA
+from .extract import extract
+
+def sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+def normalize(text):
+    return "".join(c for c in unicodedata.normalize("NFD",text.lower().replace("đ","d")) if not unicodedata.combining(c))
+
+def terms(query):
+    if not isinstance(query,str) or not 1<=len(query)<=300:
+        raise ValueError("Query must be 1–300 characters")
+    return list(dict.fromkeys(re.findall(r"[^\W_]+",normalize(query),re.UNICODE)))[:24]
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+class Engine:
+    def __init__(self,path,readonly=False):
+        self.db=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=10) if readonly else sqlite3.connect(path,timeout=10)
+        self.db.row_factory=sqlite3.Row
+        if readonly:
+            self.db.execute('PRAGMA query_only=ON')
+            return
+        self.db.executescript("""
+        PRAGMA journal_mode=WAL;
+        CREATE TABLE IF NOT EXISTS frontier(url TEXT PRIMARY KEY, depth INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending', reason TEXT, updated REAL);
+        CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY,url TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,body_sha256 TEXT NOT NULL,raw_sha256 TEXT NOT NULL,fetched_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS current_pages(url TEXT PRIMARY KEY,snapshot_id TEXT NOT NULL);
+        CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(url UNINDEXED,snapshot_id UNINDEXED,title,body,tokenize='unicode61 remove_diacritics 2');
+        CREATE TABLE IF NOT EXISTS host_access(host TEXT PRIMARY KEY,last_access REAL NOT NULL);
+        """)
+        self.db.commit()
+    def close(self):
+        self.db.close()
+    def enqueue(self,url,depth=0):
+        url=canonical(url)
+        if type(depth)is not int or not 0<=depth<=5:
+            raise ValueError("Depth must be 0–5")
+        with self.db:
+            if self.db.execute("SELECT count(*) FROM frontier").fetchone()[0]>=100000:
+                return False
+            return self.db.execute("INSERT OR IGNORE INTO frontier(url,depth) VALUES(?,?)",(url,depth)).rowcount==1
+    def _pace(self,host,delay,sleep,clock):
+        # Single crawler process per database. Persistent spacing across invocations.
+        row=self.db.execute("SELECT last_access FROM host_access WHERE host=?",(host,)).fetchone()
+        if row:
+            sleep(max(0,delay-(clock()-row[0])))
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO host_access VALUES(?,?)",(host,clock()))
+    def _robots(self,url,transport,sleep,clock,cache):
+        p=urlsplit(url)
+        root="https://"+p.hostname
+        if root not in cache:
+            self._pace(p.hostname,1,sleep,clock)
+            status,_,raw,*_=transport(root+"/robots.txt")
+            robot=RobotFileParser()
+            robot.set_url(root+"/robots.txt")
+            if status in (404,410):
+                robot.parse(["User-agent: *","Disallow:"])
+            elif status==200:
+                rules=raw.decode("utf-8",errors="replace").splitlines()
+                # robotparser cannot reliably interpret all wildcard rules; fail closed.
+                if any(re.match(r"\s*(?:allow|disallow)\s*:",line,re.I) and any(c in line.split("#",1)[0].split(":",1)[1] for c in ("*","$")) for line in rules):
+                    raise FetchError("Complex robots rules require review")
+                robot.parse(rules)
+            else:
+                raise FetchError("Robots unavailable or denied")
+            cache[root]=robot
+            for sitemap in (robot.site_maps() or [])[:10]:
+                try:
+                    if urlsplit(canonical(sitemap)).hostname==p.hostname:
+                        self.enqueue(sitemap,1)
+                except ValueError:
+                    pass
+        return cache[root]
+    def _save(self,url,title,body,raw):
+        body_hash=sha(body.encode())
+        raw_hash=sha(raw)
+        snapshot_id=sha((url+"\n"+raw_hash+"\n"+body_hash+"\n"+title).encode())
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO snapshots VALUES(?,?,?,?,?,?,?)",(snapshot_id,url,title,body,body_hash,raw_hash,now_iso()))
+            self.db.execute("DELETE FROM pages_fts WHERE url=?",(url,))
+            self.db.execute("INSERT INTO pages_fts VALUES(?,?,?,?)",(url,snapshot_id,normalize(title),normalize(body)))
+            self.db.execute("INSERT OR REPLACE INTO current_pages VALUES(?,?)",(url,snapshot_id))
+        return snapshot_id
+    def crawl(self,limit=20,max_depth=2,*,transport=fetch,sleep=time.sleep,clock=time.time):
+        if type(limit)is not int or not 1<=limit<=100 or type(max_depth)is not int or not 0<=max_depth<=5:
+            raise ValueError("Crawl budget out of range")
+        robots={}
+        stats={"attempted":0,"indexed":0,"denied":0,"errors":0,"discovered":0}
+        blocked_hosts=set()
+        for _ in range(limit):
+            row=self.db.execute("SELECT url,depth FROM frontier WHERE state='pending' AND depth<=? ORDER BY depth,url LIMIT 1",(max_depth,)).fetchone()
+            if not row:
+                break
+            url,depth=row
+            host=urlsplit(url).hostname
+            stats["attempted"]+=1
+            state,reason="denied","robots"
+            try:
+                if host in blocked_hosts:
+                    raise FetchError("Host paused")
+                robot=self._robots(url,transport,sleep,clock,robots)
+                delay=max(1,robot.crawl_delay(UA) or 1)
+                rate=robot.request_rate(UA)
+                if rate and rate.requests:
+                    delay=max(delay,rate.seconds/rate.requests)
+                if delay>60 or not robot.can_fetch(UA,url):
+                    stats["denied"]+=1
+                else:
+                    self._pace(host,delay,sleep,clock)
+                    status,media,raw,*headers=transport(url)
+                    if status==429:
+                        blocked_hosts.add(host)
+                    if status!=200:
+                        raise FetchError("HTTP "+str(status))
+                    title,body,links,noindex=extract(url,media,raw)
+                    directives=set(re.findall(r"[a-z]+",str(headers[0]).lower())) if headers else set()
+                    noindex=noindex or bool(directives & {"noindex","none"})
+                    if directives & {"nofollow","none"}:
+                        links=[]
+                    if body and not noindex:
+                        self._save(url,title,body,raw)
+                        stats["indexed"]+=1
+                    elif noindex:
+                        with self.db:
+                            self.db.execute("DELETE FROM pages_fts WHERE url=?",(url,))
+                            self.db.execute("DELETE FROM current_pages WHERE url=?",(url,))
+                    if depth<max_depth:
+                        for link in links:
+                            try:
+                                # Stay within the seed domain. Other domains require explicit seeds.
+                                if urlsplit(canonical(link)).hostname==host:
+                                    stats["discovered"]+=int(self.enqueue(link,depth+1))
+                            except ValueError:
+                                pass
+                    state,reason="done","noindex" if noindex else "ok"
+            except (ValueError,OSError,RuntimeError,ParseError) as exc:
+                state,reason="error",type(exc).__name__
+                stats["errors"]+=1
+            with self.db:
+                self.db.execute("UPDATE frontier SET state=?,reason=?,updated=? WHERE url=?",(state,reason,clock(),url))
+        return stats
+    def search(self,query,limit=10):
+        if type(limit)is not int or not 1<=limit<=20:
+            raise ValueError("Result limit 1–20")
+        ts=terms(query)
+        if not ts:
+            return []
+        match=" OR ".join('"'+t+'"' for t in ts)
+        rows=self.db.execute("""SELECT s.*,bm25(pages_fts,0,0,4,1) AS score FROM pages_fts JOIN snapshots s ON s.id=pages_fts.snapshot_id WHERE pages_fts MATCH ? ORDER BY score,s.url LIMIT ?""",(match,limit)).fetchall()
+        result=[]
+        for r in rows:
+            # Extract verbatim original excerpt, not the normalized index.
+            chunks=[(m.start(),m.group()) for m in re.finditer(r"[^\n]{1,800}",r["body"])]
+            offset,excerpt=max(chunks,key=lambda pair:sum(t in normalize(pair[1]) for t in ts),default=(0,""))
+            result.append({"id":r["id"],"url":r["url"],"title":r["title"],"excerpt":excerpt,"offset":offset,"body_sha256":r["body_sha256"],"raw_sha256":r["raw_sha256"],"fetched_at":r["fetched_at"],"verification":"retrieved_not_fact_verified"})
+        return result
+    def read(self,snapshot_id,offset=0,length=1200):
+        if not isinstance(snapshot_id,str) or not re.fullmatch("[a-f0-9]{64}",snapshot_id) or type(offset)is not int or offset<0 or type(length)is not int or not 1<=length<=4000:
+            raise ValueError("Invalid snapshot range")
+        r=self.db.execute("SELECT * FROM snapshots WHERE id=?",(snapshot_id,)).fetchone()
+        if not r or not self.db.execute("SELECT 1 FROM current_pages WHERE url=?",(r["url"],)).fetchone():
+            raise ValueError("Source unavailable")
+        if sha(r["body"].encode())!=r["body_sha256"]:
+            raise ValueError("Snapshot digest mismatch")
+        return {"id":r["id"],"url":r["url"],"title":r["title"],"excerpt":r["body"][offset:offset+length],"offset":offset,"body_sha256":r["body_sha256"],"raw_sha256":r["raw_sha256"],"fetched_at":r["fetched_at"],"verification":"retrieved_not_fact_verified"}
+    def refresh(self,url):
+        with self.db:
+            return self.db.execute("UPDATE frontier SET state='pending',reason=NULL WHERE url=?",(canonical(url),)).rowcount==1
+    def status(self):
+        return {"pages":self.db.execute("SELECT count(*) FROM current_pages").fetchone()[0],"frontier":dict(self.db.execute("SELECT state,count(*) FROM frontier GROUP BY state").fetchall()),"scope":"seeded public HTTPS corpus; not whole Internet"}
