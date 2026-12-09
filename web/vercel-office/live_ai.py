@@ -240,9 +240,10 @@ def call_provider(slot,key,role,task,mode,progress=None):
  if slot[0]=="Cohere":
   if mode=="task":timeout=40
   if native_cohere:
-   # Command A+ task requests use Cohere's native role and reasoning schema.
-   # Never retry a failed compatibility request on this endpoint.
-   url=COHERE_CHAT_V2;payload["thinking"]={"type":"disabled"}
+   # Command A+ uses the native schema and provider-default reasoning.
+   # Do not send a reasoning override: the live endpoint rejected it.
+   # max_tokens still bounds generation; thinking blocks are never exposed.
+   url=COHERE_CHAT_V2
   else:
    if mode=="task":messages[0]["role"]="developer"
    if model in (COHERE_COMMAND_A_PLUS,"command-a-reasoning-08-2025"):
