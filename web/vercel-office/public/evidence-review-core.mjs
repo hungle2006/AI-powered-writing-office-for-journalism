@@ -67,3 +67,28 @@ export async function buildEvidenceBundle(selection){
  if(new TextEncoder().encode(JSON.stringify(bundle,null,2)).length>500000)throw Error('Gói vượt 500 KB.');
  return bundle;
 }
+
+/** Match only quoted Evidence Pack IDs; this is not semantic verification. */
+export function auditCitations(facts,text,selected){
+ if(!Array.isArray(facts)||!(selected instanceof Set)||!str(text,12000))throw Error('Dán bản nháp từ 1 đến 12.000 ký tự.');
+ const index=new Map(facts.map(f=>[f.id,f]));
+ if(!index.size||!selected.size)throw Error('Nhập gói và chọn bằng chứng được phép dùng trước.');
+ const hits=[],issues=[];
+ const all=new Set(),visible=new Set();
+ let matched=0,issueCount=0;
+ for(const [lineNo,line] of text.split(/\r?\n/).entries()){
+  for(const match of line.matchAll(/(?<!\\)\[(ev-[^\]\s]{1,100}|S[0-9]{1,8})\]/gi)){
+   matched++;
+   const id=match[1],fact=index.get(id);
+   if(!fact||!selected.has(id)){
+    issueCount++;
+    if(issues.length<30)issues.push({id,line:lineNo+1,reason:fact?'not_selected':/^s\d/i.test(id)?'unmapped_label':'unknown'});
+   }else{
+    all.add(id);
+    if(hits.length<60&&!visible.has(id)){hits.push({id,line:lineNo+1,source:fact.source,location:fact.location});visible.add(id);}
+   }
+  }
+ }
+ return {matched,linked:all.size,hits,issues,unused:[...selected].filter(id=>index.has(id)&&!all.has(id)).length,
+  omittedIssues:issueCount-issues.length};
+}

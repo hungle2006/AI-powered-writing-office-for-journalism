@@ -1,5 +1,7 @@
 # Bảng việc hiện hành — 09/12/2026
 
+**Theo dõi P1 Dual Intelligence theo Master Prompt tại [P1_ACCEPTANCE.md](P1_ACCEPTANCE.md).** Bảng P1 cũ bên dưới dùng mã lịch sử, không phải bảy mục trong Master Prompt.
+
 Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết checkpoint, [TEST_REPORT.md](TEST_REPORT.md) để biết giới hạn bằng chứng. Trạng thái chỉ cập nhật khi có SHA và chứng cứ mới. Không gọi một tính năng hoàn thành chỉ vì có adapter hoặc fixture.
 
 | Ưu tiên | Hạng mục | Hiện trạng | Điều kiện hoàn thành |

@@ -28,3 +28,18 @@ await assert.rejects(buildEvidenceBundle([]));
 await assert.rejects(buildEvidenceBundle(Array(31).fill(selected[0])));
 assert.ok(draft(validatePack(bundle),'academic','Test',new Set(validatePack(bundle).map(f=>f.id))).includes('Research/paper.pdf'));
 console.log('Multi-source handoff: 10 assertions passed');
+
+const {auditCitations}=await import('./public/evidence-review-core.mjs');
+const second='ev-'+'e'.repeat(64), unknown='ev-'+'f'.repeat(64);
+const found=auditCitations([...facts,{...facts[0],id:second,source:'second.md'}],
+  'Dữ kiện ['+id+'].\n['+second+'] ['+unknown+'] [S2].',new Set([id]));
+assert.equal(found.matched,4);
+assert.equal(found.linked,1);
+assert.deepEqual(found.hits,[{id,line:1,source:'a.docx',location:'paragraph:1'}]);
+assert.deepEqual(found.issues.map(i=>[i.reason,i.line]),[['not_selected',2],['unknown',2],['unmapped_label',2]]);
+assert.equal(auditCitations(facts,'Không thấy mã.',new Set([id])).unused,1);
+assert.throws(()=>auditCitations(facts,'['+id+']',new Set()),/chọn bằng chứng/);
+assert.throws(()=>auditCitations(facts,'x'.repeat(12001),new Set([id])),/12.000/);
+assert.equal(auditCitations(facts,('['+unknown+'] ').repeat(36),new Set([id])).omittedIssues,6);
+assert.equal(auditCitations(facts,'\\['+id+']',new Set([id])).matched,0);
+console.log('Citation audit: known, unchecked, unknown, shorthand, limits and escaping passed');

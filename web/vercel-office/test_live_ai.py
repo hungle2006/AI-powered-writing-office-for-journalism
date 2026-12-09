@@ -247,6 +247,30 @@ class GroqClientRegression(unittest.TestCase):
     self.assertNotIn("private-key",json.dumps(r))
     self.assertEqual(len(r["attempts"]),1)
 
+class AdaptiveOutputBudget(unittest.TestCase):
+ def test_roles_and_protected_requests(self):
+  from token_policy import output_budget,SHORT_LIMIT
+  self.assertEqual(set(SHORT_LIMIT),set(ROLES))
+  for role in ROLES:
+   self.assertEqual(output_budget("Groq","llama-3.3-70b-versatile",role,"Viết một câu về thư viện.","task"),(SHORT_LIMIT[role],"explicit_short"))
+  for task in ("Viết một câu dựa trên [S1].","Một câu có trích dẫn DOI: 10.1234/x","Viết một câu. Xem https://example.org", "Viết một câu. Đối chiếu mâu thuẫn giữa hai nguồn.", "Bước 1/2: atlas.\nViết một câu.", "Giải thích vì sao thư viện có ích."):
+   self.assertEqual(output_budget("Groq","llama-3.3-70b-versatile","mia",task,"task"),(4096,"standard"))
+  for provider,model,cap in (("Cohere","command-a-plus-05-2026",4096),("Groq","openai/gpt-oss-120b",4096),("Google Gemini","gemini-4-hydrogen",8192)):
+   self.assertEqual(output_budget(provider,model,"mia","Viết một câu.","task"),(cap,"provider_default"))
+ def test_adapter_applies_only_output_budget_without_altering_the_prompt(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  with patch("live_ai.build_opener") as opener:
+   opener.return_value.open.return_value=Response(b'{"choices":[{"finish_reason":"stop","message":{"content":"OK"}}],"usage":{"completion_tokens":9}}')
+   prompt="Viết một câu về thư viện."
+   result=call_provider(("Groq","llama-3.3-70b-versatile","fixture"),"synthetic","mia",prompt,"task")
+   body=json.loads(opener.return_value.open.call_args.args[0].data)
+   self.assertEqual(body["messages"][-1]["content"],prompt)
+   self.assertEqual(body["max_tokens"],3072)
+   self.assertEqual(result.diagnostic["budget_policy"],"explicit_short")
+   self.assertEqual(result.diagnostic["usage"]["completion_tokens"],9)
+
 class TaskWaitPolicy(unittest.TestCase):
  def test_all_roles_can_continue_past_notice_before_service_limit(self):
   now=[100.]
