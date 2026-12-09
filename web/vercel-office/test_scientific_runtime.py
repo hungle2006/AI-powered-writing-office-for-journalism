@@ -62,6 +62,20 @@ class ScientificRuntimeTests(unittest.TestCase):
             r=self.invoke("search",registry="openalex",query="AI",approved_public_value="AI")
             self.assertEqual(r["records"][0]["year"],2025)
             self.assertNotIn("test-key",str(r))
+    def test_real_small_pdf_worker(self):
+        import base64,os
+        if os.name!="posix":self.skipTest("POSIX worker only")
+        stream=b"BT /F1 12 Tf 10 50 Td (Scientific evidence) Tj ET"
+        objects=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",b"<< /Length "+str(len(stream)).encode()+b" >>\nstream\n"+stream+b"\nendstream"]
+        raw=b"%PDF-1.4\n";offsets=[0]
+        for i,obj in enumerate(objects,1):
+            offsets.append(len(raw));raw+=f"{i} 0 obj\n".encode()+obj+b"\nendobj\n"
+        start=len(raw);raw+=b"xref\n0 6\n0000000000 65535 f \n"
+        for off in offsets[1:]:raw+=f"{off:010d} 00000 n \n".encode()
+        raw+=f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n".encode()
+        result=self.invoke("evidence",pdf_base64=base64.b64encode(raw).decode())
+        self.assertIn("Scientific evidence",result["pages"][0]["text"])
+        self.assertEqual(result["pages"][0]["page"],1)
     def test_role_context_permissions(self):
         from scientific_tools import context,ROLE_TOOLS
         self.assertEqual(len(ROLE_TOOLS),12)
