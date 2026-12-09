@@ -256,9 +256,11 @@ def enrich(result, goal, owner, token, bridge, env, clock, account, started):
         details["alternatives"]=[{"intent":k,"label":LABELS[k],"lead":LEADS[k],"probability":p,"calibrated":False} for k,p in alternatives]
     details["protocol"] = PROTOCOL
     details["analysisSource"] = "model" if result.get("analysis") else "local"
-    details["audit"] = {"decisionId": digest, "version": VERSION, "source": result.get("source"),
-                        "model": result.get("decisionModel") or (VERSION if result.get("source") == "local" else {"clef": "@cf/cloudflare/clef-flash", "jev": "jev-latest", "modal": "jeeves-latest"}.get(result.get("source"))),
-                        "modelRevision": analysis.get("modelRevision") or ("not_reported" if result.get("source") != "local" else VERSION),
+    failed_external = result.get("source") != "local" and result.get("status") != "ready" and not result.get("analysis")
+    details["audit"] = {"decisionId": digest, "version": VERSION, "source": "local" if failed_external else result.get("source"),
+                        "attemptedSource": result.get("source"),
+                        "model": VERSION if failed_external else result.get("decisionModel") or (VERSION if result.get("source") == "local" else {"clef": "@cf/cloudflare/clef-flash", "jev": "jev-latest", "modal": "jeeves-latest"}.get(result.get("source"))),
+                        "modelRevision": VERSION if failed_external else analysis.get("modelRevision") or ("not_reported" if result.get("source") != "local" else VERSION),
                         "status": details["lifecycle"]["state"], "timestamp": int(clock()),
                         "goalHash": hashlib.sha256(json.dumps(["office.decision.goal.v2",owner,goal],ensure_ascii=False,separators=(",",":")).encode()).hexdigest()}
     return {**result, "intelligence": details}

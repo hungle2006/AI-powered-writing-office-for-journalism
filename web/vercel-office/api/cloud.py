@@ -223,6 +223,9 @@ def oauth_callback(h,params):
  oauth_redirect(h,"/cloud.html",clear=True)
 
 class handler(BaseHTTPRequestHandler):
+ def log_request(self,code="-",size="-"):
+  # OAuth callback query strings contain single-use credentials. Never log them.
+  self.log_message('"%s %s %s" %s %s',self.command,self.path.split('?',1)[0],self.request_version,str(code),str(size))
  def set_session(self,v):self.cookies.append(f"{COOKIE}={v}; Path=/api/cloud; Max-Age=604800; Secure; HttpOnly; SameSite=Strict")
  def clear_session(self):self.cookies.append(f"{COOKIE}=; Path=/api/cloud; Max-Age=0; Secure; HttpOnly; SameSite=Strict")
  def do_GET(self):
