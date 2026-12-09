@@ -203,6 +203,27 @@ class GoogleOwnerLogin(unittest.TestCase):
                 callback.assert_not_called()
                 self.assertEqual(handler.header("Location"), [])
 
+    def test_anonymous_status_offers_google_start_on_exact_production_deployment_only(self):
+        host = "ai-writing-office-d1o8si33v-hope-1091.vercel.app"
+        for environment, request_host, secret, expected in (
+            ("production", host, "fixture-only-secret", True),
+            ("production", host, "", False),
+            ("production", "ai-writing-office-aaaaaaaaa-hope-1091.vercel.app", "fixture-only-secret", False),
+            ("production", "other.test", "fixture-only-secret", False),
+            ("preview", host, "fixture-only-secret", False),
+            ("production", cloud.PUBLIC_HOST, "fixture-only-secret", True),
+        ):
+            with self.subTest(environment=environment, host=request_host, expected=expected), patch.dict(
+                    os.environ, {"VERCEL_ENV":environment,"VERCEL_URL":host,"GOOGLE_CLIENT_SECRET":secret}), patch.object(cloud, "bridge") as bridge:
+                h = Handler(host=request_host)
+                h.headers["X-Forwarded-Host"] = host
+                result = cloud.dispatch(h, {"action":"status"})
+                self.assertEqual(result, {"configured":expected,"user":None,"auth":"google"})
+                if request_host == host:
+                    self.assertIsNone(cloud.oauth_target(h))
+                    self.assertFalse(cloud.google_ready(h))
+                bridge.assert_not_called()
+
     def test_production_deployment_start_redirects_to_canonical_without_credentials(self):
         host = "ai-writing-office-d1o8si33v-hope-1091.vercel.app"
         with patch.dict(os.environ, {"VERCEL_ENV":"production","VERCEL_URL":host}), \

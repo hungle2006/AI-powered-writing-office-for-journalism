@@ -6,19 +6,19 @@ const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8')
 const ids=['workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-run-consent','workflow-next','workflow-preview','workflow-input','workflow-draft','decision-local','decision-jev','decision-consent','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent'];
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
-function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,interruption=null,cohereSlot=null,providers=["Groq"],testProviders=["Groq","Cohere"]}={}){
+function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,decisionOwnerChanged=false,interruption=null,cohereSlot=null,providers=["Groq"],testProviders=["Groq","Cohere"]}={}){
  const make=(tag='')=>({tag,children:[],events:{},dataset:{},value:'',checked:false,disabled:false,hidden:false,textContent:'',addEventListener(k,f){this.events[k]=f},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c.flatMap(x=>x.tag==='fragment'?x.children:[x])},add(x){this.children.push(x)},get options(){return this.children}});
  const n=Object.fromEntries(ids.map(id=>[id,make()])),calls=[],events={};
  const slot=role=>({provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',has_key:true,approved_until:Math.floor(Date.now()/1000)+3600});
  const stage=role=>({role,request_id:'stage-'+role,status:'pending',has_draft:false,decision:null,primary:slot(role),fallback:null,auto:false,revision:1});
- let dispatched=false;
+ let dispatched=false,decisionDispatched=false;
  let workflow=stored?{workflow_id:wid,goal:'saved',stages:[{...stage('atlas'),status:'completed',has_draft:true},stage('mia')]}:null;
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let r;
   if(d.action==='ai_account_workflow_list')r={enabled:!disabled,owner_id:owner,workflows:workflow?[workflow]:[]};
   else if(d.action==='ai_account_vault_list')r={enabled:true,owner_id:owner,providers,testProviders,roles:roles.map(role=>({role,primary:role==="mia"&&cohereSlot==="primary"?{...slot(role),provider:"Cohere"}:slot(role),revision:1,auto:role==="mia"&&cohereSlot==="fallback",fallback:role==="mia"&&cohereSlot==="fallback"?{...slot(role),provider:"Cohere",connection:"vault-mia-fallback"}:null}))};
-  else if(d.action==='ai_account_decision_status')r={jevEnabled,clefEnabled,modalEnabled,modalConfigured};
-  else if(d.action==='ai_account_decision')r={status:'ready',source:d.engine,advisory:true,roles:['atlas','mia','emma']};
-  else if(d.action==='status')r={user:{id:dispatched&&interruption==='account_changed'?'another-owner':owner}};
+  else if(d.action==='ai_account_decision_status')r={localEnabled:true,jevEnabled,clefEnabled,modalEnabled,modalConfigured};
+  else if(d.action==='ai_account_decision'){decisionDispatched=true;r={status:'ready',source:d.engine,advisory:true,roles:['atlas','mia','emma']}}
+  else if(d.action==='status')r={user:{id:(dispatched&&interruption==='account_changed')||(decisionDispatched&&decisionOwnerChanged)?'another-owner':owner}};
   else if(d.action==='ai_account_workflow_create'){workflow={workflow_id:wid,goal:d.goal,stages:d.roles.map(stage)};r={workflow}}
   else if(d.action==='ai_account_workflow_get'){if(dispatched&&interruption==='read_failed')throw Error('Cloud chưa phản hồi');r={workflow}}
   else if(d.action==='ai_account_workflow_preview')r={status:'ready',request_id:d.request_id,input_sha256:'a'.repeat(64),primary:slot('atlas'),prompt:'Dữ liệu bước '+d.request_id};
@@ -37,7 +37,7 @@ function fixture({failure=false,stored=false,disabled=false,jevEnabled=false,cle
  new Function('document','window','fetch','crypto','Option',src)(doc,{addEventListener(k,f){events[k]=f}},fetch,{randomUUID:()=>wid},function(t,v){this.text=t;this.value=v});
  return {n,calls,events};
 }
-test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=9'));assert.ok(!/localStorage|sessionStorage/.test(src))});
+test('workflow controls and script are connected',()=>{for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);assert.ok(html.includes('workflow-ui.mjs?v=10'));assert.ok(!/localStorage|sessionStorage/.test(src))});
 async function authorize(n){
  await n['workflow-preview'].onclick();assert.equal(n['workflow-input'].hidden,false);assert.match(n['workflow-input'].textContent,/Dữ liệu bước/);
  assert.equal(n['workflow-next'].disabled,true);n['workflow-run-consent'].checked=true;n['workflow-run-consent'].onchange();await n['workflow-next'].onclick();
@@ -66,7 +66,7 @@ test('saved workflow reload is read-only until exact next-step consent',async()=
 });
 test('disabled server does not create plan or call AI',async()=>{
  const {n,calls}=fixture({disabled:true});await n['workflow-refresh'].onclick();n['workflow-goal'].value='goal';n['workflow-consent'].checked=true;n['workflow-consent'].onchange();await n['workflow-create'].onclick();
- assert.equal(n['workflow-create'].disabled,true);assert.equal(calls.length,1);
+ assert.equal(n['workflow-create'].disabled,true);assert.ok(!calls.some(d=>['ai_account_workflow_create','ai_account_workflow_step','ai_account_decision'].includes(d.action)));
 });
 
 test('test-only provider blocks plan creation for primary or fallback',async()=>{
@@ -118,4 +118,37 @@ test('Modal separate GPU consent; no automatic fallback or workflow execution',a
 test('Modal configured but disabled; edits revoke consent',async()=>{
  const f=fixture({modalConfigured:true});await f.n['workflow-refresh'].onclick();f.n['workflow-goal'].value='goal';f.n['workflow-goal'].oninput();assert.equal(f.n['decision-modal'].disabled,true);await f.n['decision-modal'].onclick();assert.ok(!f.calls.some(x=>x.action==='ai_account_decision'));
  const c=fixture({modalEnabled:true,modalConfigured:true});await c.n['workflow-refresh'].onclick();c.n['workflow-goal'].value='goal';c.n['workflow-goal'].oninput();c.n['decision-modal-consent'].checked=true;c.n['decision-modal-consent'].onchange();c.n['workflow-goal'].value='changed';c.n['workflow-goal'].oninput();assert.equal(c.n['decision-modal'].disabled,true);
+});
+
+test('local and consented Clef suggestions work without orchestration; paid and execution remain gated',async()=>{
+ const {n,calls}=fixture({disabled:true,clefEnabled:true,jevEnabled:true,modalEnabled:true,modalConfigured:true});
+ await n['workflow-refresh'].onclick();n['workflow-goal'].value='Viết lại lời mở đầu';n['workflow-goal'].oninput();
+ assert.equal(n['decision-local'].disabled,false);assert.equal(n['decision-clef'].disabled,true);
+ await n['decision-local'].onclick();
+ assert.match(n['decision-status'].textContent,/Chỉ gợi ý; bộ điều phối chưa bật/);
+ await n['decision-clef'].onclick();n['decision-clef-consent'].checked=true;n['decision-clef-consent'].onchange();
+ assert.equal(n['decision-clef'].disabled,false);await n['decision-clef'].onclick();
+ assert.match(n['decision-status'].textContent,/Clef-Flash đề xuất/);
+ n['decision-modal-consent'].checked=n['decision-consent'].checked=n['workflow-consent'].checked=true;n['workflow-consent'].onchange();
+ for(const id of ['decision-modal','decision-jev','workflow-create','workflow-preview','workflow-next'])assert.equal(n[id].disabled,true,id);
+ assert.deepEqual(calls.filter(d=>d.action==='ai_account_decision').map(d=>[d.engine,d.expected_owner,d.clef_consent,d.free]),[['local',owner,undefined,undefined],['clef',owner,true,true]]);
+ assert.ok(!calls.some(d=>d.action==='ai_account_vault_list'||d.action==='ai_account_workflow_create'||d.action==='ai_account_workflow_step'));
+});
+
+test('owner change discards advisory output and revokes readiness with orchestration off',async()=>{
+ const {n,calls}=fixture({disabled:true,clefEnabled:true,decisionOwnerChanged:true});
+ await n['workflow-refresh'].onclick();n['workflow-goal'].value='Viết lại';n['workflow-goal'].oninput();
+ await n['decision-local'].onclick();
+ assert.match(n['decision-status'].textContent,/Tài khoản đã thay đổi/);
+ assert.doesNotMatch(n['decision-status'].textContent,/đề xuất:/);
+ assert.equal(n['decision-local'].disabled,true);assert.equal(n['decision-clef-consent'].disabled,true);
+ await n['decision-local'].onclick();assert.equal(calls.filter(d=>d.action==='ai_account_decision').length,1);
+});
+
+test('pagehide clears suggestion readiness and consent with orchestration off',async()=>{
+ const {n,events}=fixture({disabled:true,clefEnabled:true});
+ await n['workflow-refresh'].onclick();n['workflow-goal'].value='Viết lại';n['workflow-goal'].oninput();
+ n['decision-clef-consent'].checked=true;n['decision-clef-consent'].onchange();assert.equal(n['decision-clef'].disabled,false);
+ events.pagehide();
+ assert.equal(n['decision-local'].disabled,true);assert.equal(n['decision-clef'].disabled,true);assert.equal(n['decision-clef-consent'].checked,false);
 });
