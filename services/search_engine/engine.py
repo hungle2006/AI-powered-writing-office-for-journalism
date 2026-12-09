@@ -5,6 +5,7 @@ import re
 import sqlite3
 import time
 import unicodedata
+from pathlib import Path
 from urllib.parse import urlsplit, urljoin
 from urllib.robotparser import RobotFileParser
 from xml.etree.ElementTree import ParseError
@@ -26,9 +27,12 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 class Engine:
-    def __init__(self,path):
-        self.db=sqlite3.connect(path,timeout=10)
+    def __init__(self,path,readonly=False):
+        self.db=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=10) if readonly else sqlite3.connect(path,timeout=10)
         self.db.row_factory=sqlite3.Row
+        if readonly:
+            self.db.execute('PRAGMA query_only=ON')
+            return
         self.db.executescript("""
         PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS frontier(url TEXT PRIMARY KEY, depth INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending', reason TEXT, updated REAL);
