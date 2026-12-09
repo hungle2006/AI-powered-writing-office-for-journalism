@@ -86,6 +86,14 @@ class CloudRoutes(unittest.TestCase):
   self.assertEqual(status,200);self.assertEqual(body["preset"],"science")
   status,_,_=self.post({"action":"ai_account_decision","expected_owner":OWNER,"engine":"jev","goal":"fixture","paid_consent":True})
   self.assertEqual(status,403);self.assertTrue(all(action=="status" for action,_ in self.calls))
+ def test_search_routes_are_disabled_and_authenticated(self):
+  status,_,_=self.post({"action":"search_status"},cookie=False)
+  self.assertEqual(status,401)
+  self.assertEqual(self.calls,[])
+  status,body,_=self.post({"action":"search_status"})
+  self.assertEqual(status,200);self.assertFalse(body["enabled"])
+  status,_,_=self.post({"action":"search_query","query":"public"})
+  self.assertEqual(status,503)
  def test_account_route_requires_session(self):
   status,_,_=self.post({"action":"ai_account_status"},cookie=False)
   self.assertEqual(status,401);self.assertEqual(self.calls,[])
