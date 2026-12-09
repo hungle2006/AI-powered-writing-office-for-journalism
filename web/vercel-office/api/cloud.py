@@ -113,7 +113,7 @@ def dispatch(h,d):
   try:return dispatch_device(d,t,bridge)
   except DeviceProblem as e:raise Problem(e.status,str(e)) from None
  if action=="status":
-  if not t:return {"configured":google_ready(h),"user":None,"auth":"google"}
+  if not t:return {"configured":oauth_start_available(h),"user":None,"auth":"google"}
   health=bridge("health")
   try:return {**health,**bridge("status",token_hash=t)}
   except Problem as e:
@@ -169,8 +169,16 @@ def oauth_target(h):
  if not 1<=len(emails)<=20 or len(set(emails))!=len(emails) or not all(
      len(x)<=254 and re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+",x) for x in emails):return None
  return "https://"+configured+"/api/cloud",emails
+def production_deployment_host(h):
+ host=h.headers.get("Host","")
+ return bool(os.getenv("VERCEL_ENV")=="production" and host==os.getenv("VERCEL_URL","") and re.fullmatch(r"ai-writing-office-[a-z0-9]{9}-hope-1091\.vercel\.app",host))
+def google_client_ready():
+ return bool(os.getenv("GOOGLE_CLIENT_ID","").endswith(".apps.googleusercontent.com") and os.getenv("GOOGLE_CLIENT_SECRET",""))
+def oauth_start_available(h):
+ # A verified deployment host can offer a fresh start, but cannot process callbacks.
+ return bool((oauth_target(h) or production_deployment_host(h)) and google_client_ready())
 def google_ready(h):
- return bool(oauth_target(h) and os.getenv("GOOGLE_CLIENT_ID","").endswith(".apps.googleusercontent.com") and os.getenv("GOOGLE_CLIENT_SECRET",""))
+ return bool(oauth_target(h) and google_client_ready())
 def google_config(h):
  if not google_ready(h):raise Problem(503,"Chưa cấu hình đăng nhập Google")
  redirect,emails=oauth_target(h)
@@ -225,9 +233,7 @@ class handler(BaseHTTPRequestHandler):
    if not oauth_target(self):
     # Only a fresh start on this deployment's exact platform-assigned host may
     # move to the canonical origin. Never forward OAuth codes, state or cookies.
-    host=self.headers.get("Host","")
-    deployment_host=os.getenv("VERCEL_URL","")
-    if os.getenv("VERCEL_ENV")=="production" and host==deployment_host and re.fullmatch(r"ai-writing-office-[a-z0-9]{9}-hope-1091\.vercel\.app",host) and params=={"google":["start"]}:
+    if production_deployment_host(self) and params=={"google":["start"]}:
      oauth_redirect(self,REDIRECT_URI+"?google=start");return
     self.send_response(400);self.send_header("Cache-Control","no-store");self.end_headers();return
    try:
