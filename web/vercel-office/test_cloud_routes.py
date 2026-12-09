@@ -52,6 +52,25 @@ class CloudRoutes(unittest.TestCase):
    response=conn.getresponse();body=json.loads(response.read())
    return response.status,body,dict(response.getheaders())
   finally:conn.close()
+ def test_scientific_route_auth_revision_and_zero_llm(self):
+  project={"revision":2,"sources":[],"draft":"# Methods"}
+  data={"action":"scientific_run","id":OWNER,"revision":2,"operation":"statistics","parameters":{"values":[1,2,3]}}
+  status,_,_=self.post(data,cookie=False)
+  self.assertEqual(status,401);self.assertEqual(self.calls,[])
+  status,_,_=self.post(data)
+  self.assertEqual(status,503);self.assertEqual(self.calls,[])
+  os.environ["OFFICE_SCIENTIFIC_ENABLED"]="1"
+  def upstream(action,**kw):
+   self.calls.append((action,kw))
+   self.assertEqual(action,"get");self.assertEqual(kw,{"token_hash":HASH,"id":OWNER})
+   return {"project":project}
+  with patch.object(cloud,"bridge",side_effect=upstream):
+   status,_,_=self.post(dict(data,revision=1))
+   self.assertEqual(status,409)
+   status,body,_=self.post(data)
+   self.assertEqual(status,200);self.assertEqual(body["mean"],2)
+   self.assertEqual(body["llm_calls"],0)
+  self.assertEqual(len(self.calls),2)
  def test_account_route_is_reachable_but_disabled(self):
   status,body,headers=self.post({"action":"ai_account_status"})
   self.assertEqual(status,200);self.assertIs(body["enabled"],False)
