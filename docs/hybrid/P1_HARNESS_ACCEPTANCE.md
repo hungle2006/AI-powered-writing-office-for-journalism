@@ -1,6 +1,6 @@
 # P1 Unified Agent Harness acceptance · 2026-12-10
 
-Release candidate based on main `94f5edaeb96596af43d3f29cf74f966b695e4a65`. This is the execution milestone from the attached Master Prompt P1; older P1.1 Decision Intelligence reports describe a different milestone. Released code: merge `2eeafab255d0648cd093d063286ed9a45f8c4d77`, PR #76. Production build and live observations are recorded below after verification. No fixture establishes live inference.
+Release candidate based on main `94f5edaeb96596af43d3f29cf74f966b695e4a65`. This is the execution milestone from the attached Master Prompt P1; older P1.1 Decision Intelligence reports describe a different milestone. Released code: `d1647a5c0b498387f87cd4c70d9ec0952a2bedd9`, PR #76 plus the stop-control follow-up PR #77. Production build and live observations are recorded below after verification. No fixture establishes live inference.
 
 ## Implementation
 
@@ -38,7 +38,7 @@ All final PR checks passed at head `656fb7adac04b35197c3ad91a2e1477b28c2244f`: s
 | H 429/503/timeout/token limit | Existing live_ai regressions and controlled Harness HTTP 429 hold passed; no blanket provider availability claim |
 | I Lost reply / no duplicate API | SQL claim and model-ledger reconciliation passed |
 | J 3D role state | Persisted badge/panel implemented. Actual cloud browser has GL_VENDOR Disabled and cannot create WebGL context. CI real-3D/desktop checks passed. Mesh behavior is still simulation |
-| K Stop tasks | D1 late-outcome/cancellation passed; production smoke pending |
+| K Stop tasks | Production passed: pause → resume → cancel; persisted control/state are cancelled and attempts=0. Same-tab in-flight/late-response fencing passed in Chromium and WebKit fixtures. |
 | L Owner/project isolation | SQL and exact project revision/context tests passed |
 | M Scientific result reuse | Production passed: immutable evidence/statistics checkpoints reused in Mia preview; seven tool calls and only one model call |
 | N Permission boundary | Canonical role/tool permissions and cycle validation passed |
@@ -50,6 +50,12 @@ Modal GPU remains disabled without separately verified authorization/budget; Cle
 Production deployment `dpl_9FrD1yuGcLPLyDVdi9zcifke9Z6N` is READY and assigned to https://ai-writing-office.vercel.app. The duplicate queued manual build was cancelled; the verified rollback is retained. Workflow `034674f5-c674-421f-a1d2-d55a0ea7d988` completed all eight nodes using the existing synthetic scientific project, revision 3. No user source or draft was edited. Every node has attempts=1. See `tests/harness/production-smoke-20261210.json`.
 
 The same-tab stop control now has its own version-fenced request path while the execution request remains in flight. Browser fixture acceptance at all four widths verifies that the button remains enabled and a late response cannot replace the cancelled state. The original server-side cancellation tests still apply.
+
+## Final release verification
+
+PR #77 head `9dd54c81c42046bc7c77e4f4a99a9e9b8ad7c7f9` passed safety 48455673053 (all four jobs), WebKit 48455673046 and source recovery 48455673001. It merged as `d1647a5`. The web deployment is `dpl_52vcQzGQ5apJNDn4cBZZBZau576P`; its alias/build status must be read from Vercel for the final delivery. Code differs from the 8/8 acceptance only in stop-control availability, late-response fencing and project-selection synchronization.
+
+Production memory CRUD verified a synthetic project note saved at version 1 and updated to version 2, with seven-day TTL. No model was called for this note. Deletion and TTL expiry passed in actual disposable D1. The synthetic D1 was deleted after retaining its receipts; both serving databases were untouched. See `tests/harness/production-controls-20261210.json`. Native Search Cloud deployment, runtime mesh animation and clean Windows installation remain unverified as described above.
 
 ## Rollback
 
