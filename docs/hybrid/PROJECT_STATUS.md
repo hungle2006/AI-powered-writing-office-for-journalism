@@ -1,3 +1,9 @@
+# P1 Unified Harness · 2026-12-10
+
+Unified Harness is live on Production at 2eeafab after PR #76, with seven scientific adapters, real Gemini output and 8/8 persisted workflow acceptance. Native Search remains local-only and mesh animation is not yet driven by runtime state. Historical Decision Intelligence P1.1 status below is a separate milestone. See [acceptance](P1_HARNESS_ACCEPTANCE.md).
+
+---
+
 ## Unified Harness observation
 
 At the H0 audit the live alias matched main at `6ecf0bd`. PR #67 was still a candidate; older deployment IDs below are historical test records. Modal GPU is not activated. See [Unified Agent Harness](UNIFIED_AGENT_HARNESS.md).

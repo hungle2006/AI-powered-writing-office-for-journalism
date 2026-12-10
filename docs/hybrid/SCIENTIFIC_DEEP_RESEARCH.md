@@ -22,3 +22,12 @@ or network-policy bypass was attempted. Branch CI runs the same fixed live
 seed and, on success, verifies a two-round deterministic job with a real
 indexed page, zero model calls, and an explicitly reported second-origin gap.
 A passing CI fixture does not meet remote service or Production acceptance.
+
+## Compatibility with the Production Harness checkpoint
+
+The integration was refreshed on `f3e44a0`, retaining the Production Harness
+and 163 pinned UI assets. The Search Server gateway remains disabled when
+`OFFICE_SEARCH_ENABLED` and its scoped settings are absent. A deployment with
+this gate off ships the reviewed code foundation only; it does not expose a
+full Deep Research workflow, configure a public Internet service, or prove a
+live Sofia run.

@@ -1,0 +1,16 @@
+{
+  "control": [
+    {
+      "control": "cancelled",
+      "state": "cancelled",
+      "attempts": 0
+    }
+  ],
+  "memory": [
+    {
+      "version": 2,
+      "scope": "project",
+      "expires_at": 1797474058
+    }
+  ]
+}

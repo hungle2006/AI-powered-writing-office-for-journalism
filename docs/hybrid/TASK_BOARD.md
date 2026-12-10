@@ -1,3 +1,9 @@
+# P1 Unified Harness · 2026-12-10
+
+Implemented durable DAG claims, bounded parallel batches, exact context approval, scoped memory CRUD, seven tool adapters, legacy AI gateway reuse and persisted office state. Release verification and remaining Native Search / mesh animation / Windows acceptance are tracked in [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md); do not mark all P1 complete.
+
+---
+
 ## Scientific Runtime — P0–P7 candidate (09/12/2026)
 
 PR [#69](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/69) extends the existing project; see [scientific runtime implementation and acceptance](SCIENTIFIC_RUNTIME_P0.md). Algorithm-first, no new AI provider or Windows install. P1–P6 implemented incrementally with bounded scopes; P7 pending exact latest CI and live authenticated acceptance. Remaining: autonomous model-selected tool loop, large/scanned PDFs, persistent semantic/vector retrieval, journal-specific templates and semantic review quality; do not label as fully finished. Production flag remains off.

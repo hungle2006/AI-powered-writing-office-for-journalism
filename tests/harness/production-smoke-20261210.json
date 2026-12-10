@@ -1,0 +1,113 @@
+{
+  "schema": "office.harness.production-smoke.v1",
+  "commit": "2eeafab255d0648cd093d063286ed9a45f8c4d77",
+  "workflow_id": "034674f5-c674-421f-a1d2-d55a0ea7d988",
+  "sampleData": true,
+  "reloadedInBrowser": true,
+  "tasks": [
+    {
+      "task_id": "citation",
+      "role": "oliver",
+      "tool": "citation",
+      "state": "completed",
+      "request_id": "8071bbc4-2bd3-5762-8669-1e9b2aa73c75",
+      "attempts": 1,
+      "llm_calls": 0,
+      "algorithm_ai_tokens": 0,
+      "http_status": null,
+      "total_tokens": null,
+      "model": null
+    },
+    {
+      "task_id": "evidence",
+      "role": "sofia",
+      "tool": "evidence",
+      "state": "completed",
+      "request_id": "ed01e239-0083-5d4e-80d3-eb244a10e995",
+      "attempts": 1,
+      "llm_calls": 0,
+      "algorithm_ai_tokens": 0,
+      "http_status": null,
+      "total_tokens": null,
+      "model": null
+    },
+    {
+      "task_id": "knowledge",
+      "role": "atlas",
+      "tool": "knowledge",
+      "state": "completed",
+      "request_id": "15b2c79e-4bf0-5886-92ef-d84954106563",
+      "attempts": 1,
+      "llm_calls": 0,
+      "algorithm_ai_tokens": 0,
+      "http_status": null,
+      "total_tokens": null,
+      "model": null
+    },
+    {
+      "task_id": "publication",
+      "role": "iris",
+      "tool": "publication",
+      "state": "completed",
+      "request_id": "1f516438-5556-5946-8c93-ed5f1fa0118e",
+      "attempts": 1,
+      "llm_calls": 0,
+      "algorithm_ai_tokens": 0,
+      "http_status": null,
+      "total_tokens": null,
+      "model": null
+    },
+    {
+      "task_id": "review",
+      "role": "eva",
+      "tool": "review",
+      "state": "completed",
+      "request_id": "6d8ddf33-3357-585f-8839-15ec5a7ec0d2",
+      "attempts": 1,
+      "llm_calls": 0,
+      "algorithm_ai_tokens": 0,
+      "http_status": null,
+      "total_tokens": null,
+      "model": null
+    },
+    {
+      "task_id": "search",
+      "role": "sofia",
+      "tool": "search",
+      "state": "completed",
+      "request_id": "2e84e621-f955-56d2-9255-cbb77c1b2d5e",
+      "attempts": 1,
+      "llm_calls": 0,
+      "algorithm_ai_tokens": 0,
+      "http_status": null,
+      "total_tokens": null,
+      "model": null
+    },
+    {
+      "task_id": "statistics",
+      "role": "leo",
+      "tool": "statistics",
+      "state": "completed",
+      "request_id": "28f7e8f1-8b56-5660-b102-24ba44bffbb2",
+      "attempts": 1,
+      "llm_calls": 0,
+      "algorithm_ai_tokens": 0,
+      "http_status": null,
+      "total_tokens": null,
+      "model": null
+    },
+    {
+      "task_id": "write",
+      "role": "mia",
+      "tool": null,
+      "state": "completed",
+      "request_id": "906fdf50-95d3-558c-8535-cf0d8a1ecff0",
+      "attempts": 1,
+      "llm_calls": 1,
+      "algorithm_ai_tokens": null,
+      "http_status": 200,
+      "total_tokens": 1506,
+      "model": "gemini-3.5-flash-lite"
+    }
+  ]
+}
