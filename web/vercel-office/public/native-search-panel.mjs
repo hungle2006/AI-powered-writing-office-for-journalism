@@ -7,6 +7,7 @@ export function createNativeSearchPanel($, api, sharedBusy) {
   const form = $('native-search-form'), status = $('native-search-status');
   const result = $('native-search-result');
   let owner = '', busy = false, ready = false, approved = null;
+  let sessionEpoch = 0;
 
   function controls() {
     check.disabled = !owner || busy || sharedBusy();
@@ -23,6 +24,8 @@ export function createNativeSearchPanel($, api, sharedBusy) {
   }
 
   function setUser(user) {
+    sessionEpoch += 1;
+    busy = false;
     owner = typeof user?.id === 'string' && OWNER.test(user.id) ? user.id : '';
     ready = false;
     input.value = '';
@@ -36,14 +39,14 @@ export function createNativeSearchPanel($, api, sharedBusy) {
 
   check.onclick = async () => {
     if (check.disabled) return;
-    const bound = owner;
+    const epoch = sessionEpoch;
     ready = false;
     busy = true;
     reset();
     status.textContent = 'Đang kiểm tra Search Server…';
     try {
       const response = await api('search_status');
-      if (bound !== owner) return;
+      if (epoch !== sessionEpoch) return;
       if (response?.enabled === false) {
         status.textContent = 'Search Server chưa được bật. Bạn vẫn dùng được tìm kiếm Crossref và các công cụ khoa học trong dự án.';
       } else if (response?.enabled === true && Number.isSafeInteger(response.pages) && response.pages >= 0) {
@@ -55,10 +58,12 @@ export function createNativeSearchPanel($, api, sharedBusy) {
         status.textContent = getError();
       }
     } catch {
-      if (bound === owner) status.textContent = getError();
+      if (epoch === sessionEpoch) status.textContent = getError();
     } finally {
-      busy = false;
-      controls();
+      if (epoch === sessionEpoch) {
+        busy = false;
+        controls();
+      }
     }
   };
 
@@ -71,13 +76,13 @@ export function createNativeSearchPanel($, api, sharedBusy) {
 
   run.onclick = async () => {
     if (run.disabled || approved !== input.value.trim()) return;
-    const query = approved, bound = owner;
+    const query = approved, bound = owner, epoch = sessionEpoch;
     busy = true;
     reset(); // Single-use consent, even when the response fails.
     status.textContent = 'Đang tìm trong chỉ mục…';
     try {
       const response = await api('search_research', {expected_owner:bound, consent:true, query, limit:3});
-      if (bound !== owner) return;
+      if (epoch !== sessionEpoch) return;
       const packet = response?.packet;
       if (!packet || packet.schema !== 'office.web-evidence.v1' || packet.query !== query
           || !Array.isArray(packet.sources) || packet.sources.length > 3) {
@@ -90,13 +95,15 @@ export function createNativeSearchPanel($, api, sharedBusy) {
         ? 'Đoạn trích từ chỉ mục. Chưa xác minh nội dung, chưa lưu vào dự án và không gọi AI.'
         : 'Chỉ mục hiện không có đoạn nguồn phù hợp. Không tự tìm nguồn khác.';
     } catch {
-      if (bound === owner) {
+      if (epoch === sessionEpoch) {
         ready = false;
         status.textContent = getError();
       }
     } finally {
-      busy = false;
-      controls();
+      if (epoch === sessionEpoch) {
+        busy = false;
+        controls();
+      }
     }
   };
 

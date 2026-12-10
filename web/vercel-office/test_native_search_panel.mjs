@@ -64,3 +64,45 @@ test('logout during an in-flight query clears output and fails closed', async ()
   assert.equal(n('check').disabled,true);
   assert.equal(n('run').disabled,true);
 });
+
+test('a status response from a prior session cannot reopen search after signing back in', async () => {
+  let finish;
+  const {panel,n}=fixture(()=>new Promise(resolve=>{finish=resolve}));
+  panel.setUser({id:owner});
+  const doing=n('check').onclick();
+  panel.setUser(null);
+  panel.setUser({id:owner});
+  finish({enabled:true,pages:1});
+  await doing;
+  assert.equal(n('form').hidden,true);
+  assert.equal(n('check').disabled,false);
+  assert.match(n('status').textContent,/Chưa kiểm tra/);
+});
+
+test('a prior session result cannot render or release newer session controls', async () => {
+  let finish, finishCheck, checks=0;
+  const {panel,n}=fixture(name=>{
+    if (name==='search_status') {
+      if (++checks===1) return Promise.resolve({enabled:true,pages:1});
+      return new Promise(resolve=>{finishCheck=resolve});
+    }
+    return new Promise(resolve=>{finish=resolve});
+  });
+  panel.setUser({id:owner});
+  await n('check').onclick();
+  n('query').value='reviewed terms';n('query').oninput();
+  n('consent').checked=true;n('consent').onchange();
+  const doing=n('run').onclick();
+  panel.setUser(null);
+  panel.setUser({id:owner});
+  const fresh=n('check').onclick();
+  finish({enabled:true,packet:{schema:'office.web-evidence.v1',query:'reviewed terms',sources:[{excerpt:'stale result'}]}});
+  await doing;
+  assert.equal(n('result').textContent,'');
+  assert.equal(n('check').disabled,true);
+  assert.match(n('status').textContent,/Đang kiểm tra/);
+  finishCheck({enabled:true,pages:1});
+  await fresh;
+  assert.equal(n('form').hidden,false);
+  assert.equal(n('check').disabled,false);
+});
