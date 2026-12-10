@@ -15,6 +15,8 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHand
 from urllib.error import HTTPError, URLError
 
 OPERATIONS = ("search", "evidence", "citation", "statistics", "knowledge", "review", "publication")
+# Preserve decimal and thousands separators between digits in source excerpts.
+SENTENCE = re.compile(r"(?:[^\n.!?。]|(?<=\d)\.(?=\d))+(?:[.!?。]+|(?=\n|$))")
 class EngineProblem(Exception):
     def __init__(self, status, message):
         super().__init__(message)
@@ -111,7 +113,7 @@ def retrieve(project, query):
     hits = []
     for ident,title,text in sources(project):
         digest=fingerprint(text)
-        for match in re.finditer(r"[^\n.!?。]+(?:[.!?。]+|$)",text):
+        for match in SENTENCE.finditer(text):
             start,stop=match.span()
             while start<stop and text[start].isspace():start+=1
             for offset in range(start,stop,450):

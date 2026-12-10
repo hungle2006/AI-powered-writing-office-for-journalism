@@ -16,6 +16,14 @@ class ScientificRuntimeTests(unittest.TestCase):
             hit=self.invoke(op,query="AI scores")["matches"][0]
             self.assertEqual(hit["text"],self.project["sources"][0]["text"][hit["start"]:hit["end"]])
             self.assertEqual(hit["source_id"],"S1")
+    def test_retrieval_keeps_grouped_numbers_and_decimal_values_intact(self):
+        text = "Dân số là 101.112.656 người. Tỷ lệ tăng là 1.03%\nNguồn kết thúc"
+        self.project["sources"] = [{"title":"Public data","text":text}]
+        matches = self.invoke("evidence", query="101.112.656 người 1.03%")["matches"]
+        self.assertEqual([m["text"] for m in matches],
+                         ["Dân số là 101.112.656 người.", "Tỷ lệ tăng là 1.03%"])
+        for match in matches:
+            self.assertEqual(text[match["start"]:match["end"]], match["text"])
     def test_stats(self):
         r=self.invoke("statistics",values=[1,2,3])
         self.assertEqual(r["mean"],2)
