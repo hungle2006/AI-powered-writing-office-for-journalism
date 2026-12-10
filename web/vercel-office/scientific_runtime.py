@@ -15,6 +15,8 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHand
 from urllib.error import HTTPError, URLError
 
 OPERATIONS = ("search", "evidence", "citation", "statistics", "knowledge", "review", "publication")
+# Preserve decimal and thousands separators between digits in source excerpts.
+SENTENCE = re.compile(r"(?:[^\n.!?。]|(?<=\d)\.(?=\d))+(?:[.!?。]+|(?=\n|$))")
 class EngineProblem(Exception):
     def __init__(self, status, message):
         super().__init__(message)
@@ -111,7 +113,7 @@ def retrieve(project, query):
     hits = []
     for ident,title,text in sources(project):
         digest=fingerprint(text)
-        for match in re.finditer(r"[^\n.!?。]+(?:[.!?。]+|$)",text):
+        for match in SENTENCE.finditer(text):
             start,stop=match.span()
             while start<stop and text[start].isspace():start+=1
             for offset in range(start,stop,450):
@@ -192,11 +194,14 @@ def run(project, request):
     draft=project.get("draft","")
     require(isinstance(draft,str) and len(draft)<=220000,"Invalid draft")
     if op=="review":
-        ids={ident for ident,_,_ in sources(project)}
+        from scientific_review import citation_audit
+        rows=sources(project)
+        ids={ident for ident,_,_ in rows}
         refs=set(re.findall(r"\[(S\d+)\]",draft))
         headings={m.group(1).strip().casefold() for m in re.finditer(r"^#{1,6}\s+(.+)$",draft,re.M)}
         return {**base,"checks":{"nonempty":bool(draft.strip()),"unknown_source_ids":sorted(refs-ids),
                 "source_reference_present":bool(refs & ids),"headings":sorted(headings)[:50]},
+                "citation_audit":citation_audit(draft,rows),
                 "requires_human_review":True,"limitation":"Structural checks only; semantic and methodological review pending."}
     require(bool(draft.strip()),"No draft to export")
     if data.get("format","markdown")!="markdown":

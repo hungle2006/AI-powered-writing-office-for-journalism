@@ -1,5 +1,6 @@
 """Bounded PDF text extraction and plain draft exports."""
 import base64,binascii,hashlib,io,json,os,subprocess,sys,zipfile,re,unicodedata
+from importlib.util import find_spec
 from pathlib import Path
 from xml.sax.saxutils import escape
 from scientific_runtime import require,EngineProblem
@@ -9,8 +10,29 @@ def extract_pdf(encoded):
     except (ValueError,binascii.Error):raise EngineProblem(400,"Invalid PDF encoding") from None
     require(raw.startswith(b"%PDF-") and len(raw)<=300000,"Invalid PDF")
     if os.name!="posix":raise EngineProblem(503,"PDF extraction requires POSIX limits")
+    # The isolated child does not inherit the hosting runtime's Python search path.
+    # Forward only the directory of the pinned server dependency, never request data.
+    worker = Path(__file__).with_name("scientific_pdf_worker.py")
+    dependency = find_spec("pypdf")
+    if not worker.is_file() or dependency is None or not dependency.origin:
+        print("scientific_pdf: dependency_unavailable", file=sys.stderr)
+        raise EngineProblem(503, "PDF parser temporarily unavailable")
+    dependency_root = Path(dependency.origin).resolve().parent.parent
     try:
-        p=subprocess.run([sys.executable,"-I",str(Path(__file__).with_name("scientific_pdf_worker.py"))],input=raw,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=15,env={"PATH":os.defpath,"LANG":"C.UTF-8"},check=False)
+        p = subprocess.run(
+            [sys.executable, "-I", "-B", str(worker), str(dependency_root)],
+            input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15,
+            env={"PATH":os.defpath,"LANG":"C.UTF-8"}, check=False,
+        )
+    except OSError:
+        print("scientific_pdf: worker_start_failed", file=sys.stderr)
+        raise EngineProblem(503, "PDF parser temporarily unavailable") from None
+    except subprocess.TimeoutExpired:
+        raise EngineProblem(422, "PDF unreadable or exceeds parser budget; no OCR") from None
+    if p.returncode == 3:
+        print("scientific_pdf: child_setup_failed", file=sys.stderr)
+        raise EngineProblem(503, "PDF parser temporarily unavailable")
+    try:
         if p.returncode or len(p.stdout)>500000:raise ValueError()
         pages=json.loads(p.stdout)
         if not isinstance(pages,list) or not 1<=len(pages)<=100:raise ValueError()

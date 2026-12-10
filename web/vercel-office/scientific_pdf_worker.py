@@ -4,11 +4,17 @@ def limit(which,n):
  soft,hard=resource.getrlimit(which)
  if hard!=resource.RLIM_INFINITY:n=min(n,hard)
  resource.setrlimit(which,(n,n))
-def main():
+def reader_class():
  limit(resource.RLIMIT_AS,384*1024*1024)
  limit(resource.RLIMIT_CPU,8)
  limit(resource.RLIMIT_CORE,0)
+ if len(sys.argv)!=2:raise ValueError()
+ sys.path.insert(0,sys.argv[1])
  from pypdf import PdfReader
+ return PdfReader
+def main():
+ try:PdfReader=reader_class()
+ except Exception:sys.exit(3)
  raw=sys.stdin.buffer.read(8_000_001)
  if len(raw)>8_000_000:raise ValueError()
  reader=PdfReader(io.BytesIO(raw),strict=True)

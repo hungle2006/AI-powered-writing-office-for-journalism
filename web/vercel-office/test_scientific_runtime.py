@@ -16,6 +16,14 @@ class ScientificRuntimeTests(unittest.TestCase):
             hit=self.invoke(op,query="AI scores")["matches"][0]
             self.assertEqual(hit["text"],self.project["sources"][0]["text"][hit["start"]:hit["end"]])
             self.assertEqual(hit["source_id"],"S1")
+    def test_retrieval_keeps_grouped_numbers_and_decimal_values_intact(self):
+        text = "Dân số là 101.112.656 người. Tỷ lệ tăng là 1.03%\nNguồn kết thúc"
+        self.project["sources"] = [{"title":"Public data","text":text}]
+        matches = self.invoke("evidence", query="101.112.656 người 1.03%")["matches"]
+        self.assertEqual([m["text"] for m in matches],
+                         ["Dân số là 101.112.656 người.", "Tỷ lệ tăng là 1.03%"])
+        for match in matches:
+            self.assertEqual(text[match["start"]:match["end"]], match["text"])
     def test_stats(self):
         r=self.invoke("statistics",values=[1,2,3])
         self.assertEqual(r["mean"],2)
@@ -40,6 +48,27 @@ class ScientificRuntimeTests(unittest.TestCase):
     def test_review_and_export(self):
         self.assertEqual(self.invoke("review")["checks"]["unknown_source_ids"],["S9"])
         self.assertEqual(self.invoke("publication")["content"],self.project["draft"])
+    def test_editorial_warning_lines_distinguish_missing_labels_and_excerpts(self):
+        from scientific_tools import context
+        self.project["sources"].append({"title":"Metadata only","text":""})
+        self.project["draft"] = (
+            "# Năm 2026\nKết quả 20% [S1].\nChi phí 12 đồng.\nCỡ mẫu 9 [S9].\n"
+            "Bản ghi DOI [S2].\n```\nvalue = 42\n```\n1. Gạch đầu dòng\n"
+        )
+        result = self.invoke("review")
+        self.assertEqual(result["checks"]["unknown_source_ids"], ["S9"])
+        self.assertTrue(result["requires_human_review"])
+        audit = result["citation_audit"]
+        self.assertEqual(audit["warnings"], [
+            {"line":3,"reasons":["numeric_line_without_source_id"]},
+            {"line":4,"reasons":["unknown_source_id"]},
+            {"line":5,"reasons":["source_missing_excerpt"]},
+        ])
+        self.project["draft"] += "Thử thêm 12 dòng.\n" * 100
+        audit = self.invoke("review")["citation_audit"]
+        self.assertTrue(audit["truncated"])
+        self.assertEqual(len(audit["warnings"]), 30)
+        self.assertNotIn("citation_audit", context("atlas", self.project, {"revision":2,"operation":"review"}))
     def test_unknown_operation(self):
         with self.assertRaises(EngineProblem):
             self.invoke("shell")
@@ -110,7 +139,15 @@ class ScientificRuntimeTests(unittest.TestCase):
         start=len(raw);raw+=b"xref\n0 6\n0000000000 65535 f \n"
         for off in offsets[1:]:raw+=f"{off:010d} 00000 n \n".encode()
         raw+=f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n".encode()
-        result=self.invoke("evidence",pdf_base64=base64.b64encode(raw).decode())
+        import subprocess
+        actual_run = subprocess.run
+        def simulate_host(command, **kwargs):
+            self.assertIn("-I", command)
+            self.assertNotIn("PYTHONPATH", kwargs["env"])
+            # No standard site packages; only the explicit dependency path works.
+            return actual_run([command[0], "-S", *command[1:]], **kwargs)
+        with patch("scientific_formats.subprocess.run", side_effect=simulate_host):
+            result=self.invoke("evidence",pdf_base64=base64.b64encode(raw).decode())
         self.assertIn("Scientific evidence",result["pages"][0]["text"])
         self.assertEqual(result["pages"][0]["page"],1)
     def test_role_context_permissions(self):
