@@ -194,14 +194,14 @@ def run(project, request):
     draft=project.get("draft","")
     require(isinstance(draft,str) and len(draft)<=220000,"Invalid draft")
     if op=="review":
-        from scientific_review import citation_audit
+        from scientific_review import citation_audit,numeric_trace
         rows=sources(project)
         ids={ident for ident,_,_ in rows}
         refs=set(re.findall(r"\[(S\d+)\]",draft))
         headings={m.group(1).strip().casefold() for m in re.finditer(r"^#{1,6}\s+(.+)$",draft,re.M)}
         return {**base,"checks":{"nonempty":bool(draft.strip()),"unknown_source_ids":sorted(refs-ids),
                 "source_reference_present":bool(refs & ids),"headings":sorted(headings)[:50]},
-                "citation_audit":citation_audit(draft,rows),
+                "citation_audit":citation_audit(draft,rows),"numeric_trace":numeric_trace(draft,rows),
                 "requires_human_review":True,"limitation":"Structural checks only; semantic and methodological review pending."}
     require(bool(draft.strip()),"No draft to export")
     if data.get("format","markdown")!="markdown":

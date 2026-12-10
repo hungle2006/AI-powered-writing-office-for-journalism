@@ -51,3 +51,14 @@ asserts the page number, accented text, and exact numeric output.
 | Knowledge | Index source revision, page, and hash; never present stale evidence as current. | Reopen and recompute after source edits, with project/owner isolation. |
 | Review | Pair each key claim with a human-reviewed excerpt and contradiction status. | Deliberately swapped citations and unsupported claims must fail the review gate. |
 | Publication | Start with a provenance export and a validated [JATS publishing](https://jats.nlm.nih.gov/publishing/index.html) profile where needed. | Reference order, multilingual text and identifiers survive export; no automatic submission. |
+
+### Numeric trace: Evidence + Review
+
+The manual Review result now locates literal number tokens in the excerpts
+cited on the same line. Each match carries the source ID, SHA-256 and exact
+character offsets. The checker detects a changed digit and a swapped valid
+citation when the value does not exist in the cited excerpt. A number present
+in the excerpt is **not** proof of the claim: units, time, direction, population
+and interpretation still require human review. Missing or differently formatted
+numbers are not contradictions. This bounded report never enters provider
+context. Full human claim-to-page signoff is still a later milestone.

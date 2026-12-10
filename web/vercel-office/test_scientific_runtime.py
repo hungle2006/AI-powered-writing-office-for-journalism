@@ -69,6 +69,33 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertTrue(audit["truncated"])
         self.assertEqual(len(audit["warnings"]), 30)
         self.assertNotIn("citation_audit", context("atlas", self.project, {"revision":2,"operation":"review"}))
+    def test_numeric_traces_detect_swapped_and_modified_values(self):
+        from scientific_tools import context
+        first = "Đà Nẵng: 101.112.656 người tại 01/04/2024."
+        self.project["sources"] = [{"title":"A","text":first},
+                                   {"title":"B","text":"Báo cáo 101,3 triệu người, tăng 20%."}]
+        self.project["draft"] = (
+            "# Năm 2024\nThời điểm: 101.112.656 người [S1].\n"
+            "Gán nhầm: 101.112.656 người [S2].\n"
+            "Sửa số: 101.112.657 người [S1].\n"
+            "Không dẫn nguồn: 101,3 triệu người.\nTăng 20% [S2].\n"
+            "Nhỏ hơn: 20 [S2]."
+        )
+        result = self.invoke("review")
+        audit = result["numeric_trace"]
+        self.assertEqual([(x["line"],x["status"]) for x in audit["items"]], [
+            (2,"literal_match"), (3,"not_found_in_cited_excerpts"),
+            (4,"not_found_in_cited_excerpts"), (5,"no_cited_excerpt"),
+            (6,"literal_match"), (7,"not_found_in_cited_excerpts")])
+        match = audit["items"][0]["matches"][0]
+        self.assertEqual(first[match["start"]:match["end"]], match["text"])
+        self.assertEqual(first[match["value_start"]:match["value_end"]], "101.112.656")
+        self.assertTrue(result["requires_human_review"])
+        self.assertNotIn("numeric_trace", context("atlas",self.project,{"revision":2,"operation":"review"}))
+        self.project["draft"] = "Số 42 [S1].\n" * 100
+        short = self.invoke("review")["numeric_trace"]
+        self.assertTrue(short["truncated"])
+        self.assertEqual(len(short["items"]),24)
     def test_unknown_operation(self):
         with self.assertRaises(EngineProblem):
             self.invoke("shell")
