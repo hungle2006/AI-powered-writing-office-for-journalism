@@ -45,7 +45,8 @@ class GatewayTests(unittest.TestCase):
              "OFFICE_SEARCH_URL":"https://ai-writing-office-native-search.account.workers.dev"}
         url,headers=g.configuration(env)
         self.assertEqual(url,env["OFFICE_SEARCH_URL"])
-        self.assertEqual(headers,{"Authorization":"Bearer "+ENV["OFFICE_SEARCH_TOKEN"],"Accept":"application/json"})
+        self.assertEqual(headers,{"Authorization":"Bearer "+ENV["OFFICE_SEARCH_TOKEN"],"Accept":"application/json",
+                                  "User-Agent":"AI-Writing-Office-Native-Search/1.0"})
         for override in ({"OFFICE_SEARCH_URL":"https://another-worker.account.workers.dev"},
                          {"OFFICE_SEARCH_URL":env["OFFICE_SEARCH_URL"]+".example.org"},
                          {"OFFICE_SEARCH_TRANSPORT":"unsupported"},

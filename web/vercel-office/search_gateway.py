@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import re
+import sys
 import uuid
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -13,6 +14,7 @@ ACTIONS=frozenset(("search_status","search_query","search_read","search_research
 HEX=re.compile(r"[a-f0-9]{64}")
 HOST=re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}")
 MAX_RESPONSE=256000
+WORKER_USER_AGENT="AI-Writing-Office-Native-Search/1.0"
 
 class Problem(Exception):
     def __init__(self,status,message):
@@ -45,7 +47,8 @@ def configuration(env):
         if not re.fullmatch(r"ai-writing-office-native-search\.[a-z0-9-]+\.workers\.dev",p.hostname):
             raise Problem(503,"Search Worker chưa được cấu hình")
         # The dedicated Worker validates this separate credential before querying D1.
-        return url,{"Authorization":"Bearer "+token,"Accept":"application/json"}
+        return url,{"Authorization":"Bearer "+token,"Accept":"application/json",
+                    "User-Agent":WORKER_USER_AGENT}
     if mode!="cloudflare-access":
         raise Problem(503,"Cấu hình kết nối Search không hợp lệ")
     # Require a dedicated Access service credential for the remote route.
@@ -66,6 +69,7 @@ def upstream(url,headers,path,payload):
                 raise Problem(502,"Phản hồi Search quá lớn")
             return json.loads(raw)
     except HTTPError as exc:
+        print(f"native_search: upstream_http_status={exc.code}", file=sys.stderr)
         raise Problem(429 if exc.code==429 else 502,"Search Server từ chối yêu cầu") from None
     except (URLError,OSError,ValueError,RecursionError):
         raise Problem(503,"Không kết nối được Search Server") from None
