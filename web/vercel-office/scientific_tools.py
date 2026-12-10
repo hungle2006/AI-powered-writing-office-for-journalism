@@ -23,6 +23,7 @@ def context(role,project,spec):
     else:
         require(operation in ROLE_TOOLS.get(role,()),"Tool not allowed for role in workflow")
         result=run(project,{"operation":operation,"parameters":{"query":spec.get("query")}})
+    result.pop("citation_audit", None)  # Detailed line report is for manual review only.
     if "matches" in result:result["matches"]=result["matches"][:3]
     if "checks" in result:result["checks"]["headings"]=result["checks"]["headings"][:8]
     encoded=json.dumps(result,ensure_ascii=False,sort_keys=True,separators=(",",":"))

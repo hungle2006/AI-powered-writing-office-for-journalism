@@ -22,3 +22,9 @@ Bounded server-generated result records are stored in existing authenticated pro
 UI includes explicit retention, current-version deletion, historical result viewing, reuse in role workflow, direct PDF and added inference controls. Prior versions preserve records (deletion is not irreversible erasure). Acceptance still requires exact-SHA CI, Vercel deployment, authenticated project save/reopen, public registry and one consented existing-provider live research workflow. Do not report a completed production release until verified.
 
 Separate public Crossref live smoke workflow uses a fixed bibliographic query and DOI; no secrets, no private data, no AI, no automatic retry. This is independent of authenticated application acceptance.
+
+## Production evidence and review follow-up
+
+The `a5b45eb` authenticated smoke passed all seven core actions with zero AI calls; Markdown, DOCX and PDF downloads completed. The same Production session rejected two independently readable, text-based PDFs with HTTP 422. Pass the installed PDF library location explicitly to the isolated child without inheriting the web worker environment; preserve time, memory, page and output limits. Parser setup failures are distinguished from document rejection without logging uploaded content. The worker has a regression test without standard site-package discovery. Do not report Production PDF acceptance until both controls are retested on the deployed fix.
+
+Review now reports line numbers for unknown labels, citations with no saved excerpt, and numeric lines with no citation label. These are bounded editorial prompts, not claim verification. The detailed report stays out of model context. Crossref results are metadata only. Research outputs remain drafts requiring review; OCR, automated fact verification, and journal-ready submission are out of scope.
