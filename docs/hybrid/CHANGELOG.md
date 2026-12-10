@@ -1,6 +1,6 @@
 # P1 Unified Harness · 2026-12-10
 
-Added /harness.html, durable workflow DAGs and leases, owner concurrency limits, scoped expiring memory, exact data preview and consent, scientific tool permissions, cancelled-outcome fencing, offline retry and persisted 12-role office badges. Preserved canonical identities, provider vault, legacy workflows and renderer assets.
+Added /harness.html, durable workflow DAGs and leases, owner concurrency limits, scoped expiring memory, exact data preview and consent, scientific tool permissions, cancelled-outcome fencing, offline retry and persisted 12-role office badges. Preserved canonical identities, provider vault, legacy workflows and renderer assets. Production acceptance completed 8/8 steps, including one real Gemini call. Added same-tab pause/cancel while dispatch is pending, with late-response version fencing.
 
 ---
 
