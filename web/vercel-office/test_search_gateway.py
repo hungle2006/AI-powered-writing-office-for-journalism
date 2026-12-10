@@ -40,6 +40,18 @@ class GatewayTests(unittest.TestCase):
         with self.assertRaises(g.Problem):g.dispatch(self.request("search_research",query="abc"),"session",None,auth,ENV,t)
         t.return_value={"packet":p,"sha256":hashlib.sha256(g.encoded(p)).hexdigest()}
         self.assertEqual(g.dispatch(self.request("search_research",query="abc"),"session",None,auth,ENV,t)["packet"],p)
+    def test_worker_mode_is_opt_in_and_keeps_dedicated_credentials(self):
+        env={**ENV, "OFFICE_SEARCH_TRANSPORT":"workers-dev",
+             "OFFICE_SEARCH_URL":"https://ai-writing-office-native-search.account.workers.dev"}
+        url,headers=g.configuration(env)
+        self.assertEqual(url,env["OFFICE_SEARCH_URL"])
+        self.assertEqual(headers,{"Authorization":"Bearer "+ENV["OFFICE_SEARCH_TOKEN"],"Accept":"application/json"})
+        for override in ({"OFFICE_SEARCH_URL":"https://another-worker.account.workers.dev"},
+                         {"OFFICE_SEARCH_URL":env["OFFICE_SEARCH_URL"]+".example.org"},
+                         {"OFFICE_SEARCH_TRANSPORT":"unsupported"},
+                         {"OFFICE_SEARCH_TOKEN":"short"}):
+            with self.assertRaises(g.Problem):g.configuration({**env,**override})
+
     def test_fixed_https_origin(self):
         for url in ("http://search.example.org","https://search.example.org/path","https://user@search.example.org","https://127.0.0.1","https://search.example.org:8443","https://search.internal"):
             with self.assertRaises(g.Problem):g.configuration({**ENV,"OFFICE_SEARCH_URL":url})

@@ -40,6 +40,14 @@ def configuration(env):
         valid=False
     if not valid or not re.fullmatch(r"[A-Za-z0-9_-]{32,128}",token):
         raise Problem(503,"Search Server chưa được cấu hình")
+    mode=env.get("OFFICE_SEARCH_TRANSPORT","cloudflare-access")
+    if mode=="workers-dev":
+        if not re.fullmatch(r"ai-writing-office-native-search\.[a-z0-9-]+\.workers\.dev",p.hostname):
+            raise Problem(503,"Search Worker chưa được cấu hình")
+        # The dedicated Worker validates this separate credential before querying D1.
+        return url,{"Authorization":"Bearer "+token,"Accept":"application/json"}
+    if mode!="cloudflare-access":
+        raise Problem(503,"Cấu hình kết nối Search không hợp lệ")
     # Require a dedicated Access service credential for the remote route.
     if not all(re.fullmatch(r"[A-Za-z0-9._-]{16,256}",v) for v in (access_id,access_secret)):
         raise Problem(503,"Search Access chưa được cấu hình")
