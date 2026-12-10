@@ -13,7 +13,8 @@ USER_AGENT='AI-Writing-Office/0.21.3 (+https://ai-writing-office.vercel.app/)'
 from urllib.error import HTTPError,URLError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from editorial import execute
-from account_ai import dispatch_account, Problem as AccountProblem
+from account_ai import dispatch_account, owner_for, Problem as AccountProblem
+import search_gateway
 from device_gateway import dispatch_device, OWNER_ACTIONS, DEVICE_ACTIONS, Problem as DeviceProblem
 from downloads import dispatch_downloads, Problem as DownloadProblem
 COOKIE="office_google_session_v1"
@@ -151,6 +152,9 @@ def dispatch(h,d):
     return {**result,"retained":True,"record_id":record["record_id"],"saved_project_revision":saved["project"]["revision"]}
    return result
   except EngineProblem as e:raise Problem(e.status,str(e)) from None
+ if action in search_gateway.ACTIONS:
+  try:return search_gateway.dispatch(d,t,bridge,owner_for)
+  except (search_gateway.Problem,AccountProblem) as e:raise Problem(e.status,str(e)) from None
  if action=="downloads_list":
   try:return dispatch_downloads(d,t,bridge)
   except DownloadProblem as e:raise Problem(e.status,str(e)) from None

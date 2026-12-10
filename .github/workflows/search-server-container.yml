@@ -1,0 +1,46 @@
+name: Search Server container acceptance
+on:
+  push:
+    branches: ['main','work/**']
+    paths: ['services/search_engine/**','web/vercel-office/search_gateway.py','scripts/smoke_search_server.py','.github/workflows/search-server-container.yml']
+  pull_request:
+    paths: ['services/search_engine/**','web/vercel-office/search_gateway.py','scripts/smoke_search_server.py','.github/workflows/search-server-container.yml']
+permissions:
+  contents: read
+jobs:
+  durable-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      COMPOSE_FILE: services/search_engine/compose.yaml
+      COMPOSE_PROJECT_NAME: office-search-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Create disposable service credential
+        shell: bash
+        run: |
+          token="$(python -c 'import secrets;print(secrets.token_urlsafe(48))')"
+          echo "::add-mask::$token"
+          echo "OFFICE_SEARCH_TOKEN=$token" >> "$GITHUB_ENV"
+      - name: Build and start persistent service
+        run: docker compose up --build -d --wait --wait-timeout 90
+      - name: Crawl one fixed public page
+        run: |
+          docker compose exec -T search python -m services.search_engine --db /data/index.sqlite seed https://example.org/
+          docker compose exec -T search python -m services.search_engine --db /data/index.sqlite crawl --limit 1 --depth 0
+      - name: Validate authenticated retrieval through gateway contract
+        run: python scripts/smoke_search_server.py
+      - name: Restart container and verify evidence persists
+        run: |
+          docker compose restart search
+          python scripts/smoke_search_server.py
+      - name: Validate database backup
+        run: |
+          docker compose exec -T search python -m services.search_engine.maintenance --db /data/index.sqlite backup /data/backup.sqlite
+          docker compose exec -T search python -c 'from services.search_engine.engine import Engine; e=Engine("/data/backup.sqlite",readonly=True); assert e.search("example domain"); e.close()'
+      - name: Remove disposable test deployment
+        if: always()
+        run: docker compose down -v --remove-orphans
