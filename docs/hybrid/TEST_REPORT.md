@@ -1,6 +1,6 @@
 # P1 Unified Harness · 2026-12-10
 
-235 Python tests passed; real disposable Cloudflare D1 passed 12 checks. New runtime claim/permission/recovery tests use actual SQL. Controlled model/browser fixtures are explicitly distinguished from live production inference. See [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md) for final release evidence.
+236 Python tests, 116 backend/UI tests and 14 npm tests passed; real disposable Cloudflare D1 passed 15 checks. Final safety, WebKit and source CI passed. Production completed the real 8-step Harness workflow and restored it after reload. New runtime claim/permission/recovery tests use actual SQL. Controlled model/browser fixtures are explicitly distinguished from live production inference. See [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md) for final release evidence.
 
 ---
 

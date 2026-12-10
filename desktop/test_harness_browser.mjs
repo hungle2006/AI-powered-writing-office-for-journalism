@@ -15,7 +15,7 @@ let browser;
 try{
  browser=process.env.OFFICE_CHROMIUM_PATH?await chromium.launch({headless:true,executablePath:process.env.OFFICE_CHROMIUM_PATH,args:['--no-sandbox']}):await webkit.launch({headless:true});
  for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]){
-  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null;
+  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,holdRun=false,releaseRun,runStarted=false;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
   await page.route('**/api/cloud',async route=>{const d=route.request().postDataJSON();let value;
@@ -29,7 +29,8 @@ try{
    else if(action==='memory_list')value={memories:[]};
    else if(action==='create'){assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);wf={workflow_id:d.workflow_id,project_id:pid,project_revision:1,goal:d.goal,priority:0,control:'queued',version:1,state:'queued',progress:{completed:0,total:1},events:[],nodes:d.nodes.map(n=>({task_id:n.id,role:n.role,kind:n.kind,tool:n.tool,state:'queued',version:1,input:{...n,deps:[],priority:0},events:[]}))};value={workflow:wf}}
    else if(action==='preview'){wf.nodes[0].state='waiting_approval';wf.nodes[0].version=2;value={version:2,input_sha256:'a'.repeat(64),preview:{workflow_id:wf.workflow_id,task_id:'statistics',parameters:{values:[1,2,3,4,5]},payload:null}}}
-   else if(action==='run_ready'){assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.approvals[0].input_sha256,'a'.repeat(64));executed++;wf.nodes[0].state='completed';wf.nodes[0].result={scientific:{mean:3},llm_calls:0,ai_tokens:0};wf.state='completed';wf.progress.completed=1;value={workflow:wf}}
+   else if(action==='control'){assert.equal(d.version,wf.version);wf.control='cancelled';wf.state='cancelled';wf.version++;wf.nodes.forEach(n=>n.state='cancelled');value={controlled:true}}
+   else if(action==='run_ready'){runStarted=true;if(holdRun)await new Promise(r=>releaseRun=r);assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.approvals[0].input_sha256,'a'.repeat(64));executed++;wf.nodes[0].state=wf.control==='cancelled'?'cancelled':'completed';wf.nodes[0].result={scientific:{mean:3},llm_calls:0,ai_tokens:0};wf.state=wf.control==='cancelled'?'cancelled':'completed';wf.progress.completed=wf.control==='cancelled'?0:1;value={workflow:wf}}
    else if(action==='get')value={workflow:wf};else throw Error('Unexpected fixture action '+d.action);
    await route.fulfill({contentType:'application/json',body:JSON.stringify(value)});
   });
@@ -37,6 +38,9 @@ try{
   await page.locator('#hr-project').selectOption(pid);await page.locator('#hr-project-note').filter({hasText:'Phiên bản 1'}).waitFor();await page.locator('#hr-goal').fill('Compute fixture values');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));
   assert.equal(executed,0);assert.equal(await page.locator('#hr-create').isEnabled(),false);await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-nodes li').waitFor();assert.equal(executed,0);await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});assert.equal(executed,0);assert.equal(await page.locator('#hr-run').isEnabled(),false);await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
   await page.reload();await page.locator('#hr-workspace').waitFor({state:'visible'});await page.locator('#hr-list').selectOption(wf.workflow_id);await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
+  // A second fixture request stays in flight while the same tab cancels it.
+  await page.locator('#hr-project').selectOption(pid);await page.locator('#hr-goal').fill('Cancel held fixture');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-batch:not([disabled])').waitFor();await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});holdRun=true;runStarted=false;await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();
+  await page.locator('#hr-run:disabled').waitFor();assert.equal(await page.locator('#hr-cancel').isEnabled(),true,'cancel remains enabled during dispatch');await page.locator('#hr-cancel').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('Đã dừng'));while(!runStarted)await new Promise(r=>setTimeout(r,5));releaseRun();await page.locator('#hr-refresh:not([disabled])').waitFor();assert.match(await page.locator('#hr-progress').innerText(),/Đã dừng/);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);assert.equal(overflow,false,'horizontal overflow '+viewport.width);assert.deepEqual(errors,[]);console.log('HARNESS_BROWSER_FIXTURE PASS '+JSON.stringify(viewport));await context.close();
  }
 }finally{await browser?.close();server.close()}

@@ -1,0 +1,12 @@
+{
+  "schema": "office.harness.d1-compatibility.v1",
+  "isolated": true,
+  "databaseId": "215364ef-c7c7-4e13-879b-7b359318190b",
+  "passed": 3,
+  "checks": [
+    "standalone tasks coexist with object workflow plans",
+    "connection tests coexist with object workflow plans",
+    "Harness IDs cannot become connection tests"
+  ],
+  "liveInference": false
+}

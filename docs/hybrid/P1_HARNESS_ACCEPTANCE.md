@@ -1,6 +1,6 @@
 # P1 Unified Agent Harness acceptance · 2026-12-10
 
-Release candidate based on main `94f5edaeb96596af43d3f29cf74f966b695e4a65`. This is the execution milestone from the attached Master Prompt P1; older P1.1 Decision Intelligence reports describe a different milestone. Production publication and live observations are recorded below after verification. No fixture establishes live inference.
+Release candidate based on main `94f5edaeb96596af43d3f29cf74f966b695e4a65`. This is the execution milestone from the attached Master Prompt P1; older P1.1 Decision Intelligence reports describe a different milestone. Released code: merge `2eeafab255d0648cd093d063286ed9a45f8c4d77`, PR #76. Production build and live observations are recorded below after verification. No fixture establishes live inference.
 
 ## Implementation
 
@@ -16,32 +16,40 @@ Office drawer badges and a checkpoint panel show owner-scoped persisted role sta
 
 ## Recorded automated evidence
 
-- Python gateway/decision/scientific/registry/harness suite: 235 tests passed after installing the pinned project requirements. Harness cross-language integration includes actual Worker SQL with controlled inference, exact preview hashes, dependency context, lost checkpoint reconciliation and concurrent calls.
-- Backend/legacy UI regression: 115 tests passed, including all ten runtime cases. Runtime cases cover owner isolation, atomic claim, late completion/cancel fencing, stale leases, project revisions, memory, offline retry bounds, feature-disable request fencing and human rejection.
-- Actual Cloudflare D1, disposable database `215364ef-c7c7-4e13-879b-7b359318190b`: 12 checks passed. See `tests/harness/d1-acceptance-20261210.json`. Tests use the real runtime module and real policy module, including concurrent requests, batch creation, owner concurrency, cancellation, memory TTL and FK integrity. No inference was invoked.
-- Browser fixture acceptance runs at 320/390/844/1440 px in CI. It checks exact approval, no dispatch at plan/create/preview, persisted reload and no horizontal overflow. Local Chromium Headless Shell passed all four widths. Local WebKit lacked OS libraries; CI verifies WebKit independently.
+All final PR checks passed at head `656fb7adac04b35197c3ad91a2e1477b28c2244f`: safety 48454265675 (Python, SQL, legacy UI, 3D authoring and desktop browser), WebKit 48454266000, source recovery 48454266028. Root npm regression also passed locally (14 tests).
+
+- Python gateway/decision/scientific/registry/harness suite: 236 tests passed after installing the pinned project requirements. Harness cross-language integration includes actual Worker SQL with controlled inference, exact preview hashes, dependency context, lost checkpoint reconciliation and concurrent calls.
+- Backend/legacy UI regression: 116 tests passed, including all eleven runtime cases. Runtime cases cover owner isolation, atomic claim, late completion/cancel fencing, stale leases, project revisions, memory, offline retry bounds, feature-disable request fencing and human rejection.
+- Actual Cloudflare D1, disposable database `215364ef-c7c7-4e13-879b-7b359318190b`: 12 checks passed; a further three real-D1 checks passed for legacy task/test coexistence and Harness-ID fencing. See `tests/harness/d1-acceptance-20261210.json`. Tests use the real runtime module and real policy module, including concurrent requests, batch creation, owner concurrency, cancellation, memory TTL and FK integrity. No inference was invoked.
+- Browser fixture acceptance runs at 320/390/844/1440 px in CI. It checks exact approval, no dispatch at plan/create/preview, persisted reload and no horizontal overflow. Local Chromium Headless Shell and GitHub WebKit run 48454266000 passed all four widths. Local WebKit lacked OS libraries; CI verifies WebKit independently.
 - Pinned asset inventory is verified offline. Renderer bundle and assets are preserved.
 
 ## Required live scenarios and limits
 
 | Scenario | Evidence / status |
 | --- | --- |
-| A Sofia real search and evidence packet | Pending new Harness production smoke; existing scientific runtime supports public Crossref metadata |
-| B Leo statistics, zero model tokens | Integration passed; production smoke pending |
-| C Oliver real DOI | Production smoke pending; existing bounded Crossref adapter |
-| D Mia evidence-grounded draft | Controlled integration passed; real provider smoke pending |
-| E Eva unsupported numeric/citation detection | Existing scientific regressions passed; new workflow smoke pending |
-| F Multi-role handoff | Cross-language integration passed; production smoke pending |
-| G Reload persistence | D1 checkpoint passed; browser/production check pending |
+| A Sofia real search and evidence packet | Production passed: Crossref returned DOI 10.1007/978-3-540-34508-4_8 with metadata-only provenance packet |
+| B Leo statistics, zero model tokens | Production passed: mean 3, median 3, n=5; zero LLM calls/tokens |
+| C Oliver real DOI | Production passed: 10.1038/nphys1170 → Measured measurement / Nature Physics / 2009 |
+| D Mia evidence-grounded draft | Production passed: Mia / Gemini gemini-3.5-flash-lite / HTTP 200, 1,466 input + 40 output tokens, exact evidence/statistics dependency context |
+| E Eva unsupported numeric/citation detection | Production passed: numeric trace matched 2 to S1 and flagged 5/3 as missing from cited source excerpts; requires human review, not a contradiction or a semantic verdict |
+| F Multi-role handoff | Production passed: evidence + statistics → Mia → Eva → Iris, 8/8 nodes completed exactly once |
+| G Reload persistence | Production passed: reload and reopen restored 8/8 nodes and saved draft without inference replay |
 | H 429/503/timeout/token limit | Existing live_ai regressions and controlled Harness HTTP 429 hold passed; no blanket provider availability claim |
 | I Lost reply / no duplicate API | SQL claim and model-ledger reconciliation passed |
-| J 3D role state | Persisted badge/panel implemented; mesh behavior is still simulation |
+| J 3D role state | Persisted badge/panel implemented. Actual cloud browser has GL_VENDOR Disabled and cannot create WebGL context. CI real-3D/desktop checks passed. Mesh behavior is still simulation |
 | K Stop tasks | D1 late-outcome/cancellation passed; production smoke pending |
 | L Owner/project isolation | SQL and exact project revision/context tests passed |
-| M Scientific result reuse | DAG dependency checkpoints reused without replaying tools |
+| M Scientific result reuse | Production passed: immutable evidence/statistics checkpoints reused in Mia preview; seven tool calls and only one model call |
 | N Permission boundary | Canonical role/tool permissions and cycle validation passed |
 
 Modal GPU remains disabled without separately verified authorization/budget; Clef and Atlas still depend on existing configuration and provider availability. Clean Windows installation, a remote Native Search service, and animation driven by runtime mesh controls remain outside verified acceptance. Do not mark all P1 requirements complete on the basis of this release.
+
+## Live production receipt
+
+Production deployment `dpl_9FrD1yuGcLPLyDVdi9zcifke9Z6N` is READY and assigned to https://ai-writing-office.vercel.app. The duplicate queued manual build was cancelled; the verified rollback is retained. Workflow `034674f5-c674-421f-a1d2-d55a0ea7d988` completed all eight nodes using the existing synthetic scientific project, revision 3. No user source or draft was edited. Every node has attempts=1. See `tests/harness/production-smoke-20261210.json`.
+
+The same-tab stop control now has its own version-fenced request path while the execution request remains in flight. Browser fixture acceptance at all four widths verifies that the button remains enabled and a late response cannot replace the cancelled state. The original server-side cancellation tests still apply.
 
 ## Rollback
 
