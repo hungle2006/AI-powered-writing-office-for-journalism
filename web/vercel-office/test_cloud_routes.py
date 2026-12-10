@@ -71,6 +71,29 @@ class CloudRoutes(unittest.TestCase):
    self.assertEqual(status,200);self.assertEqual(body["mean"],2)
    self.assertEqual(body["llm_calls"],0)
   self.assertEqual(len(self.calls),2)
+ def test_only_explicit_scientific_ocr_can_use_the_larger_request_budget(self):
+  os.environ["OFFICE_SCIENTIFIC_ENABLED"]="1"
+  data={"action":"scientific_run","id":OWNER,"revision":2,"operation":"evidence",
+        "parameters":{"pdf_base64":"A"*700000,"pdf_ocr":True}}
+  with patch.object(cloud,"bridge",return_value={"project":{"revision":2,"sources":[]}}) as bridge:
+   with patch("scientific_formats.extract_pdf",return_value={"pages":[{"page":1,"text":"fixture"}]}) as extract:
+    # Without a session, the server must reject before reading a large body.
+    host="127.0.0.1:"+str(self.server.server_port)
+    conn=http.client.HTTPConnection(host,timeout=3)
+    try:
+     conn.request("POST","/api/cloud",headers={"Origin":"https://"+host,"Content-Type":"application/json","Content-Length":"700000"})
+     denied=conn.getresponse()
+     self.assertEqual(denied.status,413)
+     denied.read()
+    finally:conn.close()
+    status,_,_=self.post(dict(data,operation="statistics"))
+    self.assertEqual(status,413)
+    status,_,_=self.post(dict(data,parameters={**data["parameters"],"pdf_ocr":False}))
+    self.assertEqual(status,413)
+    bridge.assert_not_called();extract.assert_not_called()
+    status,body,_=self.post(data)
+    self.assertEqual(status,200);self.assertFalse(body["network_used"])
+    self.assertEqual(extract.call_args.kwargs,{"ocr":True,"page_start":1})
  def test_scientific_retention_uses_existing_owner_revision_and_preserves_records(self):
   os.environ["OFFICE_SCIENTIFIC_ENABLED"]="1"
   project={"id":OWNER,"revision":2,"topic":"Paper","kind":"academic","sources":[],"draft":"Draft","notes":[],"checks":[],"status":"draft"}

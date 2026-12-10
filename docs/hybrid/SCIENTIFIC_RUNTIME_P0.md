@@ -30,3 +30,24 @@ The `a5b45eb` authenticated smoke passed all seven core actions with zero AI cal
 Review now reports line numbers for unknown labels, citations with no saved excerpt, and numeric lines with no citation label. These are bounded editorial prompts, not claim verification. The detailed report stays out of model context. Crossref results are metadata only. Research outputs remain drafts requiring review; OCR, automated fact verification, and journal-ready submission are out of scope.
 
 Evidence and Knowledge now preserve dots between digits in source excerpts (e.g. 101.112.656 or 1.03%) and include lines without trailing punctuation; source offsets still address the original text. Public population project uses two official measures from the same publisher and does not interpret the difference as population growth.
+
+## Vietnamese scanned PDF intake and the next research milestones
+
+OCR is opt-in under Bằng chứng / PDF. The isolated worker renders and reads
+at most four pages per request, from a PDF up to 2 MB and 100 pages. Select
+the reported next page to continue. It uses bundled Vietnamese Tesseract data,
+not a paid service or generative AI. It does not automatically save pages.
+Confirm numbers, Vietnamese accents, and scanned tables against the originals;
+OCR confidence is not accuracy or evidence validation. Document text mode
+keeps its existing 300 KB path. The end-to-end gate uses a raster-only file and
+asserts the page number, accented text, and exact numeric output.
+
+| Engine | Next capability | Evidence required |
+|---|---|---|
+| Search | Save the search date, precise query, filters, result provenance, and screening decisions; use [PRISMA](https://www.prisma-statement.org/prisma-2020-checklist) for systematic reviews, not for every article. | Replay the same selection trail without fabricating coverage. |
+| Evidence | Review OCR against page images; add selective page import and bounding boxes. | Benchmarks on actual noisy Vietnamese scans and numeric/table controls. |
+| Citation | Show [Crossref/Crossmark](https://www.crossref.org/documentation/crossmark/version-control-corrections-and-retractions) update/retraction relations separately from DOI match; missing status is unknown. | Verified updated, retracted and missing-metadata examples without false all-clear. |
+| Statistics | Add effect sizes, [confidence intervals](https://www.itl.nist.gov/div898/handbook/eda/section3/eda352.htm), assumptions and reproducible receipts. | Independent reference values, expected failure cases and clear limits on inference. |
+| Knowledge | Index source revision, page, and hash; never present stale evidence as current. | Reopen and recompute after source edits, with project/owner isolation. |
+| Review | Pair each key claim with a human-reviewed excerpt and contradiction status. | Deliberately swapped citations and unsupported claims must fail the review gate. |
+| Publication | Start with a provenance export and a validated [JATS publishing](https://jats.nlm.nih.gov/publishing/index.html) profile where needed. | Reference order, multilingual text and identifiers survive export; no automatic submission. |

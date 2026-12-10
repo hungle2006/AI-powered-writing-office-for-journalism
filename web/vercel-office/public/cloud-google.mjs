@@ -17,22 +17,23 @@ for(const action of ['run','approve','reject'])$(action).onclick=()=>act(async()
 $('delete').onclick=()=>act(async()=>{if(!current||!confirm('Xóa dự án cloud và lịch sử của nó?'))return;await api('delete',{id:current.id,revision:current.revision});show(null);await list();$('history').replaceChildren();status('Đã xóa dự án')});
 $('export').onclick=()=>{if(dirty||current?.status!=='approved')return;const a=document.createElement('a');const url=URL.createObjectURL(new Blob([current.draft],{type:'text/markdown;charset=utf-8'}));a.href=url;a.download='ban-thao-'+current.id.slice(0,8)+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 
-function resetScientific(){scientificResult=null;$('scientific-result').textContent='';$('scientific-status').textContent='';$('scientific-public').checked=false;$('scientific-retain').checked=false;$('scientific-pdf').value=''}
+function resetScientific(){scientificResult=null;$('scientific-result').textContent='';$('scientific-status').textContent='';$('scientific-public').checked=false;$('scientific-retain').checked=false;$('scientific-pdf').value='';$('scientific-ocr').checked=false;$('scientific-ocr-start').value='1'}
 function renderScientificRecords(){const el=$('scientific-record-list');el.replaceChildren(new Option('Chọn kết quả',''));for(const r of current?.scientific_records||[])el.add(new Option(r.operation+' · v'+r.project_revision+' · '+r.created_at.slice(0,10),r.record_id));}
 function scientificControls(){
  const op=$('scientific-operation').value,network=['search','citation'].includes(op),record=!!$('scientific-record-list').value;
- const canRetain=op!=='publication'&&!(op==='evidence'&&$('scientific-pdf').files?.length);
+ const scan=op==='evidence'&&$('scientific-ocr').checked,pdfFile=$('scientific-pdf').files?.length;
+ const canRetain=op!=='publication'&&!(op==='evidence'&&(pdfFile||scan));
  $('scientific-retain-label').hidden=!canRetain;$('scientific-retain').disabled=busy||!canRetain;
- for(const id of ['scientific-operation','scientific-query','scientific-registry','scientific-public','scientific-pdf','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format','scientific-record-list'])$(id).disabled=busy;
+ for(const id of ['scientific-operation','scientific-query','scientific-registry','scientific-public','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format','scientific-record-list'])$(id).disabled=busy;
  $('scientific-record-open').disabled=busy||dirty||!record;$('scientific-record-delete').disabled=busy||dirty||!record;
  $('scientific-query-label').hidden=!['search','citation','evidence','knowledge'].includes(op);
  $('scientific-registry-label').hidden=op!=='search';$('scientific-approve-label').hidden=!network;
- $('scientific-pdf-label').hidden=op!=='evidence';$('scientific-stats-label').hidden=op!=='statistics';$('scientific-format-label').hidden=op!=='publication';
- $('scientific-run').disabled=busy||dirty||!current||(network&&!$('scientific-public').checked);
+ $('scientific-pdf-label').hidden=op!=='evidence';$('scientific-ocr-label').hidden=op!=='evidence';$('scientific-ocr-start-label').hidden=!scan;$('scientific-stats-label').hidden=op!=='statistics';$('scientific-format-label').hidden=op!=='publication';
+ $('scientific-run').disabled=busy||dirty||!current||(network&&!$('scientific-public').checked)||(scan&&!pdfFile);
  $('scientific-download').disabled=busy||dirty||!scientificResult;
  $('scientific-add-page').disabled=busy||dirty||!scientificResult?.pages?.length;
 }
-for(const id of ['scientific-operation','scientific-query','scientific-registry','scientific-pdf','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format']){
+for(const id of ['scientific-operation','scientific-query','scientific-registry','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format']){
  $(id).oninput=()=>{$('scientific-public').checked=false;$('scientific-retain').checked=false;scientificResult=null;$('scientific-result').textContent='';$('scientific-status').textContent='';scientificControls()};
 }
 $('scientific-public').onchange=scientificControls;
@@ -49,15 +50,30 @@ $('scientific-run').onclick=()=>act(async()=>{
    $('scientific-public').checked=false;
   }else if(operation==='evidence'||operation==='knowledge'){
    const file=operation==='evidence'?$('scientific-pdf').files[0]:null;
-   if(file){if(file.size>300000)throw Error('PDF vượt 300 KB');const bytes=new Uint8Array(await file.arrayBuffer());let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));p.pdf_base64=btoa(raw)}
-   else p.query=query;
+   const scan=operation==='evidence'&&$('scientific-ocr').checked;
+   if(scan&&!file)throw Error('Chọn tệp PDF scan');
+   if(file){
+    if(file.size>(scan?2000000:300000))throw Error(scan?'PDF scan vượt 2 MB':'PDF văn bản vượt 300 KB');
+    if(scan){
+     const start=$('scientific-ocr-start').valueAsNumber;
+     if(!Number.isInteger(start)||start<1||start>100)throw Error('Nhập trang bắt đầu từ 1 đến 100');
+     p.pdf_ocr=true;p.ocr_page_start=start;
+     $('scientific-status').textContent='Đang nhận dạng PDF scan…';
+    }
+    const bytes=new Uint8Array(await file.arrayBuffer());let raw='';
+    for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));p.pdf_base64=btoa(raw)
+   }else p.query=query;
   }else if(operation==='statistics'){p.method=$('scientific-method').value;if(['anova','chi_square'].includes(p.method))p.groups=JSON.parse($('scientific-groups').value);else{p.values=JSON.parse($('scientific-values').value);if(p.method!=='descriptive')p.paired_values=JSON.parse($('scientific-paired').value)}}
   else if(operation==='publication')p.format=$('scientific-format').value;
   const result=await api('scientific_run',{id:expectedId,revision:expectedRev,operation,parameters:p,retain});
   if(current?.id!==expectedId||current?.revision!==expectedRev||dirty||result.schema!=='office.scientific.v1'||result.project_revision!==expectedRev||result.operation!==operation)throw Error('Kết quả không khớp dự án; tải lại trước khi tiếp tục');
   if(retain){if(!result.retained||!Number.isSafeInteger(result.saved_project_revision))throw Error('Chưa xác minh lưu kết quả; tải lại dự án');const saved=(await api('get',{id:expectedId})).project;if(saved?.id!==expectedId||saved.revision<result.saved_project_revision||!saved.scientific_records?.some(r=>r.record_id===result.record_id))throw Error('Chưa xác minh kết quả đã lưu; tải lại dự án');show(saved);await list();await history()}
   scientificResult=result;const {content_base64,...view}=result;$('scientific-result').textContent=JSON.stringify(view,null,2);
-  $('scientific-status').textContent='Hoàn tất công cụ · '+result.ai_tokens+' token AI · chưa xác minh khoa học.';
+  $('scientific-status').textContent=result.extraction_method==='ocr'
+   ?'Đã OCR trang '+result.first_page+'–'+result.last_page+' / '+result.total_pages+
+    (result.next_page?' · lượt sau bắt đầu từ trang '+result.next_page:'')+
+    ' · đối chiếu số liệu và dấu tiếng Việt trước khi lưu.'
+   :'Hoàn tất công cụ · '+result.ai_tokens+' token AI · chưa xác minh khoa học.';
  }catch(e){$('scientific-status').textContent=e.message;throw e}
 });
 $('scientific-download').onclick=()=>{
@@ -83,7 +99,7 @@ $('scientific-add-page').onclick=()=>{
  if(!scientificResult?.pages?.length||dirty||busy)return;
  try{const page=scientificResult.pages[0],rows=JSON.parse($('sources').value);
  if(!Array.isArray(rows)||rows.length>=12||page.text.length>10000)throw Error('Nguồn dự án đã đầy hoặc trang vượt 10.000 ký tự');
- rows.push({title:'PDF '+scientificResult.source_sha256+' · trang '+page.page,url:'',text:page.text});
+ rows.push({title:(scientificResult.extraction_method==='ocr'?'OCR chưa đối chiếu · PDF ':'PDF ')+scientificResult.source_sha256+' · trang '+page.page,url:'',text:page.text});
  $('sources').value=JSON.stringify(rows,null,2);dirty=true;scientificResult=null;status('Đã thêm trang PDF vào nguồn nháp. Hãy kiểm tra và lưu phiên bản.');controls();
  }catch(e){status(e.message)}
 };

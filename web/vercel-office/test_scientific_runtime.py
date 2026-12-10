@@ -150,6 +150,40 @@ class ScientificRuntimeTests(unittest.TestCase):
             result=self.invoke("evidence",pdf_base64=base64.b64encode(raw).decode())
         self.assertIn("Scientific evidence",result["pages"][0]["text"])
         self.assertEqual(result["pages"][0]["page"],1)
+    def test_image_only_vietnamese_pdf_ocr(self):
+        import base64, io, os
+        from pathlib import Path
+        from fontTools.ttLib import TTFont
+        from PIL import Image, ImageDraw, ImageFont
+        if os.name!="posix":
+            self.skipTest("POSIX worker only")
+        fonts=Path(__file__).with_name("public")/"fonts"
+        true_type=io.BytesIO()
+        with TTFont(fonts/"studio-sans-400.woff2") as font:
+            font.flavor=None
+            font.save(true_type)
+        true_type.seek(0)
+        content="Dân số Việt Nam năm 2024\nDân số: 101.112.656 người\nĐà Nẵng, tháng tư"
+        with Image.new("RGB",(1450,1500),"white") as image:
+            ImageDraw.Draw(image).multiline_text((90,150),content,
+                font=ImageFont.truetype(true_type,46),fill="black",spacing=35)
+            pdf=io.BytesIO()
+            image.save(pdf,"PDF",resolution=150,save_all=True,append_images=[image]*4)
+        encoded=base64.b64encode(pdf.getvalue()).decode()
+        with self.assertRaises(EngineProblem) as input_error:
+            self.invoke("evidence",pdf_base64=encoded)
+        self.assertEqual(input_error.exception.status,422)
+        report=self.invoke("evidence",pdf_base64=encoded,pdf_ocr=True)
+        self.assertEqual((report["language"],report["extraction_method"],report["last_page"],report["next_page"]),("vie","ocr",4,5))
+        self.assertFalse(report["network_used"])
+        self.assertEqual([x["page"] for x in report["pages"]],[1,2,3,4])
+        self.assertIn("Dân số: 101.112.656 người",report["pages"][0]["text"])
+        self.assertIn("Đà Nẵng",report["pages"][0]["text"])
+        final=self.invoke("evidence",pdf_base64=encoded,pdf_ocr=True,ocr_page_start=5)
+        self.assertEqual([x["page"] for x in final["pages"]],[5])
+        self.assertIsNone(final["next_page"])
+        with self.assertRaises(EngineProblem):
+            self.invoke("evidence",pdf_base64=encoded,pdf_ocr=True,ocr_page_start=6)
     def test_role_context_permissions(self):
         from scientific_tools import context,ROLE_TOOLS
         self.assertEqual(len(ROLE_TOOLS),12)

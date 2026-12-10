@@ -4,42 +4,74 @@ from importlib.util import find_spec
 from pathlib import Path
 from xml.sax.saxutils import escape
 from scientific_runtime import require,EngineProblem
-def extract_pdf(encoded):
-    require(isinstance(encoded,str) and 1<=len(encoded)<=400000,"PDF upload limit: 300 KB")
-    try:raw=base64.b64decode(encoded,validate=True)
-    except (ValueError,binascii.Error):raise EngineProblem(400,"Invalid PDF encoding") from None
-    require(raw.startswith(b"%PDF-") and len(raw)<=300000,"Invalid PDF")
-    if os.name!="posix":raise EngineProblem(503,"PDF extraction requires POSIX limits")
-    # The isolated child does not inherit the hosting runtime's Python search path.
-    # Forward only the directory of the pinned server dependency, never request data.
+PDF_OCR_LIMIT = 2_000_000
+
+def extract_pdf(encoded, *, ocr=False, page_start=1):
+    require(type(ocr) is bool and type(page_start) is int and
+            (1 <= page_start <= 100 if ocr else page_start == 1), "Invalid PDF mode or start page")
+    limit = PDF_OCR_LIMIT if ocr else 300_000
+    require(isinstance(encoded,str) and 1 <= len(encoded) <= 4*((limit+2)//3),
+            "PDF scan limit: 2 MB" if ocr else "PDF upload limit: 300 KB")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error):
+        raise EngineProblem(400, "Invalid PDF encoding") from None
+    require(raw.startswith(b"%PDF-") and len(raw) <= limit, "Invalid PDF")
+    if os.name != "posix":
+        raise EngineProblem(503, "PDF extraction requires POSIX limits")
     worker = Path(__file__).with_name("scientific_pdf_worker.py")
-    dependency = find_spec("pypdf")
-    if not worker.is_file() or dependency is None or not dependency.origin:
+    names = ("pypdfium2", "pypdfium2_raw", "tesserocr", "PIL") if ocr else ("pypdf",)
+    dependencies = [find_spec(name) for name in names]
+    if not worker.is_file() or any(dep is None or not dep.origin for dep in dependencies):
         print("scientific_pdf: dependency_unavailable", file=sys.stderr)
         raise EngineProblem(503, "PDF parser temporarily unavailable")
-    dependency_root = Path(dependency.origin).resolve().parent.parent
+    # Mount only installed package directories in the isolated interpreter.
+    roots = list(dict.fromkeys(str(Path(dep.origin).resolve().parent.parent) for dep in dependencies))
+    rejected = ("OCR không đọc được chữ trong các trang đã chọn, hoặc vượt giới hạn xử lý"
+                if ocr else "PDF unreadable or exceeds parser budget; no OCR")
     try:
         p = subprocess.run(
-            [sys.executable, "-I", "-B", str(worker), str(dependency_root)],
-            input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15,
-            env={"PATH":os.defpath,"LANG":"C.UTF-8"}, check=False,
+            [sys.executable, "-I", "-B", str(worker), "ocr" if ocr else "text", str(page_start), *roots],
+            input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30 if ocr else 15,
+            env={"PATH":os.defpath,"LANG":"C.UTF-8","OMP_THREAD_LIMIT":"1"}, check=False,
         )
     except OSError:
         print("scientific_pdf: worker_start_failed", file=sys.stderr)
         raise EngineProblem(503, "PDF parser temporarily unavailable") from None
     except subprocess.TimeoutExpired:
-        raise EngineProblem(422, "PDF unreadable or exceeds parser budget; no OCR") from None
+        raise EngineProblem(422, rejected) from None
     if p.returncode == 3:
         print("scientific_pdf: child_setup_failed", file=sys.stderr)
         raise EngineProblem(503, "PDF parser temporarily unavailable")
     try:
-        if p.returncode or len(p.stdout)>500000:raise ValueError()
-        pages=json.loads(p.stdout)
-        if not isinstance(pages,list) or not 1<=len(pages)<=100:raise ValueError()
-        if any(not isinstance(x,dict) or type(x.get("page")) is not int or not 1<=x["page"]<=100 or not isinstance(x.get("text"),str) for x in pages):raise ValueError()
-        if sum(len(x["text"]) for x in pages)>100000:raise ValueError()
-    except (ValueError,UnicodeError,OSError,subprocess.TimeoutExpired):raise EngineProblem(422,"PDF unreadable or exceeds parser budget; no OCR") from None
-    return {"pages":pages,"source_sha256":hashlib.sha256(raw).hexdigest(),"limitation":"Extracted page text, not verified claims; no OCR or table reconstruction. Not automatically persisted."}
+        if p.returncode or len(p.stdout) > 500_000:
+            raise ValueError()
+        data = json.loads(p.stdout)
+        pages = data["pages"] if ocr else data
+        if not isinstance(pages, list) or not 1 <= len(pages) <= (4 if ocr else 100):
+            raise ValueError()
+        if any(not isinstance(x,dict) or type(x.get("page")) is not int or not 1 <= x["page"] <= 100
+               or not isinstance(x.get("text"),str) for x in pages):
+            raise ValueError()
+        if sum(len(x["text"]) for x in pages) > 100_000:
+            raise ValueError()
+        if ocr:
+            total, first, last, next_page = (data[k] for k in ("total_pages","first_page","last_page","next_page"))
+            if (any(type(x) is not int for x in (total, first, last))
+                    or first != page_start or not first <= last <= total <= 100
+                    or last != min(first+3,total) or next_page != (last+1 if last<total else None)
+                    or any(not first <= x["page"] <= last or type(x.get("confidence")) is not int
+                           or not 0 <= x["confidence"] <= 100 for x in pages)):
+                raise ValueError()
+    except (ValueError, TypeError, KeyError, UnicodeError):
+        raise EngineProblem(422, rejected) from None
+    result = {"pages":pages, "source_sha256":hashlib.sha256(raw).hexdigest(),
+              "limitation":"Extracted page text, not verified claims; no OCR or table reconstruction. Not automatically persisted."}
+    if ocr:
+        result.update(total_pages=total, first_page=first, last_page=last, next_page=next_page,
+                      extraction_method="ocr", language="vie",
+                      limitation="OCR candidates: compare against the image, especially digits and Vietnamese accents. Confidence is not an accuracy estimate. No table reconstruction or automatic save.")
+    return result
 def export_draft(draft,fmt):
     require(fmt in ("docx","latex","html","pdf"),"Unsupported export format")
     require(not any(ord(c)<32 and c not in "\n\r\t" or 0xd800<=ord(c)<=0xdfff or ord(c) in (0xfffe,0xffff) for c in draft),"Unsupported document characters")
