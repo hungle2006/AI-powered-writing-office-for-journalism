@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeSearchPanel} from './public/native-search-panel.mjs';
+
+const owner = '11111111-1111-1111-1111-111111111111';
+function fixture(api) {
+  const nodes = new Map();
+  const get = name => nodes.get(name) ?? nodes.set(name,{value:'',disabled:false,checked:false}).get(name);
+  const panel = createNativeSearchPanel(get, api, () => false);
+  const n = id => get('native-search-'+id);
+  return {panel,n};
+}
+
+test('status is explicit and does not send a query when Search Server is disabled', async () => {
+  const calls=[];
+  const {panel,n}=fixture(async (...args)=>{calls.push(args);return {enabled:false}});
+  panel.setUser({id:owner});
+  assert.equal(calls.length,0);
+  await n('check').onclick();
+  assert.deepEqual(calls,[['search_status']]);
+  assert.match(n('status').textContent,/chưa được bật/);
+  assert.equal(n('form').hidden,true);
+  await n('run').onclick();
+  assert.equal(calls.length,1);
+});
+
+test('editing revokes approval and a search consumes consent without sending project data', async () => {
+  const calls=[];
+  const {panel,n}=fixture(async (name,payload)=>{
+    calls.push({name,payload});
+    if(name==='search_status')return {enabled:true,pages:1};
+    return {enabled:true,packet:{schema:'office.web-evidence.v1',query:payload.query,sources:[]}};
+  });
+  panel.setUser({id:owner,draft:'never send'});
+  await n('check').onclick();
+  assert.equal(n('form').hidden,false);
+  n('query').value='reviewed terms';n('query').oninput();
+  n('consent').checked=true;n('consent').onchange();
+  assert.equal(n('run').disabled,false);
+  n('query').value='adjusted terms';n('query').oninput();
+  assert.equal(n('run').disabled,true);
+  await n('run').onclick();
+  assert.equal(calls.length,1);
+  n('consent').checked=true;n('consent').onchange();
+  await n('run').onclick();
+  assert.deepEqual(calls[1],{name:'search_research',payload:{expected_owner:owner,consent:true,query:'adjusted terms',limit:3}});
+  assert.equal(n('consent').checked,false);
+  assert.equal(n('run').disabled,true);
+  assert.match(n('status').textContent,/Không tự tìm nguồn khác/);
+});
+
+test('logout during an in-flight query clears output and fails closed', async () => {
+  let finish;
+  const {panel,n}=fixture(async name=>name==='search_status'?{enabled:true,pages:2}:new Promise(resolve=>{finish=resolve}));
+  panel.setUser({id:owner});
+  await n('check').onclick();
+  n('query').value='reviewed terms';n('query').oninput();
+  n('consent').checked=true;n('consent').onchange();
+  const doing=n('run').onclick();
+  panel.setUser(null);
+  finish({enabled:true,packet:{schema:'office.web-evidence.v1',query:'reviewed terms',sources:[{excerpt:'not to be displayed'}]}});
+  await doing;
+  assert.equal(n('result').textContent,'');
+  assert.equal(n('check').disabled,true);
+  assert.equal(n('run').disabled,true);
+});
