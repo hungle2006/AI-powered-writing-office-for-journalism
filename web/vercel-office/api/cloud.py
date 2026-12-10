@@ -293,10 +293,15 @@ class handler(BaseHTTPRequestHandler):
    lengths=self.headers.get_all("Content-Length",[])
    if len(lengths)!=1 or not re.fullmatch(r"[0-9]{1,9}",lengths[0]) or self.headers.get("Transfer-Encoding"):raise Problem(400,"Độ dài yêu cầu không hợp lệ")
    n=int(lengths[0])
-   if not 0<n<=500000:raise Problem(413,"Dữ liệu quá lớn")
+   if not 0<n<=2_700_000 or (n>500_000 and not token(self)):raise Problem(413,"Dữ liệu quá lớn")
    body=self.rfile.read(n)
    if len(body)!=n:raise Problem(400,"Yêu cầu chưa đầy đủ")
    d=strict_json(body)
+   if n>500_000:
+    args=d.get("parameters")
+    if (d.get("action")!="scientific_run" or d.get("operation")!="evidence"
+        or not isinstance(args,dict) or args.get("pdf_ocr") is not True or not isinstance(args.get("pdf_base64"),str)):
+     raise Problem(413,"Dữ liệu quá lớn")
    result=dispatch(self,d)
   except Problem as e:status=e.status;result={"error":e.message}
   except (ValueError,TypeError,RecursionError):status=400;result={"error":"Dữ liệu không hợp lệ"}

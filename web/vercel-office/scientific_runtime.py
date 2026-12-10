@@ -177,7 +177,7 @@ def run(project, request):
                 "records":list(records.values()),"limitation":"Metadata only; not full text or support for a claim."}
     if op=="evidence" and data.get("pdf_base64") is not None:
         from scientific_formats import extract_pdf
-        return {**base,**extract_pdf(data.get("pdf_base64"))}
+        return {**base,**extract_pdf(data["pdf_base64"], ocr=data.get("pdf_ocr",False), page_start=data.get("ocr_page_start",1))}
     if op in ("evidence","knowledge"):
         return {**base,"matches":retrieve(project,data.get("query")),
                 "limitation":"Lexical retrieval from saved project only; excerpts are not verified claims."}
