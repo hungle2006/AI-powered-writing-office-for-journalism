@@ -1,3 +1,4 @@
+import {runtimeAction} from './workflow-runtime.mjs';
 import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x);
@@ -15,10 +16,11 @@ function validate(plan){
  });
 }
 export async function workflowAction(db,env,owner,d,now){
+ if(d.action.startsWith('ai_workflow_runtime_')||d.action.startsWith('ai_workflow_memory_'))return runtimeAction(db,env,owner,d,now);
  if(env.OFFICE_AI_WORKFLOW_ENABLED!=='1')fail(503,'Bộ điều phối chưa bật');
  const q=(s,...args)=>db.prepare(s).bind(...args);
  if(d.action==='ai_workflow_list'){
-  const r=await q('SELECT workflow_id,goal,created_at FROM ai_workflows WHERE owner_id=? ORDER BY created_at DESC,workflow_id DESC LIMIT 30',owner).all();
+  const r=await q("SELECT workflow_id,goal,created_at FROM ai_workflows WHERE owner_id=? AND json_type(plan_json)='array' ORDER BY created_at DESC,workflow_id DESC LIMIT 30",owner).all();
   return {workflows:r.results};
  }
  if(!uuid(d.workflow_id))fail(400,'ID quy trình không hợp lệ');
@@ -34,6 +36,7 @@ export async function workflowAction(db,env,owner,d,now){
  if(!['ai_workflow_get','ai_workflow_create'].includes(d.action))fail(400,'Thao tác quy trình không hợp lệ');
  const row=await q('SELECT workflow_id,goal,plan_json,created_at FROM ai_workflows WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).first();
  if(!row)fail(404,'Không tìm thấy quy trình');
+ if(!Array.isArray(JSON.parse(row.plan_json)))fail(409,'Mở quy trình này qua Unified Harness');
  const plan=validate(JSON.parse(row.plan_json));
  const records=await q("SELECT l.request_id,l.status,t.role,r.decision,t.draft IS NOT NULL AS has_draft FROM ai_request_ledger l LEFT JOIN ai_task_records t USING(owner_id,request_id) LEFT JOIN ai_task_reviews r USING(owner_id,request_id) WHERE l.owner_id=? AND l.request_id IN (SELECT json_extract(value,'$.request_id') FROM json_each(?))",owner,row.plan_json).all();
  const stages=plan.map(s=>{const r=records.results.find(x=>x.request_id===s.request_id);return {...s,status:r?r.status:'pending',decision:r?.decision||null,has_draft:r?.has_draft===1&&r.role===s.role}});

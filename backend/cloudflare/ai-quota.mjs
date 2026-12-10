@@ -123,7 +123,15 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
   // Workflow stage IDs are bound to their owner, role, and ordered predecessors.
   // No browser-supplied workflow flag is forwarded by the ordinary gateway.
   let workflowGuard='',workflowArgs=[];
+  if(env.OFFICE_AI_WORKFLOW_ENABLED==='1'&&env.OFFICE_HARNESS_ENABLED!=='1'){const unified=await q("SELECT w.workflow_id FROM ai_workflows w,json_each(json_extract(w.plan_json,'$.nodes')) n WHERE w.owner_id=? AND json_extract(n.value,'$.request_id')=?",owner,d.request_id).first();if(unified)fail(503,'Unified Harness is disabled')}
+
   if(env.OFFICE_AI_WORKFLOW_ENABLED==='1'){
+   const runtime=env.OFFICE_HARNESS_ENABLED==='1'?await q('SELECT n.*,j.control FROM ai_workflow_runtime_nodes n JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id) WHERE n.owner_id=? AND n.request_id=?',owner,d.request_id).first():null;
+   if(runtime){
+    if(d.workflow_id!==runtime.workflow_id||d.action!=='ai_task_reserve'||d.role!==runtime.role||runtime.kind!=='model'||runtime.control!=='queued'||runtime.expires_at<=now)fail(409,'Unified task is held or cancelled');
+    workflowGuard=" AND EXISTS(SELECT 1 FROM ai_workflow_runtime_nodes n JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id) WHERE n.owner_id=? AND n.workflow_id=? AND n.request_id=? AND n.role=? AND j.control='queued' AND n.expires_at>? AND n.state IN('planning','researching','reading','retrieving','analyzing','computing','writing','reviewing') AND NOT EXISTS(SELECT 1 FROM json_each(n.deps_json) dep LEFT JOIN ai_workflow_runtime_nodes prev ON prev.owner_id=n.owner_id AND prev.workflow_id=n.workflow_id AND prev.task_id=dep.value LEFT JOIN ai_task_reviews r ON r.owner_id=prev.owner_id AND r.request_id=prev.request_id WHERE prev.state IS NULL OR prev.state!='completed' OR r.decision IN('rejected','revision_requested')))";
+    workflowArgs=[owner,d.workflow_id,d.request_id,d.role,now];
+   }else{
    const bound=await q("SELECT w.workflow_id,p.key AS position,json_extract(p.value,'$.role') AS role,w.plan_json FROM ai_workflows w,json_each(w.plan_json) p WHERE w.owner_id=? AND json_extract(p.value,'$.request_id')=?",owner,d.request_id).first();
    if(bound){
     if(d.workflow_id!==bound.workflow_id||d.action!=='ai_task_reserve'||d.role!==bound.role)fail(409,'ID thuộc quy trình điều phối');
@@ -134,6 +142,7 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
     workflowArgs=[owner,d.workflow_id,d.request_id,d.role];
    }else if(d.workflow_id!==undefined)fail(409,'Không tìm thấy bước quy trình');
    else{workflowGuard=" AND NOT EXISTS(SELECT 1 FROM ai_workflows w,json_each(w.plan_json) p WHERE w.owner_id=? AND json_extract(p.value,'$.request_id')=?)";workflowArgs=[owner,d.request_id]}
+   }
   }else if(d.workflow_id!==undefined)fail(503,'Bộ điều phối chưa bật');
   if(separateTests){
    const existingTest=await q('SELECT request_id FROM ai_connection_tests WHERE owner_id=? AND request_id=?',owner,d.request_id).first();

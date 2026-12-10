@@ -131,6 +131,9 @@ def dispatch(h,d):
  if action in ("ai_account_decision_status","ai_account_decision","ai_account_decision_history","ai_account_decision_get","ai_account_decision_delete"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
+ if isinstance(action,str) and action.startswith("ai_account_harness_"):
+  try:return dispatch_account(d,t,bridge)
+  except AccountProblem as e:raise Problem(e.status,str(e)) from None
  if action in ("scientific_run","scientific_record_delete"):
   if os.getenv("OFFICE_SCIENTIFIC_ENABLED")!="1":raise Problem(503,"Scientific Runtime chưa bật")
   from scientific_runtime import run as scientific_run,EngineProblem

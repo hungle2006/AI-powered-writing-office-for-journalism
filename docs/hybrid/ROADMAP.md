@@ -1,3 +1,9 @@
+# P1 Unified Harness · 2026-12-10
+
+P1 runtime/registry/context/memory/scheduling/gateway/algorithm-first code is implemented for explicit user-driven batches. Verify production and browser acceptance; remote Native Search, runtime-controlled mesh animations, and clean Windows install remain pending. Details: [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md).
+
+---
+
 # Lộ trình ưu tiên
 
 | Mức | Hạng mục | Trạng thái |

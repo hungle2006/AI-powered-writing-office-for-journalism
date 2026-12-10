@@ -1,3 +1,9 @@
+# P1 Unified Harness · 2026-12-10
+
+The P1 execution layer extends existing ai_workflows with durable DAG nodes and scoped memory, then reuses account_ai/live_ai and scientific_runtime. Browser requests still use the same Google session/HMAC/OIDC boundary. See [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md) for boundaries and diagrams.
+
+---
+
 # Kiến trúc mục tiêu
 
 ## Checkpoint 04/12/2026 — canonical routes and offline inputs

@@ -130,8 +130,13 @@ def request_id(d):
   if not isinstance(v,str) or str(uuid.UUID(v))!=v:raise ValueError()
   return v
  except (ValueError,TypeError):raise Problem(400,"ID yêu cầu không hợp lệ") from None
-def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider,*,workflow_id=None):
+def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider,*,workflow_id=None,runtime=False):
  owner=owner_for(bridge,token);action=d.get("action")
+ if isinstance(action,str) and action.startswith("ai_account_harness_"):
+  from harness_runtime import dispatch
+  from scientific_runtime import EngineProblem
+  try:return dispatch(d,owner,token,bridge,env,clock,adapter,sys.modules[__name__])
+  except EngineProblem as e:raise Problem(e.status,str(e)) from None
  if action in ("ai_account_decision_status","ai_account_decision","ai_account_decision_history","ai_account_decision_get","ai_account_decision_delete"):
   return decision_engine.dispatch(d,owner,token,bridge,env,clock,sys.modules[__name__])
  if action in ("ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_preview","ai_account_workflow_step"):
@@ -238,6 +243,9 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  step_deadline=time.monotonic()+live_ai.STEP_PROVIDER_BUDGET_SECONDS if mode=="task" else None
  # Never replay an ambiguous upstream failure. Only an explicit 429 can fall back.
  def bounded(slot,key,role,task,mode):
+  if runtime:
+   gate=bridge("ai_workflow_runtime_gate",token_hash=token,workflow_id=workflow_id,request_id=req)
+   if gate.get("allowed") is not True:raise live_ai.Problem(409,"Nhiệm vụ đã dừng; chưa gửi thêm yêu cầu")
   # Approval can expire while the request waits for its reservation or primary.
   # Recheck every attempt; a cached allowlist must not authorize an expired fallback.
   try:

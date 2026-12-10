@@ -1,3 +1,9 @@
+# P1 Unified Harness · 2026-12-10
+
+235 Python tests passed; real disposable Cloudflare D1 passed 12 checks. New runtime claim/permission/recovery tests use actual SQL. Controlled model/browser fixtures are explicitly distinguished from live production inference. See [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md) for final release evidence.
+
+---
+
 ## Unified Harness H0 regression contract
 
 The original #67 head failed stale HTTP, bundle and WebKit checks. The candidate asserts HTTP 400 before reservation or fallback and no legacy button; Local and guarded alternatives remain. These tests never call a model or Modal GPU. See [Unified Agent Harness](UNIFIED_AGENT_HARNESS.md).

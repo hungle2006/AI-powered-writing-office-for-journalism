@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {runtimeAction} from './workflow-runtime.mjs';
+import {aiQuota} from './ai-quota.mjs';
+const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',pid='33333333-3333-3333-3333-333333333333',wid='44444444-4444-4444-4444-444444444444',now=1796860000;
+const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
+function setup(){
+ const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
+ for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql'])sql.exec(readFileSync(new URL('./'+f,import.meta.url),'utf8'));
+ for(const id of [owner,other])sql.prepare('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)').run(id,id+'@invalid','unused');
+ sql.prepare("INSERT INTO projects(id,owner_id,payload) VALUES(?,?,'{}')").run(pid,owner);
+ const db={prepare(s){return {bind(...p){return {first:async()=>sql.prepare(s).get(...p)||null,all:async()=>({results:sql.prepare(s).all(...p)}),run:async()=>sql.prepare(s).run(...p)}}}},async batch(stmts){sql.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.all());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
+ const call=(action,data={},who=owner,at=now)=>runtimeAction(db,env,who,{action:'ai_workflow_runtime_'+action,workflow_id:wid,...data},at);
+ return {sql,db,call};
+}
+function node(id,role='leo',deps=[],kind='tool',tool='statistics'){
+ return {id,request_id:(id==='a'?'aaaaaaaa':id==='b'?'bbbbbbbb':'cccccccc')+'-1111-1111-1111-111111111111',role,kind,tool:kind==='tool'?tool:null,deps,parameters:kind==='tool'?{values:[1,2,3]}:{},instruction:'fixture',memory_ids:[],priority:0,...(kind==='model'?{route:{revision:1,auto:false,primary:{provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary'},fallback:null}}:{})};
+}
+const create=nodes=>({project_id:pid,project_revision:1,project_sha256:'a'.repeat(64),goal:'Fixture task graph',nodes,priority:0});
+async function prepare(call,task='a'){const wf=(await call('get')).workflow;const n=wf.nodes.find(n=>n.task_id===task);return call('prepare',{task_id:task,version:n.version,input_sha256:'b'.repeat(64)})}
+async function claim(call,task='a',lease='c'.repeat(64)){const p=await prepare(call,task);return {result:await call('claim',{task_id:task,version:p.version,input_sha256:'b'.repeat(64),lease,phase:'computing'}),lease}}
+test('additive migration preserves old project and validates graph/permissions/owner',async()=>{
+ const {call,sql}=setup();await call('create',create([node('a')]));
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM projects').get().n,1);
+ await assert.rejects(call('get',{},other),{status:404});
+ await assert.rejects(call('create',{...create([node('a')]),goal:'changed'}),{status:409});
+ await assert.rejects(call('create',{...create([node('a','mia')]),workflow_id:crypto.randomUUID()}),{status:403});
+ await assert.rejects(call('create',{...create([node('a','leo',['b']),node('b','leo',['a'])]),workflow_id:crypto.randomUUID()}),{status:400});
+ assert.equal((await call('create',create([node('a')]))).workflow.nodes.length,1);
+ assert.equal(sql.prepare('PRAGMA quick_check').get().quick_check,'ok');sql.close();
+});
+test('one atomic claim wins; duplicate completion and stale leases cannot overwrite checkpoint',async()=>{
+ const {call,sql}=setup();await call('create',create([node('a')]));const p=await prepare(call);
+ const outcomes=await Promise.all([call('claim',{task_id:'a',version:p.version,input_sha256:'b'.repeat(64),lease:'c'.repeat(64),phase:'computing'}),call('claim',{task_id:'a',version:p.version,input_sha256:'b'.repeat(64),lease:'d'.repeat(64),phase:'computing'})]);
+ assert.equal(outcomes.filter(x=>x.granted).length,1);
+ const done={task_id:'a',lease:'c'.repeat(64),state:'completed',result:{schema:'office.harness-result.v1',scientific:{mean:2},llm_calls:0,ai_tokens:0,provider_outcome:'completed'}};
+ await assert.rejects(call('finish',{...done,lease:'f'.repeat(64)}),{status:409});await call('finish',done);await assert.rejects(call('finish',done),{status:409});
+ assert.equal((await call('get')).workflow.state,'completed');sql.close();
+});
+test('dependency gating, owner-wide parallel bound and project revisions are enforced',async()=>{
+ const {call,sql}=setup();await call('create',create([node('a'),node('b'),node('c','leo',['a'])]));
+ await assert.rejects(prepare(call,'c'),{status:409});await claim(call,'a');await claim(call,'b','d'.repeat(64));
+ await call('finish',{task_id:'a',lease:'c'.repeat(64),state:'completed',result:{schema:'office.harness-result.v1',provider_outcome:'completed'}});await prepare(call,'c');
+ sql.prepare('UPDATE projects SET revision=2 WHERE id=?').run(pid);
+ await assert.rejects(call('claim',{task_id:'c',version:2,input_sha256:'b'.repeat(64),lease:'e'.repeat(64),phase:'computing'}),{status:409});sql.close();
+});
+test('cancelled in-flight work keeps outcome but never becomes completed or resumes',async()=>{
+ const {call,sql}=setup();await call('create',create([node('a')]));await claim(call);
+ await call('control',{command:'cancel',version:1});
+ const end=await call('finish',{task_id:'a',lease:'c'.repeat(64),state:'completed',result:{schema:'office.harness-result.v1',provider_outcome:'completed'}});
+ assert.equal(end.state,'cancelled');const wf=(await call('get')).workflow;assert.equal(wf.state,'cancelled');assert.equal(wf.nodes[0].result.provider_outcome,'completed');
+ await assert.rejects(call('control',{command:'resume',version:2}),{status:409});sql.close();
+});
+test('pause/resume permits untouched tasks but expired dispatched tasks never replay',async()=>{
+ const {call,sql}=setup();await call('create',create([node('a')]));await call('control',{command:'pause',version:1});await call('control',{command:'resume',version:2});await claim(call);
+ const wf=(await call('get',{},owner,now+241)).workflow;assert.equal(wf.nodes[0].state,'retryable_error');await assert.rejects(prepare(call),{status:409});sql.close();
+});
+test('model tasks reuse old AI ledger and cannot reserve before runtime claim or after cancellation',async()=>{
+ const {db,call,sql}=setup();const n=node('a','emma',[],'model');await call('create',create([n]));
+ const req={action:'ai_task_reserve',workflow_id:wid,request_id:n.request_id,fingerprint:'d'.repeat(64),lease:'e'.repeat(64),role:'emma',prompt:'approved task'};
+ await assert.rejects(aiQuota(db,owner,req,now,env),{status:409});await claim(call);
+ assert.equal((await aiQuota(db,owner,req,now,env)).granted,true);await call('control',{command:'cancel',version:1});
+ assert.equal((await call('gate',{request_id:n.request_id})).allowed,false);sql.close();
+});
+test('memory is project/owner scoped, version fenced, expiring and deletable',async()=>{
+ const {db,sql}=setup();const data={project_id:pid,memory_id:'55555555-5555-5555-5555-555555555555',version:0,scope:'project',title:'fixture',content:'untrusted note',ttl:60};
+ const call=(op,d={},who=owner,at=now)=>runtimeAction(db,env,who,{action:'ai_workflow_memory_'+op,...data,...d},at);
+ assert.equal((await call('put')).version,1);await assert.rejects(call('put'),{status:409});await assert.rejects(call('list',{},other),{status:404});assert.equal((await call('list')).memories.length,1);
+ await assert.rejects(call('delete',{version:2}),{status:409});await call('delete',{version:1});assert.equal((await call('list')).memories.length,0);await call('put');assert.equal((await call('list',{},owner,now+61)).memories.length,0);sql.close();
+});
+test('offline retry is manual, reapproved and bounded; model unknown outcome is never replayed',async()=>{
+ const {call,sql}=setup();await call('create',create([node('a')]));for(let i=0;i<3;i++){const {lease}=await claim(call);await call('finish',{task_id:'a',lease,state:'retryable_error',error_code:'fixture',result:{schema:'office.harness-result.v1',error:'fixture'}});const n=(await call('get')).workflow.nodes[0];if(i<2){await call('retry',{task_id:'a',version:n.version});assert.equal((await call('get')).workflow.nodes[0].state,'queued')}else await assert.rejects(call('retry',{task_id:'a',version:n.version}),{status:409})}sql.close();
+});
+test('disabling Harness cannot bypass its request namespace through legacy model reservation',async()=>{
+ const {call,db,sql}=setup(),n=node('a','emma',[],'model');await call('create',create([n]));await assert.rejects(aiQuota(db,owner,{action:'ai_task_reserve',request_id:n.request_id,fingerprint:'d'.repeat(64),lease:'e'.repeat(64),role:'emma',prompt:'fixture'},now,{...env,OFFICE_HARNESS_ENABLED:'0'}),{status:503});sql.close();
+});
+test('human rejection of a dependency fences offline tool dispatch as well as model dispatch',async()=>{
+ const {call,sql}=setup(),a=node('a','emma',[],'model'),b=node('b','eva',['a'],'tool','review');await call('create',create([a,b]));await claim(call);await call('finish',{task_id:'a',lease:'c'.repeat(64),state:'completed',result:{schema:'office.harness-result.v1',text:'fixture'}});sql.prepare("INSERT INTO ai_request_ledger VALUES(?,?,?,?,?,2,'completed')").run(owner,a.request_id,'a'.repeat(64),'c'.repeat(64),now);sql.prepare("INSERT INTO ai_task_records(owner_id,request_id,role,prompt,draft) VALUES(?,?,?,'fixture','fixture')").run(owner,a.request_id,a.role);sql.prepare("INSERT INTO ai_task_reviews VALUES(?,?,?,'rejected',?)").run(owner,a.request_id,'a'.repeat(64),now);const p=await prepare(call,'b');assert.equal((await call('claim',{task_id:'b',version:p.version,input_sha256:'b'.repeat(64),lease:'e'.repeat(64),phase:'reviewing'})).granted,false);sql.close();
+});

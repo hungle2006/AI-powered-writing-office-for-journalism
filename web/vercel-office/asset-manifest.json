@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 20504,
-      "sha1": "ec67f9c544da4d4ffdebd94f9410d4da8c3a9c86"
+      "size": 20602,
+      "sha1": "d9fa5698fafbddf0f4616f625303cf2ffa802f05"
     },
     {
       "path": "agent.mjs",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 14697,
-      "sha1": "f47e8be6adebe66dbc716f5257cc96bd2944a918"
+      "size": 14795,
+      "sha1": "5ed28206a06a23b9ff1b09e036518ba84474f9a5"
     },
     {
       "path": "cloud.mjs",
@@ -343,8 +343,8 @@
     },
     {
       "path": "editorial-studio.css",
-      "size": 17459,
-      "sha1": "f55129ee66821e0c9176a03ecbdb58b2fd7c16b8"
+      "size": 17618,
+      "sha1": "847caf7e0830745b6135b9af4dbac5c17ee5440c"
     },
     {
       "path": "evidence-review-core.mjs",
@@ -390,6 +390,31 @@
       "path": "glassy-ui.mjs",
       "size": 7932,
       "sha1": "b4605bf0010c9211f5aa0c76349de8a126ef7bdb"
+    },
+    {
+      "path": "harness-office.mjs",
+      "size": 3571,
+      "sha1": "a193236d564a737942dab6845fcfcc747e692368"
+    },
+    {
+      "path": "harness-state.mjs",
+      "size": 1900,
+      "sha1": "7a8c107effc69fc5a4fd6d3e1ec9246886801066"
+    },
+    {
+      "path": "harness-ui.mjs",
+      "size": 15085,
+      "sha1": "1454fd5f56f5622922e11e0075766c204bb9cb8c"
+    },
+    {
+      "path": "harness.css",
+      "size": 3428,
+      "sha1": "8961bb7076c7f52d32a89336015243da3e60985b"
+    },
+    {
+      "path": "harness.html",
+      "size": 7763,
+      "sha1": "f6751cc59036f3c336cd436bd4d389adb30858bb"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -448,8 +473,8 @@
     },
     {
       "path": "index.html",
-      "size": 16235,
-      "sha1": "9c8df4220e94cc590fda005c2e26514eb0dc1f7e"
+      "size": 16297,
+      "sha1": "9fcb986008cbcb748a9f38d17c391a4020318bef"
     },
     {
       "path": "live-ai.css",
