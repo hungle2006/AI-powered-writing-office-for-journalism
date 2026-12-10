@@ -718,3 +718,10 @@ html body.agent-studio .result-paper #result-empty svg {color:var(--ec-cyan)!imp
 }
 @media(prefers-reduced-motion:reduce) {html body:is(.editorial-studio,.agent-studio,.settings-studio,.mirror-cloud) button {transition:none!important;}}
 
+
+/* Read-only Native Search entry, separate from the saved project editor. */
+.cloud .native-search-panel{margin:0 0 1rem;padding:1rem;border:1px solid currentColor;border-radius:.75rem}
+.cloud .native-search-panel summary{cursor:pointer;font-weight:700}
+.cloud .native-search-panel label{display:block;margin:.65rem 0}
+.cloud .native-search-panel input[type="search"]{display:block;width:min(100%,34rem)}
+.cloud .native-search-panel pre:empty,.cloud .native-search-panel [hidden]{display:none}

@@ -1,0 +1,104 @@
+// Optional read-only native index. Does not read project fields or start a research job.
+const OWNER = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export function createNativeSearchPanel($, api, sharedBusy) {
+  const check = $('native-search-check'), run = $('native-search-run');
+  const input = $('native-search-query'), consent = $('native-search-consent');
+  const form = $('native-search-form'), status = $('native-search-status');
+  const result = $('native-search-result');
+  let owner = '', busy = false, ready = false, approved = null;
+
+  function controls() {
+    check.disabled = !owner || busy || sharedBusy();
+    form.hidden = !ready;
+    input.disabled = consent.disabled = !ready || busy || sharedBusy();
+    run.disabled = !owner || !ready || busy || sharedBusy() || !approved || approved !== input.value.trim();
+  }
+
+  function reset() {
+    approved = null;
+    consent.checked = false;
+    result.textContent = '';
+    controls();
+  }
+
+  function setUser(user) {
+    owner = typeof user?.id === 'string' && OWNER.test(user.id) ? user.id : '';
+    ready = false;
+    input.value = '';
+    status.textContent = 'Chưa kiểm tra kết nối Search Server.';
+    reset();
+  }
+
+  function getError() {
+    return 'Không kết nối được Search Server hoặc tài khoản chưa được cấp quyền. Chưa có truy vấn nào được gửi lại.';
+  }
+
+  check.onclick = async () => {
+    if (check.disabled) return;
+    const bound = owner;
+    ready = false;
+    busy = true;
+    reset();
+    status.textContent = 'Đang kiểm tra Search Server…';
+    try {
+      const response = await api('search_status');
+      if (bound !== owner) return;
+      if (response?.enabled === false) {
+        status.textContent = 'Search Server chưa được bật. Bạn vẫn dùng được tìm kiếm Crossref và các công cụ khoa học trong dự án.';
+      } else if (response?.enabled === true && Number.isSafeInteger(response.pages) && response.pages >= 0) {
+        ready = true;
+        status.textContent = response.pages
+          ? 'Đã kết nối chỉ mục công khai. Chỉ tìm trong các trang đã lập chỉ mục.'
+          : 'Search Server đã kết nối nhưng chỉ mục chưa có trang.';
+      } else {
+        status.textContent = getError();
+      }
+    } catch {
+      if (bound === owner) status.textContent = getError();
+    } finally {
+      busy = false;
+      controls();
+    }
+  };
+
+  input.oninput = reset;
+  consent.onchange = () => {
+    const query = input.value.trim();
+    approved = consent.checked && query.length <= 180 && !/[\u0000-\u001f\u007f]/.test(query) ? query : null;
+    controls();
+  };
+
+  run.onclick = async () => {
+    if (run.disabled || approved !== input.value.trim()) return;
+    const query = approved, bound = owner;
+    busy = true;
+    reset(); // Single-use consent, even when the response fails.
+    status.textContent = 'Đang tìm trong chỉ mục…';
+    try {
+      const response = await api('search_research', {expected_owner:bound, consent:true, query, limit:3});
+      if (bound !== owner) return;
+      const packet = response?.packet;
+      if (!packet || packet.schema !== 'office.web-evidence.v1' || packet.query !== query
+          || !Array.isArray(packet.sources) || packet.sources.length > 3) {
+        throw new Error('Result does not match the reviewed query');
+      }
+      result.textContent = packet.sources.map(source => (
+        `[${source.evidence_id}] ${source.title}\n${source.url}\n${source.excerpt}`
+      )).join('\n\n');
+      status.textContent = packet.sources.length
+        ? 'Đoạn trích từ chỉ mục. Chưa xác minh nội dung, chưa lưu vào dự án và không gọi AI.'
+        : 'Chỉ mục hiện không có đoạn nguồn phù hợp. Không tự tìm nguồn khác.';
+    } catch {
+      if (bound === owner) {
+        ready = false;
+        status.textContent = getError();
+      }
+    } finally {
+      busy = false;
+      controls();
+    }
+  };
+
+  return {setUser, controls};
+}
