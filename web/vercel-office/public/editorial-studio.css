@@ -19,3 +19,5 @@
 .editorial-studio .office-task-panel{padding:9px;border:1px solid #8499b76b;border-radius:10px;background:#26364c90;display:grid;gap:6px;overflow-wrap:anywhere}
 .editorial-studio .office-task-panel p,.editorial-studio .office-task-panel a{font-size:11px;line-height:1.5;color:inherit;margin:0}.editorial-studio .office-task-panel a{text-decoration:underline}.editorial-studio .office-task-panel button{min-height:36px;white-space:nowrap;font-size:11px}.editorial-studio .office-task-note{opacity:.85}
 .editorial-studio .stage .agent .cloud-role-status{display:block;font-size:10px;line-height:1.35;margin-top:3px;color:#c6d5ef;white-space:normal;overflow-wrap:anywhere}.editorial-studio .stage .agent[data-cloud-task-state=attention] .cloud-role-status{color:#ffccae}.editorial-studio .stage .agent[data-cloud-task-state=approval] .cloud-role-status{color:#e8d2ff}.editorial-studio .stage .agent[data-cloud-task-state=recorded] .cloud-role-status{color:#c3e8cc}
+
+.harness-role-status{display:block;font-size:10px;line-height:1.4;color:#b7ebe2;white-space:normal}.office-task-panel>button{margin-left:8px;min-height:36px}

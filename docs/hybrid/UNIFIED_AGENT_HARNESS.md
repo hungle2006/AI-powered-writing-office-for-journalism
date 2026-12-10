@@ -1,3 +1,9 @@
+# P1 Unified Harness · 2026-12-10
+
+H0/H1 contracts now have an implementation candidate: existing ai_workflows + additive jobs/nodes/memory. Production and remaining integration evidence are maintained in [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md). The older H0 limitations below are historical baseline observations.
+
+---
+
 # Unified Agent Harness · checkpoint H0
 
 The harness is a common execution contract for the 12 existing editorial roles, not a replacement model or a second orchestrator. Rendering and access policy remain separate from model execution.
