@@ -393,8 +393,8 @@
     },
     {
       "path": "harness-office.mjs",
-      "size": 3571,
-      "sha1": "a193236d564a737942dab6845fcfcc747e692368"
+      "size": 4006,
+      "sha1": "8bc026cab6abf6ee8dcb810c7e4f7d69f3367b10"
     },
     {
       "path": "harness-state.mjs",
@@ -403,8 +403,8 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 15085,
-      "sha1": "1454fd5f56f5622922e11e0075766c204bb9cb8c"
+      "size": 15314,
+      "sha1": "0d2bccee8f87e5b629126f87a15f3c71655ce890"
     },
     {
       "path": "harness.css",

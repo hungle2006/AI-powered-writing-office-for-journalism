@@ -95,3 +95,11 @@ class Harness(unittest.TestCase):
   with patch('scientific_runtime.registry',side_effect=EngineProblem(429,'rate limited')) as network:
    out=self.step('a');self.assertEqual(out['status'],'retryable_error');network.assert_called_once()
   with self.assertRaises(account.Problem):self.preview('a')
+
+ def test_session_memory_is_not_selected_across_session_tokens(self):
+  key=str(uuid.uuid4())
+  self.api('memory_put',project_id=PID,memory_id=key,version=0,scope='session',title='Session fixture',content='Only this test session',ttl=60)
+  self.assertEqual(len(self.api('memory_list',project_id=PID)['memories']),1)
+  other=account.dispatch_account({'action':'ai_account_harness_memory_list','project_id':PID},'fixture-another-session',self.bridge,ENV,lambda:NOW,self.adapter)
+  self.assertEqual(other['memories'],[])
+  with self.assertRaises(account.Problem):self.api('memory_put',project_id=PID,memory_id=str(uuid.uuid4()),version=0,scope='agent',title='Invalid agent',content='fixture',ttl=60)

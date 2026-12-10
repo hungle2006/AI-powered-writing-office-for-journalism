@@ -45,13 +45,18 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  if action=='catalog':return {**catalogue(env),'owner_id':owner}
  require(env.get('OFFICE_HARNESS_ENABLED')=='1','Unified Harness chưa được bật',503)
  def call(action,**kw):return bridge(action,token_hash=token,**kw)
+ session_id=str(uuid.uuid5(uuid.UUID(owner),'office.memory.session:'+token))
+ def session_visible(row):return row.get('scope') not in ('working','session') or row.get('session_id')==session_id
  if action in MUTATIONS:require(d.get('expected_owner')==owner and d.get('consent') is True,'Xác nhận đúng tài khoản và thao tác',409)
  if action=='overview':return call('ai_workflow_runtime_overview')
  if action=='list':return call('ai_workflow_runtime_list')
  if action.startswith('memory_'):
   pid=identifier(d.get('project_id'));call('get',id=pid)
-  if action=='memory_list':return call('ai_workflow_memory_list',project_id=pid)
+  if action=='memory_list':return {'memories':[m for m in call('ai_workflow_memory_list',project_id=pid)['memories'] if session_visible(m)]}
   data={k:d[k] for k in ('memory_id','version','scope','agent_id','session_id','title','content','ttl') if k in d}
+  if action=='memory_put':
+   require(data.get('scope')!='agent' or data.get('agent_id') in ROLE_IDS,'Choose an Agent for Agent memory')
+   if data.get('scope') in ('working','session'):data['session_id']=session_id
   return call('ai_workflow_'+action,project_id=pid,**data)
  if action=='plan':
   require(d.get('expected_owner')==owner,'Tài khoản đã thay đổi',409)
@@ -116,7 +121,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   rows=call('ai_workflow_memory_list',project_id=wf['project_id'])['memories']
   for key in spec['memory_ids']:
    row=next((m for m in rows if m['memory_id']==key),None)
-   require(row is not None and (not row.get('agent_id') or row['agent_id']==node['role']),'Memory missing, expired or scoped to another Agent',409)
+   require(row is not None and session_visible(row) and (not row.get('agent_id') or row['agent_id']==node['role']),'Memory missing, expired or scoped to another Agent',409)
    memory.append({k:row.get(k) for k in ('memory_id','scope','title','content','version','provenance')})
  context={'project':{'id':wf['project_id'],'revision':p['revision'],'topic':p.get('topic'),'source_ids':['S'+str(i+1) for i in range(len(p.get('sources',[])))]},'goal':wf['goal'],'instruction':spec['instruction'],'agent_id':node['role'],'dependencies':[{'task_id':n['task_id'],'result_sha256':digest(n['result']),'result':n['result']} for n in deps],'selected_memory':memory}
  payload=None;effective=p
@@ -155,11 +160,13 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   else:
    response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
    diagnostic=response.get('diagnostic')
+   attempts=response.get('attempts',[])
+   result['llm_calls']=sum(a.get('status') in ('completed','failed') for a in attempts) if attempts else None
    if diagnostic:result['diagnostic']=diagnostic
    if response.get('partial_text'):result.update(text=response['partial_text'],verification='partial_draft_requires_review')
    result['provider_outcome']=response.get('status','unknown')
    if response.get('status')=='completed' and response.get('recorded') is True:
-    result.update(text=response['text'],provider=response['provider'],model=response['model'],llm_calls=1,verification='draft_requires_human_review');state='completed'
+    result.update(text=response['text'],provider=response['provider'],model=response['model'],verification='draft_requires_human_review');state='completed'
    else:error=(diagnostic or {}).get('code','model_outcome_held');result['error']=error
  except (EngineProblem,account.Problem) as e:
   state='failed' if e.status in (400,403,404,413,422) else 'retryable_error';error='http_'+str(e.status);result['error']=error
