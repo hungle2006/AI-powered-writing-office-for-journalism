@@ -8,13 +8,25 @@ import hmac
 import json
 import os
 import re
+import time
+from collections import deque
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from .engine import Engine
 from .tools import execute,TOOLS,prepare_research
 
 MAX_REQUEST=8192
 
-def make_server(database,token,port=8765):
+def strict_pairs(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:raise ValueError("Duplicate key")
+        result[key]=value
+    return result
+
+def invalid_constant(_value):
+    raise ValueError("Invalid JSON constant")
+
+def make_server(database,token,port=8765,*,container_bind=False):
     if not isinstance(token,str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,128}",token):
         raise ValueError("Set a strong OFFICE_SEARCH_TOKEN (32–128 URL-safe characters)")
     if type(port)is not int or not 0<=port<=65535:
@@ -23,6 +35,7 @@ def make_server(database,token,port=8765):
     # Fail early if there is no initialized index.
     e=Engine(database,readonly=True)
     e.close()
+    recent=deque()
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -51,6 +64,12 @@ def make_server(database,token,port=8765):
             if self.headers.get("Origin") or self.headers.get("Transfer-Encoding"):
                 self.reply(403,{"error":"Browser origins and transfer encoding unsupported"})
                 return False
+            now=time.monotonic()
+            while recent and recent[0]<=now-60:recent.popleft()
+            if len(recent)>=60:
+                self.reply(429,{"error":"Rate limit"})
+                return False
+            recent.append(now)
             return True
         def do_GET(self):
             if not self.authorized():return
@@ -65,11 +84,14 @@ def make_server(database,token,port=8765):
                 self.reply(404,{"error":"Unknown route"});return
             if self.headers.get_content_type()!="application/json":
                 self.reply(415,{"error":"JSON required"});return
-            length=self.headers.get("Content-Length","")
-            if not re.fullmatch(r"[0-9]{1,5}",length) or not 1<=int(length)<=MAX_REQUEST:
+            lengths=self.headers.get_all("Content-Length",[])
+            if len(lengths)!=1 or not re.fullmatch(r"[0-9]{1,5}",lengths[0]) or not 1<=int(lengths[0])<=MAX_REQUEST:
                 self.reply(413,{"error":"Request too large or missing"});return
             try:
-                value=json.loads(self.rfile.read(int(length)))
+                length=int(lengths[0])
+                raw=self.rfile.read(length)
+                if len(raw)!=length:raise ValueError()
+                value=json.loads(raw,object_pairs_hook=strict_pairs,parse_constant=invalid_constant)
                 if not isinstance(value,dict):raise ValueError()
                 if self.path=="/v1/tools/execute":
                     if set(value)!={"name","args"}:raise ValueError()
@@ -92,7 +114,7 @@ def make_server(database,token,port=8765):
         finally:
             if e is not None:e.close()
         handler.reply(200,result)
-    return HTTPServer(("127.0.0.1",port),Handler)
+    return HTTPServer(("0.0.0.0" if container_bind else "127.0.0.1",port),Handler)
 
 def main():
     p=argparse.ArgumentParser()

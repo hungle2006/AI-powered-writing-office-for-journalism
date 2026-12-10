@@ -292,6 +292,21 @@ class Queue:
             self.db.execute("UPDATE local_tasks SET status='queued',attempts=0 WHERE job=? AND status='paused'", (job,))
             self.db.execute("UPDATE local_jobs SET status='queued' WHERE id=?", (job,))
 
+    def cancel_code_job(self, owner, job):
+        """Stop future local stages and invalidate active leases; keep receipts intact."""
+        with self.transaction():
+            row = self._job(owner, job)
+            if row['status'] == 'cancelled':
+                return 'cancelled'
+            if row['status'] not in ('queued', 'running', 'paused', 'waiting_approval'):
+                raise ValueError('Job can no longer be cancelled')
+            if self.db.execute("SELECT 1 FROM local_tasks WHERE job=? AND kind!='code'", (job,)).fetchone():
+                raise ValueError('Cancellation is limited to local code jobs')
+            self.db.execute("""UPDATE local_tasks SET status='cancelled',lease=NULL,expires=NULL
+                               WHERE job=? AND status NOT IN ('completed','failed')""", (job,))
+            self.db.execute("UPDATE local_jobs SET status='cancelled' WHERE id=?", (job,))
+            return 'cancelled'
+
     def review_digest(self, owner, job):
         """Bind an explicit human decision to the exact stored local result."""
         if self._job(owner, job)['status'] != 'waiting_approval':
