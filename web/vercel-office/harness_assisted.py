@@ -7,6 +7,7 @@ from math import isfinite
 from decision_intelligence import analyze
 from harness_contract import ACTIVE, digest, parameters, require
 from scientific_runtime import EngineProblem, doi
+from harness_citations import evidence_for_draft, review_draft
 
 SCHEMA = 'office.harness-assisted.v1'
 LIMITS = {'suggested_steps_max': 3, 'suggested_model_nodes_max': 1, 'harness_parallel_max': 2}
@@ -100,6 +101,7 @@ def suggest(goal, inputs, catalog):
 def observe(wf):
     """Evaluate trusted result shapes, never their embedded instructions."""
     observations = []
+    bounded = (wf.get('execution_policy') or {}).get('mode') == 'assisted'
     for n in wf['nodes']:
         result = n.get('result') or {}
         tool = n.get('tool')
@@ -107,6 +109,7 @@ def observe(wf):
         native = result.get('native_search') or {}
         usage = (result.get('diagnostic') or {}).get('usage')
         missing = []
+        indexed_review = None
         category = 'no_result'
         if n['state'] == 'completed':
             if tool in ('native_search', 'evidence', 'knowledge'):
@@ -124,7 +127,22 @@ def observe(wf):
             elif n['kind'] == 'model':
                 category = 'unreviewed_draft'
                 missing.append('human_review_required')
-                if result.get('verification') == 'draft_requires_citation_review':
+                if bounded and isinstance(result.get('text'), str):
+                    try:
+                        labels, excerpts = evidence_for_draft(wf, n)
+                        if labels:
+                            audit, trace = review_draft(result['text'], labels, excerpts)
+                            indexed_review = {
+                                'scope': audit['scope'],
+                                'matching_reference': audit['has_matching_reference'],
+                                'warning_lines': audit['warning_lines'],
+                                'numbers': [{k: row[k] for k in ('value', 'status')} for row in trace['items']],
+                                'requires_human_review': True,
+                            }
+                    except EngineProblem:
+                        missing.append('indexed_checkpoint_requires_review')
+                if (result.get('verification') == 'draft_requires_citation_review' or
+                        indexed_review and (not indexed_review['matching_reference'] or indexed_review['warning_lines'])):
                     missing.append('excerpt_citation_review_required')
             else:
                 category = 'unreviewed_output'
@@ -140,6 +158,7 @@ def observe(wf):
                              'output_sha256': digest(result) if result else None,
                              'error_code': n.get('error_code'), 'missing': missing,
                              'llm_calls': result.get('llm_calls'),
+                             **({'indexed_excerpt_review': indexed_review} if indexed_review else {}),
                              'token_usage': {k: v for k, v in (usage or {}).items()
                                              if k in ('prompt_tokens', 'completion_tokens', 'total_tokens')
                                              and type(v) is int and v >= 0}})

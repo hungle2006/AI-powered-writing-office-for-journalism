@@ -107,3 +107,11 @@ excerpt to the drafting model. The saved result keeps the full provenance;
 the draft itself is never silently rewritten. The Eva checkpoint adds an
 indexed-excerpt ID audit rather than treating valid native labels as local
 project IDs. ID checks do not verify that an excerpt supports a claim.
+
+The production retest after PR #86 emitted the correct bracketed World
+Bank excerpt label and completed all three steps, with one Gemini call
+(675 tokens). Eva initially matched the citation but incorrectly had
+an empty excerpt set in the numeric trace. The follow-up uses the same
+connected excerpt for both checks and seals that input in the preview.
+“Đánh giá các checkpoint đã lưu” can re-evaluate saved drafts in place
+without editing old receipts or calling the model again.
