@@ -73,10 +73,19 @@ try{
   assert.equal((await readMotion()).motion.active,false);
   runtimeState='completed';await trigger('changed');
   await page.waitForFunction(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia')?.motion.label.startsWith('Đã ghi nhận kết quả'));
-  const reads=runtimeReads;
-  await page.locator('#writing-tab').click();await page.locator('#writing-panel').waitFor({state:'visible'});
-  await trigger('execution-requested');await page.waitForTimeout(300);
-  assert.equal(runtimeReads,reads,'Hidden office does not query checkpoints');
+  await page.locator('#writing-tab').click();
+  await page.locator('#writing-panel').waitFor({state:'visible'});
+  await page.locator('#office-panel').waitFor({state:'hidden'});
+  await page.waitForFunction(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia')?.motion.source==='ambient');
+  // Count new browser requests only after the route transition, not a request already
+  // issued while visible whose interception callback runs during navigation.
+  let hiddenReads=0;
+  const observeHidden=req=>{if(req.url().endsWith('/api/cloud'))hiddenReads++};
+  page.on('request',observeHidden);
+  await trigger('execution-requested');
+  await page.waitForTimeout(300);
+  page.off('request',observeHidden);
+  assert.equal(hiddenReads,0,'Hidden office does not start checkpoint requests');
   assert.equal((await readMotion()).motion.source,'ambient');
   await page.locator('#office-tab').click();
   console.log('OFFICE_CHECKPOINT_MOTION PASS: actual GLTF clip time, confirmed runtime, expiry, reduced motion and no hidden reads');
