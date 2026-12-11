@@ -3,8 +3,13 @@ import argparse
 import hashlib
 import json
 import re
+import unicodedata
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 SEED = "https://example.org/"
 KEYS = ("id", "url", "title", "body", "body_sha256", "raw_sha256", "fetched_at")
@@ -27,10 +32,13 @@ def load_source(raw):
             packet["schema"] != "office.native-search-batch.v1" or
             type(packet["sources"]) is not list or len(packet["sources"]) != 1):
         raise ValueError("Unexpected snapshot envelope")
-    s = packet["sources"][0]
+    return validate_source(packet["sources"][0], SEED)
+
+
+def validate_source(s, url, *, exact_id=False):
     if type(s) is not dict or set(s) != set(KEYS) or not all(type(s[k]) is str for k in KEYS):
         raise ValueError("Unexpected public source fields")
-    if s["url"] != SEED or not 1 <= len(s["title"]) <= 512 or not 1 <= len(s["body"].encode()) <= 12_000:
+    if s["url"] != url or not 1 <= len(s["title"]) <= 512 or not 1 <= len(s["body"].encode()) <= 12_000:
         raise ValueError("Wrong public seed or outside size bounds")
     if any(ord(c) < 32 and c not in "\t\n" for k in KEYS for c in s[k]):
         raise ValueError("Unexpected control character")
@@ -39,6 +47,8 @@ def load_source(raw):
     digest = hashlib.sha256(s["body"].encode()).hexdigest()
     if digest != s["body_sha256"]:
         raise ValueError("Source digest mismatch")
+    if exact_id and hashlib.sha256("\n".join(s[k] for k in ("url", "raw_sha256", "body_sha256", "title")).encode()).hexdigest() != s["id"]:
+        raise ValueError("Snapshot ID mismatch")
     ts = datetime.fromisoformat(s["fetched_at"])
     if ts.utcoffset() is None or len(s["fetched_at"]) > 48 or ts.astimezone(timezone.utc).utcoffset() != ts.utcoffset():
         raise ValueError("Expected a bounded UTC timestamp")
@@ -59,13 +69,63 @@ def ingest_commands(source):
     ]
 
 
+CORPUS_MAX = 84_000
+
+
+def load_corpus(raw):
+    from services.search_engine.reviewed_sources import REVIEWED_URLS
+
+    if len(raw) > CORPUS_MAX:
+        raise ValueError("Corpus too large")
+    packet = json.loads(raw, object_pairs_hook=reject_duplicate)
+    if (type(packet) is not dict or set(packet) != {"schema", "sources"} or
+            packet["schema"] != "office.native-search-batch.v2" or
+            type(packet["sources"]) is not list or len(packet["sources"]) != len(REVIEWED_URLS)):
+        raise ValueError("Incomplete reviewed corpus")
+    return [validate_source(s, url, exact_id=True) for s, url in zip(packet["sources"], REVIEWED_URLS)]
+
+
+def fold(text):
+    text = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(c for c in text if not unicodedata.category(c).startswith("M"))
+
+
+def corpus_commands(sources):
+    # Stage immutable rows first. Only a complete set of exact IDs can become active.
+    # Run the returned commands in order as one D1 binding batch where available.
+    columns = ",".join(KEYS)
+    # Identical IDs from the legacy snapshot keep their original retrieval timestamp.
+    values = ",".join("?" for _ in KEYS[:-1])
+    timestamp = "COALESCE((SELECT fetched_at FROM native_batch_page WHERE id=?),?)"
+    commands = []
+    for source in sources:
+        commands.extend([
+            {"sql": f"INSERT OR IGNORE INTO native_corpus_snapshot({columns}) VALUES({values},{timestamp})",
+             "params": [source[k] for k in KEYS[:-1]] + [source["id"], source["fetched_at"]]},
+            {"sql": "INSERT INTO native_corpus_fts(rowid,title,body) "
+                    "SELECT seq,?,? FROM native_corpus_snapshot s WHERE s.id=? AND NOT EXISTS "
+                    "(SELECT 1 FROM native_corpus_fts f WHERE f.rowid=s.seq)",
+             "params": [fold(source["title"]), fold(source["body"]), source["id"]]},
+        ])
+    ids = json.dumps([s["id"] for s in sources], separators=(",", ":"))
+    commands.append({
+        "sql": "INSERT INTO native_corpus_active(slot,ids) SELECT 1,? "
+               "WHERE (SELECT count(*) FROM native_corpus_snapshot s JOIN native_corpus_fts f "
+               "ON f.rowid=s.seq WHERE s.id IN (SELECT value FROM json_each(?)))=? "
+               "ON CONFLICT(slot) DO UPDATE SET ids=excluded.ids",
+        "params": [ids, ids, len(sources)],
+    })
+    return commands
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
+    parser.add_argument("--corpus", action="store_true")
     info = parser.parse_args()
     with info.snapshot.open("rb") as fp:
-        source = load_source(fp.read(28_001))
-    print(json.dumps(ingest_commands(source), ensure_ascii=False))
+        raw = fp.read(CORPUS_MAX + 1 if info.corpus else 28_001)
+    commands = corpus_commands(load_corpus(raw)) if info.corpus else ingest_commands(load_source(raw))
+    print(json.dumps(commands, ensure_ascii=False))
 
 
 if __name__ == "__main__":

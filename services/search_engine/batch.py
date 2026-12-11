@@ -1,4 +1,4 @@
-"""Export one reviewed public seed for the read-only GitHub/D1 pilot."""
+"""Export reviewed public sources for the read-only GitHub/D1 corpus."""
 import argparse
 import json
 import tempfile
@@ -6,8 +6,10 @@ from contextlib import closing
 from pathlib import Path
 
 from .engine import Engine, sha
+from .fetch import fetch
+from .reviewed_sources import SAMPLE, collect_indicators
 
-SEED = "https://example.org/"
+SEED = SAMPLE
 FIELDS = ("id", "url", "title", "body", "body_sha256", "raw_sha256", "fetched_at")
 MAX_BODY_BYTES = 12_000
 
@@ -30,6 +32,7 @@ def export_snapshot(engine):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--corpus", action="store_true", help="include reviewed World Bank data")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="office-search-batch-") as tmp:
@@ -40,12 +43,14 @@ def main():
             if result["indexed"] != 1:
                 raise SystemExit("Public seed unavailable; previous index must not be replaced: " +
                                  json.dumps(result.get("error_reasons", {})))
-        with closing(Engine(path, readonly=True)) as engine:
             content = export_snapshot(engine)
+            if args.corpus:
+                content["schema"] = "office.native-search-batch.v2"
+                content["sources"].extend(collect_indicators(engine, fetch))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as output:
         output.write(json.dumps(content, ensure_ascii=False, sort_keys=True) + "\n")
-    print("Exported one real public snapshot (no AI calls)")
+    print(f"Exported {len(content['sources'])} public snapshots (no AI calls)")
 
 
 if __name__ == "__main__":

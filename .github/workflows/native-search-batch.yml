@@ -31,10 +31,10 @@ jobs:
         run: |
           node --test backend/native-search/worker.test.mjs
           (cd web/vercel-office && python -m unittest test_search_gateway)
-      - name: Collect one reviewed public source
-        run: python -m services.search_engine.batch --output "$RUNNER_TEMP/native-search-batch.json"
+      - name: Collect reviewed public snapshots
+        run: python -m services.search_engine.batch --corpus --output "$RUNNER_TEMP/native-search-batch.json"
       - name: Validate snapshot against the Cloudflare import contract
-        run: python backend/native-search/prepare_batch.py "$RUNNER_TEMP/native-search-batch.json" >/dev/null
+        run: python backend/native-search/prepare_batch.py --corpus "$RUNNER_TEMP/native-search-batch.json" >/dev/null
       - uses: actions/upload-artifact@v4
         with:
           name: native-search-public-batch
