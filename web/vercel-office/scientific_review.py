@@ -23,13 +23,13 @@ def review_lines(draft):
         if line.strip() and not re.match(r"^\s*#{1,6}\s", line):
             yield line_number, line
 
-def citation_audit(draft, sources):
+def citation_audit(draft, sources, *, references=SOURCE_REF):
     known = {ident: bool(text.strip()) for ident, _, text in sources}
     warnings, count = [], 0
     for line_number, line in review_lines(draft):
-        refs = set(SOURCE_REF.findall(line))
+        refs = set(references.findall(line))
         # Ignore Markdown list numbers and citation labels when looking for a number.
-        prose = LIST_PREFIX.sub("", SOURCE_REF.sub("", line))
+        prose = LIST_PREFIX.sub("", references.sub("", line))
         reasons = []
         if refs - known.keys():
             reasons.append("unknown_source_id")
@@ -48,7 +48,7 @@ def citation_audit(draft, sources):
 def literal(match):
     return match[0].replace(" ", "").replace("\u00a0", "")
 
-def numeric_trace(draft, sources):
+def numeric_trace(draft, sources, *, references=SOURCE_REF):
     """Locate exact numeric tokens in cited excerpts, never certify a claim."""
     source_index = {}
     for ident, _, text in sources:
@@ -59,10 +59,10 @@ def numeric_trace(draft, sources):
         source_index[ident] = (text, hashlib.sha256(text.encode("utf-8")).hexdigest(), entries)
     findings = []
     for line_number, line in review_lines(draft):
-        refs = list(dict.fromkeys(SOURCE_REF.findall(line)))
+        refs = list(dict.fromkeys(references.findall(line)))
         cited = [ref for ref in refs if ref in source_index and source_index[ref][0].strip()]
         # Replace labels with spaces to avoid gluing neighboring values.
-        prose = LIST_PREFIX.sub("", SOURCE_REF.sub(" ", line))
+        prose = LIST_PREFIX.sub("", references.sub(" ", line))
         values = dict.fromkeys(literal(m) for m in VALUE.finditer(prose) if len(m[0]) <= 32)
         for value in values:
             if len(findings) == 24:

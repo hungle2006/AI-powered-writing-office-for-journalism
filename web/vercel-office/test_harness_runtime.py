@@ -279,3 +279,53 @@ class Harness(unittest.TestCase):
             execution_mode='assisted',nodes=[{'id':'s','role':'leo','kind':'tool','tool':'statistics',
                                               'parameters':{'values':[1,2]}}])
   self.assertNotIn('ai_workflow_runtime_create',self.calls)
+
+ def test_p1a_native_model_sees_only_exact_excerpt_label_not_page_hash(self):
+  from harness_citations import audit_indexed_draft, citations_match
+  self.wid=str(uuid.uuid4())
+  env={**self.native_env(),'OFFICE_HARNESS_ASSISTED_ENABLED':'1'}
+  def invoke(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+     'consent':True,'free':True,**data},'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  good='[web-'+'a'*24+'-0]'
+  page='['+'a'*64+']'
+  self.assertTrue(citations_match('Statement '+good,frozenset([good])))
+  self.assertFalse(citations_match('Wrong '+page,frozenset([good])))
+  self.assertFalse(citations_match('Mixed '+good+' [S1]',frozenset([good])))
+  self.assertFalse(citations_match('No citation',frozenset([good])))
+  self.assertEqual(audit_indexed_draft('2024 '+good,frozenset([good]))['warning_lines'],0)
+  from harness_citations import REFERENCE
+  from scientific_review import numeric_trace
+  trace=numeric_trace('74.736 years '+good,[(good[1:-1],'WDI','Value: 74.736 years')],references=REFERENCE)
+  self.assertEqual(trace['items'][0]['status'],'literal_match')
+  self.assertFalse(audit_indexed_draft('2024 '+page,frozenset([good]))['has_matching_reference'])
+  self.assertEqual(audit_indexed_draft('2024 '+page,frozenset([good]))['warnings'][0]['reasons'],['unknown_source_id'])
+  args={'workflow_id':self.wid}
+  invoke('create',**args,project_id=PID,project_revision=1,goal='Find and cite a public source',
+         execution_mode='assisted',nodes=[
+           {'id':'web','role':'sofia','kind':'tool','tool':'native_search','parameters':{
+            'query':'example domain','approved_public_value':'example domain','limit':1}},
+           {'id':'assisted_draft','role':'mia','kind':'model','deps':['web']},
+           {'id':'review','role':'eva','kind':'tool','tool':'review','deps':['assisted_draft']}])
+  p=invoke('preview',**args,task_id='web',version=1)
+  with patch('search_gateway.upstream',return_value=self.native_packet()):
+   invoke('step',**args,task_id='web',version=p['version'],input_sha256=p['input_sha256'])
+  q=invoke('preview',**args,task_id='assisted_draft',version=1)
+  payload=q['preview']['payload']['task']
+  self.assertIn(good,payload);self.assertIn('illustrative examples',payload)
+  for forbidden in ('a'*64,'b'*64,'c'*64,'https://example.org/','"source_ids"'):
+   self.assertNotIn(forbidden,payload)
+  self.assertIn('a'*64,json.dumps(q['preview']['context']))
+  out=invoke('step',**args,task_id='assisted_draft',version=q['version'],input_sha256=q['input_sha256'])
+  draft=next(n for n in out['workflow']['nodes'] if n['kind']=='model')
+  self.assertEqual(draft['result']['verification'],'draft_requires_citation_review')
+  self.assertEqual(draft['result']['text'],'Draft grounded in fixture [S1].')
+  self.assertEqual(len(self.invocations),1)
+
+  r=invoke('preview',**args,task_id='review',version=1)
+  self.assertIsNone(r['preview']['payload'])
+  checked=invoke('step',**args,task_id='review',version=r['version'],input_sha256=r['input_sha256'])
+  eva=next(n for n in checked['workflow']['nodes'] if n['task_id']=='review')['result']
+  self.assertFalse(eva['scientific']['citation_audit']['has_matching_reference'])
+  self.assertEqual(eva['ai_tokens'],0)
+  self.assertEqual(len(self.invocations),1)

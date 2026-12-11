@@ -124,6 +124,8 @@ def observe(wf):
             elif n['kind'] == 'model':
                 category = 'unreviewed_draft'
                 missing.append('human_review_required')
+                if result.get('verification') == 'draft_requires_citation_review':
+                    missing.append('excerpt_citation_review_required')
             else:
                 category = 'unreviewed_output'
                 missing.append('human_review_required')
