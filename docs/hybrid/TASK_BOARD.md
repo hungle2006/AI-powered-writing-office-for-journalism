@@ -1,3 +1,15 @@
+# Native Search Harness · 2026-12-11
+
+Production `a0021c7` (PR #82) is READY. Sofia Native Search → Mia completed 2/2 actual nodes and survived reload. Search used zero model tokens; Mia returned HTTP 200 with 1,200 tokens total. Current coverage is one imported public snapshot; no query-time crawl. Human citation-format review remains required because the draft used the full source ID rather than the excerpt ID. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for CI, source/packet/request evidence and rollback. Runtime mesh animation remains pending; older local-only notes below are historical.
+
+---
+
+# P1 Unified Harness · 2026-12-10
+
+Implemented durable DAG claims, bounded parallel batches, exact context approval, scoped memory CRUD, seven tool adapters, legacy AI gateway reuse and persisted office state. Release verification and remaining Native Search / mesh animation / Windows acceptance are tracked in [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md); do not mark all P1 complete.
+
+---
+
 ## Scientific Runtime — P0–P7 candidate (09/12/2026)
 
 PR [#69](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/69) extends the existing project; see [scientific runtime implementation and acceptance](SCIENTIFIC_RUNTIME_P0.md). Algorithm-first, no new AI provider or Windows install. P1–P6 implemented incrementally with bounded scopes; P7 pending exact latest CI and live authenticated acceptance. Remaining: autonomous model-selected tool loop, large/scanned PDFs, persistent semantic/vector retrieval, journal-specific templates and semantic review quality; do not label as fully finished. Production flag remains off.

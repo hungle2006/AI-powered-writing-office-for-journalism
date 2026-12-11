@@ -1,0 +1,65 @@
+"""Shared bounded execution contract; role identity never grants credentials."""
+import hashlib,json,re,uuid
+from agent_registry import ROLE_IDS,ROLE_INSTRUCTIONS
+from scientific_runtime import EngineProblem
+SCHEMA='office.harness.v1'
+STATES=('idle','planning','queued','waiting_approval','retrieving','researching','reading','analyzing','computing','writing','reviewing','waiting_dependency','paused','retryable_error','failed','cancelled','completed')
+ACTIVE=('retrieving','researching','reading','analyzing','computing','writing','reviewing')
+TOOL_ROLES={
+ 'native_search':('sofia',),'search':('sofia',),'evidence':('sofia','leo','noah','oliver','kai','mia','eva','hugo'),
+ 'citation':('oliver','kai','hugo','iris'),'statistics':('leo','noah','hugo'),
+ 'knowledge':ROLE_IDS,'review':('atlas','kai','eva','emma','luna','hugo','iris'),
+ 'publication':('luna','iris')}
+PARAMS={'native_search':{'query','limit','approved_public_value'},'search':{'query','limit','registry','approved_public_value'},'citation':{'doi','approved_public_value'},'evidence':{'query'},'knowledge':{'query'},'statistics':{'method','values','x','y','groups','observed','expected','mu','alpha'},'review':set(),'publication':{'format'}}
+PHASE={'native_search':'researching','search':'researching','citation':'retrieving','evidence':'reading','knowledge':'retrieving','statistics':'computing','review':'reviewing','publication':'writing'}
+ROLE_PHASE={'atlas':'planning','sofia':'researching','leo':'analyzing','noah':'analyzing','oliver':'reviewing','kai':'reviewing','mia':'writing','eva':'reviewing','emma':'writing','luna':'writing','hugo':'reviewing','iris':'writing'}
+def require(ok,message,status=400):
+ if not ok:raise EngineProblem(status,message)
+def encoded(value):return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
+def digest(value):return hashlib.sha256(encoded(value).encode()).hexdigest()
+def identifier(value):
+ try:require(isinstance(value,str) and str(uuid.UUID(value))==value,'Invalid UUID');return value
+ except (ValueError,TypeError,AttributeError):raise EngineProblem(400,'Invalid UUID') from None
+def public_tools():
+ out=[]
+ for name,roles in TOOL_ROLES.items():
+  properties={k:{'type':'array' if k in ('values','x','y','groups','observed','expected') else 'integer' if k=='limit' else 'number' if k in ('mu','alpha') else 'string'} for k in sorted(PARAMS[name])}
+  required={'native_search':['query','approved_public_value'],'search':['query','approved_public_value'],'citation':['doi','approved_public_value'],'evidence':['query'],'knowledge':['query'],'statistics':['values']}.get(name,[])
+  out.append({'tool_id':name,'version':'1','description':'Approved public index snapshots through the existing Native Search gateway; not whole-web or fact verification' if name=='native_search' else 'Existing bounded scientific '+name+' operation; results require review','input_schema':{'type':'object','properties':properties,'additionalProperties':False,'required':required if name!='statistics' else []},'output_schema':{'type':'object','required':['schema','operation','llm_calls','ai_tokens']},'roles':list(roles),'max_input_bytes':20000,'max_output_bytes':64000,'timeout_seconds':12 if name in ('search','citation') else 20,'estimated_ai_tokens':0,'estimated_cost':'no LLM; existing infrastructure usage, not a billing guarantee','confirmation':'exact_preview_and_public_value_for_network','availability':'owner_scoped_native_gateway' if name=='native_search' else 'scientific_runtime','error_policy':'hold; never replay ambiguous network requests'})
+
+ return out
+def parameters(role,tool,data):
+ require(tool in TOOL_ROLES and role in TOOL_ROLES[tool],'Agent is not allowed to call this tool',403)
+ require(isinstance(data,dict) and set(data)<=PARAMS[tool] and len(encoded(data).encode())<=20000,'Invalid tool parameters')
+ if tool in ('search','citation','native_search'):
+  key='doi' if tool=='citation' else 'query';value=data.get(key)
+  require(isinstance(value,str) and value.strip() and data.get('approved_public_value')==value.strip(),'Approve exact public query or DOI')
+ if tool=='native_search':
+  query=data.get('query');require(isinstance(query,str) and 1<=len(query.strip())<=180 and not any(ord(c)<32 or ord(c)==127 for c in query),'Invalid public native query')
+  require(type(data.get('limit',1)) is int and 1<=data.get('limit',1)<=3,'Native Search limit must be 1..3')
+ if tool=='publication':require(data.get('format','markdown') in ('markdown','docx','pdf','latex','html'),'Unsupported publication format')
+ return data
+
+def plan(nodes,wid,owner):
+ require(isinstance(nodes,list) and 1<=len(nodes)<=24,'Plan needs 1..24 tasks')
+ out=[];ids=set()
+ for n in nodes:
+  require(isinstance(n,dict) and set(n)<={'id','role','kind','tool','parameters','instruction','deps','memory_ids','priority'},'Unknown task fields')
+  key=n.get('id');require(isinstance(key,str) and re.fullmatch(r'[a-zA-Z0-9_-]{1,40}',key) and key not in ids,'Invalid or duplicate task ID');ids.add(key)
+  role=n.get('role');kind=n.get('kind');deps=n.get('deps',[])
+  require(role in ROLE_IDS and kind in ('tool','model'),'Invalid Agent or execution kind')
+  require(isinstance(deps,list) and all(isinstance(x,str) for x in deps) and len(deps)==len(set(deps)),'Invalid dependencies')
+  instruction=n.get('instruction','');require(isinstance(instruction,str) and len(instruction)<=2000,'Instruction limit')
+  memory=n.get('memory_ids',[]);require(isinstance(memory,list) and len(memory)<=8,'Memory reference limit');[identifier(x) for x in memory]
+  priority=n.get('priority',0);require(type(priority) is int and 0<=priority<=9,'Priority must be 0..9')
+  tool=n.get('tool');data=n.get('parameters',{})
+  if kind=='tool':parameters(role,tool,data)
+  else:require(tool is None and data=={},'Model task cannot grant a tool call')
+  out.append({'id':key,'request_id':str(uuid.uuid5(uuid.UUID(wid),owner+':'+key)),'role':role,'kind':kind,'tool':tool,'parameters':data,'instruction':instruction,'deps':deps,'memory_ids':memory,'priority':priority})
+ require(all(set(n['deps'])<=ids and n['id'] not in n['deps'] for n in out),'Unknown/self dependency')
+ done=set()
+ while len(done)<len(out):
+  ready={n['id'] for n in out if set(n['deps'])<=done}-done
+  require(bool(ready),'Cyclic task graph');done|=ready
+ require(len(encoded(out).encode())<=16000,'Plan exceeds durable workflow budget')
+ return out

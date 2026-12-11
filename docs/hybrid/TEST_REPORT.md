@@ -1,3 +1,15 @@
+# Native Search Harness · 2026-12-11
+
+Production `a0021c7` (PR #82) is READY. Sofia Native Search → Mia completed 2/2 actual nodes and survived reload. Search used zero model tokens; Mia returned HTTP 200 with 1,200 tokens total. Current coverage is one imported public snapshot; no query-time crawl. Human citation-format review remains required because the draft used the full source ID rather than the excerpt ID. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for CI, source/packet/request evidence and rollback. Runtime mesh animation remains pending; older local-only notes below are historical.
+
+---
+
+# P1 Unified Harness · 2026-12-10
+
+236 Python tests, 116 backend/UI tests and 14 npm tests passed; real disposable Cloudflare D1 passed 15 checks. Final safety, WebKit and source CI passed. Production completed the real 8-step Harness workflow and restored it after reload. New runtime claim/permission/recovery tests use actual SQL. Controlled model/browser fixtures are explicitly distinguished from live production inference. See [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md) for final release evidence.
+
+---
+
 ## Unified Harness H0 regression contract
 
 The original #67 head failed stale HTTP, bundle and WebKit checks. The candidate asserts HTTP 400 before reservation or fallback and no legacy button; Local and guarded alternatives remain. These tests never call a model or Modal GPU. See [Unified Agent Harness](UNIFIED_AGENT_HARNESS.md).

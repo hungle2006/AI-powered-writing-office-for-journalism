@@ -7,7 +7,7 @@ async function start(){
  await waitForNavIdle();
  scheduled=false;
  if(!officeVisible(panel,document.body)||pending||loaded)return;
- pending=import('./app.mjs?v=performance-3').then(()=>{
+ pending=import('./app.mjs?v=performance-4-motion').then(()=>{
   loaded=true;
   if(replayRequested){replayRequested=false;$('replay-start').click()}
  }).catch(error=>{

@@ -40,6 +40,56 @@ try{
   await page.waitForFunction(()=>document.querySelectorAll('#agents .cloud-role-status').length===0);
   assert.equal(summaryRequests,1);
   console.log('OFFICE_TASK_SNAPSHOT PASS: real renderer roles, explicit fixture refresh, selected detail, clear on close');
+  let runtimeState='writing',runtimeReads=0;
+  const trigger=async type=>page.evaluate(type=>{const channel=new BroadcastChannel('office-harness');channel.postMessage({type});channel.close()},type);
+  const readMotion=()=>page.evaluate(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia'));
+  await page.unroute('**/api/cloud');
+  await page.route('**/api/cloud',async route=>{
+   assert.deepEqual(route.request().postDataJSON(),{action:'ai_account_harness_overview'});
+   runtimeReads++;
+   const as_of=Math.floor(Date.now()/1000),t={agent_id:'sofia',state:runtimeState,timestamp:as_of,task_id:'fixture',workflow_id:'fixture',goal:'Synthetic browser fixture'};
+   if(runtimeState==='expired'){t.state='writing';t.timestamp-=241;}
+   await route.fulfill({contentType:'application/json',body:JSON.stringify({schema:'office.harness-overview.v1',as_of,tasks:[t]})});
+  });
+  await page.locator('#team-toggle').click();
+  await page.getByRole('button',{name:'Đọc trạng thái',exact:true}).click();
+  await page.waitForFunction(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia')?.motion.active);
+  const live=await readMotion();assert.equal(live.motion.source,'checkpoint');
+  await page.waitForFunction(start=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia').clipTime!==start,live.clipTime);
+  await page.locator('#agents [data-id=sofia]').click();
+  await page.locator('#agents [data-id=sofia] .harness-role-status').filter({hasText:'Đang tạo bản nháp'}).waitFor();
+  await page.locator('#natural-status').filter({hasText:'Đang tạo bản nháp · theo checkpoint D1'}).waitFor({state:'attached'});
+  await page.locator('#team-close').click();
+  assert.equal((await readMotion()).motion.active,true,'Scene remains visible even with the details drawer closed');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>window.officeBehaviorDiagnostics().reducedMotion);
+  const still=await readMotion();await page.waitForTimeout(300);assert.equal((await readMotion()).clipTime,still.clipTime);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  runtimeState='waiting_approval';await trigger('changed');
+  await page.waitForFunction(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia')?.motion.active===false);
+  assert.match((await readMotion()).motion.label,/Chờ xác nhận/);
+  runtimeState='expired';await trigger('execution-requested');
+  await page.waitForFunction(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia')?.motion.source==='stale');
+  assert.equal((await readMotion()).motion.active,false);
+  runtimeState='completed';await trigger('changed');
+  await page.waitForFunction(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia')?.motion.label.startsWith('Đã ghi nhận kết quả'));
+  await page.locator('#writing-tab').click();
+  await page.locator('#writing-panel').waitFor({state:'visible'});
+  await page.locator('#office-panel').waitFor({state:'hidden'});
+  await page.waitForFunction(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia')?.motion.source==='ambient');
+  // Count new browser requests only after the route transition, not a request already
+  // issued while visible whose interception callback runs during navigation.
+  let hiddenReads=0;
+  const observeHidden=req=>{if(req.url().endsWith('/api/cloud'))hiddenReads++};
+  page.on('request',observeHidden);
+  await trigger('execution-requested');
+  await page.waitForTimeout(300);
+  page.off('request',observeHidden);
+  assert.equal(hiddenReads,0,'Hidden office does not start checkpoint requests');
+  assert.equal((await readMotion()).motion.source,'ambient');
+  await page.locator('#office-tab').click();
+  console.log('OFFICE_CHECKPOINT_MOTION PASS: actual GLTF clip time, confirmed runtime, expiry, reduced motion and no hidden reads');
+
   const background=()=>page.locator('#viewport').evaluate(el=>getComputedStyle(el).backgroundImage);
   async function checkPalette(width, height, expected) {
    await page.setViewportSize({width,height});

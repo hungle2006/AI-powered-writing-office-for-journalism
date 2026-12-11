@@ -19,3 +19,57 @@ test('skip exact duplicate and preserve changed text as distinct',()=>{
  assert.throws(()=>importPdfPages(rows,result,'1'));
  assert.equal(importPdfPages(rows,{...result,pages:[{page:1,text:'Bản OCR đã sửa'}]},'1').rows.length,2);
 });
+
+test('Cloud controller resets selection on saved result changes and never autosaves',async t=>{
+ const nodes=new Map();
+ const make=()=>({
+  value:'',textContent:'',checked:false,hidden:false,files:[],dataset:{},children:[],
+  replaceChildren(...items){this.children=items}, append(...items){this.children.push(...items)},
+  add(...items){this.children.push(...items)},setAttribute(){},removeAttribute(){},
+ });
+ const el=id=>nodes.get(id)||nodes.set(id,make()).get(id);
+ const calls=[];
+ const second={...result,pages:[{page:7,text:'Trang 7'},{page:8,text:'Trang 8'}]};
+ const project={id:'fixture',revision:3,topic:'Fixture',kind:'news',status:'draft',sources:[],
+   scientific_records:[
+    {record_id:'first',operation:'evidence',project_revision:2,created_at:'2026-12-11',result},
+    {record_id:'second',operation:'evidence',project_revision:3,created_at:'2026-12-11',result:second},
+    {record_id:'stats',operation:'statistics',project_revision:3,created_at:'2026-12-11',result:{count:2}},
+   ]};
+ const versions=new Map([
+  ['document',{getElementById:el,querySelector:()=>make(),querySelectorAll:()=>[],createElement:make}],
+  ['window',{addEventListener(){}}],['Option',class {constructor(text,value){Object.assign(this,{text,value})}}],
+  ['fetch',async(_url,request)=>{
+   const body=JSON.parse(request.body);calls.push(body.action);
+   const data={status:{user:{id:'owner'}},list:{projects:[project]},get:{project},history:{revisions:[]}}[body.action];
+   assert.ok(data,'Unexpected request '+body.action);
+   return {ok:true,json:async()=>data};
+  }],
+ ]);
+ for(const [key,value] of versions){const old=Object.getOwnPropertyDescriptor(globalThis,key);
+  Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
+  t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key]);
+ }
+ await import('./public/cloud-google.mjs?ocr-ui-test');
+ await new Promise(resolve=>setImmediate(resolve));
+ await el('cloud-projects').children[0].onclick();
+ const showRecord=id=>{el('scientific-record-list').value=id;el('scientific-record-open').onclick()};
+ showRecord('first');
+ assert.match(el('scientific-page-options').textContent,/1, 2, 3, 4/);
+ el('scientific-pages').value='2,4';
+ showRecord('second');
+ assert.equal(el('scientific-pages').value,'7,8');
+ showRecord('stats');
+ assert.equal(el('scientific-page-label').hidden,true);
+ assert.equal(el('scientific-pages').value,'');
+ showRecord('first');
+ el('scientific-pages').value='2,4';el('scientific-pages').oninput();
+ el('scientific-add-page').onclick();
+ const rows=JSON.parse(el('sources').value);
+ assert.deepEqual(rows.map(r=>r.text),['Đà Nẵng','Kết luận']);
+ assert.ok(rows.every(r=>r.title.includes(result.source_sha256)));
+ assert.match(el('scientific-status').textContent,/Đã thêm 2 trang/);
+ assert.equal(el('scientific-add-page').disabled,true);
+ assert.equal(el('approve').disabled,true);
+ assert.deepEqual(calls,['status','list','get','history']);
+});

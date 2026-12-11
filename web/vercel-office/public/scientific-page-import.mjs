@@ -19,7 +19,11 @@ export function importPdfPages(rows,result,selection){
  if(new TextEncoder().encode(JSON.stringify(next)).length>220000)throw Error('Tổng dung lượng nguồn vượt giới hạn 220 KB');
  return {rows:next,added:fresh.length,duplicates:selected.length-fresh.length};
 }
+export function availablePdfPages(result){
+ if(!Array.isArray(result?.pages))return [];
+ return [...new Set(result.pages.filter(p=>Number.isInteger(p?.page)&&p.page>=1&&p.page<=100&&typeof p.text==='string'&&p.text.trim()&&p.text.length<=10000).map(p=>p.page))];
+}
 export function defaultPdfPages(result,existingCount){
  if(!Number.isInteger(existingCount)||existingCount<0||existingCount>=12)return '';
- return (result?.pages||[]).filter(p=>Number.isInteger(p?.page)&&p.page>=1&&p.page<=100&&typeof p.text==='string'&&p.text.trim()&&p.text.length<=10000).slice(0,12-existingCount).map(p=>p.page).join(',');
+ return availablePdfPages(result).slice(0,12-existingCount).join(',');
 }

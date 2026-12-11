@@ -1,0 +1,51 @@
+{
+  "schema": "office.native-harness.acceptance.v1",
+  "commit": "a0021c761e6e89c0de35ed54d8372246edbccf19",
+  "deployment": "dpl_G7VQGzQqGsBYPdceyfnDfA7iK6n1",
+  "workflow_id": "6cd37af8-070a-44b6-a438-618aade05fe5",
+  "reloaded_in_browser": true,
+  "source_scope": "Existing imported public snapshot only; query did not crawl",
+  "model_quality_note": "The draft cited the correct full source ID instead of the requested excerpt evidence ID. Human citation-format review is still required.",
+  "tasks": [
+    {
+      "task_id": "draft",
+      "request_id": "b8880e28-27ea-5ce1-bb49-5a6ba0f38e3e",
+      "role": "mia",
+      "tool": null,
+      "state": "completed",
+      "attempts": 1,
+      "llm_calls": 1,
+      "algorithm_ai_tokens": null,
+      "http_status": 200,
+      "usage": {
+        "prompt_tokens": 1055,
+        "completion_tokens": 145,
+        "total_tokens": 1200
+      },
+      "model": "gemini-3.5-flash-lite",
+      "packet_sha256": null,
+      "source_id": null,
+      "evidence_id": null,
+      "source_url": null,
+      "source_fetched_at": null
+    },
+    {
+      "task_id": "native",
+      "request_id": "7275242e-79f5-5439-aba6-5c7a1f95094c",
+      "role": "sofia",
+      "tool": "native_search",
+      "state": "completed",
+      "attempts": 1,
+      "llm_calls": 0,
+      "algorithm_ai_tokens": 0,
+      "http_status": null,
+      "usage": null,
+      "model": null,
+      "packet_sha256": "ea0cad37279c60dc9dd4f553cc944d01dd71a01bef69a0cc43238057c2bc99d9",
+      "source_id": "f9d5ade3024b92103b8bcd0cdcd6e74fb53678fe7de66280303b0ffd41a5d0c7",
+      "evidence_id": "web-f9d5ade3024b92103b8bcd0c-0",
+      "source_url": "https://example.org/",
+      "source_fetched_at": "2026-12-10T07:36:18.995099+00:00"
+    }
+  ]
+}

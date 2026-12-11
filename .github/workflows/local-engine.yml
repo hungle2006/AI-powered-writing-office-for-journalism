@@ -28,6 +28,10 @@ jobs:
       - run: python -m unittest discover -s web/vercel-office -p test_live_ai.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_fixture_http.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_account_ai.py -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: python -m unittest discover -s web/vercel-office -p test_harness_runtime.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_workflow_account.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_decision_engine.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_decision_intelligence.py -v
@@ -40,6 +44,8 @@ jobs:
       - run: python -m unittest discover -s web/vercel-office -p test_device_gateway.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_cloud_routes.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_runtime.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_scientific_tool_runtime.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_search_gateway.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_downloads.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_google_gateway.py -v
       - run: python backend/cloudflare/test_schema.py
@@ -58,11 +64,11 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node web/vercel-office/test_evidence_review.mjs
-      - run: node --test web/vercel-office/test_scientific_page_import.mjs
-      - run: node --test web/vercel-office/test_account_ui.mjs web/vercel-office/test_agent_account_ui.mjs web/vercel-office/test_workflow_ui.mjs web/vercel-office/test_settings_vault_ui.mjs web/vercel-office/test_editor_versions.mjs web/vercel-office/test_office_task_state.mjs
+      - run: node --test web/vercel-office/test_native_search_panel.mjs web/vercel-office/test_scientific_page_import.mjs
+      - run: node --test web/vercel-office/test_harness_state.mjs web/vercel-office/test_account_ui.mjs web/vercel-office/test_agent_account_ui.mjs web/vercel-office/test_workflow_ui.mjs web/vercel-office/test_settings_vault_ui.mjs web/vercel-office/test_editor_versions.mjs web/vercel-office/test_office_task_state.mjs
       - run: npm test
       - run: node --check web/vercel-office/public/app.mjs && node --check web/vercel-office/public/office-bootstrap.mjs && node --check web/vercel-office/public/editor.mjs
-      - run: node --test backend/ai-cloud/worker.test.mjs backend/ai-cloud/decision-analysis.test.mjs backend/cloudflare/ai-decisions.test.mjs backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs backend/cloudflare/ai-tasks.test.mjs backend/cloudflare/google-contract.test.mjs
+      - run: node --test backend/cloudflare/workflow-runtime.test.mjs backend/ai-cloud/worker.test.mjs backend/ai-cloud/decision-analysis.test.mjs backend/cloudflare/ai-decisions.test.mjs backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs backend/cloudflare/ai-tasks.test.mjs backend/cloudflare/google-contract.test.mjs
 
   desktop-download-browser:
     runs-on: windows-latest

@@ -1,0 +1,21 @@
+{
+  "schema": "office.harness.d1-acceptance.v1",
+  "databaseId": "215364ef-c7c7-4e13-879b-7b359318190b",
+  "isolated": true,
+  "passed": 12,
+  "checks": [
+    "concurrent idempotent creation",
+    "owner isolation",
+    "atomic single winner",
+    "second independent claim",
+    "owner concurrency maximum two",
+    "late completion cannot uncancel",
+    "cancel cannot resume",
+    "duplicate completion rejected",
+    "scoped memory write",
+    "memory stale version",
+    "memory TTL expiry",
+    "foreign key integrity"
+  ],
+  "liveInference": false
+}

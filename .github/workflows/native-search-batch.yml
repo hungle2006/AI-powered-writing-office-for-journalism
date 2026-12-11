@@ -1,0 +1,43 @@
+name: Native Search GitHub batch
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/native-search-batch.yml'
+      - 'services/search_engine/**'
+      - 'backend/native-search/**'
+      - 'web/vercel-office/search_gateway.py'
+      - 'web/vercel-office/test_search_gateway.py'
+permissions:
+  contents: read
+concurrency:
+  group: native-search-batch
+  cancel-in-progress: false
+jobs:
+  reviewed-public-snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test Worker and native gateway with FTS5
+        run: |
+          node --test backend/native-search/worker.test.mjs
+          (cd web/vercel-office && python -m unittest test_search_gateway)
+      - name: Collect reviewed public snapshots
+        run: python -m services.search_engine.batch --corpus --output "$RUNNER_TEMP/native-search-batch.json"
+      - name: Validate snapshot against the Cloudflare import contract
+        run: python backend/native-search/prepare_batch.py --corpus "$RUNNER_TEMP/native-search-batch.json" >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-search-public-batch
+          path: ${{ runner.temp }}/native-search-batch.json
+          retention-days: 7
+          if-no-files-found: error

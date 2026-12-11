@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {checkDraftCitations,renderDraftCitations} from './public/harness-citation-review.mjs';
+
+const id='web-'+'a'.repeat(24)+'-0', other='web-'+'b'.repeat(24)+'-1';
+const row={evidence_id:id,excerpt:'literal excerpt',verification:'retrieved_not_fact_verified',body_sha256:'c'.repeat(64),url:'https://example.org/',title:'Example'};
+const step=(task_id,source,state='completed')=>({task_id,state,tool:'native_search',result:{native_search:{schema:'office.harness-native.v1',packet:{schema:'office.web-evidence.v1',sources:[source]}}}});
+const wf={project_id:'project',project_revision:4,nodes:[step('native',row),step('unrelated',{...row,evidence_id:other})]};
+const project={id:'project',revision:4,sources:[{}]}, model={input:{deps:['native']}};
+
+test('deduplicates syntax and matches only exact direct Native dependencies and project revision',()=>{
+ const rows=checkDraftCitations(`[${id}] [S1] [S00] [S2] [${other}] [${id}] [web-invalid]`,model,wf,project);
+ assert.deepEqual(rows.map(({id,kind})=>[id,kind]),[[id,'native'],['S1','project'],['S00','unresolved'],['S2','unresolved'],[other,'unresolved'],['web-invalid','unresolved']]);
+ assert.equal(rows[0].source.excerpt,'literal excerpt');
+ assert.deepEqual(checkDraftCitations('[S1]',model,wf,{...project,revision:5}),[{id:'S1',kind:'unresolved'}]);
+ assert.deepEqual(checkDraftCitations('no references',model,wf,project),[]);
+});
+test('incomplete and conflicting checkpoints cannot make an ID matched',()=>{
+ assert.equal(checkDraftCitations(`[${id}]`,model,{...wf,nodes:[step('native',row,'failed')]},project)[0].kind,'unresolved');
+ const model2={input:{deps:['native','native2']}};
+ const conflict=step('native2',{...row,excerpt:'different literal excerpt'});
+ assert.equal(checkDraftCitations(`[${id}]`,model2,{...wf,nodes:[wf.nodes[0],conflict]},project)[0].kind,'unresolved');
+});
+test('render treats excerpts as text, suppresses unsafe links and never labels claims approved',()=>{
+ const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}})};
+ const root=doc.createElement('div');
+ renderDraftCitations(root,[{id,kind:'native',source:{...row,excerpt:'<img src=x>',url:'javascript:alert(1)'}},{id:other,kind:'native',source:row}]);
+ assert.match(root.children[0].textContent,/không phê duyệt xuất bản/);
+ const [unsafe,safe]=root.children[1].children;
+ assert.equal(unsafe.children.find(c=>c.tag==='blockquote').textContent,'<img src=x>');
+ assert.equal(unsafe.children.some(c=>c.tag==='a'),false);
+ assert.equal(safe.children.find(c=>c.tag==='a').href,'https://example.org/');
+ renderDraftCitations(root,[]);
+ assert.match(root.children[1].textContent,/Chưa thấy mã nguồn/);
+});
+
+test('a full snapshot ID suggests only an unambiguous excerpt and remains unapproved',()=>{
+ const full='a'.repeat(64), exact={...row,id:full};
+ const view={...wf,nodes:[step('native',exact)]};
+ const refs=checkDraftCitations(`[${full}] [web-${full}]`,model,view,project);
+ assert.deepEqual(refs.map(x=>x.kind),['source-only','source-only']);
+ assert.equal(refs[0].source.evidence_id,id);
+ view.nodes[0].result.native_search.packet.sources.push({...exact,evidence_id:'web-'+'a'.repeat(24)+'-20'});
+ assert.deepEqual(checkDraftCitations(`[${full}]`,model,view,project),[{id:full,kind:'unresolved'}]);
+});

@@ -2,7 +2,7 @@ name: Native Search live smoke
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['services/search_engine/**', 'scripts/smoke_native_search.py', '.github/workflows/native-search-live.yml']
+    paths: ['services/search_engine/**', 'scripts/smoke_native_search.py', 'web/vercel-office/public/native-search-panel.mjs', 'web/vercel-office/test_native_search_panel.mjs', '.github/workflows/native-search-live.yml']
 permissions:
   contents: read
 concurrency:

@@ -1,0 +1,29 @@
+services:
+  search:
+    build:
+      context: ../..
+      dockerfile: services/search_engine/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      OFFICE_SEARCH_TOKEN: "${OFFICE_SEARCH_TOKEN:?Set OFFICE_SEARCH_TOKEN locally}"
+    volumes:
+      - index:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD","python","-m","services.search_engine.server","--check"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  index:

@@ -1,3 +1,15 @@
+# Native Search Harness · 2026-12-11
+
+Production `a0021c7` (PR #82) is READY. Sofia Native Search → Mia completed 2/2 actual nodes and survived reload. Search used zero model tokens; Mia returned HTTP 200 with 1,200 tokens total. Current coverage is one imported public snapshot; no query-time crawl. Human citation-format review remains required because the draft used the full source ID rather than the excerpt ID. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for CI, source/packet/request evidence and rollback. Runtime mesh animation remains pending; older local-only notes below are historical.
+
+---
+
+# P1 Unified Harness · 2026-12-10
+
+The P1 execution layer extends existing ai_workflows with durable DAG nodes and scoped memory, then reuses account_ai/live_ai and scientific_runtime. Browser requests still use the same Google session/HMAC/OIDC boundary. See [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md) for boundaries and diagrams.
+
+---
+
 # Kiến trúc mục tiêu
 
 ## Checkpoint 04/12/2026 — canonical routes and offline inputs
