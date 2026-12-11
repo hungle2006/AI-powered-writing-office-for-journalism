@@ -57,7 +57,8 @@ try{
   const live=await readMotion();assert.equal(live.motion.source,'checkpoint');
   await page.waitForFunction(start=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia').clipTime!==start,live.clipTime);
   await page.locator('#agents [data-id=sofia]').click();
-  await page.locator('#natural-status').filter({hasText:'Đang tạo bản nháp · theo checkpoint D1'}).waitFor();
+  await page.locator('#agents [data-id=sofia] .harness-role-status').filter({hasText:'Đang tạo bản nháp'}).waitFor();
+  await page.locator('#natural-status').filter({hasText:'Đang tạo bản nháp · theo checkpoint D1'}).waitFor({state:'attached'});
   await page.locator('#team-close').click();
   assert.equal((await readMotion()).motion.active,true,'Scene remains visible even with the details drawer closed');
   await page.emulateMedia({reducedMotion:'reduce'});
