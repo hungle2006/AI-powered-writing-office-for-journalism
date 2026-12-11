@@ -7,6 +7,11 @@ const hash = async str => new Uint8Array(await crypto.subtle.digest('SHA-256', e
 const hex = bytes => Array.from(bytes, n=>n.toString(16).padStart(2,'0')).join('');
 const reply = (status,body)=>new Response(JSON.stringify(body),{status,headers});
 const latest = 'SELECT native_batch_page.* FROM native_batch_page';
+const corpus = 'SELECT s.id,s.url,s.title,s.body,s.body_sha256,s.raw_sha256,s.fetched_at FROM native_corpus_snapshot s';
+const active = 's.id IN (SELECT j.value FROM native_corpus_active a, json_each(a.ids) j WHERE a.slot=1)';
+const reviewed = new Set(['https://example.org/',
+  'https://api.worldbank.org/v2/country/VNM/indicator/SP.POP.TOTL?date=2024&format=json',
+  'https://api.worldbank.org/v2/country/VNM/indicator/SP.DYN.LE00.IN?date=2024&format=json']);
 const token = /^[A-Za-z0-9_-]{32,128}$/;
 const idPattern = /^[a-f0-9]{64}$/;
 const keys = (obj,allowed,required=allowed) => obj && typeof obj==='object' && !Array.isArray(obj)
@@ -47,7 +52,7 @@ function canonical(value) {
 }
 
 async function excerpt(row,offset,length) {
-  if (row.url!=='https://example.org/' || hex(await hash(row.body))!==row.body_sha256) throw new Error('Invalid stored source');
+  if (!reviewed.has(row.url) || hex(await hash(row.body))!==row.body_sha256) throw new Error('Invalid stored source');
   const {body,slot: _slot,...data}=row;
   return {...data,offset,excerpt:Array.from(body).slice(offset,offset+length).join(''),verification};
 }
@@ -57,18 +62,38 @@ function getTerms(query) {
   return [...new Set(fold(query).match(/[\p{L}\p{N}]+/gu)||[])].slice(0,24);
 }
 
-async function indexed(db,terms,length) {
+function snippetOffset(body, terms) {
+  // JavaScript string positions are UTF-16, but evidence positions are Unicode code points.
+  const positions=[];
+  let original=0;
+  for (const char of body) {
+    const length=fold(char).length;
+    for(let j=0;j<length;j++) positions.push(original);
+    original++;
+  }
+  const normalized=fold(body);
+  let hit=Infinity;
+  for(const word of terms) {
+    const at=normalized.indexOf(word);
+    if(at>=0) hit=Math.min(hit, positions[at]??0);
+  }
+  return Number.isFinite(hit)?Math.max(0,hit-100):0;
+}
+
+async function indexed(db,terms,length,limit,multi) {
   if (!terms.length) return [];
   const condition=terms.map(word=>'"'+word+'"').join(' AND ');
-  const row=await db.prepare(latest+' JOIN native_batch_fts ON native_batch_page.slot=native_batch_fts.rowid WHERE native_batch_fts MATCH ? LIMIT 1').bind(condition).first();
-  if(!row)return [];
-  const chars=Array.from(row.body);
-  let hit=-1;
-  const lower=fold(row.body);
-  for(const word of terms){ const at=lower.indexOf(word); if(at>=0&&(hit<0||at<hit))hit=at; }
-  // Display offsets are always in code points of the stored original body.
-  const start=hit<0?0:Math.max(0,Math.min(chars.length,hit)-100);
-  return [await excerpt(row,start,length)];
+  let rows;
+  if (multi) {
+    const result=await db.prepare(corpus+' JOIN native_corpus_fts f ON f.rowid=s.seq WHERE '+
+      active+' AND native_corpus_fts MATCH ? ORDER BY bm25(native_corpus_fts,4,1),s.url LIMIT ?')
+      .bind(condition,limit).all();
+    rows=result.results;
+  } else {
+    const row=await db.prepare(latest+' JOIN native_batch_fts ON native_batch_page.slot=native_batch_fts.rowid WHERE native_batch_fts MATCH ? LIMIT 1').bind(condition).first();
+    rows=row?[row]:[];
+  }
+  return Promise.all(rows.map(row=>excerpt(row,snippetOffset(row.body,terms),length)));
 }
 
 export default {
@@ -76,9 +101,11 @@ export default {
     if (request.headers.has('origin') || !await authenticated(request,env.OFFICE_SEARCH_TOKEN)) return reply(401,{error:'Unauthorized'});
     const url=new URL(request.url);
     if(url.search) return reply(404,{error:'Unknown route'});
+    const multi=env.SEARCH_CORPUS_VERSION==='2';
     try {
       if(request.method==='GET'&&url.pathname==='/v1/status') {
-        const row=await env.SEARCH_DB.prepare('SELECT count(*) AS pages FROM native_batch_page').first();
+        const row=await env.SEARCH_DB.prepare(multi?'SELECT count(*) AS pages FROM native_corpus_snapshot s WHERE '+active:
+          'SELECT count(*) AS pages FROM native_batch_page').first();
         return reply(200,{pages:row.pages,frontier:{},scope});
       }
       if(request.method!=='POST'||!['/v1/research','/v1/tools/execute'].includes(url.pathname)) return reply(404,{error:'Unknown route'});
@@ -90,14 +117,15 @@ export default {
       if (!research && arg.name==='web_read') {
         if (!keys(args,['id','offset','length'],['id'])||typeof args.id!=='string'||!idPattern.test(args.id)
           || !integer(args.offset??0,0,100000)||!integer(args.length??1200,1,4000)) return reply(400,{error:'Invalid request'});
-        const row=await env.SEARCH_DB.prepare(latest+' WHERE id=?').bind(args.id).first();
+        const row=(multi && await env.SEARCH_DB.prepare(corpus+' WHERE s.id=?').bind(args.id).first()) ||
+          await env.SEARCH_DB.prepare(latest+' WHERE id=?').bind(args.id).first();
         return row?reply(200,await excerpt(row,args.offset??0,args.length??1200)):reply(404,{error:'Unknown source'});
       }
       if ((!research&&arg.name!=='web_search')||!keys(args,['query','limit'],['query'])
           ||!integer(args.limit??5,1,research?5:20)) return reply(400,{error:'Invalid request'});
       let queryTerms;
       try { queryTerms=getTerms(args.query); } catch { return reply(400,{error:'Invalid query'}); }
-      const sources=await indexed(env.SEARCH_DB,queryTerms,research?700:800);
+      const sources=await indexed(env.SEARCH_DB,queryTerms,research?700:800,args.limit??5,multi);
       if(!research)return reply(200,{results:sources,scope});
       const packet={schema:'office.web-evidence.v1',query:args.query,sources:sources.map(row=>({
         evidence_id:'web-'+row.id.slice(0,24)+'-'+row.offset,...row

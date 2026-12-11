@@ -67,11 +67,13 @@ class PinnedHTTPS(http.client.HTTPSConnection):
 def _fetch_https(url):
     url = canonical(url)
     p = urlsplit(url)
+    reviewed_wdi = (p.hostname == "api.worldbank.org" and p.query == "date=2024&format=json" and
+                    p.path in ("/v2/country/VNM/indicator/SP.POP.TOTL", "/v2/country/VNM/indicator/SP.DYN.LE00.IN"))
     address = resolve_public(p.hostname)[0]
     conn = PinnedHTTPS(p.hostname,address)
     try:
         conn.request("GET",p.path+("?" + p.query if p.query else ""),headers={
-            "User-Agent":UA+"/0.1", "Accept":"text/html,text/plain,application/xml,text/xml,application/rss+xml,application/atom+xml",
+            "User-Agent":UA+"/0.1", "Accept":("application/json" if reviewed_wdi else "text/html,text/plain,application/xml,text/xml,application/rss+xml,application/atom+xml"),
             "Accept-Encoding":"identity", "Connection":"close"})
         r = conn.getresponse()
         status = r.status
@@ -80,11 +82,12 @@ def _fetch_https(url):
             return status,content_type,b"","",None
         if r.getheader("Content-Encoding","identity").lower() != "identity":
             raise FetchError("Unsupported encoding","unsupported_content_encoding")
-        if content_type not in ("text/html","text/plain","application/xhtml+xml","application/xml","text/xml","application/rss+xml","application/atom+xml"):
+        if not (reviewed_wdi and content_type == "application/json") and content_type not in ("text/html","text/plain","application/xhtml+xml","application/xml","text/xml","application/rss+xml","application/atom+xml"):
             raise FetchError("Unsupported media","unsupported_media")
         # Cap bytes; no auto-decompression.
-        raw = r.read(MAX_BYTES+1)
-        if len(raw)>MAX_BYTES:
+        limit = 16_000 if reviewed_wdi else MAX_BYTES
+        raw = r.read(limit+1)
+        if len(raw)>limit:
             raise FetchError("Body too large","body_limit")
         return status,content_type,raw,r.getheader("X-Robots-Tag",""),r.headers.get_content_charset()
     except TimeoutError as exc:
