@@ -5,7 +5,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 from agent_registry import ROLE_IDS as ROLES, ROLE_INSTRUCTIONS
 from provider_policy import ENDPOINTS,task_model_allowed,test_providers,valid_model,target
-from token_policy import output_budget
+from token_policy import harness_output_budget
 # A 503 may be returned after inference began. Only an explicit rate-limit
 # rejection is safe to route to a second provider without human review.
 RETRY={429}
@@ -130,11 +130,11 @@ def validate_slot(s):
  return (p,m,c)
 def diagnostic_report(diag,start,code):
  return {**diag,"code":code,"elapsed_ms":max(0,min(300000,round((time.monotonic()-start)*1000)))}
-def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None):
+def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,assisted=False):
  # Model path is a single resource segment, never an arbitrary URL.
  model=slot[1].removeprefix("models/")
  if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,159}",model):raise Problem(400,"Gemini model ID không hợp lệ")
- budget,budget_policy=output_budget(slot[0],slot[1],role,task,mode)
+ budget,budget_policy=harness_output_budget(slot[0],slot[1],role,task,mode,assisted)
  cfg={"maxOutputTokens":budget,"candidateCount":1}
  if re.match(r"^gemini-(?:3|4)(?:[.\-]|$)",model):cfg["thinkingConfig"]={"thinkingLevel":"LOW","includeThoughts":False}
  payload={"contents":[{"role":"user","parts":[{"text":task}]}],"generationConfig":cfg}
@@ -238,7 +238,7 @@ def cohere_chat_output(data):
  tokens=usage.get("tokens") if isinstance(usage,dict) else None
  metadata={"prompt_tokens":tokens.get("input_tokens"),"completion_tokens":tokens.get("output_tokens")} if isinstance(tokens,dict) else {}
  return {"usage":metadata,"choices":[{"index":0,"finish_reason":reason,"message":{"content":text,"tool_calls":message.get("tool_calls")}}]}
-def call_provider(slot,key,role,task,mode,progress=None,*,step_deadline=None):
+def call_provider(slot,key,role,task,mode,progress=None,*,step_deadline=None,assisted=False):
  start=time.monotonic()
  deadline=start+STEP_PROVIDER_BUDGET_SECONDS if mode=="task" else None
  if deadline is not None and step_deadline is not None:deadline=min(deadline,step_deadline)
@@ -246,8 +246,8 @@ def call_provider(slot,key,role,task,mode,progress=None,*,step_deadline=None):
  # The connection test is intentionally simple. Use the same provider/credential,
  # but do not spend an editorial task's context on a one-word smoke test.
  messages=[{"role":"user","content":task}] if mode=="test" else [{"role":"system","content":system},{"role":"user","content":task}]
- if slot[0]=="Google Gemini":return gemini_stream(slot,key,system,role,task,mode,progress,deadline)
- budget,budget_policy=output_budget(slot[0],slot[1],role,task,mode)
+ if slot[0]=="Google Gemini":return gemini_stream(slot,key,system,role,task,mode,progress,deadline,assisted=assisted)
+ budget,budget_policy=harness_output_budget(slot[0],slot[1],role,task,mode,assisted)
  timeout=25 if deadline is None else max(0,round(deadline-start,3))
  try:url,model=target(slot[0],slot[1])
  except ValueError:raise Problem(400,"Provider hoặc model không hợp lệ") from None

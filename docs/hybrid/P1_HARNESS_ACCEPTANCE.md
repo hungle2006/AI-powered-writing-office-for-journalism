@@ -66,3 +66,7 @@ Production memory CRUD verified a synthetic project note saved at version 1 and 
 ## Rollback
 
 Verified pre-release web rollback: deployment `dpl_4Uc7TuBTxFJ6xk8AAB9FTspLBfmu`, main `94f5eda`. Keep that deployment. Disable `OFFICE_HARNESS_ENABLED` in the web gateway first to stop new Harness calls, restore the previous web/Worker code if needed, and retain the additive D1 tables/checkpoints. Never drop serving D1 or revert user project revisions. Legacy AI tasks, vault, Scientific Runtime and ordinary workflows remain on their established routes.
+
+## P1-A checkpoint
+
+The earlier Manual Harness receipts are unchanged and do not constitute Autonomous Execution acceptance. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).

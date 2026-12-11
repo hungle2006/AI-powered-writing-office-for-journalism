@@ -9,8 +9,10 @@ from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROL
     public_tools,parameters,plan,require,identifier,encoded,digest)
 from scientific_runtime import run as scientific_run,EngineProblem
 import harness_native
+import harness_assisted
+from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_MODEL_LIMIT
 
-MUTATIONS={'create','preview','step','run_ready','retry','control','memory_put','memory_delete'}
+MUTATIONS={'create','preview','step','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete'}
 
 def project_snapshot(p):
  return {k:p.get(k) for k in ('id','revision','topic','kind','draft','sources','scientific_records')}
@@ -21,6 +23,7 @@ def catalogue(env,owner=None):
                    'tools':[t['tool_id'] for t in public_tools() if r in t['roles']],
                    'input_contract':SCHEMA,'output_contract':'office.harness-result.v1','token_budget':'existing token_policy at exact dispatch'} for r in ROLE_IDS],
          'tools':[{**t,'available':harness_native.configured(owner,env) if t['tool_id']=='native_search' else env.get('OFFICE_SCIENTIFIC_ENABLED')=='1'} for t in public_tools()],
+         'assisted':env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1',
          'limits':{'tasks':24,'parallel':2,'checkpoint_bytes':64000,'model_input_utf16':6000,'job_retention':'existing owner workflow history; explicit memory TTL 1 minute–30 days'},
          'native_search':'owner-scoped indexed public snapshots; explicit query approval; no crawl at request time','gpu':'explicit existing Modal decision approval only; never execution fallback'}
 
@@ -59,6 +62,16 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    require(data.get('scope')!='agent' or data.get('agent_id') in ROLE_IDS,'Choose an Agent for Agent memory')
    if data.get('scope') in ('working','session'):data['session_id']=session_id
   return call('ai_workflow_'+action,project_id=pid,**data)
+ if action in ('assisted_plan','assisted_observe'):
+  require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
+  require(d.get('expected_owner')==owner and d.get('free') is True,'Cần đúng tài khoản và Free Only',409)
+  if action=='assisted_plan':
+   goal=d.get('goal')
+   require(isinstance(goal,str) and 1<=len(goal.strip().encode('utf-16-le',errors='surrogatepass'))//2<=1500
+           and not any(0xd800<=ord(c)<=0xdfff for c in goal),'Invalid goal')
+   return harness_assisted.suggest(goal.strip(),d.get('inputs',{}),catalogue(env,owner)['tools'])
+  wid=identifier(d.get('workflow_id'))
+  return harness_assisted.observe(call('ai_workflow_runtime_get',workflow_id=wid)['workflow'])
  if action=='plan':
   require(d.get('expected_owner')==owner,'Tài khoản đã thay đổi',409)
   goal=d.get('goal');require(isinstance(goal,str) and 1<=len(goal.strip())<=1500,'Invalid goal')
@@ -75,6 +88,13 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   nodes=plan(d.get('nodes'),wid,owner)
   if any(n['tool']=='native_search' for n in nodes):harness_native.destination(owner,env)
   model_nodes=[n for n in nodes if n['kind']=='model']
+  mode=d.get('execution_mode')
+  require(mode in (None,'assisted'),'Invalid execution mode')
+  if mode=='assisted':
+   require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
+   support=call('ai_workflow_runtime_capabilities')
+   require(support.get('assisted_protocol')==harness_assisted.SCHEMA,'Worker chưa hỗ trợ chính sách P1-A',503)
+   require(len(nodes)<=8 and len(model_nodes)<=ASSISTED_MODEL_LIMIT,'P1-A: tối đa 8 bước và 3 lần gửi model')
   if model_nodes:
    vault=account.dispatch_account({'action':'ai_account_vault_list'},token,bridge,env,clock,adapter)
    require(vault.get('owner_id')==owner and vault.get('enabled') is True,'Vault unavailable',503)
@@ -88,10 +108,62 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
      route[name]={k:s[k] for k in ('provider','model','connection')}
     n['route']=route
   priority=d.get('priority',0);require(type(priority) is int and 0<=priority<=9,'Invalid priority')
-  return call('ai_workflow_runtime_create',workflow_id=wid,project_id=pid,project_revision=p['revision'],project_sha256=digest(project_snapshot(p)),goal=goal.strip(),nodes=nodes,priority=priority)
+  return call('ai_workflow_runtime_create',workflow_id=wid,project_id=pid,project_revision=p['revision'],project_sha256=digest(project_snapshot(p)),goal=goal.strip(),nodes=nodes,priority=priority,**({'execution_mode':mode} if mode else {}))
+ if action=='assisted_append':
+  require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
+  require(d.get('free') is True,'Free Only consent required')
+  rid=identifier(d.get('revision_id'));version=d.get('version');reason=d.get('reason')
+  require(type(version) is int and version>0 and isinstance(reason,str) and 1<=len(reason.strip())<=120,
+          'Phiên bản hoặc lý do điều chỉnh không hợp lệ')
+  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  source=call('get',id=wf['project_id'])['project']
+  require(source['revision']==wf['project_revision'] and digest(project_snapshot(source))==wf['project_sha256'],
+          'Dự án đã đổi; giữ workflow cũ và tạo kế hoạch mới',409)
+  candidate=harness_assisted.suggest(wf['goal'],d.get('inputs',{}),catalogue(env,owner)['tools'])
+  require(len(candidate['nodes'])==1 and candidate['nodes'][0]['kind']=='tool',
+          'Chỉ có thể thêm một bước công cụ mới',409)
+  node={**candidate['nodes'][0],'id':'revision_'+rid.replace('-','')[:24]}
+  clean=plan([node],wid,owner)[0]
+  return call('ai_workflow_runtime_append',workflow_id=wid,revision_id=rid,
+              version=version,reason=reason.strip(),node=clean)
  if action=='get':return call('ai_workflow_runtime_get',workflow_id=wid)
  if action=='retry':return call('ai_workflow_runtime_retry',workflow_id=wid,task_id=d.get('task_id'),version=d.get('version'))
  if action=='control':return call('ai_workflow_runtime_control',workflow_id=wid,command=d.get('command'),version=d.get('version'))
+ if action=='run_bounded':
+  require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
+  require(d.get('free') is True,'Free Only consent required')
+  batch=d.get('approvals')
+  require(isinstance(batch,list) and 1<=len(batch)<=8,'Phê duyệt từ một đến tám bước ngoại tuyến')
+  require(all(isinstance(x,dict) and set(x)=={'task_id','version','input_sha256'}
+              and isinstance(x['task_id'],str) and type(x['version']) is int
+              and isinstance(x['input_sha256'],str) and len(x['input_sha256'])==64
+              for x in batch) and len({x['task_id'] for x in batch})==len(batch),'Invalid batch')
+  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  nodes={n['task_id']:n for n in wf['nodes']}
+  require(wf['control']=='queued' and all(x['task_id'] in nodes
+          and nodes[x['task_id']]['tool'] in harness_assisted.OFFLINE_TOOLS
+          and not nodes[x['task_id']]['input']['deps']
+          and nodes[x['task_id']]['attempts']==0
+          and nodes[x['task_id']]['state']=='waiting_approval'
+          and nodes[x['task_id']]['version']==x['version'] for x in batch),
+          'Chỉ nhận bước ngoại tuyến độc lập, đã xem trước và chưa chạy',409)
+  started=time.monotonic();receipts=[];reason='batch_complete'
+  for grant in batch:
+   if time.monotonic()-started>=12:
+    reason='deadline_before_next_step';break
+   try:
+    reply=dispatch({**d,**grant,'action':'ai_account_harness_step'},owner,token,bridge,env,clock,adapter,account)
+   except (EngineProblem,account.Problem) as e:
+    receipts.append({'task_id':grant['task_id'],'status':'held','http_status':e.status})
+    reason='step_held_no_replay';break
+   receipts.append({'task_id':grant['task_id'],'status':reply['status']})
+   if reply['status']!='completed':
+    reason='step_held_no_replay';break
+   final=next(n for n in reply['workflow']['nodes'] if n['task_id']==grant['task_id'])
+   if final['tool'] in ('evidence','knowledge') and not final['result']['scientific'].get('matches'):
+    reason='missing_evidence_needs_review';break
+  return {'mode':'bounded_offline','reason':reason,'receipts':receipts,
+          'remaining_approved_steps':len(batch)-len(receipts),**call('ai_workflow_runtime_get',workflow_id=wid)}
  if action=='run_ready':
   batch=d.get('approvals');require(isinstance(batch,list) and 1<=len(batch)<=2,'Approve one or two independent tasks')
   require(all(isinstance(x,dict) and set(x)=={'task_id','version','input_sha256'} for x in batch) and len({x['task_id'] for x in batch})==len(batch),'Invalid batch')
@@ -105,6 +177,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   return {'results':results,**call('ai_workflow_runtime_get',workflow_id=wid)}
  require(action in ('preview','step'),'Unknown Harness action')
  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+ policy=wf.get('execution_policy') or {}
+ single=policy.get('mode')=='assisted'
+ require(not policy.get('expired'),'Đã hết thời gian bắt đầu bước mới',409)
  require(wf['control']=='queued','Workflow paused or cancelled',409)
  task_id=d.get('task_id');node=next((n for n in wf['nodes'] if n['task_id']==task_id),None)
  require(node is not None,'Task unavailable',404)
@@ -112,6 +187,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  require(node['version']==d.get('version'),'Task version changed',409)
  spec=node['input'];deps=[next(n for n in wf['nodes'] if n['task_id']==key) for key in spec['deps']]
  require(all(n['state']=='completed' and isinstance(n['result'],dict) for n in deps),'Dependencies unfinished',409)
+ if node['kind']=='model' and spec['id']=='assisted_draft':
+  require(any((n['result'].get('native_search',{}).get('packet',{}).get('sources') if n['tool']=='native_search'
+               else n['result'].get('scientific',{}).get('matches') if n['tool']=='evidence' else None)
+              for n in deps),'Chưa có trích đoạn nguồn; chọn truy vấn khác và lập kế hoạch mới',409)
  p=call('get',id=wf['project_id'])['project']
  require(p['revision']==wf['project_revision'] and digest(project_snapshot(p))==wf['project_sha256'],'Project changed; create a new plan instead of mixing revisions',409)
  for dep in deps:
@@ -134,6 +213,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
   payload.pop('revision',None)
+  if single:
+   require(len((account.live_ai.system_prompt(node['role'])+prompt).encode())<=ASSISTED_INPUT_BYTES,'Vượt giới hạn đầu vào P1-A; giảm bản ghi hoặc nguồn',413)
+   payload.update(auto=False,fallback=None)
  else:
   if node['tool']=='native_search':harness_native.destination(owner,env)
   else:require(env.get('OFFICE_SCIENTIFIC_ENABLED')=='1','Scientific tools are disabled',503)
@@ -142,7 +224,15 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(len(drafts)<=1 or node['tool'] not in ('review','publication'),'Choose one draft for review/export',409)
   if drafts and node['tool'] in ('review','publication'):effective={**p,'draft':drafts[0]}
  preview={'schema':SCHEMA,'workflow_id':wid,'task_id':task_id,'request_id':node['request_id'],'agent_id':node['role'],'kind':node['kind'],'tool':node['tool'],'project_revision':p['revision'],'context':context,'parameters':spec['parameters'],'payload':payload,'effective_draft_sha256':digest(effective.get('draft',''))}
+ if single and node['kind']=='model':
+  preview['budget']={'max_calls':1,'max_input_utf8_bytes':ASSISTED_INPUT_BYTES,'max_output_tokens':ASSISTED_OUTPUT_TOKENS}
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
+ elif node['tool'] in ('search','citation'):
+  tool=node['tool'];args=spec['parameters'];provider=args.get('registry','crossref') if tool=='search' else 'crossref'
+  endpoint={'crossref':'https://api.crossref.org/works','openalex':'https://api.openalex.org/works'}
+  require(isinstance(provider,str) and provider in endpoint,'Unknown registry')
+  preview['external_request']={'destination':endpoint[provider],'action':tool,
+                               'public_value':args['query' if tool=='search' else 'doi'],'data_sent':'public_value_only'}
  fingerprint=digest([owner,preview])
  if action=='preview':
   result=call('ai_workflow_runtime_prepare',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint)
@@ -166,7 +256,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    require(len(encoded(result).encode())<=64000,'Result exceeds durable checkpoint budget; choose a smaller export',413)
    state='completed'
   else:
-   response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
+   response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,**({'single_attempt':True,'harness_assisted':True} if single else {})},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
    diagnostic=response.get('diagnostic')
    attempts=response.get('attempts',[])
    result['llm_calls']=sum(a.get('status') in ('completed','failed') for a in attempts) if attempts else None

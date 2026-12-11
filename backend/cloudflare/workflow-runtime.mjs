@@ -7,6 +7,7 @@ const id=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 const need=(ok,message,status=400)=>{if(!ok)fail(status,message)};
+const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
 const json=x=>JSON.stringify(x),bounded=(x,n)=>new TextEncoder().encode(json(x)).length<=n;
 const changes=r=>r.meta?.changes??r.changes??0;
 const cleanSlot=(x,role,name)=>x&&Object.keys(x).length===3&&validProviderModel(x.provider,x.model)&&x.connection==='vault-'+role+'-'+name;
@@ -23,7 +24,7 @@ function validate(nodes,env,now){
  const done=new Set();while(done.size<nodes.length){const ready=nodes.filter(n=>!done.has(n.id)&&n.deps.every(x=>done.has(x)));need(ready.length,'Cyclic graph');ready.forEach(n=>done.add(n.id))}
  return nodes;
 }
-function view(n){return {task_id:n.task_id,request_id:n.request_id,role:n.role,kind:n.kind,tool:n.tool,state:n.state,version:n.version,updated_at:n.updated_at,error_code:n.error_code,attempts:n.attempts,progress:n.state==='completed'?1:null,result:n.result_json?JSON.parse(n.result_json):null,events:JSON.parse(n.events_json),input:JSON.parse(n.input_json)}}
+function view(n){return {input_sha256:n.prepared_sha256,task_id:n.task_id,request_id:n.request_id,role:n.role,kind:n.kind,tool:n.tool,state:n.state,version:n.version,updated_at:n.updated_at,error_code:n.error_code,attempts:n.attempts,progress:n.state==='completed'?1:null,result:n.result_json?JSON.parse(n.result_json):null,events:JSON.parse(n.events_json),input:JSON.parse(n.input_json)}}
 export async function runtimeAction(db,env,owner,d,now){
  need(env.OFFICE_HARNESS_ENABLED==='1','Unified Harness is disabled',503);need(id(owner),'Login required',401);
  const q=(sql,...p)=>db.prepare(sql).bind(...p);
@@ -45,6 +46,7 @@ export async function runtimeAction(db,env,owner,d,now){
   else{need(d.version===0,'Memory unavailable',409);const r=await q("INSERT INTO ai_workflow_memory SELECT ?,?,?,?,?,?,?,?,?,1,?,? WHERE (SELECT COUNT(*) FROM ai_workflow_memory WHERE owner_id=? AND project_id=?)<100 ON CONFLICT DO NOTHING",owner,d.project_id,d.memory_id,d.scope,d.agent_id||null,d.session_id||null,d.title,d.content,json({authority:'user_supplied_untrusted',project_id:d.project_id}),now,now+d.ttl,owner,d.project_id).run();need(changes(r)===1,'Memory limit or conflict',409)}
   return {saved:true,memory_id:d.memory_id,version:d.version+1};
  }
+ if(d.action==='ai_workflow_runtime_capabilities')return {assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null};
  if(d.action==='ai_workflow_runtime_list'){
   const r=await q('SELECT w.workflow_id,w.goal,j.project_id,j.project_revision,j.control,j.priority,j.updated_at FROM ai_workflows w JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id) WHERE w.owner_id=? ORDER BY j.priority DESC,j.updated_at DESC LIMIT 100',owner).all();return {workflows:r.results};
  }
@@ -55,7 +57,14 @@ export async function runtimeAction(db,env,owner,d,now){
  if(d.action==='ai_workflow_runtime_create'){
   const p=await project(d.project_id);need(p.revision===d.project_revision&&hex(d.project_sha256),'Project revision changed',409);
   need(typeof d.goal==='string'&&d.goal.trim()&&d.goal.length<=1500&&Number.isSafeInteger(d.priority)&&d.priority>=0&&d.priority<=9,'Invalid goal or priority');
-  const nodes=validate(d.nodes,env,now),plan=json({schema:'office.harness.v1',nodes});need(bounded(JSON.parse(plan),18000),'Plan limit');
+  const nodes=validate(d.nodes,env,now);
+  need(d.execution_mode===undefined||d.execution_mode==='assisted','Unknown execution mode');
+  const boundedMode=d.execution_mode==='assisted';
+  if(boundedMode){
+   need(env.OFFICE_HARNESS_ASSISTED_ENABLED==='1','Assisted Harness disabled',503);
+   need(nodes.length<=8&&nodes.filter(n=>n.kind==='model').length<=3,'Assisted step/model budget exceeded');
+  }
+  const plan=json({schema:'office.harness.v1',nodes,...(boundedMode?{execution_mode:'assisted'}:{})});need(bounded(JSON.parse(plan),18000),'Plan limit');
   const prior=await q('SELECT plan_json,goal FROM ai_workflows WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).first();
   if(prior){const meta=await q('SELECT project_id,project_revision,project_sha256 FROM ai_workflow_runtime_jobs WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).first();need(prior.plan_json===plan&&prior.goal===d.goal&&meta?.project_id===d.project_id&&meta.project_revision===d.project_revision&&meta.project_sha256===d.project_sha256,'Workflow ID reused for different input',409)}
   else{
@@ -65,7 +74,40 @@ export async function runtimeAction(db,env,owner,d,now){
    try{await db.batch([head,meta,...nodes.map(n=>q('INSERT INTO ai_workflow_runtime_nodes(owner_id,workflow_id,task_id,request_id,role,kind,tool,deps_json,input_json,state,updated_at,events_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',owner,d.workflow_id,n.id,n.request_id,n.role,n.kind,n.tool,json(n.deps),json(n),n.deps.length?'waiting_dependency':'queued',now,json([JSON.parse(event(n.deps.length?'waiting_dependency':'queued',n.id,n.tool))])))]);}catch(error){const existing=await q('SELECT plan_json,goal FROM ai_workflows WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).first();const saved=await q('SELECT project_id,project_revision,project_sha256 FROM ai_workflow_runtime_jobs WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).first();need(existing?.plan_json===plan&&existing.goal===d.goal&&saved?.project_id===d.project_id&&saved.project_revision===d.project_revision&&saved.project_sha256===d.project_sha256,'Workflow creation conflict or limit',409)}
   }
  }
- const job=await q('SELECT j.*,w.goal,w.plan_json FROM ai_workflow_runtime_jobs j JOIN ai_workflows w USING(owner_id,workflow_id) WHERE j.owner_id=? AND j.workflow_id=?',owner,d.workflow_id).first();need(job,'Workflow unavailable',404);
+ const job=await q('SELECT j.*,w.goal,w.plan_json,w.created_at FROM ai_workflow_runtime_jobs j JOIN ai_workflows w USING(owner_id,workflow_id) WHERE j.owner_id=? AND j.workflow_id=?',owner,d.workflow_id).first();need(job,'Workflow unavailable',404);
+ const savedPlan=JSON.parse(job.plan_json);
+ const assisted=savedPlan.execution_mode==='assisted';
+ const expired=assisted&&now>=job.created_at+7200;
+ if(d.action==='ai_workflow_runtime_append'){
+  // Revisions add a tool step without editing or replaying existing work.
+  // The job version, project revision, and the receipt fence every statement.
+  need(env.OFFICE_HARNESS_ASSISTED_ENABLED==='1','Assisted Harness disabled',503);
+  need(!expired&&job.control==='queued'&&d.version===job.version&&id(d.revision_id)&&
+       typeof d.reason==='string'&&d.reason.trim()&&d.reason.length<=240,'Workflow changed or invalid revision',409);
+  const prior=savedPlan,revisions=prior.revisions??[];
+  need(prior.schema==='office.harness.v1'&&revisions.length<3&&prior.nodes.length<8
+       &&prior.nodes.filter(n=>n.kind==='model').length<=3&&!revisions.some(r=>r.id===d.revision_id),'Assisted revision budget exhausted',409);
+  const [addition]=validate([d.node],env,now);
+  const sameAction=n=>n.kind===addition.kind&&n.role===addition.role&&n.tool===addition.tool&&json(canonical(n.parameters))===json(canonical(addition.parameters));
+  need(addition.kind==='tool'&&addition.deps.length===0&&!prior.nodes.some(n=>n.id===addition.id||n.request_id===addition.request_id||sameAction(n)),'Only a new independent tool may be added',409);
+  const receipt={id:d.revision_id,task_id:addition.id,reason:d.reason,version:revisions.length+1,timestamp:now};
+  const next=json({...prior,nodes:[...prior.nodes,addition],revisions:[...revisions,receipt]});
+  need(bounded(JSON.parse(next),18000),'Plan limit');
+  const bump=q(`UPDATE ai_workflow_runtime_jobs SET version=version+1,updated_at=?,events_json=${append}
+    WHERE owner_id=? AND workflow_id=? AND version=? AND control='queued'
+    AND EXISTS(SELECT 1 FROM projects p WHERE p.id=ai_workflow_runtime_jobs.project_id AND p.owner_id=ai_workflow_runtime_jobs.owner_id AND p.revision=ai_workflow_runtime_jobs.project_revision)
+    AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_nodes n WHERE n.owner_id=ai_workflow_runtime_jobs.owner_id AND n.workflow_id=ai_workflow_runtime_jobs.workflow_id AND n.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'))
+    RETURNING version`,now,json({...receipt,state:'planning',revision_id:receipt.id}),owner,d.workflow_id,d.version);
+  const proof="EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.version=? AND json_extract(j.events_json,'$[#-1].revision_id')=?)";
+  const guard=[owner,d.workflow_id,d.version+1,receipt.id];
+  const update=q(`UPDATE ai_workflows SET plan_json=? WHERE owner_id=? AND workflow_id=? AND plan_json=? AND ${proof} RETURNING workflow_id`,next,owner,d.workflow_id,job.plan_json,...guard);
+  const write=q(`INSERT INTO ai_workflow_runtime_nodes(owner_id,workflow_id,task_id,request_id,role,kind,tool,deps_json,input_json,state,updated_at,events_json)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ${proof} AND EXISTS(SELECT 1 FROM ai_workflows WHERE owner_id=? AND workflow_id=? AND plan_json=?)
+    ON CONFLICT(owner_id,workflow_id,task_id) DO NOTHING RETURNING task_id`,owner,d.workflow_id,addition.id,addition.request_id,addition.role,addition.kind,addition.tool,'[]',json(addition),'queued',now,json([JSON.parse(event('queued',addition.id,addition.tool))]),...guard,owner,d.workflow_id,next);
+  const out=await db.batch([bump,update,write]);
+  need(out.every(x=>(x.results?.length??changes(x))===1),'Revision conflict; read workflow without replay',409);
+  return {appended:true,receipt};
+ }
  if(d.action==='ai_workflow_runtime_control'){
   need(['pause','resume','cancel'].includes(d.command)&&d.version===job.version,'Workflow changed or invalid control',409);need(job.control!=='cancelled','Cancelled workflow cannot be resumed',409);
   const control={pause:'paused',resume:'queued',cancel:'cancelled'}[d.command];
@@ -88,19 +130,24 @@ export async function runtimeAction(db,env,owner,d,now){
    else if(active.includes(n.state)&&n.expires_at<=now)await q(`UPDATE ai_workflow_runtime_nodes SET state='retryable_error',version=version+1,error_code='outcome_unknown',updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?`,now,event('retryable_error',n.task_id,n.tool,'outcome_unknown'),owner,d.workflow_id,n.task_id,n.version).run();
   }
   const rows=await q('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? ORDER BY task_id',owner,d.workflow_id).all();const nodes=rows.results.map(view);
-  return {workflow:{schema:'office.harness.v1',workflow_id:job.workflow_id,project_id:job.project_id,project_revision:job.project_revision,project_sha256:job.project_sha256,goal:job.goal,priority:job.priority,control:job.control,version:job.version,state:job.control!=='queued'?job.control:nodes.every(n=>n.state==='completed')?'completed':nodes.some(n=>active.includes(n.state))?'analyzing':nodes.some(n=>['failed','retryable_error'].includes(n.state))?'retryable_error':nodes.some(n=>n.state==='waiting_approval')?'waiting_approval':'queued',progress:{completed:nodes.filter(n=>n.state==='completed').length,total:nodes.length},nodes,events:JSON.parse(job.events_json)}};
+  return {workflow:{schema:'office.harness.v1',workflow_id:job.workflow_id,project_id:job.project_id,project_revision:job.project_revision,project_sha256:job.project_sha256,goal:job.goal,priority:job.priority,control:job.control,version:job.version,state:job.control!=='queued'?job.control:nodes.every(n=>n.state==='completed')?'completed':nodes.some(n=>active.includes(n.state))?'analyzing':nodes.some(n=>['failed','retryable_error'].includes(n.state))?'retryable_error':nodes.some(n=>n.state==='waiting_approval')?'waiting_approval':'queued',progress:{completed:nodes.filter(n=>n.state==='completed').length,total:nodes.length},nodes,execution_policy:assisted?{mode:'assisted',steps_max:8,model_dispatches_max:3,deadline:job.created_at+7200,expired}:null,revisions:savedPlan.revisions??[],events:JSON.parse(job.events_json)}};
  }
  const node=await q('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=?',owner,d.workflow_id,d.task_id).first();need(node,'Task unavailable',404);
  if(d.action==='ai_workflow_runtime_retry'){
+  need(!assisted,'Assisted tasks are single-dispatch',409);
   need(job.control==='queued'&&node.kind==='tool'&&['statistics','knowledge','evidence','review','publication'].includes(node.tool)&&['failed','retryable_error'].includes(node.state)&&node.result_json!==null&&node.attempts<3&&node.version===d.version,'Only a settled offline tool can be retried',409);
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state='queued',lease=NULL,expires_at=NULL,prepared_sha256=NULL,result_json=NULL,error_code=NULL,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state IN('failed','retryable_error') AND result_json IS NOT NULL AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id AND j.control='queued')`,now,event('queued',node.task_id,node.tool,'manual_offline_retry'),owner,d.workflow_id,node.task_id,node.version).run();need(changes(r)===1,'Retry conflict',409);return {reset:true};
  }
  if(d.action==='ai_workflow_runtime_prepare'){
+  need(!assisted||env.OFFICE_HARNESS_ASSISTED_ENABLED==='1','Assisted Harness disabled',503);
+  need(!expired,'Execution deadline reached',409);
   need(job.control==='queued'&&['queued','waiting_dependency','waiting_approval'].includes(node.state)&&node.version===d.version&&hex(d.input_sha256),'Task changed or held',409);
   const deps=JSON.parse(node.deps_json);const all=await q('SELECT task_id,state FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).all();need(deps.every(x=>all.results.some(n=>n.task_id===x&&n.state==='completed')),'Dependencies unfinished',409);
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state='waiting_approval',prepared_sha256=?,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state IN('queued','waiting_dependency','waiting_approval')`,d.input_sha256,now,event('waiting_approval',node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version).run();need(changes(r)===1,'Prepare conflict',409);return {prepared:true,version:node.version+1};
  }
  if(d.action==='ai_workflow_runtime_claim'){
+  need(!assisted||env.OFFICE_HARNESS_ASSISTED_ENABLED==='1','Assisted Harness disabled',503);
+  need(!expired&&(!assisted||node.attempts===0),'Execution budget reached',409);
   need(job.control==='queued'&&hex(d.lease)&&hex(d.input_sha256)&&active.includes(d.phase)&&node.version===d.version,'Invalid or stale claim',409);
   const current=await project(job.project_id);need(current.revision===job.project_revision,'Project changed',409);
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND NOT EXISTS(SELECT 1 FROM json_each(ai_workflow_runtime_nodes.deps_json) dep LEFT JOIN ai_workflow_runtime_nodes prev ON prev.owner_id=? AND prev.workflow_id=? AND prev.task_id=dep.value LEFT JOIN ai_task_reviews review ON review.owner_id=prev.owner_id AND review.request_id=prev.request_id WHERE prev.state IS NULL OR prev.state!='completed' OR review.decision IN('rejected','revision_requested')) AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes WHERE owner_id=? AND state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'))<2`,d.phase,d.lease,now+240,now,event(d.phase,node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,d.workflow_id,owner).run();return {granted:changes(r)===1};

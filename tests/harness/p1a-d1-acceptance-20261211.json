@@ -1,0 +1,20 @@
+{
+  "schema": "office.harness.p1a-d1.v1",
+  "commit": "1ab63b0836b49d8a0df4c37f5d9f19d771bb331c",
+  "isolated": true,
+  "passed": 11,
+  "checks": [
+    "owner isolation",
+    "exact durable claim",
+    "active claim blocks revision",
+    "one writer wins competing revision",
+    "atomic plan revision and node insertion",
+    "prior completed checkpoint unchanged",
+    "stale revision rejected",
+    "duplicate tool step rejected",
+    "cross-owner revision rejected",
+    "append does not approve or dispatch",
+    "foreign key integrity"
+  ],
+  "liveInference": false
+}

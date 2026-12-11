@@ -130,3 +130,7 @@ Added /harness.html, durable workflow DAGs and leases, owner concurrency limits,
 - Added explicit checksum-verified recovery and offline verification command.
 - Added provider-neutral dual-slot API router and unit tests with fake adapters.
 - No production deployment, provider calls, or credential changes.
+
+## P1-A checkpoint
+
+Unreleased P1-A: feature-gated tool suggestions, checkpoint assessment, bounded offline execution and append-only plan history. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).

@@ -172,3 +172,7 @@ Checkpoint khi bắt đầu: GitHub `main` và [Production](https://ai-writing-o
 - **P0 local safety:** Exclusive per-index crawl, bounded request deadline and reason codes implemented. Retention, broader live crawl and network controls remain open.
 - **Live gate:** One-page IANA smoke runs separately from deterministic fixtures. No Research feature activation until end-to-end evidence, hosting and owner-isolation gates pass.
 - **Next integration:** Offline web evidence with a separate schema → read-only Sofia handoff → scoped remote Research only after acceptance. Keep the existing Queue and AccountGateway.
+
+## P1-A checkpoint
+
+P1-A candidate includes assisted tool selection, bounded offline execution and explicit versioned append. Leave the release and live model acceptance open. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).

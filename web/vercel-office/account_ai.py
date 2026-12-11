@@ -269,7 +269,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    except Exception:pass # Final fenced write may still succeed; never retry inference.
   try:
    if adapter is live_ai.call_provider:
-    return adapter(slot,key,role,task,mode,progress=checkpoint if persist and slot[0]=="Google Gemini" else None,step_deadline=step_deadline)
+    return adapter(slot,key,role,task,mode,progress=checkpoint if persist and slot[0]=="Google Gemini" else None,step_deadline=step_deadline,assisted=runtime and d.get("harness_assisted") is True)
    return adapter(slot,key,role,task,mode)
   except live_ai.Problem as e:
    if e.status==503:raise live_ai.Problem(502,str(e) if e.diagnostic else "Nhà cung cấp tạm thời không khả dụng (HTTP 503); không gửi lại",e.diagnostic) from None

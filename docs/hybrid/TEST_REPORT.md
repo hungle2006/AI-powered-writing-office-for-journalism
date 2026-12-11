@@ -118,3 +118,7 @@ Windows: workflow [47152593262](https://github.com/hungle2006/AI-powered-writing
 Draft PR: https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/2. These closing documentation edits do not modify the tested application code.
 
 Native Search: `python -m unittest discover -s tests/local_engine -p 'test_native_search*.py' -v` verifies exclusivity, explicit retry, timeout classification, storage, read-only tools and consent fixtures. The **Native Search live smoke** artifact records a separate external DNS/TLS/index result on a bounded public seed. Fixture results never substitute for live evidence.
+
+## P1-A checkpoint
+
+P1-A local regression: 21 Harness/SQLite integration tests and 20 Worker/state/citation tests. These do not substitute for CI, real D1 or live Production receipts. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).
