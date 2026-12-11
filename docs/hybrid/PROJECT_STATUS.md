@@ -99,3 +99,7 @@ Trạng thái mới nhất nằm trong UNIFIED_DOWNLOADS.md. Nhánh work/unified
 Bằng chứng audit: baseline-audit-20261204.json. Rollback và tiêu chí phát hành: DEPLOYMENT.md và RELEASE_CHECKLIST.md.
 
 Native Search remains a local candidate, separate from Production. The index and read-only tools do not automatically retrieve sources for live Agents.
+
+## P1-A checkpoint
+
+P1-A is a feature-gated branch candidate. The released Manual Harness, canonical Production and provider configuration are unchanged. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).

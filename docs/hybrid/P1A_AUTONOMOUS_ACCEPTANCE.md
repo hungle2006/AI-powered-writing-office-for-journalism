@@ -38,3 +38,25 @@ verification is supplied by this stage.
 - Full P1-A remains open: durable plan revisions, workflow/token/time budgets,
   bounded autonomous advancement, additional evaluation and test matrix.
 - No P1-A deployment ID, live AI usage, or live cost is recorded yet.
+
+## Stage 2: bounded offline batch and append-only tool revisions
+
+- Bounded mode accepts up to eight independent, previously undispatched
+  offline steps at once; each must already have its exact preview. It processes
+  them in order, checks a 12-second admission deadline before starting the
+  next step, and halts on missing evidence, a held/unknown outcome, or a
+  workflow-control change. It never calls a model, registry, crawler, or
+  external publishing endpoint. It is not a background worker or a time limit
+  on an in-flight action.
+- Explicit assisted revisions append one new independent tool at a time, to a
+  maximum of three revisions and eight total nodes; existing results, edges
+  and approvals are unchanged. The existing D1 transaction writes the
+  plan, revision reason/receipt and new node under a project/version fence.
+  The new step still needs a separate exact preview before dispatch.
+- `OFFICE_HARNESS_ASSISTED_ENABLED` must be on in both Vercel and the existing
+  Cloudflare account Worker for revisions to work. No schema migration.
+  Disable the feature in both environments to stop access without deleting
+  history. Old v1 readers continue to use the same `nodes` array.
+- Outstanding acceptance: real Cloudflare D1 for revision changes; authenticated
+  Production smoke; model-backed bounded execution with workflow-wide token
+  budget; full A–M acceptance. Do not widen consent or count fixtures as live.

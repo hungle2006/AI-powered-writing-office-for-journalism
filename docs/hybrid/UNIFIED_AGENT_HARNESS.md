@@ -32,3 +32,7 @@ Local, Clef Free and approved Atlas reasoning are separate decision options. Mod
 3. Only after an authorized no-cost live run, source review, reload and export are confirmed should the application add wider orchestration and accurate 3D state. Fixture tests do not establish live model, research coverage or quality. MCP, GPU sandbox, persistent memory, DAG and the official release are not part of this checkpoint.
 
 H1 candidate work is tracked in [Agent Registry](AGENT_REGISTRY.md), including the offline Sofia checkpoint/reopen acceptance. It does not enable the harness in Production or add a public route.
+
+## P1-A checkpoint
+
+P1-A adds an optional Assisted planner and bounded offline batches over the existing runtime. Existing per-step approvals remain the only authority for external effects. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).

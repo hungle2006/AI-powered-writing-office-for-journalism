@@ -203,3 +203,52 @@ class Harness(unittest.TestCase):
          self.assertEqual(r['missing_source_tasks'], ['evidence'])
      self.assertEqual(self.calls.count('ai_workflow_runtime_claim'), 1)
      self.assertEqual(self.invocations, [])
+
+ def p1a(self, action, **data):
+  return account.dispatch_account(
+      {'action':'ai_account_harness_'+action,'expected_owner':OWNER,'free':True,'consent':True,**data},
+      'fixture',self.bridge,{**ENV,'OFFICE_HARNESS_ASSISTED_ENABLED':'1'},lambda:NOW,self.adapter)
+
+ def test_bounded_batch_stops_on_missing_evidence_and_never_replays(self):
+  self.create([
+      {'id':'e','role':'sofia','kind':'tool','tool':'evidence','parameters':{'query':'unobtainium-7193'}},
+      {'id':'s','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[1,2]}}])
+  approvals=[{'task_id':key,**{k:v for k,v in self.preview(key).items() if k in ('version','input_sha256')}} for key in ['e','s']]
+  out=self.p1a('run_bounded',workflow_id=self.wid,approvals=approvals)
+  self.assertEqual(out['reason'],'missing_evidence_needs_review')
+  self.assertEqual(out['remaining_approved_steps'],1)
+  with self.assertRaises(account.Problem):
+   self.p1a('run_bounded',workflow_id=self.wid,approvals=approvals)
+  self.assertEqual(self.calls.count('ai_workflow_runtime_claim'),1)
+  self.assertEqual(self.invocations,[])
+  self.assertEqual(self.p1a('run_bounded',workflow_id=self.wid,approvals=approvals[1:])['reason'],'batch_complete')
+
+ def test_bounded_batch_rejects_model_or_network_upfront(self):
+  self.create([{'id':'m','role':'mia','kind':'model'}])
+  p=self.preview('m')
+  with self.assertRaises(account.Problem):
+   self.p1a('run_bounded',workflow_id=self.wid,approvals=[{'task_id':'m','version':p['version'],'input_sha256':p['input_sha256']}])
+  self.assertNotIn('ai_workflow_runtime_claim',self.calls)
+  self.assertEqual(self.invocations,[])
+
+ def test_append_tool_revision_preserves_result_and_rejects_stale_or_duplicate(self):
+  self.create([{'id':'e','role':'sofia','kind':'tool','tool':'evidence',
+                'parameters':{'query':'unobtainium-empty'}}])
+  old=self.step('e')['workflow']['nodes'][0]
+  data={'workflow_id':self.wid,'revision_id':str(uuid.uuid4()),'version':1,
+        'reason':'Bổ sung truy vấn theo checkpoint','inputs':{'project_query':'observations'}}
+  receipt=self.p1a('assisted_append',**data)['receipt']
+  self.assertEqual(receipt['version'],1)
+  r=self.api('get',workflow_id=self.wid)['workflow']
+  self.assertEqual(r['revisions'],[receipt])
+  self.assertEqual(r['nodes'][0],old)
+  self.assertEqual(r['nodes'][1]['state'],'queued')
+  with self.assertRaises(account.Problem):
+   self.p1a('assisted_append',**data)
+  with self.assertRaises(account.Problem):
+   self.p1a('assisted_append',**{**data,'version':2,'revision_id':str(uuid.uuid4())})
+  self.assertEqual(self.calls.count('ai_workflow_runtime_claim'),1)
+  finished=self.step(receipt['task_id'])['workflow']
+  self.assertEqual(finished['nodes'][1]['result']['scientific']['matches'][0]['source_id'],'S1')
+  self.assertEqual(finished['nodes'][0],old)
+  self.assertEqual(self.invocations,[])

@@ -11,7 +11,7 @@ from scientific_runtime import run as scientific_run,EngineProblem
 import harness_native
 import harness_assisted
 
-MUTATIONS={'create','preview','step','run_ready','retry','control','memory_put','memory_delete'}
+MUTATIONS={'create','preview','step','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete'}
 
 def project_snapshot(p):
  return {k:p.get(k) for k in ('id','revision','topic','kind','draft','sources','scientific_records')}
@@ -101,9 +101,61 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
     n['route']=route
   priority=d.get('priority',0);require(type(priority) is int and 0<=priority<=9,'Invalid priority')
   return call('ai_workflow_runtime_create',workflow_id=wid,project_id=pid,project_revision=p['revision'],project_sha256=digest(project_snapshot(p)),goal=goal.strip(),nodes=nodes,priority=priority)
+ if action=='assisted_append':
+  require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
+  require(d.get('free') is True,'Free Only consent required')
+  rid=identifier(d.get('revision_id'));version=d.get('version');reason=d.get('reason')
+  require(type(version) is int and version>0 and isinstance(reason,str) and 1<=len(reason.strip())<=120,
+          'Phiên bản hoặc lý do điều chỉnh không hợp lệ')
+  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  source=call('get',id=wf['project_id'])['project']
+  require(source['revision']==wf['project_revision'] and digest(project_snapshot(source))==wf['project_sha256'],
+          'Dự án đã đổi; giữ workflow cũ và tạo kế hoạch mới',409)
+  candidate=harness_assisted.suggest(wf['goal'],d.get('inputs',{}),catalogue(env,owner)['tools'])
+  require(len(candidate['nodes'])==1 and candidate['nodes'][0]['kind']=='tool',
+          'Chỉ có thể thêm một bước công cụ mới',409)
+  node={**candidate['nodes'][0],'id':'revision_'+rid.replace('-','')[:24]}
+  clean=plan([node],wid,owner)[0]
+  return call('ai_workflow_runtime_append',workflow_id=wid,revision_id=rid,
+              version=version,reason=reason.strip(),node=clean)
  if action=='get':return call('ai_workflow_runtime_get',workflow_id=wid)
  if action=='retry':return call('ai_workflow_runtime_retry',workflow_id=wid,task_id=d.get('task_id'),version=d.get('version'))
  if action=='control':return call('ai_workflow_runtime_control',workflow_id=wid,command=d.get('command'),version=d.get('version'))
+ if action=='run_bounded':
+  require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
+  require(d.get('free') is True,'Free Only consent required')
+  batch=d.get('approvals')
+  require(isinstance(batch,list) and 1<=len(batch)<=8,'Phê duyệt từ một đến tám bước ngoại tuyến')
+  require(all(isinstance(x,dict) and set(x)=={'task_id','version','input_sha256'}
+              and isinstance(x['task_id'],str) and type(x['version']) is int
+              and isinstance(x['input_sha256'],str) and len(x['input_sha256'])==64
+              for x in batch) and len({x['task_id'] for x in batch})==len(batch),'Invalid batch')
+  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  nodes={n['task_id']:n for n in wf['nodes']}
+  require(wf['control']=='queued' and all(x['task_id'] in nodes
+          and nodes[x['task_id']]['tool'] in harness_assisted.OFFLINE_TOOLS
+          and not nodes[x['task_id']]['input']['deps']
+          and nodes[x['task_id']]['attempts']==0
+          and nodes[x['task_id']]['state']=='waiting_approval'
+          and nodes[x['task_id']]['version']==x['version'] for x in batch),
+          'Chỉ nhận bước ngoại tuyến độc lập, đã xem trước và chưa chạy',409)
+  started=time.monotonic();receipts=[];reason='batch_complete'
+  for grant in batch:
+   if time.monotonic()-started>=12:
+    reason='deadline_before_next_step';break
+   try:
+    reply=dispatch({**d,**grant,'action':'ai_account_harness_step'},owner,token,bridge,env,clock,adapter,account)
+   except (EngineProblem,account.Problem) as e:
+    receipts.append({'task_id':grant['task_id'],'status':'held','http_status':e.status})
+    reason='step_held_no_replay';break
+   receipts.append({'task_id':grant['task_id'],'status':reply['status']})
+   if reply['status']!='completed':
+    reason='step_held_no_replay';break
+   final=next(n for n in reply['workflow']['nodes'] if n['task_id']==grant['task_id'])
+   if final['tool'] in ('evidence','knowledge') and not final['result']['scientific'].get('matches'):
+    reason='missing_evidence_needs_review';break
+  return {'mode':'bounded_offline','reason':reason,'receipts':receipts,
+          'remaining_approved_steps':len(batch)-len(receipts),**call('ai_workflow_runtime_get',workflow_id=wid)}
  if action=='run_ready':
   batch=d.get('approvals');require(isinstance(batch,list) and 1<=len(batch)<=2,'Approve one or two independent tasks')
   require(all(isinstance(x,dict) and set(x)=={'task_id','version','input_sha256'} for x in batch) and len({x['task_id'] for x in batch})==len(batch),'Invalid batch')
@@ -159,6 +211,12 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   if drafts and node['tool'] in ('review','publication'):effective={**p,'draft':drafts[0]}
  preview={'schema':SCHEMA,'workflow_id':wid,'task_id':task_id,'request_id':node['request_id'],'agent_id':node['role'],'kind':node['kind'],'tool':node['tool'],'project_revision':p['revision'],'context':context,'parameters':spec['parameters'],'payload':payload,'effective_draft_sha256':digest(effective.get('draft',''))}
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
+ elif node['tool'] in ('search','citation'):
+  tool=node['tool'];args=spec['parameters'];provider=args.get('registry','crossref') if tool=='search' else 'crossref'
+  endpoint={'crossref':'https://api.crossref.org/works','openalex':'https://api.openalex.org/works'}
+  require(isinstance(provider,str) and provider in endpoint,'Unknown registry')
+  preview['external_request']={'destination':endpoint[provider],'action':tool,
+                               'public_value':args['query' if tool=='search' else 'doi'],'data_sent':'public_value_only'}
  fingerprint=digest([owner,preview])
  if action=='preview':
   result=call('ai_workflow_runtime_prepare',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint)

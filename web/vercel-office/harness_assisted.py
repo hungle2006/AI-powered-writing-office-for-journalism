@@ -10,6 +10,7 @@ from scientific_runtime import EngineProblem, doi
 
 SCHEMA = 'office.harness-assisted.v1'
 LIMITS = {'suggested_steps_max': 3, 'suggested_model_nodes_max': 1, 'harness_parallel_max': 2}
+OFFLINE_TOOLS = ('statistics', 'evidence', 'knowledge', 'review')
 RESEARCH = {'science', 'research', 'journalism', 'verification'}
 
 
@@ -128,7 +129,10 @@ def observe(wf):
                 missing.append('human_review_required')
         elif n['state'] in ('failed', 'retryable_error'):
             missing.append('read_checkpoint_no_replay')
-        observations.append({'task_id': n['task_id'], 'agent_id': n['role'],
+        start = next((e['timestamp'] for e in reversed(n.get('events', []))
+                      if e.get('state') in ACTIVE and type(e.get('timestamp')) is int), None)
+        elapsed = n['updated_at'] - start if start is not None and n['updated_at'] >= start and n['state'] not in ACTIVE else None
+        observations.append({'input_sha256': n.get('input_sha256'), 'execution_seconds': elapsed, 'task_id': n['task_id'], 'agent_id': n['role'],
                              'tool': tool, 'state': n['state'], 'category': category,
                              'attempts': n['attempts'], 'timestamp': n['updated_at'],
                              'output_sha256': digest(result) if result else None,
