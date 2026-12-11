@@ -1,3 +1,4 @@
+import {officeMotionProfile} from '../vercel-office/public/office-harness-motion.mjs';
 import {roomCameraFrame,fitOfficeCamera} from './room-camera.mjs';
 export {roomCameraFrame,fitOfficeCamera};
 import {createFrameClock,bindOfficeLoop,prefersEconomy,waitForOfficeVisible} from '../vercel-office/public/runtime-performance.mjs';
@@ -11,7 +12,8 @@ import {polishCharacter,attachTailoring} from './mirror-layer.mjs';
 const view=document.querySelector('#viewport'),status=document.querySelector('#status'),detail=document.querySelector('#detail'),agentList=document.querySelector('#agents');
 const scene=new THREE.Scene();scene.background=null;
 const loading=document.querySelector('#loading'),progress=document.querySelector('#progress'),loadText=document.querySelector('#loading-text');document.querySelector('#retry').onclick=()=>location.reload();
-const mobile=matchMedia('(max-width:800px)').matches, reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const mobile=matchMedia('(max-width:800px)').matches, reducedMotion=matchMedia('(prefers-reduced-motion:reduce)');
+let reduce=reducedMotion.matches;reducedMotion.addEventListener('change',e=>{reduce=e.matches;invalidate()});
 let dirty=true;function invalidate(){dirty=true}
 function state(s,message){status.dataset.state=s;status.replaceChildren(document.createElement('i'),document.createTextNode(message));}
 let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}catch(e){view.dataset.graphics='unavailable';state('error','WebGL không khả dụng');loadText.textContent='Thiết bị chưa mở được 3D. Bạn vẫn có thể làm việc tại Bàn biên tập.';document.querySelector('#retry').hidden=false;document.querySelector('#progress').parentElement.hidden=true;for(const button of document.querySelectorAll('.studio-dock button,#team-toggle'))button.disabled=true;const open=document.createElement('button');open.textContent='Mở bàn biên tập';open.className='primary';open.onclick=()=>document.querySelector('#writing-tab').click();loading.append(open);}
@@ -53,8 +55,7 @@ bindOfficeLoop(renderer,now=>{
  const s=replay.snapshot();let animated=false;
  if(!paused&&!reduce)for(const m of mixers){
    m.natural.restore();
-   const active=s.running&&s.active===m.id;
-   const target=s.started?(active?1:.16):.7;
+   const {active,rate:target}=officeMotionProfile(m.id,s,now);
    const pace=naturalEnabled&&m.behavior?m.behavior.pace:1;
    m.rate=dampRate(m.rate,target*pace,dt);
    if(m.rate>.002){m.action.setEffectiveTimeScale(m.rate);m.mx.update(dt);animated=true}
@@ -62,7 +63,8 @@ bindOfficeLoop(renderer,now=>{
    if(naturalEnabled)animated=true;
  }
  const chosen=mixers.find(m=>m.id===selected);
- const label=chosen&&naturalEnabled&&chosen.behavior?chosen.id+' · '+chosen.behavior.label+' (mô phỏng)':naturalEnabled?'Cử chỉ theo vai trò · mô phỏng':'Chuyển động cơ bản';
+ const profile=officeMotionProfile(chosen?.id,s,now);
+ const label=(chosen?chosen.id+' · ':'')+profile.label+(reduce||paused?' · Giảm/tạm dừng chuyển động':'');
  if(behaviorLabel.textContent!==label)behaviorLabel.textContent=label;
  if(animated)dirty=true;
  if(dirty){dirty=false;renderer.render(scene,camera);runtimeMetrics.renderedFrames++;view.dataset.rendered='true'}
@@ -72,7 +74,7 @@ document.querySelector('#asset-retry').onclick=()=>location.reload();
 window.addEventListener('office-view',()=>{invalidate();renderer.shadowMap.needsUpdate=true});
 // Diagnostic only: sample actual loaded meshes and joint transforms without changing playback.
 window.officeSurfaceDiagnostics=()=>mixers.map(m=>{const meshes=[];m.root.updateMatrixWorld(true);m.root.traverse(o=>{if(!o.isSkinnedMesh)return;const mats=Array.isArray(o.material)?o.material:[o.material];meshes.push({name:o.name,type:o.userData.MhObjectType||o.userData.MPFB_GEN_object_type||'',visible:o.visible,culled:o.frustumCulled,depth:mats.every(x=>x.depthWrite&&x.depthTest&&!x.transparent),finite:o.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)),map:mats.every(x=>!!x.map?.image),joints:o.skeleton.bones.length})});return {id:m.id,meshes,tailoringMeshes:m.root.userData.tailoringMeshes||0}});
-window.officeBehaviorDiagnostics=()=>({time:behaviorTime,enabled:naturalEnabled,paused,reducedMotion:reduce,agents:mixers.map(m=>({id:m.id,...m.natural.snapshot(),facialUnits:m.natural.facialCount}))});
+window.officeBehaviorDiagnostics=()=>({time:behaviorTime,enabled:naturalEnabled,paused,reducedMotion:reduce,agents:mixers.map(m=>({id:m.id,...m.natural.snapshot(),facialUnits:m.natural.facialCount,rate:m.rate,clipTime:m.action.time,motion:officeMotionProfile(m.id,replay.snapshot())}))});
 const events=document.querySelector('#events'),run=document.querySelector('#run'),approval=document.querySelector('#approval');
 async function request(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||'API error');events.textContent=JSON.stringify(data,null,2);approval.hidden=data.status!=='awaiting_approval';return data}
 async function action(path,body){run.disabled=true;document.querySelector('#approve').disabled=true;document.querySelector('#reject').disabled=true;try{await request(path,body)}catch(e){events.textContent='Không kết nối workflow: '+e.message}finally{run.disabled=false;document.querySelector('#approve').disabled=false;document.querySelector('#reject').disabled=false;}}
