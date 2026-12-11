@@ -265,3 +265,17 @@ class Harness(unittest.TestCase):
   self.assertEqual(len(self.invocations),1)
   with self.assertRaises(account.Problem):
    self.step('m',prepared)
+
+
+ def test_incompatible_worker_cannot_create_unbounded_assisted_workflow(self):
+  original=self.bridge
+  def legacy(action,**data):
+   if action=='ai_workflow_runtime_capabilities':
+    return {}
+   return original(action,**data)
+  self.bridge=legacy
+  with self.assertRaises(account.Problem):
+   self.p1a('create',workflow_id=str(uuid.uuid4()),project_id=PID,project_revision=1,goal='Tính số liệu',
+            execution_mode='assisted',nodes=[{'id':'s','role':'leo','kind':'tool','tool':'statistics',
+                                              'parameters':{'values':[1,2]}}])
+  self.assertNotIn('ai_workflow_runtime_create',self.calls)

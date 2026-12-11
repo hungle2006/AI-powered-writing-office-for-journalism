@@ -418,6 +418,17 @@ class TokenEfficiency(unittest.TestCase):
      self.assertEqual(body["max_tokens"],4096)
      self.assertNotIn("reasoning_effort",body)
     self.assertEqual(op.return_value.open.call_count,1)
+ def test_optional_assisted_gemini_generation_ceiling(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  with patch("live_ai.build_opener") as op:
+   op.return_value.open.return_value=Response(b'data: {"candidates":[{"content":{"parts":[{"text":"OK"}]},"finishReason":"STOP"} ]}\n\n')
+   result=call_provider(("Google Gemini","gemini-4-hydrogen","fixture"),"synthetic","mia","Draft this.","task",assisted=True)
+   body=json.loads(op.return_value.open.call_args.args[0].data)
+   self.assertEqual(body["generationConfig"]["maxOutputTokens"],4096)
+   self.assertEqual(result.diagnostic["budget_policy"],"assisted_workflow")
+   self.assertEqual(op.return_value.open.call_count,1)
  def test_groq_only_probe_reasoning_and_no_extra_call(self):
   class Response(io.BytesIO):
    def __enter__(self):return self

@@ -35,8 +35,8 @@ verification is supplied by this stage.
   inference/registry stubs are never evidence of live acceptance.
 - Before enabling Production: verify CI on the exact head, owner-scoped use,
   and the approved public-source workflow with actual free model receipts.
-- Full P1-A remains open: durable plan revisions, workflow/token/time budgets,
-  bounded autonomous advancement, additional evaluation and test matrix.
+- See later stages below. Full P1-A remains open until live authenticated
+  acceptance and the remaining test matrix and controlled replan flows pass.
 - No P1-A deployment ID, live AI usage, or live cost is recorded yet.
 
 ## Stage 2: bounded offline batch and append-only tool revisions
@@ -66,10 +66,11 @@ verification is supplied by this stage.
 Starting an explicitly Assisted workflow stores a policy in the existing
 D1 plan. Maximums: eight nodes, three model requests (single attempt,
 no fallback), two owner-wide simultaneous claims, and two hours to start
-new work. The policy does not cancel in-flight work. Each model request
-continues to use the existing context/output and provider quota policies,
-not a new billing system. Exact per-workflow aggregate token reservation
-is not implemented. Legacy workflows have no new policy.
+new work. The policy does not cancel in-flight work. Each model node uses existing provider quota gates plus a fixed envelope:
+8,000 UTF-8 bytes including system text and a 4,096 output-token cap
+(12,288 output tokens across three nodes). Actual input tokens and
+provider reasoning/usage are not inferred from bytes; unknown usage is
+not treated as zero or refunded. Legacy workflows have no new policy.
 The same policy is read on reload; the enforcement is server side.
 
 The isolated real Cloudflare D1 Stage 2 probe passed 11 checks, including
@@ -77,3 +78,20 @@ a concurrent revision race, immutable prior results and owner isolation
 ([receipt](../../tests/harness/p1a-d1-acceptance-20261211.json)). No
 Production D1 was written and no model was called. Four viewport scenarios
 passed locally in headless Chromium (320, 390, 844 and 1440 pixels).
+
+The exact Worker module passed 7 more checks on the isolated real D1
+([receipt](../../tests/harness/p1a-d1-budget-20261211.json)), including a
+protocol handshake (an older Worker cannot silently create an unbounded
+workflow), durable expiration, and refusal to resend. Runtime wiring
+and provider-payload tests cover the hard output ceiling; these tests
+did not call paid or free inference services.
+
+Release order: deploy the tested backward-compatible Worker version with
+feature off and verify existing Google/D1 workflows. Confirm rollback
+for both runtimes. Enable the experimental protocol for the existing
+authorized owner only, then validate the Vercel deployment. Run one
+real indexed public-source Sofia → Mia → Eva workflow with explicit
+preview before both external actions, review full excerpt IDs, verify
+the existing ledger records only one inference and reload without calls.
+If quota or an exact-scope gate fails, record the observed error and
+do not fall back or claim launch acceptance.

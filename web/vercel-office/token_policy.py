@@ -37,3 +37,18 @@ def output_budget(provider, model, role, task, mode):
         if SHORT.search(folded) and not WEIGHTY.search(folded):
             return SHORT_LIMIT[role], "explicit_short"
     return baseline, "standard"
+
+
+# Internal Harness policy: budget units are worst-case envelopes, not billing.
+# Each durable model node reserves the same envelope by its existence in the
+# three-node admission limit; neither actual usage nor unknown outcomes release it.
+ASSISTED_INPUT_BYTES = 8000
+ASSISTED_OUTPUT_TOKENS = 4096
+ASSISTED_MODEL_LIMIT = 3
+
+
+def harness_output_budget(provider, model, role, task, mode, assisted=False):
+    ceiling, policy = output_budget(provider, model, role, task, mode)
+    if assisted and mode == "task":
+        return min(ceiling, ASSISTED_OUTPUT_TOKENS), "assisted_workflow"
+    return ceiling, policy

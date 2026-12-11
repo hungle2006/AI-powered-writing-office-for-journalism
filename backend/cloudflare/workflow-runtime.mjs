@@ -46,6 +46,7 @@ export async function runtimeAction(db,env,owner,d,now){
   else{need(d.version===0,'Memory unavailable',409);const r=await q("INSERT INTO ai_workflow_memory SELECT ?,?,?,?,?,?,?,?,?,1,?,? WHERE (SELECT COUNT(*) FROM ai_workflow_memory WHERE owner_id=? AND project_id=?)<100 ON CONFLICT DO NOTHING",owner,d.project_id,d.memory_id,d.scope,d.agent_id||null,d.session_id||null,d.title,d.content,json({authority:'user_supplied_untrusted',project_id:d.project_id}),now,now+d.ttl,owner,d.project_id).run();need(changes(r)===1,'Memory limit or conflict',409)}
   return {saved:true,memory_id:d.memory_id,version:d.version+1};
  }
+ if(d.action==='ai_workflow_runtime_capabilities')return {assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null};
  if(d.action==='ai_workflow_runtime_list'){
   const r=await q('SELECT w.workflow_id,w.goal,j.project_id,j.project_revision,j.control,j.priority,j.updated_at FROM ai_workflows w JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id) WHERE w.owner_id=? ORDER BY j.priority DESC,j.updated_at DESC LIMIT 100',owner).all();return {workflows:r.results};
  }

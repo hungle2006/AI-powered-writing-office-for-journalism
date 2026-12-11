@@ -1,0 +1,16 @@
+{
+  "schema": "office.harness.p1a-budget-d1.v1",
+  "workerModuleSha256": "a2588edd2ed225111c9bdbde29b044ab75cf422e9013c00ba040f49d346a21ca",
+  "isolated": true,
+  "passed": 7,
+  "checks": [
+    "worker protocol handshake",
+    "durable assisted policy",
+    "deadline blocks next admission",
+    "exact one-time approval",
+    "no retries in assisted mode",
+    "single dispatch recorded",
+    "policy expires on reopen"
+  ],
+  "liveInference": false
+}

@@ -10,6 +10,7 @@ from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROL
 from scientific_runtime import run as scientific_run,EngineProblem
 import harness_native
 import harness_assisted
+from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_MODEL_LIMIT
 
 MUTATIONS={'create','preview','step','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete'}
 
@@ -91,7 +92,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(mode in (None,'assisted'),'Invalid execution mode')
   if mode=='assisted':
    require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
-   require(len(nodes)<=8 and len(model_nodes)<=3,'P1-A: tối đa 8 bước và 3 lần gửi model')
+   support=call('ai_workflow_runtime_capabilities')
+   require(support.get('assisted_protocol')==harness_assisted.SCHEMA,'Worker chưa hỗ trợ chính sách P1-A',503)
+   require(len(nodes)<=8 and len(model_nodes)<=ASSISTED_MODEL_LIMIT,'P1-A: tối đa 8 bước và 3 lần gửi model')
   if model_nodes:
    vault=account.dispatch_account({'action':'ai_account_vault_list'},token,bridge,env,clock,adapter)
    require(vault.get('owner_id')==owner and vault.get('enabled') is True,'Vault unavailable',503)
@@ -210,7 +213,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
   payload.pop('revision',None)
-  if single:payload.update(auto=False,fallback=None)
+  if single:
+   require(len((account.live_ai.system_prompt(node['role'])+prompt).encode())<=ASSISTED_INPUT_BYTES,'Vượt giới hạn đầu vào P1-A; giảm bản ghi hoặc nguồn',413)
+   payload.update(auto=False,fallback=None)
  else:
   if node['tool']=='native_search':harness_native.destination(owner,env)
   else:require(env.get('OFFICE_SCIENTIFIC_ENABLED')=='1','Scientific tools are disabled',503)
@@ -219,6 +224,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(len(drafts)<=1 or node['tool'] not in ('review','publication'),'Choose one draft for review/export',409)
   if drafts and node['tool'] in ('review','publication'):effective={**p,'draft':drafts[0]}
  preview={'schema':SCHEMA,'workflow_id':wid,'task_id':task_id,'request_id':node['request_id'],'agent_id':node['role'],'kind':node['kind'],'tool':node['tool'],'project_revision':p['revision'],'context':context,'parameters':spec['parameters'],'payload':payload,'effective_draft_sha256':digest(effective.get('draft',''))}
+ if single and node['kind']=='model':
+  preview['budget']={'max_calls':1,'max_input_utf8_bytes':ASSISTED_INPUT_BYTES,'max_output_tokens':ASSISTED_OUTPUT_TOKENS}
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
  elif node['tool'] in ('search','citation'):
   tool=node['tool'];args=spec['parameters'];provider=args.get('registry','crossref') if tool=='search' else 'crossref'
@@ -249,7 +256,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    require(len(encoded(result).encode())<=64000,'Result exceeds durable checkpoint budget; choose a smaller export',413)
    state='completed'
   else:
-   response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,**({'single_attempt':True} if single else {})},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
+   response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,**({'single_attempt':True,'harness_assisted':True} if single else {})},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
    diagnostic=response.get('diagnostic')
    attempts=response.get('attempts',[])
    result['llm_calls']=sum(a.get('status') in ('completed','failed') for a in attempts) if attempts else None
