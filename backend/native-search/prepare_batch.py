@@ -94,12 +94,14 @@ def corpus_commands(sources):
     # Stage immutable rows first. Only a complete set of exact IDs can become active.
     # Run the returned commands in order as one D1 binding batch where available.
     columns = ",".join(KEYS)
-    values = ",".join("?" for _ in KEYS)
+    # Identical IDs from the legacy snapshot keep their original retrieval timestamp.
+    values = ",".join("?" for _ in KEYS[:-1])
+    timestamp = "COALESCE((SELECT fetched_at FROM native_batch_page WHERE id=?),?)"
     commands = []
     for source in sources:
         commands.extend([
-            {"sql": f"INSERT OR IGNORE INTO native_corpus_snapshot({columns}) VALUES({values})",
-             "params": [source[k] for k in KEYS]},
+            {"sql": f"INSERT OR IGNORE INTO native_corpus_snapshot({columns}) VALUES({values},{timestamp})",
+             "params": [source[k] for k in KEYS[:-1]] + [source["id"], source["fetched_at"]]},
             {"sql": "INSERT INTO native_corpus_fts(rowid,title,body) "
                     "SELECT seq,?,? FROM native_corpus_snapshot s WHERE s.id=? AND NOT EXISTS "
                     "(SELECT 1 FROM native_corpus_fts f WHERE f.rowid=s.seq)",

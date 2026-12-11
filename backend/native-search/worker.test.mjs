@@ -87,8 +87,9 @@ test('reviewed corpus ranks real FTS matches, preserves Unicode coordinates and 
   const {db,env}=setup();
   env.SEARCH_CORPUS_VERSION='2';
   try {
-    const p=plan(fixture);
+    const p=plan([{...fixture[0],fetched_at:'2026-12-11T16:00:00+00:00'},population,life]);
     assert.equal(p.status,0,p.stderr);
+    db.prepare('UPDATE native_batch_page SET id=?').run(fixture[0].id);
     for(const c of JSON.parse(p.stdout)) exec(db,c);
     assert.equal((await (await worker.fetch(request('/v1/status'),env)).json()).pages,3);
     for (const query of ['đánh giá','danh gia']) {
@@ -102,8 +103,8 @@ test('reviewed corpus ranks real FTS matches, preserves Unicode coordinates and 
     assert.deepEqual(new Set(packet.sources.map(s=>s.id)),new Set([life.id,population.id]));
     const limited=await (await worker.fetch(request('/v1/research',{query:'viet nam',limit:1}),env)).json();
     assert.equal(limited.packet.sources.length,1);
-    const old=await worker.fetch(request('/v1/tools/execute',{name:'web_read',args:{id:row.id}}),env);
-    assert.equal((await old.json()).id,row.id);
+    const old=await worker.fetch(request('/v1/tools/execute',{name:'web_read',args:{id:fixture[0].id}}),env);
+    assert.equal((await old.json()).fetched_at,row.fetched_at);
   } finally { db.close(); }
 });
 
