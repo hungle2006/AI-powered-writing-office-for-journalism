@@ -307,8 +307,13 @@ class Harness(unittest.TestCase):
             'query':'example domain','approved_public_value':'example domain','limit':1}},
            {'id':'assisted_draft','role':'mia','kind':'model','deps':['web']},
            {'id':'review','role':'eva','kind':'tool','tool':'review','deps':['assisted_draft']}])
+  from search_gateway import encoded as search_encoded
+  import hashlib
+  packet=self.native_packet()
+  packet['packet']['sources'][0]['excerpt']+=' WDI: 74.736 years.'
+  packet['sha256']=hashlib.sha256(search_encoded(packet['packet'])).hexdigest()
   p=invoke('preview',**args,task_id='web',version=1)
-  with patch('search_gateway.upstream',return_value=self.native_packet()):
+  with patch('search_gateway.upstream',return_value=packet):
    invoke('step',**args,task_id='web',version=p['version'],input_sha256=p['input_sha256'])
   q=invoke('preview',**args,task_id='assisted_draft',version=1)
   payload=q['preview']['payload']['task']
@@ -316,16 +321,28 @@ class Harness(unittest.TestCase):
   for forbidden in ('a'*64,'b'*64,'c'*64,'https://example.org/','"source_ids"'):
    self.assertNotIn(forbidden,payload)
   self.assertIn('a'*64,json.dumps(q['preview']['context']))
+  base=self.adapter
+  def draft_adapter(*args):
+   receipt=base(*args)
+   return live_ai.ProviderText('74.736 years '+good+' [S1].',receipt.diagnostic)
+  self.adapter=draft_adapter
   out=invoke('step',**args,task_id='assisted_draft',version=q['version'],input_sha256=q['input_sha256'])
   draft=next(n for n in out['workflow']['nodes'] if n['kind']=='model')
   self.assertEqual(draft['result']['verification'],'draft_requires_citation_review')
-  self.assertEqual(draft['result']['text'],'Draft grounded in fixture [S1].')
+  self.assertEqual(draft['result']['text'],'74.736 years '+good+' [S1].')
   self.assertEqual(len(self.invocations),1)
 
   r=invoke('preview',**args,task_id='review',version=1)
   self.assertIsNone(r['preview']['payload'])
+  self.assertEqual(r['preview']['indexed_excerpt_review'][0]['citation'],good[1:-1])
   checked=invoke('step',**args,task_id='review',version=r['version'],input_sha256=r['input_sha256'])
   eva=next(n for n in checked['workflow']['nodes'] if n['task_id']=='review')['result']
-  self.assertFalse(eva['scientific']['citation_audit']['has_matching_reference'])
+  self.assertTrue(eva['scientific']['citation_audit']['has_matching_reference'])
+  self.assertEqual(eva['scientific']['citation_audit']['warning_lines'],1)
+  self.assertEqual(eva['scientific']['numeric_trace']['items'][0]['status'],'literal_match')
+  obs=invoke('assisted_observe',**args)
+  mia=next(n for n in obs['observations'] if n['agent_id']=='mia')
+  self.assertEqual(mia['indexed_excerpt_review']['numbers'],[{'value':'74.736','status':'literal_match'}])
+  self.assertIn('excerpt_citation_review_required',mia['missing'])
   self.assertEqual(eva['ai_tokens'],0)
   self.assertEqual(len(self.invocations),1)

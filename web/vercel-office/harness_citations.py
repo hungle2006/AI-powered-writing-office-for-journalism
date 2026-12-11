@@ -2,7 +2,7 @@
 import re
 
 from harness_contract import require
-from scientific_review import citation_audit
+from scientific_review import citation_audit, numeric_trace
 
 EXCERPT = re.compile(r"web-[a-f0-9]{24}-[0-9]{1,12}")
 REFERENCE = re.compile(r"\[((?:web-[^\]\s]{1,68}|[a-fA-F0-9]{64}|S[0-9]{1,9}))\]")
@@ -63,3 +63,23 @@ def audit_indexed_draft(text, allowed):
     return {**citation_audit(text, sources, references=REFERENCE),
             "scope": "indexed_excerpt_labels_only",
             "has_matching_reference": any(m[0] in allowed for m in REFERENCE.finditer(text))}
+
+
+def evidence_for_draft(workflow, draft_node):
+    if draft_node["kind"] != "model" or draft_node["task_id"] != "assisted_draft":
+        return frozenset(), []
+    native_refs = set(draft_node["input"]["deps"])
+    inputs = [n for n in workflow["nodes"] if n["task_id"] in native_refs and n["tool"] == "native_search"
+              and n["state"] == "completed" and isinstance(n["result"], dict)]
+    if not inputs:
+        return frozenset(), []
+    projected, labels = drafting_context(
+        {"project": {}, "dependencies": [{"task_id": n["task_id"], "result": n["result"]} for n in inputs]},
+        {n["task_id"] for n in inputs})
+    excerpts = [(item["citation"][1:-1], item["title"], item["excerpt"])
+                for group in projected["dependencies"] for item in group["indexed_excerpts"]]
+    return labels, excerpts
+
+
+def review_draft(text, labels, excerpts):
+    return (audit_indexed_draft(text, labels), numeric_trace(text, excerpts, references=REFERENCE))

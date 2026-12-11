@@ -207,16 +207,11 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    memory.append({k:row.get(k) for k in ('memory_id','scope','title','content','version','provenance')})
  context={'project':{'id':wf['project_id'],'revision':p['revision'],'topic':p.get('topic'),'source_ids':['S'+str(i+1) for i in range(len(p.get('sources',[])))]},'goal':wf['goal'],'instruction':spec['instruction'],'agent_id':node['role'],'dependencies':[{'task_id':n['task_id'],'result_sha256':digest(n['result']),'result':n['result']} for n in deps],'selected_memory':memory}
  payload=None;effective=p;approved_citations=None
- review_citations=None;review_excerpts=[]
+ review_citations=frozenset();review_excerpts=[]
  if single and node['tool']=='review':
-  native_refs={key for n in deps if n['kind']=='model' and n['task_id']=='assisted_draft' for key in n['input']['deps']}
-  inputs=[n for n in wf['nodes'] if n['task_id'] in native_refs and n['tool']=='native_search'
-          and n['state']=='completed' and isinstance(n['result'],dict)]
-  if inputs:
-   projected_review,review_citations=harness_citations.drafting_context(
-       {'project':{},'dependencies':[{'task_id':n['task_id'],'result':n['result']} for n in inputs]},
-       {n['task_id'] for n in inputs})
-
+  draft=next((n for n in deps if n['kind']=='model' and n['task_id']=='assisted_draft'),None)
+  if draft:
+   review_citations,review_excerpts=harness_citations.evidence_for_draft(wf,draft)
  if node['kind']=='model':
   clean,route,revision=account.vault_context(owner,token,bridge,node['role'],int(clock()),env)
   require(revision==spec['route']['revision'] and route['primary']==spec['route']['primary'] and route['auto']==spec['route']['auto'] and (not route['auto'] or route['fallback']==spec['route']['fallback']),'Agent model configuration changed',409)
@@ -240,6 +235,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(len(drafts)<=1 or node['tool'] not in ('review','publication'),'Choose one draft for review/export',409)
   if drafts and node['tool'] in ('review','publication'):effective={**p,'draft':drafts[0]}
  preview={'schema':SCHEMA,'workflow_id':wid,'task_id':task_id,'request_id':node['request_id'],'agent_id':node['role'],'kind':node['kind'],'tool':node['tool'],'project_revision':p['revision'],'context':context,'parameters':spec['parameters'],'payload':payload,'effective_draft_sha256':digest(effective.get('draft',''))}
+ if review_excerpts:
+  preview['indexed_excerpt_review']=[{'citation':label,'excerpt_sha256':digest(excerpt)}
+                                     for label,_,excerpt in review_excerpts]
  if single and node['kind']=='model':
   preview['budget']={'max_calls':1,'max_input_utf8_bytes':ASSISTED_INPUT_BYTES,'max_output_tokens':ASSISTED_OUTPUT_TOKENS}
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
@@ -267,9 +265,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    else:
     scientific=scientific_run(effective,{'operation':node['tool'],'parameters':spec['parameters']})
    if review_citations:
-    audit=harness_citations.audit_indexed_draft(effective.get('draft',''),review_citations)
-    from scientific_review import numeric_trace
-    trace=numeric_trace(effective.get('draft',''),review_excerpts,references=harness_citations.REFERENCE)
+    audit,trace=harness_citations.review_draft(effective.get('draft',''),review_citations,review_excerpts)
     scientific={**scientific,'citation_audit':audit,'numeric_trace':trace,
                 'checks':{**scientific['checks'],'source_reference_present':audit['has_matching_reference']}}
    if node['tool'] in ('search','evidence'):
