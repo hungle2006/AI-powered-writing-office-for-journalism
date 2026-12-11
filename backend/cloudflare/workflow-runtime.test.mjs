@@ -82,3 +82,7 @@ test('human rejection of a dependency fences offline tool dispatch as well as mo
 test('legacy standalone tasks remain reservable after object Harness plans exist',async()=>{
  const {call,db,sql}=setup();await call('create',create([node('a')]));const ordinary={action:'ai_task_reserve',request_id:'88888888-8888-8888-8888-888888888888',fingerprint:'a'.repeat(64),lease:'b'.repeat(64),role:'mia',prompt:'Standalone fixture after Harness creation'};assert.equal((await aiQuota(db,owner,ordinary,now,env)).granted,true);sql.close();
 });
+
+test('Native Search permission belongs to Sofia and checkpoints preserve native provenance',async()=>{
+ const {call,sql}=setup(),web={...node('a','sofia',[],'tool','native_search'),parameters:{query:'example domain',approved_public_value:'example domain',limit:1}};await call('create',create([web]));await claim(call);await call('finish',{task_id:'a',lease:'c'.repeat(64),state:'completed',result:{schema:'office.harness-result.v1',native_search:{schema:'office.harness-native.v1',verification:'retrieved_not_fact_verified'},llm_calls:0,ai_tokens:0}});assert.equal((await call('get')).workflow.nodes[0].result.native_search.verification,'retrieved_not_fact_verified');await assert.rejects(call('create',{...create([{...web,role:'mia'}]),workflow_id:crypto.randomUUID()}),{status:403});sql.close();
+});

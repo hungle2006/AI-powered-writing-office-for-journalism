@@ -1,3 +1,9 @@
+# Native Search Harness · 2026-12-11
+
+The latest verified baseline is Production/main `98ca182`. Native Search already uses the GitHub snapshot and authenticated Search Worker. The new Harness adapter reuses that owner-scoped gateway for Sofia, with exact public-query approval and persisted evidence handoff. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for current acceptance and rollout; older local-only notes below are historical. Runtime mesh animation remains pending.
+
+---
+
 # P1 Unified Harness · 2026-12-10
 
 Unified Harness is live on Production at 2eeafab after PR #76, with seven scientific adapters, real Gemini output and 8/8 persisted workflow acceptance. Native Search remains local-only and mesh animation is not yet driven by runtime state. Historical Decision Intelligence P1.1 status below is a separate milestone. See [acceptance](P1_HARNESS_ACCEPTANCE.md).

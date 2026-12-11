@@ -15,7 +15,7 @@ let browser;
 try{
  browser=process.env.OFFICE_CHROMIUM_PATH?await chromium.launch({headless:true,executablePath:process.env.OFFICE_CHROMIUM_PATH,args:['--no-sandbox']}):await webkit.launch({headless:true});
  for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]){
-  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,holdRun=false,releaseRun,runStarted=false;
+  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
   await page.route('**/api/cloud',async route=>{const d=route.request().postDataJSON();let value;
@@ -24,7 +24,7 @@ try{
    else if(d.action==='list')value={projects:[{id:pid,topic:'Fixture project',revision:1}]};
    else if(d.action==='get')value={project:{id:pid,revision:1,topic:'Fixture project',sources:[]}};
    else if(d.action==='ai_account_decision_status')value={};
-   else if(action==='catalog')value={enabled:true,roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:['knowledge']}))};
+   else if(action==='catalog')value={enabled:true,tools:[{tool_id:'native_search',available:nativeEnabled}],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:['knowledge']}))};
    else if(action==='list')value={workflows:wf?[{...wf}]:[]};
    else if(action==='memory_list')value={memories:[]};
    else if(action==='create'){assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);wf={workflow_id:d.workflow_id,project_id:pid,project_revision:1,goal:d.goal,priority:0,control:'queued',version:1,state:'queued',progress:{completed:0,total:1},events:[],nodes:d.nodes.map(n=>({task_id:n.id,role:n.role,kind:n.kind,tool:n.tool,state:'queued',version:1,input:{...n,deps:[],priority:0},events:[]}))};value={workflow:wf}}
@@ -41,6 +41,8 @@ try{
   // A second fixture request stays in flight while the same tab cancels it.
   await page.locator('#hr-project').selectOption(pid);await page.locator('#hr-goal').fill('Cancel held fixture');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-batch:not([disabled])').waitFor();await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});holdRun=true;runStarted=false;await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();
   await page.locator('#hr-run:disabled').waitFor();assert.equal(await page.locator('#hr-cancel').isEnabled(),true,'cancel remains enabled during dispatch');await page.locator('#hr-cancel').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('Đã dừng'));while(!runStarted)await new Promise(r=>setTimeout(r,5));releaseRun();await page.locator('#hr-refresh:not([disabled])').waitFor();assert.match(await page.locator('#hr-progress').innerText(),/Đã dừng/);
+  // Native plan creation and preview remain separate from explicit execution.
+  await page.locator('#hr-template').selectOption('native_search');await page.locator('#hr-query').fill('example domain');await page.locator('#hr-goal').fill('Find a reviewed public example');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('native_search'));const nativePlan=JSON.parse(await page.locator('#hr-plan').inputValue());assert.equal(nativePlan[0].role,'sofia');assert.deepEqual(nativePlan[0].parameters,{query:'example domain',approved_public_value:'example domain'});assert.equal(executed,2);nativeEnabled=false;await page.reload();await page.locator('#hr-workspace').waitFor({state:'visible'});assert.equal(await page.locator('#hr-template option[value=native_search]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-template').inputValue(),'statistics');assert.equal(executed,2);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);assert.equal(overflow,false,'horizontal overflow '+viewport.width);assert.deepEqual(errors,[]);console.log('HARNESS_BROWSER_FIXTURE PASS '+JSON.stringify(viewport));await context.close();
  }
 }finally{await browser?.close();server.close()}
