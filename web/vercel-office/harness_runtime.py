@@ -9,6 +9,7 @@ from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROL
     public_tools,parameters,plan,require,identifier,encoded,digest)
 from scientific_runtime import run as scientific_run,EngineProblem
 import harness_native
+import harness_assisted
 
 MUTATIONS={'create','preview','step','run_ready','retry','control','memory_put','memory_delete'}
 
@@ -21,6 +22,7 @@ def catalogue(env,owner=None):
                    'tools':[t['tool_id'] for t in public_tools() if r in t['roles']],
                    'input_contract':SCHEMA,'output_contract':'office.harness-result.v1','token_budget':'existing token_policy at exact dispatch'} for r in ROLE_IDS],
          'tools':[{**t,'available':harness_native.configured(owner,env) if t['tool_id']=='native_search' else env.get('OFFICE_SCIENTIFIC_ENABLED')=='1'} for t in public_tools()],
+         'assisted':env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1',
          'limits':{'tasks':24,'parallel':2,'checkpoint_bytes':64000,'model_input_utf16':6000,'job_retention':'existing owner workflow history; explicit memory TTL 1 minute–30 days'},
          'native_search':'owner-scoped indexed public snapshots; explicit query approval; no crawl at request time','gpu':'explicit existing Modal decision approval only; never execution fallback'}
 
@@ -59,6 +61,16 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    require(data.get('scope')!='agent' or data.get('agent_id') in ROLE_IDS,'Choose an Agent for Agent memory')
    if data.get('scope') in ('working','session'):data['session_id']=session_id
   return call('ai_workflow_'+action,project_id=pid,**data)
+ if action in ('assisted_plan','assisted_observe'):
+  require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
+  require(d.get('expected_owner')==owner and d.get('free') is True,'Cần đúng tài khoản và Free Only',409)
+  if action=='assisted_plan':
+   goal=d.get('goal')
+   require(isinstance(goal,str) and 1<=len(goal.strip().encode('utf-16-le',errors='surrogatepass'))//2<=1500
+           and not any(0xd800<=ord(c)<=0xdfff for c in goal),'Invalid goal')
+   return harness_assisted.suggest(goal.strip(),d.get('inputs',{}),catalogue(env,owner)['tools'])
+  wid=identifier(d.get('workflow_id'))
+  return harness_assisted.observe(call('ai_workflow_runtime_get',workflow_id=wid)['workflow'])
  if action=='plan':
   require(d.get('expected_owner')==owner,'Tài khoản đã thay đổi',409)
   goal=d.get('goal');require(isinstance(goal,str) and 1<=len(goal.strip())<=1500,'Invalid goal')
@@ -112,6 +124,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  require(node['version']==d.get('version'),'Task version changed',409)
  spec=node['input'];deps=[next(n for n in wf['nodes'] if n['task_id']==key) for key in spec['deps']]
  require(all(n['state']=='completed' and isinstance(n['result'],dict) for n in deps),'Dependencies unfinished',409)
+ if node['kind']=='model' and spec['id']=='assisted_draft':
+  require(any((n['result'].get('native_search',{}).get('packet',{}).get('sources') if n['tool']=='native_search'
+               else n['result'].get('scientific',{}).get('matches') if n['tool']=='evidence' else None)
+              for n in deps),'Chưa có trích đoạn nguồn; chọn truy vấn khác và lập kế hoạch mới',409)
  p=call('get',id=wf['project_id'])['project']
  require(p['revision']==wf['project_revision'] and digest(project_snapshot(p))==wf['project_sha256'],'Project changed; create a new plan instead of mixing revisions',409)
  for dep in deps:
