@@ -1,3 +1,9 @@
+# Native Search production update · 2026-12-11
+
+The existing imported public index is now callable through Sofia Harness nodes with exact query approval, durable claims and source handoff. Real Native Search → Mia acceptance completed 2/2 nodes and survived reload on code `a0021c7`. Coverage is still the one-page pilot; broad Internet research, citation-format quality and runtime-driven mesh animation are not certified. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md). Earlier deployment/pending statements below describe their historical checkpoints.
+
+---
+
 # Scientific Deep Research Orchestrator | separate branch
 
 Base verified: Production and main `94f5eda`. The seven manual Scientific

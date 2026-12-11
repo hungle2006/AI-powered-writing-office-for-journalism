@@ -1,3 +1,9 @@
+# Native Search production update · 2026-12-11
+
+The existing imported public index is now callable through Sofia Harness nodes with exact query approval, durable claims and source handoff. Real Native Search → Mia acceptance completed 2/2 nodes and survived reload on code `a0021c7`. Coverage is still the one-page pilot; broad Internet research, citation-format quality and runtime-driven mesh animation are not certified. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md). Earlier deployment/pending statements below describe their historical checkpoints.
+
+---
+
 # P1 Unified Agent Harness acceptance · 2026-12-10
 
 Release candidate based on main `94f5edaeb96596af43d3f29cf74f966b695e4a65`. This is the execution milestone from the attached Master Prompt P1; older P1.1 Decision Intelligence reports describe a different milestone. Released code: `d1647a5c0b498387f87cd4c70d9ec0952a2bedd9`, PR #76 plus the stop-control follow-up PR #77. Production build and live observations are recorded below after verification. No fixture establishes live inference.

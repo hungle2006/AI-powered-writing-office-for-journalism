@@ -21,3 +21,13 @@ Coverage remains the currently imported public snapshot (the initial pilot is on
 ## Rollout and rollback
 
 The change to the authenticated Cloud Worker only adds Sofia's `native_search` permission and the `native_search` result field. It needs no migration. Preserve every other deployed module and binding after verifying exact source hashes. Roll out the Worker before publishing the web change. No Search credential, corpus, account allowlist or quota change is needed. Keep the verified baseline web deployment for rollback; the additive Worker permission is compatible with the previous web code.
+
+## Production acceptance
+
+PR #82 head `01e1c35890d0ebf52788708f92d34038cfc9a354` passed safety 48817774706 (all four jobs), WebKit 48817774818 and source recovery 48817774696. It merged as `a0021c761e6e89c0de35ed54d8372246edbccf19`. Production deployment `dpl_G7VQGzQqGsBYPdceyfnDfA7iK6n1` is READY and assigned to https://ai-writing-office.vercel.app. Cloud Worker changed only workflow-runtime.mjs, preserved all eight modules/bindings, and required no migration or secret update.
+
+Authenticated browser workflow `6cd37af8-070a-44b6-a438-618aade05fe5` completed 2/2 nodes against the existing synthetic scientific project at revision 3. Sofia's actual query `example domain`, limit 1, returned the indexed Example Domain snapshot fetched on 2026-12-10, not a fresh crawl. Its packet digest is `ea0cad37279c60dc9dd4f553cc944d01dd71a01bef69a0cc43238057c2bc99d9`; the node has zero LLM calls/tokens. Mia used that exact dependency with Gemini gemini-3.5-flash-lite, HTTP 200, 1,055 input + 145 output tokens. Each node was claimed once. Reload/reopen restored both completed nodes without another call. Existing project sources/draft were not edited.
+
+The draft used the correct full source ID instead of the requested excerpt evidence ID. Treat this as successful source transport and generation, with a remaining human citation-format review; it does not certify citation formatting, scientific correctness or independent claim verification. No model retry was sent to hide this difference. Details: `tests/harness/native-production-20261211.json`.
+
+The read-only index remains a one-page pilot. Corpus expansion, refresh automation, broad Internet deep research and runtime-driven 3D mesh animation are not claimed complete. The verified rollback before this change is `98ca182`, deployment `dpl_6cogMdkQVuY3YTK5NfZRsdVP2x2e`.

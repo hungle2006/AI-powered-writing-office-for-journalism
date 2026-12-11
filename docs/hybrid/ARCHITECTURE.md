@@ -1,6 +1,6 @@
 # Native Search Harness · 2026-12-11
 
-The latest verified baseline is Production/main `98ca182`. Native Search already uses the GitHub snapshot and authenticated Search Worker. The new Harness adapter reuses that owner-scoped gateway for Sofia, with exact public-query approval and persisted evidence handoff. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for current acceptance and rollout; older local-only notes below are historical. Runtime mesh animation remains pending.
+Production `a0021c7` (PR #82) is READY. Sofia Native Search → Mia completed 2/2 actual nodes and survived reload. Search used zero model tokens; Mia returned HTTP 200 with 1,200 tokens total. Current coverage is one imported public snapshot; no query-time crawl. Human citation-format review remains required because the draft used the full source ID rather than the excerpt ID. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for CI, source/packet/request evidence and rollback. Runtime mesh animation remains pending; older local-only notes below are historical.
 
 ---
 
