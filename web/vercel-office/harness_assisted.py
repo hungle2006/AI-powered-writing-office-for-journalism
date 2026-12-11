@@ -143,11 +143,11 @@ def observe(wf):
                                              and type(v) is int and v >= 0}})
     gaps = [o['task_id'] for o in observations if any(
         m in o['missing'] for m in ('no_matching_evidence', 'no_matching_metadata'))]
-    action = ('pause' if wf['control'] != 'queued' or
+    action = ('pause' if wf['control'] != 'queued' or (wf.get('execution_policy') or {}).get('expired') or
               any(o['state'] in ('failed', 'retryable_error') for o in observations) else
               'evaluate_result' if any(o['state'] in ACTIVE for o in observations) else
               'propose_plan_update' if gaps else
               'finish' if wf['state'] == 'completed' else 'request_approval')
     return {'schema': SCHEMA, 'workflow_id': wf['workflow_id'], 'project_revision': wf['project_revision'],
             'next_action': action, 'missing_source_tasks': gaps, 'observations': observations,
-            'authority': 'advisory_only', 'execution': False}
+            'execution_policy': wf.get('execution_policy'), 'authority': 'advisory_only', 'execution': False}

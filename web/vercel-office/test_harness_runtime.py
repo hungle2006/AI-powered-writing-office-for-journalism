@@ -252,3 +252,16 @@ class Harness(unittest.TestCase):
   self.assertEqual(finished['nodes'][1]['result']['scientific']['matches'][0]['source_id'],'S1')
   self.assertEqual(finished['nodes'][0],old)
   self.assertEqual(self.invocations,[])
+
+ def test_assisted_model_uses_existing_exact_preview_and_single_attempt_path(self):
+  self.wid=str(uuid.uuid4())
+  work=self.p1a('create',workflow_id=self.wid,project_id=PID,project_revision=1,goal='Write a draft',
+                execution_mode='assisted',nodes=[{'id':'m','role':'mia','kind':'model'}])['workflow']
+  self.assertEqual(work['execution_policy']['model_dispatches_max'],3)
+  prepared=self.preview('m')
+  self.assertFalse(prepared['preview']['payload']['auto'])
+  self.assertIsNone(prepared['preview']['payload']['fallback'])
+  self.assertEqual(self.step('m',prepared)['workflow']['state'],'completed')
+  self.assertEqual(len(self.invocations),1)
+  with self.assertRaises(account.Problem):
+   self.step('m',prepared)

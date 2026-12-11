@@ -87,6 +87,11 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   nodes=plan(d.get('nodes'),wid,owner)
   if any(n['tool']=='native_search' for n in nodes):harness_native.destination(owner,env)
   model_nodes=[n for n in nodes if n['kind']=='model']
+  mode=d.get('execution_mode')
+  require(mode in (None,'assisted'),'Invalid execution mode')
+  if mode=='assisted':
+   require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
+   require(len(nodes)<=8 and len(model_nodes)<=3,'P1-A: tối đa 8 bước và 3 lần gửi model')
   if model_nodes:
    vault=account.dispatch_account({'action':'ai_account_vault_list'},token,bridge,env,clock,adapter)
    require(vault.get('owner_id')==owner and vault.get('enabled') is True,'Vault unavailable',503)
@@ -100,7 +105,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
      route[name]={k:s[k] for k in ('provider','model','connection')}
     n['route']=route
   priority=d.get('priority',0);require(type(priority) is int and 0<=priority<=9,'Invalid priority')
-  return call('ai_workflow_runtime_create',workflow_id=wid,project_id=pid,project_revision=p['revision'],project_sha256=digest(project_snapshot(p)),goal=goal.strip(),nodes=nodes,priority=priority)
+  return call('ai_workflow_runtime_create',workflow_id=wid,project_id=pid,project_revision=p['revision'],project_sha256=digest(project_snapshot(p)),goal=goal.strip(),nodes=nodes,priority=priority,**({'execution_mode':mode} if mode else {}))
  if action=='assisted_append':
   require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
   require(d.get('free') is True,'Free Only consent required')
@@ -169,6 +174,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   return {'results':results,**call('ai_workflow_runtime_get',workflow_id=wid)}
  require(action in ('preview','step'),'Unknown Harness action')
  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+ policy=wf.get('execution_policy') or {}
+ single=policy.get('mode')=='assisted'
+ require(not policy.get('expired'),'Đã hết thời gian bắt đầu bước mới',409)
  require(wf['control']=='queued','Workflow paused or cancelled',409)
  task_id=d.get('task_id');node=next((n for n in wf['nodes'] if n['task_id']==task_id),None)
  require(node is not None,'Task unavailable',404)
@@ -202,6 +210,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
   payload.pop('revision',None)
+  if single:payload.update(auto=False,fallback=None)
  else:
   if node['tool']=='native_search':harness_native.destination(owner,env)
   else:require(env.get('OFFICE_SCIENTIFIC_ENABLED')=='1','Scientific tools are disabled',503)
@@ -240,7 +249,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    require(len(encoded(result).encode())<=64000,'Result exceeds durable checkpoint budget; choose a smaller export',413)
    state='completed'
   else:
-   response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
+   response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,**({'single_attempt':True} if single else {})},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
    diagnostic=response.get('diagnostic')
    attempts=response.get('attempts',[])
    result['llm_calls']=sum(a.get('status') in ('completed','failed') for a in attempts) if attempts else None

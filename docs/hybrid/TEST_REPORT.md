@@ -121,4 +121,4 @@ Native Search: `python -m unittest discover -s tests/local_engine -p 'test_nativ
 
 ## P1-A checkpoint
 
-P1-A local regression: 19 Harness/SQLite integration tests and 19 Worker/state/citation tests. These do not substitute for CI, real D1 or live Production receipts. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).
+P1-A local regression: 20 Harness/SQLite integration tests and 20 Worker/state/citation tests. These do not substitute for CI, real D1 or live Production receipts. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).

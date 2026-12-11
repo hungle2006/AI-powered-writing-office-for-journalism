@@ -60,3 +60,20 @@ verification is supplied by this stage.
 - Outstanding acceptance: real Cloudflare D1 for revision changes; authenticated
   Production smoke; model-backed bounded execution with workflow-wide token
   budget; full A–M acceptance. Do not widen consent or count fixtures as live.
+
+## Stage 3: durable assisted workflow policy
+
+Starting an explicitly Assisted workflow stores a policy in the existing
+D1 plan. Maximums: eight nodes, three model requests (single attempt,
+no fallback), two owner-wide simultaneous claims, and two hours to start
+new work. The policy does not cancel in-flight work. Each model request
+continues to use the existing context/output and provider quota policies,
+not a new billing system. Exact per-workflow aggregate token reservation
+is not implemented. Legacy workflows have no new policy.
+The same policy is read on reload; the enforcement is server side.
+
+The isolated real Cloudflare D1 Stage 2 probe passed 11 checks, including
+a concurrent revision race, immutable prior results and owner isolation
+([receipt](../../tests/harness/p1a-d1-acceptance-20261211.json)). No
+Production D1 was written and no model was called. Four viewport scenarios
+passed locally in headless Chromium (320, 390, 844 and 1440 pixels).

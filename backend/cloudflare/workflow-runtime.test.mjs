@@ -6,13 +6,13 @@ import {runtimeAction} from './workflow-runtime.mjs';
 import {aiQuota} from './ai-quota.mjs';
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',pid='33333333-3333-3333-3333-333333333333',wid='44444444-4444-4444-4444-444444444444',now=1796860000;
 const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
-function setup(){
+function setup(settings=env){
  const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
  for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql'])sql.exec(readFileSync(new URL('./'+f,import.meta.url),'utf8'));
  for(const id of [owner,other])sql.prepare('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)').run(id,id+'@invalid','unused');
  sql.prepare("INSERT INTO projects(id,owner_id,payload) VALUES(?,?,'{}')").run(pid,owner);
  const db={prepare(s){return {bind(...p){return {first:async()=>sql.prepare(s).get(...p)||null,all:async()=>({results:sql.prepare(s).all(...p)}),run:async()=>sql.prepare(s).run(...p)}}}},async batch(stmts){sql.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.all());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
- const call=(action,data={},who=owner,at=now)=>runtimeAction(db,env,who,{action:'ai_workflow_runtime_'+action,workflow_id:wid,...data},at);
+ const call=(action,data={},who=owner,at=now)=>runtimeAction(db,settings,who,{action:'ai_workflow_runtime_'+action,workflow_id:wid,...data},at);
  return {sql,db,call};
 }
 function node(id,role='leo',deps=[],kind='tool',tool='statistics'){
@@ -85,4 +85,24 @@ test('legacy standalone tasks remain reservable after object Harness plans exist
 
 test('Native Search permission belongs to Sofia and checkpoints preserve native provenance',async()=>{
  const {call,sql}=setup(),web={...node('a','sofia',[],'tool','native_search'),parameters:{query:'example domain',approved_public_value:'example domain',limit:1}};await call('create',create([web]));await claim(call);await call('finish',{task_id:'a',lease:'c'.repeat(64),state:'completed',result:{schema:'office.harness-result.v1',native_search:{schema:'office.harness-native.v1',verification:'retrieved_not_fact_verified'},llm_calls:0,ai_tokens:0}});assert.equal((await call('get')).workflow.nodes[0].result.native_search.verification,'retrieved_not_fact_verified');await assert.rejects(call('create',{...create([{...web,role:'mia'}]),workflow_id:crypto.randomUUID()}),{status:403});sql.close();
+});
+test('assisted feature gate, deadline and attempt cap do not change Manual Harness',async()=>{
+ const off=setup();
+ await assert.rejects(off.call('create',{...create([node('a')]),execution_mode:'assisted'}),{status:503});
+ off.sql.close();
+ const {call,sql}=setup({...env,OFFICE_HARNESS_ASSISTED_ENABLED:'1'});
+ const tooMany=Array.from({length:9},(_,i)=>({...node('a'),id:'step'+i,request_id:crypto.randomUUID()}));
+ await assert.rejects(call('create',{...create(tooMany),execution_mode:'assisted'}),{status:400});
+ const models=Array.from({length:4},(_,i)=>({...node('a','mia',[],'model'),id:'step'+i,request_id:crypto.randomUUID()}));
+ await assert.rejects(call('create',{...create(models),execution_mode:'assisted'}),{status:400});
+ await call('create',{...create([node('a'),node('b')]),execution_mode:'assisted'});
+ const prepared=await prepare(call);
+ await assert.rejects(call('claim',{task_id:'a',version:prepared.version,input_sha256:'b'.repeat(64),lease:'c'.repeat(64),phase:'computing'},owner,now+7200),{status:409});
+ const run=await claim(call);assert.equal(run.result.granted,true);
+ await call('finish',{task_id:'a',lease:run.lease,state:'failed',result:{schema:'office.harness-result.v1'}});
+ const wf=(await call('get')).workflow;
+ assert.equal(wf.execution_policy.model_dispatches_max,3);
+ await assert.rejects(call('retry',{task_id:'a',version:wf.nodes[0].version}),{status:409});
+ const later=(await call('get',{},owner,now+7200)).workflow;assert.equal(later.execution_policy.expired,true);
+ assert.equal(later.nodes[0].attempts,1);sql.close();
 });
