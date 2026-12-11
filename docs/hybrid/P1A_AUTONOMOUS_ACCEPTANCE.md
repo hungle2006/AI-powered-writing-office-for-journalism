@@ -95,3 +95,15 @@ preview before both external actions, review full excerpt IDs, verify
 the existing ledger records only one inference and reload without calls.
 If quota or an exact-scope gate fails, record the observed error and
 do not fall back or claim launch acceptance.
+
+## Native excerpt citation follow-up
+
+On Production 2e1832c, an authenticated 3/3-step run over the World Bank
+WDI life expectancy record used one Free Only Gemini inference (1,374
+tokens) and reopened without dispatch. The draft used the document
+hash rather than the excerpt label, so it stayed a draft.
+P1-A now projects only the reviewed bracketed excerpt label, title and
+excerpt to the drafting model. The saved result keeps the full provenance;
+the draft itself is never silently rewritten. The Eva checkpoint adds an
+indexed-excerpt ID audit rather than treating valid native labels as local
+project IDs. ID checks do not verify that an excerpt supports a claim.
