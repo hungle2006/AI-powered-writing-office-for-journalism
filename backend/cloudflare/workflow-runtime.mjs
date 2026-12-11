@@ -1,7 +1,7 @@
 // Durable extension of ai_workflows, not a second model runner or in-memory queue.
 import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
-const permissions={search:['sofia'],evidence:['sofia','leo','noah','oliver','kai','mia','eva','hugo'],citation:['oliver','kai','hugo','iris'],statistics:['leo','noah','hugo'],knowledge:roles,review:['atlas','kai','eva','emma','luna','hugo','iris'],publication:['luna','iris']};
+const permissions={native_search:['sofia'],search:['sofia'],evidence:['sofia','leo','noah','oliver','kai','mia','eva','hugo'],citation:['oliver','kai','hugo','iris'],statistics:['leo','noah','hugo'],knowledge:roles,review:['atlas','kai','eva','emma','luna','hugo','iris'],publication:['luna','iris']};
 const active=['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'];
 const id=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x);
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
@@ -107,7 +107,7 @@ export async function runtimeAction(db,env,owner,d,now){
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');
-  const keys=['schema','text','provider','model','diagnostic','scientific','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
+  const keys=['schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
   const state="CASE (SELECT control FROM ai_workflow_runtime_jobs WHERE owner_id=ai_workflow_runtime_nodes.owner_id AND workflow_id=ai_workflow_runtime_nodes.workflow_id) WHEN 'cancelled' THEN 'cancelled' WHEN 'paused' THEN 'paused' ELSE ? END";
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=${state},result_json=?,error_code=?,version=version+1,updated_at=?,events_json=json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json_set(json(?),'$.state',${state})) WHERE owner_id=? AND workflow_id=? AND task_id=? AND lease=? AND result_json IS NULL RETURNING state`,d.state,json(d.result),d.error_code||null,now,event(d.state,node.task_id,node.tool,d.error_code||null),d.state,owner,d.workflow_id,node.task_id,d.lease).first();need(r,'Stale or duplicate completion',409);return {recorded:true,state:r.state};
  }

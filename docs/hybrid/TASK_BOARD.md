@@ -1,3 +1,9 @@
+# Native Search Harness · 2026-12-11
+
+The latest verified baseline is Production/main `98ca182`. Native Search already uses the GitHub snapshot and authenticated Search Worker. The new Harness adapter reuses that owner-scoped gateway for Sofia, with exact public-query approval and persisted evidence handoff. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for current acceptance and rollout; older local-only notes below are historical. Runtime mesh animation remains pending.
+
+---
+
 # P1 Unified Harness · 2026-12-10
 
 Implemented durable DAG claims, bounded parallel batches, exact context approval, scoped memory CRUD, seven tool adapters, legacy AI gateway reuse and persisted office state. Release verification and remaining Native Search / mesh animation / Windows acceptance are tracked in [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md); do not mark all P1 complete.

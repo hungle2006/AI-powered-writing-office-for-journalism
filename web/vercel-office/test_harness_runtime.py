@@ -103,3 +103,46 @@ class Harness(unittest.TestCase):
   other=account.dispatch_account({'action':'ai_account_harness_memory_list','project_id':PID},'fixture-another-session',self.bridge,ENV,lambda:NOW,self.adapter)
   self.assertEqual(other['memories'],[])
   with self.assertRaises(account.Problem):self.api('memory_put',project_id=PID,memory_id=str(uuid.uuid4()),version=0,scope='agent',title='Invalid agent',content='fixture',ttl=60)
+
+ def native_env(self):
+  return {**ENV,'OFFICE_SEARCH_ENABLED':'1','OFFICE_SEARCH_OWNERS':OWNER,'OFFICE_SEARCH_TRANSPORT':'workers-dev','OFFICE_SEARCH_URL':'https://ai-writing-office-native-search.fixture.workers.dev','OFFICE_SEARCH_TOKEN':'fixture-token-only-never-expose-1234567890'}
+ def native_api(self,action,**data):
+  return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,'consent':True,'free':True,**data},'fixture',self.bridge,self.native_env(),lambda:NOW,self.adapter)
+ def native_packet(self):
+  import search_gateway
+  packet={'schema':'office.web-evidence.v1','query':'example domain','sources':[{'id':'a'*64,'url':'https://example.org/','title':'Example Domain','excerpt':'This domain is for use in illustrative examples.','offset':0,'body_sha256':'b'*64,'raw_sha256':'c'*64,'fetched_at':'2026-12-10T00:00:00Z','verification':'retrieved_not_fact_verified','evidence_id':'web-'+'a'*24+'-0'}],'notice':'Public indexed source; not independently verified.'}
+  import hashlib
+  return {'packet':packet,'sha256':hashlib.sha256(search_gateway.encoded(packet)).hexdigest()}
+ def test_native_gateway_is_claimed_once_and_hands_exact_public_packet_to_model(self):
+  wid=str(uuid.uuid4());self.wid=wid
+  nodes=[{'id':'web','role':'sofia','kind':'tool','tool':'native_search','parameters':{'query':'example domain','approved_public_value':'example domain','limit':1}},{'id':'draft','role':'mia','kind':'model','deps':['web'],'instruction':'Cite the provided web evidence ID; do not treat it as verified.'}]
+  with patch('search_gateway.upstream',return_value=self.native_packet()) as network:
+   self.native_api('create',workflow_id=wid,project_id=PID,project_revision=1,goal='Fixture native research',nodes=nodes)
+   catalog=self.native_api('catalog');self.assertTrue(next(t for t in catalog['tools'] if t['tool_id']=='native_search')['available']);network.assert_not_called()
+   p=self.native_api('preview',workflow_id=wid,task_id='web',version=1);network.assert_not_called();self.assertEqual(p['preview']['external_request']['data_sent'],'public_query_only');self.assertNotIn('fixture-token-only',json.dumps(p))
+   result=self.native_api('step',workflow_id=wid,task_id='web',version=p['version'],input_sha256=p['input_sha256']);self.assertEqual(result['status'],'completed');network.assert_called_once()
+   sent=network.call_args.args;self.assertEqual(sent[2],'/v1/research');self.assertEqual(sent[3],{'query':'example domain','limit':1});self.assertNotIn(PID,str(sent[3]));self.assertNotIn('Fixture research',str(sent[3]));self.assertEqual(self.invocations,[])
+   saved=self.api('get',workflow_id=wid)['workflow'].get('nodes');self.assertEqual(next(n for n in saved if n['task_id']=='web')['result']['llm_calls'],0)
+   with self.assertRaises(account.Problem):self.native_api('step',workflow_id=wid,task_id='web',version=p['version'],input_sha256=p['input_sha256'])
+   network.assert_called_once();draft=self.preview('draft');self.assertIn('web-'+'a'*24+'-0',draft['preview']['payload']['task']);self.assertIn('retrieved_not_fact_verified',draft['preview']['payload']['task']);self.step('draft',draft);self.assertEqual(len(self.invocations),1)
+ def test_native_permissions_query_approval_and_owner_scope_fail_before_effects(self):
+  base={'id':'web','role':'sofia','kind':'tool','tool':'native_search','parameters':{'query':'example domain','approved_public_value':'example domain'}}
+  with patch('search_gateway.upstream') as network:
+   for bad in [{**base,'role':'mia'},{**base,'parameters':{'query':'private query','approved_public_value':'different'}},{**base,'parameters':{**base['parameters'],'limit':True}}]:
+    with self.assertRaises(account.Problem):self.native_api('create',workflow_id=str(uuid.uuid4()),project_id=PID,project_revision=1,goal='Fixture',nodes=[bad])
+   with self.assertRaises(account.Problem):self.create([base])
+   with patch.dict(ENV,{'OFFICE_SEARCH_ENABLED':'1','OFFICE_SEARCH_OWNERS':'22222222-2222-2222-2222-222222222222'}):
+    with self.assertRaises(account.Problem):self.create([base])
+   network.assert_not_called()
+ def test_native_invalid_digest_is_held_and_never_replayed(self):
+  wid=str(uuid.uuid4());self.native_api('create',workflow_id=wid,project_id=PID,project_revision=1,goal='Fixture',nodes=[{'id':'web','role':'sofia','kind':'tool','tool':'native_search','parameters':{'query':'example domain','approved_public_value':'example domain'}}]);p=self.native_api('preview',workflow_id=wid,task_id='web',version=1)
+  with patch('search_gateway.upstream',return_value={**self.native_packet(),'sha256':'0'*64}) as network:
+   out=self.native_api('step',workflow_id=wid,task_id='web',version=p['version'],input_sha256=p['input_sha256']);self.assertEqual(out['status'],'retryable_error');network.assert_called_once()
+   with self.assertRaises(account.Problem):self.native_api('step',workflow_id=wid,task_id='web',version=p['version'],input_sha256=p['input_sha256'])
+   network.assert_called_once()
+ def test_native_destination_change_invalidates_prepared_approval(self):
+  wid=str(uuid.uuid4());self.native_api('create',workflow_id=wid,project_id=PID,project_revision=1,goal='Fixture',nodes=[{'id':'web','role':'sofia','kind':'tool','tool':'native_search','parameters':{'query':'example domain','approved_public_value':'example domain'}}]);p=self.native_api('preview',workflow_id=wid,task_id='web',version=1)
+  changed={**self.native_env(),'OFFICE_SEARCH_URL':'https://ai-writing-office-native-search.other.workers.dev'}
+  with patch.object(self,'native_env',return_value=changed),patch('search_gateway.upstream') as network:
+   with self.assertRaises(account.Problem):self.native_api('step',workflow_id=wid,task_id='web',version=p['version'],input_sha256=p['input_sha256'])
+   network.assert_not_called()

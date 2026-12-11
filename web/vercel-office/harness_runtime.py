@@ -8,20 +8,21 @@ from concurrent.futures import ThreadPoolExecutor
 from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROLE_PHASE,
     public_tools,parameters,plan,require,identifier,encoded,digest)
 from scientific_runtime import run as scientific_run,EngineProblem
+import harness_native
 
 MUTATIONS={'create','preview','step','run_ready','retry','control','memory_put','memory_delete'}
 
 def project_snapshot(p):
  return {k:p.get(k) for k in ('id','revision','topic','kind','draft','sources','scientific_records')}
 
-def catalogue(env):
+def catalogue(env,owner=None):
  return {'schema':SCHEMA,'enabled':env.get('OFFICE_HARNESS_ENABLED')=='1','states':list(STATES),
          'roles':[{'agent_id':r,'role':ROLE_INSTRUCTIONS[r],'model_policy':'existing per-Agent vault; no fixed provider',
                    'tools':[t['tool_id'] for t in public_tools() if r in t['roles']],
                    'input_contract':SCHEMA,'output_contract':'office.harness-result.v1','token_budget':'existing token_policy at exact dispatch'} for r in ROLE_IDS],
-         'tools':[{**t,'available':env.get('OFFICE_SCIENTIFIC_ENABLED')=='1' and t['tool_id']!='native_search'} for t in public_tools()],
+         'tools':[{**t,'available':harness_native.configured(owner,env) if t['tool_id']=='native_search' else env.get('OFFICE_SCIENTIFIC_ENABLED')=='1'} for t in public_tools()],
          'limits':{'tasks':24,'parallel':2,'checkpoint_bytes':64000,'model_input_utf16':6000,'job_retention':'existing owner workflow history; explicit memory TTL 1 minute–30 days'},
-         'native_search':'local adapter only; unavailable remotely','gpu':'explicit existing Modal decision approval only; never execution fallback'}
+         'native_search':'owner-scoped indexed public snapshots; explicit query approval; no crawl at request time','gpu':'explicit existing Modal decision approval only; never execution fallback'}
 
 def propose(goal,decision,tools):
  """A bounded task planner, not a permission or execution decision."""
@@ -42,7 +43,7 @@ def propose(goal,decision,tools):
 
 def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  action=d['action'].removeprefix('ai_account_harness_')
- if action=='catalog':return {**catalogue(env),'owner_id':owner}
+ if action=='catalog':return {**catalogue(env,owner),'owner_id':owner}
  require(env.get('OFFICE_HARNESS_ENABLED')=='1','Unified Harness chưa được bật',503)
  def call(action,**kw):return bridge(action,token_hash=token,**kw)
  session_id=str(uuid.uuid5(uuid.UUID(owner),'office.memory.session:'+token))
@@ -72,6 +73,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(type(d.get('project_revision')) is int and p['revision']==d['project_revision'],'Project revision changed',409)
   goal=d.get('goal');require(isinstance(goal,str) and 1<=len(goal.strip())<=1500,'Invalid goal')
   nodes=plan(d.get('nodes'),wid,owner)
+  if any(n['tool']=='native_search' for n in nodes):harness_native.destination(owner,env)
   model_nodes=[n for n in nodes if n['kind']=='model']
   if model_nodes:
    vault=account.dispatch_account({'action':'ai_account_vault_list'},token,bridge,env,clock,adapter)
@@ -133,12 +135,14 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
   payload.pop('revision',None)
  else:
-  require(env.get('OFFICE_SCIENTIFIC_ENABLED')=='1','Scientific tools are disabled',503)
+  if node['tool']=='native_search':harness_native.destination(owner,env)
+  else:require(env.get('OFFICE_SCIENTIFIC_ENABLED')=='1','Scientific tools are disabled',503)
   parameters(node['role'],node['tool'],spec['parameters'])
   drafts=[n['result']['text'] for n in deps if isinstance(n['result'].get('text'),str)]
   require(len(drafts)<=1 or node['tool'] not in ('review','publication'),'Choose one draft for review/export',409)
   if drafts and node['tool'] in ('review','publication'):effective={**p,'draft':drafts[0]}
  preview={'schema':SCHEMA,'workflow_id':wid,'task_id':task_id,'request_id':node['request_id'],'agent_id':node['role'],'kind':node['kind'],'tool':node['tool'],'project_revision':p['revision'],'context':context,'parameters':spec['parameters'],'payload':payload,'effective_draft_sha256':digest(effective.get('draft',''))}
+ if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
  fingerprint=digest([owner,preview])
  if action=='preview':
   result=call('ai_workflow_runtime_prepare',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint)
@@ -151,10 +155,14 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  state='retryable_error';error=None;result={'schema':'office.harness-result.v1','context_sha256':digest(context),'verification':'unverified'}
  try:
   if node['kind']=='tool':
-   scientific=scientific_run(effective,{'operation':node['tool'],'parameters':spec['parameters']})
+   if node['tool']=='native_search':
+    native=harness_native.execute(owner,spec['parameters'],token,bridge,account,env)
+    result.update(native_search=native,llm_calls=0,ai_tokens=0,verification='retrieved_not_fact_verified',provider_outcome='completed')
+   else:
+    scientific=scientific_run(effective,{'operation':node['tool'],'parameters':spec['parameters']})
    if node['tool'] in ('search','evidence'):
     scientific={**scientific,'evidence_packet':{'schema':'office.evidence-packet.v1','project_id':wf['project_id'],'project_revision':p['revision'],'result_sha256':digest(scientific),'source_ids':[x.get('source_id') for x in scientific.get('matches',[])],'verification':'registry_metadata_only' if node['tool']=='search' else 'unverified_exact_source_excerpts'}}
-   result.update(scientific=scientific,llm_calls=0,ai_tokens=0,verification='algorithm_result_requires_review',provider_outcome='completed')
+   if node['tool']!='native_search':result.update(scientific=scientific,llm_calls=0,ai_tokens=0,verification='algorithm_result_requires_review',provider_outcome='completed')
    require(len(encoded(result).encode())<=64000,'Result exceeds durable checkpoint budget; choose a smaller export',413)
    state='completed'
   else:

@@ -1,3 +1,9 @@
+# Native Search Harness · 2026-12-11
+
+The latest verified baseline is Production/main `98ca182`. Native Search already uses the GitHub snapshot and authenticated Search Worker. The new Harness adapter reuses that owner-scoped gateway for Sofia, with exact public-query approval and persisted evidence handoff. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for current acceptance and rollout; older local-only notes below are historical. Runtime mesh animation remains pending.
+
+---
+
 # P1 Unified Harness · 2026-12-10
 
 The P1 execution layer extends existing ai_workflows with durable DAG nodes and scoped memory, then reuses account_ai/live_ai and scientific_runtime. Browser requests still use the same Google session/HMAC/OIDC boundary. See [P1 Harness acceptance](P1_HARNESS_ACCEPTANCE.md) for boundaries and diagrams.

@@ -6,12 +6,12 @@ SCHEMA='office.harness.v1'
 STATES=('idle','planning','queued','waiting_approval','retrieving','researching','reading','analyzing','computing','writing','reviewing','waiting_dependency','paused','retryable_error','failed','cancelled','completed')
 ACTIVE=('retrieving','researching','reading','analyzing','computing','writing','reviewing')
 TOOL_ROLES={
- 'search':('sofia',),'evidence':('sofia','leo','noah','oliver','kai','mia','eva','hugo'),
+ 'native_search':('sofia',),'search':('sofia',),'evidence':('sofia','leo','noah','oliver','kai','mia','eva','hugo'),
  'citation':('oliver','kai','hugo','iris'),'statistics':('leo','noah','hugo'),
  'knowledge':ROLE_IDS,'review':('atlas','kai','eva','emma','luna','hugo','iris'),
  'publication':('luna','iris')}
-PARAMS={'search':{'query','limit','registry','approved_public_value'},'citation':{'doi','approved_public_value'},'evidence':{'query'},'knowledge':{'query'},'statistics':{'method','values','x','y','groups','observed','expected','mu','alpha'},'review':set(),'publication':{'format'}}
-PHASE={'search':'researching','citation':'retrieving','evidence':'reading','knowledge':'retrieving','statistics':'computing','review':'reviewing','publication':'writing'}
+PARAMS={'native_search':{'query','limit','approved_public_value'},'search':{'query','limit','registry','approved_public_value'},'citation':{'doi','approved_public_value'},'evidence':{'query'},'knowledge':{'query'},'statistics':{'method','values','x','y','groups','observed','expected','mu','alpha'},'review':set(),'publication':{'format'}}
+PHASE={'native_search':'researching','search':'researching','citation':'retrieving','evidence':'reading','knowledge':'retrieving','statistics':'computing','review':'reviewing','publication':'writing'}
 ROLE_PHASE={'atlas':'planning','sofia':'researching','leo':'analyzing','noah':'analyzing','oliver':'reviewing','kai':'reviewing','mia':'writing','eva':'reviewing','emma':'writing','luna':'writing','hugo':'reviewing','iris':'writing'}
 def require(ok,message,status=400):
  if not ok:raise EngineProblem(status,message)
@@ -24,16 +24,19 @@ def public_tools():
  out=[]
  for name,roles in TOOL_ROLES.items():
   properties={k:{'type':'array' if k in ('values','x','y','groups','observed','expected') else 'integer' if k=='limit' else 'number' if k in ('mu','alpha') else 'string'} for k in sorted(PARAMS[name])}
-  required={'search':['query','approved_public_value'],'citation':['doi','approved_public_value'],'evidence':['query'],'knowledge':['query'],'statistics':['values']}.get(name,[])
-  out.append({'tool_id':name,'version':'1','description':'Existing bounded scientific '+name+' operation; results require review','input_schema':{'type':'object','properties':properties,'additionalProperties':False,'required':required if name!='statistics' else []},'output_schema':{'type':'object','required':['schema','operation','llm_calls','ai_tokens']},'roles':list(roles),'max_input_bytes':20000,'max_output_bytes':64000,'timeout_seconds':12 if name in ('search','citation') else 20,'estimated_ai_tokens':0,'estimated_cost':'no LLM; existing infrastructure usage, not a billing guarantee','confirmation':'exact_preview_and_public_value_for_network','availability':'scientific_runtime','error_policy':'hold; never replay ambiguous network requests'})
- out.append({'tool_id':'native_search','version':'1','description':'Existing local indexed search adapter; no remote deployment is configured','roles':['sofia'],'input_schema':{'type':'object','properties':{'query':{'type':'string'},'limit':{'type':'integer'}},'required':['query'],'additionalProperties':False},'output_schema':{'type':'object'},'max_input_bytes':1000,'max_output_bytes':20000,'timeout_seconds':12,'estimated_ai_tokens':0,'estimated_cost':'local service','confirmation':'exact_preview','availability':'local_adapter_only','error_policy':'unavailable in Cloud; no substituted remote endpoint'})
+  required={'native_search':['query','approved_public_value'],'search':['query','approved_public_value'],'citation':['doi','approved_public_value'],'evidence':['query'],'knowledge':['query'],'statistics':['values']}.get(name,[])
+  out.append({'tool_id':name,'version':'1','description':'Approved public index snapshots through the existing Native Search gateway; not whole-web or fact verification' if name=='native_search' else 'Existing bounded scientific '+name+' operation; results require review','input_schema':{'type':'object','properties':properties,'additionalProperties':False,'required':required if name!='statistics' else []},'output_schema':{'type':'object','required':['schema','operation','llm_calls','ai_tokens']},'roles':list(roles),'max_input_bytes':20000,'max_output_bytes':64000,'timeout_seconds':12 if name in ('search','citation') else 20,'estimated_ai_tokens':0,'estimated_cost':'no LLM; existing infrastructure usage, not a billing guarantee','confirmation':'exact_preview_and_public_value_for_network','availability':'owner_scoped_native_gateway' if name=='native_search' else 'scientific_runtime','error_policy':'hold; never replay ambiguous network requests'})
+
  return out
 def parameters(role,tool,data):
  require(tool in TOOL_ROLES and role in TOOL_ROLES[tool],'Agent is not allowed to call this tool',403)
  require(isinstance(data,dict) and set(data)<=PARAMS[tool] and len(encoded(data).encode())<=20000,'Invalid tool parameters')
- if tool in ('search','citation'):
-  key='query' if tool=='search' else 'doi';value=data.get(key)
+ if tool in ('search','citation','native_search'):
+  key='doi' if tool=='citation' else 'query';value=data.get(key)
   require(isinstance(value,str) and value.strip() and data.get('approved_public_value')==value.strip(),'Approve exact public query or DOI')
+ if tool=='native_search':
+  query=data.get('query');require(isinstance(query,str) and 1<=len(query.strip())<=180 and not any(ord(c)<32 or ord(c)==127 for c in query),'Invalid public native query')
+  require(type(data.get('limit',1)) is int and 1<=data.get('limit',1)<=3,'Native Search limit must be 1..3')
  if tool=='publication':require(data.get('format','markdown') in ('markdown','docx','pdf','latex','html'),'Unsupported publication format')
  return data
 
