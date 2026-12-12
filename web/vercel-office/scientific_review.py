@@ -62,22 +62,24 @@ def citation_audit(draft, sources, *, references=SOURCE_REF):
     warnings, count = [], 0
     for line_number, line in review_lines(draft):
         refs = set(references.findall(line))
-        # Ignore Markdown list numbers and citation labels when looking for a number.
-        prose = LIST_PREFIX.sub("", references.sub("", line))
         reasons = []
         if refs - known.keys():
             reasons.append("unknown_source_id")
         if any(ref in known and not known[ref] for ref in refs):
             reasons.append("source_missing_excerpt")
-        if not refs and NUMBER.search(prose):
-            reasons.append("numeric_line_without_source_id")
+        if not refs:
+            if NUMBER.search(LIST_PREFIX.sub("", line)):
+                reasons.append("numeric_line_without_source_id")
+        elif any(not references.search(clause) and VALUE.search(clause)
+                 for _, clause in citation_clauses(line, references)):
+            reasons.append("numeric_clause_without_source_id")
         if reasons:
             count += 1
             if len(warnings) < 30:
                 warnings.append({"line": line_number, "reasons": reasons})
     return {"status": "manual_review_required", "warning_lines": count,
             "warnings": warnings, "truncated": count > len(warnings),
-            "limitation": "Line-based candidate warnings only. Citation presence does not verify support."}
+            "limitation": "Warnings grouped by line; numeric citation scope is local to a clause. Citation presence does not verify support."}
 
 def citation_clauses(line, references):
     """Yield local clauses; accept both 'claim [S1].' and 'claim. [S1]'."""
@@ -95,7 +97,7 @@ def citation_clauses(line, references):
         end = boundary.end()
         # A citation immediately after sentence-ending punctuation belongs
         # to the preceding text, not to the next prose claim.
-        if boundary[0] != ";":
+        if ";" not in boundary[0]:
             while cited and CITATION_GAP.fullmatch(line, end, cited.start()):
                 end = cited.end()
                 cited = next(matches, None)
