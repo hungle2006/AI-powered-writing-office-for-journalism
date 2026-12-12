@@ -1,1 +1,277 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>AI Writing Office · Unified Harness</title><link rel="stylesheet" href="./agent.css?v=review-panel-9"><link rel="stylesheet" href="./office-navigation.css?v=7-mobile-fluid"><link rel="stylesheet" href="./harness.css?v=1"></head><body class="harness-studio"><header class="office-global-header"><a href="./" class="agent-brand">AI Writing Office</a><nav class="office-global-nav" aria-label="Điều hướng"><a href="./#office">Văn phòng 3D</a><a href="./agent.html">Agent</a><a href="./cloud.html">Cloud</a><a href="./ai-settings.html">Cấu hình AI</a></nav></header><main class="harness-shell"><div class="harness-heading"><div><span class="eyebrow">UNIFIED AGENT HARNESS</span><h1>Một luồng thực thi. Đúng công cụ.</h1><p>Thuật toán trước, AI khi cần. Mọi bước được lưu cùng workflow và có dữ liệu để kiểm tra.</p></div><button id="hr-refresh">Làm mới</button></div><p id="hr-status" role="status">Đang kiểm tra phiên…</p><a id="hr-login" href="./cloud.html" hidden>Đăng nhập Google qua Cloud</a><section id="hr-workspace" hidden><div class="harness-grid"><section class="harness-card"><h2>1. Lập kế hoạch</h2><label for="hr-project">Dự án đã lưu</label><select id="hr-project"><option value="">Chọn dự án</option></select><p id="hr-project-note"></p><label for="hr-goal">Mục tiêu</label><textarea id="hr-goal" rows="4" maxlength="1500" placeholder="Mục tiêu và yêu cầu của bạn"></textarea><label for="hr-template">Luồng công việc</label><select id="hr-template"><option value="assisted" hidden disabled>P1-A · Đề xuất công cụ theo mục tiêu</option><option value="native_search">Sofia · Native Search (chỉ mục công khai)</option><option value="statistics" selected>Leo · Thống kê, không gọi AI</option><option value="citation">Oliver · Kiểm tra DOI</option><option value="search">Sofia · Tìm tài liệu Crossref</option><option value="evidence">Sofia · Trích bằng chứng dự án</option><option value="knowledge">Atlas · Tra cứu kiến thức dự án</option><option value="review">Eva · Rà soát bản nháp</option><option value="publication">Iris · Xuất bản nháp</option><option value="research">Bằng chứng → Mia viết → Eva rà soát</option><option value="model">Một Agent theo quyết định</option></select><label for="hr-query">Truy vấn nguồn hoặc DOI công khai</label><input id="hr-query" maxlength="255" placeholder="Chỉ gửi ra ngoài khi bạn xác nhận truy vấn này"><div id="hr-assist-inputs" hidden><label for="hr-project-query">Truy vấn nội bộ dự án (không gửi ra ngoài)</label><input id="hr-project-query" maxlength="255"><label for="hr-assist-values">Số liệu thật (cách nhau bằng dấu phẩy hoặc chấm phẩy)</label><textarea id="hr-assist-values" rows="2"></textarea><label class="harness-check"><input id="hr-assist-draft" type="checkbox">Đề xuất Mia soạn nháp nếu có trích đoạn.</label><p>Chỉ đề xuất. Cần xác nhận dữ liệu của từng bước trước khi chạy.</p></div><label for="hr-values">Số liệu (cách nhau bằng dấu phẩy)</label><textarea id="hr-values" rows="2">1, 2, 3, 4, 5</textarea><label for="hr-format">Định dạng xuất</label><select id="hr-format"><option value="markdown">Markdown</option><option value="docx">DOCX</option><option value="pdf">PDF</option><option value="latex">LaTeX</option><option value="html">HTML</option></select><label for="hr-engine">Phân tích mục tiêu để chọn nhân sự</label><select id="hr-engine"><option value="local">Local · Không gọi AI</option><option value="clef">Clef · Free Only</option><option value="reasoning">Atlas · Kết nối đã duyệt</option><option value="modal" disabled>Modal Jeeves · Chưa được cấp quyền GPU</option></select><label class="harness-check"><input id="hr-decision-consent" type="checkbox"> Tôi đồng ý gửi mục tiêu đến engine đã chọn. Modal có thể dùng GPU trả phí nếu đã được cấp quyền riêng.</label><button id="hr-suggest">Tạo đề xuất bước</button><label for="hr-plan">Các bước và phụ thuộc (JSON có thể chỉnh sửa)</label><textarea id="hr-plan" rows="9" spellcheck="false" aria-describedby="hr-plan-note"></textarea><p id="hr-plan-note">deps là ID các bước cần hoàn tất trước. Tối đa 24 bước; chỉ chạy song song tối đa 2 bước độc lập.</p><label for="hr-priority">Ưu tiên workflow</label><select id="hr-priority"><option value="0">Thông thường</option><option value="5">Cao</option><option value="9">Khẩn</option></select><label class="harness-check"><input id="hr-store-consent" type="checkbox"> Tôi đồng ý lưu mục tiêu, ngữ cảnh và kết quả vào Cloud. Chỉ gọi công cụ hoặc model sau khi xem và xác nhận dữ liệu của bước đó.</label><button id="hr-create">Lưu kế hoạch</button><details><summary>12 nhân sự và kho công cụ</summary><div id="hr-catalog"></div><p>Native Search đọc các trang công khai đã được lập chỉ mục; chỉ gửi truy vấn đã xác nhận, không gửi nội dung dự án. Phạm vi chỉ mục hiện còn giới hạn. Crossref cung cấp metadata, không thay thế toàn văn hoặc xác minh bằng chứng.</p></details></section><section class="harness-card"><h2>2. Thực thi và checkpoint</h2><label for="hr-list">Hàng đợi đã lưu</label><select id="hr-list"><option value="">Chọn workflow</option></select><p id="hr-progress" role="status">Chưa mở workflow.</p><div class="harness-actions"><button id="hr-pause" disabled>Tạm dừng</button><button id="hr-resume" disabled>Tiếp tục</button><button id="hr-cancel" disabled>Dừng nhiệm vụ</button></div><p>Dừng ngăn bước mới. Yêu cầu đã gửi đến provider có thể trả về sau; kết quả đó không biến workflow đã dừng thành hoàn tất.</p><ol id="hr-nodes" aria-label="Các bước thực thi"></ol><button id="hr-batch" disabled>Xem tối đa 2 bước độc lập</button><button id="hr-offline-batch" hidden disabled>Xem tối đa 8 bước ngoại tuyến</button><details id="hr-preview-box" hidden><summary>Dữ liệu chính xác chuẩn bị thực thi</summary><pre id="hr-preview"></pre></details><label class="harness-check"><input id="hr-run-consent" type="checkbox" disabled> Tôi đã đọc và đồng ý xử lý đúng dữ liệu trên, kể cả chuyển đến các kết nối model được hiển thị.</label><button id="hr-run" disabled>Xác nhận và chạy</button><button id="hr-run-offline" hidden disabled>Xác nhận và chạy tuần tự ngoại tuyến</button><button id="hr-assist-review" hidden>Đánh giá các checkpoint đã lưu</button><p id="hr-assist-note" role="status" hidden></p><details id="hr-revision-box" hidden><summary>Thêm bước vào kế hoạch hiện tại</summary><p>Điền truy vấn mới ở khung Lập kế hoạch. Xác nhận chỉ lưu một bước công cụ mới, không gọi công cụ hay thay đổi checkpoint cũ.</p><label for="hr-revision-reason">Lý do điều chỉnh</label><input id="hr-revision-reason" maxlength="120"><button id="hr-append" disabled>Lưu bước bổ sung</button><ol id="hr-revisions" aria-label="Lịch sử điều chỉnh"></ol></details><h3>Kết quả bước</h3><pre id="hr-result">Chọn một bước để xem checkpoint.</pre><section id="hr-citation-review" hidden aria-labelledby="hr-citation-review-heading"><h4 id="hr-citation-review-heading">Đối chiếu trích dẫn trước khi duyệt</h4><div id="hr-citation-review-content"></div></section><a id="hr-task-link" hidden href="./agent.html">Mở bản nháp trong Agent để duyệt →</a><button id="hr-download" hidden>Tải bản nháp xuất</button><details><summary>Nhật ký đã lưu</summary><pre id="hr-events"></pre></details><h2>3. Ghi nhớ theo dự án</h2><p>Chỉ ghi nhớ được liệt kê trong memory_ids của bước mới được chuyển đến model. Không gửi toàn bộ lịch sử.</p><select id="hr-memory-list" aria-label="Ghi nhớ đã lưu"><option value="">Ghi nhớ mới</option></select><label for="hr-memory-title">Tiêu đề ghi nhớ</label><input id="hr-memory-title" maxlength="120"><label for="hr-memory-scope">Phạm vi</label><select id="hr-memory-scope"><option value="project">Dự án</option><option value="session">Phiên</option><option value="agent">Nhân sự</option><option value="evidence">Bằng chứng</option><option value="working">Công việc hiện tại</option><option value="execution">Lịch sử thực thi</option></select><label for="hr-memory-agent">Nhân sự được dùng (không bắt buộc)</label><select id="hr-memory-agent"><option value="">Mọi nhân sự trong dự án</option></select><label for="hr-memory-content">Nội dung</label><textarea id="hr-memory-content" rows="4" maxlength="4000"></textarea><label class="harness-check"><input id="hr-memory-consent" type="checkbox"> Tôi xác nhận lưu/cập nhật hoặc xóa ghi nhớ đang chọn. Bản mới hết hạn sau 7 ngày.</label><div class="harness-actions"><button id="hr-memory-save">Lưu ghi nhớ</button><button id="hr-memory-delete" disabled>Xóa ghi nhớ đang chọn</button></div><p id="hr-memory-id"></p></section></div></section></main><script type="module" src="./harness-ui.mjs?v=p1a-assisted-1"></script></body></html>
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101827" />
+    <title>Điều phối Harness · AI Writing Office</title>
+    <link rel="stylesheet" href="./harness.css?v=2" />
+  </head>
+  <body class="harness-studio">
+    <a class="harness-skip" href="#main">Đến nội dung chính</a>
+    <header class="harness-header">
+      <a class="harness-brand" href="./">AI Writing Office</a>
+      <nav aria-label="Điều hướng chính">
+        <a href="./agent.html">Agent</a>
+        <a href="./cloud.html">Cloud</a>
+        <a href="./ai-settings.html">Cấu hình AI</a>
+      </nav>
+    </header>
+    <main id="main" class="harness-shell" tabindex="-1">
+      <div class="harness-heading">
+        <div>
+          <span class="harness-kicker">TRUNG TÂM ĐIỀU PHỐI AI</span>
+          <h1>Điều phối Harness</h1>
+          <p>Lập kế hoạch, kiểm tra dữ liệu trước khi chạy và xem lại kết quả của từng bước.</p>
+        </div>
+        <button id="hr-refresh" type="button">Làm mới</button>
+      </div>
+      <nav class="coordination-nav" aria-label="Công cụ điều phối AI">
+        <a href="./agent.html">
+          <strong>Giao việc</strong>
+          <span>Một Agent hoặc đội hình 12 nhân sự</span>
+        </a>
+        <a href="./harness.html" aria-current="page">
+          <strong>
+            Điều phối Harness
+            <span aria-hidden="true">→</span>
+          </strong>
+          <span>Chuỗi công cụ, hàng đợi và kết quả từng bước</span>
+        </a>
+      </nav>
+      <div class="harness-status">
+        <p id="hr-status" role="status">Đang kiểm tra phiên…</p>
+        <a id="hr-login" href="./cloud.html" hidden>Đăng nhập Google qua Cloud →</a>
+      </div>
+      <section id="hr-workspace" class="harness-workspace" aria-label="Không gian Harness" hidden>
+        <nav class="harness-steps" aria-label="Các phần của Harness">
+          <button type="button" data-hr-pane="plan" aria-controls="hr-panel-plan" aria-pressed="true">
+            <span aria-hidden="true">01</span>
+            Lập kế hoạch
+          </button>
+          <button type="button" data-hr-pane="run" aria-controls="hr-panel-run" aria-pressed="false">
+            <span aria-hidden="true">02</span>
+            Theo dõi
+          </button>
+          <button type="button" data-hr-pane="memory" aria-controls="hr-panel-memory" aria-pressed="false">
+            <span aria-hidden="true">03</span>
+            Ghi nhớ
+          </button>
+        </nav>
+        <div class="harness-panels">
+          <section id="hr-panel-plan" class="harness-card" aria-labelledby="hr-title-plan">
+            <h2 id="hr-title-plan" tabindex="-1">Lập kế hoạch</h2>
+            <p>Chọn dự án và mục tiêu. Tạo đề xuất không tự chạy các bước trong kế hoạch.</p>
+            <label for="hr-project">Dự án đã lưu</label>
+            <select id="hr-project">
+              <option value="">Chọn dự án</option>
+            </select>
+            <p id="hr-project-note"></p>
+            <label for="hr-goal">Mục tiêu</label>
+            <textarea id="hr-goal" rows="4" maxlength="1500" placeholder="Mục tiêu và yêu cầu của bạn"></textarea>
+            <label for="hr-template">Luồng công việc</label>
+            <select id="hr-template">
+              <option value="assisted" hidden disabled>P1-A · Đề xuất công cụ theo mục tiêu</option>
+              <option value="native_search">Sofia · Native Search (chỉ mục công khai)</option>
+              <option value="statistics" selected>Leo · Thống kê, không gọi AI</option>
+              <option value="citation">Oliver · Kiểm tra DOI</option>
+              <option value="search">Sofia · Tìm tài liệu Crossref</option>
+              <option value="evidence">Sofia · Trích bằng chứng dự án</option>
+              <option value="knowledge">Atlas · Tra cứu kiến thức dự án</option>
+              <option value="review">Eva · Rà soát bản nháp</option>
+              <option value="publication">Iris · Xuất bản nháp</option>
+              <option value="research">Bằng chứng → Mia viết → Eva rà soát</option>
+              <option value="model">Một Agent theo quyết định</option>
+            </select>
+            <div id="hr-query-field" hidden>
+              <label for="hr-query">Truy vấn nguồn hoặc DOI công khai</label>
+              <input id="hr-query" maxlength="255" placeholder="Chỉ gửi ra ngoài khi bạn xác nhận truy vấn này" />
+            </div>
+            <div id="hr-assist-inputs" hidden>
+              <label for="hr-project-query">Truy vấn nội bộ dự án (không gửi ra ngoài)</label>
+              <input id="hr-project-query" maxlength="255" />
+              <label for="hr-assist-values">Số liệu thật (cách nhau bằng dấu phẩy hoặc chấm phẩy)</label>
+              <textarea id="hr-assist-values" rows="2"></textarea>
+              <label class="harness-check">
+                <input id="hr-assist-draft" type="checkbox" />
+                Đề xuất Mia soạn nháp nếu có trích đoạn.
+              </label>
+              <p>Chỉ đề xuất. Cần xác nhận dữ liệu của từng bước trước khi chạy.</p>
+            </div>
+            <div id="hr-values-field">
+              <label for="hr-values">Số liệu (cách nhau bằng dấu phẩy)</label>
+              <textarea id="hr-values" rows="2">1, 2, 3, 4, 5</textarea>
+            </div>
+            <div id="hr-format-field" hidden>
+              <label for="hr-format">Định dạng xuất</label>
+              <select id="hr-format">
+                <option value="markdown">Markdown</option>
+                <option value="docx">DOCX</option>
+                <option value="pdf">PDF</option>
+                <option value="latex">LaTeX</option>
+                <option value="html">HTML</option>
+              </select>
+            </div>
+            <div id="hr-engine-field" hidden>
+              <label for="hr-engine">Phân tích mục tiêu để chọn nhân sự</label>
+              <select id="hr-engine">
+                <option value="local">Local · Không gọi AI</option>
+                <option value="clef">Clef · Free Only</option>
+                <option value="reasoning">Atlas · Kết nối đã duyệt</option>
+                <option value="modal" disabled>Modal Jeeves · Chưa được cấp quyền GPU</option>
+              </select>
+              <label class="harness-check">
+                <input id="hr-decision-consent" type="checkbox" />
+                Tôi đồng ý gửi mục tiêu đến engine đã chọn. Modal có thể dùng GPU trả phí nếu đã được cấp quyền riêng.
+              </label>
+            </div>
+            <button id="hr-suggest" class="harness-primary">Tạo đề xuất bước</button>
+            <div class="harness-section">
+              <h3>Các bước đề xuất</h3>
+              <p id="hr-plan-empty">Chưa có đề xuất. Bạn có thể tạo đề xuất hoặc nhập kế hoạch trong mục nâng cao.</p>
+              <ol id="hr-plan-summary" aria-label="Tóm tắt các bước đề xuất"></ol>
+              <details id="hr-plan-editor">
+                <summary>Chỉnh kế hoạch nâng cao (JSON)</summary>
+                <label for="hr-plan">Các bước và phụ thuộc (định dạng JSON)</label>
+                <textarea id="hr-plan" rows="9" spellcheck="false" aria-describedby="hr-plan-note"></textarea>
+                <p id="hr-plan-note">
+                  deps là ID các bước cần hoàn tất trước. Tối đa 24 bước; chỉ chạy song song tối đa 2 bước độc lập.
+                </p>
+              </details>
+            </div>
+            <label for="hr-priority">Ưu tiên workflow</label>
+            <select id="hr-priority">
+              <option value="0">Thông thường</option>
+              <option value="5">Cao</option>
+              <option value="9">Khẩn</option>
+            </select>
+            <label class="harness-check">
+              <input id="hr-store-consent" type="checkbox" />
+              Tôi đồng ý lưu mục tiêu, ngữ cảnh và kết quả vào Cloud. Chỉ gọi công cụ hoặc model sau khi xem và xác nhận dữ liệu
+              của bước đó.
+            </label>
+            <button id="hr-create" class="harness-primary">Lưu và theo dõi</button>
+            <details>
+              <summary>12 nhân sự và kho công cụ</summary>
+              <div id="hr-catalog"></div>
+              <p>
+                Native Search đọc các trang công khai đã được lập chỉ mục; chỉ gửi truy vấn đã xác nhận, không gửi nội dung dự án.
+                Phạm vi chỉ mục hiện còn giới hạn. Crossref cung cấp metadata, không thay thế toàn văn hoặc xác minh bằng chứng.
+              </p>
+            </details>
+          </section>
+          <section id="hr-panel-run" class="harness-card" aria-labelledby="hr-title-run" hidden>
+            <h2 id="hr-title-run" tabindex="-1">Theo dõi thực thi</h2>
+            <p>Mở một workflow đã lưu để xem tiến độ, chuẩn bị bước mới hoặc đọc lại kết quả mà không chạy lại.</p>
+            <label for="hr-list">Hàng đợi đã lưu</label>
+            <select id="hr-list">
+              <option value="">Chọn workflow</option>
+            </select>
+            <p id="hr-progress" role="status">Chưa mở workflow.</p>
+            <progress id="hr-progress-bar" aria-label="Số bước đã hoàn tất" max="1" value="0" hidden></progress>
+            <div id="hr-run-body" hidden>
+              <div class="harness-actions">
+                <button id="hr-pause" disabled>Tạm dừng</button>
+                <button id="hr-resume" disabled>Tiếp tục</button>
+                <button id="hr-cancel" class="harness-danger" disabled>Dừng nhiệm vụ</button>
+              </div>
+              <p>
+                Dừng ngăn bước mới. Yêu cầu đã gửi đến provider có thể trả về sau; kết quả đó không biến workflow đã dừng thành
+                hoàn tất.
+              </p>
+              <ol id="hr-nodes" aria-label="Các bước thực thi"></ol>
+              <div class="harness-actions">
+                <button id="hr-batch" disabled>Xem tối đa 2 bước độc lập</button>
+                <button id="hr-offline-batch" hidden disabled>Xem tối đa 8 bước ngoại tuyến</button>
+              </div>
+              <details id="hr-preview-box" hidden>
+                <summary>Dữ liệu chính xác chuẩn bị thực thi</summary>
+                <pre id="hr-preview"></pre>
+              </details>
+              <label id="hr-run-approval" class="harness-check" hidden>
+                <input id="hr-run-consent" type="checkbox" disabled />
+                Tôi đã đọc và đồng ý xử lý đúng dữ liệu trên, kể cả chuyển đến các kết nối model được hiển thị.
+              </label>
+              <div class="harness-actions">
+                <button id="hr-run" class="harness-primary" hidden disabled>Xác nhận và chạy</button>
+                <button id="hr-run-offline" class="harness-primary" hidden disabled>Xác nhận và chạy tuần tự ngoại tuyến</button>
+                <button id="hr-assist-review" hidden>Đánh giá các checkpoint đã lưu</button>
+              </div>
+              <div id="hr-observation-box" class="harness-section" hidden>
+                <h3 id="hr-observation-heading" tabindex="-1">Đánh giá kết quả đã lưu</h3>
+                <p id="hr-assist-note" role="status"></p>
+                <ul id="hr-observations" aria-label="Tóm tắt đánh giá"></ul>
+              </div>
+              <details id="hr-revision-box" hidden>
+                <summary>Thêm bước vào kế hoạch hiện tại</summary>
+                <p>Điền dữ liệu mới và lý do. Nút lưu chỉ thêm bước, không chạy công cụ hay đổi kết quả cũ.</p>
+                <label for="hr-revision-public">Truy vấn công khai</label>
+                <input id="hr-revision-public" maxlength="255" />
+                <label for="hr-revision-private">Truy vấn nội bộ dự án</label>
+                <input id="hr-revision-private" maxlength="255" />
+                <label for="hr-revision-values">Số liệu thật (cách nhau bằng dấu phẩy hoặc chấm phẩy)</label>
+                <textarea id="hr-revision-values" rows="2"></textarea>
+                <label for="hr-revision-reason">Lý do điều chỉnh</label>
+                <input id="hr-revision-reason" maxlength="120" />
+                <button id="hr-append" disabled>Lưu bước bổ sung</button>
+                <ol id="hr-revisions" aria-label="Lịch sử điều chỉnh"></ol>
+              </details>
+              <div class="harness-section">
+                <h3 id="hr-result-heading" tabindex="-1">Kết quả bước</h3>
+                <p id="hr-result-summary" hidden></p>
+              <pre id="hr-result">Chọn một bước để xem checkpoint.</pre>
+                <section id="hr-citation-review" hidden aria-labelledby="hr-citation-review-heading">
+                  <h4 id="hr-citation-review-heading">Đối chiếu trích dẫn trước khi duyệt</h4>
+                  <div id="hr-citation-review-content"></div>
+                </section>
+                <a id="hr-task-link" hidden href="./agent.html">Mở bản nháp trong Agent để duyệt →</a>
+                <button id="hr-download" hidden>Tải bản nháp xuất</button>
+                <details>
+                  <summary>Nhật ký đã lưu</summary>
+                  <pre id="hr-events"></pre>
+                </details>
+              </div>
+            </div>
+          </section>
+          <section id="hr-panel-memory" class="harness-card" aria-labelledby="hr-title-memory" hidden>
+            <h2 id="hr-title-memory" tabindex="-1">Ghi nhớ theo dự án</h2>
+            <p id="hr-memory-project"></p>
+            <div id="hr-memory-fields" hidden>
+              <p>Chỉ ghi nhớ được liệt kê trong memory_ids của bước mới được chuyển đến model. Không gửi toàn bộ lịch sử.</p>
+              <select id="hr-memory-list" aria-label="Ghi nhớ đã lưu">
+                <option value="">Ghi nhớ mới</option>
+              </select>
+              <label for="hr-memory-title">Tiêu đề ghi nhớ</label>
+              <input id="hr-memory-title" maxlength="120" />
+              <label for="hr-memory-scope">Phạm vi</label>
+              <select id="hr-memory-scope">
+                <option value="project">Dự án</option>
+                <option value="session">Phiên</option>
+                <option value="agent">Nhân sự</option>
+                <option value="evidence">Bằng chứng</option>
+                <option value="working">Công việc hiện tại</option>
+                <option value="execution">Lịch sử thực thi</option>
+              </select>
+              <label for="hr-memory-agent">Nhân sự được dùng (không bắt buộc)</label>
+              <select id="hr-memory-agent">
+                <option value="">Mọi nhân sự trong dự án</option>
+              </select>
+              <label for="hr-memory-content">Nội dung</label>
+              <textarea id="hr-memory-content" rows="4" maxlength="4000"></textarea>
+              <label class="harness-check">
+                <input id="hr-memory-consent" type="checkbox" />
+                Tôi xác nhận lưu/cập nhật hoặc xóa ghi nhớ đang chọn. Bản mới hết hạn sau 7 ngày.
+              </label>
+              <div class="harness-actions">
+                <button id="hr-memory-save">Lưu ghi nhớ</button>
+                <button id="hr-memory-delete" disabled>Xóa ghi nhớ đang chọn</button>
+              </div>
+              <p id="hr-memory-id"></p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./harness-ui.mjs?v=workspace-2"></script>
+  </body>
+</html>

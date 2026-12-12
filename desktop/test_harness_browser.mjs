@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {webkit,chromium,devices} from 'playwright-core';
+import {webkit,chromium} from 'playwright-core';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
 
 const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.json':'application/json'};
@@ -18,7 +18,7 @@ try{
   const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
-  await page.route('**/api/cloud',async route=>{const d=route.request().postDataJSON();let value;
+  await page.route('**/api/cloud',async route=>{if((await route.request().headerValue('referer'))?.endsWith('/agent.html'))return route.fulfill({status:401,contentType:'application/json',body:'{}'});const d=route.request().postDataJSON();let value;
    const action=d.action.replace('ai_account_harness_','');
    if(d.action==='status')value={user:{id:owner}};
    else if(d.action==='list')value={projects:[{id:pid,topic:'Fixture project',revision:1}]};
@@ -26,6 +26,11 @@ try{
    else if(d.action==='ai_account_decision_status')value={};
    else if(action==='catalog')value={enabled:true,assisted:assistedEnabled,tools:[{tool_id:'native_search',available:nativeEnabled}],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:['knowledge']}))};
    else if(action==='assisted_plan'){assert.equal(d.free,true);assert.deepEqual(d.inputs.values,[2,4]);value={nodes:[{id:'statistics',role:'leo',kind:'tool',tool:'statistics',parameters:{values:[2,4]}}],missing:[]}}
+   else if(action==='assisted_append'){
+    assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.expected_owner,owner);assert.equal(d.reason,'Nguồn bổ sung');
+    assert.deepEqual(d.inputs,{public_value:'nguon cong khai moi',project_query:'',values:[]});
+    wf.revisions=[{version:1,reason:d.reason,task_id:'next'}];value={receipt:{version:1}};
+   }
    else if(action==='assisted_observe'){assert.equal(d.workflow_id,wf.workflow_id);value={next_action:'finish',observations:[{task_id:'statistics',category:'computed_statistics'}]}}
    else if(action==='run_bounded'){assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.approvals[0].input_sha256,'a'.repeat(64));executed++;wf.nodes[0].state='completed';wf.nodes[0].attempts=1;wf.progress.completed=1;wf.state='completed';value={workflow:wf,reason:'batch_complete',receipts:[{task_id:'statistics',status:'completed'}]}}
    else if(action==='list')value={workflows:wf?[{...wf}]:[]};
@@ -37,20 +42,56 @@ try{
    else if(action==='get')value={workflow:wf};else throw Error('Unexpected fixture action '+d.action);
    await route.fulfill({contentType:'application/json',body:JSON.stringify(value)});
   });
-  await page.goto(origin+'/harness.html');await page.locator('#hr-workspace').waitFor({state:'visible'});
+  await page.goto(origin+'/agent.html');
+  const entry=page.getByRole('navigation',{name:'Công cụ điều phối AI'}).getByRole('link',{name:/Điều phối Harness/});
+  await entry.click();await page.locator('#hr-workspace').waitFor({state:'visible'});
+  assert.match(page.url(),/harness\.html$/);
+  const plan=page.getByRole('button',{name:'Lập kế hoạch',exact:true});
+  const follow=page.getByRole('button',{name:'Theo dõi',exact:true});
+  const memoryPane=page.getByRole('button',{name:'Ghi nhớ',exact:true});
+  assert.equal(await plan.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#hr-query').isVisible(),false);
+  await memoryPane.click();assert.equal(await page.locator('#hr-memory-fields').isVisible(),false);
+  await plan.click();
+  if(process.env.HARNESS_SHOTS)await page.screenshot({path:process.env.HARNESS_SHOTS+'/plan-'+viewport.width+'.png'});
   await page.locator('#hr-project').selectOption(pid);await page.locator('#hr-project-note').filter({hasText:'Phiên bản 1'}).waitFor();await page.locator('#hr-goal').fill('Compute fixture values');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));
-  assert.equal(executed,0);assert.equal(await page.locator('#hr-create').isEnabled(),false);await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-nodes li').waitFor();assert.equal(executed,0);await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});assert.equal(executed,0);assert.equal(await page.locator('#hr-run').isEnabled(),false);await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
-  await page.reload();await page.locator('#hr-workspace').waitFor({state:'visible'});await page.locator('#hr-list').selectOption(wf.workflow_id);await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
+  assert.match(await page.locator('#hr-plan-summary').innerText(),/Leo · Tính thống kê/);
+  assert.equal(await page.locator('#hr-plan').isVisible(),false);
+  assert.equal(executed,0);assert.equal(await page.locator('#hr-create').isEnabled(),false);await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-nodes li').waitFor();assert.equal(await follow.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#hr-title-run').evaluate(e=>document.activeElement===e),true);
+  assert.equal(await page.locator('#hr-run-consent').isVisible(),false);
+  assert.equal(executed,0);await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});assert.equal(executed,0);assert.equal(await page.locator('#hr-run').isEnabled(),false);await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
+  await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await page.locator('#hr-workspace').waitFor({state:'visible'});
+  assert.equal(await follow.getAttribute('aria-pressed'),'true');await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
+  await page.getByRole('button',{name:'Xem checkpoint'}).click();
+  assert.equal(await page.locator('#hr-result-heading').evaluate(e=>document.activeElement===e),true);
+  assert.match(await page.locator('#hr-result').innerText(),/"mean": 3/);
+  assert.equal(await page.locator('#hr-progress-bar').getAttribute('value'),'1');
+  if(process.env.HARNESS_SHOTS)await page.screenshot({path:process.env.HARNESS_SHOTS+'/run-'+viewport.width+'.png'});
+  await memoryPane.click();assert.match(await page.locator('#hr-memory-project').innerText(),/Fixture project/);
+  assert.equal(await page.locator('#hr-memory-save').isEnabled(),false);
+  await plan.click();
   // A second fixture request stays in flight while the same tab cancels it.
   await page.locator('#hr-project').selectOption(pid);await page.locator('#hr-goal').fill('Cancel held fixture');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-batch:not([disabled])').waitFor();await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});holdRun=true;runStarted=false;await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();
-  await page.locator('#hr-run:disabled').waitFor();assert.equal(await page.locator('#hr-cancel').isEnabled(),true,'cancel remains enabled during dispatch');await page.locator('#hr-cancel').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('Đã dừng'));while(!runStarted)await new Promise(r=>setTimeout(r,5));releaseRun();await page.locator('#hr-refresh:not([disabled])').waitFor();assert.match(await page.locator('#hr-progress').innerText(),/Đã dừng/);
+  await page.locator('#hr-run:disabled').waitFor({state:'attached'});assert.equal(await page.locator('#hr-cancel').isEnabled(),true,'cancel remains enabled during dispatch');await page.locator('#hr-cancel').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('Đã dừng'));while(!runStarted)await new Promise(r=>setTimeout(r,5));releaseRun();await page.locator('#hr-refresh:not([disabled])').waitFor();assert.match(await page.locator('#hr-progress').innerText(),/Đã dừng/);
   // Native plan creation and preview remain separate from explicit execution.
-  await page.locator('#hr-template').selectOption('native_search');await page.locator('#hr-query').fill('example domain');await page.locator('#hr-goal').fill('Find a reviewed public example');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('native_search'));const nativePlan=JSON.parse(await page.locator('#hr-plan').inputValue());assert.equal(nativePlan[0].role,'sofia');assert.deepEqual(nativePlan[0].parameters,{query:'example domain',approved_public_value:'example domain'});assert.equal(executed,2);nativeEnabled=false;await page.reload();await page.locator('#hr-workspace').waitFor({state:'visible'});assert.equal(await page.locator('#hr-template option[value=native_search]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-template').inputValue(),'statistics');assert.equal(executed,2);
+  await plan.click();await page.locator('#hr-template').selectOption('native_search');await page.locator('#hr-query').fill('example domain');await page.locator('#hr-goal').fill('Find a reviewed public example');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('native_search'));const nativePlan=JSON.parse(await page.locator('#hr-plan').inputValue());assert.equal(nativePlan[0].role,'sofia');assert.deepEqual(nativePlan[0].parameters,{query:'example domain',approved_public_value:'example domain'});assert.equal(executed,2);nativeEnabled=false;await page.goto(origin+'/harness.html');await page.locator('#hr-workspace').waitFor({state:'visible'});assert.equal(await page.locator('#hr-template option[value=native_search]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-template').inputValue(),'statistics');assert.equal(executed,2);
   await page.locator('#hr-project').selectOption(pid);await page.locator('#hr-template').selectOption('assisted');await page.locator('#hr-goal').fill('Tính thống kê mô tả');await page.locator('#hr-assist-values').fill('2,4');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));assert.equal(executed,2);
   await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-offline-batch:not([disabled])').waitFor();await page.locator('#hr-offline-batch').click();await page.locator('#hr-run-offline').waitFor();assert.equal(await page.locator('#hr-run-offline').isEnabled(),false);assert.equal(executed,2);
   await page.locator('#hr-run-consent').check();await page.locator('#hr-run-offline').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,3);
-  await page.locator('#hr-assist-review').click();await page.locator('#hr-assist-note').filter({hasText:'Không đồng nghĩa'}).waitFor();assert.match(await page.locator('#hr-events').textContent(),/computed_statistics/);assert.equal(executed,3);
+  await page.locator('#hr-assist-review').click();await page.locator('#hr-assist-note').filter({hasText:'Không đồng nghĩa'}).waitFor();assert.match(await page.locator('#hr-events').textContent(),/computed_statistics/);
+  assert.match(await page.locator('#hr-observations').innerText(),/Đã tính thống kê/);
+  await page.locator('#hr-revision-box summary').click();
+  await page.locator('#hr-revision-public').fill('nguon cong khai moi');
+  await page.locator('#hr-revision-reason').fill('Nguồn bổ sung');
+  await page.locator('#hr-append').click();
+  await page.locator('#hr-revisions').filter({hasText:'Nguồn bổ sung'}).waitFor();
+  assert.equal(executed,3);
   assistedEnabled=false;await page.reload();await page.locator('#hr-workspace').waitFor({state:'visible'});assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
-  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);assert.equal(overflow,false,'horizontal overflow '+viewport.width);assert.deepEqual(errors,[]);console.log('HARNESS_BROWSER_FIXTURE PASS '+JSON.stringify(viewport));await context.close();
+  for(const pane of [plan,follow,memoryPane]){
+   await pane.click();
+   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
+   assert.equal(overflow,false,'horizontal overflow '+viewport.width+' '+await pane.innerText());
+  }assert.deepEqual(errors,[]);console.log('HARNESS_BROWSER_FIXTURE PASS '+JSON.stringify(viewport));await context.close();
  }
 }finally{await browser?.close();server.close()}
