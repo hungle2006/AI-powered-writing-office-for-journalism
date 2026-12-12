@@ -60,6 +60,19 @@ class ScientificRuntimeTests(unittest.TestCase):
         with self.assertRaises(EngineProblem):
             self.invoke("knowledge",query="???")
 
+    def test_knowledge_top_k_preserves_preoptimization_ties_and_corpus_scores(self):
+        from scientific_knowledge import retrieve_passages
+        sources = [
+            ("S1", "Đất", "đất đai\nđất đai"),
+            ("S2", "Đất", "đất đai\n" * 10),
+            ("S3", "Biển", "phương pháp đánh giá nghiên cứu môi trường"),
+        ]
+        hits = retrieve_passages(iter(sources), "dat dai")
+        self.assertEqual([(h["source_id"], h["start"]) for h in hits],
+                         [("S1", 0), ("S1", 8)] + [("S2", i * 8) for i in range(8)])
+        # The nonmatching passage still affects corpus length and IDF.
+        self.assertEqual({h["relevance"] for h in hits}, {0.27381954})
+
     def test_knowledge_long_line_preserves_unicode_offsets_and_complete_words(self):
         text = "🙂 " + "nội dung " * 160 + " " + "z"*501 + "  Đà Nẵng đạt 1.03%."
         self.project["sources"]=[{"title":"Báo cáo","text":text}]
