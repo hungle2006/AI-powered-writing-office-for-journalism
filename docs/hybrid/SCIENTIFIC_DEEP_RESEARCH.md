@@ -37,3 +37,22 @@ and 163 pinned UI assets. The Search Server gateway remains disabled when
 this gate off ships the reviewed code foundation only; it does not expose a
 full Deep Research workflow, configure a public Internet service, or prove a
 live Sofia run.
+
+### Opt-in DOAJ title metadata (candidate)
+
+The Scientific Search Engine supports [DOAJ v4](https://doaj.org/api/v4/docs)
+as an explicitly selected title-phrase source. The selected registry and exact
+public phrase are shown before dispatch; changing either in Cloud clears
+approval. The existing Harness consent hash binds destination and parameters.
+Only one fixed HTTPS request, up to ten articles, is made; no key, redirect,
+retry, automatic provider fallback, full-text fetch or model call. Rows
+without a single valid DOI are omitted; metadata is not claim evidence.
+Crossref remains the default. The local preset Tool Runtime and automatic
+planner do not opt into DOAJ.
+
+A direct public service check confirmed the versioned endpoint serves the
+fixed title query `wind energy`. Mocked contract tests cover normalization,
+approval, DOI filtering and no fallback. The isolated Python runtime's
+configured direct outbound route could not reach DOAJ; this is not an
+authenticated Preview or Production receipt. Do not claim deployment success
+until a permitted live runtime path passes.

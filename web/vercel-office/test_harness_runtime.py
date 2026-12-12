@@ -49,6 +49,23 @@ class Harness(unittest.TestCase):
   p=self.preview('statistics');self.assertFalse(p['dispatched']);self.assertEqual(self.invocations,[])
   out=self.step('statistics',p)['workflow'];self.assertEqual(out['state'],'completed');s=out['nodes'][0]['result'];self.assertEqual(s['scientific']['mean'],2.5);self.assertEqual(s['ai_tokens'],0);self.assertEqual(self.invocations,[])
   with self.assertRaises(account.Problem):self.step('statistics',p)
+ def test_doaj_preview_discloses_destination_and_fences_exact_step(self):
+  self.create([{'id':'lookup','role':'sofia','kind':'tool','tool':'search',
+    'parameters':{'query':'wind energy','approved_public_value':'wind energy','registry':'doaj'}}])
+  with patch('scientific_runtime.registry',return_value=({'results':[]},'a'*64)) as network:
+   preview=self.preview('lookup')
+   self.assertEqual(preview['preview']['external_request'],{
+    'destination':'https://doaj.org/api/v4/search/articles','action':'search',
+    'public_value':'wind energy','data_sent':'public_value_only'})
+   network.assert_not_called()
+   with self.assertRaises(account.Problem):
+    self.step('lookup',{**preview,'input_sha256':'0'*64})
+   network.assert_not_called()
+   out=self.step('lookup',preview)['workflow']
+   self.assertEqual(out['state'],'completed')
+   self.assertEqual(out['nodes'][0]['result']['scientific']['registry'],'doaj')
+   network.assert_called_once()
+  self.assertEqual(self.invocations,[])
  def test_permissions_and_cycle_rejected_before_creation_or_effect(self):
   with self.assertRaises(account.Problem):self.create([{'id':'bad','role':'mia','kind':'tool','tool':'statistics','parameters':{'values':[1,2]}}])
   with self.assertRaises(account.Problem):self.create([{'id':'a','role':'leo','kind':'tool','tool':'statistics','parameters':{},'deps':['b']},{'id':'b','role':'leo','kind':'tool','tool':'statistics','parameters':{},'deps':['a']}])

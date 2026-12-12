@@ -14,6 +14,11 @@ from urllib.parse import urlencode, quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
 
+REGISTRY_ENDPOINTS = {
+    "crossref": "https://api.crossref.org/works",
+    "openalex": "https://api.openalex.org/works",
+    "doaj": "https://doaj.org/api/v4/search/articles",
+}
 OPERATIONS = ("search", "evidence", "citation", "statistics", "knowledge", "review", "publication")
 # Preserve decimal and thousands separators between digits in source excerpts.
 SENTENCE = re.compile(r"(?:[^\n.!?。]|(?<=\d)\.(?=\d))+(?:[.!?。]+|(?=\n|$))")
@@ -44,10 +49,9 @@ class NoRedirect(HTTPRedirectHandler):
 
 def registry(path, *, service="crossref", key=None):
     # Paths are constructed here only; no user-controlled host or redirect.
-    hosts={"crossref":"https://api.crossref.org/works","openalex":"https://api.openalex.org/works"}
     headers={"Accept":"application/json","User-Agent":"AIWritingOffice/1.0 (public bibliographic metadata)"}
     if key:headers["Authorization"]="Bearer "+key
-    request = Request(hosts[service] + path, headers=headers)
+    request = Request(REGISTRY_ENDPOINTS[service] + path, headers=headers)
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=8) as response:
             raw = response.read(1_000_001)
@@ -95,6 +99,46 @@ def metadata(item):
     return {"doi": ident, "title": title, "url": "https://doi.org/"+quote(ident,safe="/"),
             "authors":authors,"year":year,"journal":text_field(journal[0]) if isinstance(journal,list) and journal else "",
             "verification": "registry_metadata_only"}
+
+def doaj_title_path(value, limit):
+    value = bounded(value, 180)
+    require(type(limit) is int and 1 <= limit <= 10, "Invalid result limit")
+    # DOAJ expects a Lucene field expression. The caller supplies only an
+    # ordinary phrase; reject syntax that can break out of the quoted value.
+    require(not any(c in value for c in ('"', "\\", "\r", "\n", "\t")) and
+            not any(0xD800 <= ord(c) <= 0xDFFF for c in value),
+            "DOAJ title search accepts plain single-line phrases")
+    return "/" + quote(f'bibjson.title:"{value}"', safe="") + "?" + urlencode({"pageSize": limit})
+
+
+def doaj_item(row):
+    article = row.get("bibjson") if isinstance(row, dict) else None
+    if not isinstance(article, dict):
+        return None
+    identifiers = article.get("identifier")
+    dois = set()
+    if isinstance(identifiers, list):
+        for entry in identifiers[:20]:
+            if not isinstance(entry, dict) or str(entry.get("type", "")).lower() != "doi":
+                continue
+            try:
+                dois.add(doi(entry.get("id")))
+            except EngineProblem:
+                continue
+    if len(dois) != 1:
+        return None
+    year = article.get("year")
+    if type(year) is not int:
+        year = int(year) if isinstance(year, str) and re.fullmatch(r"[0-9]{4}", year) else None
+    authors = article.get("author")
+    journal = article.get("journal")
+    return {
+        "DOI": next(iter(dois)), "title": [article.get("title")],
+        "author": [{"given": a.get("name")} for a in authors[:20] if isinstance(a, dict)] if isinstance(authors, list) else [],
+        "published": {"date-parts": [[year]]},
+        "container-title": [journal.get("title")] if isinstance(journal, dict) else [],
+    }
+
 
 def sources(project):
     rows = project.get("sources", [])
@@ -145,10 +189,15 @@ def run(project, request):
             limit=data.get("limit",5)
             require(type(limit) is int and 1<=limit<=10,"Invalid result limit")
             service=data.get("registry","crossref")
-            require(service in ("crossref","openalex"),"Unknown registry")
+            require(isinstance(service,str) and service in REGISTRY_ENDPOINTS,"Unknown registry")
             if service=="crossref":
                 message,digest=registry("?"+urlencode({"query.bibliographic":value,"rows":limit,"select":"DOI,title,author,published,container-title"}))
                 items=message.get("items")
+            elif service=="doaj":
+                message,digest=registry(doaj_title_path(value,limit),service="doaj")
+                items=message.get("results")
+                if isinstance(items,list):
+                    items=[doaj_item(item) for item in items[:limit]]
             else:
                 key=os.getenv("OFFICE_OPENALEX_KEY","")
                 if not key or os.getenv("OFFICE_OPENALEX_ENABLED")!="1":

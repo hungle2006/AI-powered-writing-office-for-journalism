@@ -231,6 +231,46 @@ class ScientificRuntimeTests(unittest.TestCase):
         latex=base64.b64decode(self.invoke("publication",format="latex")["content_base64"]).decode()
         self.assertIn(r"\# Methods",latex)
         with self.assertRaises(EngineProblem):self.invoke("evidence",pdf_base64="invalid")
+    def test_doaj_only_sends_approved_title_phrase_to_fixed_registry(self):
+        from urllib.parse import unquote
+        query = "năng lượng / (gió)"
+        article = {"bibjson": {
+            "title": "Wind power", "year": "2024", "author": [{"name": "Test Author"}],
+            "journal": {"title": "Test Journal"},
+            "identifier": [{"type": "DOI", "id": "https://doi.org/10.1234/one"}],
+            "link": [{"url": "https://example.org/not-fetched"}],
+        }}
+        def request(path, **kw):
+            self.assertEqual(kw, {"service":"doaj"})
+            self.assertEqual(path.count("/"), 1)
+            self.assertEqual(unquote(path), '/bibjson.title:"năng lượng / (gió)"?pageSize=3')
+            return {"results":[article, {"bibjson":{"title":"no DOI"}}, {"bibjson":None}]}, "a"*64
+        with patch("scientific_runtime.registry", side_effect=request) as registry:
+            result = self.invoke("search",registry="doaj",query=query,approved_public_value=query,limit=3)
+        registry.assert_called_once()
+        self.assertTrue(result["network_used"])
+        self.assertEqual(result["registry"],"doaj")
+        self.assertEqual(result["response_sha256"],"a"*64)
+        self.assertEqual(result["records"],[{
+            "doi":"10.1234/one","title":"Wind power","url":"https://doi.org/10.1234/one",
+            "authors":["Test Author"],"year":2024,"journal":"Test Journal","verification":"registry_metadata_only",
+        }])
+
+    def test_doaj_does_not_retry_or_fallback(self):
+        with patch("scientific_runtime.registry",side_effect=EngineProblem(429,"limited")) as registry:
+            with self.assertRaises(EngineProblem) as caught:
+                self.invoke("search",registry="doaj",query="wind",approved_public_value="wind")
+        self.assertEqual(caught.exception.status,429)
+        registry.assert_called_once()
+
+    def test_doaj_rejects_unapproved_query_or_query_syntax_before_network(self):
+        with patch("scientific_runtime.registry") as registry:
+            for query, approved in [("wind", "solar"), ('wind" OR title:solar', 'wind" OR title:solar'),
+                                    ("wind\nsolar","wind\nsolar"), ("wind","wind ")]:
+                with self.assertRaises(EngineProblem):
+                    self.invoke("search",registry="doaj",query=query,approved_public_value=approved)
+        registry.assert_not_called()
+
     def test_openalex_opt_in(self):
         with patch.dict("os.environ",{},clear=True),patch("scientific_runtime.registry") as registry:
             with self.assertRaises(EngineProblem):self.invoke("search",registry="openalex",query="AI",approved_public_value="AI")

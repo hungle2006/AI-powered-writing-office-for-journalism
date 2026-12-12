@@ -295,8 +295,11 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
  elif node['tool'] in ('search','citation'):
   tool=node['tool'];args=spec['parameters'];provider=args.get('registry','crossref') if tool=='search' else 'crossref'
-  endpoint={'crossref':'https://api.crossref.org/works','openalex':'https://api.openalex.org/works'}
+  from scientific_runtime import REGISTRY_ENDPOINTS, doaj_title_path
+  endpoint=REGISTRY_ENDPOINTS
   require(isinstance(provider,str) and provider in endpoint,'Unknown registry')
+  if provider=='doaj':
+   doaj_title_path(args['query'],args.get('limit',5))
   preview['external_request']={'destination':endpoint[provider],'action':tool,
                                'public_value':args['query' if tool=='search' else 'doi'],'data_sent':'public_value_only'}
  fingerprint=digest([owner,preview])
