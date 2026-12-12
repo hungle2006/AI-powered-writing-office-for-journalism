@@ -21,6 +21,13 @@ SQLite fixture overview local P50/P95: 5.067/7.415 ms → 0.490/0.755 ms. Two-no
 - `node desktop/test_harness_browser.mjs` (see delayed-reading and active polling fixtures)
 
 The authenticated API emits request-local monotonic `Server-Timing` for request wall time, bridge round trips, plan and context preparation, offline algorithm, model gateway round trip, and checkpoint write round trip. Bridge time is network plus Worker/D1 and cannot isolate provider or D1 compute. Parallel spans are cumulative per category and can exceed request wall time. Metrics are not stored in prompts, fingerprints, history or checkpoints. Existing provider-reported usage is not re-estimated. No TTFT is fabricated for non-streamed responses.
+Harness model requests additionally report `h_quota_reserve` (ledger reservation round trip),
+`h_provider_adapter` (provider adapter wall time, including transport, parsing and in-stream progress
+callbacks), and `h_provider_ledger` (terminal provider receipt write round trip).
+These nested spans are attribution, not additive to `h_model_roundtrip`, and are not isolated
+inference, queue-wait, or browser first-render measurements. Preview, rejected payloads and offline
+statistics do not report provider spans. No production percentile is inferred from these headers.
+
 
 The optional warm-instance cache applies only to pure Statistics checkpoints after the same durable claim: scope includes owner, project/revision, project hash, schema, and exact parameters. It is bounded to 64 entries, expires after two minutes, does not bypass consent or claims, and is not a durable or shared model cache. No billing, GPU, or paid caching is involved.
 

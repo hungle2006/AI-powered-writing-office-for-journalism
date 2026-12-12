@@ -5,6 +5,7 @@ import os,json,re,time,uuid,hashlib,secrets,sys
 import workflow_account
 import decision_engine
 import live_ai
+from harness_performance import span
 from provider_policy import LEGACY,POLICY_KEYS,enabled_providers,test_providers,valid_model,task_model_allowed
 class Problem(Exception):
  def __init__(self,status,message):super().__init__(message);self.status=status
@@ -225,7 +226,8 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  lease=secrets.token_hex(32);args={"token_hash":token,"request_id":req,"fingerprint":fingerprint,"lease":lease}
  separate_test=payload["mode"]=="test" and env.get("OFFICE_AI_TEST_QUOTA_ENABLED")=="1"
  if separate_test and workflow_id is not None:raise Problem(400,"Không thể dùng kiểm tra kết nối trong quy trình")
- reservation=bridge("ai_test_reserve",**args) if separate_test else bridge("ai_task_reserve",**args,**({"workflow_id":workflow_id} if workflow_id else {}),role=payload["role"],prompt=payload["task"]) if persist else bridge("ai_quota_reserve",**args)
+ with span("quota_reserve"):
+  reservation=bridge("ai_test_reserve",**args) if separate_test else bridge("ai_task_reserve",**args,**({"workflow_id":workflow_id} if workflow_id else {}),role=payload["role"],prompt=payload["task"]) if persist else bridge("ai_quota_reserve",**args)
  if reservation.get("granted") is not True:
   message="Kiểm tra quá nhanh; thử lại sau 60 giây. Không trừ quota nhiệm vụ." if reservation.get("status")=="test_rate_limited" else "Quota hết hoặc yêu cầu đã được ghi nhận; không gọi lại."
   return {"status":"paused","request_id":req,"message":message,"reservation":reservation.get("status")}
@@ -268,9 +270,10 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    try:bridge("ai_task_checkpoint",**args,draft=text,provider=slot[0],model=slot[1])
    except Exception:pass # Final fenced write may still succeed; never retry inference.
   try:
-   if adapter is live_ai.call_provider:
-    return adapter(slot,key,role,task,mode,progress=checkpoint if persist and slot[0]=="Google Gemini" else None,step_deadline=step_deadline,assisted=runtime and d.get("harness_assisted") is True)
-   return adapter(slot,key,role,task,mode)
+   with span("provider_adapter"):
+    if adapter is live_ai.call_provider:
+     return adapter(slot,key,role,task,mode,progress=checkpoint if persist and slot[0]=="Google Gemini" else None,step_deadline=step_deadline,assisted=runtime and d.get("harness_assisted") is True)
+    return adapter(slot,key,role,task,mode)
   except live_ai.Problem as e:
    if e.status==503:raise live_ai.Problem(502,str(e) if e.diagnostic else "Nhà cung cấp tạm thời không khả dụng (HTTP 503); không gửi lại",e.diagnostic) from None
    raise
@@ -287,12 +290,13 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
  except Exception:
   result={"status":"review","message":"Không xác định được kết quả; không tự gửi lại"};terminal="review"
  try:
-  if persist:
-   saved={"draft":result.get("text"),"provider":result.get("provider"),"model":result.get("model")} if terminal=="completed" else {}
-   if terminal=="review" and result.get("partial_text") and result.get("provider") and result.get("model"):
-    saved={"draft":result["partial_text"],"provider":result["provider"],"model":result["model"]}
-   finished=bridge("ai_task_finish",**args,status=terminal,**saved)
-  else:finished=bridge("ai_test_finish" if separate_test else "ai_quota_finish",**args,status=terminal)
+  with span("provider_ledger"):
+   if persist:
+    saved={"draft":result.get("text"),"provider":result.get("provider"),"model":result.get("model")} if terminal=="completed" else {}
+    if terminal=="review" and result.get("partial_text") and result.get("provider") and result.get("model"):
+     saved={"draft":result["partial_text"],"provider":result["provider"],"model":result["model"]}
+    finished=bridge("ai_task_finish",**args,status=terminal,**saved)
+   else:finished=bridge("ai_test_finish" if separate_test else "ai_quota_finish",**args,status=terminal)
   if not isinstance(finished,dict) or finished.get("status")!=terminal:raise RuntimeError("Unconfirmed ledger finish")
  except Exception:
   return {"status":"review","request_id":req,"recorded":False,"message":"Chưa xác nhận ghi nhận kết quả. Có thể kiểm tra trạng thái hoặc chủ động gửi yêu cầu mới.",**({"diagnostic":result["diagnostic"]} if isinstance(result.get("diagnostic"),dict) else {}),**({"partial_text":result["partial_text"]} if isinstance(result.get("partial_text"),str) else {})}
