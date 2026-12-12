@@ -59,3 +59,30 @@ one explicit eligible offline Statistics step, not multi-step/model work.
 To test the receipt locally: `node --test backend/cloudflare/*.test.mjs` and
 `python backend/cloudflare/test_schema.py`. Verify manual/worker execution
 parity with `python -m unittest discover -s web/vercel-office -p test_harness_runtime.py`.
+
+## Local workerd runtime rehearsal
+
+The integration branch was synchronized with Production `8dd5f836`, while
+leaving the production Worker, database, flags and schedule untouched.
+`tests/harness/workerd_background_smoke.mjs` runs the actual
+`worker-google.mjs` scheduled handler in workerd/Miniflare with a disposable
+D1 binding. All outbound calls are intercepted locally. It proves no wake
+before approval, one exact signed candidate after approval and one shared
+lease across manual and background claims, with no further delivery after
+claim. D1 loads the real migrations and verifies the live grant index.
+
+Keep the Production compatibility settings (`2026-11-01` and
+`fetch_redirect_error`) in the release manifest: the rehearsal without the
+flag failed at the no-redirect fetch before delivery. Do not remove the
+redirect guard to make the probe pass. The rehearsal does not verify
+production Cron propagation, Free plan headroom, Vercel receipt or
+closed-browser completion.
+
+Run with Node 24 and Python 3, installing the local-only test dependency into
+a disposable directory (nothing added to the application dependencies):
+
+```sh
+workerd_test="$(mktemp -d)"
+npm install --prefix "$workerd_test" --no-save --no-audit --no-fund miniflare@5.20261208.1
+node tests/harness/workerd_background_smoke.mjs "$workerd_test"
+```
