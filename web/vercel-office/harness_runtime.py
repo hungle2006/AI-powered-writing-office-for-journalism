@@ -13,6 +13,7 @@ import harness_assisted
 import harness_citations
 import harness_context
 import harness_profiles
+import harness_performance as perf
 import harness_tool_advice as advice
 from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_MODEL_LIMIT
 
@@ -55,7 +56,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  action=d['action'].removeprefix('ai_account_harness_')
  if action=='catalog':return {**catalogue(env,owner),'owner_id':owner}
  require(env.get('OFFICE_HARNESS_ENABLED')=='1','Unified Harness chưa được bật',503)
- def call(action,**kw):return bridge(action,token_hash=token,**kw)
+ def call(action,**kw):
+  with perf.span('checkpoint' if action=='ai_workflow_runtime_finish' else 'bridge'):
+   return bridge(action,token_hash=token,**kw)
  session_id=str(uuid.uuid5(uuid.UUID(owner),'office.memory.session:'+token))
  def session_visible(row):return row.get('scope') not in ('working','session') or row.get('session_id')==session_id
  if action in MUTATIONS:require(d.get('expected_owner')==owner and d.get('consent') is True,'Xác nhận đúng tài khoản và thao tác',409)
@@ -253,20 +256,21 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   clean,route,revision=account.vault_context(owner,token,bridge,node['role'],int(clock()),env)
   require(revision==spec['route']['revision'] and route['primary']==spec['route']['primary'] and route['auto']==spec['route']['auto'] and (not route['auto'] or route['fallback']==spec['route']['fallback']),'Agent model configuration changed',409)
   native_ids={n['task_id'] for n in deps if n['tool']=='native_search'}
-  model_context=context;citation_instructions=''
-  if advising:
-   advice_choices=advice.available(catalogue(env,owner)['tools'])
-   prompt=advice.model_prompt(wf['goal'],advice_choices)
-  elif single and spec['id']=='assisted_draft' and native_ids:
-   model_context,approved_citations,context_metrics=harness_context.project_native_draft(context,native_ids)
-   citation_instructions=harness_citations.INSTRUCTIONS
-  elif role_context:
-   model_context,context_metrics=harness_profiles.compile_context(context,deps)
-   projected_citations=frozenset(model_context.get('citation_ids',[]))
-   citation_instructions=(
-    '\nOnly use bracketed citations from citation_ids. No list means no source excerpts were selected; '
-    'do not cite project IDs. Describe computed values as computed from the supplied inputs.\n')
-  if not advising:prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
+  with perf.span('compile'):
+   model_context=context;citation_instructions=''
+   if advising:
+    advice_choices=advice.available(catalogue(env,owner)['tools'])
+    prompt=advice.model_prompt(wf['goal'],advice_choices)
+   elif single and spec['id']=='assisted_draft' and native_ids:
+    model_context,approved_citations,context_metrics=harness_context.project_native_draft(context,native_ids)
+    citation_instructions=harness_citations.INSTRUCTIONS
+   elif role_context:
+    model_context,context_metrics=harness_profiles.compile_context(context,deps)
+    projected_citations=frozenset(model_context.get('citation_ids',[]))
+    citation_instructions=(
+     '\nOnly use bracketed citations from citation_ids. No list means no source excerpts were selected; '
+     'do not cite project IDs. Describe computed values as computed from the supplied inputs.\n')
+   if not advising:prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
   payload.pop('revision',None)
@@ -311,7 +315,11 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
     native=harness_native.execute(owner,spec['parameters'],token,bridge,account,env)
     result.update(native_search=native,llm_calls=0,ai_tokens=0,verification='retrieved_not_fact_verified',provider_outcome='completed')
    else:
-    scientific=scientific_run(effective,{'operation':node['tool'],'parameters':spec['parameters']})
+    request={'operation':node['tool'],'parameters':spec['parameters']}
+    with perf.span('algorithm'):
+     scientific=(perf.STATISTICS_CACHE.run(owner,wf['project_sha256'],effective,request,scientific_run)
+                 if env.get('OFFICE_HARNESS_STAT_CACHE_ENABLED')=='1' and node['tool']=='statistics'
+                 else scientific_run(effective,request))
    if review_citations:
     audit,trace=harness_citations.review_draft(effective.get('draft',''),review_citations,review_excerpts)
     scientific={**scientific,'citation_audit':audit,'numeric_trace':trace,
@@ -322,7 +330,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    require(len(encoded(result).encode())<=64000,'Result exceeds durable checkpoint budget; choose a smaller export',413)
    state='completed'
   else:
-   response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,**({'single_attempt':True,'harness_assisted':True} if single else {})},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
+   with perf.span('model_roundtrip'):
+    response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,**({'single_attempt':True,'harness_assisted':True} if single else {})},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
    diagnostic=response.get('diagnostic')
    attempts=response.get('attempts',[])
    result['llm_calls']=sum(a.get('status') in ('completed','failed') for a in attempts) if attempts else None

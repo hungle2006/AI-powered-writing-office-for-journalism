@@ -53,7 +53,13 @@ export async function runtimeAction(db,env,owner,d,now){
   const r=await q('SELECT w.workflow_id,w.goal,j.project_id,j.project_revision,j.control,j.priority,j.updated_at FROM ai_workflows w JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id) WHERE w.owner_id=? ORDER BY j.priority DESC,j.updated_at DESC LIMIT 100',owner).all();return {workflows:r.results};
  }
  if(d.action==='ai_workflow_runtime_overview'){
-  const r=await q('SELECT n.workflow_id,n.task_id,n.request_id,n.role,n.kind,n.tool,n.state,n.version,n.updated_at,n.error_code,n.result_json,n.input_json,w.goal FROM ai_workflow_runtime_nodes n JOIN ai_workflows w USING(owner_id,workflow_id) WHERE n.owner_id=? ORDER BY n.updated_at DESC,n.task_id LIMIT 100',owner).all();return {schema:'office.harness-overview.v1',as_of:now,tasks:r.results.map(n=>({workflow_id:n.workflow_id,task_id:n.task_id,request_id:n.request_id,agent_id:n.role,kind:n.kind,tool:n.tool,state:n.state,version:n.version,timestamp:n.updated_at,error_code:n.error_code,goal:n.goal,progress:n.state==='completed'?1:null,model:JSON.parse(n.result_json||'{}').model||JSON.parse(n.input_json).route?.primary?.model||null,usage:JSON.parse(n.result_json||'{}').diagnostic?.usage||null}))};
+  // The overview only needs these three JSON fragments, never complete input or result bodies.
+  // SQLite -> returns JSON-encoded values, so JS preserves absent/null and truthiness semantics.
+  const r=await q(`SELECT n.workflow_id,n.task_id,n.request_id,n.role,n.kind,n.tool,n.state,n.version,n.updated_at,n.error_code,w.goal,
+    nullif(n.result_json,'') -> '$.model' AS result_model,n.input_json -> '$.route.primary.model' AS route_model,
+    nullif(n.result_json,'') -> '$.diagnostic.usage' AS usage_json FROM ai_workflow_runtime_nodes n
+    JOIN ai_workflows w USING(owner_id,workflow_id) WHERE n.owner_id=? ORDER BY n.updated_at DESC,n.task_id LIMIT 100`,owner).all();
+  return {schema:'office.harness-overview.v1',as_of:now,tasks:r.results.map(n=>({workflow_id:n.workflow_id,task_id:n.task_id,request_id:n.request_id,agent_id:n.role,kind:n.kind,tool:n.tool,state:n.state,version:n.version,timestamp:n.updated_at,error_code:n.error_code,goal:n.goal,progress:n.state==='completed'?1:null,model:JSON.parse(n.result_model)||JSON.parse(n.route_model)||null,usage:JSON.parse(n.usage_json)||null}))};
  }
  need(id(d.workflow_id),'Invalid workflow ID');
  if(d.action==='ai_workflow_runtime_create'){
@@ -161,12 +167,18 @@ export async function runtimeAction(db,env,owner,d,now){
  }
  if(['ai_workflow_runtime_get','ai_workflow_runtime_create'].includes(d.action)){
   // Lost model responses reconcile only from the existing authoritative ledger.
-  const pending=await q(`SELECT n.*,l.status AS ledger_status,t.draft,t.provider,t.model FROM ai_workflow_runtime_nodes n LEFT JOIN ai_request_ledger l USING(owner_id,request_id) LEFT JOIN ai_task_records t USING(owner_id,request_id) WHERE n.owner_id=? AND n.workflow_id=?`,owner,d.workflow_id).all();
+  const pending=await q(`SELECT n.task_id,n.kind,n.state,n.version,n.tool,n.expires_at,l.status AS ledger_status,t.draft,t.provider,t.model
+   FROM ai_workflow_runtime_nodes n LEFT JOIN ai_request_ledger l USING(owner_id,request_id) LEFT JOIN ai_task_records t USING(owner_id,request_id)
+   WHERE n.owner_id=? AND n.workflow_id=? AND (n.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing') OR (n.kind='model' AND n.state IN('paused','retryable_error')))`,owner,d.workflow_id).all();
+  const reconcile=[];
   for(const n of pending.results){
-   if(n.kind==='model'&&job.control==='queued'&&(active.includes(n.state)||['paused','retryable_error'].includes(n.state))&&n.ledger_status==='completed'&&n.draft){await q(`UPDATE ai_workflow_runtime_nodes SET state='completed',version=version+1,result_json=?,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state=?`,json({schema:'office.harness-result.v1',text:n.draft,provider:n.provider,model:n.model,recovered:true,verification:'draft_requires_human_review'}),now,event('completed',n.task_id,n.tool),owner,d.workflow_id,n.task_id,n.version,n.state).run()}
-   else if(active.includes(n.state)&&n.expires_at<=now)await q(`UPDATE ai_workflow_runtime_nodes SET state='retryable_error',version=version+1,error_code='outcome_unknown',updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?`,now,event('retryable_error',n.task_id,n.tool,'outcome_unknown'),owner,d.workflow_id,n.task_id,n.version).run();
+   if(n.kind==='model'&&job.control==='queued'&&(active.includes(n.state)||['paused','retryable_error'].includes(n.state))&&n.ledger_status==='completed'&&n.draft){reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state='completed',version=version+1,result_json=?,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state=?`,json({schema:'office.harness-result.v1',text:n.draft,provider:n.provider,model:n.model,recovered:true,verification:'draft_requires_human_review'}),now,event('completed',n.task_id,n.tool),owner,d.workflow_id,n.task_id,n.version,n.state))}
+   else if(active.includes(n.state)&&n.expires_at<=now)reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state='retryable_error',version=version+1,error_code='outcome_unknown',updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?`,now,event('retryable_error',n.task_id,n.tool,'outcome_unknown'),owner,d.workflow_id,n.task_id,n.version));
   }
-  const rows=await q('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? ORDER BY task_id',owner,d.workflow_id).all();const nodes=rows.results.map(view);
+  const read=q('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? ORDER BY task_id',owner,d.workflow_id);
+  // Keep the same per-node version predicates and recovery precedence. Batch only when writes are needed.
+  const rows=reconcile.length?(await db.batch([...reconcile,read])).at(-1):await read.all();
+  const nodes=rows.results.map(view);
   return {workflow:{schema:'office.harness.v1',workflow_id:job.workflow_id,project_id:job.project_id,project_revision:job.project_revision,project_sha256:job.project_sha256,goal:job.goal,priority:job.priority,control:job.control,version:job.version,state:job.control!=='queued'?job.control:nodes.every(n=>n.state==='completed')?'completed':nodes.some(n=>active.includes(n.state))?'analyzing':nodes.some(n=>['failed','retryable_error'].includes(n.state))?'retryable_error':nodes.some(n=>n.state==='waiting_approval')?'waiting_approval':'queued',progress:{completed:nodes.filter(n=>n.state==='completed').length,total:nodes.length},nodes,execution_policy:assisted?{mode:'assisted',steps_max:8,model_dispatches_max:3,deadline:job.created_at+7200,expired}:null,revisions:savedPlan.revisions??[],...(savedPlan.recovery?{recovery:savedPlan.recovery}:{}),events:JSON.parse(job.events_json)}};
  }
  const node=await q('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=?',owner,d.workflow_id,d.task_id).first();need(node,'Task unavailable',404);

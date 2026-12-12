@@ -5,7 +5,7 @@ export const stateLabel=state=>labels[state]||'Chưa xác minh trạng thái';
 export function missingDraftEvidence(workflow,node){
  if(workflow?.execution_policy?.mode!=='assisted'||node?.kind!=='model'||node.input?.id!=='assisted_draft'||
     !['queued','waiting_dependency','waiting_approval'].includes(node.state))return false;
- const inputs=node.input.deps.map(id=>workflow.nodes.find(n=>n.task_id===id));
+ const inputs=node.input.deps.map(id=>workflow.nodes.find(n=>n?.task_id===id));
  if(!inputs.length||!inputs.every(n=>n?.state==='completed'&&n.result))return false;
  return !inputs.some(n=>{
   const rows=n.tool==='native_search'?n.result.native_search?.packet?.sources:
@@ -13,5 +13,58 @@ export function missingDraftEvidence(workflow,node){
   return Array.isArray(rows)&&rows.length>0;
  });
 }
-export function readyNodes(wf){if(!wf||wf.control!=='queued'||!Array.isArray(wf.nodes))return [];return wf.nodes.filter(n=>['queued','waiting_dependency','waiting_approval'].includes(n.state)&&n.input.deps.every(id=>wf.nodes.some(p=>p.task_id===id&&p.state==='completed'))&&!missingDraftEvidence(wf,n)).sort((a,b)=>b.input.priority-a.input.priority||a.task_id.localeCompare(b.task_id))}
+const previewable=new Set(['queued','waiting_dependency','waiting_approval']);
+const progressing=new Set(['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing']);
+
+// Unit weights deliberately describe remaining dependency depth, not latency.
+// A malformed/unsupported graph yields no hint; it never grants eligibility.
+export function criticalPathDepth(workflow){
+ const nodes=workflow?.nodes;
+ if(!Array.isArray(nodes)||nodes.length>24)return new Map();
+ const graph=new Map(),remaining=new Map(),successors=new Map();
+ for(const node of nodes){
+  const id=node?.task_id,deps=node?.input?.deps;
+  if(typeof id!=='string'||graph.has(id)||!Array.isArray(deps)||deps.length>=nodes.length||new Set(deps).size!==deps.length)return new Map();
+  graph.set(id,node);remaining.set(id,deps.length);successors.set(id,[]);
+ }
+ for(const [id,node] of graph)for(const dep of node.input.deps){
+  if(!graph.has(dep))return new Map();
+  successors.get(dep).push(id);
+ }
+ const order=[...remaining.keys()].filter(id=>remaining.get(id)===0);
+ const viable=new Set();
+ for(let i=0;i<order.length;i++){
+  const id=order[i],node=graph.get(id);
+  if(node.state==='completed'||((previewable.has(node.state)||progressing.has(node.state))&&
+     node.input.deps.every(dep=>viable.has(dep))&&!missingDraftEvidence(workflow,node)))viable.add(id);
+  for(const next of successors.get(id)){
+   const count=remaining.get(next)-1;
+   remaining.set(next,count);
+   if(count===0)order.push(next);
+  }
+ }
+ if(order.length!==nodes.length)return new Map();
+ const depth=new Map();
+ for(let i=order.length-1;i>=0;i--){
+  const id=order[i];
+  if(!viable.has(id)||graph.get(id).state==='completed')continue;
+  let tail=0;
+  for(const next of successors.get(id))tail=Math.max(tail,depth.get(next)??0);
+  depth.set(id,1+tail);
+ }
+ return depth;
+}
+
+export function readyNodes(workflow){
+ if(workflow?.control!=='queued'||workflow.execution_policy?.expired||!Array.isArray(workflow.nodes))return [];
+ const completed=new Set(workflow.nodes.filter(n=>n?.state==='completed').map(n=>n.task_id));
+ const ready=workflow.nodes.filter(n=>previewable.has(n?.state)&&Array.isArray(n.input?.deps)&&
+  n.input.deps.every(id=>completed.has(id))&&!missingDraftEvidence(workflow,n));
+ if(ready.length<2)return ready;
+ const depth=criticalPathDepth(workflow);
+ // Preserve explicit user priority; prefer the longer viable branch within a tier.
+ // This only orders candidates for exact preview. Worker claims still own execution.
+ return ready.sort((a,b)=>b.input.priority-a.input.priority||
+  (depth.get(b.task_id)??0)-(depth.get(a.task_id)??0)||(a.task_id>b.task_id?1:a.task_id<b.task_id?-1:0));
+}
 export function latestByRole(snapshot){if(snapshot?.schema!=='office.harness-overview.v1'||!Number.isSafeInteger(snapshot.as_of)||!Array.isArray(snapshot.tasks)||snapshot.tasks.length>100)return null;const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'],out={};for(const t of snapshot.tasks){if(!roles.includes(t.agent_id)||!RUNTIME_STATES.includes(t.state)||!Number.isSafeInteger(t.timestamp)||typeof t.task_id!=='string'||typeof t.workflow_id!=='string'||typeof t.goal!=='string')return null;if(!out[t.agent_id]||out[t.agent_id].timestamp<t.timestamp)out[t.agent_id]=t}return out}

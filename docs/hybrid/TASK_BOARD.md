@@ -176,3 +176,6 @@ Checkpoint khi bắt đầu: GitHub `main` và [Production](https://ai-writing-o
 ## P1-A checkpoint
 
 P1-A candidate includes assisted tool selection, bounded offline execution and explicit versioned append. Leave the release and live model acceptance open. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).
+
+- [x] Harness candidate: ready-task critical-depth ordering, efficient bootstrap / polling, owner-scoped statistics cache, request spans, and equivalent D1 reads.
+- [ ] Establish representative Production end-to-end P50/P95 and per-provider quota-aware parallelism; retain hard concurrency limits and existing approvals. Evaluate transport reuse and streaming separately before any rollout.

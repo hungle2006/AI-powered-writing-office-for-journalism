@@ -136,3 +136,36 @@ test('empty Native Search can have one owner-scoped durable successor without co
   assert.equal(sql.prepare('PRAGMA foreign_key_check').all().length,0);
  }finally{sql.close()}
 });
+
+test('overview projects model and usage without returning checkpoint bodies or other owners',async()=>{
+ const {call,sql}=setup(),a=node('a','mia',[],'model'),b=node('b');
+ await call('create',create([a,b]));await claim(call,'a');
+ const active=(await call('overview')).tasks.find(t=>t.task_id==='a');
+ assert.equal(active.model,'fixture');assert.equal(active.usage,null);
+ const usage={prompt_tokens:13,completion_tokens:5,total_tokens:18};
+ await call('finish',{task_id:'a',lease:'c'.repeat(64),state:'completed',
+  result:{schema:'office.harness-result.v1',model:'completed-model',text:'fixture private body',diagnostic:{usage}}});
+ const out=await call('overview'),saved=out.tasks.find(t=>t.task_id==='a');
+ assert.equal(saved.model,'completed-model');assert.deepEqual(saved.usage,usage);
+ assert.equal(out.tasks.find(t=>t.task_id==='b').model,null);
+ assert.doesNotMatch(JSON.stringify(out),/fixture private body/);
+ assert.deepEqual((await call('overview',{},other)).tasks,[]);
+ sql.close();
+});
+
+test('batched recovery restores the owned model draft and marks an expired tool unknown',async()=>{
+ const {call,db,sql}=setup(),a=node('a','mia',[],'model'),b=node('b');
+ await call('create',create([a,b]));await claim(call,'a');await claim(call,'b');
+ for(const who of [owner,other]){
+  sql.prepare("INSERT INTO ai_request_ledger VALUES(?,?,?,?,?,2,'completed')").run(who,a.request_id,'a'.repeat(64),'c'.repeat(64),now);
+  sql.prepare("INSERT INTO ai_task_records(owner_id,request_id,role,prompt,draft,provider,model) VALUES(?,?,?,'fixture',?,'Groq','fixture')")
+   .run(who,a.request_id,a.role,who===owner?'right draft':'wrong draft');
+ }
+ const originalBatch=db.batch, sizes=[];
+ db.batch=async statements=>{sizes.push(statements.length);return originalBatch.call(db,statements)};
+ const first=(await call('get',{},owner,now+241)).workflow;
+ assert.deepEqual(sizes,[3]);assert.deepEqual(first.nodes.map(x=>[x.state,x.error_code]),[['completed',null],['retryable_error','outcome_unknown']]);
+ assert.equal(first.nodes[0].result.text,'right draft');assert.equal(first.nodes[0].result.recovered,true);
+ assert.deepEqual((await call('get',{},owner,now+241)).workflow,first);assert.deepEqual(sizes,[3]);
+ await assert.rejects(call('get',{},other,now+241),{status:404});sql.close();
+});

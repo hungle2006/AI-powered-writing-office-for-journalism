@@ -103,3 +103,6 @@ Native Search remains a local candidate, separate from Production. The index and
 ## P1-A checkpoint
 
 P1-A is a feature-gated branch candidate. The released Manual Harness, canonical Production and provider configuration are unchanged. See [P1-A acceptance](P1A_AUTONOMOUS_ACCEPTANCE.md).
+
+### Harness performance candidate
+See [PERFORMANCE_BENCHMARK.md](PERFORMANCE_BENCHMARK.md) for fixture timing, exact response checks and approval-preserving limits. Provider streaming and background execution are not enabled by these changes.

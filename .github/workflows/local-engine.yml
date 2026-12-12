@@ -32,6 +32,7 @@ jobs:
         with:
           node-version: 24
       - run: python -m unittest discover -s web/vercel-office -p test_harness_runtime.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_harness_performance.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_workflow_account.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_decision_engine.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_decision_intelligence.py -v

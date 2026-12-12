@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {performance} from 'node:perf_hooks';
 import {webkit,chromium} from 'playwright-core';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
 
@@ -19,6 +20,8 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
   const calls=[];let signInAgent=false,linkedRecovery=false,adviceEnabled=false,adviceExecuted=0;
+  let simulateBootstrap=false,peakReads=0,activeReads=0;
+  const bootstrapReads=new Set(['ai_account_decision_status','list','ai_account_harness_list','ai_account_harness_get']);
   const waitForHarness=()=>page.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
   await page.route('**/api/cloud',async route=>{
    const d=route.request().postDataJSON();calls.push(d);
@@ -26,6 +29,11 @@ try{
     if(!signInAgent)return route.fulfill({status:401,contentType:'application/json',body:'{}'});
     const value=d.action==='status'?{user:{id:owner}}:d.action==='ai_account_status'?{freeOnly:true,enabled:false}:d.action==='ai_account_tasks'||d.action==='agent_list'?{tasks:[]}:{};
     return route.fulfill({json:value});
+   }
+   if(simulateBootstrap&&bootstrapReads.has(d.action)){
+    peakReads=Math.max(peakReads,++activeReads);
+    await new Promise(resolve=>setTimeout(resolve,80));
+    activeReads--;
    }
    let value;
    const action=d.action.replace('ai_account_harness_','');
@@ -159,7 +167,15 @@ try{
   await roleContext.uncheck();
   assert.equal(await page.locator('#hr-preview-box').isVisible(),false);
   assert.equal(executed,0);await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});assert.equal(executed,0);assert.equal(await page.locator('#hr-run').isEnabled(),false);await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
-  await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await page.locator('#hr-workspace').waitFor({state:'visible'});
+  const readsStart=calls.length;
+  simulateBootstrap=true;const bootStarted=performance.now();
+  await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await waitForHarness();
+  const bootMs=Math.round(performance.now()-bootStarted);simulateBootstrap=false;
+  const bootCalls=calls.slice(readsStart);
+  assert.equal(bootCalls.filter(d=>d.action==='ai_account_harness_get').length,1);
+  const baseline=process.env.HARNESS_PERF_EXPECT_BASELINE==='1';
+  assert.equal(peakReads,baseline?1:4,'independent initial reads in one wave');
+  console.log('HARNESS_BOOTSTRAP_FIXTURE '+JSON.stringify({viewport:viewport.width,simulatedReadDelayMs:80,peakReads,bootMs}));
   assert.equal(await follow.getAttribute('aria-pressed'),'true');await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
   await page.getByRole('button',{name:'Xem checkpoint'}).click();
   assert.equal(await page.locator('#hr-result-heading').evaluate(e=>document.activeElement===e),true);
@@ -239,6 +255,34 @@ try{
   assert.equal(calls.length,beforeAdviceDraft);
   assert.equal(executed,3);assert.equal(adviceExecuted,1);
   adviceEnabled=false;
+  if(viewport.width===1440&&!process.env.HARNESS_PERF_EXPECT_BASELINE){
+   // Simulate an already-running checkpoint recovered on reload. Advance
+   // the browser clock, not a real timer or any live execution.
+   await page.clock.install();
+   wf={...wf,state:'analyzing',progress:{completed:0,total:1},
+     nodes:[{task_id:'statistics',role:'leo',kind:'tool',tool:'statistics',state:'computing',version:7,attempts:1,
+       input:{id:'statistics',deps:[],priority:0},events:[]}]};
+   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await waitForHarness();
+   await page.locator('#hr-nodes li').first().evaluate(el=>el.dataset.pollFixture='stable');
+   const pollCalls=calls.length;
+   const pollResponse=page.waitForResponse(r=>r.url().endsWith('/api/cloud')&&r.request().postDataJSON()?.action==='ai_account_harness_get');
+   await page.clock.fastForward(31000);await pollResponse;
+   // Fence the completed poll by waiting for the response; state and version
+   // have not changed, so the same existing row still represents the read.
+   await page.waitForFunction(()=>document.querySelector('#hr-nodes li')?.dataset.pollFixture==='stable');
+   assert.deepEqual(calls.slice(pollCalls).map(d=>d.action),['ai_account_harness_get']);
+   await plan.click();const backgroundCalls=calls.length;
+   await page.clock.fastForward(61000);assert.equal(calls.length,backgroundCalls);
+   await follow.click();wf.nodes[0].version++;wf.nodes[0].state='completed';wf.progress.completed=1;wf.state='completed';
+   await page.clock.fastForward(31000);
+   await page.locator('#hr-progress').filter({hasText:'1/1'}).waitFor();
+   assert.deepEqual(calls.slice(backgroundCalls).map(d=>d.action),['ai_account_harness_get']);
+   assert.equal(await page.locator('#hr-nodes li').first().getAttribute('data-poll-fixture'),null);
+   const afterCompletion=calls.length;await page.clock.fastForward(61000);
+   assert.equal(calls.length,afterCompletion);
+   assert.equal(executed,3);assert.equal(adviceExecuted,1);
+   console.log('HARNESS_POLL_FIXTURE '+JSON.stringify({backgroundReads:0,activeReadsPerTick:1,workflowListReadsPerTick:0,noReplay:true}));
+  }
   assistedEnabled=false;await page.goto(origin+'/harness.html');await waitForHarness();assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
   for(const pane of [plan,follow,memoryPane]){
    await pane.click();
