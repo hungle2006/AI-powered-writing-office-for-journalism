@@ -243,7 +243,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    require(row is not None and session_visible(row) and (not row.get('agent_id') or row['agent_id']==node['role']),'Memory missing, expired or scoped to another Agent',409)
    memory.append({k:row.get(k) for k in ('memory_id','scope','title','content','version','provenance')})
  context={'project':{'id':wf['project_id'],'revision':p['revision'],'topic':p.get('topic'),'source_ids':['S'+str(i+1) for i in range(len(p.get('sources',[])))]},'goal':wf['goal'],'instruction':spec['instruction'],'agent_id':node['role'],'dependencies':[{'task_id':n['task_id'],'result_sha256':digest(n['result']),'result':n['result']} for n in deps],'selected_memory':memory}
- payload=None;effective=p;approved_citations=None;context_metrics=None
+ payload=None;effective=p;approved_citations=None;projected_citations=None;context_metrics=None
  review_citations=frozenset();review_excerpts=[]
  if single and node['tool']=='review':
   draft=next((n for n in deps if n['kind']=='model' and n['task_id']=='assisted_draft'),None)
@@ -262,6 +262,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    citation_instructions=harness_citations.INSTRUCTIONS
   elif role_context:
    model_context,context_metrics=harness_profiles.compile_context(context,deps)
+   projected_citations=frozenset(model_context.get('citation_ids',[]))
+   citation_instructions=(
+    '\nOnly use bracketed citations from citation_ids. No list means no source excerpts were selected; '
+    'do not cite project IDs. Describe computed values as computed from the supplied inputs.\n')
   if not advising:prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
@@ -327,7 +331,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    result['provider_outcome']=response.get('status','unknown')
    if response.get('status')=='completed' and response.get('recorded') is True:
     result.update(text=response['text'],provider=response['provider'],model=response['model'],verification='draft_requires_human_review');state='completed'
-    if approved_citations and not harness_citations.citations_match(response['text'],approved_citations):
+    if ((approved_citations and not harness_citations.citations_match(response['text'],approved_citations)) or
+        (projected_citations is not None and harness_profiles.has_unselected_citations(response['text'],projected_citations))):
      result['verification']='draft_requires_citation_review'
    else:error=(diagnostic or {}).get('code','model_outcome_held');result['error']=error
  except (EngineProblem,account.Problem) as e:

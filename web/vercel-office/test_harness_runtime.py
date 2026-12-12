@@ -513,7 +513,8 @@ class RoleContextProjection(unittest.TestCase):
     self.assertEqual(handoff['profile'],role)
     self.assertEqual(handoff['focus'],PROFILES[role])
     self.assertEqual([x['text'] for x in handoff['inputs'][0]['data']['matches']],[x['text'] for x in sources])
-    self.assertEqual(handoff['source_ids'],['S1','S2'])
+    self.assertNotIn('source_ids',handoff)
+    self.assertEqual(handoff['citation_ids'],['S1','S2','e1','e2'])
     self.assertEqual(metrics['selected_evidence_count'],2)
     self.assertEqual(metrics['duplicate_memory_count'],1)
     self.assertNotIn('source_sha256',json.dumps(handoff))
@@ -529,6 +530,8 @@ class RoleContextProjection(unittest.TestCase):
   result=self.result('statistics',scientific=stats)
   projected,_=compile_context(self.context('noah',[(dep,result)]),[dep])
   self.assertEqual(projected['inputs'][0]['data'],{k:v for k,v in stats.items() if k not in {'schema','operation'}})
+  self.assertNotIn('source_ids',projected)
+  self.assertNotIn('citation_ids',projected)
   stats['unrecognized_new_meaning']='cannot be safely omitted'
   with self.assertRaises(EngineProblem):
    compile_context(self.context('noah',[(dep,result)]),[dep])
@@ -570,6 +573,14 @@ class ToolAdviceParser(unittest.TestCase):
    self.assertEqual(interpret(text,['evidence'])['tool'],'evidence')
   self.assertEqual(interpret('{"v":1,"tool":null}',['evidence'])['status'],'no_suggestion')
   self.assertEqual(interpret('{"v":1,"tool":"review"}',['evidence'])['status'],'not_available')
+
+ def test_role_advice_rejects_unselected_grouped_references(self):
+  from harness_profiles import has_unselected_citations
+  self.assertTrue(has_unselected_citations('A [S1, S2]; mean 4',frozenset()))
+  self.assertTrue(has_unselected_citations('A [S1, S2]',frozenset({'S1'})))
+  self.assertFalse(has_unselected_citations('A [S1, S2]',frozenset({'S1','S2'})))
+  self.assertTrue(has_unselected_citations('A [web-aa-0]',frozenset({'S1'})))
+  self.assertFalse(has_unselected_citations('Computed values [2, 4, 6]',frozenset()))
 
  def test_lost_receipt_and_tool_availability_change_do_not_upgrade_output(self):
   from harness_tool_advice import SCHEMA,from_checkpoint
