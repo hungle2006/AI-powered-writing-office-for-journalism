@@ -31,7 +31,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  if not account.vault_enabled(env) or env.get("OFFICE_AI_WORKFLOW_ENABLED")!="1":
   if action=="ai_account_workflow_list":return {"enabled":False,"workflows":[]}
   raise Problem(503,"Bộ điều phối chưa bật")
- if action=="ai_account_workflow_list":return {"enabled":True,"owner_id":owner,**call("ai_workflow_list")}
+ compact_available=env.get("OFFICE_WORKFLOW_COMPACT_CONTEXT_ENABLED")=="1"
+ if action=="ai_account_workflow_list":return {"enabled":True,"owner_id":owner,"compact_context":compact_available,**call("ai_workflow_list")}
  wid=account.request_id({"request_id":d.get("workflow_id")})
  if action=="ai_account_workflow_create":
   if d.get("expected_owner")!=owner or d.get("consent") is not True or d.get("free") is not True or d.get("save_history") is not True:raise Problem(400,"Cần xác nhận lưu và chuyển nội dung giữa các Agent")
@@ -66,6 +67,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  if action=="ai_account_workflow_get":return data
  if action not in ("ai_account_workflow_preview","ai_account_workflow_step"):raise Problem(400,"Thao tác quy trình không hợp lệ")
  if d.get("expected_owner")!=owner or (action=="ai_account_workflow_step" and d.get("consent") is not True):raise Problem(409,"Cần xác nhận đúng tài khoản và quy trình")
+ context_mode=d.get("context_mode")
+ if context_mode not in (None,"lossless"):raise Problem(400,"Chế độ bàn giao không hợp lệ")
+ if context_mode=="lossless" and not compact_available:raise Problem(409,"Bàn giao nguyên văn chưa bật; không tự chuyển về chế độ khác")
  wf=data["workflow"];stages=wf["stages"]
  index=next((i for i,s in enumerate(stages) if s["status"]!="completed" or not s["has_draft"] or s["decision"] in ("rejected","revision_requested")),len(stages))
  if index==len(stages):return {"status":"completed","workflow":wf,"dispatched":False}
@@ -106,7 +110,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   if p["revision"]!=spec.get("revision"):raise Problem(409,"Phiên bản dự án đã thay đổi")
   try:scientific=scientific_context(stage["role"],p,spec)
   except EngineProblem as e:raise Problem(e.status,str(e)) from None
- if env.get("OFFICE_WORKFLOW_COMPACT_CONTEXT_ENABLED")=="1":
+ if context_mode=="lossless":
   prompt=compact_handoff_prompt(wf["goal"],index,len(stages),stage["role"],sources)+scientific
   if len(prompt.encode("utf-16-le"))//2>6000:
    return {"status":"paused","code":"context_budget_exceeded","workflow":wf,"dispatched":False,

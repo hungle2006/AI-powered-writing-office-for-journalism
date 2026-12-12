@@ -17,7 +17,7 @@ class Workflow(unittest.TestCase):
  def bridge(self,action,**kw):
   if action=="status":return {"user":{"id":OWNER}}
   if action=="get":return {"project":self.scientific_project}
-  if action=="ai_vault_list":return {"roles":[self.vault(r,True) for r in ("atlas","mia","eva","emma")],"providers":self.providers,"testProviders":[*self.providers,"Cohere"]}
+  if action=="ai_vault_list":return {"roles":[self.vault(r,True) for r in ROLES],"providers":self.providers,"testProviders":[*self.providers,"Cohere"]}
   if action=="ai_vault_credentials":return self.vault(kw["role"])
   if action=="ai_workflow_create":self.plan=kw["plan"];self.goal=kw["goal"];return self.workflow()
   if action=="ai_workflow_get":return self.workflow()
@@ -183,21 +183,21 @@ class Workflow(unittest.TestCase):
   tail='\nDOI: 10.5555/critical-tail; Δ −12,4 °C; Dữ liệu: "cốt lõi" 🌿'
   draft="a"*2600+tail
   self.records[atlas["request_id"]]["draft"]=draft
-  preview=self.request("preview",request_id=mia["request_id"])
+  preview=self.request("preview",context_mode="lossless",request_id=mia["request_id"])
   self.assertEqual(preview["status"],"ready")
   import json
   packet=json.loads(preview["prompt"].split("\n",2)[2])
   self.assertEqual(packet,[{"roles":["atlas"],"draft":draft}])
   self.assertNotIn(atlas["request_id"],preview["prompt"])
   self.records[atlas["request_id"]]["draft"]=draft.replace("critical-tail","edited-tail")
-  revised=self.request("preview",request_id=mia["request_id"])
+  revised=self.request("preview",context_mode="lossless",request_id=mia["request_id"])
   self.assertNotEqual(revised["input_sha256"],preview["input_sha256"])
   with self.assertRaises(Problem) as caught:
-   self.request("step",request_id=mia["request_id"],input_sha256=preview["input_sha256"])
+   self.request("step",context_mode="lossless",request_id=mia["request_id"],input_sha256=preview["input_sha256"])
   self.assertEqual(caught.exception.status,409)
   self.assertNotIn(mia["request_id"],self.records)
   self.assertEqual(len(self.attempts),1)
-  self.assertEqual(self.request("step",request_id=mia["request_id"],input_sha256=revised["input_sha256"])["status"],"completed")
+  self.assertEqual(self.request("step",context_mode="lossless",request_id=mia["request_id"],input_sha256=revised["input_sha256"])["status"],"completed")
   self.assertEqual(self.attempts[-1][1],revised["prompt"])
 
  def test_compact_keeps_exact_duplicates_once_and_never_shortens_distinct_drafts(self):
@@ -208,14 +208,14 @@ class Workflow(unittest.TestCase):
   draft="a"*3600+"\nDOI: 10.5555/end"
   self.records[mia["request_id"]]["draft"]=draft
   self.records[eva["request_id"]]["draft"]=draft
-  p=self.request("preview",request_id=emma["request_id"])
+  p=self.request("preview",context_mode="lossless",request_id=emma["request_id"])
   self.assertEqual(p["status"],"ready")
   self.assertEqual(p["prompt"].count("10.5555/end"),1)
   self.assertIn('"roles":["eva","mia"]',p["prompt"])
   # Identical prefixes must not hide distinct evidence tails, even with a prior approval.
   self.records[eva["request_id"]]["draft"]=draft+"2"
   for action in ("preview","step"):
-   held=self.request(action,request_id=emma["request_id"],input_sha256=p["input_sha256"])
+   held=self.request(action,context_mode="lossless",request_id=emma["request_id"],input_sha256=p["input_sha256"])
    self.assertEqual((held["status"],held["code"],held["dispatched"]),("paused","context_budget_exceeded",False))
    self.assertIn("Không cắt bản nháp",held["message"])
    self.assertNotIn("prompt",held)
@@ -232,10 +232,10 @@ class Workflow(unittest.TestCase):
   self.assertEqual(self.step(atlas["request_id"])["status"],"completed")
   self.records[atlas["request_id"]]["draft"]="🌿"*2100+"\nUnicode tail"
   spec={"id":OWNER,"revision":1,"operation":"knowledge","query":"results"}
-  preview=self.request("preview",request_id=mia["request_id"])
+  preview=self.request("preview",context_mode="lossless",request_id=mia["request_id"])
   self.assertEqual(preview["status"],"ready")
   with patch("scientific_tools.context",return_value="\nScalar result: "+("x"*500)) as compile_science:
-   held=self.request("preview",request_id=mia["request_id"],scientific_context=spec)
+   held=self.request("preview",context_mode="lossless",request_id=mia["request_id"],scientific_context=spec)
    compile_science.assert_called_once_with("mia",self.scientific_project,spec)
   self.assertEqual(held["code"],"context_budget_exceeded")
   self.assertLess(len(preview["prompt"])+516,6000)
@@ -257,6 +257,23 @@ class Workflow(unittest.TestCase):
    self.env["OFFICE_WORKFLOW_COMPACT_CONTEXT_ENABLED"]=value
    self.assertEqual(default,self.request("preview",request_id=mia["request_id"]))
   self.env["OFFICE_WORKFLOW_COMPACT_CONTEXT_ENABLED"]="1"
+  self.assertEqual(default,self.request("preview",request_id=mia["request_id"]))
   with self.assertRaises(Problem):
-   self.request("step",request_id=mia["request_id"],input_sha256=default["input_sha256"])
+   self.request("step",context_mode="lossless",request_id=mia["request_id"],input_sha256=default["input_sha256"])
   self.assertEqual(len(self.attempts),1)
+
+ def test_all_twelve_roles_use_exact_lossless_consent_serially(self):
+  from agent_registry import WORKFLOW_ORDER
+  chosen=list(WORKFLOW_ORDER)
+  self.env["OFFICE_WORKFLOW_COMPACT_CONTEXT_ENABLED"]="1"
+  self.create(roles=chosen,revisions={r:1 for r in chosen})
+  self.assertTrue(self.request("list")["compact_context"])
+  for i,stage in enumerate(self.plan):
+   request_id=stage["request_id"]
+   approval=self.request("preview",context_mode="lossless",request_id=request_id)
+   self.assertEqual((approval["status"],approval["dispatched"],len(self.attempts)),("ready",False,i))
+   self.assertEqual(self.request("step",context_mode="lossless",request_id=request_id,input_sha256=approval["input_sha256"])["status"],"completed")
+   self.assertEqual(self.attempts[-1],(stage["role"],approval["prompt"]))
+  self.assertEqual([x[0] for x in self.attempts],chosen)
+  self.assertFalse(self.request("step",context_mode="lossless",request_id=self.plan[-1]["request_id"])["dispatched"])
+  self.assertEqual(len(self.attempts),12)
