@@ -32,14 +32,17 @@ try {
   for (const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
     const page = await browser.newPage({viewport});
     const calls = [], errors = [];
-    let signedIn = false;
+    let signedIn = false, configured = true;
     page.on('pageerror', error => errors.push(error.message));
+    await page.route(origin + '/api/cloud?google=start', route =>
+      route.fulfill({contentType:'text/html',body:'<!doctype html><title>OAuth start fixture</title>'})
+    );
     await page.route(origin + '/api/cloud', async route => {
       const body = route.request().postDataJSON();
       calls.push(body);
       const action = body.action;
       let response;
-      if (action === 'status') response = {googleConfigured:true,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null};
+      if (action === 'status') response = {configured,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null};
       else if (action === 'list') response = {projects:[]};
       else if (action === 'search_status') response = {enabled:true,pages:1};
       else if (action === 'search_research') response = {packet:{schema:'office.web-evidence.v1',query:body.query,sources:[{
@@ -53,9 +56,47 @@ try {
     await page.goto(origin + '/cloud.html');
     await page.locator('#cloud-status').filter({hasText:'Đăng nhập'}).waitFor();
     assert.equal(await page.locator('#native-search-panel').isVisible(),false);
+    const login = page.getByRole('link',{name:'Tiếp tục với Google'});
+    const harness = page.locator('.cloud-entry-harness');
+    const back = page.getByRole('link',{name:'Quay lại văn phòng 3D'});
+    const auth = page.locator('#auth');
+    assert.equal(await page.locator('.cloud-entry-story').isVisible(),viewport.width>700);
+    assert.match(await auth.evaluate(el=>getComputedStyle(el).backgroundImage),/rgb\(26, 39, 64\)/);
+    if (viewport.width>=1440) assert.ok((await auth.boundingBox()).width>=840,'Desktop login card collapsed');
+    assert.equal(await page.locator('#google-config-note').isVisible(),false);
+    assert.equal(await login.getAttribute('href'),'/api/cloud?google=start');
+    assert.equal(await harness.getAttribute('href'),'./harness.html');
+    for (const control of [login,harness,back]) {
+      await control.scrollIntoViewIfNeeded();
+      assert.ok(await control.evaluate(el => {
+        const r = el.getBoundingClientRect(), card=el.closest('#auth').getBoundingClientRect();
+        return r.height>=44 && r.top>=0 && r.bottom<=innerHeight+1 && r.left>=card.left && r.right<=card.right+1;
+      }),'Cloud entry control clipped or below minimum target size');
+    }
+    assert.ok(await auth.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Cloud entry horizontal overflow');
+    if(process.env.CLOUD_SHOTS){
+      await auth.evaluate(el=>{el.closest('.cloud-shell').scrollTop=0});
+      await page.screenshot({path:process.env.CLOUD_SHOTS+'/login-'+viewport.width+'.png'});
+    }
+    await login.focus();
+    await page.keyboard.press('Tab');
+    assert.ok(await harness.evaluate(el=>el===document.activeElement && getComputedStyle(el).outlineStyle==='solid'));
+    await page.keyboard.press('Enter');
+    await page.waitForURL(origin+'/harness.html');
+    await page.goto(origin+'/cloud.html?auth_error=denied');
+    await page.locator('#cloud-status').filter({hasText:'không được phép truy cập'}).waitFor();
+    await login.click();
+    await page.waitForURL(origin+'/api/cloud?google=start');
+    configured = false;
+    await page.goto(origin+'/cloud.html');
+    await page.locator('#google-config-note').waitFor();
+    assert.equal(await page.locator('#google-login').getAttribute('href'),null);
+    assert.equal(await page.locator('#google-login').getAttribute('aria-disabled'),'true');
+    configured = true;
     signedIn = true;
     await page.reload();
     await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
+    assert.equal(await auth.isVisible(),false);
     const summary = page.locator('#native-search-panel > summary');
     const check = page.locator('#native-search-check');
     const run = page.locator('#native-search-run');
