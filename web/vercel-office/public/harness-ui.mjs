@@ -1,6 +1,6 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
 import {checkDraftCitations,renderDraftCitations} from './harness-citation-review.mjs?v=1';
-import {stateLabel,readyNodes,missingDraftEvidence} from './harness-state.mjs?v=critical-path-1';
+import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollView} from './harness-state.mjs?v=progress-state-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
@@ -218,20 +218,10 @@ function render(){
  for(const n of current.nodes){const li=document.createElement('li'),head=document.createElement('strong'),note=document.createElement('small'),view=document.createElement('button'),preview=document.createElement('button');const missing=missingDraftEvidence(current,n);head.textContent=roleName(n.role)+' · '+(toolNames[n.tool]||(n.input.id===adviceTask?'Tư vấn chọn công cụ':n.input.id))+' · '+(missing?'Chờ trích đoạn phù hợp':stateLabel(n.state));note.textContent=(n.tool||n.input.route?.primary?.provider+' / '+n.input.route?.primary?.model)+' · '+(n.input.deps.length?'Sau '+n.input.deps.join(', '):'Không có phụ thuộc')+(n.error_code?' · '+n.error_code:'');view.textContent='Xem checkpoint';view.onclick=()=>{showResult(n);$('result-heading').focus()};preview.textContent='Xem dữ liệu bước';preview.dataset.ready=String(ready.has(n.task_id)&&current.control==='queued');preview.onclick=()=>locked(()=>prepare([n]));li.append(head,note,view,preview);if(missing&&catalog?.assisted){const recover=document.createElement('button');recover.textContent='Tạo kế hoạch với truy vấn khác';recover.onclick=()=>freshResearchDraft(n);li.append(recover)}if(!current.execution_policy&&n.kind==='tool'&&['statistics','knowledge','evidence','review','publication'].includes(n.tool)&&['failed','retryable_error'].includes(n.state)&&n.result&&n.attempts<3){const retry=document.createElement('button');retry.textContent='Chuẩn bị chạy lại công cụ ngoại tuyến';retry.onclick=()=>locked(async()=>{clearPrepared();await runtime('retry',{workflow_id:current.workflow_id,task_id:n.task_id,version:n.version,consent:true});await refreshCurrent();message('Đã đặt lại công cụ ngoại tuyến; xem và xác nhận dữ liệu để chạy lại. Tối đa 3 lần.');});li.append(retry)}list.append(li)}
  schedulePoll();controls();
 }
-// The Worker bumps the job revision for control/plan changes and each
-// task revision for claims, finishes, recovery and expiry. Compare the
-// time-derived workflow expiry too; it can change without a DB write.
-function samePollView(a,b){
- return a.workflow_id===b.workflow_id&&a.version===b.version&&a.state===b.state&&a.control===b.control&&
-   a.execution_policy?.expired===b.execution_policy?.expired&&
-   a.nodes.length===b.nodes.length&&a.nodes.every((n,i)=>
-     n.task_id===b.nodes[i].task_id&&n.version===b.nodes[i].version&&n.state===b.nodes[i].state);
-}
-const activeStates=new Set(['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing']);
 function schedulePoll(){
  if(clock!==null)clearTimeout(clock);
  clock=null;
- if(!owner||document.hidden||$('panel-run').hidden||!current?.nodes.some(n=>activeStates.has(n.state)))return;
+ if(!owner||document.hidden||$('panel-run').hidden||!hasProgressingNodes(current))return;
  // Background ticks are read-only. Never replace a preview/approval or keep
  // polling the list while there is no active workflow being watched.
  clock=setTimeout(async()=>{

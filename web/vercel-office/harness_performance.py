@@ -34,6 +34,12 @@ class Recorder:
             with self._lock:
                 self._totals[name] = self._totals.get(name, 0) + elapsed
 
+    def upstream_first_text(self, elapsed_seconds):
+        elapsed = max(0,min(300_000_000_000,int(elapsed_seconds*1e9)))
+        with self._lock:
+            previous = self._totals.get("upstream_ttft_min", elapsed)
+            self._totals["upstream_ttft_min"] = min(previous, elapsed)
+
     def header(self):
         with self._lock:
             return ", ".join(f"h_{name};dur={elapsed/1e6:.3f}" for name, elapsed in sorted(self._totals.items()))
@@ -58,6 +64,12 @@ def span(name):
     else:
         with recorder.span(name):
             yield
+
+
+def upstream_first_text(elapsed_seconds):
+    recorder = _ACTIVE.get()
+    if recorder is not None:
+        recorder.upstream_first_text(elapsed_seconds)
 
 
 class StatisticsCache:

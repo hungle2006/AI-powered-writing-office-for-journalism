@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readyNodes,latestByRole,stateLabel} from './public/harness-state.mjs';
+import {readyNodes,latestByRole,stateLabel,hasProgressingNodes,samePollView} from './public/harness-state.mjs';
 test('dependency readiness uses recorded completion, priority and cooperative control',()=>{const n=(id,state,deps=[],priority=0)=>({task_id:id,state,input:{deps,priority}});const wf={control:'queued',nodes:[n('a','computing'),n('b','waiting_dependency',['a']),n('c','queued',[],9),n('d','retryable_error')]};assert.deepEqual(readyNodes(wf).map(n=>n.task_id),['c']);wf.nodes[0].state='completed';assert.deepEqual(readyNodes(wf).map(n=>n.task_id),['c','b']);wf.control='cancelled';assert.deepEqual(readyNodes(wf),[]);assert.match(stateLabel('completed'),/ghi nhận/)});
 test('office states reject invalid snapshots and do not invent progress',()=>{assert.equal(latestByRole({}),null);const t={agent_id:'leo',state:'computing',timestamp:100,task_id:'stats',workflow_id:'fixture',goal:'fixture'};const s={schema:'office.harness-overview.v1',as_of:101,tasks:[t,{...t,state:'completed',timestamp:99}]};assert.equal(latestByRole(s).leo.state,'computing');assert.equal(latestByRole(s).leo.progress,undefined);assert.equal(latestByRole({...s,tasks:[{...t,state:'fake_live'}]}),null)});
 
@@ -66,4 +66,22 @@ test('malformed graphs cannot promote blocked work',()=>{
  w={control:'queued',nodes:[task('safe'),task('a',['b']),task('b',['a'])]};
  assert.equal(criticalPathDepth(w).size,0);
  assert.deepEqual(readyNodes(w).map(x=>x.task_id),['safe']);
+});
+
+
+test('polling observes active work and compares only checkpoint view revisions',()=>{
+ const view={workflow_id:'work',version:1,state:'queued',control:'queued',
+  execution_policy:{expired:false},nodes:[{task_id:'a',version:2,state:'writing'}]};
+ assert.equal(hasProgressingNodes(null),false);
+ assert.equal(hasProgressingNodes(view),true);
+ for(const state of ['idle','queued','waiting_dependency','waiting_approval','paused','retryable_error','failed','cancelled','completed']){
+  assert.equal(hasProgressingNodes({nodes:[{state}]}),false,state);
+ }
+ assert.equal(samePollView(view,structuredClone(view)),true);
+ assert.equal(samePollView(view,{...view,events:[{type:'event'}]}),true);
+ for(const change of [
+  {workflow_id:'other'},{version:2},{state:'completed'},{control:'paused'},
+  {execution_policy:{expired:true}},{nodes:[]},{nodes:[{...view.nodes[0],task_id:'b'}]},
+  {nodes:[{...view.nodes[0],version:3}]},{nodes:[{...view.nodes[0],state:'completed'}]}
+ ]) assert.equal(samePollView(view,{...view,...change}),false);
 });

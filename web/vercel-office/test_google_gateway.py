@@ -403,6 +403,30 @@ class ServiceFallback(unittest.TestCase):
                 cloud.bridge("save", revision=4)
             self.assertEqual(transport.call_count, 2)
 
+    def test_opt_in_pool_shares_auth_policy_and_never_replays_ambiguous_post(self):
+        from worker_transport import WorkerResponse, WorkerUnavailable
+
+        def rejected(stage):
+            return WorkerResponse(403, "application/json",
+                                  json.dumps({"error":"denied", "verification":stage}).encode())
+
+        with patch.dict(os.environ, {"OFFICE_WORKER_KEEPALIVE_ENABLED":"1"}):
+            with patch.object(cloud.WORKER_POOL, "post", side_effect=[
+                    rejected("jwks_fetch_error"), WorkerResponse(200,"application/json",b'{"ok":true}')]) as pooled:
+                self.assertEqual(cloud.bridge("save", revision=4), {"ok":True})
+                first, second = (call.args for call in pooled.call_args_list)
+                self.assertEqual(first[0:2], second[0:2])
+                self.assertEqual(first[2]["Authorization"], "Bearer fixture-oidc")
+                self.assertNotIn("Authorization", second[2])
+                self.assertEqual(second[2]["X-Office-Auth"], "hmac-v1")
+            for failure, expected in ((WorkerUnavailable(),503),(rejected("subject"),502)):
+                with patch.object(cloud.WORKER_POOL,"post",side_effect=failure
+                                  if isinstance(failure,Exception) else None, return_value=failure) as pooled:
+                    with self.assertRaises(cloud.Problem) as caught:
+                        cloud.bridge("save", revision=4)
+                    self.assertEqual(caught.exception.status,expected)
+                    self.assertEqual(pooled.call_count,1)
+
     def test_hmac_signature_is_bound_to_body_method_path_scope_time_and_nonce(self):
         body = b'{"action":"save","revision":4}'
         with patch.object(cloud.time, "time", return_value=1796310000), \
