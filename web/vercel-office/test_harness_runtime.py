@@ -321,6 +321,14 @@ class Harness(unittest.TestCase):
   for forbidden in ('a'*64,'b'*64,'c'*64,'https://example.org/','"source_ids"'):
    self.assertNotIn(forbidden,payload)
   self.assertIn('a'*64,json.dumps(q['preview']['context']))
+  counts=q['preview']['context_metrics']
+  self.assertEqual(counts['unit'],'utf8_bytes_not_tokens')
+  self.assertLess(counts['compiled_context_bytes'],counts['previous_model_context_bytes'])
+  self.assertLess(counts['previous_model_context_bytes'],counts['raw_context_bytes'])
+  self.assertNotIn(PID,payload)
+  with self.assertRaises(account.Problem):
+   invoke('step',**args,task_id='assisted_draft',version=q['version'],input_sha256='0'*64)
+  self.assertEqual(self.invocations,[])
   base=self.adapter
   def draft_adapter(*args):
    receipt=base(*args)
@@ -343,6 +351,40 @@ class Harness(unittest.TestCase):
   obs=invoke('assisted_observe',**args)
   mia=next(n for n in obs['observations'] if n['agent_id']=='mia')
   self.assertEqual(mia['indexed_excerpt_review']['numbers'],[{'value':'74.736','status':'literal_match'}])
+  self.assertEqual(mia['context_metrics'],counts)
+  self.assertEqual(mia['token_usage']['prompt_tokens'],10)
+  self.assertEqual(mia['token_usage']['completion_tokens'],8)
   self.assertIn('excerpt_citation_review_required',mia['missing'])
   self.assertEqual(eva['ai_tokens'],0)
   self.assertEqual(len(self.invocations),1)
+
+
+class CompactHandoff(unittest.TestCase):
+ def test_exact_evidence_and_selected_memory_are_kept_without_internal_metadata(self):
+  from harness_context import project_native_draft
+  from harness_contract import encoded
+  critical='Năm 2024: −1,25%; CI 95% [−3,1; 0,5]; DOI 10.1038/nphys1170.'
+  rows=[{'evidence_id':'web-'+'a'*24+'-0','title':'Nguồn Việt Nam','excerpt':'Nền. '*180+critical,
+         'url':'https://example.org/study','verification':'retrieved_not_fact_verified'}]
+  rows += [{**rows[0]}, {**rows[0], 'evidence_id':'web-'+'b'*24+'-0', 'excerpt':critical.replace('−1,25','−2,25')}]
+  memory={'title':'Giới hạn đã chọn','content':'Không gộp số khác ngày.', 'memory_id':'internal-reference'}
+  context={'goal':'Tiếng Việt', 'instruction':'Tiếng Việt', 'project':{'id':PID,'revision':9,'topic':'Tài liệu'},
+           'agent_id':'mia','dependencies':[{'task_id':'s','result':{'native_search':{
+               'schema':'office.harness-native.v1','packet':{'schema':'office.web-evidence.v1','sources':rows}}}}],
+           'selected_memory':[memory, dict(memory)]}
+  original=encoded(context)
+  compiled, labels, counts=project_native_draft(context,{'s'})
+  self.assertEqual(encoded(context),original)
+  self.assertEqual(counts['selected_evidence_count'],2)
+  self.assertEqual(counts['duplicate_memory_count'],1)
+  self.assertEqual([x['excerpt'] for x in compiled['evidence']],[rows[0]['excerpt'],rows[2]['excerpt']])
+  self.assertEqual(compiled['memory'],[{'title':memory['title'],'content':memory['content']}])
+  self.assertEqual(labels,frozenset('['+row['evidence_id']+']' for row in rows))
+  self.assertNotIn('internal-reference',encoded(compiled))
+  self.assertNotIn('instruction',compiled)
+  context['dependencies'].append({'task_id':'mixed','result':{'unknown':'must not drop'}})
+  mixed, _, metrics=project_native_draft(context,{'s'})
+  self.assertEqual(mixed['dependencies'][-1],context['dependencies'][-1])
+  self.assertIsNone(metrics)
+  rows.append({**rows[0],'excerpt':'mâu thuẫn cùng ID'})
+  with self.assertRaises(EngineProblem):project_native_draft(context,{'s'})

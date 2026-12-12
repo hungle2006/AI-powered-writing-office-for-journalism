@@ -107,7 +107,8 @@ def observe(wf):
         tool = n.get('tool')
         scientific = result.get('scientific') or {}
         native = result.get('native_search') or {}
-        usage = (result.get('diagnostic') or {}).get('usage')
+        diagnostic = result.get('diagnostic') or {}
+        usage = diagnostic.get('usage')
         missing = []
         indexed_review = None
         category = 'no_result'
@@ -158,6 +159,7 @@ def observe(wf):
                              'output_sha256': digest(result) if result else None,
                              'error_code': n.get('error_code'), 'missing': missing,
                              'llm_calls': result.get('llm_calls'),
+                             **({'context_metrics': diagnostic['context_metrics']} if 'context_metrics' in diagnostic else {}),
                              **({'indexed_excerpt_review': indexed_review} if indexed_review else {}),
                              'token_usage': {k: v for k, v in (usage or {}).items()
                                              if k in ('prompt_tokens', 'completion_tokens', 'total_tokens')

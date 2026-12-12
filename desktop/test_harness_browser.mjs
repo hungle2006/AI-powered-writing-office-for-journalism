@@ -18,7 +18,16 @@ try{
   const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
-  await page.route('**/api/cloud',async route=>{if((await route.request().headerValue('referer'))?.endsWith('/agent.html'))return route.fulfill({status:401,contentType:'application/json',body:'{}'});const d=route.request().postDataJSON();let value;
+  const calls=[];let signInAgent=false;
+  const waitForHarness=()=>page.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
+  await page.route('**/api/cloud',async route=>{
+   const d=route.request().postDataJSON();calls.push(d);
+   if((await route.request().headerValue('referer'))?.endsWith('/agent.html')){
+    if(!signInAgent)return route.fulfill({status:401,contentType:'application/json',body:'{}'});
+    const value=d.action==='status'?{user:{id:owner}}:d.action==='ai_account_status'?{freeOnly:true,enabled:false}:d.action==='ai_account_tasks'||d.action==='agent_list'?{tasks:[]}:{};
+    return route.fulfill({json:value});
+   }
+   let value;
    const action=d.action.replace('ai_account_harness_','');
    if(d.action==='status')value={user:{id:owner}};
    else if(d.action==='list')value={projects:[{id:pid,topic:'Fixture project',revision:1}]};
@@ -42,6 +51,37 @@ try{
    else if(action==='get')value={workflow:wf};else throw Error('Unexpected fixture action '+d.action);
    await route.fulfill({contentType:'application/json',body:JSON.stringify(value)});
   });
+  await page.goto(origin+'/agent.html');
+  assert.equal(await page.locator('#plan-in-harness').isVisible(),false);
+  signInAgent=true;await page.reload();
+  const prompt=page.locator('#prompt'),handoff=page.getByRole('button',{name:'Lập quy trình nhiều bước'});
+  await prompt.waitFor();assert.equal(await handoff.isEnabled(),false);
+  assert.ok(await handoff.evaluate(el=>{
+   const r=el.getBoundingClientRect(),form=el.closest('form').getBoundingClientRect();
+   return r.height>=44&&r.left>=form.left&&r.right<=form.right+1;
+  }),'Agent handoff button clipped or below touch size');
+  await prompt.fill('x'.repeat(1501));await handoff.click();
+  await page.locator('#plan-in-harness-status').filter({hasText:'1.500'}).waitFor();
+  assert.equal((await prompt.inputValue()).length,1501);
+  const goal='Soạn báo cáo riêng: ⟨số liệu & trích dẫn⟩';
+  await prompt.fill(goal);await handoff.click();
+  await page.locator('#hr-entry-note').waitFor();
+  await waitForHarness();
+  assert.equal(page.url(),origin+'/harness.html');
+  assert.equal(await page.locator('#hr-goal').inputValue(),goal);
+  assert.equal(await page.locator('#hr-template').inputValue(),'assisted');
+  assert.equal(await page.locator('#hr-query').inputValue(),'');
+  assert.equal(await page.locator('#hr-project').inputValue(),'');
+  assert.equal(await page.locator('#hr-store-consent').isChecked(),false);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('office.harness-entry.v1')),null);
+  assert.ok(calls.every(d=>!JSON.stringify(d).includes(goal)));
+  assert.equal(calls.some(d=>/ai_account_run|harness_(create|step|run_ready|assisted_plan)$/.test(d.action)),false);
+  await page.reload();
+  await waitForHarness();assert.equal(await page.locator('#hr-goal').inputValue(),'');
+  await page.evaluate(goal=>sessionStorage.setItem('office.harness-entry.v1',JSON.stringify({owner:'different-owner',goal,expires:Date.now()+60000})),goal);
+  await page.reload();
+  await waitForHarness();assert.equal(await page.locator('#hr-goal').inputValue(),'');
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('office.harness-entry.v1')),null);
   await page.goto(origin+'/agent.html');
   const entry=page.getByRole('navigation',{name:'Công cụ điều phối AI'}).getByRole('link',{name:/Điều phối Harness/});
   await entry.click();await page.locator('#hr-workspace').waitFor({state:'visible'});
@@ -87,7 +127,23 @@ try{
   await page.locator('#hr-append').click();
   await page.locator('#hr-revisions').filter({hasText:'Nguồn bổ sung'}).waitFor();
   assert.equal(executed,3);
-  assistedEnabled=false;await page.reload();await page.locator('#hr-workspace').waitFor({state:'visible'});assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
+  // Empty search results must not offer a runnable model step or copy a public query.
+  wf={...wf,goal:'Tìm nguồn cho bài về dân số',control:'queued',state:'queued',
+   execution_policy:{mode:'assisted'},progress:{completed:1,total:2},nodes:[
+    {task_id:'native_search',role:'sofia',kind:'tool',tool:'native_search',state:'completed',attempts:1,input:{id:'native_search',deps:[]},events:[],result:{native_search:{packet:{sources:[]}}}},
+    {task_id:'assisted_draft',role:'mia',kind:'model',state:'waiting_dependency',attempts:0,input:{id:'assisted_draft',deps:['native_search']},events:[]},
+   ]};
+  await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);
+  const held=page.locator('#hr-nodes li').filter({hasText:'Chờ trích đoạn phù hợp'});
+  await waitForHarness();await held.waitFor();assert.equal(await held.getByRole('button',{name:'Xem dữ liệu bước'}).isEnabled(),false);
+  const beforeRecovery=calls.length;
+  await held.getByRole('button',{name:'Tạo kế hoạch với truy vấn khác'}).click();
+  assert.equal(await page.locator('#hr-goal').inputValue(),wf.goal);
+  assert.equal(await page.locator('#hr-query').inputValue(),'');
+  assert.equal(await page.locator('#hr-store-consent').isChecked(),false);
+  assert.equal(await page.locator('#hr-create').isEnabled(),false);
+  assert.equal(calls.length,beforeRecovery);
+  assistedEnabled=false;await page.goto(origin+'/harness.html');await waitForHarness();assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
   for(const pane of [plan,follow,memoryPane]){
    await pane.click();
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
