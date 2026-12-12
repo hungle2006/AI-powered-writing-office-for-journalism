@@ -8,7 +8,7 @@ const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-222
 const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
 function setup(settings=env){
  const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
- for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql'])sql.exec(readFileSync(new URL('./'+f,import.meta.url),'utf8'));
+ for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql'])sql.exec(readFileSync(new URL('./'+f,import.meta.url),'utf8'));
  for(const id of [owner,other])sql.prepare('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)').run(id,id+'@invalid','unused');
  sql.prepare("INSERT INTO projects(id,owner_id,payload) VALUES(?,?,'{}')").run(pid,owner);
  const db={prepare(s){return {bind(...p){return {first:async()=>sql.prepare(s).get(...p)||null,all:async()=>({results:sql.prepare(s).all(...p)}),run:async()=>sql.prepare(s).run(...p)}}}},async batch(stmts){sql.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.all());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
@@ -168,4 +168,58 @@ test('batched recovery restores the owned model draft and marks an expired tool 
  assert.equal(first.nodes[0].result.text,'right draft');assert.equal(first.nodes[0].result.recovered,true);
  assert.deepEqual((await call('get',{},owner,now+241)).workflow,first);assert.deepEqual(sizes,[3]);
  await assert.rejects(call('get',{},other,now+241),{status:404});sql.close();
+});
+
+const background = {...env,OFFICE_HARNESS_BACKGROUND_ENABLED:'1'};
+const approveBackground = version => ({task_id:'a',version,job_version:1,
+ input_sha256:'b'.repeat(64),protocol:'office.harness-background.v1',free:true,consent:true});
+
+test('background approval defaults off and never dispatches', async()=>{
+ const {call,sql}=setup();await call('create',create([node('a')]));
+ const p=await prepare(call);
+ await assert.rejects(call('background_grant',approveBackground(p.version)),{status:503});
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM ai_workflow_background_grants').get().n,0);
+ sql.close();
+});
+
+test('exact background receipt is owner scoped, idempotent, and expires without renewal',async()=>{
+ const {call,sql}=setup(background);await call('create',create([node('a')]));
+ const p=await prepare(call),approval=approveBackground(p.version);
+ await assert.rejects(call('background_grant',approval,other),{status:404});
+ await assert.rejects(call('background_grant',{...approval,consent:false}),{status:400});
+ await assert.rejects(call('background_grant',{...approval,input_sha256:'d'.repeat(64)}),{status:409});
+ const grant=await call('background_grant',approval);
+ assert.equal(grant.recorded,true);assert.equal(grant.dispatched,false);
+ assert.deepEqual(await call('background_grant',approval,owner,now+10),grant);
+ await assert.rejects(call('background_grant',approval,owner,grant.expires_at),{status:409});
+ const saved=(await call('get')).workflow.nodes[0];assert.equal(saved.state,'waiting_approval');
+ assert.equal(saved.attempts,0);assert.equal(saved.version,p.version);
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM ai_workflow_background_grants').get().n,1);
+ sql.close();
+});
+
+test('background receipt is invalid after re-preview, control change, or project revision',async()=>{
+ const {call,sql}=setup(background);await call('create',create([node('a')]));
+ const p=await prepare(call);await call('background_grant',approveBackground(p.version));
+ const newer=await prepare(call);
+ await assert.rejects(call('background_grant',approveBackground(p.version)),{status:409});
+ await call('control',{command:'pause',version:1});await call('control',{command:'resume',version:2});
+ const latest=await prepare(call);
+ await assert.rejects(call('background_grant',approveBackground(latest.version)),{status:409});
+ const current={...approveBackground(latest.version),job_version:3};
+ assert.equal((await call('background_grant',current)).recorded,true);
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM ai_workflow_background_grants').get().n,1);
+ sql.prepare('UPDATE projects SET revision=2 WHERE id=?').run(pid);
+ await assert.rejects(call('background_grant',current),{status:409});
+ sql.close();
+});
+
+test('background approval rejects a network tool, a model and independent memory input',async()=>{
+ for(const spec of [node('a','sofia',[],'tool','native_search'),node('a','emma',[],'model'),
+  {...node('a'),memory_ids:['55555555-5555-5555-5555-555555555555']}]){
+  const {call,sql}=setup(background);
+  await call('create',create([spec]));const p=await prepare(call);
+  await assert.rejects(call('background_grant',approveBackground(p.version)),{status:409});
+  sql.close();
+ }
 });

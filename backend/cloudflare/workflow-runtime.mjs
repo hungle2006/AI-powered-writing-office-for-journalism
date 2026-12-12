@@ -1,5 +1,6 @@
 // Durable extension of ai_workflows, not a second model runner or in-memory queue.
 import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
+import {recordBackgroundGrant} from './workflow-background.mjs';
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
 const permissions={native_search:['sofia'],search:['sofia'],evidence:['sofia','leo','noah','oliver','kai','mia','eva','hugo'],citation:['oliver','kai','hugo','iris'],statistics:['leo','noah','hugo'],knowledge:roles,review:['atlas','kai','eva','emma','luna','hugo','iris'],publication:['luna','iris']};
 const active=['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'];
@@ -182,6 +183,9 @@ export async function runtimeAction(db,env,owner,d,now){
   return {workflow:{schema:'office.harness.v1',workflow_id:job.workflow_id,project_id:job.project_id,project_revision:job.project_revision,project_sha256:job.project_sha256,goal:job.goal,priority:job.priority,control:job.control,version:job.version,state:job.control!=='queued'?job.control:nodes.every(n=>n.state==='completed')?'completed':nodes.some(n=>active.includes(n.state))?'analyzing':nodes.some(n=>['failed','retryable_error'].includes(n.state))?'retryable_error':nodes.some(n=>n.state==='waiting_approval')?'waiting_approval':'queued',progress:{completed:nodes.filter(n=>n.state==='completed').length,total:nodes.length},nodes,execution_policy:assisted?{mode:'assisted',steps_max:8,model_dispatches_max:3,deadline:job.created_at+7200,expired}:null,revisions:savedPlan.revisions??[],...(savedPlan.recovery?{recovery:savedPlan.recovery}:{}),events:JSON.parse(job.events_json)}};
  }
  const node=await q('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=?',owner,d.workflow_id,d.task_id).first();need(node,'Task unavailable',404);
+ if(d.action==='ai_workflow_runtime_background_grant'){
+  return recordBackgroundGrant(db,env,owner,job,node,d,now);
+ }
  if(d.action==='ai_workflow_runtime_retry'){
   need(!assisted,'Assisted tasks are single-dispatch',409);
   need(job.control==='queued'&&node.kind==='tool'&&['statistics','knowledge','evidence','review','publication'].includes(node.tool)&&['failed','retryable_error'].includes(node.state)&&node.result_json!==null&&node.attempts<3&&node.version===d.version,'Only a settled offline tool can be retried',409);

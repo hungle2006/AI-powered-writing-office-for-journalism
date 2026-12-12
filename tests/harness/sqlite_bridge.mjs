@@ -5,7 +5,7 @@ import {createInterface} from 'node:readline';
 import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
 import {aiQuota} from '../../backend/cloudflare/ai-quota.mjs';
 const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
-for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql'])sql.exec(readFileSync(new URL('../../backend/cloudflare/'+f,import.meta.url),'utf8'));
+for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql'])sql.exec(readFileSync(new URL('../../backend/cloudflare/'+f,import.meta.url),'utf8'));
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',pid='33333333-3333-3333-3333-333333333333',now=1796860000;
 for(const id of [owner,other])sql.prepare('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)').run(id,id+'@example.invalid','fixture');
 let project={id:pid,revision:1,topic:'Fixture research',draft:'A sample contained 12 observations [S1].',sources:[{title:'Fixture excerpt',url:'https://example.invalid/study',text:'A sample contained 12 observations.'}]};
