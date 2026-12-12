@@ -292,7 +292,7 @@ class handler(BaseHTTPRequestHandler):
   raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(raw)
  def do_POST(self):
   identity.set(self.headers.get('x-vercel-oidc-token','') or os.getenv('VERCEL_OIDC_TOKEN',''))
-  self.cookies=[];status=200
+  self.cookies=[];status=200;timing=None
   try:
    host=self.headers.get("Host","");origin=self.headers.get("Origin","")
    if not host or origin!="https://"+host:raise Problem(403,"Nguồn yêu cầu không hợp lệ")
@@ -309,11 +309,19 @@ class handler(BaseHTTPRequestHandler):
     if (d.get("action")!="scientific_run" or d.get("operation")!="evidence"
         or not isinstance(args,dict) or args.get("pdf_ocr") is not True or not isinstance(args.get("pdf_base64"),str)):
      raise Problem(413,"Dữ liệu quá lớn")
-   result=dispatch(self,d)
+   action=d.get('action')
+   if isinstance(action,str) and action.startswith('ai_account_harness_'):
+    from harness_performance import record_request,span
+    with record_request() as timing:
+     if action in ('ai_account_harness_plan','ai_account_harness_assisted_plan','ai_account_harness_assisted_tool_advice_plan'):
+      with span('plan'):result=dispatch(self,d)
+     else:result=dispatch(self,d)
+   else:result=dispatch(self,d)
   except Problem as e:status=e.status;result={"error":e.message}
   except (ValueError,TypeError,RecursionError):status=400;result={"error":"Dữ liệu không hợp lệ"}
   except Exception:status=500;result={"error":"Không hoàn tất thao tác"}
   raw=json.dumps(result,ensure_ascii=False).encode()
   self.send_response(status);self.send_header("Content-Type","application/json; charset=utf-8");self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff")
+  if status==200 and timing is not None:self.send_header("Server-Timing",timing.header())
   for c in self.cookies:self.send_header("Set-Cookie",c)
   self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)

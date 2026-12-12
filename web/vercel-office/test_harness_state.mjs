@@ -35,3 +35,35 @@ test('assisted no-match hides Mia readiness until there is evidence in the origi
  search.result=newSource.result;
  assert.deepEqual(readyNodes(wf),[mia]);
 });
+
+import {criticalPathDepth} from './public/harness-state.mjs';
+
+const task=(task_id,deps=[],priority=0,state='queued')=>({task_id,state,input:{deps,priority}});
+test('critical depth ranks only ready work of the same explicit priority, without mutating workflow',()=>{
+ const workflow={control:'queued',nodes:[task('a'),task('b'),task('long'),task('next',['long']),task('last',['next']),task('urgent',[],9)]};
+ const serialized=JSON.stringify(workflow);
+ assert.deepEqual(readyNodes(workflow).map(n=>n.task_id),['urgent','long','a','b']);
+ assert.deepEqual(readyNodes({...workflow,nodes:[...workflow.nodes].reverse()}).map(n=>n.task_id),['urgent','long','a','b']);
+ assert.deepEqual([...criticalPathDepth(workflow)].sort(),[['a',1],['b',1],['last',1],['long',3],['next',2],['urgent',1]]);
+ assert.equal(JSON.stringify(workflow),serialized);
+});
+
+test('critical-path hints ignore impossible branches, completed work and expired controls',()=>{
+ const done=task('search',[],0,'completed');
+ const blocked=task('failed',[],0,'failed');
+ const w={control:'queued',nodes:[done,blocked,task('b'),task('join',['search','failed','b']),task('tail',['join']),task('a')]};
+ assert.deepEqual(readyNodes(w).map(n=>n.task_id),['a','b']);
+ assert.equal(criticalPathDepth(w).has('search'),false);
+ assert.equal(criticalPathDepth(w).has('join'),false);
+ assert.deepEqual(readyNodes({...w,execution_policy:{expired:true}}),[]);
+ for(const control of ['paused','cancelled'])assert.deepEqual(readyNodes({...w,control}),[]);
+});
+
+test('malformed graphs cannot promote blocked work',()=>{
+ let w={control:'queued',nodes:[task('safe'),task('blocked',['unknown'])]};
+ assert.equal(criticalPathDepth(w).size,0);
+ assert.deepEqual(readyNodes(w).map(x=>x.task_id),['safe']);
+ w={control:'queued',nodes:[task('safe'),task('a',['b']),task('b',['a'])]};
+ assert.equal(criticalPathDepth(w).size,0);
+ assert.deepEqual(readyNodes(w).map(x=>x.task_id),['safe']);
+});

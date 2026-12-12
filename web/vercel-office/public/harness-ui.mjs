@@ -1,6 +1,6 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
 import {checkDraftCitations,renderDraftCitations} from './harness-citation-review.mjs?v=1';
-import {stateLabel,readyNodes,missingDraftEvidence} from './harness-state.mjs?v=2';
+import {stateLabel,readyNodes,missingDraftEvidence} from './harness-state.mjs?v=critical-path-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
@@ -15,6 +15,7 @@ function showPane(name,focus=false){
   button.setAttribute('aria-pressed',String(active));$('panel-'+button.dataset.hrPane).hidden=!active;
  }
  if(focus)$('title-'+name).focus();
+ schedulePoll();
 }
 for(const button of paneButtons)button.onclick=()=>showPane(button.dataset.hrPane);
 const toolNames={native_search:'Tìm nguồn trong chỉ mục',statistics:'Tính thống kê',citation:'Kiểm tra DOI',search:'Tìm tài liệu Crossref',evidence:'Trích bằng chứng',knowledge:'Tra cứu kiến thức',review:'Rà soát bản nháp',publication:'Xuất bản nháp'};
@@ -161,10 +162,11 @@ function controls(){
  for(const row of $('nodes').children)for(const b of row.querySelectorAll('button'))b.disabled=!enabled||(b.dataset.ready==='false');
 }
 async function locked(fn){if(busy)return;busy=true;controls();const notice=setTimeout(()=>message('Vẫn đang chờ kết quả; yêu cầu không bị hủy và không tự gửi lại.'),12000);try{await fn();channel?.postMessage({type:'changed'})}catch(e){message(e.message)}finally{clearTimeout(notice);busy=false;controls()}}
-async function loadProjects(){const r=await api('list');projects=r.projects||[];const chosen=$('project').value||new URL(location.href).searchParams.get('project')||'';$('project').replaceChildren(new Option('Chọn dự án',''));for(const p of projects)$('project').add(new Option(p.topic+' · r'+p.revision,p.id));$('project').value=chosen;await chooseProject()}
+function putProjects(r,chosen){projects=r.projects||[];$('project').replaceChildren(new Option('Chọn dự án',''));for(const p of projects)$('project').add(new Option(p.topic+' · r'+p.revision,p.id));$('project').value=chosen||'';}
 async function chooseProject(){clearPrepared();if(current&&current.project_id!==$('project').value){current=null;clearResult();clearRevision();$('list').value='';render()}project=null;memory=null;memories=[];$('memory-list').replaceChildren(new Option('Ghi nhớ mới',''));$('memory-list').onchange();const id=$('project').value;if(!id){$('project-note').textContent='Tạo và lưu dự án trong Cloud trước khi lập kế hoạch.';return}project=(await api('get',{id})).project;$('project-note').textContent='Phiên bản '+project.revision+' · '+(project.sources?.length||0)+' nguồn đã lưu. Khi dữ liệu đổi, cần lập workflow mới.';await loadMemory();controls()}
 async function loadMemory(){if(!project)return;memories=(await runtime('memory_list',{project_id:project.id})).memories;$('memory-list').replaceChildren(new Option('Ghi nhớ mới',''));for(const m of memories)$('memory-list').add(new Option(m.title+' · '+m.scope,m.memory_id))}
-async function loadList(){const r=await runtime('list');const chosen=current?.workflow_id||$('list').value;$('list').replaceChildren(new Option('Chọn workflow',''));for(const w of r.workflows)$('list').add(new Option(w.goal.slice(0,80)+' · '+w.control+' · P'+w.priority,w.workflow_id));$('list').value=chosen||''}
+function putList(r){const chosen=current?.workflow_id||$('list').value;$('list').replaceChildren(new Option('Chọn workflow',''));for(const w of r.workflows)$('list').add(new Option(w.goal.slice(0,80)+' · '+w.control+' · P'+w.priority,w.workflow_id));$('list').value=chosen||'';}
+async function loadList(){putList(await runtime('list'))}
 function clearResult(){ assistStatus(''); $('result-summary').hidden=true; $('result-summary').textContent=''; $('result').classList.remove('harness-prose'); $('citation-review').hidden=true; $('citation-review-content').replaceChildren(); $('result').textContent='Chọn một bước để xem checkpoint.'; $('task-link').hidden=true; download=null; $('download').hidden=true; }
 function summarizeResult(node,result){
  if(!result)return '';
@@ -209,12 +211,44 @@ function render(){
   link.href='./harness.html?workflow='+encodeURIComponent(parent);$('progress').after(link);
  }
  const list=$('nodes'),bar=$('progress-bar');list.replaceChildren();$('run-body').hidden=!current;bar.hidden=!current;
- if(!current){$('progress').textContent='Chọn một workflow đã lưu, hoặc lập kế hoạch mới.';controls();return}
+ if(!current){$('progress').textContent='Chọn một workflow đã lưu, hoặc lập kế hoạch mới.';schedulePoll();controls();return}
  bar.max=Math.max(1,current.progress.total);bar.value=current.progress.completed;
  $('progress').textContent=current.goal+' · '+stateLabel(current.state)+' · '+current.progress.completed+'/'+current.progress.total+' bước đã hoàn tất kết quả · r'+current.project_revision+(current.execution_policy?.expired?' · Hết hạn bắt đầu bước mới':current.execution_policy?' · Tối đa 8 bước, 3 lần gọi model, không tự gửi lại':'');
  $('events').textContent=JSON.stringify(current.events,null,2);const ready=new Set((current.execution_policy?.expired?[]:readyNodes(current)).map(n=>n.task_id));
  for(const n of current.nodes){const li=document.createElement('li'),head=document.createElement('strong'),note=document.createElement('small'),view=document.createElement('button'),preview=document.createElement('button');const missing=missingDraftEvidence(current,n);head.textContent=roleName(n.role)+' · '+(toolNames[n.tool]||(n.input.id===adviceTask?'Tư vấn chọn công cụ':n.input.id))+' · '+(missing?'Chờ trích đoạn phù hợp':stateLabel(n.state));note.textContent=(n.tool||n.input.route?.primary?.provider+' / '+n.input.route?.primary?.model)+' · '+(n.input.deps.length?'Sau '+n.input.deps.join(', '):'Không có phụ thuộc')+(n.error_code?' · '+n.error_code:'');view.textContent='Xem checkpoint';view.onclick=()=>{showResult(n);$('result-heading').focus()};preview.textContent='Xem dữ liệu bước';preview.dataset.ready=String(ready.has(n.task_id)&&current.control==='queued');preview.onclick=()=>locked(()=>prepare([n]));li.append(head,note,view,preview);if(missing&&catalog?.assisted){const recover=document.createElement('button');recover.textContent='Tạo kế hoạch với truy vấn khác';recover.onclick=()=>freshResearchDraft(n);li.append(recover)}if(!current.execution_policy&&n.kind==='tool'&&['statistics','knowledge','evidence','review','publication'].includes(n.tool)&&['failed','retryable_error'].includes(n.state)&&n.result&&n.attempts<3){const retry=document.createElement('button');retry.textContent='Chuẩn bị chạy lại công cụ ngoại tuyến';retry.onclick=()=>locked(async()=>{clearPrepared();await runtime('retry',{workflow_id:current.workflow_id,task_id:n.task_id,version:n.version,consent:true});await refreshCurrent();message('Đã đặt lại công cụ ngoại tuyến; xem và xác nhận dữ liệu để chạy lại. Tối đa 3 lần.');});li.append(retry)}list.append(li)}
- if(clock)clearTimeout(clock);clock=null;if(!document.hidden&&current.nodes.some(n=>['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'].includes(n.state)))clock=setTimeout(()=>locked(refreshCurrent),30000);controls();
+ schedulePoll();controls();
+}
+// The Worker bumps the job revision for control/plan changes and each
+// task revision for claims, finishes, recovery and expiry. Compare the
+// time-derived workflow expiry too; it can change without a DB write.
+function samePollView(a,b){
+ return a.workflow_id===b.workflow_id&&a.version===b.version&&a.state===b.state&&a.control===b.control&&
+   a.execution_policy?.expired===b.execution_policy?.expired&&
+   a.nodes.length===b.nodes.length&&a.nodes.every((n,i)=>
+     n.task_id===b.nodes[i].task_id&&n.version===b.nodes[i].version&&n.state===b.nodes[i].state);
+}
+const activeStates=new Set(['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing']);
+function schedulePoll(){
+ if(clock!==null)clearTimeout(clock);
+ clock=null;
+ if(!owner||document.hidden||$('panel-run').hidden||!current?.nodes.some(n=>activeStates.has(n.state)))return;
+ // Background ticks are read-only. Never replace a preview/approval or keep
+ // polling the list while there is no active workflow being watched.
+ clock=setTimeout(async()=>{
+  clock=null;
+  if(!owner||!current||document.hidden||$('panel-run').hidden)return;
+  if(busy||controlBusy||prepared.length){schedulePoll();return}
+  const shown=current,session=owner;
+  try{
+   const {workflow}=await runtime('get',{workflow_id:shown.workflow_id});
+   if(session!==owner||current!==shown||busy||controlBusy||prepared.length||document.hidden||$('panel-run').hidden)return;
+   if(!samePollView(shown,workflow)){
+    setCurrent(workflow);render();
+   }
+  }catch(e){
+   if(session===owner&&current===shown&&!busy&&!controlBusy)message(e.message);
+  }finally{schedulePoll()}
+ },30000);
 }
 async function refreshCurrent(){if(current){setCurrent((await runtime('get',{workflow_id:current.workflow_id})).workflow);render()}await loadList()}
 async function prepare(nodes,offline=false){
@@ -284,7 +318,43 @@ function applyEntry(linked){
  $('template').value=catalog.assisted?'assisted':'research';
  $('entry-note').hidden=false;
 }
-async function start(){if(new URL(location.href).searchParams.has('workflow'))showPane('run');message('Đang kiểm tra phiên và cấu hình…');const s=await api('status');owner=s.user?.id||null;if(!owner){entry=null;$('login').hidden=false;$('workspace').hidden=true;message('Đăng nhập Google để sử dụng workflow riêng của bạn.');controls();return}catalog=await runtime('catalog');const assisted=$('template').querySelector('option[value=assisted]');assisted.disabled=assisted.hidden=!catalog.assisted;const adviceOption=$('template').querySelector('option[value='+adviceTask+']');adviceOption.disabled=adviceOption.hidden=!catalog.tool_advice;$('offline-batch').hidden=!catalog.assisted;$('assist-review').hidden=!catalog.assisted;const native=catalog.tools?.find(t=>t.tool_id==='native_search');$('template').querySelector('option[value=native_search]').disabled=!native?.available;if(!native?.available&&$('template').value==='native_search')$('template').value='statistics';if(!catalog.enabled){entry=null;message('Unified Harness chưa bật trên máy chủ này.');controls();return}decisionStatus=await api('ai_account_decision_status');for(const option of $('engine').options)option.disabled=option.value==='modal'?!decisionStatus.modalEnabled:option.value==='clef'?!decisionStatus.clefEnabled:option.value==='reasoning'?!decisionStatus.reasoningConfigured:false;$('workspace').hidden=false;$('login').hidden=true;$('catalog').replaceChildren();$('memory-agent').replaceChildren(new Option('Mọi nhân sự trong dự án',''));for(const r of catalog.roles){const p=document.createElement('p');p.textContent=r.agent_id+' · '+r.tools.join(', ');$('catalog').append(p);$('memory-agent').add(new Option(r.agent_id,r.agent_id))}await loadProjects();await loadList();const linked=new URL(location.href).searchParams.get('workflow');applyEntry(linked);if(linked){current=(await runtime('get',{workflow_id:linked})).workflow;$('list').value=linked;$('project').value=current.project_id;await chooseProject();render()}message('Đã đăng nhập · Các bước AI dùng Free Only.');controls()}
+async function start(){
+ const params=new URL(location.href).searchParams,linked=params.get('workflow');
+ if(linked)showPane('run');
+ message('Đang kiểm tra phiên và cấu hình…');
+ const s=await api('status');owner=s.user?.id||null;
+ if(!owner){entry=null;$('login').hidden=false;$('workspace').hidden=true;message('Đăng nhập Google để sử dụng workflow riêng của bạn.');controls();return}
+ catalog=await runtime('catalog');
+ const assisted=$('template').querySelector('option[value=assisted]');
+ assisted.disabled=assisted.hidden=!catalog.assisted;
+ const adviceOption=$('template').querySelector('option[value='+adviceTask+']');
+ adviceOption.disabled=adviceOption.hidden=!catalog.tool_advice;
+ $('offline-batch').hidden=!catalog.assisted;$('assist-review').hidden=!catalog.assisted;
+ const native=catalog.tools?.find(t=>t.tool_id==='native_search');
+ $('template').querySelector('option[value=native_search]').disabled=!native?.available;
+ if(!native?.available&&$('template').value==='native_search')$('template').value='statistics';
+ if(!catalog.enabled){entry=null;message('Unified Harness chưa bật trên máy chủ này.');controls();return}
+ // These same-owner reads share no state or dependencies. Keep session
+ // verification, capability check and all execution approvals serial.
+ const session=owner;
+ const [decision,projectList,workflowList,deepLink]=await Promise.all([
+  api('ai_account_decision_status'),api('list'),runtime('list'),
+  linked?runtime('get',{workflow_id:linked}):null
+ ]);
+ if(owner!==session)return;
+ decisionStatus=decision;
+ for(const option of $('engine').options)option.disabled=option.value==='modal'?!decisionStatus.modalEnabled:option.value==='clef'?!decisionStatus.clefEnabled:option.value==='reasoning'?!decisionStatus.reasoningConfigured:false;
+ $('workspace').hidden=false;$('login').hidden=true;$('catalog').replaceChildren();
+ $('memory-agent').replaceChildren(new Option('Mọi nhân sự trong dự án',''));
+ for(const r of catalog.roles){const p=document.createElement('p');p.textContent=r.agent_id+' · '+r.tools.join(', ');$('catalog').append(p);$('memory-agent').add(new Option(r.agent_id,r.agent_id))}
+ if(deepLink)current=deepLink.workflow;
+ putProjects(projectList,deepLink?.workflow.project_id||$('project').value||params.get('project'));
+ putList(workflowList);
+ await chooseProject();
+ applyEntry(linked);
+ if(deepLink)render();
+ message('Đã đăng nhập · Các bước AI dùng Free Only.');controls();
+}
 $('refresh').onclick=()=>locked(async()=>{if(!owner)await start();else await refreshCurrent()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&clock){clearTimeout(clock);clock=null}clearPrepared()});window.addEventListener('pagehide',()=>{clearTimeout(clock);channel?.close();entry=null;owner=null;current=null;prepared=[]});
+document.addEventListener('visibilitychange',()=>{clearPrepared();schedulePoll()});window.addEventListener('pagehide',()=>{clearTimeout(clock);channel?.close();entry=null;owner=null;current=null;prepared=[]});
 start().catch(e=>message(e.message));

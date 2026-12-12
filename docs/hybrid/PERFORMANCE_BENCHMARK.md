@@ -1,0 +1,29 @@
+# Harness performance baseline and reproducible measurements
+
+These are controlled comparisons. They do not measure production provider inference or promise a whole-app speedup. Model, prompt policy, output allowance, exact preview/consent, owner isolation, durable claims and two-slot maximum are unchanged. The application does not auto-start new external effects or replay uncertain requests.
+
+| Component / fixture | Before | After | Equal function |
+| --- | ---: | ---: | --- |
+| Browser bootstrap, four Chromium viewports with fixed 80 ms read delays, median | 833 ms | 221.5 ms | Same number of independently authorized reads; no execution |
+| Scheduler, synthetic mixed 8-node DAG, two slots | 6 rounds | 4 rounds | Same tasks, dependency conditions and explicit priorities |
+| Scheduler, wholly serial or wholly independent fixtures | 4 / 2 rounds | 4 / 2 rounds | No change expected |
+| SQLite simulated D1 overview adapter transfer | 1,072,820 B | 9,499 B | Same returned overview object, 1 SQL adapter call |
+| SQLite simulated D1 two-node recovery | 5 calls / 2,168,284 B | 3 calls / 1,087,304 B | Same returned checkpoint; outcome-unknown fencing preserved |
+| Descriptive statistics (500 values, 400 paired local samples), warm result cache | 0.550 ms P50 / 0.637 ms P95 | 0.170 ms P50 / 0.218 ms P95 | Same result in all 400 samples, zero model calls |
+
+SQLite fixture overview local P50/P95: 5.067/7.415 ms → 0.490/0.755 ms. Two-node recovery local P50/P95: 7.074/10.956 ms → 3.782/11.784 ms. The recovery tail got slower in that particular run; do not claim a P95 gain. The measured adapter bytes are **not** response bytes to the browser or billed D1 reads. The browser fixture and the DAG simulation are also not live ttfb, TTFT or end-to-end data.
+
+## Reproduce
+
+- `node scripts/benchmark_harness_schedule.mjs`
+- `node scripts/benchmark_harness_d1.mjs /path/to/baseline/backend/cloudflare/workflow-runtime.mjs` (baseline `070618664759ce029b9d37d24d962fb77cbf8ad5`; Node with SQLite support)
+- `python web/vercel-office/benchmark_harness_performance.py`
+- `node desktop/test_harness_browser.mjs` (see delayed-reading and active polling fixtures)
+
+The authenticated API emits request-local monotonic `Server-Timing` for request wall time, bridge round trips, plan and context preparation, offline algorithm, model gateway round trip, and checkpoint write round trip. Bridge time is network plus Worker/D1 and cannot isolate provider or D1 compute. Parallel spans are cumulative per category and can exceed request wall time. Metrics are not stored in prompts, fingerprints, history or checkpoints. Existing provider-reported usage is not re-estimated. No TTFT is fabricated for non-streamed responses.
+
+The optional warm-instance cache applies only to pure Statistics checkpoints after the same durable claim: scope includes owner, project/revision, project hash, schema, and exact parameters. It is bounded to 64 entries, expires after two minutes, does not bypass consent or claims, and is not a durable or shared model cache. No billing, GPU, or paid caching is involved.
+
+## Release boundary
+
+This release covers ready-task ordering, independent bootstrap reads, focused visible polling, request profiling, a deterministic statistics cache, and equivalent D1 projection/batching. It does not implement per-provider token/quota adaptive scheduling, P1-B background execution, streaming/TTFT, a new HTTP transport, or benchmarks of live P50/P95 across models. Do not infer provider inference acceleration or 1.5–3× Production speed from the controlled fixtures.
