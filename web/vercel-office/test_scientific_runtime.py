@@ -180,6 +180,19 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertEqual(rows[1]["matches"][0]["explicit_unit"], "kg")
         self.assertEqual([row["explicit_unit"] for row in rows], ["kg", "days"])
 
+    def test_numeric_trace_does_not_borrow_a_citation_from_adjacent_claim(self):
+        from scientific_review import numeric_trace
+        draft = "1. Đo được 74.736 năm. [S1] Bài viết khác nêu 12 kg; mẫu có 20 người [S2]."
+        sources = [("S1", "", "Giá trị 74.736 năm; 12 kg."),
+                   ("S2", "", "Giá trị 20 người.")]
+        rows = numeric_trace(draft, sources)["items"]
+        self.assertEqual([(r["value"], r["status"]) for r in rows], [
+            ("74.736", "literal_match"), ("12", "no_cited_excerpt"), ("20", "literal_match")])
+        self.assertEqual([m["source_id"] for m in rows[0]["matches"]], ["S1"])
+        self.assertEqual([m["source_id"] for m in rows[2]["matches"]], ["S2"])
+        self.assertEqual([draft[r["column_start"]:r["column_end"]] for r in rows],
+                         ["74.736", "12", "20"])
+
     def test_numeric_trace_limits_year_and_unit_comparison_to_explicit_context(self):
         from scientific_review import numeric_trace
         source = "In 2024. Tuổi thọ là 74.736 năm."
