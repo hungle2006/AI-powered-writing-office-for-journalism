@@ -105,7 +105,7 @@ class Harness(unittest.TestCase):
   adapter=self.adapter
   def suggestion(slot,key,role,task,mode):
    receipt=adapter(slot,key,role,task,mode)
-   return live_ai.ProviderText('{"v":1,"tool":"native_search"}',receipt.diagnostic)
+   return live_ai.ProviderText('```json\n{"v":1,"tool":"native_search"}\n```',receipt.diagnostic)
   def invoke(action,*,scope=env,**data):
    message={'action':'ai_account_harness_'+action,'expected_owner':OWNER,'consent':True,
             'free':True,'workflow_id':wid,**data}
@@ -555,11 +555,19 @@ class ToolAdviceParser(unittest.TestCase):
                '{"v":1,"tool":"native_search","parameters":{"query":"hidden"}}',
                '{"v":1,"tool":"https://example.com"}', '{"v":1,"tool":["evidence"]}',
                '```{"v":1,"tool":"evidence"}```',
+               'Preface\n```json\n{"v":1,"tool":"evidence"}\n```',
+               '```json\n{"v":1,"tool":"review","tool":"evidence"}\n```',
+               '```json\n{"v":1,"tool":"evidence","parameters":{}}\n```',
+               '```json\n{"v":1,"tool":"https://example.com"}\n```',
+               '```json\n{"v":1,"tool":"evidence"}\n```\ntrailing prose',
+               '```json\n{"v":1,"tool":"evidence"}\n```\n```json\n{"v":1,"tool":"evidence"}\n```',
                '{"v":1,"tool":"evidence"}'+' '*257):
    with self.subTest(text=text):
     result=interpret(text,['evidence','native_search'])
     self.assertEqual(result['status'],'invalid_output')
     self.assertFalse(result['execution'])
+  for text in ('{"v":1,"tool":"evidence"}','```json\n{"v":1,"tool":"evidence"}\n```'):
+   self.assertEqual(interpret(text,['evidence'])['tool'],'evidence')
   self.assertEqual(interpret('{"v":1,"tool":null}',['evidence'])['status'],'no_suggestion')
   self.assertEqual(interpret('{"v":1,"tool":"review"}',['evidence'])['status'],'not_available')
 
