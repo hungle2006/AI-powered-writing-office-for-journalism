@@ -49,6 +49,50 @@ class Harness(unittest.TestCase):
   p=self.preview('statistics');self.assertFalse(p['dispatched']);self.assertEqual(self.invocations,[])
   out=self.step('statistics',p)['workflow'];self.assertEqual(out['state'],'completed');s=out['nodes'][0]['result'];self.assertEqual(s['scientific']['mean'],2.5);self.assertEqual(s['ai_tokens'],0);self.assertEqual(self.invocations,[])
   with self.assertRaises(account.Problem):self.step('statistics',p)
+ def test_background_statistics_reuses_exact_executor_without_browser_session(self):
+  from harness_runtime import execute_background,BACKGROUND_FLAG
+  env={**ENV,BACKGROUND_FLAG:'1'}
+  def api(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,
+      'expected_owner':OWNER,'consent':True,'free':True,**data},'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  allowed={'get','ai_workflow_runtime_get','ai_workflow_runtime_background_claim','ai_workflow_runtime_finish'}
+  def scoped(action,**data):
+   self.assertIn(action,allowed);self.assertNotIn('token_hash',data)
+   return self.bridge(action,**data)
+  stats={'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[1,2,3,4]}}
+  self.create([stats]);manual=self.step('stats')['workflow']['nodes'][0]['result']
+  self.create([stats]);wid=self.wid
+  preview=api('preview',workflow_id=wid,task_id='stats',version=1)
+  grant={k:preview[k] for k in ('version','input_sha256')}
+  grant.update(workflow_id=wid,task_id='stats')
+  rejected=execute_background(OWNER,grant,scoped,env,lambda:NOW,account)
+  self.assertEqual(rejected,{'status':'held','dispatched':False})
+  with self.assertRaises(account.Problem):api('background_approve',**grant,job_version=2)
+  with self.assertRaises(account.Problem):
+   api('background_approve',**{**grant,'input_sha256':'0'*64},job_version=1)
+  with self.assertRaises(account.Problem):api('background_approve',**grant,job_version=1,consent=False)
+  approval=api('background_approve',**grant,job_version=preview['background']['job_version'])
+  self.assertFalse(approval['dispatched'])
+  self.assertEqual(self.api('get',workflow_id=wid)['workflow']['nodes'][0]['attempts'],0)
+  hint=self.bridge('ai_workflow_runtime_background_candidates')['candidates'][0]
+  self.assertEqual(hint,grant)
+  self.assertEqual(execute_background(OWNER,hint,scoped,env,lambda:NOW,account),
+                   {'status':'completed','dispatched':True})
+  node=self.api('get',workflow_id=wid)['workflow']['nodes'][0]
+  self.assertEqual(node['attempts'],1);self.assertEqual(node['result'],manual)
+  with self.assertRaises(EngineProblem):execute_background(OWNER,hint,scoped,env,lambda:NOW,account)
+  self.assertEqual(self.invocations,[])
+
+ def test_background_adapter_cannot_run_model_or_use_vault(self):
+  from harness_runtime import execute_background,BACKGROUND_FLAG
+  env={**ENV,BACKGROUND_FLAG:'1'}
+  self.create([{'id':'draft','role':'mia','kind':'model'}])
+  p=self.preview('draft');self.assertNotIn('background',p)
+  hint={'workflow_id':self.wid,'task_id':'draft','version':p['version'],'input_sha256':p['input_sha256']}
+  self.calls.clear()
+  with self.assertRaises(EngineProblem):execute_background(OWNER,hint,self.bridge,env,lambda:NOW,account)
+  self.assertEqual(self.calls,['ai_workflow_runtime_get']);self.assertEqual(self.invocations,[])
+
  def test_permissions_and_cycle_rejected_before_creation_or_effect(self):
   with self.assertRaises(account.Problem):self.create([{'id':'bad','role':'mia','kind':'tool','tool':'statistics','parameters':{'values':[1,2]}}])
   with self.assertRaises(account.Problem):self.create([{'id':'a','role':'leo','kind':'tool','tool':'statistics','parameters':{},'deps':['b']},{'id':'b','role':'leo','kind':'tool','tool':'statistics','parameters':{},'deps':['a']}])

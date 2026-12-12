@@ -17,7 +17,9 @@ import harness_performance as perf
 import harness_tool_advice as advice
 from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_MODEL_LIMIT
 
-MUTATIONS={'create','preview','step','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete'}
+BACKGROUND_FLAG='OFFICE_HARNESS_BACKGROUND_ENABLED'
+BACKGROUND_PROTOCOL='office.harness-background.v1'
+MUTATIONS={'create','preview','step','background_approve','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete'}
 
 def project_snapshot(p):
  return {k:p.get(k) for k in ('id','revision','topic','kind','draft','sources','scientific_records')}
@@ -52,14 +54,28 @@ def propose(goal,decision,tools):
   previous=[key]
  return nodes
 
-def dispatch(d,owner,token,bridge,env,clock,adapter,account):
+def execute_background(owner,candidate,scoped_bridge,env,clock,account):
+ """Run one candidate using a trusted owner-scoped capability, never a session."""
+ require(env.get(BACKGROUND_FLAG)=='1','Background Harness is disabled',503)
+ require(isinstance(candidate,dict) and set(candidate)=={'workflow_id','task_id','version','input_sha256'},
+         'Invalid scoped wake candidate')
+ allowed={'ai_workflow_runtime_get','get','ai_workflow_runtime_background_claim','ai_workflow_runtime_finish'}
+ def scoped(action,*,token_hash,**fields):
+  if token_hash is not None or action not in allowed:
+   raise EngineProblem(403,'Background scope does not authorize operation')
+  return scoped_bridge(action,**fields)
+ reply=dispatch({**candidate,'action':'ai_account_harness_step','expected_owner':owner,
+                 'consent':True,'free':True},owner,None,scoped,env,clock,None,account,background=True)
+ return {k:reply[k] for k in ('status','dispatched')}
+
+def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  action=d['action'].removeprefix('ai_account_harness_')
  if action=='catalog':return {**catalogue(env,owner),'owner_id':owner}
  require(env.get('OFFICE_HARNESS_ENABLED')=='1','Unified Harness chưa được bật',503)
  def call(action,**kw):
   with perf.span('checkpoint' if action=='ai_workflow_runtime_finish' else 'bridge'):
    return bridge(action,token_hash=token,**kw)
- session_id=str(uuid.uuid5(uuid.UUID(owner),'office.memory.session:'+token))
+ session_id=str(uuid.uuid5(uuid.UUID(owner),'office.memory.session:'+token)) if token is not None else None
  def session_visible(row):return row.get('scope') not in ('working','session') or row.get('session_id')==session_id
  if action in MUTATIONS:require(d.get('expected_owner')==owner and d.get('consent') is True,'Xác nhận đúng tài khoản và thao tác',409)
  if action=='overview':return call('ai_workflow_runtime_overview')
@@ -208,7 +224,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    futures=[pool.submit(contextvars.copy_context().run,invoke,x) for x in batch]
    results=[f.result() for f in futures]
   return {'results':results,**call('ai_workflow_runtime_get',workflow_id=wid)}
- require(action in ('preview','step'),'Unknown Harness action')
+ require(action in ('preview','step','background_approve'),'Unknown Harness action')
+ background_approval=action=='background_approve'
+ if background or background_approval:
+  require(env.get(BACKGROUND_FLAG)=='1','Background Harness is disabled',503)
  role_context=d.get('role_context',False)
  require(type(role_context) is bool,'Chế độ lọc ngữ cảnh không hợp lệ')
  require(not role_context or env.get(harness_profiles.FLAG)=='1','Lọc ngữ cảnh theo vai trò chưa bật',409)
@@ -222,6 +241,13 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  require(node['state'] in ('queued','waiting_dependency','waiting_approval'),'Task already dispatched or held; read existing outcome',409)
  require(node['version']==d.get('version'),'Task version changed',409)
  spec=node['input']
+ background_eligible=(node['kind']=='tool' and node['tool']=='statistics'
+                      and not spec['deps'] and not spec['memory_ids'] and not role_context)
+ if background or background_approval:
+  require(background_eligible,'Only independent offline statistics can run in the background',409)
+ if background_approval:
+  require(type(d.get('job_version')) is int and d['job_version']==wf['version'],
+          'Workflow changed; preview again before background approval',409)
  advising=spec['id']==advice.TASK
  if advising:
   require(advice.enabled(env),'Chưa bật tư vấn chọn công cụ',503)
@@ -302,11 +328,17 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  fingerprint=digest([owner,preview])
  if action=='preview':
   result=call('ai_workflow_runtime_prepare',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint)
-  return {'preview':preview,'input_sha256':fingerprint,'version':result['version'],'dispatched':False}
+  return {'preview':preview,'input_sha256':fingerprint,'version':result['version'],'dispatched':False,
+          **({'background':{'protocol':BACKGROUND_PROTOCOL,'job_version':wf['version']}}
+             if background_eligible and env.get(BACKGROUND_FLAG)=='1' else {})}
  require(d.get('free') is True and isinstance(d.get('input_sha256'),str) and secrets.compare_digest(d['input_sha256'],fingerprint),'Approve this exact current payload',409)
+ if background_approval:
+  return call('ai_workflow_runtime_background_grant',workflow_id=wid,task_id=task_id,
+              version=node['version'],job_version=d['job_version'],input_sha256=fingerprint,
+              protocol=BACKGROUND_PROTOCOL,free=True,consent=True)
  lease=secrets.token_hex(32);phase=PHASE[node['tool']] if node['kind']=='tool' else ROLE_PHASE[node['role']]
  phase='analyzing' if phase=='planning' else phase
- claim=call('ai_workflow_runtime_claim',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint,lease=lease,phase=phase)
+ claim=call('ai_workflow_runtime_background_claim' if background else 'ai_workflow_runtime_claim',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint,lease=lease,phase=phase)
  if claim.get('granted') is not True:return {'status':'held','dispatched':False,**call('ai_workflow_runtime_get',workflow_id=wid)}
  state='retryable_error';error=None;result={'schema':'office.harness-result.v1','context_sha256':digest(context),'verification':'unverified'}
  try:

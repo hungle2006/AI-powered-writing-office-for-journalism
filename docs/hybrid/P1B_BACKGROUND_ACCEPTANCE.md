@@ -16,13 +16,19 @@ and their exact preview digests. The background claim checks the live receipt
 inside the same SQLite update and owner concurrency cap as manual execution;
 a duplicate wake or racing manual request cannot acquire a second lease.
 An expired lease still becomes `outcome_unknown` and does not auto-replay.
-No public Vercel operation, scheduler, trigger,
-subscription, production migration or provider change is included.
+The authenticated Harness API can opt in via `background_approve`, gated
+off by default, and recalculates the same preview hash instead of trusting
+client input. The internal Python executor reuses the manual step path and
+writes the same checkpoint, without forwarding a browser token or allowing
+vault/model/tool-network operations. Its bridge must be a trusted, scoped service.
+No UI opt-in, external wake endpoint, scheduler, production migration or
+provider change is included. The closed-tab behavior is not yet verified.
 
 ## Remaining release gates
 
-- Reuse the current Vercel exact-payload computation and provider gateway. Add
-  an owner-facing background opt-in separate from preview and manual Run.
+- Attach the owner-facing background opt-in separately from preview and manual Run.
+  Connect a scoped wake to the trusted bridge. Keep the flag off on Production
+  until the offline canary and rollback are ready.
 - Bind discovery and the atomic background claim to a narrowly scoped internal
   wake. Never consume browser cookies or let a wake choose the owner, destination,
   parameters or credentials. Validate that duplicate delivery is an end-to-end no-op.
@@ -35,4 +41,5 @@ subscription, production migration or provider change is included.
   main/deployment/Worker identifiers and browser-close evidence before completion.
 
 To test the receipt locally: `node --test backend/cloudflare/*.test.mjs` and
-`python backend/cloudflare/test_schema.py`.
+`python backend/cloudflare/test_schema.py`. Verify manual/worker execution
+parity with `python -m unittest discover -s web/vercel-office -p test_harness_runtime.py`.

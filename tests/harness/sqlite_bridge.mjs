@@ -11,7 +11,7 @@ for(const id of [owner,other])sql.prepare('INSERT INTO users(id,email,password_h
 let project={id:pid,revision:1,topic:'Fixture research',draft:'A sample contained 12 observations [S1].',sources:[{title:'Fixture excerpt',url:'https://example.invalid/study',text:'A sample contained 12 observations.'}]};
 sql.prepare('INSERT INTO projects(id,owner_id,payload) VALUES(?,?,?)').run(pid,owner,JSON.stringify(project));
 const db={prepare(s){return {bind(...p){return {first:async()=>sql.prepare(s).get(...p)||null,all:async()=>({results:sql.prepare(s).all(...p)}),run:async()=>sql.prepare(s).run(...p)}}}},async batch(stmts){sql.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.all());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
-const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_ASSISTED_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
+const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_ENABLED:'1',OFFICE_HARNESS_ASSISTED_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
 const vault=(role,publicOnly)=>({role,revision:1,auto:false,primary:{provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',approved_until:now+86400,...(publicOnly?{has_key:true}:{api_key:'fixture-only-never-persist'})},fallback:null,providers:['Groq'],testProviders:['Groq']});
 for await(const line of createInterface({input:process.stdin})){
