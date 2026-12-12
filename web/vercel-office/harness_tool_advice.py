@@ -1,5 +1,6 @@
 """An advisory choice only; the model cannot name parameters or grant any effect."""
 import json
+import re
 from types import MappingProxyType
 
 from decision_intelligence import analyze
@@ -90,11 +91,14 @@ def _reject_constant(_):
 
 
 def interpret(text, tools):
-    """Strict bounded parser. Never repairs, retries, or grants a tool call."""
+    """Accept one JSON object, optionally in exactly one JSON code block."""
     status = "invalid_output"
     if isinstance(text, str) and 1 <= len(text) <= 256:
+        # Some providers wrap structured text in a single Markdown JSON fence.
+        # Unwrap only the transport; reject every other form and never repair JSON.
+        fence = re.fullmatch(r"```json[ \t]*\r?\n(.*?)\r?\n```", text.strip(), re.DOTALL)
         try:
-            data = json.loads(text, object_pairs_hook=_strict_object, parse_constant=_reject_constant)
+            data = json.loads(fence.group(1) if fence else text, object_pairs_hook=_strict_object, parse_constant=_reject_constant)
         except (ValueError, RecursionError):
             pass
         else:

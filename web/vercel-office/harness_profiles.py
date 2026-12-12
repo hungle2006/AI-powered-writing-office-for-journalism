@@ -4,6 +4,7 @@ This is an input filter, never a retrieval, permission, or execution mechanism.
 A dependency the compiler does not understand blocks dispatch. No selected primary
 text, calculation, citation identifier, or warning is clipped to fit the budget.
 """
+import re
 from types import MappingProxyType
 
 from harness_context import SCHEMA, exact_groups
@@ -136,8 +137,21 @@ def compile_context(context, nodes):
         handoff["instruction"] = instruction
     if topic and topic not in (handoff["goal"], instruction):
         handoff["topic"] = topic
-    if project.get("source_ids"):
-        handoff["source_ids"] = project["source_ids"]
+    # Do not advertise unrelated project labels. Only direct selected
+    # excerpts and review numeric matches prove that a label was supplied.
+    labels = set()
+    for item in handoff["inputs"]:
+        data = item.get("data", {})
+        rows = list(data.get("matches", []))
+        for trace in data.get("numeric_trace", {}).get("items", []):
+            rows.extend(trace["matches"])
+        for row in rows:
+            for key in ("source_id", "evidence_id"):
+                value = row.get(key)
+                if isinstance(value, str) and value:
+                    labels.add(value)
+    if labels:
+        handoff["citation_ids"] = sorted(labels)
     memories = []
     for row in context["selected_memory"]:
         title, content = row.get("title"), row.get("content")
@@ -153,3 +167,12 @@ def compile_context(context, nodes):
         "selected_evidence_count": sum(len(x.get("data", {}).get("matches", [])) for x in handoff["inputs"]),
         "duplicate_memory_count": len(memories) - len(handoff.get("memory", [])),
     }
+
+
+_BRACKETS = re.compile(r"\[([^\]\r\n]{1,160})\]")
+_LABEL = re.compile(r"(?<![\w-])(?:S[0-9]+|ev-[a-z0-9-]+|web-[a-z0-9-]+)(?![\w-])",re.IGNORECASE)
+
+
+def has_unselected_citations(text, allowed):
+    """Membership check, not claim verification; recognize grouped citations."""
+    return any(ref not in allowed for group in _BRACKETS.findall(text) for ref in _LABEL.findall(group))
