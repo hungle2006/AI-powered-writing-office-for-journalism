@@ -83,6 +83,39 @@ class Harness(unittest.TestCase):
   with self.assertRaises(EngineProblem):execute_background(OWNER,hint,scoped,env,lambda:NOW,account)
   self.assertEqual(self.invocations,[])
 
+ def test_signed_scheduled_wake_uses_scoped_worker_rpc_and_duplicate_is_held(self):
+  from harness_wake import run,verify
+  env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1','OFFICE_HARNESS_WAKE_KEY':'a'*64,'VERCEL_ENV':'production'}
+  self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[3,4,5]}}])
+  def api(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+      'free':True,'consent':True,'workflow_id':self.wid,'task_id':'stats',**data},
+      'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  self.assertFalse(self.bridge('fixture_scheduled_wake')['sent'])
+  p=api('preview',version=1)
+  api('background_approve',version=p['version'],input_sha256=p['input_sha256'],job_version=p['background']['job_version'])
+  wake=self.bridge('fixture_scheduled_wake')['request']
+  headers=wake['headers'];body=wake['body'].encode()
+  self.assertEqual(wake['url'],'https://ai-writing-office.vercel.app/api/cloud')
+  self.assertEqual(wake['redirect'],'error')
+  signature=lambda b,now=NOW:verify(b,headers['X-Office-Wake-Time'],headers['X-Office-Wake-Signature'],env,now)
+  with self.assertRaises(EngineProblem):signature(body+b' ')
+  with self.assertRaises(EngineProblem):signature(body,NOW+61)
+  signature(body)
+  msg=json.loads(body)
+  def scope(**params):
+   return self.bridge('harness_background_scope',owner_id=OWNER,candidate=msg['candidates'][0],**params)
+  with self.assertRaises(account.Problem):scope(operation='ai_vault_credentials',data={})
+  with self.assertRaises(account.Problem):scope(operation='get',data={'id':str(uuid.uuid4())})
+  self.assertEqual(run(msg,self.bridge,env,lambda:NOW,account),
+                   {'results':[{'status':'completed','dispatched':True}]})
+  self.assertEqual(run(msg,self.bridge,env,lambda:NOW,account),
+                   {'results':[{'status':'held','dispatched':False}]})
+  self.assertFalse(self.bridge('fixture_scheduled_wake')['sent'])
+  final=self.api('get',workflow_id=self.wid)['workflow']['nodes'][0]
+  self.assertEqual(final['attempts'],1);self.assertEqual(final['result']['scientific']['mean'],4)
+  self.assertEqual(self.invocations,[])
+
  def test_background_adapter_cannot_run_model_or_use_vault(self):
   from harness_runtime import execute_background,BACKGROUND_FLAG
   env={**ENV,BACKGROUND_FLAG:'1'}
