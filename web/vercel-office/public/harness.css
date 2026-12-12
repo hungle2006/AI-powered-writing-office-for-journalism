@@ -1,4 +1,6 @@
 /* Shared Agent/Harness switch. Keep it separate from the application-wide nav. */
+.agent-coordination-intro{display:grid;flex:none;gap:12px}
+.agent-coordination-intro .coordination-nav{margin:0}
 .coordination-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 20px}
 .coordination-nav>a{min-width:0;display:grid;gap:3px;align-content:center;padding:12px 16px;border:1px solid #536580;border-radius:13px;background:#172538;color:#edf4ff;text-decoration:none;line-height:1.35}
 .coordination-nav>a[aria-current=page]{border-color:#e7a694;background:#3a2a35}
@@ -89,4 +91,12 @@
   .harness-studio .coordination-nav a>span{display:none}
   .harness-studio .coordination-nav>a{min-height:48px}
   .harness-heading>button{flex:none}
+}
+
+/* Landscape on a short screen: a second header row can clip the work panes. */
+@media(min-width:801px) and (max-height:610px){
+  .agent-coordination-intro{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:center}
+  .agent-coordination-intro .coordination-nav>a{min-height:44px;padding:6px 8px}
+  .agent-coordination-intro .coordination-nav a>span{display:none}
+  .agent-coordination-intro .coordination-nav strong{font-size:.83rem}
 }
