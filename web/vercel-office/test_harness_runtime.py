@@ -86,7 +86,9 @@ class Harness(unittest.TestCase):
  def test_signed_scheduled_wake_uses_scoped_worker_rpc_and_duplicate_is_held(self):
   from harness_wake import run,verify
   env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1','OFFICE_HARNESS_WAKE_KEY':'a'*64,'VERCEL_ENV':'production'}
-  self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[3,4,5]}}])
+  self.create([
+   {'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[3,4,5]}},
+   {'id':'peer','role':'noah','kind':'tool','tool':'statistics','instruction':'unrelated private task','parameters':{'values':[20,30]}}])
   def api(action,**data):
    return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
       'free':True,'consent':True,'workflow_id':self.wid,'task_id':'stats',**data},
@@ -107,13 +109,18 @@ class Harness(unittest.TestCase):
    return self.bridge('harness_background_scope',owner_id=OWNER,candidate=msg['candidates'][0],**params)
   with self.assertRaises(account.Problem):scope(operation='ai_vault_credentials',data={})
   with self.assertRaises(account.Problem):scope(operation='get',data={'id':str(uuid.uuid4())})
+  scoped_workflow=scope(operation='ai_workflow_runtime_get',data={'workflow_id':self.wid})['workflow']
+  self.assertEqual([node['task_id'] for node in scoped_workflow['nodes']],['stats'])
+  self.assertNotIn('unrelated private task',json.dumps(scoped_workflow))
   self.assertEqual(run(msg,self.bridge,env,lambda:NOW,account),
                    {'results':[{'status':'completed','dispatched':True}]})
   self.assertEqual(run(msg,self.bridge,env,lambda:NOW,account),
                    {'results':[{'status':'held','dispatched':False}]})
   self.assertFalse(self.bridge('fixture_scheduled_wake')['sent'])
-  final=self.api('get',workflow_id=self.wid)['workflow']['nodes'][0]
-  self.assertEqual(final['attempts'],1);self.assertEqual(final['result']['scientific']['mean'],4)
+  with self.assertRaises(account.Problem):scope(operation='ai_workflow_runtime_get',data={'workflow_id':self.wid})
+  final={n['task_id']:n for n in self.api('get',workflow_id=self.wid)['workflow']['nodes']}
+  self.assertEqual(final['peer']['attempts'],0)
+  self.assertEqual(final['stats']['attempts'],1);self.assertEqual(final['stats']['result']['scientific']['mean'],4)
   self.assertEqual(self.invocations,[])
 
  def test_background_adapter_cannot_run_model_or_use_vault(self):

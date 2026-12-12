@@ -1,4 +1,4 @@
-import {listBackgroundCandidates} from './workflow-background.mjs';
+import {backgroundReceipt,listBackgroundCandidates} from './workflow-background.mjs';
 import {runtimeAction} from './workflow-runtime.mjs';
 
 const protocol = 'office.harness-wake.v1';
@@ -68,8 +68,29 @@ export async function backgroundScope(db,env,request,now,projectView){
   if(!p)fail(404,'Project unavailable');
   return {project:projectView(p)};
  }
- if(op==='ai_workflow_runtime_get'&&(ready||started)&&hasKeys(data,['workflow_id'])&&data.workflow_id===c.workflow_id)
-  return runtimeAction(db,env,owner,{action:op,workflow_id:c.workflow_id},now);
+ if(op==='ai_workflow_runtime_get'&&ready&&hasKeys(data,['workflow_id'])&&data.workflow_id===c.workflow_id){
+  // A background grant permits reading one node, not the interactive workflow
+  // getter (which returns peer drafts and reconciles unrelated leases).
+  const row=await q(`
+   SELECT j.project_id,j.project_revision,j.project_sha256,j.control,j.version AS job_version,
+          w.goal,w.created_at,json_extract(w.plan_json,'$.execution_mode') AS mode,
+          n.task_id,n.request_id,n.version,n.state,n.kind,n.tool,n.role,n.input_json
+   FROM ai_workflow_background_grants g
+   JOIN ai_workflow_runtime_nodes n USING(owner_id,workflow_id,task_id)
+   JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id)
+   JOIN ai_workflows w USING(owner_id,workflow_id)
+   JOIN projects p ON p.owner_id=j.owner_id AND p.id=j.project_id
+   WHERE g.owner_id=? AND g.workflow_id=? AND g.task_id=? AND g.node_version=?
+     AND g.input_sha256=? AND ${backgroundReceipt()} AND n.attempts=0
+     AND n.kind='tool' AND n.tool='statistics' AND n.state='waiting_approval'
+     AND j.control='queued' AND p.revision=j.project_revision
+  `,owner,c.workflow_id,c.task_id,c.version,c.input_sha256,now,now).first();
+  if(!row)fail(409,'Background operation held');
+  const {project_id,project_revision,project_sha256,control,job_version,goal,created_at,mode,input_json,...node}=row;
+  return {workflow:{project_id,project_revision,project_sha256,control,version:job_version,goal,
+    execution_policy:mode==='assisted'?{mode,expired:now>=created_at+7200}:null,
+    nodes:[{...node,input:JSON.parse(input_json)}]}};
+ }
  if(op==='ai_workflow_runtime_background_claim'&&ready&&hasKeys(data,['workflow_id','task_id','version','input_sha256','lease','phase'])
    && data.workflow_id===c.workflow_id&&data.task_id===c.task_id&&data.version===c.version&&data.input_sha256===c.input_sha256)
   return runtimeAction(db,env,owner,{...data,action:op},now);

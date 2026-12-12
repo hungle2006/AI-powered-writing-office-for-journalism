@@ -23,7 +23,10 @@ manual Python executor and existing service-authenticated bridge. The Worker
 derives the sole eligible owner from the current Google allowlist and validates
 the exact receipt and operation scope. It never sends a session, a payload or
 vault data to the wake ingress. Duplicate wake delivery cannot acquire another
-lease. All of this is a candidate and remains disabled by default.
+lease. The worker service can read only its approved node, not peer drafts or
+checkpoints. It does not use the interactive workflow getter, which can
+reconcile other tasks' leases. Returning a completed wake receipt needs no
+extra workflow read. All of this is a candidate and remains disabled by default.
 
 Local integration tests run the JavaScript wake and scoped D1 adapter over
 SQLite, verify its signature in Python, compute offline statistics and read
