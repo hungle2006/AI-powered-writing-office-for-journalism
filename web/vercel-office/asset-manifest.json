@@ -13,8 +13,8 @@
     },
     {
       "path": "agent-workspace.css",
-      "size": 8351,
-      "sha1": "e68040603a9a37754ecf59c786bc63da05210c5c"
+      "size": 8683,
+      "sha1": "99282c12c3bfb544033a485631d057058cf92fdf"
     },
     {
       "path": "agent.css",
@@ -23,13 +23,13 @@
     },
     {
       "path": "agent.html",
-      "size": 20997,
-      "sha1": "071a9f29d3002c2e2810a9a16efd2d3d6ebc7006"
+      "size": 21420,
+      "sha1": "e778c4a87dbcec4785d6206f55b7882333023e06"
     },
     {
       "path": "agent.mjs",
-      "size": 25946,
-      "sha1": "1ac3ee54e1726f1e975f12df48ac93a7b5bb6995"
+      "size": 26792,
+      "sha1": "3a0bec8a892160617e7d4071dee61301091438a2"
     },
     {
       "path": "agents.json",
@@ -397,19 +397,24 @@
       "sha1": "0be6c4f7201b7c7bac8c30b8fb0700ede23ab927"
     },
     {
+      "path": "harness-entry.mjs",
+      "size": 948,
+      "sha1": "ccf7f689646a29726c5ac23ce798721c26143508"
+    },
+    {
       "path": "harness-office.mjs",
       "size": 5778,
       "sha1": "096608bb6f3e5880bccfb071b1f7398483a4574e"
     },
     {
       "path": "harness-state.mjs",
-      "size": 1900,
-      "sha1": "7a8c107effc69fc5a4fd6d3e1ec9246886801066"
+      "size": 2648,
+      "sha1": "0b13e25aa6e97e97a74f482c2245d6f2c3af7e9e"
     },
     {
       "path": "harness-ui.mjs",
-      "size": 29038,
-      "sha1": "b067678f41ebae1e0a417ca482f0563a38bf8ddb"
+      "size": 31289,
+      "sha1": "7759b2ac330e8ce4ff6b40b5b965cf81c3a91518"
     },
     {
       "path": "harness.css",
@@ -418,8 +423,8 @@
     },
     {
       "path": "harness.html",
-      "size": 16611,
-      "sha1": "4ca1e1fd14853cd9cd74b5022866f025e1787e52"
+      "size": 16782,
+      "sha1": "5ac4fe62dc20cf4e6c6d1aa7e2aad6d3bd15a51c"
     },
     {
       "path": "hybrid-analysis-worker.mjs",

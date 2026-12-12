@@ -36,7 +36,7 @@ def drafting_context(context, native_ids):
                     and item.get("verification") == "retrieved_not_fact_verified",
                     "Invalid excerpt in Native Search checkpoint", 409)
             label = "[" + item["evidence_id"] + "]"
-            prior = (item.get("id"), item.get("body_sha256"), item["excerpt"], item["url"])
+            prior = (item.get("id"), item.get("body_sha256"), item["excerpt"], item["url"], item["title"])
             require(label not in citations or citations[label] == prior,
                     "Conflicting Native Search excerpts", 409)
             if label in citations:

@@ -1,10 +1,11 @@
 // One selected role per explicit request via the approved account AI gateway.
-// Legacy history is read-only. No task or credentials are persisted in the browser.
+// Legacy history is read-only. An explicit Harness handoff uses one short-lived, same-tab goal; never credentials.
 const $=id=>document.getElementById(id);
 const labels={queued:'Chờ thực thi',running:'Đang tạo nội dung',completed:'Đã có bản nháp',failed:'Thất bại',interrupted:'Gián đoạn',reserved:'Đã giữ quota',review:'Cần kiểm tra',paused:'Tạm dừng',unknown:'Chưa xác định'};
 const pendingKey='awo-ai-account-pending-v1';
 let heldReview=null,decisionHandoff=null;
 
+import {HARNESS_GOAL_LIMIT,stageHarnessGoal} from './harness-entry.mjs?v=1';
 import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice,renderDraft} from './ai-task-shared.mjs?v=3';
 
 let handoffOwner=null,vaultMode=false,vaultOwner=null,vaultRevision=null;
@@ -71,6 +72,7 @@ function controls(){
  for(const b of taskCards.values())b.disabled=historyLocked();
  const primary=slot('provider'),fallback=slot('fallback'),valid=primary&&(!fallback||primary!==fallback);
  $('submit-task').disabled=busy||checking||!authenticated||!ready||!valid||!validRole()||!$('agent-consent').checked||!$('prompt').value.trim();
+ $('plan-in-harness').disabled=busy||checking||!authenticated||!ownerId||!$('prompt').value.trim();
  $('submit-task').textContent=busy?'Đang xử lý…':last?'Gửi lượt mới (có thể trùng)':'Giao nhiệm vụ';
  $('agent-check').disabled=busy||checking||!authenticated||!last;
  $('refresh').disabled=busy||checking;
@@ -200,7 +202,20 @@ async function refresh(){
  }catch(e){deny(e)}
  finally{checking=false;invalidate()}
 }
-$('prompt').addEventListener('input',()=>{$('counter').textContent=$('prompt').value.length+' / 4000';invalidate()});
+$('prompt').addEventListener('input',()=>{$('counter').textContent=$('prompt').value.length+' / 4000';$('plan-in-harness-status').textContent='';invalidate()});
+$('plan-in-harness').onclick=()=>{
+ if($('plan-in-harness').disabled||!ownerId)return;
+ const goal=$('prompt').value.trim();
+ if(goal.length>HARNESS_GOAL_LIMIT){
+  $('plan-in-harness-status').textContent='Mục tiêu Harness tối đa 1.500 ký tự. Rút gọn mục tiêu trước khi chuyển; nội dung chưa bị cắt.';
+  return;
+ }
+ if(!stageHarnessGoal(ownerId,goal)){
+  $('plan-in-harness-status').textContent='Không chuyển được mục tiêu trong tab này. Mở Điều phối Harness và nhập mục tiêu trực tiếp.';
+  return;
+ }
+ location.assign('./harness.html');
+};
 $('agent-role').onchange=()=>{invalidate();if(vaultMode){ready=false;controls();refresh()}};$('provider').onchange=invalidate;$('fallback').onchange=invalidate;$('agent-save-history').onchange=invalidate;$('agent-consent').addEventListener('change',controls);
 $('refresh').onclick=async()=>{await refresh();if(last&&authenticated)await recover(false)};
 $('review-confirm').addEventListener('change',controls);

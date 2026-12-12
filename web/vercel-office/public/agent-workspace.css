@@ -128,3 +128,9 @@ html body.agent-studio #workflow-panel {
 
 .decision-plan {list-style:none;padding-left:0}
 #decision-apply,#decision-single {min-height:44px;white-space:normal}
+
+/* Secondary draft-only handoff, separate from the single-Agent submit. */
+.agent-harness-entry{display:grid;gap:4px;justify-items:start;min-width:0}
+.agent-harness-entry #plan-in-harness{min-height:44px;max-width:100%;white-space:normal;text-align:left}
+.agent-harness-entry p{margin:0}
+.agent-harness-entry p:empty{display:none}

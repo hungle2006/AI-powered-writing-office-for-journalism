@@ -20,3 +20,18 @@ test('office animation separates checkpoints, ambient activity, replay and stale
  assert.equal(hasCurrentClaim(roles.sofia,340),false);
  assert.equal(createOfficeMotion(roles,339,500)('sofia',{},1500).active,false);
 });
+
+import {missingDraftEvidence} from './public/harness-state.mjs';
+test('assisted no-match hides Mia readiness until there is evidence in the original dependency',()=>{
+ const search={task_id:'native_search',state:'completed',tool:'native_search',input:{deps:[]},
+  result:{native_search:{packet:{sources:[]}}}};
+ const mia={task_id:'assisted_draft',kind:'model',state:'waiting_dependency',input:{id:'assisted_draft',deps:['native_search']}};
+ const wf={control:'queued',execution_policy:{mode:'assisted'},nodes:[search,mia]};
+ assert.equal(missingDraftEvidence(wf,mia),true);
+ assert.deepEqual(readyNodes(wf),[]);
+ const newSource={...search,task_id:'other',result:{native_search:{packet:{sources:[{evidence_id:'test'}]}}}};
+ wf.nodes.push(newSource);
+ assert.equal(missingDraftEvidence(wf,mia),true,'Unapproved/unlinked source does not unblock the old draft');
+ search.result=newSource.result;
+ assert.deepEqual(readyNodes(wf),[mia]);
+});
