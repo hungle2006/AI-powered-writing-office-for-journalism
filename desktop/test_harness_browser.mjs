@@ -19,6 +19,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
   const calls=[];let signInAgent=false;
+  const waitForHarness=()=>page.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
   await page.route('**/api/cloud',async route=>{
    const d=route.request().postDataJSON();calls.push(d);
    if((await route.request().headerValue('referer'))?.endsWith('/agent.html')){
@@ -65,6 +66,7 @@ try{
   const goal='Soạn báo cáo riêng: ⟨số liệu & trích dẫn⟩';
   await prompt.fill(goal);await handoff.click();
   await page.locator('#hr-entry-note').waitFor();
+  await waitForHarness();
   assert.equal(page.url(),origin+'/harness.html');
   assert.equal(await page.locator('#hr-goal').inputValue(),goal);
   assert.equal(await page.locator('#hr-template').inputValue(),'assisted');
@@ -75,10 +77,10 @@ try{
   assert.ok(calls.every(d=>!JSON.stringify(d).includes(goal)));
   assert.equal(calls.some(d=>/ai_account_run|harness_(create|step|run_ready|assisted_plan)$/.test(d.action)),false);
   await page.reload();
-  await page.locator('#hr-workspace').waitFor();assert.equal(await page.locator('#hr-goal').inputValue(),'');
+  await waitForHarness();assert.equal(await page.locator('#hr-goal').inputValue(),'');
   await page.evaluate(goal=>sessionStorage.setItem('office.harness-entry.v1',JSON.stringify({owner:'different-owner',goal,expires:Date.now()+60000})),goal);
   await page.reload();
-  await page.locator('#hr-workspace').waitFor();assert.equal(await page.locator('#hr-goal').inputValue(),'');
+  await waitForHarness();assert.equal(await page.locator('#hr-goal').inputValue(),'');
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('office.harness-entry.v1')),null);
   await page.goto(origin+'/agent.html');
   const entry=page.getByRole('navigation',{name:'Công cụ điều phối AI'}).getByRole('link',{name:/Điều phối Harness/});
@@ -133,7 +135,7 @@ try{
    ]};
   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);
   const held=page.locator('#hr-nodes li').filter({hasText:'Chờ trích đoạn phù hợp'});
-  await held.waitFor();assert.equal(await held.getByRole('button',{name:'Xem dữ liệu bước'}).isEnabled(),false);
+  await waitForHarness();await held.waitFor();assert.equal(await held.getByRole('button',{name:'Xem dữ liệu bước'}).isEnabled(),false);
   const beforeRecovery=calls.length;
   await held.getByRole('button',{name:'Tạo kế hoạch với truy vấn khác'}).click();
   assert.equal(await page.locator('#hr-goal').inputValue(),wf.goal);
@@ -141,8 +143,7 @@ try{
   assert.equal(await page.locator('#hr-store-consent').isChecked(),false);
   assert.equal(await page.locator('#hr-create').isEnabled(),false);
   assert.equal(calls.length,beforeRecovery);
-  await page.goto(origin+'/harness.html');
-  assistedEnabled=false;await page.reload();await page.locator('#hr-workspace').waitFor({state:'visible'});assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
+  assistedEnabled=false;await page.goto(origin+'/harness.html');await waitForHarness();assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
   for(const pane of [plan,follow,memoryPane]){
    await pane.click();
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
