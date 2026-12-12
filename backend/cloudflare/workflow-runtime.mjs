@@ -1,6 +1,6 @@
 // Durable extension of ai_workflows, not a second model runner or in-memory queue.
 import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
-import {recordBackgroundGrant} from './workflow-background.mjs';
+import {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim} from './workflow-background.mjs';
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
 const permissions={native_search:['sofia'],search:['sofia'],evidence:['sofia','leo','noah','oliver','kai','mia','eva','hugo'],citation:['oliver','kai','hugo','iris'],statistics:['leo','noah','hugo'],knowledge:roles,review:['atlas','kai','eva','emma','luna','hugo','iris'],publication:['luna','iris']};
 const active=['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'];
@@ -62,6 +62,7 @@ export async function runtimeAction(db,env,owner,d,now){
     JOIN ai_workflows w USING(owner_id,workflow_id) WHERE n.owner_id=? ORDER BY n.updated_at DESC,n.task_id LIMIT 100`,owner).all();
   return {schema:'office.harness-overview.v1',as_of:now,tasks:r.results.map(n=>({workflow_id:n.workflow_id,task_id:n.task_id,request_id:n.request_id,agent_id:n.role,kind:n.kind,tool:n.tool,state:n.state,version:n.version,timestamp:n.updated_at,error_code:n.error_code,goal:n.goal,progress:n.state==='completed'?1:null,model:JSON.parse(n.result_model)||JSON.parse(n.route_model)||null,usage:JSON.parse(n.usage_json)||null}))};
  }
+ if(d.action==='ai_workflow_runtime_background_candidates')return listBackgroundCandidates(db,env,owner,now);
  need(id(d.workflow_id),'Invalid workflow ID');
  if(d.action==='ai_workflow_runtime_create'){
   const p=await project(d.project_id);need(p.revision===d.project_revision&&hex(d.project_sha256),'Project revision changed',409);
@@ -198,12 +199,18 @@ export async function runtimeAction(db,env,owner,d,now){
   const deps=JSON.parse(node.deps_json);const all=await q('SELECT task_id,state FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).all();need(deps.every(x=>all.results.some(n=>n.task_id===x&&n.state==='completed')),'Dependencies unfinished',409);
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state='waiting_approval',prepared_sha256=?,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state IN('queued','waiting_dependency','waiting_approval')`,d.input_sha256,now,event('waiting_approval',node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version).run();need(changes(r)===1,'Prepare conflict',409);return {prepared:true,version:node.version+1};
  }
- if(d.action==='ai_workflow_runtime_claim'){
+ if(['ai_workflow_runtime_claim','ai_workflow_runtime_background_claim'].includes(d.action)){
+  const background=d.action==='ai_workflow_runtime_background_claim';
+  if(background)requireBackgroundClaim(env,node,d.phase);
   need(!assisted||env.OFFICE_HARNESS_ASSISTED_ENABLED==='1','Assisted Harness disabled',503);
   need(!expired&&(!assisted||node.attempts===0),'Execution budget reached',409);
   need(job.control==='queued'&&hex(d.lease)&&hex(d.input_sha256)&&active.includes(d.phase)&&node.version===d.version,'Invalid or stale claim',409);
   const current=await project(job.project_id);need(current.revision===job.project_revision,'Project changed',409);
-  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND NOT EXISTS(SELECT 1 FROM json_each(ai_workflow_runtime_nodes.deps_json) dep LEFT JOIN ai_workflow_runtime_nodes prev ON prev.owner_id=? AND prev.workflow_id=? AND prev.task_id=dep.value LEFT JOIN ai_task_reviews review ON review.owner_id=prev.owner_id AND review.request_id=prev.request_id WHERE prev.state IS NULL OR prev.state!='completed' OR review.decision IN('rejected','revision_requested')) AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes WHERE owner_id=? AND state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'))<2`,d.phase,d.lease,now+240,now,event(d.phase,node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,d.workflow_id,owner).run();return {granted:changes(r)===1};
+  const receiptGuard=background?` AND attempts=0 AND EXISTS(
+    SELECT 1 FROM ai_workflow_background_grants g JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id)
+    WHERE ${backgroundReceipt('ai_workflow_runtime_nodes')}
+  )`:'';
+  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND NOT EXISTS(SELECT 1 FROM json_each(ai_workflow_runtime_nodes.deps_json) dep LEFT JOIN ai_workflow_runtime_nodes prev ON prev.owner_id=? AND prev.workflow_id=? AND prev.task_id=dep.value LEFT JOIN ai_task_reviews review ON review.owner_id=prev.owner_id AND review.request_id=prev.request_id WHERE prev.state IS NULL OR prev.state!='completed' OR review.decision IN('rejected','revision_requested')) AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes WHERE owner_id=? AND state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'))<2${receiptGuard}`,d.phase,d.lease,now+240,now,event(d.phase,node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,d.workflow_id,owner,...(background?[now,now]:[])).run();return {granted:changes(r)===1};
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');

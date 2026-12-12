@@ -11,17 +11,21 @@ Approval is not dispatch; it cannot grant a provider or mint a browser session.
 Identical approvals do not extend expiry. An old receipt is invalid after a
 new preview, pause/cancel, a job version change or a project revision change.
 The flag defaults off and the pilot accepts only independent offline statistics
-without selected memory. No public Vercel operation, scheduler, trigger,
+without selected memory. Owner-scoped discovery returns at most two task IDs
+and their exact preview digests. The background claim checks the live receipt
+inside the same SQLite update and owner concurrency cap as manual execution;
+a duplicate wake or racing manual request cannot acquire a second lease.
+An expired lease still becomes `outcome_unknown` and does not auto-replay.
+No public Vercel operation, scheduler, trigger,
 subscription, production migration or provider change is included.
 
 ## Remaining release gates
 
 - Reuse the current Vercel exact-payload computation and provider gateway. Add
   an owner-facing background opt-in separate from preview and manual Run.
-- With a narrowly scoped internal wake, select only live grants. Claim through
-  the existing owner concurrency/dependency CAS, binding the grant with the same
-  atomic write. Never consume browser cookies or let a wake choose the owner,
-  destination, parameters or credentials. Duplicate delivery must be a no-op.
+- Bind discovery and the atomic background claim to a narrowly scoped internal
+  wake. Never consume browser cookies or let a wake choose the owner, destination,
+  parameters or credentials. Validate that duplicate delivery is an end-to-end no-op.
 - First prove the offline canary on existing free infrastructure with the tab
   closed. Extend effect scopes only after exact payload, quota, vault approval,
   cancellation and uncertain outcome recovery tests. Never replay an unknown
