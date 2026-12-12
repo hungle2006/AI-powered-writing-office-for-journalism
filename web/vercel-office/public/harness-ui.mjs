@@ -5,7 +5,7 @@ const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
 const offlineReady=w=>readyNodes(w).filter(n=>offlineTools.has(n.tool)&&n.attempts===0&&!n.input.deps.length);
-let offlinePreview=false;
+let offlinePreview=false,recoveryDraft=null;
 let owner=null,projects=[],project=null,current=null,prepared=[],busy=false,memories=[],memory=null,download=null,clock=null,catalog=null,decisionStatus=null,controlBusy=false;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('office-harness'):null;
 const message=x=>$('status').textContent=x;
@@ -158,6 +158,8 @@ function setCurrent(w){if(!current||current.workflow_id!==w.workflow_id||w.versi
 function freshResearchDraft(node){
  if(!missingDraftEvidence(current,node)||!project||project.id!==current.project_id||!catalog?.assisted)return;
  const publicLookup=current.nodes.some(n=>node.input.deps.includes(n.task_id)&&n.tool==='native_search');
+ recoveryDraft=catalog.recovery&&publicLookup&&current.nodes.length===3
+  ?{id:current.workflow_id,project:project.id,revision:project.revision,goal:current.goal}:null;
  clearPrepared();setPlan([]);$('goal').value=current.goal;$('template').value='assisted';
  for(const field of ['query','project-query','assist-values'])$(field).value='';
  for(const check of ['decision-consent','run-consent','store-consent'])$(check).checked=false;
@@ -167,6 +169,14 @@ function freshResearchDraft(node){
 }
 function render(){
  const revisions=$('revisions');revisions.replaceChildren();for(const r of current?.revisions||[]){const li=document.createElement('li');li.textContent='Lần '+r.version+' · '+r.reason+' · '+r.task_id;revisions.append(li)}
+ const previous=$('progress').parentElement.querySelector('.harness-previous-workflow');
+ previous?.remove();
+ const parent=current?.recovery?.parent_workflow_id;
+ if(typeof parent==='string'&&/^[a-f0-9-]{36}$/.test(parent)){
+  const link=document.createElement('a');link.className='harness-previous-workflow';
+  link.textContent='Xem workflow gốc (truy vấn không có trích đoạn)';
+  link.href='./harness.html?workflow='+encodeURIComponent(parent);$('progress').after(link);
+ }
  const list=$('nodes'),bar=$('progress-bar');list.replaceChildren();$('run-body').hidden=!current;bar.hidden=!current;
  if(!current){$('progress').textContent='Chọn một workflow đã lưu, hoặc lập kế hoạch mới.';controls();return}
  bar.max=Math.max(1,current.progress.total);bar.value=current.progress.completed;
@@ -197,7 +207,7 @@ $('suggest').onclick=()=>locked(async()=>{clearPrepared();assistStatus('');if($(
  setPlan(r.nodes);$('store-consent').checked=false;$('decision-consent').checked=false;
  message(r.missing.length?r.missing.map(x=>assistMessages[x]||'Công cụ hiện không khả dụng.').join(' '):'Đã đề xuất '+r.nodes.length+' bước; chưa chạy công cụ hay gọi AI.');return;
  }let nodes=template();if(!nodes){const engine=$('engine').value;if(engine!=='local'&&!$('decision-consent').checked)throw Error('Xác nhận gửi mục tiêu đến engine đã chọn trước.');const r=await runtime('plan',{goal:$('goal').value,engine,request_id:uuid(),free:engine!=='modal',clef_consent:$('decision-consent').checked,reasoning_consent:$('decision-consent').checked,modal_consent:$('decision-consent').checked});nodes=r.nodes;message(r.decision.intelligence?.needsReview?'Đề xuất còn điểm chưa chắc chắn; chỉnh các bước và xác nhận lưu trước khi thực thi.':'Đã đề xuất nhân sự; chưa thực thi.')}else message('Đã tạo đề xuất dùng thuật toán hoặc gateway hiện có; chưa thực thi.');setPlan(nodes);$('store-consent').checked=false;$('decision-consent').checked=false});
-$('create').onclick=()=>locked(async()=>{clearPrepared();const nodes=JSON.parse($('plan').value);clearResult();clearRevision();current=(await runtime('create',{workflow_id:uuid(),project_id:project.id,project_revision:project.revision,goal:$('goal').value,nodes,priority:Number($('priority').value),free:true,consent:true,...($('template').value==='assisted'?{execution_mode:'assisted'}:{})})).workflow;render();showPane('run',true);await loadList();message('Kế hoạch đã lưu. Chọn bước để xem dữ liệu; chưa gọi AI.');$('store-consent').checked=false});
+$('create').onclick=()=>locked(async()=>{clearPrepared();const nodes=JSON.parse($('plan').value);clearResult();clearRevision();const lineage=recoveryDraft&&recoveryDraft.project===project.id&&recoveryDraft.revision===project.revision&&recoveryDraft.goal===$('goal').value.trim()&&$('template').value==='assisted'&&nodes[0]?.tool==='native_search'?{recovery_from:recoveryDraft.id}:{};current=(await runtime('create',{workflow_id:uuid(),project_id:project.id,project_revision:project.revision,goal:$('goal').value,nodes,priority:Number($('priority').value),free:true,consent:true,...($('template').value==='assisted'?{execution_mode:'assisted'}:{}),...lineage})).workflow;recoveryDraft=null;render();showPane('run',true);await loadList();message('Kế hoạch đã lưu. Chọn bước để xem dữ liệu; chưa gọi AI.');$('store-consent').checked=false});
 $('list').onchange=()=>locked(async()=>{clearPrepared();clearResult();clearRevision();const workflow_id=$('list').value;if(!workflow_id){current=null;render();return}current=(await runtime('get',{workflow_id})).workflow;$('project').value=current.project_id;await chooseProject();render();message('Đã mở workflow đã lưu; không tự chạy lại bước cũ.')});
 function clearRevision(){
  for(const key of ['reason','public','private','values'])$('revision-'+key).value='';

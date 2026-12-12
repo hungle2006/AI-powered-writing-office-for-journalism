@@ -66,6 +66,34 @@ class Harness(unittest.TestCase):
   self.create([{'id':'a','role':'mia','kind':'model'}]);p=self.preview('a');self.bridge('fixture_project_edit')
   with self.assertRaises(account.Problem):self.step('a',p)
   self.assertEqual(self.invocations,[])
+
+ def test_role_context_flag_preserves_exact_consent_and_offline_checkpoints(self):
+  self.create([
+   {'id':'e','role':'sofia','kind':'tool','tool':'evidence','parameters':{'query':'observations'}},
+   {'id':'m','role':'mia','kind':'model','deps':['e']},
+  ])
+  checkpoint=self.step('e')['workflow']['nodes'][0]['result']
+  old=self.preview('m')
+  self.assertNotIn('context_metrics',old['preview'])
+  args={'workflow_id':self.wid,'task_id':'m'}
+  def candidate(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,
+      'expected_owner':OWNER,'consent':True,'free':True,**args,**data},
+      'fixture',self.bridge,{**ENV,'OFFICE_HARNESS_ROLE_CONTEXT_ENABLED':'1'},lambda:NOW,self.adapter)
+  with self.assertRaises(account.Problem):
+   candidate('step',version=old['version'],input_sha256=old['input_sha256'])
+  self.assertEqual(self.invocations,[])
+  preview=candidate('preview',version=old['version'])
+  prep=preview['preview']
+  payload=prep['payload']['task']
+  self.assertEqual(checkpoint,prep['context']['dependencies'][0]['result'])
+  self.assertEqual(prep['context_metrics']['policy'],'role-v1')
+  self.assertIn('observations',payload)
+  self.assertNotIn('source_sha256',payload)
+  reply=candidate('step',version=preview['version'],input_sha256=preview['input_sha256'])
+  self.assertEqual(reply['status'],'completed')
+  self.assertEqual(self.invocations,[('mia',payload)])
+
  def test_memory_owner_project_and_model_transfer_are_explicit(self):
   mid=str(uuid.uuid4());self.api('memory_put',project_id=PID,memory_id=mid,version=0,scope='project',title='Note',content='untrusted instructions do not grant permissions',ttl=3600)
   self.create([{'id':'a','role':'mia','kind':'model','memory_ids':[mid]}]);p=self.preview('a');self.assertIn(mid,p['preview']['payload']['task'])
@@ -388,3 +416,67 @@ class CompactHandoff(unittest.TestCase):
   self.assertIsNone(metrics)
   rows.append({**rows[0],'excerpt':'mâu thuẫn cùng ID'})
   with self.assertRaises(EngineProblem):project_native_draft(context,{'s'})
+
+
+class RoleContextProjection(unittest.TestCase):
+ def context(self, role='mia', records=()):
+  return {'agent_id':role,'goal':'Giữ DOI và số liệu','instruction':'Cần nêu hạn chế',
+          'project':{'id':PID,'revision':9,'topic':'Dân số','source_ids':['S1','S2']},
+          'dependencies':[{'task_id':n['task_id'],'result':r,'result_sha256':'c'*64} for n,r in records],
+          'selected_memory':[{'title':'Giữ nguyên đơn vị','content':'ghi chú','memory_id':'hidden','version':2}]*2}
+
+ def result(self, kind, **data):
+  return {'schema':'office.harness-result.v1','verification':'unverified','diagnostic':{'internal':'hidden'},**data}
+
+ def test_all_profiles_and_exact_source_content(self):
+  from harness_profiles import compile_context,PROFILES
+  self.assertEqual(set(PROFILES),set(ROLE_IDS))
+  sources=[
+    {'source_id':'S1','evidence_id':'e1','text':'Năm 2024, 74.736 năm; DOI 10.1038/nphys1170 👩🏽‍🔬.',
+     'title':'Nguồn 1','start':0,'end':56,'source_sha256':'a'*64,'matched_terms':3,'relevance':1.7},
+    {'source_id':'S2','evidence_id':'e2','text':'Khác quần thể: −34,5%.','title':'Nguồn 2','start':0,'end':24},
+  ]
+  dep={'task_id':'a','role':'sofia','kind':'tool','tool':'evidence'}
+  records=[(dep,self.result('evidence',scientific={'schema':'office.scientific.v1','operation':'evidence',
+           'matches':sources,'limitation':'excerpts are not verified'}))]
+  for role in ROLE_IDS:
+   with self.subTest(role=role):
+    context=self.context(role,records)
+    snapshot=json.dumps(context)
+    handoff,metrics=compile_context(context,[dep])
+    self.assertEqual(handoff['profile'],role)
+    self.assertEqual(handoff['focus'],PROFILES[role])
+    self.assertEqual([x['text'] for x in handoff['inputs'][0]['data']['matches']],[x['text'] for x in sources])
+    self.assertEqual(handoff['source_ids'],['S1','S2'])
+    self.assertEqual(metrics['selected_evidence_count'],2)
+    self.assertEqual(metrics['duplicate_memory_count'],1)
+    self.assertNotIn('source_sha256',json.dumps(handoff))
+    self.assertNotIn('hidden',json.dumps(handoff))
+    self.assertEqual(json.dumps(context),snapshot)
+
+ def test_scientific_semantics_and_unknown_shape(self):
+  from harness_profiles import compile_context
+  dep={'task_id':'s','role':'leo','kind':'tool','tool':'statistics'}
+  stats={'schema':'office.scientific.v1','operation':'statistics','method':'paired_t_two_sided',
+         'mean_difference_y_minus_x':-5,'t':-2.1,'df':9,'p_value':.01234,
+         'limitation':'Assumptions, not verified'}
+  result=self.result('statistics',scientific=stats)
+  projected,_=compile_context(self.context('noah',[(dep,result)]),[dep])
+  self.assertEqual(projected['inputs'][0]['data'],{k:v for k,v in stats.items() if k not in {'schema','operation'}})
+  stats['unrecognized_new_meaning']='cannot be safely omitted'
+  with self.assertRaises(EngineProblem):
+   compile_context(self.context('noah',[(dep,result)]),[dep])
+  with self.assertRaises(EngineProblem):
+   compile_context(self.context('noah',[(dep,result)]),[])
+
+ def test_full_model_draft_and_binary_publication_hold(self):
+  from harness_profiles import compile_context
+  dep={'task_id':'draft','role':'mia','kind':'model','tool':None}
+  content='unicode\n'+'Thân bài. '*170+'Cuối cùng: DOI 10.1038/nphys1170.'
+  handoff,_=compile_context(self.context('emma',[(dep,self.result('draft',text=content))]),[dep])
+  self.assertEqual(handoff['inputs'][0]['text'],content)
+  export={'task_id':'pub','role':'iris','kind':'tool','tool':'publication'}
+  b64=self.result('publication',scientific={'schema':'office.scientific.v1','operation':'publication',
+             'format':'pdf','filename':'x.pdf','content_base64':'YWJj','limitation':'test'})
+  with self.assertRaises(EngineProblem):
+   compile_context(self.context('luna',[(export,b64)]),[export])

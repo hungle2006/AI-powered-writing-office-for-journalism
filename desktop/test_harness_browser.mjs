@@ -18,7 +18,7 @@ try{
   const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
-  const calls=[];let signInAgent=false;
+  const calls=[];let signInAgent=false,linkedRecovery=false;
   const waitForHarness=()=>page.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
   await page.route('**/api/cloud',async route=>{
    const d=route.request().postDataJSON();calls.push(d);
@@ -33,7 +33,15 @@ try{
    else if(d.action==='list')value={projects:[{id:pid,topic:'Fixture project',revision:1}]};
    else if(d.action==='get')value={project:{id:pid,revision:1,topic:'Fixture project',sources:[]}};
    else if(d.action==='ai_account_decision_status')value={};
-   else if(action==='catalog')value={enabled:true,assisted:assistedEnabled,tools:[{tool_id:'native_search',available:nativeEnabled}],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:['knowledge']}))};
+   else if(action==='catalog')value={enabled:true,assisted:assistedEnabled,recovery:linkedRecovery,tools:[{tool_id:'native_search',available:nativeEnabled}],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:['knowledge']}))};
+   else if(action==='assisted_plan'&&linkedRecovery){
+    assert.equal(d.inputs.public_value,'dieu tra dan so');assert.equal(d.inputs.write_draft,true);
+    value={missing:[],nodes:[
+     {id:'native_search',role:'sofia',kind:'tool',tool:'native_search',parameters:{query:d.inputs.public_value,approved_public_value:d.inputs.public_value}},
+     {id:'assisted_draft',role:'mia',kind:'model',deps:['native_search']},
+     {id:'review',role:'eva',kind:'tool',tool:'review',deps:['assisted_draft']},
+    ]};
+   }
    else if(action==='assisted_plan'){assert.equal(d.free,true);assert.deepEqual(d.inputs.values,[2,4]);value={nodes:[{id:'statistics',role:'leo',kind:'tool',tool:'statistics',parameters:{values:[2,4]}}],missing:[]}}
    else if(action==='assisted_append'){
     assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.expected_owner,owner);assert.equal(d.reason,'Nguồn bổ sung');
@@ -44,6 +52,17 @@ try{
    else if(action==='run_bounded'){assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.approvals[0].input_sha256,'a'.repeat(64));executed++;wf.nodes[0].state='completed';wf.nodes[0].attempts=1;wf.progress.completed=1;wf.state='completed';value={workflow:wf,reason:'batch_complete',receipts:[{task_id:'statistics',status:'completed'}]}}
    else if(action==='list')value={workflows:wf?[{...wf}]:[]};
    else if(action==='memory_list')value={memories:[]};
+   else if(action==='create'&&linkedRecovery){
+    assert.equal(d.recovery_from,wf.workflow_id);assert.equal(d.execution_mode,'assisted');
+    assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);
+    assert.equal(d.nodes[1].deps[0],'native_search');
+    const recovery={parent_workflow_id:wf.workflow_id};
+    wf={...wf,workflow_id:d.workflow_id,recovery,nodes:d.nodes.map(n=>({
+     task_id:n.id,role:n.role,kind:n.kind,tool:n.tool,state:n.deps?.length?'waiting_dependency':'queued',
+     version:1,attempts:0,input:{...n,deps:n.deps||[],priority:0},events:[],
+    })),progress:{completed:0,total:3}};
+    value={workflow:wf};
+   }
    else if(action==='create'){assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);assert.equal(d.execution_mode,d.goal==='Tính thống kê mô tả'?'assisted':undefined);wf={workflow_id:d.workflow_id,project_id:pid,project_revision:1,goal:d.goal,priority:0,control:'queued',version:1,state:'queued',progress:{completed:0,total:1},events:[],nodes:d.nodes.map(n=>({task_id:n.id,role:n.role,kind:n.kind,tool:n.tool,state:'queued',version:1,attempts:0,input:{...n,deps:[],priority:0},events:[]}))};value={workflow:wf}}
    else if(action==='preview'){wf.nodes[0].state='waiting_approval';wf.nodes[0].version=2;value={version:2,input_sha256:'a'.repeat(64),preview:{workflow_id:wf.workflow_id,task_id:'statistics',parameters:wf.nodes[0].input.parameters,payload:null}}}
    else if(action==='control'){assert.equal(d.version,wf.version);wf.control='cancelled';wf.state='cancelled';wf.version++;wf.nodes.forEach(n=>n.state='cancelled');value={controlled:true}}
@@ -128,10 +147,12 @@ try{
   await page.locator('#hr-revisions').filter({hasText:'Nguồn bổ sung'}).waitFor();
   assert.equal(executed,3);
   // Empty search results must not offer a runnable model step or copy a public query.
+  linkedRecovery=true;nativeEnabled=true;
   wf={...wf,goal:'Tìm nguồn cho bài về dân số',control:'queued',state:'queued',
-   execution_policy:{mode:'assisted'},progress:{completed:1,total:2},nodes:[
+   execution_policy:{mode:'assisted'},progress:{completed:1,total:3},nodes:[
     {task_id:'native_search',role:'sofia',kind:'tool',tool:'native_search',state:'completed',attempts:1,input:{id:'native_search',deps:[]},events:[],result:{native_search:{packet:{sources:[]}}}},
     {task_id:'assisted_draft',role:'mia',kind:'model',state:'waiting_dependency',attempts:0,input:{id:'assisted_draft',deps:['native_search']},events:[]},
+    {task_id:'review',role:'eva',kind:'tool',tool:'review',state:'waiting_dependency',attempts:0,input:{id:'review',deps:['assisted_draft']},events:[]},
    ]};
   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);
   const held=page.locator('#hr-nodes li').filter({hasText:'Chờ trích đoạn phù hợp'});
@@ -143,6 +164,14 @@ try{
   assert.equal(await page.locator('#hr-store-consent').isChecked(),false);
   assert.equal(await page.locator('#hr-create').isEnabled(),false);
   assert.equal(calls.length,beforeRecovery);
+  const originalID=wf.workflow_id;
+  await page.locator('#hr-query').fill('dieu tra dan so');await page.locator('#hr-suggest').click();
+  await page.locator('#hr-plan-summary li').last().waitFor();
+  await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();
+  const backlink=page.getByRole('link',{name:/Xem workflow gốc/});await backlink.waitFor();
+  assert.equal(await backlink.getAttribute('href'),'./harness.html?workflow='+originalID);
+  assert.equal(await page.locator('#hr-run-consent').isVisible(),false);assert.equal(executed,3);
+  linkedRecovery=false;
   assistedEnabled=false;await page.goto(origin+'/harness.html');await waitForHarness();assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
   for(const pane of [plan,follow,memoryPane]){
    await pane.click();

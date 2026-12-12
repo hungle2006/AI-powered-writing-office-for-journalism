@@ -106,3 +106,33 @@ test('assisted feature gate, deadline and attempt cap do not change Manual Harne
  const later=(await call('get',{},owner,now+7200)).workflow;assert.equal(later.execution_policy.expired,true);
  assert.equal(later.nodes[0].attempts,1);sql.close();
 });
+
+test('empty Native Search can have one owner-scoped durable successor without copying approvals',async()=>{
+ const settings={...env,OFFICE_HARNESS_ASSISTED_ENABLED:'1',OFFICE_HARNESS_RECOVERY_ENABLED:'1'};
+ const {call,sql}=setup(settings);
+ const graph=(query,offset)=>[
+  {...node('native_search','sofia',[],'tool','native_search'),request_id:offset+'111111-1111-1111-1111-111111111111',parameters:{query,approved_public_value:query,limit:1}},
+  {...node('assisted_draft','mia',['native_search'],'model'),request_id:offset+'222222-1111-1111-1111-111111111111'},
+  {...node('review','eva',['assisted_draft'],'tool','review'),request_id:offset+'333333-1111-1111-1111-111111111111'},
+ ];
+ const original={...create(graph('empty query','ab')),execution_mode:'assisted'};
+ const successor={...create(graph('edited query','ac')),execution_mode:'assisted',workflow_id:crypto.randomUUID(),recovery_from:wid};
+ try{
+  await call('create',original);
+  await assert.rejects(call('create',successor),{status:409});
+  const {lease}=await claim(call,'native_search');
+  await call('finish',{task_id:'native_search',lease,state:'completed',result:{schema:'office.harness-result.v1',native_search:{packet:{schema:'office.web-evidence.v1',sources:[]}},llm_calls:0}});
+  const parent=(await call('get')).workflow;
+  await assert.rejects(call('create',{...successor,nodes:graph('empty query','ac')}),{status:409});
+  await assert.rejects(call('create',{...successor,project_sha256:'d'.repeat(64)}),{status:409});
+  await assert.rejects(call('create',successor,other),{status:404});
+  const result=(await call('create',successor)).workflow;
+  assert.deepEqual(result.recovery,{schema:'office.harness-recovery.v1',parent_workflow_id:wid,parent_search_version:parent.nodes.find(n=>n.task_id==='native_search').version,depth:1});
+  assert.ok(result.nodes.every(n=>!n.input_sha256&&n.attempts===0&&n.result===null));
+  assert.deepEqual((await call('get')).workflow,parent);
+  assert.deepEqual((await call('get',{workflow_id:successor.workflow_id})).workflow,result);
+  assert.deepEqual((await call('create',successor)).workflow,result,'identical create is idempotent');
+  await assert.rejects(call('create',{...successor,workflow_id:crypto.randomUUID(),nodes:graph('other edited query','ad')}),{status:409});
+  assert.equal(sql.prepare('PRAGMA foreign_key_check').all().length,0);
+ }finally{sql.close()}
+});
