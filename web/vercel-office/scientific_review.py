@@ -37,6 +37,10 @@ UNIT_SUFFIX = re.compile(
 )
 EXPLICIT_YEAR = re.compile(r"\b(?:in|for|năm|year[ \t]*:)[ \t\u00a0]+((?:19|20)\d{2})(?![\w./-])", re.I)
 CLAUSE_BREAK = re.compile(r"[;!?。\r\n]|\.(?!\d)")
+# Require whitespace or end after an ASCII period to keep decimals and DOIs intact.
+# This is a conservative local attribution heuristic, not a sentence parser.
+CITATION_BREAK = re.compile(r"[;!?。]+|\.(?=\s|$)")
+CITATION_GAP = re.compile(r"\s+")
 
 
 def review_lines(draft):
@@ -74,6 +78,33 @@ def citation_audit(draft, sources, *, references=SOURCE_REF):
     return {"status": "manual_review_required", "warning_lines": count,
             "warnings": warnings, "truncated": count > len(warnings),
             "limitation": "Line-based candidate warnings only. Citation presence does not verify support."}
+
+def citation_clauses(line, references):
+    """Yield local clauses; accept both 'claim [S1].' and 'claim. [S1]'."""
+    line = LIST_PREFIX.sub("", line)
+    cursor = 0
+    matches = iter(references.finditer(line))
+    cited = next(matches, None)
+    for boundary in CITATION_BREAK.finditer(line):
+        if boundary.start() < cursor:
+            continue
+        while cited and cited.end() <= boundary.start():
+            cited = next(matches, None)
+        if cited and cited.start() <= boundary.start() < cited.end():
+            continue
+        end = boundary.end()
+        # A citation immediately after sentence-ending punctuation belongs
+        # to the preceding text, not to the next prose claim.
+        if boundary[0] != ";":
+            while cited and CITATION_GAP.fullmatch(line, end, cited.start()):
+                end = cited.end()
+                cited = next(matches, None)
+        if line[cursor:end].strip():
+            yield cursor, line[cursor:end]
+        cursor = end
+    if line[cursor:].strip():
+        yield cursor, line[cursor:]
+
 
 def literal(match):
     return match[0].replace(" ", "").replace("\u00a0", "")
@@ -124,49 +155,54 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
         source_index[ident] = (text, hashlib.sha256(text.encode("utf-8")).hexdigest(), entries)
     findings = []
     for line_number, line in review_lines(draft):
-        refs = list(dict.fromkeys(references.findall(line)))
-        cited = [ref for ref in refs if ref in source_index and source_index[ref][0].strip()]
-        # Replace labels with spaces to avoid gluing neighboring values.
-        prose = LIST_PREFIX.sub("", references.sub(" ", line))
-        distinct = dict.fromkeys((value,unit,year) for value, (_,_,unit,year) in number_anchors(prose))
-        for value, unit, year in distinct:
-            if len(findings) == 24:
-                return trace_report(findings, truncated=True)
-            refs_found, all_warnings = [], set()
-            for source_id in cited:
-                text, digest, entries = source_index[source_id]
-                anchors = entries.get(value)
-                if not anchors:
-                    continue
-                chosen, warnings = anchors[0], []
-                # Show a mismatch preferentially, but check all occurrences
-                # so a later matching value never hides disagreement.
-                for anchor in anchors:
-                    issues = context_warnings(unit, year, anchor[2], anchor[3])
-                    if issues and not warnings:
-                        chosen, warnings = anchor, issues
-                    all_warnings.update(issues)
-                lo, hi, source_unit, source_year = chosen
-                start, end = max(0, lo-50), min(len(text), hi+50)
-                match = {"source_id":source_id, "source_sha256":digest,
-                         "start":start, "end":end, "text":text[start:end],
-                         "value_start":lo, "value_end":hi}
-                if warnings:
-                    match.update(context_warnings=warnings,
-                                 explicit_unit=source_unit, nearby_explicit_year=source_year)
-                refs_found.append(match)
-            status = ("numeric_context_requires_review" if all_warnings else "literal_match" if refs_found else
-                      "not_found_in_cited_excerpts" if cited else "no_cited_excerpt")
-            refs_found.sort(key=lambda match: "context_warnings" not in match)
-            item = {"line":line_number, "value":value, "status":status, "matches":refs_found[:2]}
-            if all_warnings:
-                item.update(context_warnings=sorted(all_warnings), explicit_unit=unit,
-                            nearby_explicit_year=year)
-            findings.append(item)
+        marker = LIST_PREFIX.match(line)
+        base = marker.end() if marker else 0
+        for offset, clause in citation_clauses(line, references):
+            refs = list(dict.fromkeys(references.findall(clause)))
+            cited = [ref for ref in refs if ref in source_index and source_index[ref][0].strip()]
+            # Replace labels with spaces to avoid gluing neighboring values.
+            prose = references.sub(lambda m: " " * len(m[0]), clause)
+            distinct = {}
+            for value, (lo,hi,unit,year) in number_anchors(prose):
+                distinct.setdefault((value,unit,year), (lo,hi))
+            for (value, unit, year), (lo,hi) in distinct.items():
+                if len(findings) == 24:
+                    return trace_report(findings, truncated=True)
+                refs_found, all_warnings = [], set()
+                for source_id in cited:
+                    text, digest, entries = source_index[source_id]
+                    anchors = entries.get(value)
+                    if not anchors:
+                        continue
+                    chosen, warnings = anchors[0], []
+                    # Show a mismatch preferentially, but check all occurrences
+                    # so a later matching value never hides disagreement.
+                    for anchor in anchors:
+                        issues = context_warnings(unit, year, anchor[2], anchor[3])
+                        if issues and not warnings:
+                            chosen, warnings = anchor, issues
+                        all_warnings.update(issues)
+                    source_lo, source_hi, source_unit, source_year = chosen
+                    start, end = max(0, source_lo-50), min(len(text), source_hi+50)
+                    match = {"source_id":source_id, "source_sha256":digest,
+                             "start":start, "end":end, "text":text[start:end],
+                             "value_start":source_lo, "value_end":source_hi}
+                    if warnings:
+                        match.update(context_warnings=warnings,
+                                     explicit_unit=source_unit, nearby_explicit_year=source_year)
+                    refs_found.append(match)
+                status = ("numeric_context_requires_review" if all_warnings else "literal_match" if refs_found else
+                          "not_found_in_cited_excerpts" if cited else "no_cited_excerpt")
+                refs_found.sort(key=lambda match: "context_warnings" not in match)
+                item = {"line":line_number, "column_start":base+offset+lo, "column_end":base+offset+hi, "value":value, "status":status, "matches":refs_found[:2]}
+                if all_warnings:
+                    item.update(context_warnings=sorted(all_warnings), explicit_unit=unit,
+                                nearby_explicit_year=year)
+                findings.append(item)
     return trace_report(findings, truncated=False)
 
 
 def trace_report(findings, *, truncated):
     return {"status":"manual_review_required", "items":findings, "truncated":truncated,
-            "limitation":"Literal values and limited explicit unit/year cues only. No semantic support, "
+            "limitation":"Literal values and explicit unit/year cues within local clauses only. No semantic support, "
                          "contradiction, population, or time-period equivalence is established."}
