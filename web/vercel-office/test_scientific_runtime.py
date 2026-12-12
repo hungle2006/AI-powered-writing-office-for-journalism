@@ -16,6 +16,59 @@ class ScientificRuntimeTests(unittest.TestCase):
             hit=self.invoke(op,query="AI scores")["matches"][0]
             self.assertEqual(hit["text"],self.project["sources"][0]["text"][hit["start"]:hit["end"]])
             self.assertEqual(hit["source_id"],"S1")
+    def test_knowledge_bm25_ranks_vietnamese_project_passages(self):
+        import unicodedata
+        relevant = "Điều tra thực địa tại Đà Nẵng ghi nhận 101.112.656 người."
+        self.project["sources"] = [
+            {"title":"Báo cáo khác","text":"Điều khoản địa phương có hiệu lực năm 2024."},
+            {"title":"Điều tra Đà Nẵng","text":"Tổng quan tài liệu.\r\n\r\n" + relevant},
+            {"title":"Điều tra Đà Nẵng","text":"Tựa đề khớp nhưng đoạn này không có từ cần tìm."},
+        ]
+        query = "điều tra đà nẵng"
+        result = self.invoke("knowledge", query=query)
+        plain = self.invoke("knowledge", query="dieu tra da nang")
+        nfd = self.invoke("knowledge", query=unicodedata.normalize("NFD",query))
+        self.assertEqual(result["matches"],plain["matches"])
+        self.assertEqual(result["matches"],nfd["matches"])
+        self.assertEqual(result["retrieval_policy"],"office.knowledge-passage-bm25.v1")
+        self.assertEqual(result["project_revision"],2)
+        self.assertFalse(result["network_used"])
+        self.assertEqual([h["source_id"] for h in result["matches"]],["S2","S1"])
+        hit=result["matches"][0]
+        self.assertEqual(hit["text"],relevant)
+        self.assertEqual(hit["matched_terms"],4)
+        self.assertGreater(hit["relevance"],result["matches"][1]["relevance"])
+        text=self.project["sources"][1]["text"]
+        self.assertEqual(text[hit["start"]:hit["end"]],relevant)
+        import hashlib
+        digest=hashlib.sha256(text.encode()).hexdigest()
+        self.assertEqual(hit["source_sha256"],digest)
+        receipt=f"S2:{digest}:{hit['start']}:{hit['end']}"
+        self.assertEqual(hit["evidence_id"],"ev-"+hashlib.sha256(receipt.encode()).hexdigest())
+
+    def test_knowledge_search_is_bounded_and_cannot_read_other_project_data(self):
+        sources=[{"title":"Fixture","text":("mẫu quan sát\n"*20).strip()}]
+        self.project["sources"]=sources
+        self.project["draft"]="secret not in selected sources: canary_secret"
+        self.project["scientific_records"]=[{"text":"canary_secret"}]
+        self.assertEqual(self.invoke("knowledge",query="canary_secret")["matches"],[])
+        hits=self.invoke("knowledge",query="mau")["matches"]
+        self.assertEqual(len(hits),10)
+        self.assertEqual([h["start"] for h in hits],sorted(h["start"] for h in hits))
+        self.assertTrue(all(len(h["text"])<=500 for h in hits))
+        self.assertEqual(self.invoke("knowledge",query="q")["matches"],[])
+        with self.assertRaises(EngineProblem):
+            self.invoke("knowledge",query="???")
+
+    def test_knowledge_long_line_preserves_unicode_offsets_and_complete_words(self):
+        text = "🙂 " + "nội dung " * 160 + " " + "z"*501 + "  Đà Nẵng đạt 1.03%."
+        self.project["sources"]=[{"title":"Báo cáo","text":text}]
+        matches=self.invoke("knowledge",query="da nang")["matches"]
+        self.assertEqual(len(matches),1)
+        hit=matches[0]
+        self.assertEqual(text[hit["start"]:hit["end"]],"Đà Nẵng đạt 1.03%.")
+        self.assertEqual(hit["start"],text.index("Đà Nẵng"))
+        self.assertEqual(self.invoke("knowledge",query="z"*100)["matches"],[])
     def test_retrieval_keeps_grouped_numbers_and_decimal_values_intact(self):
         text = "Dân số là 101.112.656 người. Tỷ lệ tăng là 1.03%\nNguồn kết thúc"
         self.project["sources"] = [{"title":"Public data","text":text}]
@@ -96,6 +149,48 @@ class ScientificRuntimeTests(unittest.TestCase):
         short = self.invoke("review")["numeric_trace"]
         self.assertTrue(short["truncated"])
         self.assertEqual(len(short["items"]),24)
+    def test_numeric_trace_flags_different_unit_and_year_with_valid_citation(self):
+        from hashlib import sha256
+        source = "For 2024, estimated life expectancy was 74.736 years."
+        self.project["sources"] = [{"title":"Unit test source", "text":source}]
+        self.project["draft"] = "Năm 2025, tuổi thọ 74.736 ngày [S1]."
+        result = self.invoke("review")
+        self.assertEqual(result["citation_audit"]["warning_lines"], 0)
+        self.assertTrue(result["requires_human_review"])
+        trace = result["numeric_trace"]
+        self.assertEqual(trace["status"], "manual_review_required")
+        row = next(x for x in trace["items"] if x["value"] == "74.736")
+        self.assertEqual(row["status"], "numeric_context_requires_review")
+        self.assertEqual(row["context_warnings"],
+                         ["different_explicit_unit", "different_nearby_explicit_year"])
+        self.assertEqual((row["explicit_unit"],row["nearby_explicit_year"]), ("days", "2025"))
+        match = row["matches"][0]
+        self.assertEqual((match["source_id"],match["explicit_unit"],match["nearby_explicit_year"]),
+                         ("S1", "years", "2024"))
+        self.assertEqual(match["source_sha256"], sha256(source.encode()).hexdigest())
+        self.assertEqual(source[match["start"]:match["end"]], match["text"])
+        self.assertEqual(source[match["value_start"]:match["value_end"]], "74.736")
+
+    def test_numeric_trace_repeated_values_do_not_mask_a_warning(self):
+        from scientific_review import numeric_trace
+        sources = [("S1", "", "20 kg. 20 days."), ("S2", "", "20 kg.")]
+        rows = numeric_trace("20 kg [S1] [S2]; 20 ngày [S1].", sources)["items"]
+        self.assertEqual([row["status"] for row in rows], ["numeric_context_requires_review"]*2)
+        self.assertEqual(rows[0]["matches"][0]["explicit_unit"], "days")
+        self.assertEqual(rows[1]["matches"][0]["explicit_unit"], "kg")
+        self.assertEqual([row["explicit_unit"] for row in rows], ["kg", "days"])
+
+    def test_numeric_trace_limits_year_and_unit_comparison_to_explicit_context(self):
+        from scientific_review import numeric_trace
+        source = "In 2024. Tuổi thọ là 74.736 năm."
+        rows = numeric_trace("Năm 2025, tuổi thọ là 74.736 years [S1].",
+                             [("S1", "", source)])["items"]
+        row = next(x for x in rows if x["value"] == "74.736")
+        self.assertEqual(row["status"], "literal_match")
+        self.assertNotIn("context_warnings", row)
+        trace = numeric_trace("20 triệu người [S1].", [("S1", "", "20 people")])
+        self.assertEqual(trace["items"][0]["context_warnings"], ["different_explicit_unit"])
+
     def test_unknown_operation(self):
         with self.assertRaises(EngineProblem):
             self.invoke("shell")
