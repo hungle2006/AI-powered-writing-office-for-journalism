@@ -73,6 +73,7 @@
             <label for="hr-template">Luồng công việc</label>
             <select id="hr-template">
               <option value="assisted" hidden disabled>P1-A · Đề xuất công cụ theo mục tiêu</option>
+              <option value="assisted_tool_advice" hidden disabled>Atlas · AI tư vấn chọn công cụ (Free Only)</option>
               <option value="native_search">Sofia · Native Search (chỉ mục công khai)</option>
               <option value="statistics" selected>Leo · Thống kê, không gọi AI</option>
               <option value="citation">Oliver · Kiểm tra DOI</option>
@@ -185,6 +186,9 @@
                 <button id="hr-batch" disabled>Xem tối đa 2 bước độc lập</button>
                 <button id="hr-offline-batch" hidden disabled>Xem tối đa 8 bước ngoại tuyến</button>
               </div>
+              <label id="hr-role-context-row" class="harness-check" hidden>
+                <input id="hr-role-context" type="checkbox" /> Lọc dữ liệu bàn giao theo vai trò. Không cắt nội dung cần giữ.
+              </label>
               <details id="hr-preview-box" hidden>
                 <summary>Dữ liệu chính xác chuẩn bị thực thi</summary>
                 <pre id="hr-preview"></pre>
@@ -202,6 +206,10 @@
                 <h3 id="hr-observation-heading" tabindex="-1">Đánh giá kết quả đã lưu</h3>
                 <p id="hr-assist-note" role="status"></p>
                 <ul id="hr-observations" aria-label="Tóm tắt đánh giá"></ul>
+                <div id="hr-tool-advice-result" hidden>
+                  <p id="hr-tool-advice-summary"></p>
+                  <button id="hr-tool-advice-use" type="button" hidden>Chuẩn bị kế hoạch riêng</button>
+                </div>
               </div>
               <details id="hr-revision-box" hidden>
                 <summary>Thêm bước vào kế hoạch hiện tại</summary>
@@ -273,6 +281,6 @@
         </div>
       </section>
     </main>
-    <script type="module" src="./harness-ui.mjs?v=entry-recovery-1"></script>
+    <script type="module" src="./harness-ui.mjs?v=p1a-plus-live-1"></script>
   </body>
 </html>

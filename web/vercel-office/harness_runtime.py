@@ -13,6 +13,7 @@ import harness_assisted
 import harness_citations
 import harness_context
 import harness_profiles
+import harness_tool_advice as advice
 from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_MODEL_LIMIT
 
 MUTATIONS={'create','preview','step','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete'}
@@ -28,6 +29,8 @@ def catalogue(env,owner=None):
          'tools':[{**t,'available':harness_native.configured(owner,env) if t['tool_id']=='native_search' else env.get('OFFICE_SCIENTIFIC_ENABLED')=='1'} for t in public_tools()],
          'assisted':env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1',
          'recovery':env.get('OFFICE_HARNESS_RECOVERY_ENABLED')=='1',
+         'tool_advice':advice.enabled(env),
+         'role_context':env.get(harness_profiles.FLAG)=='1',
          'limits':{'tasks':24,'parallel':2,'checkpoint_bytes':64000,'model_input_utf16':6000,'job_retention':'existing owner workflow history; explicit memory TTL 1 minute–30 days'},
          'native_search':'owner-scoped indexed public snapshots; explicit query approval; no crawl at request time','gpu':'explicit existing Modal decision approval only; never execution fallback'}
 
@@ -66,16 +69,27 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    require(data.get('scope')!='agent' or data.get('agent_id') in ROLE_IDS,'Choose an Agent for Agent memory')
    if data.get('scope') in ('working','session'):data['session_id']=session_id
   return call('ai_workflow_'+action,project_id=pid,**data)
- if action in ('assisted_plan','assisted_observe'):
+ if action in ('assisted_plan','assisted_observe','assisted_tool_advice_plan'):
   require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
   require(d.get('expected_owner')==owner and d.get('free') is True,'Cần đúng tài khoản và Free Only',409)
+  if action=='assisted_tool_advice_plan':
+   require(advice.enabled(env),'Chưa bật tư vấn chọn công cụ',503)
+   return advice.plan_advice(d.get('goal'),advice.available(catalogue(env,owner)['tools']))
   if action=='assisted_plan':
    goal=d.get('goal')
    require(isinstance(goal,str) and 1<=len(goal.strip().encode('utf-16-le',errors='surrogatepass'))//2<=1500
            and not any(0xd800<=ord(c)<=0xdfff for c in goal),'Invalid goal')
    return harness_assisted.suggest(goal.strip(),d.get('inputs',{}),catalogue(env,owner)['tools'])
   wid=identifier(d.get('workflow_id'))
-  return harness_assisted.observe(call('ai_workflow_runtime_get',workflow_id=wid)['workflow'])
+  workflow=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  observed=harness_assisted.observe(workflow)
+  if advice.enabled(env) and len(workflow['nodes'])==1:
+   node=workflow['nodes'][0]
+   if node['task_id']==advice.TASK and node['role']=='atlas' and node['state']=='completed' and (workflow.get('execution_policy') or {}).get('mode')=='assisted':
+    receipt=node.get('result') or {}
+    allowed=advice.available(catalogue(env,owner)['tools'])
+    observed['tool_suggestion']=advice.from_checkpoint(receipt,allowed)
+  return observed
  if action=='plan':
   require(d.get('expected_owner')==owner,'Tài khoản đã thay đổi',409)
   goal=d.get('goal');require(isinstance(goal,str) and 1<=len(goal.strip())<=1500,'Invalid goal')
@@ -95,6 +109,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   mode=d.get('execution_mode')
   require(mode in (None,'assisted'),'Invalid execution mode')
   recovery_from=d.get('recovery_from')
+  if any(n['id']==advice.TASK for n in nodes):
+   require(advice.enabled(env),'Chưa bật tư vấn chọn công cụ',503)
+   advice.validate_node(nodes,mode,recovery_from)
+   advice.goal_text(goal)
   if recovery_from is not None:
    require(mode=='assisted' and env.get('OFFICE_HARNESS_RECOVERY_ENABLED')=='1','Chưa bật liên kết kế hoạch sửa truy vấn',503)
    recovery_from=identifier(recovery_from)
@@ -126,6 +144,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(type(version) is int and version>0 and isinstance(reason,str) and 1<=len(reason.strip())<=120,
           'Phiên bản hoặc lý do điều chỉnh không hợp lệ')
   wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  require(not any(n['task_id']==advice.TASK for n in wf['nodes']),
+          'Tư vấn không cấp quyền chạy công cụ; hãy lập kế hoạch công cụ riêng',409)
   source=call('get',id=wf['project_id'])['project']
   require(source['revision']==wf['project_revision'] and digest(project_snapshot(source))==wf['project_sha256'],
           'Dự án đã đổi; giữ workflow cũ và tạo kế hoạch mới',409)
@@ -186,6 +206,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
    results=[f.result() for f in futures]
   return {'results':results,**call('ai_workflow_runtime_get',workflow_id=wid)}
  require(action in ('preview','step'),'Unknown Harness action')
+ role_context=d.get('role_context',False)
+ require(type(role_context) is bool,'Chế độ lọc ngữ cảnh không hợp lệ')
+ require(not role_context or env.get(harness_profiles.FLAG)=='1','Lọc ngữ cảnh theo vai trò chưa bật',409)
  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
  policy=wf.get('execution_policy') or {}
  single=policy.get('mode')=='assisted'
@@ -195,7 +218,12 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
  require(node is not None,'Task unavailable',404)
  require(node['state'] in ('queued','waiting_dependency','waiting_approval'),'Task already dispatched or held; read existing outcome',409)
  require(node['version']==d.get('version'),'Task version changed',409)
- spec=node['input'];deps=[next(n for n in wf['nodes'] if n['task_id']==key) for key in spec['deps']]
+ spec=node['input']
+ advising=spec['id']==advice.TASK
+ if advising:
+  require(advice.enabled(env),'Chưa bật tư vấn chọn công cụ',503)
+  advice.validate_node([n['input'] for n in wf['nodes']],policy.get('mode'),wf.get('recovery_from'))
+ deps=[next(n for n in wf['nodes'] if n['task_id']==key) for key in spec['deps']]
  require(all(n['state']=='completed' and isinstance(n['result'],dict) for n in deps),'Dependencies unfinished',409)
  if node['kind']=='model' and spec['id']=='assisted_draft':
   require(any((n['result'].get('native_search',{}).get('packet',{}).get('sources') if n['tool']=='native_search'
@@ -226,12 +254,15 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   require(revision==spec['route']['revision'] and route['primary']==spec['route']['primary'] and route['auto']==spec['route']['auto'] and (not route['auto'] or route['fallback']==spec['route']['fallback']),'Agent model configuration changed',409)
   native_ids={n['task_id'] for n in deps if n['tool']=='native_search'}
   model_context=context;citation_instructions=''
-  if single and spec['id']=='assisted_draft' and native_ids:
+  if advising:
+   advice_choices=advice.available(catalogue(env,owner)['tools'])
+   prompt=advice.model_prompt(wf['goal'],advice_choices)
+  elif single and spec['id']=='assisted_draft' and native_ids:
    model_context,approved_citations,context_metrics=harness_context.project_native_draft(context,native_ids)
    citation_instructions=harness_citations.INSTRUCTIONS
-  elif env.get(harness_profiles.FLAG)=='1':
+  elif role_context:
    model_context,context_metrics=harness_profiles.compile_context(context,deps)
-  prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
+  if not advising:prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
   payload.pop('revision',None)
@@ -247,6 +278,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   if drafts and node['tool'] in ('review','publication'):effective={**p,'draft':drafts[0]}
  preview={'schema':SCHEMA,'workflow_id':wid,'task_id':task_id,'request_id':node['request_id'],'agent_id':node['role'],'kind':node['kind'],'tool':node['tool'],'project_revision':p['revision'],'context':context,'parameters':spec['parameters'],'payload':payload,'effective_draft_sha256':digest(effective.get('draft',''))}
  if context_metrics is not None:preview['context_metrics']=context_metrics
+ if advising:preview['tool_advice']={'schema':advice.SCHEMA,'allowed_tools':advice_choices,'execution':False}
  if review_excerpts:
   preview['indexed_excerpt_review']=[{'citation':label,'excerpt_sha256':digest(excerpt)}
                                      for label,_,excerpt in review_excerpts]
@@ -302,6 +334,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   state='failed' if e.status in (400,403,404,413,422) else 'retryable_error';error='http_'+str(e.status);result['error']=error
  except Exception:
   error='outcome_unknown';result['error']=error
+ if advising:
+  result['diagnostic']={**(result.get('diagnostic') or {}),'tool_advice':{'schema':advice.SCHEMA,'allowed_tools':advice_choices}}
  if context_metrics is not None:
   # Preserve the existing Worker checkpoint allowlist. Size metrics are
   # adapter diagnostics and distinct from the provider's actual usage.

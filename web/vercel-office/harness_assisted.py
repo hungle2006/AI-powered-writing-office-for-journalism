@@ -8,6 +8,7 @@ from decision_intelligence import analyze
 from harness_contract import ACTIVE, digest, parameters, require
 from scientific_runtime import EngineProblem, doi
 from harness_citations import evidence_for_draft, review_draft
+from harness_tool_advice import TASK as ADVICE_TASK
 
 SCHEMA = 'office.harness-assisted.v1'
 LIMITS = {'suggested_steps_max': 3, 'suggested_model_nodes_max': 1, 'harness_parallel_max': 2}
@@ -125,6 +126,8 @@ def observe(wf):
                     missing.append('no_matching_metadata')
             elif tool == 'statistics':
                 category = 'computed_statistics'
+            elif n['kind'] == 'model' and n.get('task_id') == ADVICE_TASK:
+                category = 'tool_suggestion_advisory_only'
             elif n['kind'] == 'model':
                 category = 'unreviewed_draft'
                 missing.append('human_review_required')
