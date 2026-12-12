@@ -5,9 +5,43 @@ import re
 SOURCE_REF = re.compile(r"\[(S\d+)\]")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 NUMBER = re.compile(r"\d")
-# Literal tokens only. Do not assume dot/comma conventions, units, or comparable time periods.
+# Do not assume dot/comma conventions or convert numeric values between units.
 VALUE = re.compile(r"(?<![\w.,])[+−-]?\d+(?:[.,/]\d+)*(?:[ \u00a0]*%)?(?![\w]|[.,/]\d)")
 LIST_PREFIX = re.compile(r"^\s*\d+[.)]\s+")
+# Only explicit, allowlisted forms. In particular, "năm 2024" introduces a
+# calendar year and is not a duration unit suffix.
+UNIT_FORMS = {
+    "years": ("years", "year", "năm"),
+    "months": ("months", "month", "tháng"),
+    "weeks": ("weeks", "week", "tuần"),
+    "days": ("days", "day", "ngày"),
+    "people": ("persons", "people", "người"),
+    "million_people": ("million people", "million persons", "triệu người"),
+    "billion_people": ("billion people", "billion persons", "tỷ người", "tỉ người"),
+    "percentage_points": ("percentage points", "percentage point", "điểm phần trăm"),
+    "percent": ("percent", "phần trăm"),
+    "kg": ("kg",),
+    "km": ("km",),
+    "m": ("meters", "metres", "meter", "metre"),
+    "cm": ("cm",),
+    "mg": ("mg",),
+    "g": ("grams", "gram"),
+    "usd": ("usd",),
+    "vnd": ("vnd", "đồng"),
+}
+UNIT_BY_FORM = {form: unit for unit, forms in UNIT_FORMS.items() for form in forms}
+UNIT_SUFFIX = re.compile(
+    r"[ \t\u00a0]+(" + "|".join(re.escape(form).replace(r"\ ", r"[ \t\u00a0]+")
+        for form in sorted(UNIT_BY_FORM, key=len, reverse=True)) + r")(?![\w/])(?![ \t]+\d)",
+    re.I,
+)
+EXPLICIT_YEAR = re.compile(r"\b(?:in|for|năm|year[ \t]*:)[ \t\u00a0]+((?:19|20)\d{2})(?![\w./-])", re.I)
+CLAUSE_BREAK = re.compile(r"[;!?。\r\n]|\.(?!\d)")
+# Require whitespace or end after an ASCII period to keep decimals and DOIs intact.
+# This is a conservative local attribution heuristic, not a sentence parser.
+CITATION_BREAK = re.compile(r"[;!?。]+|\.(?=\s|$)")
+CITATION_GAP = re.compile(r"\s+")
+
 
 def review_lines(draft):
     fence = None
@@ -45,45 +79,130 @@ def citation_audit(draft, sources, *, references=SOURCE_REF):
             "warnings": warnings, "truncated": count > len(warnings),
             "limitation": "Line-based candidate warnings only. Citation presence does not verify support."}
 
+def citation_clauses(line, references):
+    """Yield local clauses; accept both 'claim [S1].' and 'claim. [S1]'."""
+    line = LIST_PREFIX.sub("", line)
+    cursor = 0
+    matches = iter(references.finditer(line))
+    cited = next(matches, None)
+    for boundary in CITATION_BREAK.finditer(line):
+        if boundary.start() < cursor:
+            continue
+        while cited and cited.end() <= boundary.start():
+            cited = next(matches, None)
+        if cited and cited.start() <= boundary.start() < cited.end():
+            continue
+        end = boundary.end()
+        # A citation immediately after sentence-ending punctuation belongs
+        # to the preceding text, not to the next prose claim.
+        if boundary[0] != ";":
+            while cited and CITATION_GAP.fullmatch(line, end, cited.start()):
+                end = cited.end()
+                cited = next(matches, None)
+        if line[cursor:end].strip():
+            yield cursor, line[cursor:end]
+        cursor = end
+    if line[cursor:].strip():
+        yield cursor, line[cursor:]
+
+
 def literal(match):
     return match[0].replace(" ", "").replace("\u00a0", "")
 
+def number_anchors(text):
+    """Yield literal value, offsets and narrow lexical qualifiers, not semantic assertions."""
+    for match in VALUE.finditer(text):
+        if len(match[0]) > 32:
+            continue
+        value = literal(match)
+        lo, hi = match.span()
+        suffix = UNIT_SUFFIX.match(text, hi, min(len(text), hi+48))
+        unit = "percent" if value.endswith("%") else (
+            UNIT_BY_FORM.get(" ".join(suffix[1].casefold().split())) if suffix else None)
+
+        # A nearby explicit year is associated only inside the same short clause,
+        # and only when it is the sole distinct anchored year in the window.
+        left = max(0, lo-80)
+        for boundary in CLAUSE_BREAK.finditer(text, left, lo):
+            left = boundary.end()
+        # Search from the number end; preserve decimal periods within the number.
+        right = min(len(text), hi+80)
+        boundary = CLAUSE_BREAK.search(text, hi, right)
+        if boundary:
+            right = boundary.start()
+        years = {year[1] for year in EXPLICIT_YEAR.finditer(text, left, right)
+                 if year.span(1) != (lo, hi)}
+        year = next(iter(years)) if len(years) == 1 else None
+        yield value, (lo, hi, unit, year)
+
+
+def context_warnings(unit, year, source_unit, source_year):
+    warnings = []
+    if unit and source_unit and unit != source_unit:
+        warnings.append("different_explicit_unit")
+    if year and source_year and year != source_year:
+        warnings.append("different_nearby_explicit_year")
+    return warnings
+
+
 def numeric_trace(draft, sources, *, references=SOURCE_REF):
-    """Locate exact numeric tokens in cited excerpts, never certify a claim."""
+    """Locate numeric tokens in cited excerpts and flag explicit context mismatches."""
     source_index = {}
     for ident, _, text in sources:
         entries = {}
-        for match in VALUE.finditer(text):
-            if len(match[0]) <= 32:
-                entries.setdefault(literal(match), match.span())
+        for value, anchor in number_anchors(text):
+            entries.setdefault(value, []).append(anchor)
         source_index[ident] = (text, hashlib.sha256(text.encode("utf-8")).hexdigest(), entries)
     findings = []
     for line_number, line in review_lines(draft):
-        refs = list(dict.fromkeys(references.findall(line)))
-        cited = [ref for ref in refs if ref in source_index and source_index[ref][0].strip()]
-        # Replace labels with spaces to avoid gluing neighboring values.
-        prose = LIST_PREFIX.sub("", references.sub(" ", line))
-        values = dict.fromkeys(literal(m) for m in VALUE.finditer(prose) if len(m[0]) <= 32)
-        for value in values:
-            if len(findings) == 24:
-                return trace_report(findings, truncated=True)
-            refs_found = []
-            for source_id in cited:
-                text, digest, entries = source_index[source_id]
-                if value not in entries:
-                    continue
-                lo, hi = entries[value]
-                start, end = max(0, lo-50), min(len(text), hi+50)
-                refs_found.append({"source_id":source_id, "source_sha256":digest,
-                                   "start":start, "end":end, "text":text[start:end],
-                                   "value_start":lo, "value_end":hi})
-                if len(refs_found) == 2:
-                    break
-            status = ("literal_match" if refs_found else
-                      "not_found_in_cited_excerpts" if cited else "no_cited_excerpt")
-            findings.append({"line":line_number, "value":value, "status":status, "matches":refs_found})
+        marker = LIST_PREFIX.match(line)
+        base = marker.end() if marker else 0
+        for offset, clause in citation_clauses(line, references):
+            refs = list(dict.fromkeys(references.findall(clause)))
+            cited = [ref for ref in refs if ref in source_index and source_index[ref][0].strip()]
+            # Replace labels with spaces to avoid gluing neighboring values.
+            prose = references.sub(lambda m: " " * len(m[0]), clause)
+            distinct = {}
+            for value, (lo,hi,unit,year) in number_anchors(prose):
+                distinct.setdefault((value,unit,year), (lo,hi))
+            for (value, unit, year), (lo,hi) in distinct.items():
+                if len(findings) == 24:
+                    return trace_report(findings, truncated=True)
+                refs_found, all_warnings = [], set()
+                for source_id in cited:
+                    text, digest, entries = source_index[source_id]
+                    anchors = entries.get(value)
+                    if not anchors:
+                        continue
+                    chosen, warnings = anchors[0], []
+                    # Show a mismatch preferentially, but check all occurrences
+                    # so a later matching value never hides disagreement.
+                    for anchor in anchors:
+                        issues = context_warnings(unit, year, anchor[2], anchor[3])
+                        if issues and not warnings:
+                            chosen, warnings = anchor, issues
+                        all_warnings.update(issues)
+                    source_lo, source_hi, source_unit, source_year = chosen
+                    start, end = max(0, source_lo-50), min(len(text), source_hi+50)
+                    match = {"source_id":source_id, "source_sha256":digest,
+                             "start":start, "end":end, "text":text[start:end],
+                             "value_start":source_lo, "value_end":source_hi}
+                    if warnings:
+                        match.update(context_warnings=warnings,
+                                     explicit_unit=source_unit, nearby_explicit_year=source_year)
+                    refs_found.append(match)
+                status = ("numeric_context_requires_review" if all_warnings else "literal_match" if refs_found else
+                          "not_found_in_cited_excerpts" if cited else "no_cited_excerpt")
+                refs_found.sort(key=lambda match: "context_warnings" not in match)
+                item = {"line":line_number, "column_start":base+offset+lo, "column_end":base+offset+hi, "value":value, "status":status, "matches":refs_found[:2]}
+                if all_warnings:
+                    item.update(context_warnings=sorted(all_warnings), explicit_unit=unit,
+                                nearby_explicit_year=year)
+                findings.append(item)
     return trace_report(findings, truncated=False)
+
 
 def trace_report(findings, *, truncated):
     return {"status":"manual_review_required", "items":findings, "truncated":truncated,
-            "limitation":"Literal numbers only. Matching text does not establish the claim, unit, population, or time period. Missing matches are not contradictions."}
+            "limitation":"Literal values and explicit unit/year cues within local clauses only. No semantic support, "
+                         "contradiction, population, or time-period equivalence is established."}

@@ -178,9 +178,15 @@ def run(project, request):
     if op=="evidence" and data.get("pdf_base64") is not None:
         from scientific_formats import extract_pdf
         return {**base,**extract_pdf(data["pdf_base64"], ocr=data.get("pdf_ocr",False), page_start=data.get("ocr_page_start",1))}
-    if op in ("evidence","knowledge"):
+    if op=="evidence":
         return {**base,"matches":retrieve(project,data.get("query")),
                 "limitation":"Lexical retrieval from saved project only; excerpts are not verified claims."}
+    if op=="knowledge":
+        from scientific_knowledge import POLICY, retrieve_passages
+        hits=retrieve_passages(sources(project),bounded(data.get("query"),180))
+        require(hits is not None,"Query needs searchable terms")
+        return {**base,"matches":hits,"retrieval_policy":POLICY,
+                "limitation":"Lexical passage ranking within the selected project; excerpts are not verified claims."}
     if op=="statistics":
         if data.get("method","descriptive")!="descriptive":
             from scientific_stats import analyze

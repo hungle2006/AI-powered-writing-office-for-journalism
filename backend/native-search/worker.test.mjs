@@ -122,11 +122,61 @@ test('incomplete activation leaves the previous corpus and snapshots readable',a
     const refreshed=plan([fixture[0],newPop,life]);
     assert.equal(refreshed.status,0,refreshed.stderr);
     const commands=JSON.parse(refreshed.stdout);
+    assert.equal(exec(db,commands.at(-2)).changes,0);
     assert.equal(exec(db,commands.at(-1)).changes,0);
     assert.equal((await (await worker.fetch(request('/v1/research',{query:'danh gia'}),env)).json()).packet.sources[0].id,population.id);
     for(const command of commands) exec(db,command);
     assert.equal((await (await worker.fetch(request('/v1/research',{query:'cap nhat'}),env)).json()).packet.sources[0].id,newPop.id);
     const old=await worker.fetch(request('/v1/tools/execute',{name:'web_read',args:{id:population.id}}),env);
     assert.equal((await old.json()).excerpt,population.body);
+  } finally { db.close(); }
+});
+
+test('refresh keeps BM25 statistics active-only while old snapshots remain readable and reactivate',async()=>{
+  const {db,env}=setup();
+  env.SEARCH_CORPUS_VERSION='2';
+  try {
+    const apply=sources=>{
+      const p=plan(sources);
+      assert.equal(p.status,0,p.stderr);
+      db.exec('BEGIN');
+      try {
+        for(const command of JSON.parse(p.stdout)) exec(db,command);
+        db.exec('COMMIT');
+      } catch(e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+    };
+    const counts=()=>[
+      db.prepare('SELECT count(*) AS n FROM native_corpus_fts').get().n,
+      db.prepare('SELECT count(*) AS n FROM native_corpus_snapshot').get().n
+    ];
+    const ranked=()=>db.prepare(`SELECT s.id,bm25(native_corpus_fts,4,1) AS score FROM native_corpus_fts
+      JOIN native_corpus_snapshot s ON s.seq=native_corpus_fts.rowid
+      WHERE native_corpus_fts MATCH 'viet AND nam' ORDER BY score,s.url`).all();
+    apply(fixture);
+    const baseline=ranked();
+    assert.equal(baseline.length,2);
+    assert.deepEqual(counts(),[3,3]);
+    const refreshed=variant(population,{body:'Dân số Việt Nam. '.repeat(110)});
+    const refreshedAt='2026-12-11T18:00:00+00:00';
+    apply([fixture[0],{...refreshed,fetched_at:refreshedAt},life]);
+    assert.deepEqual(counts(),[3,4]);
+    assert.deepEqual(new Set(ranked().map(x=>x.id)),new Set([life.id,refreshed.id]));
+    const lateCleanup=JSON.parse(plan(fixture).stdout).at(-1);
+    assert.equal(exec(db,lateCleanup).changes,0);
+    assert.deepEqual(counts(),[3,4]);
+    const archived=await worker.fetch(request('/v1/tools/execute',{name:'web_read',args:{id:population.id}}),env);
+    assert.equal(archived.status,200);
+    assert.equal((await archived.json()).excerpt,population.body);
+    apply(fixture);
+    assert.deepEqual(counts(),[3,4]);
+    assert.deepEqual(ranked(),baseline);
+    const restored=await worker.fetch(request('/v1/tools/execute',{name:'web_read',args:{id:refreshed.id}}),env);
+    const packet=await restored.json();
+    assert.equal(packet.fetched_at,refreshedAt);
+    assert.equal(packet.body_sha256,refreshed.body_sha256);
+    assert.equal(packet.excerpt,Array.from(refreshed.body).slice(0,1200).join(''));
   } finally { db.close(); }
 });
