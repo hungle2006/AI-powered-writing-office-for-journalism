@@ -1,0 +1,61 @@
+# P1-B: durable background execution checkpoint
+
+Production baseline: repository main and the canonical Vercel alias were both at
+`103c5487a80626b79709c214ccf6ac8380cc81dc`. The background feature is not enabled.
+
+## Implemented in this candidate
+
+An additive D1 approval receipt, keyed to an existing Harness node, records the
+current owner, job/node versions, preview digest and a short absolute deadline.
+Approval is not dispatch; it cannot grant a provider or mint a browser session.
+Identical approvals do not extend expiry. An old receipt is invalid after a
+new preview, pause/cancel, a job version change or a project revision change.
+The flag defaults off and the pilot accepts only independent offline statistics
+without selected memory. Owner-scoped discovery returns at most two task IDs
+and their exact preview digests. The background claim checks the live receipt
+inside the same SQLite update and owner concurrency cap as manual execution;
+a duplicate wake or racing manual request cannot acquire a second lease.
+An expired lease still becomes `outcome_unknown` and does not auto-replay.
+The authenticated Harness API accepts a distinct `background_approve` after
+exact preview. A Worker Cron handler discovers bounded ready receipts and signs
+the exact candidate list for the canonical Vercel ingress. Vercel reuses the
+manual Python executor and existing service-authenticated bridge. The Worker
+derives the sole eligible owner from the current Google allowlist and validates
+the exact receipt and operation scope. It never sends a session, a payload or
+vault data to the wake ingress. Duplicate wake delivery cannot acquire another
+lease. The worker service can read only its approved node, not peer drafts or
+checkpoints. It does not use the interactive workflow getter, which can
+reconcile other tasks' leases. Returning a completed wake receipt needs no
+extra workflow read. All of this is a candidate and remains disabled by default.
+
+Local integration tests run the JavaScript wake and scoped D1 adapter over
+SQLite, verify its signature in Python, compute offline statistics and read
+the saved checkpoint after a duplicate wake. This is not a live closed-tab
+test or a verified Cloudflare trigger. The Vercel UI option applies only to
+one explicit eligible offline Statistics step, not multi-step/model work.
+
+## Remaining release gates
+
+- Verify account plans and headroom independently before adding any Cron
+  schedule. Validate migration on isolated D1, unchanged bindings and exact
+  Worker module digests. Keep Production flags off until health gates pass.
+- Generate one dedicated wake signing secret in the secure environments. Do
+  not reuse the existing Vercel-to-Worker HMAC key. Verify valid and invalid
+  service auth across canonical deployments without recording key material.
+- Install the handler and verify live signed delivery, staged disabled by
+  default. Use only one existing Worker schedule with a polling interval
+  shorter than the 15-minute exact grant TTL. If the grant expired, re-preview
+  and approve explicitly. Rollback: disable wake flags/schedule first, revert
+  Vercel alias and Worker version, keep D1 grants/checkpoints and reconcile
+  completed effects without replay.
+- First prove the offline canary on existing free infrastructure with the tab
+  closed. Extend effect scopes only after exact payload, quota, vault approval,
+  cancellation and uncertain outcome recovery tests. Never replay an unknown
+  provider result or silently approve a payload containing new dependencies.
+- Check D1 migration and rollback in an isolated environment, verify unchanged
+  P1-A+ workflows, free-only limits and a scoped Production canary. Record exact
+  main/deployment/Worker identifiers and browser-close evidence before completion.
+
+To test the receipt locally: `node --test backend/cloudflare/*.test.mjs` and
+`python backend/cloudflare/test_schema.py`. Verify manual/worker execution
+parity with `python -m unittest discover -s web/vercel-office -p test_harness_runtime.py`.

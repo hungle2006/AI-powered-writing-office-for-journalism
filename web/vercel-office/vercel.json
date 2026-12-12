@@ -44,7 +44,7 @@
   "functions": {
     "api/cloud.py": {
       "maxDuration": 180,
-      "includeFiles": "{scientific_pdf_worker.py,ocr-data/**,public/fonts/studio-sans-400.woff2}"
+      "includeFiles": "{harness_wake.py,scientific_pdf_worker.py,ocr-data/**,public/fonts/studio-sans-400.woff2}"
     }
   }
 }

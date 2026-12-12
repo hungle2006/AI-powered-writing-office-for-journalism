@@ -3,6 +3,7 @@ import {deviceAction} from './devices.mjs';
 import {aiQuota} from './ai-quota.mjs';
 import {vaultAction} from './ai-vault.mjs';
 import {workflowAction} from './ai-workflows.mjs';
+import {backgroundScope,runScheduledWake} from './workflow-wake.mjs';
 // Recovered serving Google/HMAC contract; candidate only. Explicit environment configuration required.
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(status,message)=>{throw {status,message}};
@@ -129,6 +130,7 @@ export async function dispatch(d,db,env,ctx){
  }
  if(['rate','lookup','register','issue','login','signup'].includes(action))fail(403,'Chỉ đăng nhập bằng Google');
  if(['device_redeem','device_heartbeat','device_disconnect'].includes(action))return deviceAction(db,null,d,now);
+ if(action==='harness_background_scope'&&d.token_hash===undefined)return backgroundScope(db,env,d,now,project);
  if(!hex(d.token_hash))fail(401,'Cần đăng nhập Google');
  if(action==='logout'){await q('DELETE FROM office_google_sessions WHERE token_hash=?',d.token_hash).run();return {ok:true}}
  const u=await q('SELECT u.id,u.email FROM office_google_sessions s JOIN users u ON u.id=s.user_id JOIN office_google_accounts g ON g.user_id=u.id WHERE s.token_hash=? AND s.expires>? ',d.token_hash,now).first();
@@ -174,7 +176,9 @@ async function boundedBody(req,limit=600000){
  const body=new Uint8Array(total);let offset=0;for(const part of parts){body.set(part,offset);offset+=part.byteLength}
  return body;
 }
-export default {async fetch(req,env,ctx){
+export default {
+ async scheduled(_event,env){await runScheduledWake(env);},
+ async fetch(req,env,ctx){
  try{if(new URL(req.url).pathname==='/health'&&req.method==='GET'){await env.DB.prepare('SELECT 1 FROM projects LIMIT 1').all();return json({ok:true,version:'1.0-rc-google',provider:'d1'})}if(new URL(req.url).pathname!=='/internal'||req.method!=='POST')return json({error:'Not found'},404);
  const mode=req.headers.get('X-Office-Auth')||'oidc';
  if(mode!=='oidc'&&mode!=='hmac-v1')return json({error:'Forbidden',verification:'auth_mode'},403);
