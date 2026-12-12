@@ -115,6 +115,18 @@ def corpus_commands(sources):
                "ON CONFLICT(slot) DO UPDATE SET ids=excluded.ids",
         "params": [ids, ids, len(sources)],
     })
+    # BM25 uses all FTS rows for its collection statistics, even when the
+    # Worker filters hits by active IDs. Retain only active derived FTS rows;
+    # immutable snapshot bodies, hashes and read-by-ID receipts stay intact.
+    # Guard the cleanup in case activation did not succeed or a newer choice
+    # won. Importing a previous release rebuilds its missing FTS rows above.
+    commands.append({
+        "sql": "DELETE FROM native_corpus_fts "
+               "WHERE EXISTS (SELECT 1 FROM native_corpus_active WHERE slot=1 AND ids=?) "
+               "AND rowid NOT IN (SELECT seq FROM native_corpus_snapshot "
+               "WHERE id IN (SELECT value FROM json_each(?)))",
+        "params": [ids, ids],
+    })
     return commands
 
 def main():
