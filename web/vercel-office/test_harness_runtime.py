@@ -5,6 +5,7 @@ import unittest,json,subprocess,threading,uuid
 from pathlib import Path
 from unittest.mock import patch
 import account_ai as account
+import harness_performance as perf
 import live_ai
 from scientific_runtime import EngineProblem
 from harness_contract import public_tools,ROLE_IDS
@@ -146,6 +147,31 @@ class Harness(unittest.TestCase):
   out=self.step('draft',p)['workflow'];self.assertEqual(out['state'],'completed');self.assertEqual(len(self.invocations),1)
   self.assertIn('ai_task_reserve',self.calls);self.assertIn('ai_workflow_runtime_gate',self.calls)
   self.assertNotIn('fixture-only-never-persist',json.dumps(out));self.assertEqual(self.api('get',workflow_id=self.wid)['workflow']['nodes'][0]['state'],'completed')
+ def test_gateway_spans_distinguish_offline_approval_and_exact_provider_attempt(self):
+  self.create([
+   {'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}},
+   {'id':'draft','role':'mia','kind':'model','deps':['stats']},
+  ])
+  with perf.record_request() as offline:
+   self.assertEqual(self.step('stats')['status'],'completed')
+  self.assertIn('h_algorithm;',offline.header())
+  with perf.record_request() as preparing:
+   p=self.preview('draft')
+   with self.assertRaises(account.Problem):
+    self.step('draft',{**p,'input_sha256':'0'*64})
+  for rec in (offline,preparing):
+   for metric in ('quota_reserve','provider_adapter','provider_ledger'):
+    self.assertNotIn('h_'+metric+';',rec.header())
+  self.assertEqual(self.invocations,[])
+  with perf.record_request() as running:
+   self.assertEqual(self.step('draft',p)['status'],'completed')
+  for metric in ('model_roundtrip','quota_reserve','provider_adapter','provider_ledger','checkpoint'):
+   self.assertIn('h_'+metric+';',running.header())
+  self.assertNotIn('h_upstream_ttft',running.header())
+  self.assertEqual(self.invocations,[('mia',p['preview']['payload']['task'])])
+  self.assertEqual(self.calls.count('ai_task_reserve'),1)
+  self.assertEqual(self.calls.count('ai_task_finish'),1)
+
  def test_changed_project_or_selected_memory_invalidates_exact_approval(self):
   self.create([{'id':'a','role':'mia','kind':'model'}]);p=self.preview('a');self.bridge('fixture_project_edit')
   with self.assertRaises(account.Problem):self.step('a',p)
