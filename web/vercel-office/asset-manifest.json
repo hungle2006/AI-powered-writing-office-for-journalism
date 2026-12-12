@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 21420,
-      "sha1": "e778c4a87dbcec4785d6206f55b7882333023e06"
+      "size": 21600,
+      "sha1": "298a545a6954c4a781cdf628666707ae27678db7"
     },
     {
       "path": "agent.mjs",
@@ -413,8 +413,8 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 31289,
-      "sha1": "7759b2ac330e8ce4ff6b40b5b965cf81c3a91518"
+      "size": 32250,
+      "sha1": "c112410b7c83a30310424abd5dd3a489b9b4834f"
     },
     {
       "path": "harness.css",
@@ -423,8 +423,8 @@
     },
     {
       "path": "harness.html",
-      "size": 16782,
-      "sha1": "5ac4fe62dc20cf4e6c6d1aa7e2aad6d3bd15a51c"
+      "size": 16791,
+      "sha1": "9f7ab06570fcafdbcc0c0fc94742f599398a9afb"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -833,8 +833,8 @@
     },
     {
       "path": "workflow-ui.mjs",
-      "size": 32283,
-      "sha1": "ff3e2008ecc946efa7bd4b3da7fb0675cfe8ba0b"
+      "size": 32900,
+      "sha1": "b886466f27df75d2ac1044fd24a1474401dbe1e3"
     },
     {
       "path": "writing-desk.css",

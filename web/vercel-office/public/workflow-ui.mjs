@@ -5,7 +5,7 @@ const roles=[['atlas','Atlas','Điều phối'],['sofia','Sofia','Nghiên cứu'
 const core=['atlas','sofia','mia','eva','emma'];
 const selected=new Set(core),checks=new Map();
 const legacyProviders=['Groq','Google Gemini','OpenRouter Free'];
-let semanticEnabled=false;
+let semanticEnabled=false,losslessAvailable=false;
 let taskProviders=new Set(),testProviders=new Set(),clefEnabled=false,modalEnabled=false,modalConfigured=false,modalStatus='not_configured',localEnabled=false,decisionStoreEnabled=false,decisionSingle=null,reasoningConfigured=false,decisionNeedsReview=false,decisionRequest=null,pendingDecision=null,sessionEpoch=0;
 let scientificProjects=new Map();
 let owner=null,enabled=false,busy=false,running=false,prepared=null,rows=new Map(),current=null,createdId=null,createSignature=null;
@@ -43,6 +43,8 @@ function controls(){
  $('workflow-create').disabled=locked||!enabled||!owner||!$('workflow-consent').checked||chosen.length<2||(decisionNeedsReview&&!$('decision-review').checked)||!!missing.length||!$('workflow-goal').value.trim();
  const n=nextStage(),can=enabled&&!locked&&current&&n?.status==='pending'&&!document.hidden;
  const matches=can&&prepared?.request_id===n.request_id;
+ $('workflow-lossless-row').hidden=!losslessAvailable;
+ $('workflow-lossless').disabled=!can||!losslessAvailable;
  $('workflow-preview').disabled=!can;
  $('workflow-next').disabled=!matches||!$('workflow-run-consent').checked;
  $('workflow-run-consent').disabled=!matches;
@@ -87,7 +89,7 @@ function resetDecisionReadiness(){
 }
 function clearOwner(){scientificProjects.clear();$('workflow-science-project').replaceChildren(new Option('Không sử dụng',''));$('workflow-science-project').value='';$('workflow-science-query').value='';$('workflow-science-record').replaceChildren(new Option('Chọn kết quả',''));
  $('decision-center').hidden=true;$('decision-audit').replaceChildren();
- owner=null;enabled=false;decisionStoreEnabled=false;decisionSingle=null;reasoningConfigured=false;semanticEnabled=false;decisionRequest=null;decisionNeedsReview=false;$('decision-save').checked=false;$('decision-single').hidden=true;$('decision-history-list').replaceChildren(new Option('Chọn quyết định',''));rows.clear();taskProviders.clear();testProviders.clear();current=null;clearConsent();resetDecisionReadiness();
+ owner=null;enabled=false;losslessAvailable=false;$('workflow-lossless').checked=false;decisionStoreEnabled=false;decisionSingle=null;reasoningConfigured=false;semanticEnabled=false;decisionRequest=null;decisionNeedsReview=false;$('decision-save').checked=false;$('decision-single').hidden=true;$('decision-history-list').replaceChildren(new Option('Chọn quyết định',''));rows.clear();taskProviders.clear();testProviders.clear();current=null;clearConsent();resetDecisionReadiness();
 }
 async function verifyOwner(expectedOwner,requiresWorkflow=true){
  const session=await api('status');
@@ -201,7 +203,7 @@ async function refresh(){
   if(v.enabled!==true||v.owner_id!==owner||v.owner_id!==list.owner_id)throw Error('Không xác minh được tài khoản');
   const active=v.providers??legacyProviders,tests=v.testProviders??active;
   if(!Array.isArray(active)||!active.every(p=>typeof p==='string')||!Array.isArray(tests)||!tests.every(p=>typeof p==='string')||!active.every(p=>tests.includes(p)))throw Error('Danh sách nhà cung cấp không hợp lệ');
-  taskProviders=new Set(active);testProviders=new Set(tests);rows=new Map(v.roles.map(x=>[x.role,x]));enabled=true;
+  taskProviders=new Set(active);testProviders=new Set(tests);rows=new Map(v.roles.map(x=>[x.role,x]));enabled=true;losslessAvailable=list.compact_context===true;
   const el=$('workflow-list');
   for(const w of list.workflows||[])el.add(new Option(w.goal.slice(0,100),w.workflow_id));
   if((list.workflows||[]).some(w=>w.workflow_id===id)){el.value=id;await load(id)}
@@ -264,17 +266,18 @@ $('workflow-science-project').onchange=async()=>{
 };
 for(const id of ['workflow-science-project','workflow-science-operation','workflow-science-query','workflow-science-record'])$(id).oninput=()=>{clearPreview();controls()};
 
+$('workflow-lossless').onchange=()=>{clearPreview();controls()};
 $('workflow-preview').onclick=async()=>{
  if($('workflow-preview').disabled)return;
  const id=current.workflow_id,stage=nextStage(),expectedOwner=owner;
  busy=true;clearPreview();controls();
  try {
-  const scientific_context=scienceSpec();
-  const r=await api('ai_account_workflow_preview',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,...(scientific_context?{scientific_context}:{})});
+  const scientific_context=scienceSpec(),context_mode=losslessAvailable&&$('workflow-lossless').checked?'lossless':null;
+  const r=await api('ai_account_workflow_preview',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,...(scientific_context?{scientific_context}:{}),...(context_mode?{context_mode}:{})});
   const session=await api('status');if(session.user?.id!==expectedOwner||owner!==expectedOwner||current?.workflow_id!==id||document.hidden)throw Error('Tài khoản hoặc trang đã thay đổi; kiểm tra lại');
   if(r.status!=='ready'||r.request_id!==stage.request_id||typeof r.prompt!=='string'||!r.primary||!(/^[a-f0-9]{64}$/).test(r.input_sha256))throw Error(r.message||'Chưa xác minh được dữ liệu');
   const route=s=>s.provider+' / '+s.model;
-  prepared={...r,scientific_context};
+  prepared={...r,scientific_context,context_mode};
   $('workflow-input').textContent='Kết nối chính: '+route(r.primary)+(r.fallback?' · dự phòng khi gặp 429: '+route(r.fallback):'')+'\n\n'+r.prompt;
   $('workflow-input').hidden=false;status('Chưa gửi dữ liệu. Xem và xác nhận nội dung của bước này.');
  }catch(e){status(e.message)}
@@ -282,15 +285,16 @@ $('workflow-preview').onclick=async()=>{
 };
 $('workflow-next').onclick=async()=>{
  if($('workflow-next').disabled)return;
- const id=current.workflow_id,stage=nextStage(),expectedOwner=owner,input_sha256=prepared.input_sha256,scientific_context=prepared.scientific_context;
+ const id=current.workflow_id,stage=nextStage(),expectedOwner=owner,input_sha256=prepared.input_sha256,scientific_context=prepared.scientific_context,context_mode=prepared.context_mode;
  running=true;clearPreview();renderWorkflow();
  const stopNotice=taskWaitNotice(stage.role,seconds=>{if(running&&owner===expectedOwner&&current?.workflow_id===id)status('Đã chờ '+seconds+' giây · '+stage.role+' vẫn đang xử lý. Đợi bản nháp trước khi chuyển bước.');});
  try{
   status('Đang thực hiện '+stage.role+'; không gửi lại nếu chưa rõ kết quả.');
-  const r=await api('ai_account_workflow_step',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,consent:true,input_sha256,...(scientific_context?{scientific_context}:{})});
+  const r=await api('ai_account_workflow_step',{workflow_id:id,request_id:stage.request_id,expected_owner:expectedOwner,consent:true,input_sha256,...(scientific_context?{scientific_context}:{}),...(context_mode?{context_mode}:{})});
   stopNotice();
   await verifyOwner(expectedOwner);
   if(r.workflow?.workflow_id!==id||!Array.isArray(r.workflow.stages))throw Error('Chưa xác minh được trạng thái');
+  if(r.code==='context_budget_exceeded'&&r.dispatched===false){current=r.workflow;status(r.message);return}
   if(!reportStep(r.workflow,stage.request_id,r.message)){
    current=null;status(r.message||'Chưa xác minh được bước. Bấm Kiểm tra cấu hình; hệ thống không tự gửi lại.');
   }

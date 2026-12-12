@@ -12,6 +12,7 @@ import harness_native
 import harness_assisted
 import harness_citations
 import harness_context
+import harness_profiles
 from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_MODEL_LIMIT
 
 MUTATIONS={'create','preview','step','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete'}
@@ -26,6 +27,7 @@ def catalogue(env,owner=None):
                    'input_contract':SCHEMA,'output_contract':'office.harness-result.v1','token_budget':'existing token_policy at exact dispatch'} for r in ROLE_IDS],
          'tools':[{**t,'available':harness_native.configured(owner,env) if t['tool_id']=='native_search' else env.get('OFFICE_SCIENTIFIC_ENABLED')=='1'} for t in public_tools()],
          'assisted':env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1',
+         'recovery':env.get('OFFICE_HARNESS_RECOVERY_ENABLED')=='1',
          'limits':{'tasks':24,'parallel':2,'checkpoint_bytes':64000,'model_input_utf16':6000,'job_retention':'existing owner workflow history; explicit memory TTL 1 minute–30 days'},
          'native_search':'owner-scoped indexed public snapshots; explicit query approval; no crawl at request time','gpu':'explicit existing Modal decision approval only; never execution fallback'}
 
@@ -92,9 +94,15 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   model_nodes=[n for n in nodes if n['kind']=='model']
   mode=d.get('execution_mode')
   require(mode in (None,'assisted'),'Invalid execution mode')
+  recovery_from=d.get('recovery_from')
+  if recovery_from is not None:
+   require(mode=='assisted' and env.get('OFFICE_HARNESS_RECOVERY_ENABLED')=='1','Chưa bật liên kết kế hoạch sửa truy vấn',503)
+   recovery_from=identifier(recovery_from)
   if mode=='assisted':
    require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
    support=call('ai_workflow_runtime_capabilities')
+   if recovery_from is not None:
+    require(support.get('recovery_protocol')=='office.harness-recovery.v1','Worker chưa hỗ trợ liên kết kế hoạch sửa truy vấn',503)
    require(support.get('assisted_protocol')==harness_assisted.SCHEMA,'Worker chưa hỗ trợ chính sách P1-A',503)
    require(len(nodes)<=8 and len(model_nodes)<=ASSISTED_MODEL_LIMIT,'P1-A: tối đa 8 bước và 3 lần gửi model')
   if model_nodes:
@@ -110,7 +118,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
      route[name]={k:s[k] for k in ('provider','model','connection')}
     n['route']=route
   priority=d.get('priority',0);require(type(priority) is int and 0<=priority<=9,'Invalid priority')
-  return call('ai_workflow_runtime_create',workflow_id=wid,project_id=pid,project_revision=p['revision'],project_sha256=digest(project_snapshot(p)),goal=goal.strip(),nodes=nodes,priority=priority,**({'execution_mode':mode} if mode else {}))
+  return call('ai_workflow_runtime_create',workflow_id=wid,project_id=pid,project_revision=p['revision'],project_sha256=digest(project_snapshot(p)),goal=goal.strip(),nodes=nodes,priority=priority,**({'execution_mode':mode} if mode else {}),**({'recovery_from':recovery_from} if recovery_from else {}))
  if action=='assisted_append':
   require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
   require(d.get('free') is True,'Free Only consent required')
@@ -221,6 +229,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account):
   if single and spec['id']=='assisted_draft' and native_ids:
    model_context,approved_citations,context_metrics=harness_context.project_native_draft(context,native_ids)
    citation_instructions=harness_citations.INSTRUCTIONS
+  elif env.get(harness_profiles.FLAG)=='1':
+   model_context,context_metrics=harness_profiles.compile_context(context,deps)
   prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}

@@ -1,0 +1,155 @@
+"""Opt-in compact projection for owner-validated, explicitly selected Harness dependencies.
+
+This is an input filter, never a retrieval, permission, or execution mechanism.
+A dependency the compiler does not understand blocks dispatch. No selected primary
+text, calculation, citation identifier, or warning is clipped to fit the budget.
+"""
+from types import MappingProxyType
+
+from harness_context import SCHEMA, exact_groups
+from harness_contract import encoded, require
+
+FLAG = "OFFICE_HARNESS_ROLE_CONTEXT_ENABLED"
+PROFILES = MappingProxyType({
+    "atlas": "objectives, dependencies, assumptions, blockers",
+    "sofia": "research questions, source collection, evidence gaps",
+    "leo": "variables, methods, assumptions, computed values",
+    "noah": "claims, alternatives, assumptions, conflicting findings",
+    "oliver": "titles, authors, dates, citation IDs, DOI",
+    "kai": "source provenance, excerpt locations, verification gaps",
+    "mia": "requested structure, evidence, computed values, uncertainty",
+    "eva": "claims, cited excerpts, numerical and editorial mismatches",
+    "emma": "the complete selected text, cited facts, editing constraints",
+    "luna": "structure, headings, tables, formatting constraints",
+    "hugo": "review findings, unresolved issues, human approval",
+    "iris": "selected draft, publication format, approval status",
+})
+CHECKPOINT = {"schema", "verification", "context_sha256", "provider_outcome", "diagnostic",
+              "llm_calls", "ai_tokens", "recovered"}
+SCIENCE = {"schema", "operation", "llm_calls", "ai_tokens", "network_used", "status",
+           "project_revision", "evidence_packet"}
+STATS = {
+    "method", "n", "mean", "median", "sample_sd", "min", "max", "positive", "negative",
+    "ties", "p_value", "median_difference", "pearson_r", "slope", "intercept", "r_squared",
+    "chi_square", "df", "expected", "f", "df_between", "df_within", "eta_squared",
+    "mean_difference_y_minus_x", "t",
+}
+HIT = {"source_id", "evidence_id", "title", "start", "end", "source_sha256", "text",
+       "matched_terms", "relevance"}
+RECORD = {"doi", "title", "url", "authors", "year", "journal", "verification", "openalex_id",
+          "is_retracted"}
+
+
+def _fields(value, allowed, needed=frozenset()):
+    require(isinstance(value, dict) and needed <= value.keys() <= allowed,
+            "Dạng checkpoint chưa được hỗ trợ; giữ nguyên dữ liệu, không gọi AI", 409)
+    return value
+
+
+def _rows(rows, allowed, needed, internal=frozenset()):
+    require(isinstance(rows, list), "Danh sách checkpoint không hợp lệ; không gọi AI", 409)
+    return [{key: value for key, value in _fields(row, allowed, needed).items()
+             if key not in internal} for row in rows]
+
+
+def _science(result, tool):
+    allowed = {
+        "search": {"registry", "response_sha256", "records"},
+        "citation": {"registry", "response_sha256", "records"},
+        "evidence": {"matches"},
+        "knowledge": {"matches"},
+        "statistics": STATS,
+        "review": {"checks", "citation_audit", "numeric_trace", "requires_human_review"},
+        "publication": {"format", "filename", "content", "sha256"},
+    }
+    required = {
+        "search": {"registry", "records"},
+        "citation": {"registry", "records"},
+        "evidence": {"matches"},
+        "knowledge": {"matches"},
+        "statistics": set(),
+        "review": {"checks", "citation_audit", "numeric_trace", "requires_human_review"},
+        "publication": {"format", "filename", "content"},
+    }
+    data = result.get("scientific")
+    require(tool in allowed and isinstance(data, dict) and data.get("schema") == "office.scientific.v1"
+            and data.get("operation") == tool, "Kết quả công cụ không khớp checkpoint; không gọi AI", 409)
+    _fields(data, SCIENCE | allowed[tool] | {"limitation"}, required[tool] | {"limitation"})
+    project = {key: value for key, value in data.items()
+               if key not in SCIENCE | {"response_sha256", "sha256"}}
+    if tool in ("search", "citation"):
+        project["records"] = _rows(data["records"], RECORD, {"doi", "title", "verification"})
+    elif tool in ("evidence", "knowledge"):
+        project["matches"] = _rows(data["matches"], HIT, {"source_id", "evidence_id", "text"},
+                                   {"source_sha256", "matched_terms", "relevance"})
+    elif tool == "statistics":
+        require(bool(STATS & project.keys()), "Kết quả thống kê thiếu giá trị; không gọi AI", 409)
+    elif tool == "review":
+        trace = _fields(data["numeric_trace"], {"status", "items", "truncated", "limitation"}, {"items"})
+        items = _rows(trace["items"], {"line", "value", "status", "matches"}, {"value", "status", "matches"})
+        for item in items:
+            item["matches"] = _rows(
+                item["matches"], {"source_id", "source_sha256", "start", "end", "text", "value_start", "value_end"},
+                {"source_id", "text"}, {"source_sha256"})
+        project["numeric_trace"] = {**trace, "items": items}
+    elif tool == "publication":
+        require(data["format"] == "markdown" and isinstance(data["content"], str),
+                "Không gửi tệp nhị phân vào model; chọn nguồn bản nháp", 409)
+    return project
+
+
+def _dependency(dep, node):
+    result = dep["result"]
+    require(isinstance(result, dict) and result.get("schema") == "office.harness-result.v1",
+            "Checkpoint không hợp lệ; không gọi AI", 409)
+    label = {"task": dep["task_id"], "from": node["role"]}
+    if "verification" in result:
+        label["verification"] = result["verification"]
+    if node["kind"] == "model":
+        _fields(result, CHECKPOINT | {"text", "provider", "model"}, {"text"})
+        require(isinstance(result["text"], str) and bool(result["text"].strip()),
+                "Bản nháp bắt buộc chưa có; không gọi AI", 409)
+        return {**label, "kind": "draft", "text": result["text"]}
+    require(node["kind"] == "tool", "Loại checkpoint không được hỗ trợ; không gọi AI", 409)
+    if node["tool"] == "native_search":
+        _fields(result, CHECKPOINT | {"native_search"}, {"native_search"})
+        # Keep generic Native Search in its established lane; the pilot handles
+        # exact search/citation validation and special missing-evidence policy.
+        require(False, "Chọn luồng Sofia → Mia cho trích đoạn Native Search; không gọi AI", 409)
+    _fields(result, CHECKPOINT | {"scientific"}, {"scientific"})
+    return {**label, "kind": node["tool"], "data": _science(result, node["tool"])}
+
+
+def compile_context(context, nodes):
+    """Project explicitly selected dependencies, preserving order and all known facts."""
+    role = context["agent_id"]
+    require(role in PROFILES, "Vai trò không có hồ sơ ngữ cảnh", 409)
+    producers = {node["task_id"]: node for node in nodes}
+    require(set(producers) == {dep["task_id"] for dep in context["dependencies"]},
+            "Checkpoint phụ thuộc không khớp", 409)
+    handoff = {"v": 1, "profile": role, "focus": PROFILES[role], "goal": context["goal"],
+               "inputs": [_dependency(dep, producers[dep["task_id"]]) for dep in context["dependencies"]]}
+    project = context["project"]
+    instruction = context["instruction"]
+    topic = project.get("topic")
+    if instruction and instruction != handoff["goal"]:
+        handoff["instruction"] = instruction
+    if topic and topic not in (handoff["goal"], instruction):
+        handoff["topic"] = topic
+    if project.get("source_ids"):
+        handoff["source_ids"] = project["source_ids"]
+    memories = []
+    for row in context["selected_memory"]:
+        title, content = row.get("title"), row.get("content")
+        require(isinstance(title, str) and isinstance(content, str), "Ghi nhớ đã chọn không hợp lệ", 409)
+        memories.append({"title": title, "content": content})
+    if memories:
+        handoff["memory"] = [group[0] for group in exact_groups(memories, lambda row: (row["title"], row["content"]))]
+    previous = len(encoded(context).encode("utf-8"))
+    return handoff, {
+        "schema": SCHEMA, "profile": role, "policy": "role-v1", "unit": "utf8_bytes_not_tokens",
+        "raw_context_bytes": previous, "previous_model_context_bytes": previous,
+        "compiled_context_bytes": len(encoded(handoff).encode("utf-8")),
+        "selected_evidence_count": sum(len(x.get("data", {}).get("matches", [])) for x in handoff["inputs"]),
+        "duplicate_memory_count": len(memories) - len(handoff.get("memory", [])),
+    }
