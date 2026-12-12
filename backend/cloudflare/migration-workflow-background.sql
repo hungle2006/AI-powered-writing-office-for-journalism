@@ -12,3 +12,5 @@ CREATE TABLE IF NOT EXISTS ai_workflow_background_grants(
  FOREIGN KEY(owner_id,workflow_id,task_id)
    REFERENCES ai_workflow_runtime_nodes(owner_id,workflow_id,task_id) ON DELETE CASCADE
 );
+CREATE INDEX IF NOT EXISTS workflow_background_live
+ ON ai_workflow_background_grants(owner_id,expires_at);

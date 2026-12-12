@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {runtimeAction} from './workflow-runtime.mjs';
+import {backgroundCandidatesSQL} from './workflow-background.mjs';
 import {aiQuota} from './ai-quota.mjs';
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',pid='33333333-3333-3333-3333-333333333333',wid='44444444-4444-4444-4444-444444444444',now=1796860000;
 const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
@@ -284,4 +285,13 @@ test('grant loses eligibility after project revision or control version changes'
  sql.prepare('UPDATE projects SET revision=2 WHERE id=?').run(pid);
  await assert.rejects(call('background_claim',bgClaim(latest)),{status:409});
  assert.deepEqual((await call('background_candidates')).candidates,[]);sql.close();
+});
+
+
+test('idle wake reads only the indexed owner and unexpired receipt range',()=>{
+ const {sql}=setup(background);
+ const plan=sql.prepare('EXPLAIN QUERY PLAN '+backgroundCandidatesSQL).all(owner,now,now).map(row=>row.detail);
+ assert.ok(plan.some(line=>/SEARCH g USING INDEX workflow_background_live \(owner_id=\? AND expires_at>\?\)/.test(line)),plan.join(' | '));
+ assert.ok(!plan.some(line=>/^SCAN g\b/.test(line)),plan.join(' | '));
+ sql.close();
 });

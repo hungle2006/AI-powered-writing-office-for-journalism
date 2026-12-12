@@ -32,18 +32,22 @@ export const backgroundReceipt = (node = 'n') => `
       AND g.approved_at<=? AND g.expires_at>?
 `;
 
-export async function listBackgroundCandidates(db, env, owner, now) {
-  requireBackgroundFlag(env);
-  const {results} = await db.prepare(`
+// Anchor each wake at the owner + unexpired grant range. Without this index,
+// a long-lived account can scan all retained approvals on every cron tick.
+export const backgroundCandidatesSQL = `
     SELECT n.workflow_id,n.task_id,n.version,n.prepared_sha256 AS input_sha256
-    FROM ai_workflow_background_grants g
+    FROM ai_workflow_background_grants g INDEXED BY workflow_background_live
     JOIN ai_workflow_runtime_nodes n ON n.owner_id=g.owner_id AND n.workflow_id=g.workflow_id AND n.task_id=g.task_id
     JOIN ai_workflow_runtime_jobs j ON j.owner_id=n.owner_id AND j.workflow_id=n.workflow_id
     JOIN projects p ON p.owner_id=j.owner_id AND p.id=j.project_id
-    WHERE ${backgroundReceipt()} AND n.owner_id=? AND n.state='waiting_approval' AND n.attempts=0
+    WHERE g.owner_id=? AND ${backgroundReceipt()} AND n.state='waiting_approval' AND n.attempts=0
       AND n.kind='tool' AND n.tool='statistics' AND j.control='queued' AND p.revision=j.project_revision
     ORDER BY j.priority DESC,g.approved_at,n.workflow_id,n.task_id LIMIT 2
-  `).bind(now,now,owner).all();
+`;
+
+export async function listBackgroundCandidates(db, env, owner, now) {
+  requireBackgroundFlag(env);
+  const {results} = await db.prepare(backgroundCandidatesSQL).bind(owner,now,now).all();
   return {protocol,candidates:results};
 }
 
