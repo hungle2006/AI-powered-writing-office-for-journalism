@@ -18,7 +18,7 @@ try{
   const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
-  const calls=[];let signInAgent=false,linkedRecovery=false;
+  const calls=[];let signInAgent=false,linkedRecovery=false,adviceEnabled=false,adviceExecuted=0;
   const waitForHarness=()=>page.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
   await page.route('**/api/cloud',async route=>{
    const d=route.request().postDataJSON();calls.push(d);
@@ -33,7 +33,11 @@ try{
    else if(d.action==='list')value={projects:[{id:pid,topic:'Fixture project',revision:1}]};
    else if(d.action==='get')value={project:{id:pid,revision:1,topic:'Fixture project',sources:[]}};
    else if(d.action==='ai_account_decision_status')value={};
-   else if(action==='catalog')value={enabled:true,assisted:assistedEnabled,recovery:linkedRecovery,tools:[{tool_id:'native_search',available:nativeEnabled}],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:['knowledge']}))};
+   else if(action==='catalog')value={enabled:true,assisted:assistedEnabled,recovery:linkedRecovery,tool_advice:adviceEnabled,role_context:true,tools:[{tool_id:'native_search',available:nativeEnabled}],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:['knowledge']}))};
+   else if(action==='assisted_tool_advice_plan'){
+    assert.equal(adviceEnabled,true);assert.equal(d.free,true);
+    value={execution:false,nodes:[{id:'assisted_tool_advice',role:'atlas',kind:'model'}]};
+   }
    else if(action==='assisted_plan'&&linkedRecovery){
     assert.equal(d.inputs.public_value,'dieu tra dan so');assert.equal(d.inputs.write_draft,true);
     value={missing:[],nodes:[
@@ -48,10 +52,26 @@ try{
     assert.deepEqual(d.inputs,{public_value:'nguon cong khai moi',project_query:'',values:[]});
     wf.revisions=[{version:1,reason:d.reason,task_id:'next'}];value={receipt:{version:1}};
    }
+   else if(action==='assisted_observe'&&adviceEnabled){
+    assert.equal(d.workflow_id,wf.workflow_id);assert.equal(adviceExecuted,1);
+    value={next_action:'finish',observations:[{agent_id:'atlas',task_id:'assisted_tool_advice',category:'tool_suggestion_advisory_only'}],
+           tool_suggestion:{schema:'office.harness-tool-advice.v1',status:'suggested',tool:'native_search',execution:false}};
+   }
    else if(action==='assisted_observe'){assert.equal(d.workflow_id,wf.workflow_id);value={next_action:'finish',observations:[{task_id:'statistics',category:'computed_statistics'}]}}
    else if(action==='run_bounded'){assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.approvals[0].input_sha256,'a'.repeat(64));executed++;wf.nodes[0].state='completed';wf.nodes[0].attempts=1;wf.progress.completed=1;wf.state='completed';value={workflow:wf,reason:'batch_complete',receipts:[{task_id:'statistics',status:'completed'}]}}
    else if(action==='list')value={workflows:wf?[{...wf}]:[]};
    else if(action==='memory_list')value={memories:[]};
+   else if(action==='create'&&adviceEnabled){
+    assert.equal(d.execution_mode,'assisted');
+    assert.deepEqual(d.nodes,[{id:'assisted_tool_advice',role:'atlas',kind:'model'}]);
+    assert.equal(d.consent,true);
+    wf={workflow_id:d.workflow_id,project_id:pid,project_revision:1,goal:d.goal,priority:0,control:'queued',version:1,
+        state:'queued',execution_policy:{mode:'assisted'},progress:{completed:0,total:1},events:[],nodes:[
+         {task_id:'assisted_tool_advice',role:'atlas',kind:'model',state:'queued',version:1,attempts:0,
+          input:{id:'assisted_tool_advice',deps:[],priority:0,route:{primary:{provider:'Gemini',model:'fixture'}}},events:[]}
+        ]};
+    value={workflow:wf};
+   }
    else if(action==='create'&&linkedRecovery){
     assert.equal(d.recovery_from,wf.workflow_id);assert.equal(d.execution_mode,'assisted');
     assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);
@@ -64,8 +84,21 @@ try{
     value={workflow:wf};
    }
    else if(action==='create'){assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);assert.equal(d.execution_mode,d.goal==='Tính thống kê mô tả'?'assisted':undefined);wf={workflow_id:d.workflow_id,project_id:pid,project_revision:1,goal:d.goal,priority:0,control:'queued',version:1,state:'queued',progress:{completed:0,total:1},events:[],nodes:d.nodes.map(n=>({task_id:n.id,role:n.role,kind:n.kind,tool:n.tool,state:'queued',version:1,attempts:0,input:{...n,deps:[],priority:0},events:[]}))};value={workflow:wf}}
+   else if(action==='preview'&&adviceEnabled){
+    assert.equal(d.task_id,'assisted_tool_advice');assert.equal(adviceExecuted,0);
+    wf.nodes[0].state='waiting_approval';wf.nodes[0].version=2;
+    value={version:2,input_sha256:'a'.repeat(64),
+           preview:{workflow_id:wf.workflow_id,task_id:d.task_id,payload:{free:true,task:wf.goal}}};
+   }
    else if(action==='preview'){wf.nodes[0].state='waiting_approval';wf.nodes[0].version=2;value={version:2,input_sha256:'a'.repeat(64),preview:{workflow_id:wf.workflow_id,task_id:'statistics',parameters:wf.nodes[0].input.parameters,payload:null}}}
    else if(action==='control'){assert.equal(d.version,wf.version);wf.control='cancelled';wf.state='cancelled';wf.version++;wf.nodes.forEach(n=>n.state='cancelled');value={controlled:true}}
+   else if(action==='run_ready'&&adviceEnabled){
+    assert.equal(d.approvals[0].task_id,'assisted_tool_advice');
+    assert.equal(d.consent,true);assert.equal(d.free,true);
+    adviceExecuted++;
+    wf.nodes[0].state='completed';wf.nodes[0].result={text:'{"v":1,"tool":"native_search"}'};
+    wf.state='completed';wf.progress.completed=1;value={workflow:wf};
+   }
    else if(action==='run_ready'){runStarted=true;if(holdRun)await new Promise(r=>releaseRun=r);assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.approvals[0].input_sha256,'a'.repeat(64));executed++;wf.nodes[0].state=wf.control==='cancelled'?'cancelled':'completed';wf.nodes[0].result={scientific:{mean:3},llm_calls:0,ai_tokens:0};wf.state=wf.control==='cancelled'?'cancelled':'completed';wf.progress.completed=wf.control==='cancelled'?0:1;value={workflow:wf}}
    else if(action==='get')value={workflow:wf};else throw Error('Unexpected fixture action '+d.action);
    await route.fulfill({contentType:'application/json',body:JSON.stringify(value)});
@@ -119,6 +152,12 @@ try{
   assert.equal(executed,0);assert.equal(await page.locator('#hr-create').isEnabled(),false);await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-nodes li').waitFor();assert.equal(await follow.getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#hr-title-run').evaluate(e=>document.activeElement===e),true);
   assert.equal(await page.locator('#hr-run-consent').isVisible(),false);
+  const roleContext=page.locator('#hr-role-context');
+  assert.equal(await roleContext.isChecked(),false);
+  await roleContext.check();await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});
+  assert.equal(calls.filter(x=>x.action==='ai_account_harness_preview').at(-1).role_context,true);
+  await roleContext.uncheck();
+  assert.equal(await page.locator('#hr-preview-box').isVisible(),false);
   assert.equal(executed,0);await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});assert.equal(executed,0);assert.equal(await page.locator('#hr-run').isEnabled(),false);await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await page.locator('#hr-workspace').waitFor({state:'visible'});
   assert.equal(await follow.getAttribute('aria-pressed'),'true');await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
@@ -172,6 +211,34 @@ try{
   assert.equal(await backlink.getAttribute('href'),'./harness.html?workflow='+originalID);
   assert.equal(await page.locator('#hr-run-consent').isVisible(),false);assert.equal(executed,3);
   linkedRecovery=false;
+  // This is one distinct approval for a model suggestion, not for the suggested tool.
+  adviceEnabled=true;
+  await page.goto(origin+'/harness.html');await waitForHarness();
+  await page.locator('#hr-project').selectOption(pid);
+  await page.locator('#hr-project-note').filter({hasText:'Phiên bản 1'}).waitFor();
+  await page.locator('#hr-template').selectOption('assisted_tool_advice');
+  await page.locator('#hr-goal').fill('Tìm một nguồn dân số có thể đối chiếu');
+  await page.locator('#hr-suggest').click();await page.locator('#hr-plan-summary li').last().waitFor();
+  assert.equal(adviceExecuted,0);assert.equal(await page.locator('#hr-create').isEnabled(),false);
+  await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();
+  await page.locator('#hr-batch:not([disabled])').waitFor();
+  await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor();
+  assert.equal(adviceExecuted,0);assert.equal(await page.locator('#hr-run').isEnabled(),false);
+  await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();
+  await page.locator('#hr-assist-review:not([disabled])').waitFor();
+  assert.equal(adviceExecuted,1);assert.equal(await page.locator('#hr-revision-box').isVisible(),false);
+  await page.locator('#hr-assist-review').click();
+  await page.locator('#hr-tool-advice-summary').filter({hasText:'Đề xuất: Tìm nguồn'}).waitFor();
+  await page.locator('#hr-assist-review:not([disabled])').waitFor();
+  const beforeAdviceDraft=calls.length;
+  await page.locator('#hr-tool-advice-use').click();
+  assert.equal(await page.locator('#hr-template').inputValue(),'native_search');
+  assert.equal(await page.locator('#hr-query').inputValue(),'');
+  assert.equal(await page.locator('#hr-store-consent').isChecked(),false);
+  assert.equal(await page.locator('#hr-create').isEnabled(),false);
+  assert.equal(calls.length,beforeAdviceDraft);
+  assert.equal(executed,3);assert.equal(adviceExecuted,1);
+  adviceEnabled=false;
   assistedEnabled=false;await page.goto(origin+'/harness.html');await waitForHarness();assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
   for(const pane of [plan,follow,memoryPane]){
    await pane.click();

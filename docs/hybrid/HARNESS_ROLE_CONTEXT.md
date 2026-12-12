@@ -1,6 +1,6 @@
 # Generic Harness role context (candidate)
 
-Behind `OFFICE_HARNESS_ROLE_CONTEXT_ENABLED=1`, generic Harness model nodes receive an
+Behind `OFFICE_HARNESS_ROLE_CONTEXT_ENABLED=1` and only after the owner opts in before preparing the exact inputs, generic Harness model nodes receive an
 allowlisted, role-labelled projection of the **exact dependencies and explicit
 memory** already verified by the existing runtime. All 12 identities have an
 editorial focus label. Focus never grants tools or permissions, reranks away
