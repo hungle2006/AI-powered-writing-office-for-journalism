@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve, extname, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit } from 'playwright-core';
+
+const root = fileURLToPath(new URL('../web/vercel-office/public/', import.meta.url));
+const mime = { '.html':'text/html', '.css':'text/css', '.mjs':'text/javascript', '.woff2':'font/woff2' };
+const owner = '11111111-1111-1111-1111-111111111111';
+const query = 'tuổi thọ Việt Nam 2024';
+const evidence = 'Đoạn nguồn mẫu dùng riêng cho kiểm thử giao diện.';
+const server = createServer(async (req, res) => {
+  try {
+    const name = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
+    if (!name.startsWith(resolve(root) + sep)) throw Error('Invalid path');
+    const bytes = await readFile(name);
+    res.writeHead(200, { 'Content-Type':mime[extname(name)] || 'application/octet-stream' });
+    res.end(bytes);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const origin = 'http://127.0.0.1:' + server.address().port;
+let browser;
+try {
+  browser = process.env.OFFICE_CHROMIUM_PATH
+    ? await chromium.launch({executablePath:process.env.OFFICE_CHROMIUM_PATH,args:['--no-sandbox']})
+    : await webkit.launch();
+  for (const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
+    const page = await browser.newPage({viewport});
+    const calls = [], errors = [];
+    let signedIn = false;
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route(origin + '/api/cloud', async route => {
+      const body = route.request().postDataJSON();
+      calls.push(body);
+      const action = body.action;
+      let response;
+      if (action === 'status') response = {googleConfigured:true,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null};
+      else if (action === 'list') response = {projects:[]};
+      else if (action === 'search_status') response = {enabled:true,pages:1};
+      else if (action === 'search_research') response = {packet:{schema:'office.web-evidence.v1',query:body.query,sources:[{
+        evidence_id:'web-test-0',title:'Nguồn kiểm thử',url:'https://example.org/' + 'long'.repeat(100),excerpt:evidence,
+      }]}};
+      else if (action === 'logout') { signedIn = false; response = {}; }
+      else throw Error('Unexpected fixture action: ' + action);
+      await route.fulfill({json:response});
+    });
+
+    await page.goto(origin + '/cloud.html');
+    await page.locator('#cloud-status').filter({hasText:'Đăng nhập'}).waitFor();
+    assert.equal(await page.locator('#native-search-panel').isVisible(),false);
+    signedIn = true;
+    await page.reload();
+    await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
+    const summary = page.locator('#native-search-panel > summary');
+    const check = page.locator('#native-search-check');
+    const run = page.locator('#native-search-run');
+    const search = page.getByRole('searchbox',{name:'Từ khóa công khai'});
+    const layout = await page.evaluate(() => {
+      const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+      const panel = bounds('#native-search-panel'), download = bounds('#cloud-downloads');
+      return { sideBySide:download.left >= panel.right, summaryHeight:bounds('.native-search-summary').height };
+    });
+    assert.equal(layout.sideBySide, viewport.width >= 981);
+    assert.ok(layout.summaryHeight >= 44);
+    assert.equal(await check.isVisible(),false);
+    await summary.focus();
+    await summary.press('Enter');
+    await check.waitFor();
+    assert.equal(calls.filter(x=>x.action.startsWith('search_')).length,0);
+    const separation = await page.evaluate(() =>
+      document.querySelector('.native-search-body').getBoundingClientRect().top -
+      document.querySelector('.native-search-summary').getBoundingClientRect().bottom
+    );
+    assert.ok(separation >= 0,'Search content overlaps the summary');
+    await check.click();
+    await search.waitFor();
+    assert.ok(await search.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16),'Avoid iOS zoom');
+    await search.fill(query);
+    assert.equal(await run.isEnabled(),false);
+    await page.locator('#native-search-consent').check();
+    await run.click();
+    const result = page.locator('#native-search-result');
+    await result.filter({hasText:evidence}).waitFor();
+    assert.equal(await run.isEnabled(),false);
+    assert.deepEqual(calls.filter(x=>x.action==='search_research'),[
+      {action:'search_research',expected_owner:owner,consent:true,query,limit:3},
+    ]);
+    assert.ok(await page.locator('.cloud-shell').evaluate(el=>el.scrollWidth <= el.clientWidth+1),'Cloud shelf overflow');
+    assert.ok(await result.evaluate(el=>el.scrollWidth <= el.clientWidth+1),'Excerpt overflow');
+    if(process.env.CLOUD_SHOTS)await page.screenshot({path:process.env.CLOUD_SHOTS+'/cloud-'+viewport.width+'.png'});
+    await summary.focus();
+    await summary.press('Enter');
+    assert.equal(await result.isVisible(),false);
+    await page.locator('#logout').click();
+    await page.locator('#auth').waitFor();
+    assert.equal(await result.textContent(),'');
+    assert.deepEqual(errors,[]);
+    console.log('CLOUD_TOOLS_BROWSER PASS '+JSON.stringify(viewport));
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  await new Promise(r => server.close(r));
+}

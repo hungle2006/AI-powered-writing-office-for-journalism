@@ -211,3 +211,6 @@ try{
   }finally{await context.close()}
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
+
+// Exercise the signed-in Cloud toolbar, including keyboard disclosure and query consent.
+if(!process.env.OFFICE_AGENT_READER_ONLY)await import('./test_cloud_tools_browser.mjs');
