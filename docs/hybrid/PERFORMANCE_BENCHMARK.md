@@ -27,3 +27,6 @@ The optional warm-instance cache applies only to pure Statistics checkpoints aft
 ## Release boundary
 
 This release covers ready-task ordering, independent bootstrap reads, focused visible polling, request profiling, a deterministic statistics cache, and equivalent D1 projection/batching. It does not implement per-provider token/quota adaptive scheduling, P1-B background execution, streaming/TTFT, a new HTTP transport, or benchmarks of live P50/P95 across models. Do not infer provider inference acceleration or 1.5–3× Production speed from the controlled fixtures.
+
+### Transport maintenance follow-up
+Loopback HTTP/1.1 verifies two complete same-host responses use one socket; an expired or different-host lease uses a new socket; exactly one request was received for each failed/truncated POST. This checks correctness and connection count, not measured Production TLS latency. Gemini upstream first usable SSE text can be measured request-locally, independently of completion and browser paint. See [MAINTENANCE_RUNBOOK.md](MAINTENANCE_RUNBOOK.md).

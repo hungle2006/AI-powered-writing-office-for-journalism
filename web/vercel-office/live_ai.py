@@ -147,8 +147,10 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
  def report(code):return diagnostic_report(diag,start,code)
  def partial():return "".join(parts) or None
  def fail(code,msg,kind,keep=False):raise Problem(code,msg,report(kind),partial() if keep else None)
+ first_text_measured=False
  def event(raw):
-  nonlocal size,reason,published,last_publish
+  nonlocal size,reason,published,last_publish,first_text_measured
+  usable=False
   j=json.loads(raw)
   if not isinstance(j,dict) or "error" in j:fail(502,"Gemini trả lỗi trong luồng","stream_error")
   feedback=j.get("promptFeedback")
@@ -181,7 +183,14 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
     n=len(value.encode("utf-16-le"))//2
     if size+n>12000:fail(502,"Vượt giới hạn lưu trữ 12.000 ký tự","text_too_large",True)
     parts.append(value);size+=n
+    if not usable and not first_text_measured:usable=bool(value.strip())
   now=time.monotonic()
+  # Upstream first usable SSE text, not browser paint or provider compute time.
+  # An interrupted response can have a measured first chunk without being complete.
+  if usable:
+   from harness_performance import upstream_first_text
+   first_text_measured=True
+   upstream_first_text(now-start)
   if progress and size>published and partial().strip() and (published==0 or now-last_publish>=3) and reason is None:
    progress(partial());published=size;last_publish=now
  try:

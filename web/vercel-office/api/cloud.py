@@ -1,18 +1,18 @@
 """Vercel same-origin gateway. Cloudflare Worker is the sole D1 accessor."""
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-import sys,os,json,re,uuid,hashlib,hmac,secrets
+import sys,os,json,re,uuid,hashlib,hmac,secrets,time
 from contextvars import ContextVar
-identity=ContextVar('office_identity',default='')
 from http.cookies import SimpleCookie
 from urllib.request import Request,build_opener,HTTPRedirectHandler
 class NoRedirect(HTTPRedirectHandler):
  def redirect_request(self,req,fp,code,msg,headers,newurl):return None
 opener=build_opener(NoRedirect())
+identity=ContextVar('office_identity',default='')
 USER_AGENT='AI-Writing-Office/0.21.3 (+https://ai-writing-office.vercel.app/)'
-from urllib.error import HTTPError,URLError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from editorial import execute
+from worker_transport import WORKER_POOL, WorkerUnavailable, legacy_post
 from account_ai import dispatch_account, owner_for, Problem as AccountProblem
 import search_gateway
 from device_gateway import dispatch_device, OWNER_ACTIONS, DEVICE_ACTIONS, Problem as DeviceProblem
@@ -30,7 +30,6 @@ def settings():
  u=os.getenv("OFFICE_WORKER_URL","").rstrip("/");k=identity.get()
  if not re.fullmatch(r"https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev",u) or not k or len(k)>12000:raise Problem(503,"Cloud chưa được cấu hình")
  return u,k
-import time
 class OidcUnavailable(Exception):pass
 # Only these verifier errors occur before Worker dispatch. Never retry a mutation after a transport timeout.
 RETRY_STAGES=frozenset(("jwks_fetch_error","jwks_http"))
@@ -44,23 +43,27 @@ def signed_headers(body):
  signature=hmac.new(bytes.fromhex(secret),message.encode(),hashlib.sha256).hexdigest()
  return {"X-Office-Auth":"hmac-v1","X-Office-Timestamp":stamp,"X-Office-Nonce":nonce,"X-Office-Signature":signature}
 def bridge_request(u,body,auth,allow_fallback=False):
+ headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":USER_AGENT,**auth}
  try:
-  with opener.open(Request(u+"/internal",data=body,headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":USER_AGENT,**auth},method="POST"),timeout=20) as r:
-   raw=r.read(2_000_001)
-   if len(raw)>2_000_000 or r.headers.get_content_type()!="application/json":raise Problem(502,"Phản hồi cloud không hợp lệ")
-   return json.loads(raw)
- except HTTPError as e:
-  raw=e.read(16000)
-  if e.headers.get_content_type()!="application/json":raise Problem(502,"Cloudflare edge từ chối hoặc trả phản hồi không hợp lệ")
-  try:payload=json.loads(raw);msg=payload.get("error","Cloud lỗi")
-  except Exception:payload={};msg="Cloud lỗi"
-  if e.code==403:
-   stage=payload.get("verification","unknown")
-   print("office service authentication rejected",stage if stage in RETRY_STAGES else "other",flush=True)
-   if allow_fallback and stage in RETRY_STAGES:raise OidcUnavailable()
-   raise Problem(502,"Worker từ chối danh tính dịch vụ")
-  raise Problem(e.code if e.code in (400,401,404,409,429,503) else 502,msg)
- except (URLError,TimeoutError):raise Problem(503,"Không kết nối được Cloudflare")
+  reply=(WORKER_POOL.post(u,body,headers) if os.getenv("OFFICE_WORKER_KEEPALIVE_ENABLED")=="1"
+         else legacy_post(opener,u,body,headers))
+ except WorkerUnavailable:
+  raise Problem(503,"Không kết nối được Cloudflare") from None
+ if 200<=reply.status<300:
+  if len(reply.body)>2_000_000 or reply.content_type!="application/json":raise Problem(502,"Phản hồi cloud không hợp lệ")
+  return json.loads(reply.body)
+ if reply.content_type!="application/json":raise Problem(502,"Cloudflare edge từ chối hoặc trả phản hồi không hợp lệ")
+ try:
+  payload=json.loads(reply.body)
+  if not isinstance(payload,dict):payload={}
+ except (ValueError,UnicodeDecodeError,RecursionError):payload={}
+ if reply.status==403:
+  stage=payload.get("verification","unknown")
+  known=isinstance(stage,str) and stage in RETRY_STAGES
+  print("office service authentication rejected",stage if known else "other",flush=True)
+  if allow_fallback and known:raise OidcUnavailable()
+  raise Problem(502,"Worker từ chối danh tính dịch vụ")
+ raise Problem(reply.status if reply.status in (400,401,404,409,429,503) else 502,payload.get("error","Cloud lỗi"))
 def bridge(action,**data):
  u,k=settings()
  body=json.dumps({"action":action,**data},ensure_ascii=False).encode()

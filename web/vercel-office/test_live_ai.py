@@ -77,6 +77,46 @@ class ProviderTransport(unittest.TestCase):
    self.assertEqual(req.get_header("X-goog-api-key"),"private-test-key")
    self.assertEqual(req.get_header("User-agent"),"AI-Writing-Office/1.0")
    self.assertEqual(opener.return_value.open.call_count,1)
+ def test_gemini_upstream_ttft_is_first_usable_text_not_finish_or_progress(self):
+  clock=[1]
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+   def readline(self,*args):
+    line=super().readline(*args)
+    if line.startswith(b"data:"):clock[0]+=0.045
+    return line
+  def candidate(*parts,finish=None):
+   value={"content":{"parts":list(parts)}}
+   if finish:value["finishReason"]=finish
+   return {"candidates":[value]}
+  hidden=candidate({"text":"thought","thought":True},{"text":" "})
+  text=candidate({"text":"first"})
+  done={**candidate({"text":" last"},finish="STOP"),"usageMetadata":{
+   "promptTokenCount":40,"candidatesTokenCount":5,"cachedContentTokenCount":17}}
+  def run(events):
+   encoded=b"".join(b"data: "+json.dumps(event).encode()+b"\n\n" for event in events)
+   clock[0]=1
+   with patch("live_ai.build_opener") as opener, patch("live_ai.time.monotonic",side_effect=lambda:clock[0]):
+    opener.return_value.open.return_value=Response(encoded)
+    return call_provider(("Google Gemini","gemini-4-hydrogen","fixture"),"fixture","atlas","draft","task")
+  from harness_performance import record_request
+  with record_request() as timing:
+   result=run([hidden,text,done])
+  self.assertEqual(result," first last")
+  self.assertIn("h_upstream_ttft_min;dur=90.000",timing.header())
+  self.assertNotIn("upstream_ttft_ms",result.diagnostic)
+  self.assertEqual(result.diagnostic["code"],"complete")
+  self.assertEqual(result.diagnostic["usage"],{"prompt_tokens":40,"completion_tokens":5,"cached_tokens":17})
+  with record_request() as interrupted:
+   with self.assertRaises(Problem) as missing_final:run([hidden,text])
+  self.assertEqual(missing_final.exception.partial," first")
+  self.assertIn("h_upstream_ttft_min;dur=90.000",interrupted.header())
+  self.assertEqual(missing_final.exception.diagnostic["code"],"stream_interrupted")
+  with record_request() as empty:
+   with self.assertRaises(Problem) as no_output:run([hidden,candidate(finish="STOP")])
+  self.assertEqual(no_output.exception.diagnostic["code"],"empty_content")
+  self.assertNotIn("upstream_ttft",empty.header())
  def test_native_stream_chunks_and_thoughts_and_interruption(self):
   class Response(io.BytesIO):
    def __enter__(self):return self

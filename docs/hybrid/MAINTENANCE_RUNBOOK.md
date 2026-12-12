@@ -1,0 +1,32 @@
+# AI Writing Office maintenance and release runbook
+
+## Where to make changes
+
+| Concern | Source of truth |
+| --- | --- |
+| Same-origin browser API, OAuth and authorized Cloud bridge | `web/vercel-office/api/cloud.py` |
+| Worker HTTP connection reuse and framing, not policy | `web/vercel-office/worker_transport.py` |
+| Harness exact preview, claims and effect routing | `web/vercel-office/harness_runtime.py`, `harness_contract.py` |
+| Model choice advice and context contracts | `harness_tool_advice.py`, `harness_context.py`, `harness_profiles.py` |
+| Durable lifecycle, owner scope and SQL | `backend/cloudflare/workflow-runtime.mjs` and corresponding Worker tests |
+| Browser controls vs. pure readiness and polling comparison | `public/harness-ui.mjs` vs. `public/harness-state.mjs` |
+| Provider transport and request-local latency | `web/vercel-office/live_ai.py`, `harness_performance.py` |
+
+Keep request data, routing and acceptance logic separate. Compare the provider-visible plan **before** approving a canary; consent and quote/evidence checks should not move into a transport or UI helper. Preserve saved workflows, deployments and published installers when deleting confirmed unused source.
+
+## Before and after releasing
+
+1. Verify the exact GitHub main SHA, canonical Vercel alias, Worker active version and D1 binding. Keep the two previous immutable releases; do not reset or migrate a database as part of a code rollback.
+2. Run local engine and AI safety, Mobile WebKit and Hybrid source recovery when their files change, plus the focused transport and Harness fixtures. Keep the mobile manifest pinned; update only affected assets with deliberate cache-busting.
+3. Verify public Cloud health and authenticated Harness list/get, inspect a completed previous workflow and confirm reopening does not dispatch. When acceptance needs a live model, use one exact Free Only preview, verify provider route/model, terminal signal, ledger and tokens when reported; reconcile an ambiguous outcome rather than retry.
+4. After a regression in routing, owner scope, ledger, provider spend or checkpoint parity, stop new sends and restore the verified Vercel alias and/or Worker version. Keep D1 rows and original approvals. Confirm old checkpoint reads and reconcile any in-flight request.
+
+## Warm connections and latency
+
+`OFFICE_WORKER_KEEPALIVE_ENABLED=1` only opts in Vercel-to-Worker HTTPS reuse on a warm instance. Bound idle sockets to four per instance; a socket idle at least eight seconds is ineligible for reuse. No keep-warm resources, redirects, automatic reconnect-and-replay or provider connection changes. The only second POST remains the existing pre-dispatch OIDC verifier fallback, using the same body. If the flag is disabled or a previous Deployment is restored, the original transport is used. Python requires consuming the response before reuse ([Python HTTP client docs](https://docs.python.org/3.12/library/http.client.html)); warm instance reuse is conditional, not a claim about separate invocations ([Vercel connection pooling guidance](https://examples.vercel.com/kb/guide/connection-pooling-with-functions)).
+
+The Gemini upstream first-text measurement is request-local `h_upstream_ttft_min`: first usable non-thought SSE text. If the same Harness request contains multiple model attempts, it is the minimum of their independently measured first-text durations. No metric if there is no usable text. It is not browser TTFT, not proof an interrupted stream completed, and not written into prompts, diagnostics or checkpoints. No provider mode, output, token caps or terminal validation changed.
+
+## Not enabled by this release
+
+P1-B is **not** a background executor yet. An owner-authorized browser request remains necessary to initiate new model work. A future wake should reuse D1 as authority, reserve quotas under the same atomic claim, and never replay an ambiguous provider request. Validate actual free-tier resources and four-axis per-provider limits: documented headers may expose fewer than RPM/TPM/RPD/TPD. Do not hard-code guessed quotas. New provider streaming and representative Production P50/P95 remain unverified.
