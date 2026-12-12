@@ -4,6 +4,7 @@ No network, retained index, model calls, or claims of semantic verification.
 All excerpt coordinates refer to the unchanged Python Unicode source string.
 """
 import hashlib
+from heapq import nsmallest
 import math
 import re
 import unicodedata
@@ -53,36 +54,48 @@ def retrieve_passages(sources, query):
     terms = tuple(sorted(set(_terms(query))))
     if not terms:
         return None
-    candidates = []
+    term_set = set(terms)
+    matches = []
     doc_freq = Counter()
-    for source_index, (source_id, title, text) in enumerate(sources):
-        title_terms = set(_terms(title))
-        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    count = total_length = 0
+    for index, (source_id, title, text) in enumerate(sources):
+        title_terms = term_set.intersection(_terms(title))
         for start, end, passage in _passages(text):
-            counts = Counter(_terms(passage))
-            if not counts:
+            tokens = _terms(passage)
+            if not tokens:
                 continue
-            matched = tuple(term for term in terms if term in counts)
-            doc_freq.update(matched)
-            candidates.append((source_index, source_id, title, title_terms, digest,
-                               start, end, passage, counts, matched))
-    if not candidates:
+            # Nonmatching passages still contribute to BM25 corpus statistics.
+            count += 1
+            total_length += len(tokens)
+            matched = Counter(token for token in tokens if token in term_set)
+            if matched:
+                doc_freq.update(matched.keys())
+                matches.append((index, source_id, title, title_terms, text, start, end,
+                                len(tokens), matched))
+    if not matches:
         return []
-    average = sum(counts.total() for *_, counts, _matched in candidates) / len(candidates)
-    weights = {term: math.log1p((len(candidates) - doc_freq[term] + .5) / (doc_freq[term] + .5))
+    average = total_length / count
+    weights = {term: math.log1p((count - doc_freq[term] + .5) / (doc_freq[term] + .5))
                for term in terms}
+
+    def rank(match):
+        index, _, _, title_terms, _, start, _, length, matched = match
+        # Fixed term order retains the original floating-point summation.
+        score = sum(weights[t] * (_score(matched[t], length, average) + (.25 if t in title_terms else 0))
+                    for t in terms if t in matched)
+        return -round(score, 8), index, start
+
+    hashes = {}
     hits = []
-    for index, source_id, title, title_terms, digest, start, end, passage, counts, matched in candidates:
-        if not matched:
-            continue
-        length = counts.total()
-        score = sum(weights[t] * (_score(counts[t], length, average) + (.25 if t in title_terms else 0))
-                    for t in matched)
+    for key, match in nsmallest(MAX_HITS, ((rank(match), match) for match in matches), key=lambda item: item[0]):
+        index, source_id, title, _, text, start, end, _, matched = match
+        if index not in hashes:
+            hashes[index] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        digest = hashes[index]
         evidence = hashlib.sha256(f"{source_id}:{digest}:{start}:{end}".encode("utf-8")).hexdigest()
-        hits.append((index, {
+        hits.append({
             "source_id": source_id, "evidence_id": "ev-" + evidence, "title": title,
-            "source_sha256": digest, "start": start, "end": end, "text": passage,
-            "matched_terms": len(matched), "relevance": round(score, 8),
-        }))
-    hits.sort(key=lambda item: (-item[1]["relevance"], item[0], item[1]["start"]))
-    return [hit for _, hit in hits[:MAX_HITS]]
+            "source_sha256": digest, "start": start, "end": end, "text": text[start:end],
+            "matched_terms": len(matched), "relevance": -key[0],
+        })
+    return hits

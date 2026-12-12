@@ -30,3 +30,27 @@ This release covers ready-task ordering, independent bootstrap reads, focused vi
 
 ### Transport maintenance follow-up
 Loopback HTTP/1.1 verifies two complete same-host responses use one socket; an expired or different-host lease uses a new socket; exactly one request was received for each failed/truncated POST. This checks correctness and connection count, not measured Production TLS latency. Gemini upstream first usable SSE text can be measured request-locally, independently of completion and browser paint. See [MAINTENANCE_RUNBOOK.md](MAINTENANCE_RUNBOOK.md).
+
+### Local Knowledge Engine: bounded BM25 top ten
+
+Same BM25 policy, rounded score, tie order, source ID, evidence hash and exact
+Unicode excerpt coordinates in 140 paired seeded comparisons against
+`ba24d95f33e91eac44a382e4b38abb66c1433345`. Nonmatching passages still
+contribute to corpus statistics; hashes and result objects are built only for
+returned hits. No change to model calls, payloads, retrieval scope or storage.
+
+| Local fixture (12 sources × 42 passages; 60 paired runs) | Before | After |
+| --- | ---: | ---: |
+| Sparse hits, P50 / P95 | 13.241 / 14.887 ms | 11.719 / 14.046 ms |
+| Dense hits, P50 / P95 | 13.195 / 14.822 ms | 11.791 / 12.785 ms |
+| Sparse hits, peak traced Python allocations | 947,158 B | 172,315 B |
+| Dense hits, peak traced Python allocations | 955,012 B | 192,562 B |
+
+These are synthetic, local retrieval measurements, not browser latency, D1
+reads, inference speed or a Production-wide improvement. The script times
+without tracing and measures memory separately:
+
+```sh
+git show ba24d95f33e91eac44a382e4b38abb66c1433345:web/vercel-office/scientific_knowledge.py > /tmp/office-bm25-before.py
+python web/vercel-office/benchmark_knowledge_passages.py /tmp/office-bm25-before.py
+```
