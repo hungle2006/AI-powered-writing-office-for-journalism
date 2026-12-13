@@ -28,9 +28,13 @@ Production server environment (not frontend):
 
 No GitHub token is sent to external artifact hosts. Never send private research
 data or credentials as workflow inputs; even private runs have retained event
-metadata. Ticket expires after 30 minutes; it is in browser memory only.
-A page reload loses the ticket. The queue check is advisory, workflow concurrency
-limits simultaneous jobs; no automatic replay after uncertain dispatch.
+metadata. An owner-bound ticket expires after 30 minutes. The Cloud panel
+keeps only the ticket, expiry and owner binding in same-tab session storage
+to survive reload; it never stores the query or candidate results. If the
+dispatch receipt is lost, a temporary local marker prevents resending from
+that tab and asks the owner to inspect GitHub. This is not a durable cross-device
+job ledger. The queue check is advisory; workflow concurrency limits running jobs.
+A configured workflow does not prove that a self-hosted machine is online.
 This source repo does not provision a private repository, register a runner,
 set secrets, or enable the adapter. Real acceptance is separate.
 GitHub terms: https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features

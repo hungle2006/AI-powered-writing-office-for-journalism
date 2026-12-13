@@ -3,10 +3,21 @@ import assert from 'node:assert/strict';
 import {createNativeSearchPanel} from './public/native-search-panel.mjs';
 
 const owner = '11111111-1111-1111-1111-111111111111';
-function fixture(api) {
+function memoryStorage(){
+ const data=new Map();
+ return {getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),data};
+}
+const startResult={status:'queued',ticket:'signed',run_id:42,expires_at:2500};
+const runnerReady={enabled:true,mode:'private_owned_runner',destination:'owner/private'};
+async function sendRunner(panel,n){
+ panel.setUser({id:owner});n('mode').value='runner';n('mode').onchange();await n('check').onclick();
+ n('query').value='public query';n('query').oninput();n('consent').checked=true;n('consent').onchange();
+ return n('run').onclick();
+}
+function fixture(api, storage=memoryStorage(), now=()=>1000) {
   const nodes = new Map();
   const get = name => nodes.get(name) ?? nodes.set(name,{value:'',disabled:false,checked:false}).get(name);
-  const panel = createNativeSearchPanel(get, api, () => false);
+  const panel = createNativeSearchPanel(get, api, () => false, storage, now);
   const n = id => get('native-search-'+id);
   return {panel,n};
 }
@@ -127,7 +138,7 @@ test('private runner submits exact approved query once, polls without repeating 
  const {panel,n}=fixture(async(name,payload)=>{
   calls.push({name,payload});
   if(name==='search_runner_status')return {enabled:true,mode:'private_owned_runner',destination:'owner/private'};
-  if(name==='search_runner_start')return {status:'queued',ticket:'signed',run_id:42};
+  if(name==='search_runner_start')return startResult;
   return {status:'completed',run_id:42,results:[{title:'Candidate',url:'https://example.org/'}]};
  });
  panel.setUser({id:owner});n('mode').value='runner';n('mode').onchange();await n('check').onclick();
@@ -137,4 +148,63 @@ test('private runner submits exact approved query once, polls without repeating 
  assert.deepEqual(calls.map(x=>x.name),['search_runner_status','search_runner_start','search_runner_result']);
  assert.equal(calls[1].payload.destination,'owner/private');assert.equal(calls[2].payload.ticket,'signed');
  assert.match(n('result').textContent,/Candidate/);
+});
+
+test('reload restores only the same account and never sends a query without a new action',async()=>{
+ const storage=memoryStorage(),calls=[];
+ const api=async(name,payload)=>{
+  calls.push([name,payload]);
+  if(name==='search_runner_status')return runnerReady;
+  if(name==='search_runner_start')return startResult;
+  return {status:'preparing',run_id:42};
+ };
+ const initial=fixture(api,storage);
+ await sendRunner(initial.panel,initial.n);
+ const stored=JSON.parse([...storage.data.values()][0]);
+ assert.deepEqual(stored,{owner,ticket:'signed',expires:2500});
+ assert.doesNotMatch(JSON.stringify(stored),/public query/);
+ const other=fixture(api,storage);
+ other.panel.setUser({id:'22222222-2222-2222-2222-222222222222'});
+ assert.equal(other.n('runner-poll').hidden,true);
+ const reload=fixture(api,storage);
+ reload.panel.setUser({id:owner});
+ assert.equal(reload.n('query').value,'');
+ assert.equal(reload.n('consent').checked,false);
+ assert.equal(calls.length,2);
+ assert.match(reload.n('status').textContent,/khôi phục/);
+ await reload.n('runner-poll').onclick();
+ assert.deepEqual(calls[2],['search_runner_result',{expected_owner:owner,consent:true,ticket:'signed'}]);
+ assert.match(reload.n('status').textContent,/đang chuẩn bị/);
+ const expired=fixture(api,storage,()=>2500);
+ expired.panel.setUser({id:owner});
+ assert.equal(expired.n('runner-poll').hidden,true);
+ assert.equal(storage.data.size,0);
+ assert.equal(calls.length,3);
+});
+
+test('ambiguous dispatch blocks another dispatch in the same tab after reload', async()=>{
+ const storage=memoryStorage(),writes=[];
+ const api=async(name,payload)=>{
+  if(name==='search_runner_status')return runnerReady;
+  writes.push(payload);
+  throw Error('connection lost');
+ };
+ const before=fixture(api,storage);
+ await sendRunner(before.panel,before.n);
+ assert.match(before.n('status').textContent,/Chưa xác định/);
+ assert.deepEqual(JSON.parse([...storage.data.values()][0]),{owner,ticket:'',expires:2800});
+ const after=fixture(api,storage);
+ await sendRunner(after.panel,after.n);
+ assert.equal(after.n('run').disabled,true);
+ assert.equal(after.n('runner-poll').hidden,true);
+ assert.equal(writes.length,1);
+});
+
+test('inaccessible tab storage fails closed before sending any job', async()=>{
+ const storage={getItem(){throw Error('denied')},setItem(){throw Error('denied')}};
+ const calls=[];
+ const x=fixture(async name=>{calls.push(name);return runnerReady},storage);
+ await sendRunner(x.panel,x.n);
+ assert.deepEqual(calls,['search_runner_status']);
+ assert.match(x.n('status').textContent,/Chưa gửi công việc/);
 });
