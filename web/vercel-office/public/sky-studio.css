@@ -106,8 +106,7 @@ body.editorial-studio {
 }
 .editorial-studio .stage #team-toggle { min-height: 44px; border-radius: 14px; padding: 12px 20px; }
 .editorial-studio .studio-dock { bottom: 28px; border-radius: 18px; padding: 5px 7px; gap: 7px; }
-.editorial-studio .studio-dock button,
-.editorial-studio .stage .dock-settings summary {
+.editorial-studio .studio-dock button {
   color: #3c576d;
   background: transparent;
   border-color: transparent;
@@ -115,15 +114,10 @@ body.editorial-studio {
   font-size: 14px;
 }
 .editorial-studio .studio-dock button { padding: 12px 16px; min-height: 44px; }
-.editorial-studio .dock-group { border-color: #54718e24; }
 .editorial-studio .stage button:hover { background: #c9dce75c; border-color: #688da42b; }
 .editorial-studio .stage button[aria-pressed=true] { color: #234e6a; background: #cddfea9c; border-color: #9db8c954; }
-.editorial-studio .dock-settings summary { min-width: 44px; height: 44px; border-radius: 12px; }
 .editorial-studio .scene-bottom { bottom: 98px; }
 .editorial-studio .scene-bottom span { color: #526d82; background: #f8fbfdad; font-size: 12px; }
-.editorial-studio .dock-menu { color: #29445a; background: #f6fafff5; border-color: #fff; box-shadow: 0 12px 40px #35546f24; }
-.editorial-studio .dock-menu button { color: #3c576d; border-color: #54718e24; background: #ffffffa6; }
-.editorial-studio .dock-menu .workflow summary { color: #4b667b; background: none; }
 .editorial-studio #team-drawer { top: 100px; bottom: 104px; right: 36px; }
 .editorial-studio .drawer-heading h2 { font-size: 23px; color: #29445a; }
 .editorial-studio .stage #team-close { color: #3c576d; background: transparent; border-color: #54718e24; }
@@ -172,11 +166,9 @@ body.editorial-studio {
   .editorial-studio .stage #team-toggle { padding: 11px 13px; font-size: 14px; }
   .editorial-studio .studio-dock { bottom: max(18px, env(safe-area-inset-bottom)); padding: 5px; gap: 3px; max-width: calc(100% - 20px); }
   .editorial-studio .studio-dock button { padding: 12px 8px; font-size: 13px; }
-  .editorial-studio .dock-group { padding-right: 3px; }
   .editorial-studio .scene-bottom { bottom: 90px; }
   .editorial-studio #team-drawer { top: 84px; bottom: 88px; right: 12px; width: min(340px, calc(100% - 24px)); }
   .editorial-studio #writing-panel { min-height: calc(100dvh - 112px); padding: 22px 18px; }
-  .editorial-studio .dock-menu { max-height: 48dvh; }
 }
 @media(max-width:370px) {
   .editorial-studio .studio-header { padding-inline: 12px; }
@@ -186,5 +178,4 @@ body.editorial-studio {
   .editorial-studio .scene-top { left: 16px; right: 16px; }
   .editorial-studio .campus-label h2 { font-size: 20px; }
   .editorial-studio .studio-dock button { padding-inline: 5px; font-size: 12px; }
-  .editorial-studio .dock-settings summary { min-width: 36px; }
 }
