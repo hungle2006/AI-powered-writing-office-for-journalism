@@ -21,6 +21,31 @@ try{
    page.on('pageerror',e=>errors.push(e.message));
    page.on('request',r=>{if(/\/(?:characters|textures|room|details)\//.test(new URL(r.url()).pathname))heavy++});
    await page.route('**/app.mjs?*',async route=>{imports++;await route.fulfill({contentType:'text/javascript',body:'window.fixtureOfficeLoaded=true;'})});
+   if(viewport.width>=1024 && !process.env.OFFICE_AGENT_READER_ONLY){
+    await page.setViewportSize({width:viewport.width,height:680});
+    await page.goto(origin+'/',{waitUntil:'load'});
+    await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
+    const panel=page.locator('#office-panel');
+    const scroll=await panel.evaluate(el=>({
+     overflow:getComputedStyle(el).overflowY,
+     hidden:getComputedStyle(el).scrollbarWidth==='none'||getComputedStyle(el,'::-webkit-scrollbar').display==='none',
+     extent:el.scrollHeight-el.clientHeight,
+     gutter:el.offsetWidth-el.clientWidth,
+    }));
+    assert.equal(scroll.overflow,'auto');
+    assert.equal(scroll.hidden,true,'dashboard should not paint a scrollbar');
+    assert.equal(scroll.gutter,0,'hidden scrollbar should not reserve a gutter');
+    assert.ok(scroll.extent>20,'fixture must have content below the fold');
+    await page.locator('#dashboard-write').focus();
+    await page.keyboard.press('PageDown');
+    await page.waitForFunction(()=>document.getElementById('office-panel').scrollTop>20);
+    await page.keyboard.press('PageUp');
+    await page.waitForFunction(()=>document.getElementById('office-panel').scrollTop<1);
+    await page.locator('.editorial-shortcuts li').last().scrollIntoViewIfNeeded();
+    assert.ok(await panel.evaluate(el=>el.scrollTop>20),'last shortcut can be reached');
+    await page.setViewportSize(viewport);
+    console.log('DASHBOARD_SCROLL PASS hidden track, keyboard up/down, last shortcut reachable');
+   }
    if(viewport.width<1000 && !process.env.OFFICE_AGENT_READER_ONLY){
    await page.goto(origin+'/',{waitUntil:'load'});
    await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();

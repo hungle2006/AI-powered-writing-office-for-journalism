@@ -1,4 +1,15 @@
 /* Dashboard composition only: the workspace navigation and editor are separate. */
+/* No visible desktop track, but keep the native scroll container and inputs.
+   In forced-colors mode, leave the system scrollbar available. */
+@media (min-width: 1024px) and (forced-colors: none) {
+  html body.editorial-studio[data-v24-view="dashboard"] #office-panel {
+    scrollbar-width: none;
+  }
+  html body.editorial-studio[data-v24-view="dashboard"] #office-panel::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 #office-panel .overview-rev {
   --overview-line: #8799c145;
   --overview-ink: #f2f3fc;
