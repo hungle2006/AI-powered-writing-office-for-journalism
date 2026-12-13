@@ -8,7 +8,7 @@ baseline = db.execute("SELECT id, owner_id, payload, revision FROM projects").fe
 for _ in range(2):
     for name in ('migration-ai-ledger.sql', 'migration-devices.sql', 'migration-ai-tasks.sql', 'migration-ai-reviews.sql',
                  'migration-ai-workflows.sql', 'migration-workflow-runtime.sql', 'migration-workflow-background.sql',
-                 'migration-workflow-background-model.sql', 'migration-ai-provider-admission.sql'):
+                 'migration-workflow-background-model.sql', 'migration-ai-provider-admission.sql', 'migration-research-runner-claims.sql'):
         db.executescript(pathlib.Path(__file__).with_name(name).read_text())
 assert db.execute("SELECT id, owner_id, payload, revision FROM projects").fetchall() == baseline
 assert db.execute("PRAGMA integrity_check").fetchall() == [('ok',)]

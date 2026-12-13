@@ -138,6 +138,14 @@ export async function dispatch(d,db,env,ctx){
  if(!u||!allowedEmail(env,u.email))fail(401,'Cần đăng nhập Google');const owner=u.id;
  if(action==='status')return {user:userView(u),configured:true};
  if(['device_begin','device_list','device_revoke'].includes(action))return deviceAction(db,owner,d,now);
+ if(action==='research_runner_claim'){
+  if(d.expected_owner!==owner||Object.keys(d).length!==3)fail(409,'Cần xác nhận đúng tài khoản runner');
+  // Atomic per-owner cooldown; the only stored fields are owner and expiry.
+  const row=await q(`INSERT INTO research_runner_claims(owner_id,expires_at) VALUES(?,?)
+   ON CONFLICT(owner_id) DO UPDATE SET expires_at=excluded.expires_at
+   WHERE research_runner_claims.expires_at<=? RETURNING expires_at`,owner,now+1800,now).first();
+  return {claimed:!!row};
+ }
  if(action==='ai_provider_reserve')return providerAdmission(db,env,owner,d,now);
  if(['ai_decision_bind_task','ai_decision_bind','ai_decision_reserve','ai_decision_finish','ai_decision_get','ai_decision_list','ai_decision_cache','ai_decision_delete'].includes(action))return decisionAction(db,env,owner,d,now);
  if(action.startsWith('ai_workflow_runtime_')||action.startsWith('ai_workflow_memory_')||['ai_workflow_create','ai_workflow_get','ai_workflow_list'].includes(action)){

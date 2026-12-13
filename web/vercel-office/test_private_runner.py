@@ -3,10 +3,18 @@ import io
 import json
 import unittest
 import zipfile
+from unittest.mock import patch
 import private_runner as r
-from search_gateway import dispatch_runner,Problem
+from search_gateway import dispatch,dispatch_runner,Problem
 ENV={"OFFICE_RUNNER_ENABLED":"1","OFFICE_RUNNER_OWNED_COMPUTE_CONFIRMED":"1","OFFICE_RUNNER_PRIVATE_REPO":"owner/private","OFFICE_RUNNER_GITHUB_TOKEN":"x"*40,"OFFICE_RUNNER_TICKET_KEY":"a"*64,"OFFICE_RUNNER_REF_SHA":"b"*40,"OFFICE_SEARCH_OWNERS":"11111111-1111-1111-1111-111111111111"}
 OWNER=ENV["OFFICE_SEARCH_OWNERS"]
+def start_preflight(repo,path):
+    if not path:return {"private":True,"visibility":"private","full_name":repo}
+    if path.startswith("/git/ref/"):return {"object":{"type":"commit","sha":"b"*40}}
+    if path.endswith("office-research.yml"):return {"path":".github/workflows/office-research.yml","state":"active","id":9}
+    if path.endswith("runs?per_page=10"):return {"workflow_runs":[]}
+    raise AssertionError(path)
+
 class RunnerTest(unittest.TestCase):
     def test_public_repo_fails_before_dispatch(self):
         calls=[]
@@ -33,13 +41,53 @@ class RunnerTest(unittest.TestCase):
         b=io.BytesIO()
         with zipfile.ZipFile(b,"w") as z:z.writestr("result.json",json.dumps({"schema":"office.private-runner-discovery.v1","query_sha256":hashlib.sha256(q.encode()).hexdigest(),"results":[{"title":"Test","url":"https://example.org/"}]}))
         common={"expected_owner":OWNER,"consent":True}
-        start=r.dispatch("search_runner_start",{"action":"search_runner_start",**common,"query":q,"destination":"owner/private"},OWNER,ENV,t,clock=lambda:1)
+        start=r.dispatch("search_runner_start",{"action":"search_runner_start",**common,"query":q,"destination":"owner/private"},OWNER,ENV,t,clock=lambda:1,claim=lambda:True)
         self.assertEqual((start["run_id"], start["expires_at"]),(42,1801))
         d={"action":"search_runner_result",**common,"ticket":start["ticket"]}
         res=r.dispatch("search_runner_result",d,OWNER,ENV,t,lambda _:b.getvalue(),clock=lambda:2)
         self.assertEqual(res["results"][0]["verification"],"discovery_only_not_evidence")
         with self.assertRaises(r.RunnerProblem):r.dispatch("search_runner_result",{**d,"ticket":start["ticket"]+"x"},OWNER,ENV,t,clock=lambda:2)
         self.assertEqual(sum(x.endswith("dispatches") for x in calls),1)
+
+    def test_busy_claim_and_unknown_post_do_not_resubmit(self):
+        d={"action":"search_runner_start","expected_owner":OWNER,"consent":True,
+           "query":"public topic","destination":"owner/private"}
+        held=False
+        sent=[]
+        def claim():
+            nonlocal held
+            acquired=not held
+            held=True
+            return acquired
+        def transport(repo,token,path,*args):
+            if path.endswith("/dispatches"):
+                self.assertTrue(held)
+                sent.append(path)
+                raise r.RunnerProblem(503,"Unknown dispatch")
+            return start_preflight(repo,path)
+        for guard,expected in [(None,503),(claim,503),(claim,409)]:
+            with self.assertRaises(r.RunnerProblem) as err:
+                r.dispatch(d["action"],d,OWNER,ENV,transport,claim=guard)
+            self.assertEqual(err.exception.status,expected)
+        self.assertEqual(len(sent),1)
+
+    def test_gateway_claim_receipt_is_owner_bound_and_fail_closed(self):
+        d={"action":"search_runner_start","expected_owner":OWNER,"consent":True,
+           "query":"public topic","destination":"owner/private"}
+        real_dispatch=r.dispatch
+        for receipt,expected in (({"claimed":False},409),({"claimed":1},502),
+                                 ({"claimed":True,"extra":"field"},502),(None,502)):
+            def bridge(action,**kw):
+                self.assertEqual(action,"research_runner_claim")
+                self.assertEqual(kw,{"token_hash":"session-hash","expected_owner":OWNER})
+                return receipt
+            def adapter(action,data,owner,env,claim):
+                return real_dispatch(action,data,owner,env,
+                                  lambda repo,token,path:start_preflight(repo,path),claim=claim)
+            with patch("private_runner.dispatch",side_effect=adapter):
+                with self.assertRaises(Problem) as err:
+                    dispatch(d,"session-hash",bridge,lambda *_:OWNER,ENV)
+                self.assertEqual(err.exception.status,expected)
 
     def test_job_status_preserves_uncertainty_and_terminal_states(self):
         d={"action":"search_runner_result","expected_owner":OWNER,"consent":True,

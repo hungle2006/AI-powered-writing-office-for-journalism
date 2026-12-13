@@ -26,6 +26,15 @@ Production server environment (not frontend):
 - OFFICE_RUNNER_OWNED_COMPUTE_CONFIRMED=1 only after verifying operator-owned compute
 - OFFICE_RUNNER_ENABLED=1 only after actual owner acceptance
 
+Before enabling Production, apply the additive
+`backend/cloudflare/migration-research-runner-claims.sql` to the existing Google
+Worker D1 and deploy the compatible Worker. The gateway requires a committed
+owner-scoped claim before it can dispatch. Two tabs or devices cannot each
+submit during the same 30-minute window. The slot stays held even if GitHub's
+response is unclear; no automatic replay occurs and the owner should inspect
+GitHub before submitting again. Only owner ID and expiry are stored, one row
+per owner. The claim is a dispatch guard, not a shared job/result ledger.
+
 No GitHub token is sent to external artifact hosts. Never send private research
 data or credentials as workflow inputs; even private runs have retained event
 metadata. An owner-bound ticket expires after 30 minutes. The Cloud panel
