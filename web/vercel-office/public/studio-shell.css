@@ -103,13 +103,13 @@ html body.studio-shell-v2 :is(a,button,summary,input,select,textarea,[tabindex])
   outline-offset: 3px !important;
 }
 .studio-shell-v2 :is([disabled],[aria-disabled="true"]) { cursor: not-allowed; }
-html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#google-login,#desktop-download a,.primary-link,.harness-primary,.primary):not([hidden]) {
+html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download a,.primary-link,.harness-primary,.primary):not([hidden]) {
   background: var(--studio-accent) !important; color: var(--studio-ink-on-accent) !important;
   border-color: var(--studio-accent) !important; border-radius: var(--radius-md);
   min-height: var(--studio-control);
 }
-html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#google-login,#desktop-download a,.primary-link,.harness-primary,.primary):not([hidden]):hover:not(:disabled) { filter: brightness(1.06); }
-html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#google-login,#desktop-download a,.primary-link,.harness-primary,.primary):is(:disabled,[aria-disabled="true"]) { opacity: .65; }
+html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download a,.primary-link,.harness-primary,.primary):not([hidden]):hover:not(:disabled) { filter: brightness(1.06); }
+html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download a,.primary-link,.harness-primary,.primary):is(:disabled,[aria-disabled="true"]) { opacity: .65; }
 @media (max-width: 1199px) {
   html body.studio-shell-v2[data-office-palette] > header.office-global-header {
     grid-template-columns: minmax(0, 1fr) var(--studio-status-slot) !important;

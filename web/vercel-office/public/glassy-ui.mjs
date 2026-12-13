@@ -6,7 +6,8 @@ $('calendar-weekday').textContent=new Intl.DateTimeFormat('vi-VN',{weekday:'long
 $('calendar-month').textContent=new Intl.DateTimeFormat('vi-VN',{month:'long',year:'numeric'}).format(now);
 $('calendar-week').replaceChildren();
 for(let i=-3;i<=3;i++){const day=new Date(now);day.setDate(now.getDate()+i);const el=document.createElement('span');const label=document.createElement('small');label.textContent=['CN','T2','T3','T4','T5','T6','T7'][day.getDay()];const num=document.createElement('b');num.textContent=day.getDate();el.append(label,num);if(i===0){el.className='is-today';el.setAttribute('aria-current','date')} $('calendar-week').append(el)}
-function stats(){try{const data=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');const projects=Array.isArray(data)?data:[];$('stat-drafts').textContent=projects.filter(p=>p.topic?.trim()||p.draft?.trim()).length;$('stat-sources').textContent=projects.reduce((n,p)=>n+(Array.isArray(p.sources)?p.sources.filter(s=>s.title?.trim()||s.text?.trim()).length:0),0);$('stat-approved').textContent=projects.filter(p=>p.status==='approved').length}catch{for(const id of ['stat-drafts','stat-sources','stat-approved'])$(id).textContent='—'}}
+function showEmptyProjectAction(){const link=$('dashboard-empty-cta');if(link)link.hidden=$('stat-drafts').textContent!=='0'}
+function stats(){try{const data=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');const projects=Array.isArray(data)?data:[];$('stat-drafts').textContent=projects.filter(p=>p.topic?.trim()||p.draft?.trim()).length;$('stat-sources').textContent=projects.reduce((n,p)=>n+(Array.isArray(p.sources)?p.sources.filter(s=>s.title?.trim()||s.text?.trim()).length:0),0);$('stat-approved').textContent=projects.filter(p=>p.status==='approved').length}catch{for(const id of ['stat-drafts','stat-sources','stat-approved'])$(id).textContent='—'}finally{showEmptyProjectAction()}}
 let statsQueued=false;function queueStats(){if(statsQueued||document.body.dataset.v24View!=='dashboard')return;statsQueued=true;requestAnimationFrame(()=>setTimeout(()=>{statsQueued=false;if(document.body.dataset.v24View==='dashboard')stats()},0))}
 window.addEventListener('office-projects-saved',queueStats);window.addEventListener('storage',queueStats);
 for(const id of ['office-tab','writing-tab'])$(id).addEventListener('click',()=>{if(window.scrollY!==0)window.scrollTo({top:0,behavior:'instant'})});
@@ -33,6 +34,20 @@ if(compactShell){
   }
   compactShell.prepend(nav);selectPane('prepare');
   $('dashboard-write').addEventListener('click',()=>{selectPane('prepare');if(mobile.matches)$('topic').focus({preventScroll:true})});
+  for(const link of document.querySelectorAll('[data-desk-target]'))link.addEventListener('click',event=>{
+    if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    const target=$(link.dataset.deskTarget);
+    if(!target)return;
+    event.preventDefault();
+    $('writing-tab').click();
+    selectPane(target.id==='draft-read'?'draft':'prepare');
+    requestAnimationFrame(()=>{
+      // Follow the native control's state; a full source list disables adding another.
+      const focus=target.disabled?$('topic'):target;
+      focus.focus({preventScroll:true});
+      focus.scrollIntoView({block:'nearest',behavior:'instant'});
+    });
+  });
   $('new-project').addEventListener('click',()=>{if(mobile.matches){selectPane('prepare');$('topic').focus({preventScroll:true})}});
   $('writing-tab').addEventListener('click',()=>{if(mobile.matches&&!compactShell.dataset.compactPane)selectPane('prepare')});
   $('project-list').addEventListener('click',e=>{if(mobile.matches&&e.target.closest('.project-entry')){selectPane('prepare');$('topic').focus({preventScroll:true})}});
@@ -81,16 +96,11 @@ function selectRequestedView(){
 selectRequestedView();
 window.addEventListener('hashchange',selectRequestedView);
 
-// One scroll owner for preparation fields; keep the run action visible.
+// Keep the first-paint preparation field wrapper and reset any supported scroll owner.
 const preparePane=document.querySelector('.prepare-pane');
-if(preparePane&&!preparePane.querySelector('.prepare-fields')){
- const fields=document.createElement('div');fields.className='prepare-fields';
- const action=preparePane.querySelector('.prepare-action');
- for(const child of [...preparePane.children]){
-  if(child===action||child.id==='editor-status'||child.classList.contains('writing-prepare-heading'))continue;
-  fields.append(child);
- }
- preparePane.insertBefore(fields,action);
- document.getElementById('new-project')?.addEventListener('click',()=>{fields.scrollTop=0;});
- document.querySelector('.compact-editor-nav')?.addEventListener('click',()=>{fields.scrollTop=0;});
+const prepareFields=preparePane?.querySelector('.prepare-fields');
+if(prepareFields){
+  const reset=()=>{preparePane.scrollTop=0;prepareFields.scrollTop=0};
+  $('new-project')?.addEventListener('click',reset);
+  document.querySelector('.compact-editor-nav')?.addEventListener('click',reset);
 }

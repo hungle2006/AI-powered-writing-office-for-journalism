@@ -190,3 +190,42 @@ html body.editorial-studio #writing-panel :is(.writing-source-field :is(input,te
   html body.editorial-studio #writing-panel .writing-review-actions:not([hidden]) {flex:1 1 100%}
   html body.editorial-studio #writing-panel .writing-review-actions button:not([hidden]) {flex:1 1 min(100%,128px)}
 }
+
+/* The workspace scrolls as one document on desktop too. Keeping the action in
+   normal flow makes long source lists, zoom and short browser windows safe. */
+html body.editorial-studio #writing-panel .prepare-action {
+ position:static!important;inset:auto!important;flex:0 0 auto;
+ padding:12px 0 0;margin:14px 0 0;background:transparent!important;
+}
+html body.editorial-studio #writing-panel .prepare-fields > * {min-width:0}
+html body.editorial-studio #writing-panel .draft-pane .paper:has(#draft-preview:not([hidden]) .empty-draft) {
+ min-height:220px!important;overflow:visible!important;flex:none!important;
+}
+html body.editorial-studio #writing-panel .empty-draft {
+ overflow:visible!important;height:auto!important;max-height:none!important;
+ white-space:normal;overflow-wrap:anywhere;
+}
+@media(min-width:1051px) {
+ html body.editorial-studio:has(#writing-panel:not([hidden])) {
+  height:auto!important;min-height:100dvh;overflow-y:auto!important;
+ }
+ html body.editorial-studio #writing-panel:not([hidden]) {
+  display:block;flex:none;height:auto!important;min-height:0;max-height:none;overflow:visible;
+ }
+ html body.editorial-studio #writing-panel .editor-shell {
+  grid-template-columns:minmax(165px,.66fr) minmax(0,3fr);
+  align-items:start;height:auto!important;max-height:none!important;overflow:visible;
+ }
+ html body.editorial-studio #writing-panel .editor-main {
+  grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  align-items:start;height:auto!important;max-height:none!important;overflow:visible;
+ }
+ html body.editorial-studio #writing-panel :is(.projects,.prepare-pane,.draft-pane,.prepare-fields) {
+  flex:none;height:auto!important;max-height:none!important;min-height:0;overflow:visible;
+ }
+ html body.editorial-studio #writing-panel .projects {position:static;inset:auto}
+ html body.editorial-studio #writing-panel .prepare-fields {padding-inline-end:0}
+ html body.editorial-studio #writing-panel .draft-pane .paper {
+  flex:none;min-height:220px;max-height:none;overflow-y:visible;
+ }
+}

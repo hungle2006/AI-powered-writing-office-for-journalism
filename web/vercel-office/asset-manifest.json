@@ -388,8 +388,8 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 7932,
-      "sha1": "b4605bf0010c9211f5aa0c76349de8a126ef7bdb"
+      "size": 8451,
+      "sha1": "ed293866d958a7c265c7c40f3fc4f1d803904877"
     },
     {
       "path": "harness-citation-review.mjs",
@@ -483,8 +483,8 @@
     },
     {
       "path": "index.html",
-      "size": 16430,
-      "sha1": "f6f362816279a7a80f01c5de1788243b3b0c4288"
+      "size": 17379,
+      "sha1": "f31f89db750e9e0d508788b8209438db082f26cc"
     },
     {
       "path": "live-ai.css",
@@ -548,8 +548,8 @@
     },
     {
       "path": "performance.css",
-      "size": 627,
-      "sha1": "c68685166970108c3875f4272d1c11c1a1a4eb7e"
+      "size": 3589,
+      "sha1": "d3f2a056d386d04db0dd12f5e5f606c9016ed798"
     },
     {
       "path": "replay.mjs",
@@ -598,8 +598,8 @@
     },
     {
       "path": "studio-shell.css",
-      "size": 7936,
-      "sha1": "d386a57a7cdba4e24a567444a7c202c43d182fb3"
+      "size": 7894,
+      "sha1": "6f2fc438407c32f2a07307784571fdff4a3f9b6b"
     },
     {
       "path": "studio-ui.mjs",
@@ -843,8 +843,8 @@
     },
     {
       "path": "writing-desk.css",
-      "size": 12787,
-      "sha1": "1fdba9f17b8788df322ee3667b7a009ec3863cf5"
+      "size": 14808,
+      "sha1": "c50dfd1126f6a8d7b95467034f7c640bbe241856"
     }
   ]
 }
