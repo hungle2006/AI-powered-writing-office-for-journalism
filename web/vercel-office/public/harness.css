@@ -170,7 +170,7 @@
 /* Agent and Harness share the navigation between their two work surfaces,
    separate from the application-wide navigation and its responsive menu. */
 :is(.agent-studio,.harness-studio) .coordination-nav {
- display:inline-grid;width:min(100%,20rem);max-width:100%;
+ display:inline-grid;width:min(100%,320px);max-width:100%;
  grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;margin:0 0 16px;
  background:var(--studio-surface,#172438);border:1px solid var(--studio-border,#455b76);border-radius:12px;
 }
