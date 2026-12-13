@@ -83,3 +83,13 @@ landing-page code for a **separate** approval. The lookup never fetches the
 landing page or PDF, never promotes metadata to evidence, and does not infer
 a reuse license when the provider has no recognized value. A PDF-only record
 does not become an HTML read target. See [Unpaywall's response contract](https://unpaywall.org/data-format).
+
+### Common Crawl capture selection
+
+An exact URL lookup inspects at most 20 rows of one bounded index response.
+It reports distinct, valid capture times and can identify the newest unambiguous
+HTML/text candidate in that sample. Candidate selection checks the collection
+path, digest, offset and compressed size before considering a pointer. The
+receipt exposes neither the storage path nor byte range. It stays
+`lookup_only_not_evidence`; no WARC, archive fallback, model, or cache is used.
+See the [Common Crawl CDXJ contract](https://www.commoncrawl.org/cdxj-index).

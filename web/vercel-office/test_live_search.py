@@ -257,3 +257,60 @@ class LiveSearchTest(unittest.TestCase):
                                 "version":["invalid"]}})
         self.assertIsNone(result["open_access"]["candidate"]["reported_license"])
         self.assertIsNone(result["open_access"]["candidate"]["version"])
+
+    def test_common_crawl_selects_exact_unambiguous_bounded_capture_without_warc_fetch(self):
+        import json
+        from live_retrieval import archive_lookup
+        from urllib.parse import parse_qs, urlsplit
+        url="https://example.org/public"
+        collection="CC-MAIN-2025-43"
+        path=f"crawl-data/{collection}/segments/1759648219201.41/warc/CC-MAIN-20251016192109-20251016222109-00998.warc.gz"
+        record={"url":url,"status":"200","timestamp":"20251016192109","mime":"text/html",
+                "filename":path,"digest":"A"*32,"length":"1024","offset":"12345"}
+        rows=[{**record,"timestamp":"20251019190000","filename":"https://example.org/untrusted.warc.gz"},
+              {**record,"timestamp":"20251018190000","offset":"1234"},
+              {**record,"timestamp":"20251018190000","offset":"1235"},
+              {**record,"timestamp":"20251017190000","mime-detected":"application/pdf"},
+              {**record,"timestamp":"20251016193000","length":"512001"},
+              {**record,"timestamp":"20250230123000"},record,record,
+              {**record,"url":url+"/other","timestamp":"20251020190000"}]
+        calls=[]
+        def collections(endpoint,headers):
+            calls.append(endpoint)
+            self.assertEqual(endpoint,"https://index.commoncrawl.org/collinfo.json")
+            return [{"id":collection,"cdx-api":"https://example.org/ignored"}]
+        def records(endpoint,headers,**kwargs):
+            calls.append(endpoint)
+            parsed=urlsplit(endpoint)
+            self.assertEqual(parsed.hostname,"index.commoncrawl.org")
+            self.assertEqual(parse_qs(parsed.query)["url"],[url])
+            self.assertEqual(parse_qs(parsed.query)["matchType"],["exact"])
+            self.assertNotIn("Range",headers)
+            self.assertEqual(kwargs["limit"],256_000)
+            return "\n".join(map(json.dumps,rows)).encode(),"text/plain","",None
+        r=archive_lookup(url,collections,records)
+        self.assertEqual(r["archive"],{"collection":collection,"exact_capture_count":5,
+                                       "latest_candidate_utc":"20251016192109"})
+        self.assertEqual(r["verification"],"lookup_only_not_evidence")
+        self.assertNotIn(path,repr(r))
+        self.assertNotIn("read_target",r)
+        self.assertEqual(len(calls),2)
+
+    def test_common_crawl_distinguishes_no_match_from_invalid_index_or_rate_limit(self):
+        from live_retrieval import archive_lookup
+        url="https://example.org/public"
+        for bad in ([1],[{"id":"CC-MAIN-2025-99"}],[{"id":"CC-MAIN-2025-43/other"}]):
+            with self.assertRaises(ValueError):
+                archive_lookup(url,lambda *a:bad,lambda *a,**k:self.fail("Invalid collection reached network"))
+        valid=lambda *a:[{"id":"CC-MAIN-2025-43"}]
+        def unavailable(code):
+            def fetch(*args,**kwargs):raise live_search.Unavailable(code)
+            return fetch
+        r=archive_lookup(url,valid,unavailable("http_404"))
+        self.assertEqual(r["archive"]["exact_capture_count"],0)
+        self.assertIsNone(r["archive"]["latest_candidate_utc"])
+        with self.assertRaises(live_search.Unavailable) as limited:
+            archive_lookup(url,valid,unavailable("http_429"))
+        self.assertEqual(limited.exception.code,"http_429")
+        with self.assertRaises(ValueError):
+            archive_lookup(url,valid,lambda *a,**k:(b"[]","text/plain","",None))
