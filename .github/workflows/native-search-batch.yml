@@ -6,6 +6,7 @@ on:
       - '.github/workflows/native-search-batch.yml'
       - 'services/search_engine/**'
       - 'backend/native-search/**'
+      - 'tests/local_engine/test_reviewed_sources.py'
       - 'web/vercel-office/search_gateway.py'
       - 'web/vercel-office/test_search_gateway.py'
 permissions:
@@ -30,9 +31,10 @@ jobs:
       - name: Test Worker and native gateway with FTS5
         run: |
           node --test backend/native-search/worker.test.mjs
+          python -m unittest discover -s tests/local_engine -p test_reviewed_sources.py
           (cd web/vercel-office && python -m unittest test_search_gateway)
       - name: Collect reviewed public snapshots
-        run: python -m services.search_engine.batch --corpus --output "$RUNNER_TEMP/native-search-batch.json"
+        run: python -m services.search_engine.batch --corpus --include-vgp --output "$RUNNER_TEMP/native-search-batch.json"
       - name: Validate snapshot against the Cloudflare import contract
         run: python backend/native-search/prepare_batch.py --corpus "$RUNNER_TEMP/native-search-batch.json" >/dev/null
       - uses: actions/upload-artifact@v4

@@ -1,3 +1,23 @@
+# Proposed expansion · VGP 2024 population observation
+
+Batch v3 keeps the three v2 URLs and adds one fixed
+[VGP report](https://en.baochinhphu.vn/viet-nams-population-ranks-third-in-southeast-asia-111250107151701807.htm)
+of the General Statistics Office population count on 1 April 2024. The collector
+requires the exact date, subject and attribution in the fetched page; it emits
+a short attributed factual paraphrase and the original-body SHA, not article
+text. Existing pinned HTTPS, robots, pacing, no-redirect and noindex gates apply.
+VGP and WDI present different reference periods; they are not interchangeable
+or demonstrated to have independent underlying inputs.
+
+The GitHub workflow produces a candidate, not live activation. Deploy the
+reviewed Worker allowlist while v2 remains active; then review the v3 artifact
+and activate it in the dedicated Native Search D1 using the validated atomic
+batch. Do not change the Worker routing flag from 2. Keep the prior v2 packet;
+on rollback restore the three active rows and FTS before reverting the Worker.
+Test both old and new queries; preserve immutable snapshots.
+
+---
+
 # Current reviewed Production corpus · verified 2026-12-13
 
 The dedicated Worker is serving corpus v2. A read-only deployment and D1

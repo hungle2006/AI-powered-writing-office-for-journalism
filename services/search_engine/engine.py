@@ -72,7 +72,7 @@ class Engine:
             if status in (404,410):
                 robot.parse(["User-agent: *","Disallow:"])
             elif status==200:
-                rules=raw.decode("utf-8",errors="replace").splitlines()
+                rules=raw.decode("utf-8-sig",errors="replace").splitlines()
                 # robotparser cannot reliably interpret all wildcard rules; fail closed.
                 if any(re.match(r"\s*(?:allow|disallow)\s*:",line,re.I) and any(c in line.split("#",1)[0].split(":",1)[1] for c in ("*","$")) for line in rules):
                     raise FetchError("Complex robots rules require review","robots_complex")

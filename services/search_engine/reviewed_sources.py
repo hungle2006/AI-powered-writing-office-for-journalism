@@ -6,6 +6,7 @@ import time
 from urllib.parse import urlsplit
 
 from .engine import now_iso, sha
+from .extract import extract
 from .fetch import UA
 
 SAMPLE = "https://example.org/"
@@ -16,7 +17,15 @@ SERIES = {
     "SP.DYN.LE00.IN": ("Tuổi thọ Việt Nam", "Life expectancy at birth, total (years)", "năm", 150),
 }
 API_URLS = {WDI_ROOT + k + "?date=" + YEAR + "&format=json": k for k in SERIES}
+VGP = "https://en.baochinhphu.vn/viet-nams-population-ranks-third-in-southeast-asia-111250107151701807.htm"
+SCHEMA_V2 = "office.native-search-batch.v2"
+SCHEMA_V3 = "office.native-search-batch.v3"
 REVIEWED_URLS = (SAMPLE, *API_URLS)
+REVIEWED_CORPORA = {SCHEMA_V2: REVIEWED_URLS, SCHEMA_V3: (*REVIEWED_URLS, VGP)}
+VGP_OBSERVATION = re.compile(
+    r"(?m)^VGP\s*[-–]\s*As of April 1, 2024, Viet Nam[’']s population reached "
+    r"([0-9]{1,3}(?:,[0-9]{3}){2}) people\b[^\n]{0,170}General Statistics Office reported"
+)
 
 
 def unique_fields(pairs):
@@ -50,24 +59,57 @@ def indicator_source(url, raw, fetched_at):
             f"Nguồn: World Bank, World Development Indicators, Viet Nam (VNM), {key}; CC BY 4.0.\n"
             "Bản trình bày tiếng Việt từ dữ liệu API; không phải trích dẫn nguyên văn. "
             "Các chỉ số cùng bộ dữ liệu không phải là hai nguồn xác nhận độc lập.")
+    return snapshot(url, title, body, raw, fetched_at)
+
+
+def snapshot(url, title, body, raw, fetched_at):
     raw_sha, body_sha = sha(raw), sha(body.encode())
     sid = sha((url + "\n" + raw_sha + "\n" + body_sha + "\n" + title).encode())
     return dict(id=sid, url=url, title=title, body=body, body_sha256=body_sha,
                 raw_sha256=raw_sha, fetched_at=fetched_at)
 
 
+def reviewed_payload(engine, url, transport, cache, *, media_types):
+    # Same pinned transport, robots policy and persistent host spacing as the crawler.
+    host = urlsplit(url).hostname
+    robot = engine._robots(url, transport, time.sleep, time.time, cache)
+    rate = robot.request_rate(UA)
+    delay = max(1, robot.crawl_delay(UA) or 1, rate.seconds / rate.requests if rate and rate.requests else 0)
+    if delay > 60 or not robot.can_fetch(UA, url):
+        raise ValueError("Reviewed source denied by robots.txt")
+    engine._pace(host, delay, time.sleep, time.time)
+    status, media, raw, directive, charset = transport(url)
+    if status != 200 or media not in media_types or set(re.findall(r"[a-z]+", directive.lower())) & {"noindex", "none"}:
+        raise ValueError(f"Reviewed data unavailable or not indexable (HTTP {status})")
+    return media, raw, charset
+
+
 def collect_indicators(engine, transport):
-    # Reuse the existing bounded/pinned transport, robots policy and per-host pacing.
     cache = {}
     for url in API_URLS:
-        host = urlsplit(url).hostname
-        robot = engine._robots(url, transport, time.sleep, time.time, cache)
-        rate = robot.request_rate(UA)
-        delay = max(1, robot.crawl_delay(UA) or 1, rate.seconds / rate.requests if rate and rate.requests else 0)
-        if delay > 60 or not robot.can_fetch(UA, url):
-            raise ValueError("Reviewed source denied by robots.txt")
-        engine._pace(host, delay, time.sleep, time.time)
-        status, media, raw, directive, _ = transport(url)
-        if status != 200 or media != "application/json" or set(re.findall(r"[a-z]+", directive.lower())) & {"noindex", "none"}:
-            raise ValueError(f"Reviewed data unavailable or not indexable (HTTP {status})")
+        _, raw, _ = reviewed_payload(engine, url, transport, cache, media_types={"application/json"})
         yield indicator_source(url, raw, now_iso())
+
+
+def vgp_source(raw, fetched_at, charset=None):
+    """Extract one dated public statistic, not the copyrighted article."""
+    if len(raw)>200_000:
+        raise ValueError("Oversized VGP article")
+    title, content, _, noindex = extract(VGP, "text/html", raw, charset)
+    values = VGP_OBSERVATION.findall(content)
+    if noindex or "ranks third in Southeast Asia" not in title or len(values)!=1:
+        raise ValueError("Unexpected or non-indexable VGP article")
+    count = int(values[0].replace(",", ""))
+    if not 1 <= count <= 1_000_000_000:
+        raise ValueError("Unexpected VGP population observation")
+    body = (f"Dân số Việt Nam tại ngày 1/4/2024: {count} người.\n"
+            "Nguồn: Cổng Thông tin điện tử Chính phủ (VGP), dẫn Tổng cục Thống kê (GSO) "
+            "về Điều tra dân số và nhà ở giữa kỳ 2024.\n"
+            "Số liệu tại thời điểm điều tra; không đánh đồng với ước tính dân số năm trong World Bank WDI. "
+            "Diễn đạt lại dữ kiện, không phải trích dẫn nguyên văn.")
+    return snapshot(VGP, "Điều tra giữa kỳ: dân số Việt Nam ngày 1/4/2024 | VGP", body, raw, fetched_at)
+
+
+def collect_vgp(engine, transport):
+    _, raw, charset = reviewed_payload(engine, VGP, transport, {}, media_types={"text/html"})
+    return vgp_source(raw, now_iso(), charset)
