@@ -1,0 +1,150 @@
+/* Editorial focus layer. Paint, spacing, and wayfinding only: no state,
+   hidden controls, click targets, tab order, or ownership rules are changed. */
+body.studio-shell-v2 {
+  --editorial-quiet: #151f31;
+  --editorial-raised: #1d2b41;
+  --editorial-edge: #425672;
+  --editorial-mark: #ffad92;
+  --editorial-active: #ffc9b6;
+  --editorial-status: #9ae8df;
+}
+
+/* Dashboard: do, orient, then find a destination. */
+.studio-shell-v2 .editorial-shortcuts {min-width:0;display:grid;gap:var(--space-3);}
+.studio-shell-v2 .editorial-shortcuts-heading {display:grid;gap:var(--space-1);}
+.studio-shell-v2 .editorial-shortcuts-heading h2 {margin:0;color:var(--studio-ink);font-size:clamp(18px,2vw,22px);}
+.studio-shell-v2 .editorial-shortcuts-heading .eyebrow {color:var(--editorial-mark);font-size:12px;}
+.studio-shell-v2 .editorial-shortcuts ul {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3);
+  margin:0;padding:0;list-style:none;
+}
+.studio-shell-v2 .editorial-shortcuts li {min-width:0;}
+.studio-shell-v2 .editorial-shortcuts a {
+  display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:var(--space-3);
+  min-height:64px;padding:var(--space-3);color:var(--studio-ink);text-decoration:none;
+  border:1px solid var(--editorial-edge);border-radius:var(--radius-md);
+  background:var(--editorial-quiet);transition:background var(--studio-motion),border-color var(--studio-motion);
+}
+.studio-shell-v2 .editorial-shortcuts a:hover {border-color:#7187a6;background:var(--editorial-raised);}
+.studio-shell-v2 .editorial-shortcut-icon {
+  display:grid;place-items:center;width:36px;height:36px;border-radius:var(--radius-sm);
+  background:#263650;color:var(--editorial-status);
+}
+.studio-shell-v2 .editorial-shortcut-icon svg {
+  width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.studio-shell-v2 .editorial-shortcuts :is(strong,small) {display:block;overflow-wrap:anywhere;}
+.studio-shell-v2 .editorial-shortcuts small {margin-top:3px;color:var(--studio-muted);font-size:12px;}
+html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .welcome-card {
+  border-inline-start-color:var(--editorial-mark)!important;
+}
+html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #dashboard-explore {
+  background:#141f33!important;border-color:#657792!important;color:#e1eafb!important;
+}
+
+/* Focus rails identify existing working surfaces; no new interactive layer. */
+body.studio-shell-v2 :is(#writing-panel .prepare-pane,.agent-compose,
+ .settings-detail .main-connection,#hr-panel-plan,.cloud #project,#desk-task,.desktop-copy) {
+  --focus-rail-color:var(--editorial-mark);
+}
+body.studio-shell-v2 :is(#writing-panel .writing-prepare-heading,.agent-compose .panel-heading,
+ .harness-panel-head,#desk-task .head,.desktop-copy) {
+  position:relative;
+}
+body.studio-shell-v2 :is(#writing-panel .writing-prepare-heading,.agent-compose .panel-heading,
+ .harness-panel-head,#desk-task .head,.desktop-copy)::before {
+  content:"";position:absolute;inset-block:3px;inset-inline-start:0;inline-size:3px;border-radius:3px;
+  background:var(--focus-rail-color,var(--editorial-mark));pointer-events:none;
+}
+body.studio-shell-v2 :is(#writing-panel .writing-prepare-heading,.agent-compose .panel-heading,
+ .harness-panel-head,#desk-task .head,.desktop-copy) {
+  padding-inline-start:var(--space-3);
+}
+html body.studio-shell-v2.editorial-studio #writing-panel .draft-heading {
+  border-block-end:1px solid #536783;
+}
+.studio-shell-v2 #writing-panel .draft-heading :is(h2,p){overflow-wrap:anywhere;}
+html body.studio-shell-v2.editorial-studio #office-panel > .stage .studio-dock #reset {
+  background:#27364f!important;color:#f8f2eb!important;
+  border-color:#536783!important;
+}
+html body.studio-shell-v2.editorial-studio #office-panel > .stage .studio-dock #quality[aria-pressed="true"] {
+  border-color:var(--editorial-status)!important;
+}
+html body.studio-shell-v2.settings-studio .settings-detail .main-connection {
+  border-inline-start:3px solid var(--editorial-mark)!important;
+}
+html body.studio-shell-v2.settings-studio .settings-detail .backup-connection:not([open]) {
+  background:var(--editorial-quiet)!important;
+}
+html body.studio-shell-v2.agent-studio #agent-auth .agent-mode-list > li > a:hover {
+  background:#25374f;
+}
+html body.studio-shell-v2.agent-studio .agent-pane-nav [aria-pressed="true"],
+html body.studio-shell-v2.harness-studio .harness-steps [aria-pressed="true"],
+html body.studio-shell-v2.hybrid-workspace .desk-tabs [aria-selected="true"] {
+  box-shadow:inset 0 -2px var(--editorial-mark);
+}
+html body.studio-shell-v2.harness-studio .harness-steps button > span {
+  color:var(--editorial-active)!important;
+}
+html body.studio-shell-v2.hybrid-workspace .desk-tabs [aria-selected="true"] {
+  color:#ffd3c4!important;
+  background:#2b2a3f!important;
+  border-color:#b67e77!important;
+}
+html body.studio-shell-v2.cloud-refined #auth.cloud-entry .cloud-entry-form {
+  border-inline-start:1px solid var(--editorial-edge);
+}
+html body.studio-shell-v2.cloud-refined #scientific-panel .science-card[aria-pressed="true"] {
+  box-shadow:inset 0 -2px var(--editorial-mark);
+}
+html body.studio-shell-v2.cloud-refined #scientific-panel summary {
+  text-underline-offset:4px;
+}
+html body.studio-shell-v2.hybrid-workspace #desk-files .pick {
+  background:#122035;border-color:#6d829e;
+}
+html body.studio-shell-v2.hybrid-workspace #desk-files .pick[data-drag-active] {
+  border-color:var(--editorial-status)!important;
+}
+html body.studio-shell-v2 .download-shell #downloads-auth {
+  border-inline-start:3px solid var(--editorial-mark);
+}
+.studio-shell-v2 .download-shell :is(.desktop-release-meta,.integrity-meta) dd {font-variant-numeric:tabular-nums;}
+.studio-shell-v2 .download-shell .desktop-requirements {
+  border-inline-start:1px solid var(--editorial-edge);
+}
+@media(max-width:800px) {
+  html body.studio-shell-v2.cloud-refined #auth.cloud-entry .cloud-entry-form,
+  .studio-shell-v2 .download-shell .desktop-requirements {border-inline-start-color:transparent;}
+}
+@media(max-width:700px) {
+  .studio-shell-v2 .editorial-shortcuts ul {grid-template-columns:minmax(0,1fr);}
+}
+@media(prefers-reduced-motion:reduce) {
+  .studio-shell-v2 .editorial-shortcuts a {transition:none;}
+}
+
+/* Coral is reserved for the next action; quiet teal identifies information. */
+html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .hero-label {
+  color:#ffd3c4!important;background:#ffad9218!important;border-color:#ffad9266!important;
+}
+html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .orbit-center {
+  border-color:#93ded094!important;border-inline-start-color:#93ded03d!important;
+  box-shadow:0 0 24px #7addce1c!important;
+}
+html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .orbit-center span {
+  color:var(--editorial-status)!important;
+}
+html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .calendar-week .is-today {
+  background:#2b535b!important;color:#d4fff8!important;
+  box-shadow:inset 0 0 0 1px #80cfbd!important;
+}
+
+/* Mobile promotes the main CTA and metrics with explicit flex order. Keep
+   the new shortcuts below those blocks, matching their placement in the DOM. */
+@media(max-width:800px) {
+  .studio-shell-v2 .editorial-shortcuts {order:4;}
+}

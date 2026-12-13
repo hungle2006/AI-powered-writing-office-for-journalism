@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 22813,
-      "sha1": "fa9ea00fa536a61aaa230a9a4b4fd99a9a1f7948"
+      "size": 22871,
+      "sha1": "675af0a5c36c7152af3b24c941b1b51dcaa3f451"
     },
     {
       "path": "agent.mjs",
@@ -48,8 +48,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 14832,
-      "sha1": "453ffb25a3f778bb07928eb8beb1532fb79ddf8b"
+      "size": 14890,
+      "sha1": "af15082d6772e40b7e6de4401fd973a13822a12b"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 22033,
-      "sha1": "4479b7ef7d233bfb39be2be62700ecdce70fe45c"
+      "size": 22091,
+      "sha1": "ebfd6985bda6e5496a313308a96a5dd4077a8a1e"
     },
     {
       "path": "cloud.mjs",
@@ -313,8 +313,8 @@
     },
     {
       "path": "downloads.html",
-      "size": 4104,
-      "sha1": "09fc2b237405d8236c6e9dd60858cdf61d229621"
+      "size": 4162,
+      "sha1": "67c78153a31bc577ccbc063ca59b62b91f4614e2"
     },
     {
       "path": "downloads.mjs",
@@ -423,8 +423,8 @@
     },
     {
       "path": "harness.html",
-      "size": 20614,
-      "sha1": "f9d5f003670198f58b097385c1d6bdd151859772"
+      "size": 20672,
+      "sha1": "b5b0ae64d02a46f4ac9d2ef33a70932f41af6916"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -473,8 +473,8 @@
     },
     {
       "path": "hybrid.html",
-      "size": 9321,
-      "sha1": "7746ca3f15c804855367a0941a01f13bfa2ce132"
+      "size": 9379,
+      "sha1": "955ca56e2770365e023441fee7581d89963a347f"
     },
     {
       "path": "hybrid.mjs",
@@ -483,8 +483,8 @@
     },
     {
       "path": "index.html",
-      "size": 17393,
-      "sha1": "45770f44769cb7575649088790d06c3030aa3c53"
+      "size": 18662,
+      "sha1": "69bfead493f70094d51a5435f913855d868ad50e"
     },
     {
       "path": "live-ai.css",
@@ -595,6 +595,11 @@
       "path": "sofia-portrait.webp",
       "size": 143804,
       "sha1": "f3fda442edf612f63b890c7e962d3cf85c23344c"
+    },
+    {
+      "path": "studio-editorial.css",
+      "size": 7367,
+      "sha1": "c4dca54479a4a0f4e0049eb585dccfb8e10ff43d"
     },
     {
       "path": "studio-shell.css",
