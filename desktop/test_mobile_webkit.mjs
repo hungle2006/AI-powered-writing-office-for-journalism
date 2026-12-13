@@ -124,6 +124,24 @@ try{
    const workflow={workflow_id:workflowId,goal:'Quy trình kiểm thử',stages:[{role:'iris',request_id:taskId,status:'completed',has_draft:true,primary:slot}]};
    let requestedAI=0,singleDecision=false;
    const singleFixture=structuredClone(decisionFixture);singleFixture.roles=['emma'];singleFixture.intelligence.lead='emma';singleFixture.intelligence.intent.roles=['emma'];singleFixture.intelligence.plan.steps=singleFixture.intelligence.plan.steps.filter(x=>x.role==='emma');singleFixture.intelligence.plan.steps[0].position=1;singleFixture.intelligence.plan.steps[0].dependsOn=[];
+   await page.goto(origin+'/agent.html',{waitUntil:'load'});
+   const gate=page.locator('#agent-auth');
+   await gate.waitFor();
+   const google=gate.getByRole('link',{name:'Tiếp tục với Google'});
+   const harnessLink=gate.getByRole('link',{name:/Điều phối Harness/});
+   assert.equal(await google.getAttribute('href'),'./cloud.html');
+   assert.equal(await harnessLink.getAttribute('href'),'./harness.html');
+   assert.equal(await page.locator('#agent-workspace').isVisible(),false);
+   const entry=await page.evaluate(()=>{
+    const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+    const login=rect('.agent-access-card'),board=rect('.agent-mode-board'),button=rect('.google-link');
+    return {stacked:login.bottom<=board.top,sideBySide:login.right<=board.left,height:button.height,
+     overflow:document.documentElement.scrollWidth>innerWidth+1,buttonBottom:button.bottom};
+   });
+   assert.ok(entry.height>=44&&!entry.overflow,JSON.stringify(entry));
+   assert.equal(viewport.width<=800?entry.stacked:entry.sideBySide,true);
+   if(viewport.height>=568)assert.ok(entry.buttonBottom<=viewport.height+1,JSON.stringify(entry));
+   console.log('AGENT_ENTRY PASS '+JSON.stringify({viewport,entry}));
    await page.route('**/api/cloud',async route=>{
     const {action}=route.request().postDataJSON();
     if(action==='ai_account_run'||action==='ai_account_workflow_step')requestedAI++;
@@ -139,6 +157,8 @@ try{
    });
    await page.goto(origin+'/agent.html',{waitUntil:'load'});
    await page.locator('#agent-status').filter({hasText:'Free Only'}).waitFor({timeout:8000});
+   assert.equal(await gate.isVisible(),false);
+   assert.equal(await page.locator('.coordination-nav').isVisible(),true);
    const tracks=await page.evaluate(()=>{
     const styled=CSS.supports('selector(::-webkit-scrollbar)')&&matchMedia('(forced-colors: none)').matches;
     const selectors=['.agent-shell','#pane-compose','#pane-history','#pane-result'];
