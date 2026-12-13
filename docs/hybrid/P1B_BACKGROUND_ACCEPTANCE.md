@@ -1,9 +1,30 @@
 # P1-B: durable background execution checkpoint
 
-Production baseline: repository main and the canonical Vercel alias were both at
-`103c5487a80626b79709c214ccf6ac8380cc81dc`. The background feature is not enabled.
+## Live Production receipt · 2026-12-13
 
-## Implemented in this candidate
+- GitHub main and Vercel canonical alias: `8ebafd07c102b45246a091732fbd77fb00996c70`
+  (READY `dpl_EKAzhTt8rbrcrS8d7MWdnQ4JEQ9H`, [PR #97](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/97)).
+- Cloudflare active Worker `e4180916-bf90-4d37-957f-ec5beafdf37a`; one `*/5 * * * *`
+  Cron on the existing Worker, existing D1, no added queue. Workers Free was confirmed
+  for this account. No paid resources were enabled.
+- Owner explicitly approved a single offline Statistics node with `[2,4,6]` and no
+  model payload. Its app tab was closed at 00:51:30 UTC. Direct D1 read before
+  dispatch showed zero attempts. A background claim appeared at 01:00:08 UTC and
+  finished at 01:00:09 UTC: mean 4, one attempt, one background claim, zero AI calls
+  and tokens. The authenticated UI reopened 1/1 with mean 4 without redispatch.
+  The first wait includes Cron propagation; it is not a scheduler SLA.
+- Exact main CI: Local engine and AI safety `49047645489`, Hybrid source recovery
+  `49047645504`, Mobile WebKit `49047645463`, all passed. This live receipt
+  proves the offline pilot only. Cross-device control, real Worker interruption,
+  provider/model background and dependency-based continuation remain unaccepted.
+- Rollback: remove the Cron and disable wake flags first. The disabled version
+  `bc3fa630-4097-42db-a740-60f1ffec87e8` and Vercel
+  `dpl_4vcB6JZzSmsVFALPcW9KS337SNvh` retain the merged code with the pilot off.
+  Preserve all D1 grants/checkpoints. Never replay an uncertain effect.
+
+Historical pre-pilot baseline: `103c5487a80626b79709c214ccf6ac8380cc81dc`.
+
+## Implemented in the offline pilot
 
 An additive D1 approval receipt, keyed to an existing Harness node, records the
 current owner, job/node versions, preview digest and a short absolute deadline.
@@ -26,7 +47,7 @@ vault data to the wake ingress. Duplicate wake delivery cannot acquire another
 lease. The worker service can read only its approved node, not peer drafts or
 checkpoints. It does not use the interactive workflow getter, which can
 reconcile other tasks' leases. Returning a completed wake receipt needs no
-extra workflow read. All of this is a candidate and remains disabled by default.
+extra workflow read. Flags are off by default in source; only the scoped pilot is enabled in Production.
 
 Local integration tests run the JavaScript wake and scoped D1 adapter over
 SQLite, verify its signature in Python, compute offline statistics and read
@@ -34,7 +55,7 @@ the saved checkpoint after a duplicate wake. This is not a live closed-tab
 test or a verified Cloudflare trigger. The Vercel UI option applies only to
 one explicit eligible offline Statistics step, not multi-step/model work.
 
-## Remaining release gates
+## Release and expansion gates (historical checklist)
 
 - Verify account plans and headroom independently before adding any Cron
   schedule. Validate migration on isolated D1, unchanged bindings and exact
@@ -69,7 +90,7 @@ leaving the production Worker, database, flags and schedule untouched.
 D1 binding. All outbound calls are intercepted locally. It proves no wake
 before approval, one exact signed candidate after approval and one shared
 lease across manual and background claims, with no further delivery after
-claim. D1 loads the real migrations and verifies the live grant index.
+claim. It also tests that a paused grant is not delivered, resume cannot reuse it, and cancellation suppresses a newly approved grant. D1 loads the real migrations and verifies the live grant index.
 
 Keep the Production compatibility settings (`2026-11-01` and
 `fetch_redirect_error`) in the release manifest: the rehearsal without the
