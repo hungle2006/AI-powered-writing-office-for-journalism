@@ -60,6 +60,41 @@ class ScientificRuntimeTests(unittest.TestCase):
         with self.assertRaises(EngineProblem):
             self.invoke("knowledge",query="???")
 
+    def test_knowledge_source_scope_excludes_hits_and_corpus_statistics(self):
+        self.project["sources"] = [
+            {"title":"Other source","text":"Đà Nẵng xuất hiện nhiều lần. " * 15},
+            {"title":"Reviewed source","text":"Giới thiệu.\n\nTại Đà Nẵng đo được 12 kg."},
+            {"title":"Third source","text":"Đà Nẵng có 32 quan sát."},
+        ]
+        original = self.project["sources"][1]["text"]
+        unfiltered = self.invoke("knowledge",query="da nang")
+        self.assertNotIn("source_scope",unfiltered)
+        self.assertIn("S1",{hit["source_id"] for hit in unfiltered["matches"]})
+        result = self.invoke("knowledge",query="da nang",source_ids=["S2"])
+        self.assertEqual(result["source_scope"],["S2"])
+        self.assertEqual(result["project_revision"],2)
+        self.assertFalse(result["network_used"])
+        hit, = result["matches"]
+        self.assertEqual((hit["source_id"],hit["start"],hit["end"]),("S2",13,len(original)))
+        self.assertEqual(hit["text"],original[hit["start"]:hit["end"]])
+        import hashlib
+        receipt=f"S2:{hashlib.sha256(original.encode()).hexdigest()}:{hit['start']}:{hit['end']}"
+        self.assertEqual(hit["evidence_id"],"ev-"+hashlib.sha256(receipt.encode()).hexdigest())
+        self.project["sources"][0]["text"] = "Một đoạn khác với corpus ban đầu " * 50
+        self.assertEqual(self.invoke("knowledge",query="da nang",source_ids=["S2"]),result)
+        left = self.invoke("knowledge",query="da nang",source_ids=["S2","S3"])
+        right = self.invoke("knowledge",query="da nang",source_ids=["S3","S2"])
+        self.assertEqual(left,right)
+        self.assertEqual(right["source_scope"],["S2","S3"])
+
+    def test_knowledge_source_scope_rejects_invalid_or_stale_ids_without_fallback(self):
+        self.project["sources"] = [{"title":"Reviewed source","text":"Đà Nẵng"}]
+        for invalid in (None,[], "S1",["S1","S1"],["S1","S2"],["S99"],[{}],[True],
+                        ["S1"]*13):
+            with self.subTest(source_ids=invalid), self.assertRaises(EngineProblem):
+                self.invoke("knowledge",query="da nang",source_ids=invalid)
+        self.assertEqual(self.invoke("knowledge",query="absent",source_ids=["S1"])["matches"],[])
+
     def test_knowledge_top_k_preserves_preoptimization_ties_and_corpus_scores(self):
         from scientific_knowledge import retrieve_passages
         sources = [
