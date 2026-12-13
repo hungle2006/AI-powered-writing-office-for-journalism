@@ -60,3 +60,15 @@ until a permitted live runtime path passes.
 ### DOAJ release gate
 
 The deployed Cloud and Harness paths are default-off (`OFFICE_SCIENTIFIC_DOAJ_ENABLED=1` opts in). Cloud shows the provider only to the signed-in owner when both the general science flag and DOAJ are enabled. Harness checks the DOAJ flag before preparing or claiming a step, and the adapter repeats it before egress. GitHub-hosted runner success is not Vercel-function egress. Use an existing protected Preview and its configured Google owner path (never change protection or use a production session cookie). For an isolated candidate, enable the science/DOAJ flags only for that target, run **wind energy** without retaining results, and record the deployment SHA, positive DOI-metadata count and response digest. A 503 or an inaccessible Preview is not acceptance. Keep production off until that receipt exists.
+
+### Optional reviewed Markdown draft in Harness
+
+The existing assisted planner can include an explicit draft-download step.
+Sofia must first produce exact excerpts from the saved project or the approved
+Native Search index; registry metadata alone cannot start writing. Mia's
+single configured Free Only route and Eva's review still require exact
+approvals. Iris depends on both the draft and the review checkpoints, then
+packages the exact draft as Markdown without a model call. Review results
+do not grant publication approval. The file is an unapproved draft, no
+external destination is called, and reopening it does not rerun the workflow.
+This is a bounded four-step path, not general multi-round Internet research.

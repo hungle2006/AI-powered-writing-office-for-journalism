@@ -98,7 +98,10 @@
                 <input id="hr-assist-draft" type="checkbox" />
                 Đề xuất Mia soạn nháp nếu có trích đoạn.
               </label>
-              <p>Chỉ đề xuất. Cần xác nhận dữ liệu của từng bước trước khi chạy.</p>
+              <label class="harness-check">
+                <input id="hr-assist-export" type="checkbox" /> Thêm bước tải bản nháp Markdown sau rà soát
+              </label>
+              <p>Tệp vẫn là bản nháp cần duyệt. Không tự xuất bản. Cần xác nhận từng bước.</p>
             </div>
             <div id="hr-values-field">
               <label for="hr-values">Số liệu (cách nhau bằng dấu phẩy)</label>
@@ -282,6 +285,6 @@
         </div>
       </section>
     </main>
-    <script type="module" src="./harness-ui.mjs?v=background-pilot-1"></script>
+    <script type="module" src="./harness-ui.mjs?v=research-export-1"></script>
   </body>
 </html>
