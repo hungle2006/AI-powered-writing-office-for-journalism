@@ -56,7 +56,7 @@ html body.editorial-studio #writing-panel .writing-source-field {display:grid;ga
 html body.editorial-studio #writing-panel :is(.writing-source-field input,.writing-source-field textarea) {
   width:100%;min-width:0;box-sizing:border-box;margin:0;line-height:1.45;
 }
-html body.editorial-studio #writing-panel .prepare-action {background:transparent!important;margin-top:9px;padding-top:9px}
+html body.editorial-studio #writing-panel .prepare-action {margin-top:9px;padding-top:9px}
 html body.editorial-studio #writing-panel #editor-status {color:var(--desk-muted)!important}
 html body.editorial-studio #writing-panel .draft-heading {padding:0;margin:0;min-height:44px}
 #writing-panel .writing-review {

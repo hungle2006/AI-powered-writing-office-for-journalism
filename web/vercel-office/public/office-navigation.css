@@ -36,14 +36,12 @@ html body[data-office-palette] > header.office-global-header > :first-child :is(
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav{
   box-sizing:border-box!important;grid-column:2!important;grid-row:1!important;
-  order:0!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
-  align-items:stretch!important;justify-content:center!important;gap:3px!important;
+  order:0!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;justify-content:center!important;
   width:100%!important;min-width:0!important;max-width:none!important;
   height:auto!important;min-height:0!important;max-height:none!important;
   margin:0!important;padding:4px!important;
   background:#101A2B!important;border:1px solid #40516C!important;
   border-radius:12px!important;box-shadow:none!important;
-  overflow:visible!important;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):nth-child(n){
   box-sizing:border-box!important;display:flex!important;flex:1 1 auto!important;

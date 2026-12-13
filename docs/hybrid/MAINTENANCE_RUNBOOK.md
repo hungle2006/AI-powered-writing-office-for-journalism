@@ -43,3 +43,9 @@ Expiry is a visibility boundary. Reading the list does not physically delete exp
 records, revive old IDs, or count expired records against the active-note limit.
 Do not assume an archival or purge policy: define and approve physical retention
 separately, without deleting existing project or research data.
+
+### Safe styling cleanup
+
+Compare under the same route, viewport and state (including focused controls and mobile navigation). In an existing stylesheet, an earlier declaration can be removed when a later declaration repeats the exact selector, media/supports context, property, value and importance. Leave fallbacks, layer/scope changes and candidate dead selectors alone until their behavior is verified. Bump only touched stylesheet URLs and update the pinned manifest.
+
+Baseline `fd83275`: audited 699 tracked paths and 414 code-extension files (including tests and the pinned generated renderer). Removed 253 repeated declarations across five Production stylesheets, including 20 emptied rules. The 32 Production stylesheets fell from 649,753 to 645,068 bytes (4,685 bytes, 0.72%); the tracked code-extension group fell by 4,634 bytes, after HTML cache keys. This does not meet a 50% reduction. The two byte-identical cross-package files are intentional: the separate CSS release and Python preview/Vercel entry points each read their own copy. Do not delete assets, test fixtures or published artifacts to meet a source target.
