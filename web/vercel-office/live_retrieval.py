@@ -17,18 +17,50 @@ HEADERS={"User-Agent":UA+"/1.0 (explicit public source retrieval)","Accept-Encod
 SKIP={"script","style","noscript","template","svg","nav","header","footer","aside","form","iframe","object"}
 BLOCK={"p","div","article","section","h1","h2","h3","h4","li","br","tr","blockquote"}
 
+PUBLICATION_DATE=re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2}))?")
+UNSAFE_BYLINE=re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069<>]")
+
+def declared_date(value):
+    if not PUBLICATION_DATE.fullmatch(value):return None
+    try:
+        return datetime.fromisoformat(value.replace("Z","+00:00")).date().isoformat()
+    except ValueError:
+        return None
+
 class TextPage(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.skip=[];self.parts=[];self.titles=[];self.in_title=False;self.denied=False
+        self.in_head=False
+        self.authors=[]
+        self.dates=set()
+    def collect_meta(self,attrs):
+        name=(attrs.get("name") or "").lower()
+        prop=(attrs.get("property") or "").lower()
+        value=attrs.get("content") or ""
+        if name in ("author","citation_author") and len(self.authors)<8:
+            if len(value)<=160 and not UNSAFE_BYLINE.search(value):
+                author=" ".join(value.split())
+                if author and author not in self.authors:self.authors.append(author)
+        if (name=="citation_publication_date" or prop=="article:published_time") and len(self.dates)<2:
+            date=declared_date(value.strip())
+            if date:self.dates.add(date)
+    def publication_metadata(self):
+        if not self.authors and not self.dates:return None
+        return {"authors":self.authors,"published_date":next(iter(self.dates)) if len(self.dates)==1 else None,
+                "published_date_conflict":len(self.dates)>1,"verification":"page_declared_not_verified"}
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
+        if tag=="head":self.in_head=True
+        if tag=="body":self.in_head=False
+        if tag=="meta" and self.in_head and not self.skip:self.collect_meta(a)
         if tag=="meta" and (a.get("name") or "").lower() in ("robots",UA.lower()):
             self.denied |= bool(set(re.findall(r"[a-z]+",(a.get("content") or "").lower())) & {"noindex","noarchive","none","nosnippet"})
         if tag in SKIP:self.skip.append(tag)
         if tag=="title":self.in_title=True
         if tag in BLOCK and not self.skip:self.parts.append("\n")
     def handle_endtag(self,tag):
+        if tag=="head":self.in_head=False
         if tag in self.skip:del self.skip[len(self.skip)-1-self.skip[::-1].index(tag):]
         if tag=="title":self.in_title=False
         if tag in BLOCK and not self.skip:self.parts.append("\n")
@@ -114,11 +146,13 @@ def web_read(url,raw_transport=get_raw,sleep=time.sleep):
     if charset not in ("utf-8","utf8","us-ascii","iso-8859-1","windows-1252","windows-1258"):
         raise Unavailable("unsupported_encoding")
     decoded=raw.decode(charset,errors="replace")
+    metadata=None
     if media=="text/plain":
         title=url;body=decoded
     else:
         parser=TextPage();parser.feed(decoded);parser.close()
         if parser.denied:raise Unavailable("robots_directive_denied")
+        metadata=parser.publication_metadata()
         title=" ".join(" ".join(parser.titles).split())[:300] or url
         body="\n".join(" ".join(line.split()) for line in "".join(parser.parts).splitlines() if line.strip())
     if re.search(r"verify (?:that )?you are human|checking your browser|access denied|just a moment|captcha|subscribe to continue|sign in to continue",title+" "+body[:500],re.I):
@@ -128,6 +162,7 @@ def web_read(url,raw_transport=get_raw,sleep=time.sleep):
     return {"title":title,"url":url,"excerpt":excerpt,"raw_sha256":hashlib.sha256(raw).hexdigest(),
             "excerpt_sha256":hashlib.sha256(excerpt.encode()).hexdigest(),"offset":0,
             "verification":"retrieved_not_fact_verified","method":"public_static_http",
+            **({"publication_metadata":metadata} if metadata else {}),
             "license_note":"Public accessibility is not a reuse license; review rights before retaining or publishing."}
 
 ARCHIVE_ROWS=20

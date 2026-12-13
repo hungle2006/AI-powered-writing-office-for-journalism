@@ -208,3 +208,25 @@ test('inaccessible tab storage fails closed before sending any job', async()=>{
  assert.deepEqual(calls,['search_runner_status']);
  assert.match(x.n('status').textContent,/Chưa gửi công việc/);
 });
+
+test('approved static read labels declared metadata separately from the excerpt',async()=>{
+ const target='web:https://example.org/article';
+ const calls=[];
+ const {panel,n}=fixture(async(name,payload)=>{
+  calls.push({name,payload});
+  if(name==='search_live_status')return {enabled:true,storage:'none',providers:['crossref']};
+  return {schema:'office.live-read.v1',target,storage:'none',receipt:{
+    title:'Article',url:'https://example.org/article',excerpt:'Saved excerpt text',
+    method:'public_static_http',verification:'retrieved_not_fact_verified',
+    publication_metadata:{authors:['Nguyễn An'],published_date:'2026-12-10',
+      published_date_conflict:false,verification:'page_declared_not_verified'}
+  }};
+ });
+ panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
+ n('read-target').value=target;n('read-target').oninput();n('read-consent').checked=true;n('read-consent').onchange();
+ await n('read-run').onclick();
+ assert.deepEqual(calls[1],{name:'search_live_read',payload:{expected_owner:owner,consent:true,target}});
+ assert.match(n('result').textContent,/do trang khai báo, chưa xác minh\nTác giả: Nguyễn An\nNgày xuất bản: 2026-12-10\n\nSaved excerpt text$/);
+ assert.match(n('status').textContent,/chưa kiểm chứng/);
+ assert.equal(n('read-consent').checked,false);
+});
