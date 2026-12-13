@@ -228,18 +228,17 @@ try{
    assert.equal(await gate.isVisible(),false);
    assert.equal(await page.locator('.coordination-nav').isVisible(),true);
    const tracks=await page.evaluate(()=>{
-    const styled=CSS.supports('selector(::-webkit-scrollbar)')&&matchMedia('(forced-colors: none)').matches;
-    const selectors=['.agent-shell','#pane-compose','#pane-history','#pane-result'];
+    const selectors=['html','.agent-shell','#pane-compose','#pane-history','#pane-result','#workflow-input'];
     return selectors.map(selector=>{
      const pane=document.querySelector(selector),style=getComputedStyle(pane);
-     const arrow=getComputedStyle(pane,'::-webkit-scrollbar-button');
-     return {selector,styled,overflow:style.overflowY,arrow:arrow.display,width:arrow.width,height:arrow.height};
+     return {selector,overflow:style.overflowY,
+      hidden:style.scrollbarWidth==='none'||getComputedStyle(pane,'::-webkit-scrollbar').display==='none'};
     });
    });
    for(const track of tracks){
-    const shouldScroll=viewport.width<=800?track.selector==='.agent-shell':track.selector!=='.agent-shell';
+    const shouldScroll=track.selector==='#workflow-input'||(viewport.width<=800?track.selector==='.agent-shell':track.selector.startsWith('#pane-'));
     if(shouldScroll)assert.ok(['auto','scroll'].includes(track.overflow),track.selector);
-    if(track.styled)assert.deepEqual([track.arrow,track.width,track.height],['none','0px','0px'],track.selector);
+    assert.ok(track.hidden,track.selector);
    }
    console.log('AGENT_SCROLLBARS PASS '+JSON.stringify({viewport,tracks}));
    await page.getByText('Điều phối nhiều Agent · RC3.4',{exact:true}).click();
@@ -297,7 +296,12 @@ try{
    });
    assert.equal(reading.overflow,false);assert.equal(reading.nestedScroll,false);assert.ok(reading.font>=15);
    assert.ok(reading.actions.length>=2&&reading.actions.every(h=>h>=44));assert.match(reading.tail,/Dòng cuối/);
-   await page.locator('#task-output p').last().scrollIntoViewIfNeeded();
+   const tail=page.locator('#task-output p').last();
+   await tail.scrollIntoViewIfNeeded();
+   assert.ok(await tail.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return r.bottom>0&&r.top<innerHeight;
+   }));
    assert.deepEqual(errors,[]);
    console.log('AGENT_READER PASS '+JSON.stringify({viewport,reading}));
   }finally{await context.close()}

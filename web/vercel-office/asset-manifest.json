@@ -13,8 +13,8 @@
     },
     {
       "path": "agent-workspace.css",
-      "size": 18151,
-      "sha1": "20b5eca57ecd8091da6f00696e16fb1ddef1afb1"
+      "size": 17474,
+      "sha1": "9c2aff4b54a49d9740f764bfaa01ca1f37f5ab94"
     },
     {
       "path": "agent.css",
@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 24354,
-      "sha1": "0c8ed77e594155c39749adcbfd7403507d15d5dd"
+      "size": 24368,
+      "sha1": "aed7083d8ec2b66e45f0487b354fefc0496f2939"
     },
     {
       "path": "agent.mjs",
@@ -423,13 +423,13 @@
     },
     {
       "path": "harness.css",
-      "size": 15849,
-      "sha1": "814db9ea8d797e30436d72dba9035491e14b770f"
+      "size": 16189,
+      "sha1": "d1ed2fc79cf5a4f2bfc588b2ab092e84bfdc0d15"
     },
     {
       "path": "harness.html",
       "size": 22168,
-      "sha1": "fbd1e752319f2b27e04830a8bbe69d5dd99fa86c"
+      "sha1": "44f89cc45d5b4652de1dc4e0594646c6fc4b23de"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
