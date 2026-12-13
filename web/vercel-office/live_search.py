@@ -1,0 +1,225 @@
+"""Zero-corpus public discovery. Results are transient metadata, not evidence.
+
+No database, cache, model, arbitrary URL fetch, redirect or automatic retry.
+The operator configures the exact optional SearXNG HTTPS endpoint; only the
+fixed provider endpoints below can receive approved public search terms.
+"""
+import http.client
+import ipaddress
+import json
+import re
+import socket
+import ssl
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlencode, urlsplit, quote
+from datetime import datetime, timezone
+
+MAX_BYTES=512_000
+PROVIDERS=("crossref","europepmc","wikipedia","openalex","marginalia","searxng")
+
+def origin(value):
+    if not isinstance(value,str) or not re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+",value):
+        raise ValueError("Expected an operator-controlled public HTTPS origin")
+    host=urlsplit(value).hostname
+    if host.endswith((".local",".internal",".test",".invalid",".localhost")):
+        raise ValueError("Private origin")
+    return value
+
+def configured(env):
+    if env.get("OFFICE_LIVE_SEARCH_ENABLED")!="1":
+        return []
+    result=["crossref","europepmc","wikipedia"]
+    if env.get("OFFICE_LIVE_OPENALEX_KEYLESS")=="1":
+        result.append("openalex")
+    if env.get("OFFICE_LIVE_MARGINALIA_NONCOMMERCIAL")=="1":
+        result.append("marginalia")
+    if env.get("OFFICE_LIVE_SEARXNG_FREE_CONFIRMED")=="1":
+        try: origin(env.get("OFFICE_LIVE_SEARXNG_ORIGIN",""))
+        except ValueError: pass
+        else: result.append("searxng")
+    return result
+
+def request_for(provider,query,limit,env):
+    headers={"User-Agent":"AIWritingOffice/1.0 (public research discovery)","Accept":"application/json","Accept-Encoding":"identity"}
+    if provider=="crossref":
+        endpoint="https://api.crossref.org/works"
+        args={"query.bibliographic":query,"rows":limit,"select":"DOI,title,published"}
+    elif provider=="europepmc":
+        endpoint="https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+        args={"query":query,"format":"json","resultType":"lite","pageSize":limit}
+    elif provider=="wikipedia":
+        endpoint="https://vi.wikipedia.org/w/api.php"
+        args={"action":"query","list":"search","srsearch":query,"srlimit":limit,"srprop":"","format":"json","formatversion":2}
+    elif provider=="openalex":
+        endpoint="https://api.openalex.org/works"
+        args={"search":query,"per_page":limit,"select":"id,doi,display_name"}
+    elif provider=="marginalia":
+        endpoint="https://api2.marginalia-search.com/search"
+        args={"query":query,"count":limit,"nsfw":1}
+        headers["API-Key"]="public"
+    elif provider=="searxng":
+        endpoint=origin(env["OFFICE_LIVE_SEARXNG_ORIGIN"])+"/search"
+        args={"q":query,"format":"json","safesearch":1}
+    else: raise ValueError("Unknown provider")
+    return endpoint+"?"+urlencode(args),headers
+
+class Unavailable(Exception):
+    def __init__(self,code):self.code=code
+
+def get_json(url,headers):
+    p=urlsplit(url)
+    addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)))
+    if not addresses or len(addresses)>32:
+        raise Unavailable("dns_denied")
+    for a in addresses:
+        ip=ipaddress.ip_address(a)
+        if not ip.is_global or ip.is_multicast or ip.is_reserved or getattr(ip,"ipv4_mapped",None) or getattr(ip,"scope_id",None):
+            raise Unavailable("dns_denied")
+    class Pinned(http.client.HTTPSConnection):
+        def connect(self):
+            sock=socket.create_connection((addresses[0],443),timeout=self.timeout)
+            try:self.sock=self._context.wrap_socket(sock,server_hostname=self.host)
+            except BaseException:sock.close();raise
+    conn=Pinned(p.hostname,443,timeout=5,context=ssl.create_default_context())
+    try:
+        conn.request("GET",p.path+"?"+p.query,headers=headers)
+        res=conn.getresponse()
+        if res.status!=200:raise Unavailable("http_"+str(res.status))
+        if res.headers.get_content_type()!="application/json" or res.getheader("Content-Encoding","identity").lower()!="identity":
+            raise Unavailable("invalid_media")
+        raw=res.read(MAX_BYTES+1)
+        if len(raw)>MAX_BYTES:raise Unavailable("response_limit")
+        return json.loads(raw)
+    finally:conn.close()
+
+def title(value):
+    if not isinstance(value,str):return ""
+    return " ".join(value.split())[:300]
+
+def safe_url(value):
+    if not isinstance(value,str) or not 1<=len(value)<=2048 or re.search(r"[\x00-\x20\\\x7f]",value):return None
+    try:
+        p=urlsplit(value)
+        if p.scheme!="https" or p.username is not None or p.password is not None or p.port not in (None,443) or not p.hostname:
+            return None
+        if not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+",p.hostname) or p.hostname.endswith((".local",".internal",".test",".invalid",".localhost")):
+            return None
+        try:ipaddress.ip_address(p.hostname)
+        except ValueError:pass
+        else:return None
+        return p._replace(fragment="").geturl()
+    except ValueError:return None
+
+def doi_url(value):
+    if not isinstance(value,str) or len(value)>250 or not re.fullmatch(r"10\.\d{4,9}/[^\s<>]+",value):return None
+    return "https://doi.org/"+quote(value.lower(),safe="/")
+
+def candidates(provider,data,limit):
+    if not isinstance(data,dict) or "error" in data or "errMsg" in data:raise ValueError("invalid response")
+    if provider=="crossref":rows=data["message"]["items"]
+    elif provider=="europepmc":rows=data["resultList"]["result"]
+    elif provider=="wikipedia":rows=data["query"]["search"]
+    else:rows=data["results"]
+    if not isinstance(rows,list):raise ValueError("invalid rows")
+    out=[]
+    for row in rows[:limit]:
+        if not isinstance(row,dict):continue
+        name=row.get("title")
+        if provider=="crossref":
+            name=name[0] if isinstance(name,list) and name else None
+            url=doi_url(row.get("DOI"))
+        elif provider=="europepmc":
+            url=doi_url(row.get("doi"))
+            pmcid=row.get("pmcid")
+            if not url and isinstance(pmcid,str) and re.fullmatch(r"PMC[1-9][0-9]{0,9}",pmcid):
+                url="https://europepmc.org/articles/"+pmcid
+        elif provider=="wikipedia":
+            pageid=row.get("pageid")
+            url="https://vi.wikipedia.org/?curid="+str(pageid) if type(pageid)is int and pageid>0 else None
+        elif provider=="openalex":
+            name=row.get("display_name")
+            value=row.get("doi")
+            url=doi_url(value.removeprefix("https://doi.org/")) if isinstance(value,str) else None
+            work=row.get("id")
+            if not url and isinstance(work,str) and re.fullmatch(r"https://openalex.org/W[1-9][0-9]{0,15}",work):url=work
+        else:url=safe_url(row.get("url"))
+        if url and title(name):
+            entry={"title":title(name),"url":url,"provider":provider,"verification":"discovery_only_not_evidence"}
+            if provider=="europepmc":
+                pmcid=row.get("pmcid")
+                if isinstance(pmcid,str) and re.fullmatch(r"PMC[1-9][0-9]{0,9}",pmcid):
+                    entry["read_target"]="pmc:"+pmcid
+            elif provider=="wikipedia":
+                entry["read_target"]="wiki:"+str(pageid)
+            out.append(entry)
+    return out
+
+def search(query,providers,limit,env,transport=get_json):
+    if (not isinstance(query,str) or not 1<=len(query.strip())<=180
+        or any(ord(c)<32 or ord(c)==127 or 0xd800<=ord(c)<=0xdfff for c in query)
+        or type(limit)is not int or not 1<=limit<=5
+        or not isinstance(providers,list) or not providers or providers!=configured(env)):
+        raise ValueError("Approve the exact enabled providers and public query")
+    def one(provider):
+        try:
+            url,headers=request_for(provider,query,limit,env)
+            rows=candidates(provider,transport(url,headers),limit)
+            return {"provider":provider,"status":"ok","count":len(rows)},rows
+        except Unavailable as exc:return {"provider":provider,"status":exc.code,"count":0},[]
+        except (OSError,ValueError,KeyError,TypeError,RecursionError,http.client.HTTPException):
+            return {"provider":provider,"status":"unavailable","count":0},[]
+    with ThreadPoolExecutor(max_workers=len(providers)) as pool:
+        responses=list(pool.map(one,providers))
+    # Reciprocal rank fusion: merge exact canonical URLs; never treat agreement as fact verification.
+    merged={}
+    for _,rows in responses:
+        seen=set()
+        for rank,row in enumerate(rows,1):
+            key=row["url"]
+            if key in seen:continue
+            seen.add(key)
+            item=merged.setdefault(key,{"title":row["title"],"url":key,"providers":[],"score":0.0,
+                                       "verification":"discovery_only_not_evidence"})
+            item["providers"].append(row["provider"])
+            if row.get("read_target"):item["read_target"]=row["read_target"]
+            item["score"]+=1/(60+rank)
+    ranked=sorted(merged.values(),key=lambda x:(-x["score"],x["url"]))[:15]
+    for row in ranked:row.pop("score")
+    return {"schema":"office.live-discovery.v1","query":query,"providers":[s for s,_ in responses],
+            "results":ranked,"retrieved_at":datetime.now(timezone.utc).isoformat(),
+            "storage":"none","ai_calls":0}
+
+def read_target(value):
+    if not isinstance(value,str) or not re.fullmatch(r"(?:wiki:[1-9][0-9]{0,11}|pmc:PMC[1-9][0-9]{0,9})",value):
+        raise ValueError("Choose an exact Wikipedia page ID or PMCID")
+    return value.split(":",1)
+
+def read_public(target,env,transport=get_json,oa_retrieve=None):
+    """A separately approved read; no general URL fetch or document store."""
+    kind,ident=read_target(target)
+    if kind=="wiki":
+        import hashlib
+        url="https://vi.wikipedia.org/w/api.php?"+urlencode({"action":"query","prop":"extracts","pageids":ident,"explaintext":1,"exintro":1,"exchars":1200,"format":"json","formatversion":2})
+        data=transport(url,{"Accept":"application/json","Accept-Encoding":"identity","User-Agent":"AIWritingOffice/1.0 (public page excerpt)"})
+        pages=data["query"]["pages"]
+        if not isinstance(pages,list) or len(pages)!=1 or pages[0].get("pageid")!=int(ident):
+            raise ValueError("Wikipedia page mismatch")
+        row=pages[0]
+        excerpt=row.get("extract")
+        if not isinstance(excerpt,str) or not excerpt.strip() or len(excerpt)>1500 or not title(row.get("title")):
+            raise ValueError("No bounded text extract")
+        receipt={"url":"https://vi.wikipedia.org/?curid="+ident,"title":title(row["title"]),"excerpt":excerpt,
+                 "excerpt_sha256":hashlib.sha256(excerpt.encode()).hexdigest(),"license_note":"Wikipedia attribution and applicable CC BY-SA terms; check the source page.",
+                 "verification":"retrieved_not_fact_verified"}
+    else:
+        if env.get("OFFICE_SCIENTIFIC_ENABLED")!="1" or env.get("OFFICE_SCIENTIFIC_OA_FULLTEXT_ENABLED")!="1":
+            raise Unavailable("oa_fulltext_disabled")
+        if oa_retrieve is None:
+            from scientific_fulltext import retrieve as oa_retrieve
+        data=oa_retrieve({"pmcid":ident,"approved_public_value":ident,"section_start":1,"section_count":1},env=env)
+        document=data["document"]
+        if document["pmcid"]!=ident or not data["matches"]:raise ValueError("OA document mismatch")
+        receipt={"url":document["url"],"title":document["title"],"excerpt":data["matches"][0]["text"],
+                 "document_sha256":document["document_sha256"],"raw_sha256":document["raw_sha256"],
+                 "license_url":document["license_url"],"verification":"retrieved_not_fact_verified"}
+    return {"schema":"office.live-read.v1","target":target,"receipt":receipt,"retrieved_at":datetime.now(timezone.utc).isoformat(),"storage":"none","ai_calls":0}

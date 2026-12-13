@@ -106,3 +106,18 @@ test('a prior session result cannot render or release newer session controls', a
   assert.equal(n('form').hidden,false);
   assert.equal(n('check').disabled,false);
 });
+
+test('zero corpus sends only reviewed query and displayed provider list; metadata is not evidence',async()=>{
+ const calls=[];
+ const {panel,n}=fixture(async(name,payload)=>{
+  calls.push({name,payload});
+  if(name==='search_live_status')return {enabled:true,storage:'none',providers:['crossref','wikipedia']};
+  return {schema:'office.live-discovery.v1',query:payload.query,storage:'none',providers:[{provider:'crossref',status:'ok'}],results:[{title:'Candidate',url:'https://doi.org/10.1234/test',providers:['crossref']}]};
+ });
+ panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
+ n('query').value='public topic';n('query').oninput();n('consent').checked=true;n('consent').onchange();
+ await n('run').onclick();
+ assert.deepEqual(calls[1],{name:'search_live',payload:{expected_owner:owner,consent:true,query:'public topic',limit:3,providers:['crossref','wikipedia']}});
+ assert.match(n('result').textContent,/Candidate/);assert.match(n('status').textContent,/chưa đọc toàn văn/);
+ assert.equal(n('run').disabled,true);
+});
