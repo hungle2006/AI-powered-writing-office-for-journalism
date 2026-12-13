@@ -393,8 +393,8 @@
     },
     {
       "path": "harness-citation-review.mjs",
-      "size": 6983,
-      "sha1": "00827bfe9160416876f6995a597860f521ecb73c"
+      "size": 7052,
+      "sha1": "89642cb5282b6e813d2ef479466c7c2203ed67e1"
     },
     {
       "path": "harness-entry.mjs",

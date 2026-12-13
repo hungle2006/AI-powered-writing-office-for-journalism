@@ -55,7 +55,7 @@ test('Eva checkpoint shows warnings first, exact excerpts as text, and no approv
   citation_audit:{warning_lines:1,warnings:[{line:3,reasons:['numeric_clause_without_source_id']}]},
   numeric_trace:{truncated:true,items:[
    {line:2,value:'25',status:'literal_match',matches:[]},
-   {line:4,value:'25',status:'numeric_context_requires_review',context_warnings:['different_explicit_unit','missing_explicit_percent_unit'],
+   {line:4,value:'25',status:'numeric_context_requires_review',context_warnings:['different_explicit_unit','missing_explicit_percent_unit','different_explicit_as_of_date'],
     matches:[{source_id:'S1',text:'<em>25 years</em>'}]},
    {line:5,value:'999',status:'not_found_in_cited_excerpts',matches:[]},
   ]},
@@ -65,7 +65,7 @@ test('Eva checkpoint shows warnings first, exact excerpts as text, and no approv
  const text=content(root).join('|');
  assert.match(text,/Bản nháp vẫn cần người duyệt/);
  assert.match(text,/Dòng 3.*thiếu mã trích dẫn/);
- assert.match(text,/Dòng 4.*khác đơn vị.*thiếu đơn vị phần trăm.*<em>25 years<\/em>.*Dòng 5.*Không thấy.*Dòng 2.*chưa xác minh/);
+ assert.match(text,/Dòng 4.*khác đơn vị.*thiếu đơn vị phần trăm.*khác ngày chốt số liệu.*<em>25 years<\/em>.*Dòng 5.*Không thấy.*Dòng 2.*chưa xác minh/);
  assert.match(text,/đã được giới hạn/);
  assert.equal(renderCheckpointReview(root,{}),false);
  assert.equal(root.children.length,0);
