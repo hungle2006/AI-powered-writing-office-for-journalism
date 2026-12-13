@@ -8,6 +8,7 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
+import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.mjs';
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
 
@@ -19,7 +20,7 @@ const dir=fileURLToPath(new URL('../../backend/cloudflare',import.meta.url));
 const names=['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
  'migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
  'migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql',
- 'migration-workflow-background-model.sql','migration-ai-provider-admission.sql'];
+ 'migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-research-runner-claims.sql'];
 const statements=JSON.parse(execFileSync('python',['-c',`
 import json, sqlite3, sys
 from pathlib import Path
@@ -76,6 +77,27 @@ try{
  const pulse=async()=>assert.equal((await worker.scheduled({cron:'*/5 * * * *'})).outcome,'ok');
  await pulse(); assert.equal(deliveries.length,0);
  const now=Math.floor(Date.now()/1000);
+ const ownerToken=createHash('sha256').update('runner-first-fixture').digest('hex');
+ const secondToken=createHash('sha256').update('runner-second-fixture').digest('hex');
+ await q('INSERT INTO office_google_sessions(token_hash,user_id,expires) VALUES(?,?,?),(?,?,?)',
+  ownerToken,owner,now+3600,secondToken,owner,now+3600);
+ const runnerClaim=(token_hash,expected_owner=owner,extra={})=>
+  cloudDispatch({action:'research_runner_claim',token_hash,expected_owner,...extra},db,env);
+ await assert.rejects(runnerClaim('8'.repeat(64)),{status:401});
+ await assert.rejects(runnerClaim(ownerToken,other),{status:409});
+ await assert.rejects(runnerClaim(ownerToken,owner,{query:'never persisted'}),{status:409});
+ const race=await Promise.all([runnerClaim(ownerToken),runnerClaim(secondToken)]);
+ assert.equal(race.filter(x=>x.claimed).length,1);
+ assert.deepEqual(await runnerClaim(ownerToken),{claimed:false});
+ const holds=(await db.prepare('SELECT * FROM research_runner_claims').all()).results;
+ assert.equal(holds.length,1);
+ assert.deepEqual(Object.keys(holds[0]).sort(),['expires_at','owner_id']);
+ assert.equal(holds[0].owner_id,owner);
+ assert.ok(holds[0].expires_at>=now+1800);
+ await q('UPDATE research_runner_claims SET expires_at=? WHERE owner_id=?',now,owner);
+ assert.deepEqual(await runnerClaim(secondToken),{claimed:true});
+ console.log('PASS runner dispatch claim is atomic across sessions, owner-scoped and expires');
+
  const call=(action,extra={},who=owner,at=now)=>runtimeAction(db,env,who,{action:'ai_workflow_runtime_'+action,workflow_id:wid,...extra},at);
  await call('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),
   goal:'Isolated test',priority:0,nodes:[{id:'stat',request_id:randomUUID(),role:'leo',kind:'tool',tool:'statistics',
@@ -155,6 +177,7 @@ try{
  await mf.dispose();
  mf=startWorker();
  db=await mf.getD1Database('DB');
+ assert.deepEqual(await runnerClaim(secondToken),{claimed:false},'Worker restart must not lose the dispatch guard');
  worker=await mf.getWorker();
  const reopened=(await recovery('get')).workflow;
  const byName=flow=>Object.fromEntries(flow.nodes.map(node=>[node.task_id,node]));

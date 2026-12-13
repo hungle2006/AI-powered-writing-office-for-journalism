@@ -126,7 +126,12 @@ def dispatch(data,session,bridge,owner_for,env=os.environ,transport=upstream):
         raise Problem(400,"Thao tác Search không hợp lệ")
     owner=owner_for(bridge,session)
     if action in ("search_runner_status","search_runner_start","search_runner_result"):
-        return dispatch_runner(action,data,owner,env)
+        def claim():
+            receipt=bridge("research_runner_claim",token_hash=session,expected_owner=owner)
+            if not isinstance(receipt,dict) or set(receipt)!={"claimed"} or type(receipt["claimed"]) is not bool:
+                raise Problem(502,"Không xác minh được khóa điều phối runner")
+            return receipt["claimed"]
+        return dispatch_runner(action,data,owner,env,claim=claim)
     if action in ("search_live_status","search_live","search_live_read"):
         return dispatch_live(action,data,owner,env)
     if env.get("OFFICE_SEARCH_ENABLED")!="1":
@@ -199,10 +204,10 @@ def dispatch_live(action,data,owner,env):
     try:return live_search.search(data["query"],data["providers"],data["limit"],env)
     except ValueError:raise Problem(400,"Truy vấn hoặc danh sách nguồn đã thay đổi") from None
 
-def dispatch_runner(action,data,owner,env):
+def dispatch_runner(action,data,owner,env,claim=None):
     import private_runner
     try:owners={str(uuid.UUID(v.strip())) for v in env.get("OFFICE_SEARCH_OWNERS","").split(",") if v.strip()}
     except ValueError:raise Problem(503,"Cấu hình quyền Search không hợp lệ") from None
     if owner not in owners:raise Problem(403,"Tài khoản chưa được cấp quyền Search")
-    try:return private_runner.dispatch(action,data,owner,env)
+    try:return private_runner.dispatch(action,data,owner,env,claim=claim)
     except private_runner.RunnerProblem as exc:raise Problem(exc.status,str(exc)) from None

@@ -122,7 +122,7 @@ def decode_result(raw,expected_hash):
     except (ValueError,KeyError,TypeError,OSError,RuntimeError,zipfile.BadZipFile,RecursionError):
         raise RunnerProblem(502,"Kết quả runner không đúng hợp đồng") from None
 
-def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=time.time):
+def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=time.time,claim=None):
     if action=="search_runner_status":
         if set(data)!={"action"}:raise RunnerProblem(400,"Tham số không hợp lệ")
         if env.get("OFFICE_RUNNER_ENABLED")!="1":return {"enabled":False}
@@ -139,6 +139,10 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
         runs=transport(repo,token,"/actions/workflows/"+WORKFLOW+"/runs?per_page=10")
         if not isinstance(runs,dict) or not isinstance(runs.get("workflow_runs"),list):raise RunnerProblem(502,"Không xác định được hàng đợi")
         if any(x.get("status")!="completed" for x in runs["workflow_runs"]):raise RunnerProblem(409,"Runner đang có tác vụ; không gửi trùng")
+        # The upstream list is advisory. Only a committed, owner-scoped D1 claim
+        # authorizes the POST. Never release it on ambiguous GitHub responses.
+        if claim is None:raise RunnerProblem(503,"Chưa có khóa điều phối runner")
+        if claim() is not True:raise RunnerProblem(409,"Tài khoản đã giữ lượt gửi runner; kiểm tra GitHub trước khi thử lại")
         r=transport(repo,token,"/actions/workflows/"+WORKFLOW+"/dispatches","POST",{"ref":TAG,"inputs":{"query":data["query"]}})
         run=r.get("workflow_run_id") if isinstance(r,dict) else None
         if type(run)is not int or run<1:raise RunnerProblem(502,"Không xác định được mã job; không tự gửi lại")
