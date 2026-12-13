@@ -156,7 +156,7 @@ try{
    console.log('AGENT_SCROLLBARS PASS '+JSON.stringify({viewport,tracks}));
    await page.getByText('Điều phối nhiều Agent · RC3.4',{exact:true}).click();
    await page.getByText(/Cấu hình đã tải/).waitFor();
-   const suggestions=page.getByText('Decision Center · Phân tích và lập kế hoạch',{exact:true});
+   const suggestions=page.locator('.workflow-advice > summary');
    await suggestions.click();
    assert.equal(await page.locator('#decision-jev, #decision-jev-consent').count(),0);
    assert.equal(await page.locator('#decision-clef').isDisabled(),true);
