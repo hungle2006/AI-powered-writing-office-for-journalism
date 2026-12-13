@@ -14,7 +14,7 @@ try{
   let sharedNav;
   for(const [path,active] of routes){
    await page.goto(origin+path,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('#office-global-nav > :is(a,button) .liquid-nav-dot').length===9);
-   const actual=await page.evaluate(()=>{const nav=document.getElementById('office-global-nav'),header=nav.parentElement;const items=[...nav.children];const rects=items.filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect());const bounds=nav.getBoundingClientRect(),head=header.getBoundingClientRect();return {labels:items.filter(x=>x.id!=='office-nav-more').map(x=>x.textContent.trim()),active:items.filter(x=>x.getAttribute('aria-pressed')==='true'||['page','location'].includes(x.getAttribute('aria-current'))).map(x=>x.textContent.trim()),rows:new Set(rects.map(r=>Math.round(r.top))).size,allInside:rects.every(r=>r.width>0&&r.height>0&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),headerHeight:head.height,overflow:document.documentElement.scrollWidth>innerWidth+2}});
+   const actual=await page.evaluate(()=>{const nav=document.getElementById('office-global-nav'),header=nav.parentElement;const items=[...nav.querySelectorAll(':scope > :is(a,button)')];const rects=items.filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect());const bounds=nav.getBoundingClientRect(),head=header.getBoundingClientRect();return {labels:items.filter(x=>x.id!=='office-nav-more').map(x=>x.textContent.trim()),active:items.filter(x=>x.getAttribute('aria-pressed')==='true'||['page','location'].includes(x.getAttribute('aria-current'))).map(x=>x.textContent.trim()),rows:new Set(rects.map(r=>Math.round(r.top))).size,allInside:rects.every(r=>r.width>0&&r.height>0&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),headerHeight:head.height,overflow:document.documentElement.scrollWidth>innerWidth+2}});
    const shell=await page.evaluate(()=>{
     if(!document.body.classList.contains('studio-shell-v2'))return null;
     const nav=document.querySelector('#office-global-nav'), header=nav.parentElement, brand=header.firstElementChild;
@@ -76,14 +76,14 @@ try{
      const rect=icon.getBoundingClientRect();
      return {top:rect.top,center:rect.top+rect.height/2};
     };
-    const start=sample(0),peak=sample(360),hold=sample(595),end=sample(1080);
+    const start=sample(0),peak=sample(168),hold=sample(210),end=sample(420);
     a.play();
     return {start,peak,hold,end,duration:a.effect.getTiming().duration};
    });
-   assert.equal(motion.duration,1080);
+   assert.equal(motion.duration,420);
    assert.ok(Math.abs(motion.start.center-restCenter)<=1);
-   // The current design uses a 20px desktop lift and a 12px mobile lift.
-   const expectedRise=viewport.width===390?12:20;
+   // The current design uses a 12px desktop lift and an 8px mobile lift.
+   const expectedRise=viewport.width===390?8:12;
    const actualRise=motion.start.center-motion.peak.center;
    assert.ok(Math.abs(actualRise-expectedRise)<=1,`expected ${expectedRise}px lift, measured ${actualRise}px`);
    assert.ok(Math.abs(motion.peak.center-motion.hold.center)<=1,'missing hold at apex');
@@ -91,10 +91,41 @@ try{
    assert.ok(motion.peak.top>=0,'droplet clipped at top of screen');
    await page.locator('#writing-tab.liquid-nav-pop').waitFor({state:'detached'});
    console.log('NAV_ALIGNMENT_MOTION PASS '+JSON.stringify({width:viewport.width,...motion}));
+   const axis=()=>page.evaluate(()=>{
+    const nav=document.querySelector('#office-global-nav'),plate=nav.querySelector('.liquid-nav-plate');
+    const current=nav.querySelector('[aria-pressed=true],[aria-current=page],[aria-current=location]');
+    const center=el=>{const box=el.getBoundingClientRect();return [box.x+box.width/2,box.y+box.height/2]};
+    return {plate:center(plate),active:center(current),dots:[...nav.querySelectorAll('.liquid-nav-dot')].filter(
+     dot=>dot.getClientRects().length&&getComputedStyle(dot).visibility==='visible'
+    ).length};
+   });
+   await page.locator('#dashboard-tab').click();
+   await page.waitForFunction(()=>document.querySelector('.liquid-nav-plate').getAnimations().length>0);
+   const retarget=await page.evaluate(async()=>{
+    const plate=document.querySelector('.liquid-nav-plate');
+    const first=plate.getAnimations()[0];
+    first.pause();
+    first.currentTime=first.effect.getTiming().duration*.25;
+    const before=plate.getBoundingClientRect().x;
+    document.querySelector('#writing-tab').click();
+    await Promise.resolve();
+    const next=plate.getAnimations()[0];
+    next.pause();
+    next.currentTime=0;
+    const after=plate.getBoundingClientRect().x;
+    next.finish();
+    return {before,after};
+   });
+   assert.ok(Math.abs(retarget.before-retarget.after)<=2,'rapid reversal jumped instead of continuing');
+   const final=await axis();
+   assert.ok(Math.hypot(final.plate[0]-final.active[0],final.plate[1]-final.active[1])<=1);
+   assert.equal(final.dots,1,'the settled tab must own the only dot');
+   console.log('NAV_RETARGET PASS '+JSON.stringify({width:viewport.width,...retarget}));
+
   }
   if(viewport.width===1366){
-   await page.goto(origin+'/index.html#dashboard');
-   await page.locator('#office-global-nav .liquid-nav-icon:visible').last().waitFor();
+   await page.goto(origin+'/index.html?motion-qa#dashboard');
+   await page.locator('#dashboard-tab[aria-pressed=true] .liquid-nav-icon').waitFor();
    await page.locator('#writing-tab').click();
    await page.locator('#writing-tab.liquid-nav-pop').waitFor();
    assert.equal(await page.locator('#writing-tab').getAttribute('aria-pressed'),'true');
@@ -103,12 +134,14 @@ try{
    await page.locator('#agent-tab').click();
    await page.waitForURL('**/agent.html');
    await page.locator('#office-global-nav a[aria-current=page].liquid-nav-pop').waitFor();
+   assert.equal(await page.locator('.liquid-nav-plate').evaluate(el=>el.getAnimations().length),1,'arrival did not glide');
    await page.locator('#office-global-nav .liquid-nav-pop').waitFor({state:'detached'});
    await page.emulateMedia({reducedMotion:'reduce'});
    await page.goto(origin+'/index.html#dashboard');await page.locator('#writing-tab .liquid-nav-icon').waitFor();
    await page.locator('#writing-tab').click();
    assert.equal(await page.locator('#office-global-nav .liquid-nav-pop').count(),0);
    assert.equal(await page.locator('#writing-tab .liquid-nav-icon').evaluate(el=>getComputedStyle(el).animationName),'none');
+   assert.equal(await page.locator('.liquid-nav-plate').evaluate(el=>el.getAnimations().length),0);
    console.log('LIQUID_NAV PASS local motion, native cross-page replay, reduced motion');
   }
   await page.close();

@@ -138,7 +138,7 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
   isolation:isolate;overflow:visible!important;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav.liquid-ready > :is(a,button):nth-child(n){
-  --liquid-rise:-20px;
+  --liquid-rise:-12px;
   position:relative!important;display:grid!important;
   grid-template-columns:minmax(0,1fr)!important;
   grid-template-rows:26px 15px 6px!important;
@@ -209,25 +209,25 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
   transform:scale(.92);
 }
 html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon{
-  z-index:3;will-change:transform;animation:office-liquid-lift 1080ms both;
+  z-index:3;will-change:transform;animation:office-liquid-lift 420ms both;
 }
-html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon::before{will-change:transform,opacity;animation:office-liquid-bubble 1080ms both}
-html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon::after{will-change:transform,opacity;animation:office-liquid-neck 1080ms both}
+html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon::before{will-change:transform,opacity;animation:office-liquid-bubble 420ms both}
+html body[data-office-palette] > header.office-global-header #office-global-nav .liquid-nav-pop .liquid-nav-icon::after{will-change:transform,opacity;animation:office-liquid-neck 420ms both}
 @keyframes office-liquid-lift{
   0%{transform:translateY(0) scale(.93);animation-timing-function:cubic-bezier(.2,.8,.3,1)}
-  32%,56%{transform:translateY(var(--liquid-rise,-20px)) scale(1.04);animation-timing-function:cubic-bezier(.4,0,.3,1)}
-  80%{transform:translateY(1px) scale(1.05,.94);animation-timing-function:ease-out}
+  40%,50%{transform:translateY(var(--liquid-rise,-12px)) scale(1.04);animation-timing-function:cubic-bezier(.4,0,.3,1)}
+  82%{transform:translateY(1px) scale(1.02,.97);animation-timing-function:ease-out}
   100%{transform:translateY(0) scale(1)}
 }
 @keyframes office-liquid-bubble{
   0%,100%{opacity:0;transform:scale(.7)}
-  32%,56%{opacity:1;transform:scale(1)}
+  40%,50%{opacity:1;transform:scale(1)}
   80%{opacity:.6;transform:scale(.9)}
 }
 @keyframes office-liquid-neck{
   0%,100%{opacity:0;transform:scaleY(0)}
   22%{opacity:.8;transform:scaleY(.65)}
-  32%,56%{opacity:0;transform:scaleY(.1)}
+  40%,50%{opacity:0;transform:scaleY(.1)}
   78%{opacity:.5;transform:scaleY(.4)}
 }
 @media(max-width:1199px){
@@ -255,7 +255,7 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
   background:#ffffff04!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready > :is(a,button):nth-child(n){
-  --liquid-rise:-12px;
+  --liquid-rise:-8px;
   grid-template-rows:20px 24px 5px!important;
   gap:1px!important;align-content:center!important;
  }
@@ -339,3 +339,24 @@ html body[data-office-palette] > header.office-global-header > nav#office-global
   visibility:visible!important;
  }
 }
+
+/* A single decorative plate follows the active cell. Grid, focus, links and
+   the active dot stay in place; only the plate's transform moves. */
+html body[data-office-palette] > header.office-global-header > #office-global-nav.liquid-ready {
+ position:relative!important;
+}
+#office-global-nav > .liquid-nav-plate {
+ display:none;position:absolute;inset:0 auto auto 0;z-index:0;
+ box-sizing:border-box;border:1px solid #ffb69d48;border-radius:var(--nav-plate-radius,15px);
+ background:linear-gradient(145deg,#ffb69d26,#ff9b7e10);pointer-events:none;
+}
+#office-global-nav[data-nav-plate] > .liquid-nav-plate {display:block}
+html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready[data-nav-plate] > :is(a,button) {
+ z-index:1;
+}
+html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready[data-nav-plate] > :is(a[aria-current],button[aria-pressed=true],button[aria-current]):nth-child(n),
+html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready[data-nav-plate]:not([data-nav-expanded]) > #office-nav-more[data-nav-secondary-current] {
+ background:transparent!important;border-color:transparent!important;
+}
+@media(max-width:800px){#office-global-nav {--nav-plate-radius:12px}}
+@media(forced-colors:active){#office-global-nav[data-nav-plate] > .liquid-nav-plate {display:none}}
