@@ -13,8 +13,8 @@
     },
     {
       "path": "agent-workspace.css",
-      "size": 11891,
-      "sha1": "9222c953478f500d9768c0f45cded6ee4fa10bc5"
+      "size": 12967,
+      "sha1": "61d7e78c0b5540955987b9087fd274e8ceb50dc8"
     },
     {
       "path": "agent.css",
@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 23168,
-      "sha1": "98fc809c7c25ef8325c93775840f88dfff274671"
+      "size": 23181,
+      "sha1": "a91167c8bc68d869ec7d5a53c23335887000f41c"
     },
     {
       "path": "agent.mjs",
@@ -48,8 +48,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 14545,
-      "sha1": "0623a04018ce453170b4fabef9178199aa7616bd"
+      "size": 14879,
+      "sha1": "62587c623ca767fee724fd6960b0be63ce24ff64"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -418,13 +418,13 @@
     },
     {
       "path": "harness.css",
-      "size": 11992,
-      "sha1": "dfbdd89a40bc9c3735e149ac66c7f458eb669148"
+      "size": 15849,
+      "sha1": "6cf590def685b1837c8c65524d2c8dd9133c5a6e"
     },
     {
       "path": "harness.html",
-      "size": 20523,
-      "sha1": "d8cbafe83c5c191024386ca9892d36bcd657742a"
+      "size": 20616,
+      "sha1": "5582b12ae5bfe22f553f831c4b8ec9e5c533d5fc"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -578,8 +578,8 @@
     },
     {
       "path": "settings-studio.css",
-      "size": 52290,
-      "sha1": "c798534f0dc44f41cadd2e68e1a8f417469f3f06"
+      "size": 50105,
+      "sha1": "e0189eac6fc0fec7c24831600da1a2c7f510f440"
     },
     {
       "path": "settings-studio.mjs",

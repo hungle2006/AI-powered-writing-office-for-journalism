@@ -166,3 +166,67 @@
  .harness-card .hr-step-actions button{flex:1 1 130px}
  .harness-studio :is(#hr-suggest,#hr-create){width:100%}
 }
+
+/* Agent and Harness share the navigation between their two work surfaces,
+   separate from the application-wide navigation and its responsive menu. */
+:is(.agent-studio,.harness-studio) .coordination-nav {
+ display:inline-grid;width:min(100%,20rem);max-width:100%;
+ grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;margin:0 0 16px;
+ background:var(--studio-surface,#172438);border:1px solid var(--studio-border,#455b76);border-radius:12px;
+}
+.agent-studio .agent-coordination-intro>.coordination-nav {margin:0;justify-self:start;}
+:is(.agent-studio,.harness-studio) .coordination-nav>a {
+ display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;
+ border:1px solid transparent;border-radius:8px;background:transparent;text-align:center;line-height:1.25;
+}
+:is(.agent-studio,.harness-studio) .coordination-nav>a:hover {background:#283b55;border-color:#667f9f;}
+:is(.agent-studio,.harness-studio) .coordination-nav>a[aria-current="page"] {
+ background:#ffb6a41e;border-color:var(--studio-accent,#ffad92);
+}
+:is(.agent-studio,.harness-studio) .coordination-nav a[aria-current="page"] strong {color:#ffd2c4;}
+:is(.agent-studio,.harness-studio) .coordination-nav a>span,
+:is(.agent-studio,.harness-studio) .coordination-nav strong>span {display:none;}
+:is(.agent-studio,.harness-studio) .coordination-nav a strong {font-size:.875rem;color:var(--studio-ink,#edf4ff);}
+.harness-studio {
+ font-family:var(--studio-font-sans,"Studio Sans",Inter,system-ui,-apple-system,"Segoe UI",sans-serif);
+}
+.harness-studio button {font-family:inherit;}
+.harness-studio .harness-shell {
+ width:min(calc(100% - 32px),var(--studio-content-wide,1280px));
+ padding:var(--page-top-offset,24px) 0 40px;
+}
+.harness-studio .harness-heading {
+ padding:0;background:none;border:0;border-radius:0;box-shadow:none;
+ margin:0 0 14px;min-height:0;
+}
+.harness-studio .harness-heading h1 {font-size:clamp(25px,2.1vw,32px);margin-block:5px 6px;line-height:1.2;}
+.harness-studio .harness-heading p {font-size:.875rem;}
+.harness-studio .harness-kicker {font-size:.75rem;}
+.harness-studio .harness-steps {top:var(--studio-sticky-offset,12px);}
+.harness-status {min-width:0;}
+.harness-status:has(#hr-login:not([hidden])) {
+ width:min(100%,900px);margin:clamp(14px,4vh,36px) auto 20px;padding:16px;
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;
+}
+.harness-login-badge {display:none;}
+.harness-status:has(#hr-login:not([hidden])) .harness-login-badge,.agent-studio[data-agent-auth="required"] #agent-status {
+ display:inline-flex;justify-self:start;gap:7px;align-items:center;min-height:32px;padding:5px 9px;
+ background:#312938!important;color:#ffdfd5!important;border:1px solid #886b80!important;
+ border-radius:8px;font-size:.75rem;font-weight:650;line-height:1.35;
+}
+.harness-login-badge::before,.agent-studio[data-agent-auth="required"] #agent-status::before {
+ content:"";width:6px;height:6px;flex:none;border-radius:50%;background:var(--studio-accent,#ffad92)!important;
+}
+.harness-status:has(#hr-login:not([hidden])) p {grid-column:1;}
+.harness-status:has(#hr-login:not([hidden])) #hr-login {
+ grid-column:2;grid-row:1 / 3;justify-content:center;
+ padding:8px 12px;border:1px solid var(--studio-accent,#ffad92);border-radius:8px;
+ background:var(--studio-accent,#ffad92);color:var(--studio-ink-on-accent,#2d1a17);text-decoration:none;
+}
+@media(max-width:600px) {
+ .harness-studio .harness-shell {width:calc(100% - 24px);padding-top:var(--page-top-offset,16px);}
+ .harness-studio .harness-heading {display:flex;align-items:flex-start;gap:8px;}
+ .harness-studio .harness-refresh {padding-inline:7px;flex:0 0 auto;}
+ .harness-status:has(#hr-login:not([hidden])) {grid-template-columns:minmax(0,1fr);margin-top:8px;}
+ .harness-status:has(#hr-login:not([hidden])) #hr-login {grid-column:1;grid-row:auto;}
+}
