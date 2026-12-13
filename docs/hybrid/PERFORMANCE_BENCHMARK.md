@@ -63,7 +63,7 @@ python web/vercel-office/benchmark_knowledge_passages.py /tmp/office-bm25-before
 ```
 
 
-### Background approval-to-claim timing (candidate)
+### Background approval-to-claim timing
 
 `approved_queue_wait_seconds` is attached to a successful background claim event only. It
 subtracts the immutable exact approval receipt time from the timestamp used by the atomic
@@ -75,3 +75,5 @@ receipt lookup in the same write statement, with no extra D1 round trip. Repeate
 does not reset the origin. Manual, historical, expired, and rejected claims do not gain a
 sample. This is not browser latency, inference, or a percentile estimate. The new field is
 not assumed to exist in previously recorded Production receipts.
+
+[PR #104](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/104) recorded one live Production sample (commit `05cf690`): exact approval 03:20:27 UTC, claim 03:25:09 UTC, and saved result 03:25:10 UTC on December 13, 2026. The new field matched the 282-second difference; the claim-to-checkpoint timestamp difference was 1 second. The single approved offline Statistics step ran once after its app tab closed, returned mean 4 and used zero AI tokens. No percentile, speedup or SLA is inferred. This metric excludes expired, failed-admission and never-claimed grants; track those separately before making reliability claims.

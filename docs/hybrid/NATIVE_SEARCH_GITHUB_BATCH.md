@@ -1,3 +1,18 @@
+# Current reviewed Production corpus · verified 2026-12-13
+
+The dedicated Worker is serving corpus v2. A read-only deployment and D1
+check found three active snapshots and three matching FTS rows:
+
+- [World Bank WDI: Viet Nam population, 2024](https://api.worldbank.org/v2/country/VNM/indicator/SP.POP.TOTL?date=2024&format=json)
+- [World Bank WDI: Viet Nam life expectancy, 2024](https://api.worldbank.org/v2/country/VNM/indicator/SP.DYN.LE00.IN?date=2024&format=json)
+- [IANA Example Domain](https://example.org/), a connectivity fixture, not research evidence.
+
+The active snapshots were captured December 10–11; results are indexed
+snapshots rather than live query-time crawling. No import or flag change was
+needed for this verification. Three sources are not broad web coverage.
+
+---
+
 # Native Search production update · 2026-12-11
 
 The existing imported public index is now callable through Sofia Harness nodes with exact query approval, durable claims and source handoff. Real Native Search → Mia acceptance completed 2/2 nodes and survived reload on code `a0021c7`. Coverage is still the one-page pilot; broad Internet research, citation-format quality and runtime-driven mesh animation are not certified. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md). Earlier deployment/pending statements below describe their historical checkpoints.
