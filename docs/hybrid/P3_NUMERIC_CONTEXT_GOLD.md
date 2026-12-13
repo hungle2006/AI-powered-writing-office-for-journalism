@@ -1,0 +1,62 @@
+# Explicit numeric-context review checkpoint — 2026-12-13
+
+Status: **PARTIAL** for P3. Local contract verification only; not authenticated
+Production acceptance or full semantic/scientific verification.
+
+The existing review now compares additional explicit cues attached to the same
+numeric literal in its existing short clause window:
+
+- Labelled population (`population: adults`, `đối tượng: trẻ em`). Only a small
+  named vocabulary is recognized; conditions such as age ranges are not removed.
+- Sample size (`n=100`, `sample size: 100`, `cỡ mẫu=100`) associated with a nearby
+  outcome value, rather than only treating `n` as the quantity being compared.
+- A labelled denominator (`denominator=100`, `mẫu số: 100`), distinct from sample
+  size. No ratio parsing, percentage conversion or implicit denominator inference.
+
+Both excerpts must have one unambiguous explicit cue in the local clause before
+comparison. Missing, conflicting, distant and unrecognized cues establish no
+equivalence. These warnings keep `numeric_context_requires_review`; they never
+establish scientific support or automatic contradiction. Witnesses include the
+literal cue labels with source offsets and SHA256. Existing human review remains.
+
+## Fixed gold evaluation
+
+The fixed dataset is `web/vercel-office/testdata/numeric_context_gold.json`.
+Expected labels are authored separately from the runtime parser and checked
+against the synthetic excerpts' wording. The 42 cases include Vietnamese and
+English, aliases, missing/ambiguous cues, clause boundaries, unknown conditions,
+three simultaneous mismatches, and prior unit/year/date/statistical checks.
+
+Run:
+
+```sh
+python web/vercel-office/evaluate_numeric_review.py
+python -m unittest discover -s web/vercel-office -p test_scientific_numeric_context.py -v
+```
+
+Measured local result: **TP 19, FP 1, FN 0, TN 22; precision 0.95, recall 1.0**
+for binary warning presence; **41/42 exact warning sets**. Full output with dataset
+SHA256 is in `P3_NUMERIC_CONTEXT_GOLD.json`.
+
+The known false positive is retained in the expected dataset: `20 out of 100
+participants, response 20%` compared with `20 out of 200 participants, response
+20%`. The preexisting conservative repeated-value policy also compares the bare
+count `20` with `20%` and raises a missing-percent-unit warning. The benchmark
+does not relabel that expectation to claim a perfect score. Resolving it reliably
+needs stronger local quantity attribution; no semantic conclusion is drawn.
+
+These are developer-authored synthetic fixtures, not an externally or blindly
+expert-annotated literature corpus. The metrics do not measure scientific truth,
+population equivalence, causal reasoning, semantic contradiction, confidence
+interval/effect-size understanding or general research accuracy. Independent
+expert Gold annotation and live P3 acceptance remain open.
+
+## Validation and constraints
+
+- 96 combined scientific, claim, new numeric-context and Harness Python tests
+  passed locally; 7 checkpoint-review UI tests passed.
+- The new gold tests are included in existing Safety CI; public asset manifest
+  is updated for the three new Vietnamese warning labels.
+- No provider calls, billing changes, new consent scopes or model changes.
+- Existing role-context projection remains fail-closed on unknown reviewer-only
+  details. Stored source text, claims and original result provenance are retained.

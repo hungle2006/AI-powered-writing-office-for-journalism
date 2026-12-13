@@ -193,8 +193,8 @@
     },
     {
       "path": "cloud-google.mjs",
-      "size": 20325,
-      "sha1": "f9992cc819059c664d1a6d59dedce74e86467f33"
+      "size": 22581,
+      "sha1": "735139d2a6e28294871233e5e9f98df027bf0686"
     },
     {
       "path": "cloud-workspace-polish.css",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 22703,
-      "sha1": "070d535f8f249b3ba6502219d919977eeb070d1c"
+      "size": 23727,
+      "sha1": "b13f363b3885dae0327f524a63da7e70b88226ee"
     },
     {
       "path": "cloud.mjs",
@@ -393,13 +393,13 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 8451,
-      "sha1": "ed293866d958a7c265c7c40f3fc4f1d803904877"
+      "size": 9180,
+      "sha1": "230992a8d1ccdcfef6abd1c2a4c5e60be37ff9fe"
     },
     {
       "path": "harness-citation-review.mjs",
-      "size": 8757,
-      "sha1": "39f04508f2f261e05bcf2252d0039d55e8d91ef5"
+      "size": 8980,
+      "sha1": "c0d539abd05165523bde528f3329c0dc852f8ae0"
     },
     {
       "path": "harness-entry.mjs",
@@ -418,8 +418,8 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 43116,
-      "sha1": "7f7423d8f6f2eb3825abe21a2e05d8678a469143"
+      "size": 43383,
+      "sha1": "dcf3c0c3f8e86bd0be8f3a7adf4b43cb56c0ba92"
     },
     {
       "path": "harness.css",
@@ -429,7 +429,7 @@
     {
       "path": "harness.html",
       "size": 22168,
-      "sha1": "44f89cc45d5b4652de1dc4e0594646c6fc4b23de"
+      "sha1": "1dbd8aaee7a08b53aa0c73aa0be0c30c0d9a5580"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -488,8 +488,8 @@
     },
     {
       "path": "index.html",
-      "size": 25125,
-      "sha1": "ac69867468a9101355d7e16450bfbd6882c109bb"
+      "size": 25138,
+      "sha1": "dd839710560510748d37d8fc9be2f81945321f90"
     },
     {
       "path": "live-ai.css",
@@ -575,6 +575,11 @@
       "path": "runtime-performance.mjs",
       "size": 4820,
       "sha1": "b5cf250a6e23bf41809457524506967f8f466f76"
+    },
+    {
+      "path": "scientific-oa-import.mjs",
+      "size": 2327,
+      "sha1": "d29c959aa615df5235c4d923f0208fe317cf2265"
     },
     {
       "path": "scientific-page-import.mjs",

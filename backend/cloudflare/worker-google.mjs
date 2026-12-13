@@ -4,6 +4,7 @@ import {aiQuota} from './ai-quota.mjs';
 import {vaultAction} from './ai-vault.mjs';
 import {workflowAction} from './ai-workflows.mjs';
 import {backgroundScope,runScheduledWake} from './workflow-wake.mjs';
+import {providerAdmission} from './ai-provider-admission.mjs';
 // Recovered serving Google/HMAC contract; candidate only. Explicit environment configuration required.
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(status,message)=>{throw {status,message}};
@@ -137,12 +138,13 @@ export async function dispatch(d,db,env,ctx){
  if(!u||!allowedEmail(env,u.email))fail(401,'Cần đăng nhập Google');const owner=u.id;
  if(action==='status')return {user:userView(u),configured:true};
  if(['device_begin','device_list','device_revoke'].includes(action))return deviceAction(db,owner,d,now);
+ if(action==='ai_provider_reserve')return providerAdmission(db,env,owner,d,now);
  if(['ai_decision_bind_task','ai_decision_bind','ai_decision_reserve','ai_decision_finish','ai_decision_get','ai_decision_list','ai_decision_cache','ai_decision_delete'].includes(action))return decisionAction(db,env,owner,d,now);
  if(action.startsWith('ai_workflow_runtime_')||action.startsWith('ai_workflow_memory_')||['ai_workflow_create','ai_workflow_get','ai_workflow_list'].includes(action)){
   const result=await workflowAction(db,env,owner,d,now);
   // Start the existing signed wake after durable consent commits. Identical
   // approval requests never wake twice; Cron remains recovery for lost delivery.
-  if(action==='ai_workflow_runtime_background_grant'&&result.newly_recorded&&typeof ctx?.waitUntil==='function'){
+  if(action==='ai_workflow_runtime_background_grant'&&result.newly_recorded&&d.model_consent_json===undefined&&typeof ctx?.waitUntil==='function'){
    ctx.waitUntil(runScheduledWake(env,now).catch(()=>{console.warn('Background immediate wake deferred to scheduled recovery');}));
   }
   return result;

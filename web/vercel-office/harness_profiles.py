@@ -58,7 +58,7 @@ def _science(result, tool):
     allowed = {
         "search": {"registry", "response_sha256", "records"},
         "citation": {"registry", "response_sha256", "records"},
-        "evidence": {"matches"},
+        "evidence": {"matches", "document"},
         "knowledge": {"matches"},
         "statistics": STATS,
         "review": {"checks", "citation_audit", "numeric_trace", "requires_human_review"},
@@ -84,6 +84,11 @@ def _science(result, tool):
     elif tool in ("evidence", "knowledge"):
         project["matches"] = _rows(data["matches"], HIT, {"source_id", "evidence_id", "text"},
                                    {"source_sha256", "matched_terms", "relevance"})
+        if "document" in project:
+            _fields(project["document"], {"pmcid", "title", "authors", "url", "retrieval_url", "raw_sha256",
+                    "document_sha256", "license_url", "retrieved_at", "total_blocks", "first_block",
+                    "last_block", "next_block", "extraction_status", "page", "verification"},
+                    {"pmcid", "document_sha256", "license_url", "verification"})
     elif tool == "statistics":
         require(bool(STATS & project.keys()), "Kết quả thống kê thiếu giá trị; không gọi AI", 409)
     elif tool == "review":

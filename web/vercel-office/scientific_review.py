@@ -2,6 +2,7 @@
 from datetime import date
 import hashlib
 import re
+from scientific_numeric_context import explicit_context, context_mismatches, context_data, witness_bounds
 
 SOURCE_REF = re.compile(r"\[(S\d+)\]")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -187,11 +188,12 @@ def number_anchors(text):
                  if year.span(1) != (lo, hi)}
         year = next(iter(years)) if len(years) == 1 else None
         as_of = explicit_as_of_date(text, left, right, lo, hi)
-        yield value, (lo, hi, unit, year, statistical_qualifier(text, lo), as_of)
+        yield value, (lo, hi, unit, year, statistical_qualifier(text, lo), as_of,
+                      explicit_context(text, left, right, lo, hi))
 
 
-def context_warnings(unit, year, qualifier, as_of,
-                     source_unit, source_year, source_qualifier, source_as_of):
+def context_warnings(unit, year, qualifier, as_of, context,
+                     source_unit, source_year, source_qualifier, source_as_of, source_context):
     warnings = []
     if unit and source_unit and unit != source_unit:
         warnings.append("different_explicit_unit")
@@ -207,7 +209,7 @@ def context_warnings(unit, year, qualifier, as_of,
             warnings.append("different_statistical_quantity")
         elif qualifier[1] != source_qualifier[1]:
             warnings.append("different_statistical_comparator")
-    return warnings
+    return warnings + context_mismatches(context, source_context)
 
 
 def qualifier_data(qualifier):
@@ -232,9 +234,9 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
             # Replace labels with spaces to avoid gluing neighboring values.
             prose = references.sub(lambda m: " " * len(m[0]), clause)
             distinct = {}
-            for value, (lo,hi,unit,year,qualifier,as_of) in number_anchors(prose):
-                distinct.setdefault((value,unit,year,qualifier,as_of), (lo,hi))
-            for (value, unit, year, qualifier, as_of), (lo,hi) in distinct.items():
+            for value, (lo,hi,unit,year,qualifier,as_of,context) in number_anchors(prose):
+                distinct.setdefault((value,unit,year,qualifier,as_of,context), (lo,hi))
+            for (value, unit, year, qualifier, as_of, context), (lo,hi) in distinct.items():
                 if len(findings) == 24:
                     return trace_report(findings, truncated=True)
                 refs_found, all_warnings = [], set()
@@ -247,12 +249,12 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
                     # Show a mismatch preferentially, but check all occurrences
                     # so a later matching value never hides disagreement.
                     for anchor in anchors:
-                        issues = context_warnings(unit, year, qualifier, as_of, *anchor[2:])
+                        issues = context_warnings(unit, year, qualifier, as_of, context, *anchor[2:])
                         if issues and not warnings:
                             chosen, warnings = anchor, issues
                         all_warnings.update(issues)
-                    source_lo, source_hi, source_unit, source_year, source_qualifier, source_as_of = chosen
-                    start, end = max(0, source_lo-50), min(len(text), source_hi+50)
+                    source_lo, source_hi, source_unit, source_year, source_qualifier, source_as_of, source_context = chosen
+                    start, end = witness_bounds(text, source_lo, source_hi, source_context)
                     match = {"source_id":source_id, "source_sha256":digest,
                              "start":start, "end":end, "text":text[start:end],
                              "value_start":source_lo, "value_end":source_hi}
@@ -263,6 +265,7 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
                             match["explicit_as_of_date"] = source_as_of
                         if source_qualifier:
                             match["statistical_qualifier"] = qualifier_data(source_qualifier)
+                        match.update(context_data(source_context))
                     refs_found.append(match)
                 status = ("numeric_context_requires_review" if all_warnings else "literal_match" if refs_found else
                           "not_found_in_cited_excerpts" if cited else "no_cited_excerpt")
@@ -275,14 +278,15 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
                         item["explicit_as_of_date"] = as_of
                     if qualifier:
                         item["statistical_qualifier"] = qualifier_data(qualifier)
+                    item.update(context_data(context))
                 findings.append(item)
     return trace_report(findings, truncated=False)
 
 
 def trace_report(findings, *, truncated):
     return {"status":"manual_review_required", "items":findings, "truncated":truncated,
-            "limitation":"Literal values and explicit unit/year/as-of-date/statistical cues within local clauses only. No ratio conversion or semantic support, "
-                         "contradiction, population, or time-period equivalence is established."}
+            "limitation":"Literal values and explicit unit/year/as-of-date/statistical and labelled population/sample-size/denominator cues within local clauses only. "
+                         "No ratio conversion, semantic support, contradiction, population equivalence or time-period equivalence is established. Missing and ambiguous cues are not compared."}
 
 
 def review_with_claims(draft, sources, *, references=SOURCE_REF):

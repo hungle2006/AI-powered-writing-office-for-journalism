@@ -1,6 +1,7 @@
 // Durable extension of ai_workflows, not a second model runner or in-memory queue.
 import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
 import {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim} from './workflow-background.mjs';
+import {backgroundModelFlag,modelReceiptPredicate} from './workflow-background-model.mjs';
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
 const permissions={native_search:['sofia'],search:['sofia'],evidence:['sofia','leo','noah','oliver','kai','mia','eva','hugo'],citation:['oliver','kai','hugo','iris'],statistics:['leo','noah','hugo'],knowledge:roles,review:['atlas','kai','eva','emma','luna','hugo','iris'],publication:['luna','iris']};
 const active=['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'];
@@ -246,7 +247,8 @@ export async function runtimeAction(db,env,owner,d,now){
   // A stale tab must not accidentally invalidate an approved background run.
   // Guard the same UPDATE that bumps the preview version; a read-then-check
   // could lose to a grant recorded by another tab in between.
-  const protectBackground=env.OFFICE_HARNESS_BACKGROUND_ENABLED==='1'&&node.kind==='tool'&&node.tool==='statistics';
+  const protectBackground=env.OFFICE_HARNESS_BACKGROUND_ENABLED==='1'&&
+    ((node.kind==='tool'&&node.tool==='statistics')||(node.kind==='model'&&env[backgroundModelFlag]==='1'));
   const noLiveGrant=protectBackground?` AND NOT EXISTS(
     SELECT 1 FROM ai_workflow_background_grants g
     JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id)
@@ -273,6 +275,7 @@ export async function runtimeAction(db,env,owner,d,now){
   const receiptGuard=background?` AND attempts=0 AND EXISTS(
     SELECT 1 FROM ai_workflow_background_grants g JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id)
     WHERE ${backgroundReceipt('ai_workflow_runtime_nodes')}
+      ${node.kind==='model'?`AND ${modelReceiptPredicate('ai_workflow_runtime_nodes')}`:''}
   )`:'';
   // Measure only post-approval background delay, from the exact receipt and the same
   // clock as the claim. The existing guard (not the metric) authorizes the effect.

@@ -14,6 +14,20 @@ for(const id of ['office-tab','writing-tab'])$(id).addEventListener('click',()=>
 $('dashboard-write').onclick=()=>{$('writing-tab').click();$('topic').focus({preventScroll:true})};
 $('view-replay').addEventListener('click',()=>requestAnimationFrame(()=>document.querySelector('.stage').scrollIntoView({block:'start',behavior:'instant'})));
 
+// WebKit can send Home/End to the document rather than the focused scroll panel.
+const dashboardPanel=$('office-panel');
+dashboardPanel.addEventListener('keydown',event=>{
+ if(event.target!==dashboardPanel||document.body.dataset.v24View!=='dashboard'||
+    event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+ const {scrollHeight,clientHeight,scrollTop}=dashboardPanel;
+ if(scrollHeight<=clientHeight)return;
+ const page=Math.max(1,clientHeight-40);
+ const destinations={PageUp:scrollTop-page,PageDown:scrollTop+page,Home:0,End:scrollHeight-clientHeight};
+ if(!Object.hasOwn(destinations,event.key))return;
+ event.preventDefault();
+ dashboardPanel.scrollTo({top:destinations[event.key],behavior:'instant'});
+});
+
 // Responsive editor panes: mobile/tablet section navigation without changing the original workflow.
 const compactShell=document.querySelector('.editor-shell');
 if(compactShell){

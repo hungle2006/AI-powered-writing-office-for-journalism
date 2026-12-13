@@ -71,5 +71,77 @@ class KnowledgePassageTests(unittest.TestCase):
         self.assertEqual(true_positive / (true_positive + false_negative), 1.0)
 
 
+class KnowledgeRelevanceTests(unittest.TestCase):
+    def test_historical_and_separate_bilingual_corpus_metrics(self):
+        from benchmark_knowledge_quality import CASES, ADDITIONAL_CASES, evaluate, summarize
+        original = evaluate(cases=CASES)
+        self.assertEqual(summarize(original, 1), {
+            "queries_with_full_excerpt": 7, "answerable_queries": 7,
+            "relevant_passages": 7, "returned_passages": 7})
+        self.assertEqual(summarize(original, 3), {
+            "queries_with_full_excerpt": 7, "answerable_queries": 7,
+            "relevant_passages": 7, "returned_passages": 10})
+        extra = evaluate(cases=ADDITIONAL_CASES)
+        self.assertEqual(summarize(extra, 3), {
+            "queries_with_full_excerpt": 9, "answerable_queries": 9,
+            "relevant_passages": 9, "returned_passages": 9})
+        self.assertFalse(any(row['relevant'] for row in original + extra if not row['answerable']))
+
+    def test_explicit_absence_is_returned_when_the_query_asks_for_it(self):
+        text = 'River level data were not reported in 2024.'
+        source = [('S1', 'Report', text)]
+        self.assertEqual(retrieve_passages(source, 'river level 2024'), [])
+        hits = retrieve_passages(source, 'river level data not reported 2024')
+        self.assertEqual([h['text'] for h in hits], [text])
+
+    def test_negative_result_is_not_mistaken_for_missing_measurement(self):
+        text = 'Treatment did not improve mortality in 2025: the difference was 0%.'
+        self.assertEqual(retrieve_passages([('S1', 'Trial', text)], 'treatment mortality 2025')[0]['text'], text)
+
+    def test_other_absent_metric_does_not_hide_a_relevant_positive_sentence(self):
+        text = 'River water level 2024 was 2 m. Temperature data were unavailable.'
+        hits = retrieve_passages([('S1', 'Report', text)], 'river water level 2024')
+        self.assertEqual([h['text'] for h in hits], [text])
+
+    def test_aliases_preserve_change_direction_and_urban_qualifier(self):
+        self.assertEqual(retrieve_passages([('S1', 'Report', 'Canopy decreased in 2024.')],
+                                           'canopy increased 2024'), [])
+        self.assertEqual(retrieve_passages([('S1', 'Report', 'Rural canopy was 24%.')],
+                                           'urban canopy'), [])
+        hit = retrieve_passages([('S1', 'Report', 'Tán cây tăng trong năm 2024.')],
+                                'canopy increased 2024')[0]
+        self.assertEqual(hit['text'], 'Tán cây tăng trong năm 2024.')
+
+    def test_incomplete_overlap_and_wrong_year_abstain_instead_of_topical_match(self):
+        self.assertEqual(retrieve_passages([('S1', 'Report', 'Soil lead concentration was 4 mg/kg in 2024.')],
+                                           'soil mercury concentration 2024'), [])
+        self.assertEqual(retrieve_passages([('S1', 'Report', 'Đà Nẵng ghi nhận lượng mưa 240 mm năm 2023.')],
+                                           'da nang luong mua 2024'), [])
+
+    def test_long_bilingual_excerpt_and_absence_keep_exact_source_receipts(self):
+        text = 'Nội dung ngoài phạm vi.\n' * 60 + '🙂 Tán cây trong khu dân cư đạt 24% năm 2024.'
+        hits = retrieve_passages([('S9', 'Báo cáo', text)], 'tree canopy residential 2024')
+        self.assertEqual(len(hits), 1)
+        KnowledgePassageTests().assert_receipt(hits[0], text)
+        self.assertEqual(hits[0]['source_id'], 'S9')
+        self.assertEqual(hits[0]['query_coverage'], 1.0)
+
+    def test_runtime_reports_lexical_abstention_without_cross_scope_fallback(self):
+        from scientific_runtime import run
+        project = {'revision': 4, 'sources': [
+            {'title': 'Selected report', 'text': 'River level 2024 data were not available.'},
+            {'title': 'Excluded report', 'text': 'River level 2024 was 2 m.'}], 'draft': ''}
+        result = run(project, {'operation': 'knowledge', 'parameters': {
+            'query': 'river level 2024', 'source_ids': ['S1']}})
+        self.assertTrue(result['abstained'])
+        self.assertEqual(result['abstention_reason'], 'no_passage_meets_relevance_policy')
+        self.assertEqual(result['matches'], [])
+        self.assertEqual(result['source_scope'], ['S1'])
+        self.assertEqual(result['project_revision'], 4)
+        self.assertEqual(result['llm_calls'], 0)
+        self.assertEqual(result['ai_tokens'], 0)
+        self.assertFalse(result['network_used'])
+
+
 if __name__ == '__main__':
     unittest.main()

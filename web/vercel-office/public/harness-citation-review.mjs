@@ -68,6 +68,9 @@ const contextReasons=new Map([
  ['different_explicit_as_of_date','khác ngày chốt số liệu'],
  ['different_statistical_quantity','khác đại lượng thống kê'],
  ['different_statistical_comparator','khác dấu so sánh thống kê'],
+ ['different_explicit_population','khác đối tượng được ghi rõ'],
+ ['different_explicit_sample_size','khác cỡ mẫu được ghi rõ'],
+ ['different_explicit_denominator','khác mẫu số được ghi rõ'],
 ]);
 const labels=(codes,dictionary)=>(Array.isArray(codes)?codes:[]).map(code=>dictionary.get(code)||'Cần rà soát thêm').join('; ');
 const lineIsValid=line=>Number.isSafeInteger(line)&&line>0;

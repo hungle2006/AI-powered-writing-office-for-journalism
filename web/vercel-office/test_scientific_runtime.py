@@ -30,14 +30,14 @@ class ScientificRuntimeTests(unittest.TestCase):
         nfd = self.invoke("knowledge", query=unicodedata.normalize("NFD",query))
         self.assertEqual(result["matches"],plain["matches"])
         self.assertEqual(result["matches"],nfd["matches"])
-        self.assertEqual(result["retrieval_policy"],"office.knowledge-passage-bm25.v2")
+        self.assertEqual(result["retrieval_policy"],"office.knowledge-passage-bm25.v3")
         self.assertEqual(result["project_revision"],2)
         self.assertFalse(result["network_used"])
-        self.assertEqual([h["source_id"] for h in result["matches"]],["S2","S1"])
+        self.assertEqual([h["source_id"] for h in result["matches"]],["S2"])
         hit=result["matches"][0]
         self.assertEqual(hit["text"],relevant)
         self.assertEqual(hit["matched_terms"],4)
-        self.assertGreater(hit["relevance"],result["matches"][1]["relevance"])
+        self.assertEqual(hit["query_coverage"],1.0)
         text=self.project["sources"][1]["text"]
         self.assertEqual(text[hit["start"]:hit["end"]],relevant)
         import hashlib

@@ -1,6 +1,7 @@
 import {createNativeSearchPanel} from './native-search-panel.mjs';
 import {availablePdfPages,importPdfPages,defaultPdfPages} from './scientific-page-import.mjs';
-const $=id=>document.getElementById(id);let current=null,busy=false,dirty=false,scientificResult=null;
+import {importOaBlocks} from './scientific-oa-import.mjs';
+const $=id=>document.getElementById(id);let current=null,busy=false,dirty=false,scientificResult=null,oaDocument=null;
 const status=s=>{$('cloud-status').textContent=s;};
 async function api(action,data={}){const r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...data})});let d;try{d=await r.json()}catch{throw Error('Chưa kết nối được Cloud. Vui lòng thử lại sau hoặc quay về bàn biên tập.')}if(!r.ok)throw Error(d.error||'Cloud lỗi');return d}
 const nativeSearch=createNativeSearchPanel($,api,()=>busy);
@@ -56,7 +57,7 @@ function setScientificResult(result){
  const pages=availablePdfPages(result);
  $('scientific-page-options').textContent=pages.length?'Trang có văn bản: '+pages.join(', '):'Không có trang đủ điều kiện để thêm.';
 }
-function resetScientific(){setScientificResult(null);$('scientific-result').textContent='';$('scientific-status').textContent='';$('scientific-public').checked=false;$('scientific-retain').checked=false;$('scientific-pdf').value='';$('scientific-ocr').checked=false;$('scientific-ocr-start').value='1'}
+function resetScientific(){setScientificResult(null);oaDocument=null;$('scientific-result').textContent='';$('scientific-status').textContent='';$('scientific-public').checked=false;$('scientific-retain').checked=false;$('scientific-pdf').value='';$('scientific-ocr').checked=false;$('scientific-ocr-start').value='1';$('scientific-oa-start').value='1'}
 function renderKnowledgeSources(){
  const el=$('scientific-knowledge-source');
  el.replaceChildren(new Option('Tất cả nguồn đã lưu',''));
@@ -75,7 +76,7 @@ for(const card of scienceCards)card.onclick=()=>{
  operation.dispatchEvent(new Event('input',{bubbles:true}));
 };
 function scientificControls(){
- const op=$('scientific-operation').value,network=['search','citation'].includes(op),record=!!$('scientific-record-list').value;
+ const op=$('scientific-operation').value,oa=op==='evidence'&&$('scientific-evidence-mode').value==='europepmc',network=['search','citation'].includes(op)||oa,record=!!$('scientific-record-list').value;
  for(const card of scienceCards){
   const selected=card.dataset.scienceTool===op;
   card.setAttribute('aria-pressed',String(selected));card.disabled=busy;
@@ -83,24 +84,26 @@ function scientificControls(){
  }
  $('scientific-context-note').hidden=!dirty;
 
- const scan=op==='evidence'&&$('scientific-ocr').checked,pdfFile=$('scientific-pdf').files?.length;
+ const scan=op==='evidence'&&!oa&&$('scientific-ocr').checked,pdfFile=!oa&&$('scientific-pdf').files?.length;
  const canRetain=op!=='publication'&&!(op==='evidence'&&(pdfFile||scan));
  $('scientific-retain-label').hidden=!canRetain;$('scientific-retain').disabled=busy||!canRetain;
- for(const id of ['scientific-operation','scientific-query','scientific-registry','scientific-public','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format','scientific-record-list'])$(id).disabled=busy;
+ for(const id of ['scientific-operation','scientific-query','scientific-registry','scientific-public','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format','scientific-record-list','scientific-evidence-mode','scientific-oa-start','scientific-oa-count'])$(id).disabled=busy;
  $('scientific-record-open').disabled=busy||dirty||!record;$('scientific-record-delete').disabled=busy||dirty||!record;
  $('scientific-query-label').hidden=!['search','citation','evidence','knowledge'].includes(op);
  $('scientific-knowledge-source-label').hidden=op!=='knowledge';
  $('scientific-knowledge-source').disabled=busy||dirty||op!=='knowledge'||!current?.sources?.length;
  $('scientific-registry-label').hidden=op!=='search';$('scientific-approve-label').hidden=!network;
- $('scientific-pdf-label').hidden=op!=='evidence';$('scientific-ocr-label').hidden=op!=='evidence';$('scientific-ocr-start-label').hidden=!scan;$('scientific-stats-label').hidden=op!=='statistics';$('scientific-format-label').hidden=op!=='publication';
+ $('scientific-evidence-mode-label').hidden=op!=='evidence';for(const id of ['scientific-oa-start-label','scientific-oa-count-label','scientific-oa-note'])$(id).hidden=!oa;
+ $('scientific-oa-add').hidden=!scientificResult?.document;$('scientific-oa-add').disabled=busy||dirty||!scientificResult?.document;
+ $('scientific-pdf-label').hidden=op!=='evidence'||oa;$('scientific-ocr-label').hidden=op!=='evidence'||oa;$('scientific-ocr-start-label').hidden=!scan;$('scientific-stats-label').hidden=op!=='statistics';$('scientific-format-label').hidden=op!=='publication';
  $('scientific-run').disabled=busy||dirty||!current||(network&&!$('scientific-public').checked)||(scan&&!pdfFile);
  $('scientific-download').disabled=busy||dirty||!scientificResult;
  const hasPages=!!scientificResult?.pages?.length;
  $('scientific-page-label').hidden=!hasPages;$('scientific-pages').disabled=busy||dirty||!hasPages;
  $('scientific-add-page').hidden=!hasPages;$('scientific-add-page').disabled=busy||dirty||!hasPages||!$('scientific-pages').value.trim();
 }
-for(const id of ['scientific-operation','scientific-query','scientific-knowledge-source','scientific-registry','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format']){
- $(id).oninput=()=>{$('scientific-public').checked=false;$('scientific-retain').checked=false;setScientificResult(null);$('scientific-result').textContent='';$('scientific-status').textContent='';scientificControls()};
+for(const id of ['scientific-operation','scientific-query','scientific-knowledge-source','scientific-registry','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format','scientific-evidence-mode','scientific-oa-start','scientific-oa-count']){
+ $(id).oninput=()=>{if(['scientific-query','scientific-evidence-mode','scientific-operation'].includes(id))oaDocument=null;$('scientific-public').checked=false;$('scientific-retain').checked=false;setScientificResult(null);$('scientific-result').textContent='';$('scientific-status').textContent='';scientificControls()};
 }
 $('scientific-public').onchange=scientificControls;
 $('scientific-pages').oninput=scientificControls;
@@ -110,7 +113,12 @@ $('scientific-run').onclick=()=>act(async()=>{
  const retain=$('scientific-retain').checked&&!$('scientific-retain-label').hidden;
  setScientificResult(null);$('scientific-result').textContent='';$('scientific-status').textContent='Đang xử lý…';
  try{
-  if(operation==='search'||operation==='citation'){
+  if(operation==='evidence'&&$('scientific-evidence-mode').value==='europepmc'){
+   if(!$('scientific-public').checked)throw Error('Cần xác nhận PMCID công khai');
+   p.pmcid=query;p.approved_public_value=query;p.section_start=$('scientific-oa-start').valueAsNumber;p.section_count=$('scientific-oa-count').valueAsNumber;
+   if(oaDocument?.pmcid===query&&p.section_start>1)p.expected_document_sha256=oaDocument.document_sha256;
+   $('scientific-public').checked=false;
+  }else if(operation==='search'||operation==='citation'){
    if(!$('scientific-public').checked)throw Error('Cần xác nhận truy vấn công khai');
    p[operation==='search'?'query':'doi']=query;p.approved_public_value=query;
    if(operation==='search')p.registry=$('scientific-registry').value;
@@ -140,11 +148,12 @@ $('scientific-run').onclick=()=>act(async()=>{
   if(current?.id!==expectedId||current?.revision!==expectedRev||dirty||result.schema!=='office.scientific.v1'||result.project_revision!==expectedRev||result.operation!==operation)throw Error('Kết quả không khớp dự án; tải lại trước khi tiếp tục');
   if(p.source_ids&&(result.source_scope?.length!==1||result.source_scope[0]!==p.source_ids[0]))throw Error('Kết quả không khớp phạm vi nguồn đã chọn');
   if(retain){if(!result.retained||!Number.isSafeInteger(result.saved_project_revision))throw Error('Chưa xác minh lưu kết quả; tải lại dự án');const saved=(await api('get',{id:expectedId})).project;if(saved?.id!==expectedId||saved.revision<result.saved_project_revision||!saved.scientific_records?.some(r=>r.record_id===result.record_id))throw Error('Chưa xác minh kết quả đã lưu; tải lại dự án');show(saved);await list();await history()}
-  setScientificResult(result);const {content_base64,...view}=result;$('scientific-result').textContent=JSON.stringify(view,null,2);
+  setScientificResult(result);if(result.document)oaDocument=result.document;const {content_base64,...view}=result;$('scientific-result').textContent=JSON.stringify(view,null,2);
   $('scientific-status').textContent=result.extraction_method==='ocr'
    ?'Đã OCR trang '+result.first_page+'–'+result.last_page+' / '+result.total_pages+
     (result.next_page?' · lượt sau bắt đầu từ trang '+result.next_page:'')+
     ' · đối chiếu số liệu và dấu tiếng Việt trước khi lưu.'
+   :result.document?'Đã đọc đoạn '+result.document.first_block+'–'+result.document.last_block+' / '+result.document.total_blocks+' · '+result.document.license_url+(result.document.next_block?' · lượt sau từ đoạn '+result.document.next_block:'')+' · trích xuất chưa kiểm chứng nhận định.'
    :'Hoàn tất công cụ · '+result.ai_tokens+' token AI · chưa xác minh khoa học.';
  }catch(e){$('scientific-status').textContent=e.message;throw e}
 });
@@ -155,6 +164,12 @@ $('scientific-download').onclick=()=>{
  a.href=url;a.download=r.filename||'scientific-result.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 $('scientific-record-list').onchange=scientificControls;
+$('scientific-oa-add').onclick=()=>{
+ if(!scientificResult?.document||dirty||busy)return;
+ try{const imported=importOaBlocks(JSON.parse($('sources').value),scientificResult);$('sources').value=JSON.stringify(imported.rows,null,2);dirty=true;setScientificResult(null);
+ const note='Đã thêm '+imported.added+' đoạn OA vào nguồn nháp. Đối chiếu bản gốc và lưu phiên bản trước khi dùng cho nhân sự.';$('scientific-status').textContent=note;status(note);controls();
+ }catch(error){status(error.message)}
+};
 $('scientific-record-open').onclick=()=>{
  if(dirty||busy)return;
  const r=(current?.scientific_records||[]).find(r=>r.record_id===$('scientific-record-list').value);
@@ -178,4 +193,4 @@ $('scientific-add-page').onclick=()=>{
 
 $('empty-create').onclick=()=>$('create').click();$('empty-import').onclick=()=>$('import').click();
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-act(async()=>{const r=await api('status');const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);await auth(r.user);if(!r.user){$('google-config-note').hidden=!!r.configured;const link=$('google-login');if(!r.configured){link.removeAttribute('href');link.setAttribute('aria-disabled','true');status('Đăng nhập Google chưa được cấu hình')}const err=new URLSearchParams(location.search).get('auth_error');if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}}});
+act(async()=>{const r=await api('status');const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);const oa=$('scientific-oa-option');oa.hidden=oa.disabled=!(r.user&&r.scientificOaFulltextEnabled===true);await auth(r.user);if(!r.user){$('google-config-note').hidden=!!r.configured;const link=$('google-login');if(!r.configured){link.removeAttribute('href');link.setAttribute('aria-disabled','true');status('Đăng nhập Google chưa được cấu hình')}const err=new URLSearchParams(location.search).get('auth_error');if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}}});

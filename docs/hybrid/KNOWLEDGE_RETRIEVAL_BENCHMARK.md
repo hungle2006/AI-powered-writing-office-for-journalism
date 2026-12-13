@@ -1,3 +1,54 @@
+# Knowledge relevance and abstention — deterministic candidate
+
+The candidate changes the deployed Knowledge algorithm from `office.knowledge-passage-bm25.v2` to v3. The exact comparison baseline is `ab849a6` (which includes the original eight-case fixture below). This is local verification of the production Python module, not authenticated Production acceptance.
+
+V3 requires at least 85% coverage of the query's content features and every explicit numeric query feature. It removes functional words, adds a small inspectable set of bilingual lexical aliases, and abstains when a passage only reports unavailable measurements unless the query explicitly asks for absence. Directional increases/decreases and urban qualifiers remain distinct. Source IDs, Unicode offsets, full-source hashes and evidence IDs still refer to the unchanged authorized source text. The existing project/source filter runs before retrieval; there is no fallback to excluded sources or memory.
+
+These are conservative lexical heuristics, not semantic embeddings, fact verification or calibrated answer probabilities. The threshold can reject a relevant paraphrase outside the small alias vocabulary. Absence wording is recognized in limited Vietnamese/English forms; an empty result means no passage met this retrieval policy, not proof that the requested fact does not exist.
+
+Run from the repository root:
+
+```sh
+python -m unittest discover -s web/vercel-office -p test_scientific_knowledge.py -v
+python web/vercel-office/benchmark_knowledge_quality.py
+git show ab849a6:web/vercel-office/scientific_knowledge.py > /tmp/office-knowledge-v2.py
+python web/vercel-office/benchmark_knowledge_quality.py --baseline /tmp/office-knowledge-v2.py
+```
+
+## Historical eight-case fixture, paired rerun
+
+All original labels are retained. Seven cases have one authored relevant excerpt; one has no answer despite shared terms. Counts are deliberately small and must not be extrapolated to research accuracy.
+
+| Metric | V2 baseline | V3 candidate |
+| --- | ---: | ---: |
+| Answerable queries with a relevant Top 1 excerpt | 6/7 | 7/7 |
+| Relevant / returned passages at Top 1 | 6/8 | 7/7 |
+| Answerable queries with a relevant Top 3 excerpt | 7/7 | 7/7 |
+| Relevant / returned passages at Top 3 | 7/15 | 7/10 |
+| Unanswerable queries returning a candidate | 1/1 | 0/1 |
+
+Three distractors still pass: bus-route awareness versus bus use, planned versus actual park area, and a sampling frame versus the surveyed parcels. Their topical lexical overlap remains high. Do not mark them as supported evidence or claim complete semantic retrieval.
+
+## Additional twelve authored bilingual cases
+
+The separate cases cover English/Vietnamese queries, limited cross-language aliases, explicit absence requests, missing measurements, wrong rivers/analytes/years, weekday/weekend and a negative clinical outcome that remains valid evidence. They were authored during this change and are not an independent external evaluation dataset.
+
+| Metric | V2 baseline | V3 candidate |
+| --- | ---: | ---: |
+| Answerable queries with a relevant Top 1 excerpt | 7/9 | 9/9 |
+| Relevant / returned passages at Top 1 | 7/12 | 9/9 |
+| Answerable queries with a relevant Top 3 excerpt | 9/9 | 9/9 |
+| Relevant / returned passages at Top 3 | 9/21 | 9/9 |
+| Unanswerable queries returning a candidate | 3/3 | 0/3 |
+
+Regression tests also cover long Unicode documents, source receipts, wrong project/source exclusions, exact query coverage, change-direction preservation and a positive measurement beside an unrelated missing metric. No model, network retrieval, owner data, migration or paid resource is involved.
+
+## Local latency tradeoff
+
+A paired 40-sample run alternated v2/v3 over the same 46,908-character synthetic corpus. One observed run measured v2 P50 12.113 ms / P95 15.556 ms and v3 P50 14.328 ms / P95 18.218 ms. These noisy host CPU timings show the cost of additional relevance checks; they do not demonstrate a speedup, live latency or a service SLA. The benchmark command reproduces the comparison and prints its own timings.
+
+## Earlier checkpoint
+
 # Knowledge retrieval quality fixture
 
 Run from the repository root:

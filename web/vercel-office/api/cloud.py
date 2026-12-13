@@ -121,8 +121,9 @@ def dispatch(h,d):
   health=bridge("health")
   try:
    from scientific_runtime import doaj_enabled
+   from scientific_fulltext import enabled as fulltext_enabled
    state=bridge("status",token_hash=t)
-   return {**health,**state,"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled()}
+   return {**health,**state,"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled()}
   except Problem as e:
    if e.status==401:h.clear_session();return {**health,"user":None}
    raise

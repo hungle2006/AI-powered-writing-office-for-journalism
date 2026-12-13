@@ -15,6 +15,7 @@ import harness_context
 import harness_profiles
 import harness_performance as perf
 import harness_tool_advice as advice
+import harness_background_model as background_models
 from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_MODEL_LIMIT
 
 BACKGROUND_FLAG='OFFICE_HARNESS_BACKGROUND_ENABLED'
@@ -54,16 +55,73 @@ def propose(goal,decision,tools):
   previous=[key]
  return nodes
 
-def execute_background(owner,candidate,scoped_bridge,env,clock,account):
+def model_checkpoint(response,result,approved_citations=None,projected_citations=None):
+ """Use identical result/unknown-outcome handling for foreground and background."""
+ state='retryable_error';error=None
+ diagnostic=response.get('diagnostic');attempts=response.get('attempts',[])
+ result['llm_calls']=sum(a.get('status') in ('completed','failed') and
+                         (a.get('diagnostic') or {}).get('provider_dispatched') is not False
+                         for a in attempts) if attempts else None
+ if diagnostic:result['diagnostic']=diagnostic
+ if response.get('partial_text'):result.update(text=response['partial_text'],verification='partial_draft_requires_review')
+ result['provider_outcome']=response.get('status','unknown')
+ if response.get('status')=='completed' and response.get('recorded') is True:
+  result.update(text=response['text'],provider=response['provider'],model=response['model'],verification='draft_requires_human_review');state='completed'
+  if ((approved_citations and not harness_citations.citations_match(response['text'],approved_citations)) or
+      (projected_citations is not None and harness_profiles.has_unselected_citations(response['text'],projected_citations))):
+   result['verification']='draft_requires_citation_review'
+ else:error=(diagnostic or {}).get('code','model_outcome_held');result['error']=error
+ return state,error
+
+def execute_background_model(owner,candidate,preview,scoped,env,clock,account,adapter):
+ """Execute only the immutable payload under the Worker's exact scoped grant."""
+ wf=scoped('ai_workflow_runtime_get',token_hash=None,workflow_id=candidate['workflow_id'])['workflow']
+ node,payload,single,citations=background_models.validate(owner,candidate,preview,wf,account)
+ lease=secrets.token_hex(32);phase=ROLE_PHASE[node['role']]
+ phase='analyzing' if phase=='planning' else phase
+ claim=scoped('ai_workflow_runtime_background_claim',token_hash=None,**candidate,lease=lease,phase=phase)
+ if claim.get('granted') is not True:return {'status':'held','dispatched':False}
+ state='retryable_error';error=None
+ result={'schema':'office.harness-result.v1','context_sha256':digest(preview['context']),'verification':'unverified'}
+ try:
+  with perf.span('model_roundtrip'):
+   response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],
+       'payload':payload,'single_attempt':True,'harness_assisted':single},None,scoped,env,clock,
+       adapter or account.live_ai.call_provider,workflow_id=candidate['workflow_id'],runtime=True)
+  state,error=model_checkpoint(response,result,
+      frozenset(citations['ids']) if citations['mode']=='indexed' else None,
+      frozenset(citations['ids']) if citations['mode']=='selected' else None)
+ except (EngineProblem,account.Problem) as e:
+  state='failed' if e.status in (400,403,404,413,422) else 'retryable_error';error='http_'+str(e.status);result['error']=error
+ except Exception:
+  error='outcome_unknown';result['error']=error
+ if preview.get('context_metrics') is not None:
+  result['diagnostic']={**(result.get('diagnostic') or {}),'context_metrics':preview['context_metrics']}
+ try:
+  finished=scoped('ai_workflow_runtime_finish',token_hash=None,workflow_id=candidate['workflow_id'],
+                  task_id=candidate['task_id'],lease=lease,state=state,result=result,error_code=error)
+ except Exception:return {'status':'held','dispatched':True}
+ return {'status':finished['state'],'dispatched':True}
+
+def execute_background(owner,candidate,scoped_bridge,env,clock,account,adapter=None):
  """Run one candidate using a trusted owner-scoped capability, never a session."""
  require(env.get(BACKGROUND_FLAG)=='1','Background Harness is disabled',503)
  require(isinstance(candidate,dict) and set(candidate)=={'workflow_id','task_id','version','input_sha256'},
          'Invalid scoped wake candidate')
  allowed={'ai_workflow_runtime_get','get','ai_workflow_runtime_background_claim','ai_workflow_runtime_finish'}
+ models=env.get(background_models.FLAG)=='1'
+ if models:allowed|={'ai_workflow_runtime_background_payload','status','ai_vault_credentials',
+                    'ai_task_reserve','ai_provider_reserve','ai_workflow_runtime_gate','ai_task_checkpoint','ai_task_finish'}
  def scoped(action,*,token_hash,**fields):
   if token_hash is not None or action not in allowed:
    raise EngineProblem(403,'Background scope does not authorize operation')
   return scoped_bridge(action,**fields)
+ if models:
+  capsule=scoped('ai_workflow_runtime_background_payload',token_hash=None,
+                 workflow_id=candidate['workflow_id'],task_id=candidate['task_id'])
+  require(isinstance(capsule,dict) and type(capsule.get('model')) is bool,'Invalid background capsule response',409)
+  if capsule['model']:
+   return execute_background_model(owner,candidate,capsule.get('preview'),scoped,env,clock,account,adapter)
  reply=dispatch({**candidate,'action':'ai_account_harness_step','expected_owner':owner,
                  'consent':True,'free':True},owner,None,scoped,env,clock,None,account,background=True)
  return {k:reply[k] for k in ('status','dispatched')}
@@ -241,10 +299,13 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  require(node['state'] in ('queued','waiting_dependency','waiting_approval'),'Task already dispatched or held; read existing outcome',409)
  require(node['version']==d.get('version'),'Task version changed',409)
  spec=node['input']
- background_eligible=(node['kind']=='tool' and node['tool']=='statistics'
+ background_model=(env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
+                   and background_models.eligible(node,spec,spec['id']==advice.TASK))
+ background_eligible=background_model or (node['kind']=='tool' and node['tool']=='statistics'
                       and not spec['deps'] and not spec['memory_ids'] and not role_context)
  if background or background_approval:
-  require(background_eligible,'Only independent offline statistics can run in the background',409)
+  require(background_eligible,'Task has no supported exact background authority',409)
+  require(not background_model or not background,'Model background requires its immutable capsule',409)
  if background_approval:
   require(type(d.get('job_version')) is int and d['job_version']==wf['version'],
           'Workflow changed; preview again before background approval',409)
@@ -318,6 +379,12 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
                                      for label,_,excerpt in review_excerpts]
  if single and node['kind']=='model':
   preview['budget']={'max_calls':1,'max_input_utf8_bytes':ASSISTED_INPUT_BYTES,'max_output_tokens':ASSISTED_OUTPUT_TOKENS}
+ if node['tool']=='evidence' and 'pmcid' in spec['parameters']:
+  from scientific_fulltext import enabled, selection, fulltext_url
+  require(enabled(env),'Open-access full-text retrieval is not enabled',503)
+  pmcid,_,_,_=selection(spec['parameters'])
+  preview['external_request']={'destination':fulltext_url(pmcid),'action':'evidence',
+                               'public_value':pmcid,'data_sent':'public_identifier_only'}
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
  elif node['tool'] in ('search','citation'):
   tool=node['tool'];args=spec['parameters'];provider=args.get('registry','crossref') if tool=='search' else 'crossref'
@@ -328,6 +395,14 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    doaj_title_path(args['query'],args.get('limit',5))
   preview['external_request']={'destination':REGISTRY_ENDPOINTS[provider],'action':tool,
                                'public_value':args['query' if tool=='search' else 'doi'],'data_sent':'public_value_only'}
+ if background_model:
+  preview['background_model_policy']=background_models.policy(payload,single,account)
+  preview['background_model_account_fingerprint']=background_models.account_fingerprint(payload)
+  preview['background_model_citations']={
+      'mode':'indexed' if approved_citations is not None else 'selected' if projected_citations is not None else 'none',
+      'ids':sorted(approved_citations if approved_citations is not None else projected_citations or [])}
+  require(len(encoded([owner,preview]).encode())<=background_models.MAX_CAPSULE_BYTES,
+          'Background capsule exceeds durable approval budget; nothing was truncated',413)
  fingerprint=digest([owner,preview])
  if action=='preview':
   result=call('ai_workflow_runtime_prepare',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint)
@@ -338,7 +413,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  if background_approval:
   return call('ai_workflow_runtime_background_grant',workflow_id=wid,task_id=task_id,
               version=node['version'],job_version=d['job_version'],input_sha256=fingerprint,
-              protocol=BACKGROUND_PROTOCOL,free=True,consent=True)
+              protocol=BACKGROUND_PROTOCOL,free=True,consent=True,
+              **({'model_consent_json':encoded([owner,preview])} if background_model else {}))
  lease=secrets.token_hex(32);phase=PHASE[node['tool']] if node['kind']=='tool' else ROLE_PHASE[node['role']]
  phase='analyzing' if phase=='planning' else phase
  claim=call('ai_workflow_runtime_background_claim' if background else 'ai_workflow_runtime_claim',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint,lease=lease,phase=phase)
@@ -368,18 +444,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   else:
    with perf.span('model_roundtrip'):
     response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,**({'single_attempt':True,'harness_assisted':True} if single else {})},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
-   diagnostic=response.get('diagnostic')
-   attempts=response.get('attempts',[])
-   result['llm_calls']=sum(a.get('status') in ('completed','failed') for a in attempts) if attempts else None
-   if diagnostic:result['diagnostic']=diagnostic
-   if response.get('partial_text'):result.update(text=response['partial_text'],verification='partial_draft_requires_review')
-   result['provider_outcome']=response.get('status','unknown')
-   if response.get('status')=='completed' and response.get('recorded') is True:
-    result.update(text=response['text'],provider=response['provider'],model=response['model'],verification='draft_requires_human_review');state='completed'
-    if ((approved_citations and not harness_citations.citations_match(response['text'],approved_citations)) or
-        (projected_citations is not None and harness_profiles.has_unselected_citations(response['text'],projected_citations))):
-     result['verification']='draft_requires_citation_review'
-   else:error=(diagnostic or {}).get('code','model_outcome_held');result['error']=error
+   state,error=model_checkpoint(response,result,approved_citations,projected_citations)
  except (EngineProblem,account.Problem) as e:
   state='failed' if e.status in (400,403,404,413,422) else 'retryable_error';error='http_'+str(e.status);result['error']=error
  except Exception:

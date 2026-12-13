@@ -1,0 +1,83 @@
+"""Controlled OA XML/transport tests; not live registry evidence."""
+import hashlib
+import unittest
+from urllib.error import HTTPError
+from unittest.mock import patch
+from scientific_runtime import run, EngineProblem
+from scientific_fulltext import FLAG, MAX_BYTES, extract_document, fetch_xml, fulltext_url, parse_xml, retrieve
+from harness_contract import parameters
+
+PMCID='PMC9992853'
+ENV={FLAG:'1'}
+def xml(body='<sec><title>Results</title><p>Teaching outcomes changed by 12 percentage points.</p></sec>',license_url='http://creativecommons.org/licenses/by/4.0/',ident=PMCID):
+ return (f'''<?xml version="1.0" encoding="UTF-8"?><article xmlns:xlink="http://www.w3.org/1999/xlink"><front><article-meta>
+<article-id pub-id-type="pmc">{ident}</article-id><title-group><article-title>Computational education methods</article-title></title-group>
+<contrib-group><contrib contrib-type="author"><name><given-names>Public</given-names><surname>Author</surname></name></contrib></contrib-group>
+<permissions><license xlink:href="{license_url}"><license-p>Attribution required.</license-p></license></permissions>
+<abstract><p>A computational education study.</p></abstract></article-meta></front><body>{body}</body>
+<back><ref-list><ref><mixed-citation>Public methods reference.</mixed-citation></ref></ref-list></back></article>''').encode()
+
+class FullTextTests(unittest.TestCase):
+ def params(self,**extra):return {'pmcid':PMCID,'approved_public_value':PMCID,**extra}
+ def test_full_text_provenance_offsets_and_common_runtime_zero_tokens(self):
+  raw=xml('<sec><title>Methods</title><p>Đà Nẵng 😀 methods.</p><table-wrap><table><tr><th>Year</th><th>Count</th></tr><tr><td>2025</td><td>12</td></tr></table></table-wrap></sec>')
+  _,_,document,chunks,_=extract_document(raw,PMCID)
+  result=retrieve(self.params(),env=ENV,transport=lambda _:raw);doc=result['document']
+  self.assertEqual(doc['authors'],['Public Author'])
+  self.assertEqual(doc['license_url'],'https://creativecommons.org/licenses/by/4.0/')
+  self.assertEqual(doc['raw_sha256'],hashlib.sha256(raw).hexdigest())
+  self.assertEqual(doc['document_sha256'],hashlib.sha256(document.encode()).hexdigest())
+  self.assertEqual(doc['verification'],'retrieved_not_fact_verified');self.assertIsNone(doc['page'])
+  self.assertIn('2025\t12',document);self.assertIn('Đà Nẵng 😀 methods.',document);self.assertIn('Public methods reference.',document)
+  self.assertEqual(''.join(c['text'] for c in chunks),document)
+  for match in result['matches']:self.assertEqual(match['text'],document[match['start']:match['end']])
+  with patch('scientific_fulltext.fetch_xml',return_value=raw):response=run({'revision':7},{'operation':'evidence','parameters':self.params()},env=ENV)
+  self.assertTrue(response['network_used']);self.assertEqual(response['llm_calls'],response['ai_tokens'],0)
+  self.assertEqual(response['project_revision'],7)
+ def test_flag_consent_and_public_identifier_guards_before_network(self):
+  with patch('scientific_fulltext.fetch_xml') as network:
+   with self.assertRaises(EngineProblem) as blocked:retrieve(self.params(),env={})
+   self.assertEqual(blocked.exception.status,503)
+   for bad in ('https://example.org/','PMC1/../private','PMC0','pmc123',None):
+    with self.assertRaises(EngineProblem):retrieve(self.params(pmcid=bad,approved_public_value=bad),env=ENV)
+   for extra in ({'approved_public_value':'PMC123'},{'query':'private notes'},{'pdf_base64':'private'},
+                 {'section_start':0},{'section_count':5},{'section_count':True},{'expected_document_sha256':'bad'}):
+    with self.subTest(extra=extra),self.assertRaises(EngineProblem):retrieve(self.params(**extra),env=ENV)
+  network.assert_not_called()
+ def test_license_and_identifier_verified_not_inferred_from_access(self):
+  for raw in (xml(license_url='https://creativecommons.org/licenses/by-nc/4.0/'),xml(license_url='https://example.org/claims-open'),xml(ident='PMC123'),xml().replace(b'license xlink:href=',b'license-copy xlink:href=').replace(b'</license>',b'</license-copy>')):
+   with self.assertRaises(EngineProblem):parse_xml(raw,PMCID)
+  self.assertIn('publicdomain/zero/1.0',parse_xml(xml(license_url='https://creativecommons.org/publicdomain/zero/1.0/'),PMCID)[2])
+ def test_external_dtd_never_loaded_and_entity_subsets_rejected(self):
+  raw=xml().replace(b'<article xmlns',b'<!DOCTYPE article PUBLIC "JATS article" "https://example.org/never-fetched.dtd"><article xmlns')
+  with patch('scientific_fulltext.build_opener',side_effect=AssertionError('DTD fetch')):self.assertEqual(parse_xml(raw,PMCID)[1],'Computational education methods')
+  for declaration in (b'<!DOCTYPE article [<!ENTITY x "expanded">]>',b'<!DOCTYPE article SYSTEM "https://example.org/dtd" [ ]>'):
+   with self.assertRaises(EngineProblem):parse_xml(xml().replace(b'<article xmlns',declaration+b'<article xmlns'),PMCID)
+  for raw in (b'\xff\xfe<article/>',b'<article>\x00</article>',b'<article>'+b'<'*20,b'x'*(MAX_BYTES+1)):
+   with self.assertRaises(EngineProblem):parse_xml(raw,PMCID)
+ def test_continuation_covers_every_character_and_checks_changed_document(self):
+  raw=xml('<sec><title>Large methods</title>'+''.join('<p>'+('Sentence %d. '%i)*300+'</p>' for i in range(12))+'</sec>')
+  _,_,document,chunks,_=extract_document(raw,PMCID)
+  self.assertGreater(len(chunks),4);self.assertEqual(chunks[0]['start'],0);self.assertEqual(chunks[-1]['end'],len(document))
+  self.assertEqual(''.join(c['text'] for c in chunks),document)
+  for a,b in zip(chunks,chunks[1:]):self.assertEqual(a['end'],b['start'])
+  first=retrieve(self.params(section_count=2),env=ENV,transport=lambda _:raw)
+  second=retrieve(self.params(section_start=3,expected_document_sha256=first['document']['document_sha256']),env=ENV,transport=lambda _:raw)
+  self.assertEqual(second['matches'][0]['text'],chunks[2]['text'])
+  with self.assertRaises(EngineProblem) as changed:retrieve(self.params(section_start=3,expected_document_sha256='0'*64),env=ENV,transport=lambda _:raw)
+  self.assertEqual(changed.exception.status,409)
+ def test_transport_fixed_endpoint_single_attempt_and_no_credentials(self):
+  self.assertEqual(fulltext_url(PMCID),'https://www.ebi.ac.uk/europepmc/webservices/rest/'+PMCID+'/fullTextXML')
+  for code in (404,429,500,301):
+   with patch('scientific_fulltext.build_opener') as opener:
+    opener.return_value.open.side_effect=HTTPError(fulltext_url(PMCID),code,'failed',{},None)
+    with self.assertRaises(EngineProblem) as error:fetch_xml(PMCID)
+    self.assertEqual(error.exception.status,code if code in (404,429) else 502)
+    opener.return_value.open.assert_called_once();request=opener.return_value.open.call_args.args[0]
+    self.assertEqual(request.full_url,fulltext_url(PMCID));self.assertNotIn('Authorization',request.headers)
+ def test_common_harness_tool_checks_fulltext_variant(self):
+  self.assertEqual(parameters('sofia','evidence',self.params()),self.params())
+  for extra in ({'query':'private'},{'approved_public_value':'different'}):
+   with self.assertRaises(EngineProblem):parameters('sofia','evidence',self.params(**extra))
+
+if __name__=='__main__':unittest.main()

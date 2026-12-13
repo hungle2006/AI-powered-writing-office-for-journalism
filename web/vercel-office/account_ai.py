@@ -265,6 +265,27 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    selected={"provider":slot[0],"model":slot[1],"connection":slot[2]}
    if rank({"primary":selected},role,analyze(task),task,load_profiles(env,moment))["recommended"] is None:
     raise live_ai.Problem(409,"Kết nối không đáp ứng giới hạn đã xác minh; không tự chuyển provider")
+  # Foreground probes, saved tasks and Harness model nodes share one atomic
+  # provider budget. The optional pilot is vault-only so the Worker can verify
+  # the exact current credential route; neither browser fields nor the model
+  # choose policy limits. Flag-OFF behavior remains the existing ledger path.
+  if env.get("OFFICE_AI_PROVIDER_QUOTA_ENABLED")=="1" or env.get("OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED")=="1":
+   if env.get("OFFICE_AI_PROVIDER_QUOTA_ENABLED")!="1" or vault_revision is None:
+    raise live_ai.Problem(409,"Hạn mức provider cần kho API và chính sách đã duyệt; chưa gửi yêu cầu",{"code":"provider_admission_held","http_status":None,"provider_dispatched":False})
+   from token_policy import harness_output_budget
+   output,_=harness_output_budget(slot[0],slot[1],role,task,mode,runtime and d.get("harness_assisted") is True)
+   system_bytes=len(live_ai.system_prompt(role).encode("utf-8")) if mode=="task" else 0
+   # UTF-8 bytes plus unchanged output allowance and framing headroom form a
+   # conservative admission envelope, not measured or billable token usage.
+   reserved=len(task.encode("utf-8"))+system_bytes+output+256
+   try:
+    admission=bridge("ai_provider_reserve",**args,provider=slot[0],model=slot[1],
+                     role=role,mode=mode,vault_revision=vault_revision,connection=slot[2],
+                     reserved_tokens=reserved,system_prompt_utf8_bytes=system_bytes,max_output_tokens=output)
+   except Exception:
+    raise live_ai.Problem(409,"Chưa xác nhận hạn mức provider; không gửi hoặc tự phát lại yêu cầu",{"code":"provider_admission_held","http_status":None,"provider_dispatched":False}) from None
+   if not isinstance(admission,dict) or admission.get("granted") is not True:
+    raise live_ai.Problem(409,"Hạn mức provider đã hết hoặc lần gọi đã được ghi nhận; không tự phát lại",{"code":"provider_admission_held","http_status":None,"provider_dispatched":False})
   def checkpoint(text):
    # Only user-opted saved tasks may write response text to Cloud.
    try:bridge("ai_task_checkpoint",**args,draft=text,provider=slot[0],model=slot[1])

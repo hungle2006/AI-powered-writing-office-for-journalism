@@ -196,6 +196,7 @@ function controls(){
    prepared[0].background?.protocol==='office.harness-background.v1'&&prepared[0].background.job_version===current.version;
  $('run-background').hidden=!background;
  $('run-background').disabled=!enabled||!background||!$('run-consent').checked;
+ if(background)$('run-background').textContent=prepared[0].preview.kind==='model'?'Xác nhận chạy nền · AI':'Xác nhận chạy nền · Thống kê';
  $('role-context-row').hidden=!catalog?.role_context;
  $('role-context').disabled=!enabled||!current;
  $('assist-review').disabled=!enabled||!current;
@@ -395,9 +396,10 @@ $('run-background').onclick=()=>locked(async()=>{
  const approval=prepared.length===1?prepared[0]:null;
  if($('run-background').hidden||!approval?.background||!$('run-consent').checked)return;
  const {task_id,version,input_sha256,background:{job_version}}=approval;
- await runtime('background_approve',{workflow_id:current.workflow_id,task_id,version,input_sha256,job_version,consent:true,free:true});
+ const name=approval.preview.kind==='model'?'AI':'thống kê';
+ await runtime('background_approve',{workflow_id:current.workflow_id,task_id,version,input_sha256,job_version,consent:true,free:true,...(preparedRoleContext?{role_context:true}:{})});
  clearPrepared();await refreshCurrent();channel?.postMessage({type:'changed'});
- message('Đã duyệt bước thống kê chạy nền. Bạn có thể đóng tab. Nếu chưa chạy sau khi hết hạn, mở lại để xem trạng thái và duyệt mới.');
+ message('Đã duyệt bước '+name+' chạy nền. Bạn có thể đóng tab. Nếu chưa chạy sau khi hết hạn, mở lại để xem trạng thái và duyệt mới.');
 });
 $('role-context').onchange=clearPrepared;
 $('run').onclick=()=>locked(async()=>{const roleContext=preparedRoleContext;const approvals=prepared.map(({task_id,version,input_sha256})=>({task_id,version,input_sha256}));clearPrepared();channel?.postMessage({type:'execution-requested'});const r=await runtime('run_ready',{workflow_id:current.workflow_id,approvals,consent:true,free:true,...(roleContext?{role_context:true}:{})});setCurrent(r.workflow);render();const completed=current.nodes.filter(n=>approvals.some(x=>x.task_id===n.task_id));if(completed.length===1)showResult(completed[0]);else {clearResult();$('result').textContent=JSON.stringify(completed.map(n=>({task:n.task_id,state:n.state,result:n.result})),null,2);}message('Đã đọc trạng thái đã ghi nhận. Nếu một bước bị giữ, xem lỗi và checkpoint; không tự gửi lại.')});
