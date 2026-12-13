@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 23100,
-      "sha1": "a81f65963e6e7fa828cfe1e1a45e16e434105692"
+      "size": 23168,
+      "sha1": "98fc809c7c25ef8325c93775840f88dfff274671"
     },
     {
       "path": "agent.mjs",
@@ -48,8 +48,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 14477,
-      "sha1": "c402ddf45253a50839c81769e775bee67f7136d3"
+      "size": 14545,
+      "sha1": "0623a04018ce453170b4fabef9178199aa7616bd"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 21967,
-      "sha1": "4b26785de671c9df52821d4446e10aeefffc95dd"
+      "size": 22035,
+      "sha1": "8eff673b35e3c570b7a8151b5a2495a33c271546"
     },
     {
       "path": "cloud.mjs",
@@ -313,8 +313,8 @@
     },
     {
       "path": "downloads.html",
-      "size": 3858,
-      "sha1": "407623b831fd8dc4b54b643cdfdbb6be716989b4"
+      "size": 3934,
+      "sha1": "b50cf9f0cb4deb00d4b199a7f52b63c2044aa50a"
     },
     {
       "path": "downloads.mjs",
@@ -423,8 +423,8 @@
     },
     {
       "path": "harness.html",
-      "size": 20444,
-      "sha1": "139956e8d44a7f4e6feb4cb98b517c808819e8c2"
+      "size": 20523,
+      "sha1": "d8cbafe83c5c191024386ca9892d36bcd657742a"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -473,8 +473,8 @@
     },
     {
       "path": "hybrid.html",
-      "size": 9023,
-      "sha1": "03e19b495b1c229542fd78b3fd99967fd497828d"
+      "size": 9091,
+      "sha1": "6c0de5e1c9a62fb55c7a30aeb2f8313ba4a93b7d"
     },
     {
       "path": "hybrid.mjs",
@@ -483,8 +483,8 @@
     },
     {
       "path": "index.html",
-      "size": 16362,
-      "sha1": "f99e3b737e03da872626968775876f9313817b24"
+      "size": 16430,
+      "sha1": "f6f362816279a7a80f01c5de1788243b3b0c4288"
     },
     {
       "path": "live-ai.css",
@@ -528,8 +528,8 @@
     },
     {
       "path": "office-navigation-motion.mjs",
-      "size": 5974,
-      "sha1": "016b79c61891f8cf48fbbc21fafb12c52150affb"
+      "size": 6387,
+      "sha1": "9a866d22956f06a6e619339ef2c465b9d60769c9"
     },
     {
       "path": "office-navigation.css",
@@ -595,6 +595,11 @@
       "path": "sofia-portrait.webp",
       "size": 143804,
       "sha1": "f3fda442edf612f63b890c7e962d3cf85c23344c"
+    },
+    {
+      "path": "studio-shell.css",
+      "size": 7936,
+      "sha1": "d386a57a7cdba4e24a567444a7c202c43d182fb3"
     },
     {
       "path": "studio-ui.mjs",

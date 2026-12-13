@@ -1,6 +1,13 @@
 /** Shared liquid navigation presentation; never intercept actual navigation. */
 const nav=document.getElementById('office-global-nav');
 if(nav){
+ // Publish the actual header height; the mobile disclosure may add another row.
+ const shell=nav.parentElement;
+ if(document.body.classList.contains('studio-shell-v2')&&typeof ResizeObserver!=='undefined'){
+  const measure=()=>document.documentElement.style.setProperty('--studio-header-height',Math.ceil(shell.getBoundingClientRect().height)+'px');
+  new ResizeObserver(measure).observe(shell);
+  measure();
+ }
  const icons={
   'Thêm':['M5 12h.01M12 12h.01M19 12h.01'],
   'Tổng quan':['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
