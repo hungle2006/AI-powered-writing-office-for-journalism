@@ -114,3 +114,54 @@ class LiveSearchTest(unittest.TestCase):
         with self.assertRaises(live_search.Unavailable):unpaywall("10.1234/example",{})
         with self.assertRaises(live_search.Unavailable):
             web_read("https://example.org/",lambda *a,**k:(b"User-agent: *\nDisallow: /","text/plain","",None),lambda _:None)
+
+    def test_static_read_respects_most_specific_rule_and_merged_groups(self):
+        from live_retrieval import web_read
+        rules=(b"User-agent: *\nDisallow: /\n"
+               b"User-agent: aiwritingoffice\nAllow: /reference\nCrawl-delay: 2\n"
+               b"User-agent: AIWritingOffice\nDisallow: /reference/withheld\nRequest-rate: 1/3\n")
+        requests=[]
+        pauses=[]
+        def transport(url,headers,**kwargs):
+            requests.append(url)
+            if url.endswith("/robots.txt"):return rules,"text/plain","",None
+            return b"Allowed test content. "*10,"text/plain","",None
+        with self.assertRaises(live_search.Unavailable) as refusal:
+            web_read("https://example.org/reference/withheld",transport,pauses.append)
+        self.assertEqual(refusal.exception.code,"robots_denied")
+        self.assertEqual(requests,["https://example.org/robots.txt"])
+        self.assertEqual(pauses,[])
+        row=web_read("https://example.org/reference/open",transport,pauses.append)
+        self.assertEqual(row["method"],"public_static_http")
+        self.assertEqual(requests[-2:],["https://example.org/robots.txt","https://example.org/reference/open"])
+        self.assertEqual(pauses,[3])
+
+    def test_static_policy_tie_empty_rules_and_unsupported_syntax(self):
+        from live_retrieval import literal_robots_delay as delay
+        self.assertEqual(delay(b"User-agent: *\nDisallow: /a\nAllow: /a\n", "/a"),1)
+        self.assertEqual(delay(b"User-agent: *\nDisallow: \n", "/elsewhere"),1)
+        for policy,path,status in (
+            (b"User-agent: *\nAllow: /\nDisallow: /a?private=\n", "/a?private=yes","robots_denied"),
+            (b"User-agent: *\nAllow: /\nUser-agent: *\nDisallow: /a\n", "/a","robots_denied"),
+            (b"User-agent: *\nDisallow: /*.pdf$", "/article.pdf","robots_requires_review"),
+            (b"User-agent: *\nDisallow: /a%20b", "/ok","robots_requires_review"),
+            (b"User-agent: *\nAllow: /", "/article%20one","robots_requires_review"),
+            (b"User-agent: *\nAllow: /", "/folder/../article","robots_requires_review"),
+            (b"User-agent: *\nAllow: /\nCrawl-delay: 5.1", "/article","crawl_delay_requires_review"),
+            (b"User-agent: *\nDisallow: /\xff", "/article","robots_requires_review"),
+        ):
+            with self.subTest(path=path,policy=policy),self.assertRaises(live_search.Unavailable) as exc:
+                delay(policy,path)
+            self.assertEqual(exc.exception.code,status)
+
+    def test_robots_unavailable_or_rate_limited_never_fetches_document(self):
+        from live_retrieval import web_read
+        for code in ("http_401","http_403","http_429","http_503","http_301"):
+            requests=[]
+            def transport(url,*args,**kwargs):
+                requests.append(url)
+                raise live_search.Unavailable(code)
+            with self.assertRaises(live_search.Unavailable) as exc:
+                web_read("https://example.org/article",transport,lambda _:self.fail("must not wait"))
+            self.assertEqual(exc.exception.code,code)
+            self.assertEqual(requests,["https://example.org/robots.txt"])
