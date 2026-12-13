@@ -93,3 +93,10 @@ path, digest, offset and compressed size before considering a pointer. The
 receipt exposes neither the storage path nor byte range. It stays
 `lookup_only_not_evidence`; no WARC, archive fallback, model, or cache is used.
 See the [Common Crawl CDXJ contract](https://www.commoncrawl.org/cdxj-index).
+
+The WARC transport and record decoder are available for integration testing
+only. They require an exact partial response from the Common Crawl data host,
+cap compressed and decoded size, and verify capture URL/time and payload
+digest for one complete supported response. No user-facing route calls them.
+A future read still needs explicit capture approval and current access and
+robots checks; the archive is not a fallback for a restricted source.

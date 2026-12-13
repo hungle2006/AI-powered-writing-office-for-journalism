@@ -342,3 +342,75 @@ class LiveSearchTest(unittest.TestCase):
         conflict=read(markup.replace('content="2026-02-31"','content="2026-12-09"'))
         self.assertIsNone(conflict["publication_metadata"]["published_date"])
         self.assertTrue(conflict["publication_metadata"]["published_date_conflict"])
+
+    def test_warc_response_parser_confirms_single_capture_before_exposing_body(self):
+        import base64
+        import gzip
+        import hashlib
+        from archive_record import ArchiveRecordError, MAX_DECOMPRESSED_BYTES, decode_response
+        body=b"Public fixture document. "*10
+        target="https://example.org/public"
+        digest=base64.b32encode(hashlib.sha1(body).digest()).decode()
+        record_id="<urn:uuid:a7d2560a-da6b-46ae-8db8-2632a5a661c6>"
+        def record(http_extra="", status="200 OK", warc_extra=""):
+            http=(f"HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n"
+                  f"Content-Length: {len(body)}\r\n{http_extra}\r\n").encode()+body
+            return (f"WARC/1.0\r\nWARC-Type: response\r\nWARC-Date: 2025-10-16T19:21:09Z\r\n"
+                    f"WARC-Record-ID: {record_id}\r\nWARC-Target-URI: {target}\r\n"
+                    f"Content-Length: {len(http)}\r\nContent-Type: application/http; msgtype=response\r\n"
+                    f"WARC-Payload-Digest: sha1:{digest}\r\n{warc_extra}\r\n").encode()+http+b"\r\n\r\n"
+        exact={"target":target,"timestamp":"20251016192109","cdx_digest":digest}
+        member=gzip.compress(record())
+        result=decode_response(member,**exact)
+        self.assertEqual((result.body,result.record_id,result.charset),(body,record_id,"utf-8"))
+        self.assertEqual(result.body_sha256,hashlib.sha256(body).hexdigest())
+        for wrong in ({"target":target+"/other"},{"timestamp":"20251016192110"},{"cdx_digest":"A"*32}):
+            with self.assertRaises(ArchiveRecordError):decode_response(member,**{**exact,**wrong})
+        for invalid in (member+member,member[:-1],gzip.compress(b"x"*(MAX_DECOMPRESSED_BYTES+1)),
+                        gzip.compress(record(status="403 Forbidden")),
+                        gzip.compress(record(http_extra="X-Robots-Tag: noarchive\r\n")),
+                        gzip.compress(record(http_extra="Content-Encoding: gzip\r\n")),
+                        gzip.compress(record(http_extra="Content-Length: 1\r\n")),
+                        gzip.compress(record(warc_extra="WARC-Truncated: length\r\n")),
+                        gzip.compress(record().replace(body,b"X"*len(body)))):
+            with self.assertRaises(ArchiveRecordError):decode_response(invalid,**exact)
+
+    def test_warc_range_transport_requires_exact_partial_response_before_read(self):
+        from email.message import Message
+        from unittest.mock import MagicMock
+        url=("https://data.commoncrawl.org/crawl-data/CC-MAIN-2025-43/segments/1759648664410.92/"
+             "warc/CC-MAIN-20251016192109-20251016205923-00549.warc.gz")
+        for status, content_range, content_length, content, expected in (
+            (206,"bytes 100-103/1000","4",b"data",None),
+            (200,"bytes 100-103/1000","4",b"data","http_200"),
+            (206,"bytes 0-3/1000","4",b"data","invalid_archive_range"),
+            (206,"bytes 100-103/*","4",b"data","invalid_archive_range"),
+            (206,"bytes 100-103/103","4",b"data","invalid_archive_range"),
+            (206,"bytes 100-103/1000","5",b"data","invalid_archive_range"),
+            (206,"bytes 100-103/1000","4",b"dat","truncated_archive_range"),
+        ):
+            response=MagicMock(status=status)
+            response.headers=Message()
+            response.headers["Content-Type"]="application/octet-stream"
+            response.headers["Content-Range"]=content_range
+            response.headers["Content-Length"]=content_length
+            response.getheader.side_effect=lambda key,default="":response.headers.get(key,default)
+            response.read.return_value=content
+            with patch("live_search.socket.getaddrinfo",return_value=[(0,0,0,"",("8.8.8.8",443))]), \
+                 patch.object(http.client.HTTPSConnection,"request") as send, \
+                 patch.object(http.client.HTTPSConnection,"getresponse",return_value=response):
+                kwargs={"limit":4,"archive_range":(100,4),"media_types":("application/octet-stream",)}
+                if expected is None:
+                    self.assertEqual(live_search.get_raw(url,{},**kwargs)[0],content)
+                else:
+                    with self.assertRaises(live_search.Unavailable) as err:
+                        live_search.get_raw(url,{},**kwargs)
+                    self.assertEqual(err.exception.code,expected)
+                    if expected!="truncated_archive_range":response.read.assert_not_called()
+                self.assertEqual(send.call_count,1)
+                self.assertEqual(send.call_args.kwargs["headers"]["Range"],"bytes=100-103")
+        with patch("live_search.socket.getaddrinfo") as dns:
+            for invalid in (url.replace("data.commoncrawl.org","example.org"),url+"?query=unexpected"):
+                with self.assertRaises(ValueError):
+                    live_search.get_raw(invalid,{},limit=4,archive_range=(100,4))
+            dns.assert_not_called()
