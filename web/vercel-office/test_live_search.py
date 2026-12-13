@@ -1,3 +1,6 @@
+import http.client
+import socket
+import ssl
 import unittest
 from unittest.mock import patch
 import live_search
@@ -20,6 +23,30 @@ class LiveSearchTest(unittest.TestCase):
         self.assertEqual(len(r["results"]),1)
         self.assertEqual(r["results"][0]["providers"],["crossref","europepmc"])
         self.assertEqual(r["providers"][-1]["status"],"http_429")
+    def test_transport_failures_report_only_fixed_codes_without_retry(self):
+        failures = (
+            (socket.gaierror, "dns_unavailable"),
+            (TimeoutError, "network_timeout"),
+            (ssl.SSLError, "tls_failed"),
+            (http.client.BadStatusLine, "invalid_response"),
+            (ValueError, "invalid_response"),
+            (OSError, "network_unavailable"),
+        )
+        for error, status in failures:
+            with self.subTest(error=error):
+                with patch("live_search.request_for", wraps=live_search.request_for) as requests:
+                    def transport(url, _headers):
+                        if "ebi.ac.uk" in url:
+                            raise error("private diagnostic")
+                        if "crossref" in url:
+                            return {"message": {"items": []}}
+                        return {"query": {"search": []}}
+                    result = live_search.search("wind energy", live_search.configured(ENV), 3, ENV, transport)
+                    self.assertEqual(requests.call_count, 3)
+                self.assertEqual(result["providers"][1], {"provider": "europepmc", "status": status, "count": 0})
+                self.assertEqual([p["status"] for p in result["providers"][::2]], ["ok", "ok"])
+                self.assertNotIn("private diagnostic", repr(result))
+
     def test_disabled_owner_and_consent_do_not_dispatch(self):
         with patch("live_search.search") as run:
             self.assertEqual(search_gateway.dispatch_live("search_live_status",{"action":"search_live_status"},OWNER,{}),{"enabled":False})
