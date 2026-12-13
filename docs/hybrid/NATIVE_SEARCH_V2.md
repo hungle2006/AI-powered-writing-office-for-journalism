@@ -23,8 +23,8 @@ binds exact targets. Index only authorized reusable text by setting method
 to index and reuse_confirmed to true. Registry hits are metadata candidates,
 never evidence or an automatic publisher fetch. Discovered same-origin links
 are not followed by this command; review and approve another plan. The legacy
-crawler remains unchanged. Existing robots checks may enqueue sitemap
-candidates in its frontier, but retrieval does not drain that frontier.
+crawler remains unchanged. This retrieval path does not enqueue robots
+sitemap URLs or drain the legacy crawler frontier.
 403, CAPTCHA, noindex and robots denial require authorized alternatives;
 429 pauses the host for this run. No proxy or automatic retry. Dynamic
 pages are diagnosed rather than falsely indexed. The existing PDF/OCR and

@@ -31,12 +31,13 @@ class NativeRetrievalTests(unittest.TestCase):
     def test_discovery_never_fetches_links_and_filters_origin(self):
         def transport(url):
             self.calls.append(url)
-            if url==self.robots:return 200,"text/plain",b"User-agent: *\nAllow: /","",None
+            if url==self.robots:return 200,"text/plain",b"User-agent: *\nAllow: /\nSitemap: https://example.org/other.xml","",None
             return 200,"application/xml",b"<urlset><url><loc>https://example.org/next</loc></url><url><loc>https://other.org/</loc></url></urlset>","",None
         result=self.run_targets([{"method":"discover","url":self.url}],transport)[0]
         self.assertEqual(result["candidates"],["https://example.org/next"])
         self.assertEqual(self.calls,[self.robots,self.url])
         self.assertEqual(self.engine.status()["pages"],0)
+        self.assertEqual(self.engine.status()["frontier"],{})
 
     def test_read_index_and_challenge(self):
         def transport(url):
@@ -84,3 +85,10 @@ class NativeRetrievalTests(unittest.TestCase):
             result=indicator_source(url,raw,"2026-12-13T00:00:00+00:00")
             self.assertEqual(result["url"],url)
             self.assertIn(str(value),result["body"])
+
+    def test_bad_xml_returns_review_instead_of_aborting_remaining_targets(self):
+        def transport(url):
+            if url==self.robots:return 200,"text/plain",b"User-agent: *\nAllow: /","",None
+            return 200,"application/xml",b"<urlset>","",None
+        results=self.run_targets([{"method":"discover","url":self.url},{"method":"discover","url":"https://example.org/second"}],transport)
+        self.assertEqual([r["status"] for r in results],["manual_review","manual_review"])

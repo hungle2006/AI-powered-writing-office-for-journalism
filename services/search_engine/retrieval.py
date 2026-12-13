@@ -10,6 +10,7 @@ import json
 import re
 import time
 from urllib.parse import urlencode, urlsplit
+from xml.etree.ElementTree import ParseError
 
 from .engine import now_iso
 from .extract import extract, XML_MEDIA
@@ -115,7 +116,7 @@ def execute(engine, preview, approved_sha256, *, transport=fetch, sleep=time.sle
                 if host in blocked:
                     raise FetchError("Host paused","host_paused")
                 # Reuse pinned HTTPS and the existing robots/pacing implementation.
-                robot = engine._robots(url, transport, sleep, clock, robots)
+                robot = engine._robots(url, transport, sleep, clock, robots, discover_sitemaps=False)
                 rate = robot.request_rate(UA)
                 delay = max(1, robot.crawl_delay(UA) or 1, rate.seconds/rate.requests if rate and rate.requests else 0)
                 if delay>60 or not robot.can_fetch(UA,url):
@@ -171,7 +172,7 @@ def execute(engine, preview, approved_sha256, *, transport=fetch, sleep=time.sle
                                       raw_sha256=hashlib.sha256(raw).hexdigest(),verification="retrieved_not_fact_verified")
                         if method=="index":
                             report.update(status="indexed",id=engine._save(url,title,body,raw))
-            except (ValueError,OSError,RuntimeError) as exc:
+            except (ValueError,OSError,RuntimeError,ParseError) as exc:
                 reason=exc.code if isinstance(exc,FetchError) else "invalid_or_unavailable"
                 if reason=="robots_http_429":
                     blocked.add(host)
