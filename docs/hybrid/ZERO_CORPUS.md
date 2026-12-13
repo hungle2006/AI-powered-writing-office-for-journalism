@@ -55,3 +55,12 @@ dynamic/empty content. It uses pinned DNS, bounded responses and no redirect.
 No full page or archive is stored. A human must review rights and excerpts.
 SearXNG self-host and the isolated local rendering toolkit are separate;
 do not claim public cloud browser acceptance without an actual deployment.
+
+### Static source robots policy
+
+The static HTTPS reader respects the most specific literal rule and combines
+matching groups for its crawler identity. Equally specific allow rules take
+precedence. An unsupported pattern, encoding, access challenge, rate limit or
+long crawl delay stops the read rather than switching routes. There is no
+automatic retry or browser fallback. This is a conservative subset of
+[RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html), not a general crawler.

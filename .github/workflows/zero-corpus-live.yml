@@ -6,6 +6,8 @@ on:
       - '.github/workflows/zero-corpus-live.yml'
       - 'scripts/smoke_zero_corpus.py'
       - 'web/vercel-office/live_search.py'
+      - 'web/vercel-office/live_retrieval.py'
+      - 'web/vercel-office/test_live_search.py'
       - 'web/vercel-office/search_gateway.py'
 permissions:
   contents: read

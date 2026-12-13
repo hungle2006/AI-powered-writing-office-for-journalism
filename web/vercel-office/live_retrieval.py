@@ -9,7 +9,6 @@ import re
 import time
 from html.parser import HTMLParser
 from urllib.parse import urlencode, quote, urlsplit
-from urllib.robotparser import RobotFileParser
 from live_search import safe_url, get_raw, get_json, doi_url, Unavailable
 
 UA="AIWritingOffice"
@@ -36,23 +35,73 @@ class TextPage(HTMLParser):
         if self.in_title:self.titles.append(value)
         elif not self.skip:self.parts.append(value)
 
+def literal_robots_delay(raw,path):
+    """RFC 9309 group and precedence handling for the supported literal subset.
+
+    Return a bounded pause. Patterns/encodings not understood by this reader
+    deliberately stop the read; they never fall back to a permissive match.
+    """
+    try:
+        lines=raw.decode("utf-8-sig").splitlines()
+    except UnicodeError:
+        raise Unavailable("robots_requires_review") from None
+    groups=[]
+    agents=set()
+    rules=[]
+    saw_path_rule=False
+    for line in lines:
+        key,sep,value=line.split("#",1)[0].partition(":")
+        if not sep:continue
+        key,value=key.strip().lower(),value.strip()
+        if key=="user-agent":
+            if saw_path_rule:
+                groups.append((agents,rules))
+                agents,rules=set(),[]
+                saw_path_rule=False
+            if value:agents.add(value.lower())
+        elif agents and key in ("allow","disallow","crawl-delay","request-rate"):
+            rules.append((key,value))
+            if key in ("allow","disallow"):saw_path_rule=True
+    if agents:groups.append((agents,rules))
+    applicable=[group for agents,group in groups if UA.lower() in agents]
+    if not applicable:applicable=[group for agents,group in groups if "*" in agents]
+
+    delay=1
+    best=None
+    # Do not guess how an origin decodes or normalizes an ambiguous path.
+    if re.search(r"[^!-~]|%|(?:^|/)\.{1,2}(?:/|\?|$)",path):
+        raise Unavailable("robots_requires_review")
+    for group in applicable:
+        for key,value in group:
+            if not value:continue
+            if key in ("allow","disallow"):
+                if not value.startswith("/") or re.search(r"[^!-~]|[*$%\\]",value):
+                    raise Unavailable("robots_requires_review")
+                if path.startswith(value):
+                    rank=(len(value),key=="allow")
+                    best=max(best,rank) if best is not None else rank
+            elif key=="crawl-delay":
+                if not re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,3})?",value):
+                    raise Unavailable("robots_requires_review")
+                delay=max(delay,float(value))
+            elif key=="request-rate":
+                rate=re.fullmatch(r"([1-9][0-9]{0,5})/([1-9][0-9]{0,5})",value)
+                if not rate:raise Unavailable("robots_requires_review")
+                delay=max(delay,int(rate[2])/int(rate[1]))
+    if best is not None and not best[1]:raise Unavailable("robots_denied")
+    if delay>5:raise Unavailable("crawl_delay_requires_review")
+    return delay
+
 def checked_robots(url,raw_transport,sleep=time.sleep):
-    root="https://"+urlsplit(url).netloc
+    parsed=urlsplit(url)
+    root="https://"+parsed.netloc
     try:
         raw,_,_,_=raw_transport(root+"/robots.txt",{**HEADERS,"Accept":"text/plain"},limit=64_000,media_types=("text/plain",))
     except Unavailable as exc:
         if exc.code not in ("http_404","http_410"):raise
         raw=b"User-agent: *\nAllow: /"
-    rules=raw.decode("utf-8-sig").splitlines()
-    if any(re.match(r"\s*(?:allow|disallow)\s*:",line,re.I) and any(c in line.split("#",1)[0].split(":",1)[1] for c in ("*","$")) for line in rules):
-        raise Unavailable("robots_requires_review")
-    robot=RobotFileParser()
-    robot.parse(rules)
-    if not robot.can_fetch(UA,url):raise Unavailable("robots_denied")
-    rate=robot.request_rate(UA)
-    delay=max(1,robot.crawl_delay(UA) or 1,rate.seconds/rate.requests if rate and rate.requests else 0)
-    if delay>5:raise Unavailable("crawl_delay_requires_review")
-    sleep(delay)
+    path=(parsed.path or "/")+("?" + parsed.query if parsed.query else "")
+    sleep(literal_robots_delay(raw,path))
 
 def web_read(url,raw_transport=get_raw,sleep=time.sleep):
     if safe_url(url)!=url:raise ValueError("Invalid URL")
