@@ -71,6 +71,33 @@ const contextReasons=new Map([
 ]);
 const labels=(codes,dictionary)=>(Array.isArray(codes)?codes:[]).map(code=>dictionary.get(code)||'Cần rà soát thêm').join('; ');
 const lineIsValid=line=>Number.isSafeInteger(line)&&line>0;
+const claimStates=new Map([
+ ['supported','Khớp nguyên văn với đoạn đã lưu; cần duyệt độ tin cậy nguồn'],
+ ['partially_supported','Bằng chứng hỗ trợ một phần'],
+ ['unsupported','Chưa có bằng chứng gắn với nhận định'],
+ ['contradicted','Có bằng chứng mâu thuẫn cần đối chiếu'],
+ ['unverifiable','Chưa thể đối chiếu nguồn'],
+ ['needs_human_review','Cần người duyệt nội dung và ngữ cảnh'],
+]);
+
+function renderClaims(container,audit){
+ if(audit?.schema!=='office.claim-attribution.v1'||!Array.isArray(audit.claims))return;
+ const detail=add(container,'details','');
+ add(detail,'summary','Đối chiếu từng nhận định ('+audit.claims.length+')');
+ add(detail,'p','Khớp nguyên văn chỉ chứng minh nguồn có đoạn đó. Độ chính xác khoa học và suy luận vẫn cần người duyệt.');
+ const list=add(detail,'ol','');
+ for(const claim of audit.claims){
+  if(!lineIsValid(claim?.line)||typeof claim.claim_text!=='string')continue;
+  const item=add(list,'li','Dòng '+claim.line+' · '+(claimStates.get(claim.verification_status)||'Cần người duyệt')+'.');
+  add(item,'p',claim.claim_text);
+  for(const excerpt of Array.isArray(claim.exact_excerpts)?claim.exact_excerpts:[]){
+   if(typeof excerpt?.source_id!=='string'||typeof excerpt.text!=='string')continue;
+   add(item,'p','['+excerpt.source_id+']'+(Number.isSafeInteger(excerpt.page)?' · Trang '+excerpt.page:''));
+   add(item,'blockquote',excerpt.text);
+  }
+ }
+ if(audit.truncated)add(detail,'p','Bản kiểm tra có giới hạn; còn nhận định chưa được liệt kê.');
+}
 
 export function renderCheckpointReview(container,report){
  const audit=report?.citation_audit, trace=report?.numeric_trace;
@@ -109,5 +136,6 @@ export function renderCheckpointReview(container,report){
   }
   if(trace.truncated||trace.items.length>24)add(container,'p','Danh sách đối chiếu số liệu đã được giới hạn.');
  }
+ renderClaims(container,audit?.claim_audit);
  return true;
 }

@@ -8,10 +8,13 @@ from heapq import nsmallest
 import math
 import re
 import unicodedata
-from collections import Counter
+from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v1"
+POLICY = "office.knowledge-passage-bm25.v2"
 MAX_PASSAGE = 500
+# Query admission is bounded to 180 Unicode characters by scientific_runtime.
+# Retain complete words across windows so a searchable phrase is not lost at a seam.
+PASSAGE_OVERLAP = 180
 MAX_HITS = 10
 _BLOCK = re.compile(r"[^\n\r]+")
 _NONSPACE = re.compile(r"\S+")
@@ -28,19 +31,29 @@ def _terms(text):
 
 def _passages(text):
     for block in _BLOCK.finditer(text):
-        start = end = None
+        window = deque()
         for word in _NONSPACE.finditer(text, *block.span()):
             word_start, word_end = word.span()
-            if start is not None and word_end - start > MAX_PASSAGE:
-                yield start, end, text[start:end]
-                start = end = None
-            # Skip indivisible oversized tokens rather than manufacturing a token at a cut.
             if word_end - word_start > MAX_PASSAGE:
+                if window:
+                    start, end = window[0][0], window[-1][1]
+                    yield start, end, text[start:end]
+                window.clear()
+                # An indivisible token is not truncated into manufactured search terms.
                 continue
-            if start is None:
-                start = word_start
-            end = word_end
-        if start is not None:
+            if window and word_end - window[0][0] > MAX_PASSAGE:
+                start, end = window[0][0], window[-1][1]
+                yield start, end, text[start:end]
+                # Keep a whole-word suffix, including the word crossing the overlap
+                # boundary. The second loop guarantees forward progress and the cap.
+                overlap_start = end - PASSAGE_OVERLAP
+                while len(window) > 1 and window[1][0] <= overlap_start:
+                    window.popleft()
+                while window and word_end - window[0][0] > MAX_PASSAGE:
+                    window.popleft()
+            window.append((word_start, word_end))
+        if window:
+            start, end = window[0][0], window[-1][1]
             yield start, end, text[start:end]
 
 

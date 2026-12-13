@@ -208,8 +208,8 @@ test('exact background receipt is owner scoped, idempotent, and expires without 
  await assert.rejects(call('background_grant',{...approval,consent:false}),{status:400});
  await assert.rejects(call('background_grant',{...approval,input_sha256:'d'.repeat(64)}),{status:409});
  const grant=await call('background_grant',approval);
- assert.equal(grant.recorded,true);assert.equal(grant.dispatched,false);
- assert.deepEqual(await call('background_grant',approval,owner,now+10),grant);
+ assert.equal(grant.recorded,true);assert.equal(grant.newly_recorded,true);assert.equal(grant.dispatched,false);
+ assert.deepEqual(await call('background_grant',approval,owner,now+10),{...grant,newly_recorded:false});
  await assert.rejects(call('background_grant',approval,owner,grant.expires_at),{status:409});
  const saved=(await call('get')).workflow.nodes[0];assert.equal(saved.state,'waiting_approval');
  assert.equal(saved.attempts,0);assert.equal(saved.version,p.version);

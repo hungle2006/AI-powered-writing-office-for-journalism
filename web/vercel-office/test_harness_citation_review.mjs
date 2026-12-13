@@ -70,3 +70,19 @@ test('Eva checkpoint shows warnings first, exact excerpts as text, and no approv
  assert.equal(renderCheckpointReview(root,{}),false);
  assert.equal(root.children.length,0);
 });
+
+test('saved claim review renders attribution and exact excerpts as inert text',()=>{
+ const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}})};
+ const root=doc.createElement('div');
+ const report={citation_audit:{warnings:[],warning_lines:0,claim_audit:{schema:'office.claim-attribution.v1',truncated:true,claims:[
+  {line:2,claim_text:'<script>claim</script>',verification_status:'supported',exact_excerpts:[{source_id:'S1',text:'<img src=x>',page:3}]},
+  {line:3,claim_text:'Paraphrase',verification_status:'needs_human_review',exact_excerpts:[]},
+ ]}}};
+ assert.equal(renderCheckpointReview(root,report),true);
+ const content=el=>[el.textContent,...el.children.flatMap(content)];
+ const text=content(root).join('|');
+ assert.match(text,/Khớp nguyên văn chỉ chứng minh nguồn có đoạn đó/);
+ assert.match(text,/<script>claim<\/script>.*S1.*Trang 3.*<img src=x>/);
+ assert.match(text,/Cần người duyệt nội dung và ngữ cảnh.*Paraphrase/);
+ assert.match(text,/còn nhận định chưa được liệt kê/);
+});

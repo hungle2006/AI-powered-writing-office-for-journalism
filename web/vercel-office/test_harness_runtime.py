@@ -236,6 +236,40 @@ class Harness(unittest.TestCase):
   self.assertEqual(reply['status'],'completed')
   self.assertEqual(self.invocations,[('mia',payload)])
 
+ def test_mixed_native_and_statistics_handoff_requires_fresh_exact_payload(self):
+  env={**self.native_env(),'OFFICE_HARNESS_ROLE_CONTEXT_ENABLED':'1'}
+  self.wid=str(uuid.uuid4())
+  def invoke(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,
+       'expected_owner':OWNER,'consent':True,'free':True,'workflow_id':self.wid,**data},
+       'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  invoke('create',project_id=PID,project_revision=1,goal='Compare indexed evidence with computed data',nodes=[
+    {'id':'web','role':'sofia','kind':'tool','tool':'native_search','parameters':{
+     'query':'example domain','approved_public_value':'example domain','limit':1}},
+    {'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}},
+    {'id':'draft','role':'mia','kind':'model','deps':['web','stats']}])
+  with patch('search_gateway.upstream',return_value=self.native_packet()) as network:
+   for key in ('web','stats'):
+    p=invoke('preview',task_id=key,version=1)
+    self.assertEqual(invoke('step',task_id=key,version=p['version'],input_sha256=p['input_sha256'])['status'],'completed')
+   network.assert_called_once()
+  legacy=invoke('preview',task_id='draft',version=1)
+  with self.assertRaises(account.Problem):
+   invoke('step',task_id='draft',version=legacy['version'],input_sha256=legacy['input_sha256'],role_context=True)
+  self.assertEqual(self.invocations,[])
+  compact=invoke('preview',task_id='draft',version=legacy['version'],role_context=True)
+  payload=compact['preview']['payload']['task']
+  self.assertIn('[web-'+'a'*24+'-0]',payload)
+  self.assertIn('illustrative examples',payload)
+  self.assertIn('"mean":4',payload)
+  self.assertNotIn('body_sha256',payload)
+  self.assertNotIn('https://example.org/',payload)
+  self.assertIn('body_sha256',json.dumps(compact['preview']['context']))
+  self.assertEqual(compact['preview']['context_metrics']['selected_evidence_count'],1)
+  self.assertEqual(invoke('step',task_id='draft',version=compact['version'],
+      input_sha256=compact['input_sha256'],role_context=True)['status'],'completed')
+  self.assertEqual(self.invocations,[('mia',payload)])
+
 
  def test_tool_advisor_is_single_explicit_free_call_with_no_tool_effect(self):
   from harness_tool_advice import FLAG,TASK
@@ -836,6 +870,59 @@ class RoleContextProjection(unittest.TestCase):
              'format':'pdf','filename':'x.pdf','content_base64':'YWJj','limitation':'test'})
   with self.assertRaises(EngineProblem):
    compile_context(self.context('luna',[(export,b64)]),[export])
+
+ def test_native_excerpts_mix_with_computations_for_every_role_losslessly(self):
+  from harness_profiles import compile_context
+  critical=['Đầu: năm 2024, 74.736 năm.', 'Giữa: CI 95% [1.25; 2.75].', 'Cuối: DOI 10.1038/nphys1170.']
+  text=(' nội dung '*35).join(critical)
+  web={'task_id':'web','role':'sofia','kind':'tool','tool':'native_search'}
+  row={'evidence_id':'web-'+'a'*24+'-0','title':'Nguồn khoa học','excerpt':text,
+       'url':'https://example.org/paper','verification':'retrieved_not_fact_verified'}
+  native=self.result('native_search',native_search={'schema':'office.harness-native.v1',
+      'packet':{'schema':'office.web-evidence.v1','sources':[row]}})
+  stats={'task_id':'stats','role':'leo','kind':'tool','tool':'statistics'}
+  computed=self.result('statistics',scientific={'schema':'office.scientific.v1',
+      'operation':'statistics','method':'descriptive','n':3,'mean':4,'limitation':'Computed from supplied data.'})
+  for role in ROLE_IDS:
+   with self.subTest(role=role):
+    context=self.context(role,[(web,native),(stats,computed)])
+    snapshot=json.dumps(context)
+    projected,metrics=compile_context(context,[web,stats])
+    excerpts=projected['inputs'][0]['data']['indexed_excerpts']
+    self.assertEqual(excerpts,[{'citation':'['+row['evidence_id']+']','title':row['title'],'excerpt':text}])
+    self.assertEqual(projected['citation_ids'],[row['evidence_id']])
+    self.assertEqual(projected['inputs'][1]['data']['mean'],4)
+    self.assertEqual(metrics['selected_evidence_count'],1)
+    self.assertEqual(json.dumps(context),snapshot)
+
+ def test_conflicting_native_artifacts_and_missing_excerpts_block_projection(self):
+  from copy import deepcopy
+  from harness_profiles import compile_context
+  web={'task_id':'one','role':'sofia','kind':'tool','tool':'native_search'}
+  peer={**web,'task_id':'two'}
+  row={'evidence_id':'web-'+'a'*24+'-0','title':'Saved source','excerpt':'2024: 12 percent.',
+       'url':'https://example.org/paper','verification':'retrieved_not_fact_verified'}
+  first=self.result('native_search',native_search={'schema':'office.harness-native.v1',
+      'packet':{'schema':'office.web-evidence.v1','sources':[row]}})
+  second=deepcopy(first)
+  second['native_search']['packet']['sources'][0]['excerpt']='2024: 99 percent.'
+  with self.assertRaises(EngineProblem):
+   compile_context(self.context('eva',[(web,first),(peer,second)]),[web,peer])
+  first['native_search']['packet']['sources']=[]
+  with self.assertRaises(EngineProblem):
+   compile_context(self.context('eva',[(web,first)]),[web])
+
+ def test_detailed_saved_claim_report_does_not_expand_model_handoff(self):
+  from harness_profiles import compile_context
+  node={'task_id':'review','role':'eva','kind':'tool','tool':'review'}
+  result=self.result('review',scientific={'schema':'office.scientific.v1','operation':'review',
+      'checks':{},'citation_audit':{'warning_lines':1,'claim_audit':{'claims':['saved UI detail']}},
+      'numeric_trace':{'status':'unverified','items':[]},'requires_human_review':True,
+      'limitation':'Deterministic checks only.'})
+  context=self.context('hugo',[(node,result)])
+  projected,_=compile_context(context,[node])
+  self.assertEqual(projected['inputs'][0]['data']['citation_audit'],{'warning_lines':1})
+  self.assertIn('claim_audit',context['dependencies'][0]['result']['scientific']['citation_audit'])
 
 class ToolAdviceParser(unittest.TestCase):
  def test_strict_structure_and_no_parameters(self):

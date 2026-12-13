@@ -8,6 +8,7 @@ import re
 from types import MappingProxyType
 
 from harness_context import SCHEMA, exact_groups
+from harness_citations import drafting_context
 from harness_contract import encoded, require
 
 FLAG = "OFFICE_HARNESS_ROLE_CONTEXT_ENABLED"
@@ -86,6 +87,12 @@ def _science(result, tool):
     elif tool == "statistics":
         require(bool(STATS & project.keys()), "Kết quả thống kê thiếu giá trị; không gọi AI", 409)
     elif tool == "review":
+        # Detailed claim review is displayed from its saved checkpoint. Keep
+        # this derived UI report out of the established model-facing contract;
+        # the original audit and excerpts remain in the exact preview receipt.
+        if isinstance(project.get("citation_audit"), dict):
+            project["citation_audit"] = {key: value for key, value in project["citation_audit"].items()
+                                         if key != "claim_audit"}
         trace = _fields(data["numeric_trace"], {"status", "items", "truncated", "limitation"}, {"items"})
         items = _rows(trace["items"], {"line", "value", "status", "matches"}, {"value", "status", "matches"})
         for item in items:
@@ -114,9 +121,14 @@ def _dependency(dep, node):
     require(node["kind"] == "tool", "Loại checkpoint không được hỗ trợ; không gọi AI", 409)
     if node["tool"] == "native_search":
         _fields(result, CHECKPOINT | {"native_search"}, {"native_search"})
-        # Keep generic Native Search in its established lane; the pilot handles
-        # exact search/citation validation and special missing-evidence policy.
-        require(False, "Chọn luồng Sofia → Mia cho trích đoạn Native Search; không gọi AI", 409)
+        # Resolve the actual saved packet; an artifact ID alone is never a
+        # model-readable source. Reuse the established excerpt validation and
+        # exact citation contract rather than sending the full storage receipt.
+        projected, _ = drafting_context({"project": {}, "dependencies": [dep]}, {dep["task_id"]})
+        return {**label, "kind": "native_search", "data": {
+            "indexed_excerpts": projected["dependencies"][0]["indexed_excerpts"],
+            "limitation": "Indexed excerpts retrieved, not independently fact verified.",
+        }}
     _fields(result, CHECKPOINT | {"scientific"}, {"scientific"})
     return {**label, "kind": node["tool"], "data": _science(result, node["tool"])}
 
@@ -128,6 +140,11 @@ def compile_context(context, nodes):
     producers = {node["task_id"]: node for node in nodes}
     require(set(producers) == {dep["task_id"] for dep in context["dependencies"]},
             "Checkpoint phụ thuộc không khớp", 409)
+    native_ids = {key for key, node in producers.items() if node.get("tool") == "native_search"}
+    if native_ids:
+        # Validate the selected packets together so a conflicting evidence ID
+        # cannot cross two separately valid predecessor checkpoints.
+        drafting_context(context, native_ids)
     handoff = {"v": 1, "profile": role, "focus": PROFILES[role], "goal": context["goal"],
                "inputs": [_dependency(dep, producers[dep["task_id"]]) for dep in context["dependencies"]]}
     project = context["project"]
@@ -142,6 +159,8 @@ def compile_context(context, nodes):
     labels = set()
     for item in handoff["inputs"]:
         data = item.get("data", {})
+        for excerpt in data.get("indexed_excerpts", []):
+            labels.add(excerpt["citation"][1:-1])
         rows = list(data.get("matches", []))
         for trace in data.get("numeric_trace", {}).get("items", []):
             rows.extend(trace["matches"])
@@ -164,7 +183,9 @@ def compile_context(context, nodes):
         "schema": SCHEMA, "profile": role, "policy": "role-v1", "unit": "utf8_bytes_not_tokens",
         "raw_context_bytes": previous, "previous_model_context_bytes": previous,
         "compiled_context_bytes": len(encoded(handoff).encode("utf-8")),
-        "selected_evidence_count": sum(len(x.get("data", {}).get("matches", [])) for x in handoff["inputs"]),
+        "selected_evidence_count": sum(len(x.get("data", {}).get("matches", [])) +
+                                       len(x.get("data", {}).get("indexed_excerpts", []))
+                                       for x in handoff["inputs"]),
         "duplicate_memory_count": len(memories) - len(handoff.get("memory", [])),
     }
 

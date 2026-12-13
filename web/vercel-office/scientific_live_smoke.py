@@ -33,10 +33,23 @@ def doaj():
                       "search_records": len(records), "response_sha256": result["response_sha256"],
                       "metadata_only": True, "llm_calls": 0}))
 
+def europepmc():
+    query="machine learning education"
+    result=run({"revision":1,"sources":[],"draft":""},{"operation":"search","parameters":{
+        "registry":"europepmc","query":query,"approved_public_value":query,"limit":3}})
+    records=result["records"]
+    assert result["network_used"] is True and result["registry"]=="europepmc"
+    assert result["llm_calls"]==result["ai_tokens"]==0
+    assert 1<=len(records)<=3 and all(r["verification"]=="registry_metadata_only" for r in records)
+    assert re.fullmatch(r"[0-9a-f]{64}",result["response_sha256"])
+    print(json.dumps({"schema":"office.scientific.live_smoke.v1","registry":"europepmc",
+                      "search_records":len(records),"response_sha256":result["response_sha256"],
+                      "metadata_only":True,"llm_calls":0}))
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--registry", choices=("crossref", "doaj"), default="crossref")
-    (doaj if parser.parse_args().registry == "doaj" else crossref)()
+    parser.add_argument("--registry", choices=("crossref", "doaj", "europepmc"), default="crossref")
+    {"crossref":crossref,"doaj":doaj,"europepmc":europepmc}[parser.parse_args().registry]()
 
 if __name__ == "__main__":
     main()

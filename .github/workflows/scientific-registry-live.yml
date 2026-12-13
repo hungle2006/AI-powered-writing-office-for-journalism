@@ -7,11 +7,17 @@ on:
       - 'web/vercel-office/scientific_live_smoke.py'
       - '.github/workflows/scientific-registry-live.yml'
   workflow_dispatch:
+    inputs:
+      registry:
+        description: Fixed public metadata registry to test (no AI calls)
+        type: choice
+        options: [crossref, doaj, europepmc]
+        default: crossref
 permissions:
   contents: read
 jobs:
   crossref:
-    if: github.ref != 'refs/heads/work/p2-doaj-public-metadata'
+    if: github.ref != 'refs/heads/work/p2-doaj-public-metadata' && (github.event_name != 'workflow_dispatch' || inputs.registry == 'crossref')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -23,7 +29,7 @@ jobs:
           python-version: '3.12'
       - run: python web/vercel-office/scientific_live_smoke.py
   doaj:
-    if: github.ref == 'refs/heads/work/p2-doaj-public-metadata'
+    if: github.ref == 'refs/heads/work/p2-doaj-public-metadata' || (github.event_name == 'workflow_dispatch' && inputs.registry == 'doaj')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -34,3 +40,15 @@ jobs:
         with:
           python-version: '3.12'
       - run: python web/vercel-office/scientific_live_smoke.py --registry doaj
+  europepmc:
+    if: github.event_name == 'workflow_dispatch' && inputs.registry == 'europepmc'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python web/vercel-office/scientific_live_smoke.py --registry europepmc

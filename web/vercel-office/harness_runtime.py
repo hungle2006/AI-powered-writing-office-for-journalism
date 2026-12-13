@@ -287,7 +287,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    if advising:
     advice_choices=advice.available(catalogue(env,owner)['tools'])
     prompt=advice.model_prompt(wf['goal'],advice_choices)
-   elif single and spec['id']=='assisted_draft' and native_ids:
+   elif single and spec['id']=='assisted_draft' and native_ids and not role_context:
     model_context,approved_citations,context_metrics=harness_context.project_native_draft(context,native_ids)
     citation_instructions=harness_citations.INSTRUCTIONS
    elif role_context:

@@ -2,7 +2,7 @@
 import re
 
 from harness_contract import require
-from scientific_review import citation_audit, numeric_trace
+from scientific_review import citation_audit, review_with_claims
 
 EXCERPT = re.compile(r"web-[a-f0-9]{24}-[0-9]{1,12}")
 REFERENCE = re.compile(r"\[((?:web-[^\]\s]{1,68}|[a-fA-F0-9]{64}|S[0-9]{1,9}))\]")
@@ -82,4 +82,8 @@ def evidence_for_draft(workflow, draft_node):
 
 
 def review_draft(text, labels, excerpts):
-    return (audit_indexed_draft(text, labels), numeric_trace(text, excerpts, references=REFERENCE))
+    # Claim attribution must use actual checkpoint excerpts, never the synthetic
+    # nonempty placeholder used by the earlier labels-only dispatch check.
+    audit, trace = review_with_claims(text, excerpts, references=REFERENCE)
+    return ({**audit, "scope": "indexed_excerpt_labels_only",
+             "has_matching_reference": any(m[0] in labels for m in REFERENCE.finditer(text))}, trace)

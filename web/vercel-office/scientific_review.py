@@ -283,3 +283,13 @@ def trace_report(findings, *, truncated):
     return {"status":"manual_review_required", "items":findings, "truncated":truncated,
             "limitation":"Literal values and explicit unit/year/as-of-date/statistical cues within local clauses only. No ratio conversion or semantic support, "
                          "contradiction, population, or time-period equivalence is established."}
+
+
+def review_with_claims(draft, sources, *, references=SOURCE_REF):
+    """Use real saved excerpts once for structural, numeric and claim attribution."""
+    from scientific_claims import claim_audit
+    sources = list(sources)
+    trace = numeric_trace(draft, sources, references=references)
+    audit = citation_audit(draft, sources, references=references)
+    audit["claim_audit"] = claim_audit(draft, sources, references=references, trace=trace)
+    return audit, trace

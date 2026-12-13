@@ -1,0 +1,116 @@
+"""Hand-authored deterministic attribution gold cases, not a semantic benchmark."""
+import hashlib
+import unittest
+
+from scientific_review import review_with_claims
+
+
+class ClaimReviewTests(unittest.TestCase):
+    def review(self, draft, text="Measured 20 kg."):
+        audit, _ = review_with_claims(draft, [("S1", "Fixture", text)])
+        return audit["claim_audit"]
+
+    def test_gold_attribution_and_review_boundaries(self):
+        # Expected statuses are manually assigned for these controlled excerpts.
+        # The metric concerns safety review flags only, not scientific truth.
+        cases = [
+            ("Measured 20 kg [S1].", "Measured 20 kg.", "supported"),
+            ("  Measured   20 kg [S1].", "Measured 20 kg.", "supported"),
+            ("Measured 20 kg [S1].", "Measured 20 people.", "needs_human_review"),
+            ("Measured 20 kg [S1].", "Different measure 20 kg.", "needs_human_review"),
+            ("Measured 21 kg [S1].", "Measured 20 kg.", "needs_human_review"),
+            ("Measured 20 kg [S9].", "Measured 20 kg.", "unverifiable"),
+            ("Measured 20 kg [S1].", "", "unverifiable"),
+            ("Measured 20 kg.", "Measured 20 kg.", "unsupported"),
+            ("AI caused better scores [S1].", "AI was associated with better scores.", "needs_human_review"),
+            ("AI improved scores [S1].", "AI did not improve scores.", "needs_human_review"),
+            ("AI improved scores [S1].", "Possible evidence: AI improved scores.", "needs_human_review"),
+            ("p > 0.05 [S1].", "p <= 0.05.", "needs_human_review"),
+            ("20% [S1].", "20 percentage points.", "needs_human_review"),
+            ("DOI verifies this claim [S1].", "DOI: 10.1234/fixture.", "needs_human_review"),
+        ]
+        tp = fp = fn = 0
+        for draft, source, expected in cases:
+            with self.subTest(draft=draft, source=source):
+                claim, = self.review(draft, source)["claims"]
+                self.assertEqual(claim["verification_status"], expected)
+                self.assertEqual(claim["review_status"], "pending_human_review")
+                flag = claim["verification_status"] != "supported"
+                gold = expected != "supported"
+                tp += flag and gold
+                fp += flag and not gold
+                fn += not flag and gold
+        self.assertEqual((tp, fp, fn), (12, 0, 0))
+
+    def test_provenance_offsets_hashes_unicode_and_no_invented_pages(self):
+        source = "🙂 Nghiên cứu ghi nhận 20 kg. Kết luận khác."
+        draft = "# Results\n\n1. 🙂 Nghiên cứu ghi nhận 20 kg [S1].\n"
+        report = self.review(draft, source)
+        claim, = report["claims"]
+        witness, = claim["exact_excerpts"]
+        self.assertEqual(claim["claim_text"], draft[claim["start"]:claim["end"]])
+        self.assertEqual(witness["text"], source[witness["start"]:witness["end"]])
+        self.assertEqual(witness["source_sha256"], hashlib.sha256(source.encode()).hexdigest())
+        self.assertEqual(claim["evidence_ids"], [witness["evidence_id"]])
+        self.assertIsNone(witness["page"])
+        self.assertEqual(claim["page_references"], [])
+        self.assertEqual(self.review(draft, source), report)
+        self.assertNotEqual(self.review(draft + "Different.", source)["claims"][0]["claim_id"], claim["claim_id"])
+
+    def test_scope_fences_and_truncation_are_explicit(self):
+        report = self.review("# Header\n```\nFake claim 42 [S1].\n```\n" + "Uncited claim.\n" * 130)
+        self.assertEqual(report["claim_count"], 130)
+        self.assertGreater(len(report["claims"]), 0)
+        self.assertLessEqual(len(report["claims"]), 120)
+        self.assertEqual(report["omitted_claims"], 130 - len(report["claims"]))
+        self.assertTrue(report["truncated"])
+        self.assertTrue(all(c["verification_status"] == "unsupported" for c in report["claims"]))
+
+    def test_large_claim_never_overflows_checkpoint_or_slices_source_text(self):
+        import json
+        draft = ("Một nhận định dài " * 2000) + " [S1]."
+        report = self.review(draft)
+        self.assertEqual(report["claim_count"], 1)
+        self.assertEqual(report["claims"], [])
+        self.assertTrue(report["truncated"])
+        self.assertLess(len(json.dumps(report, ensure_ascii=False).encode()), 26000)
+
+    def test_missing_reference_is_local_to_claim_and_does_not_borrow_support(self):
+        report = self.review("Measured 20 kg [S1]. Separate result 30 kg.")
+        self.assertEqual([c["verification_status"] for c in report["claims"]], ["supported", "unsupported"])
+        self.assertEqual(report["claims"][1]["source_ids"], [])
+
+    def test_causal_inference_warning_keeps_original_source(self):
+        report = self.review("AI gây ra cải thiện [S1].", "AI có tương quan với cải thiện.")
+        claim, = report["claims"]
+        self.assertIn("causal_inference_requires_review", claim["reasons"])
+        self.assertNotEqual(claim["verification_status"], "contradicted")
+
+    def test_conflicting_source_identity_never_supports_a_claim(self):
+        audit, _ = review_with_claims("Measured 20 kg [S1].", [
+            ("S1", "One", "Measured 20 kg."), ("S1", "Other", "Measured 30 kg.")])
+        claim, = audit["claim_audit"]["claims"]
+        self.assertEqual(claim["verification_status"], "unverifiable")
+        self.assertIn("conflicting_source_identity", claim["reasons"])
+
+    def test_harness_review_uses_real_excerpts_not_label_placeholder(self):
+        from harness_citations import review_draft
+        ident = "web-" + "a" * 24 + "-1"
+        label = "[" + ident + "]"
+        audit, _ = review_draft("Measured 20 kg " + label, {label}, [(ident, "Fixture", "Measured 20 kg.")])
+        claim, = audit["claim_audit"]["claims"]
+        self.assertEqual(claim["verification_status"], "supported")
+        self.assertEqual(claim["source_ids"], [ident])
+        self.assertNotIn("validated checkpoint excerpt", str(claim))
+
+    def test_legacy_role_context_does_not_leak_claim_excerpts(self):
+        from scientific_tools import context
+        project = {"revision": 1, "sources": [{"title": "Fixture", "text": "Private source wording."}],
+                   "draft": "Private source wording [S1]."}
+        projected = context("eva", project, {"revision": 1, "operation": "review"})
+        self.assertNotIn("Private source wording", projected)
+        self.assertNotIn("claim_audit", projected)
+
+
+if __name__ == "__main__":
+    unittest.main()
