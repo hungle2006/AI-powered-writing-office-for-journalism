@@ -103,7 +103,7 @@ try{
     assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);assert.equal(d.free,true);
     assert.equal(d.input_sha256,'a'.repeat(64));assert.equal(d.job_version,wf.version);
     assert.equal(d.task_id,wf.nodes[0].task_id);assert.equal(d.version,wf.nodes[0].version);
-    backgroundGrants++;wf.nodes[0].background_expires_at=1796860900;
+    backgroundGrants++;wf.nodes[0].background_expires_at=1797189600;
     value={recorded:true,dispatched:false,expires_at:1796860900};
    }
    else if(action==='control'){assert.equal(d.version,wf.version);wf.control='cancelled';wf.state='cancelled';wf.version++;wf.nodes.forEach(n=>n.state='cancelled');value={controlled:true}}
@@ -237,6 +237,16 @@ try{
   await page.locator('#hr-run-consent').check();await page.locator('#hr-run-background').click();
   await page.locator('#hr-nodes').filter({hasText:'Đã duyệt · chờ chạy nền'}).waitFor();
   assert.equal(backgroundGrants,1);assert.equal(executed,3);
+  const deadline=page.locator('.hr-background-deadline');
+  assert.match(await deadline.innerText(),/Hạn này không dừng bước đã bắt đầu/);
+  assert.equal(await deadline.locator('time').getAttribute('datetime'),new Date(1797189600*1000).toISOString());
+  // The receipt deadline is not the runtime deadline after the worker claims.
+  wf.nodes[0]={...wf.nodes[0],state:'computing',version:3,events:[{state:'computing',dispatch:'background'}]};
+  await page.locator('#hr-refresh').click();
+  await page.locator('#hr-nodes').filter({hasText:'Đã nhận bước chạy nền'}).waitFor();
+  assert.equal(await deadline.count(),0);
+  assert.equal(backgroundGrants,1);assert.equal(executed,3);
+
   backgroundEnabled=false;
   // Empty search results must not offer a runnable model step or copy a public query.
   linkedRecovery=true;nativeEnabled=true;

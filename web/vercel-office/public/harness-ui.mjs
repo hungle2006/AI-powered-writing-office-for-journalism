@@ -36,6 +36,14 @@ function deskDependencies(spec,positions,peers){
   return (index===undefined?id:deskStep(index))+(node?' ('+stateLabel(node.state)+')':'');
  }).join(' · ');
 }
+const displayDate=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short'});
+function backgroundStartDeadline(epoch){
+ if(!Number.isSafeInteger(epoch)||epoch<=0||epoch>=8e12)return null;
+ const date=new Date(epoch*1000),note=deskElement('small','hr-background-deadline');
+ const time=deskElement('time','',displayDate.format(date));time.dateTime=date.toISOString();
+ note.append('Hạn bắt đầu chạy nền: ',time,' (giờ thiết bị). Hạn này không dừng bước đã bắt đầu.');
+ return note;
+}
 function deskTimeline(w){
  const list=$('timeline');list.replaceChildren();
  const records=[...(w.events||[]),...w.nodes.flatMap(n=>(n.events||[]).map(e=>({...e,task_id:n.task_id})))].reverse()
@@ -43,7 +51,7 @@ function deskTimeline(w){
  const positions=new Map(w.nodes.map((n,i)=>[n.task_id,i]));
  for(const e of records){
   const when=Number.isFinite(e.timestamp)&&Math.abs(e.timestamp)<8e12
-   ?new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short'}).format(new Date(e.timestamp*1000)):'Không rõ thời điểm';
+   ?displayDate.format(new Date(e.timestamp*1000)):'Không rõ thời điểm';
   const index=positions.get(e.task_id);
   const context=index===undefined?'Workflow':deskStep(index);
   const name=e.dispatch==='background'?'Đã nhận bước chạy nền':e.error_code==='outcome_unknown'?'Chưa xác định kết quả':stateLabel(e.state);
@@ -298,6 +306,8 @@ function render(){
   detail.append(deskElement('strong','',roleName(n.role)+' · '+deskAction(n,n.task_id)),
    deskElement('small','',deskDependencies(n.input,positions,peers)));
   if(target)detail.append(deskElement('small','',target));
+  const deadline=backgroundWaiting?backgroundStartDeadline(n.background_expires_at):null;
+  if(deadline)detail.append(deadline);
   if(n.error_code)detail.append(deskElement('small','hr-error-note',unknown?'Không tự gửi lại khi chưa biết kết quả.':'Mã trạng thái: '+n.error_code));
   step.append(deskElement('span','hr-step-index',deskPosition(index)),detail,status);
   const actions=deskElement('div','harness-actions hr-step-actions');
@@ -397,7 +407,7 @@ $('run-background').onclick=()=>locked(async()=>{
  const {task_id,version,input_sha256,background:{job_version}}=approval;
  await runtime('background_approve',{workflow_id:current.workflow_id,task_id,version,input_sha256,job_version,consent:true,free:true});
  clearPrepared();await refreshCurrent();channel?.postMessage({type:'changed'});
- message('Đã duyệt bước thống kê chạy nền. Bạn có thể đóng tab. Nếu chưa chạy sau khi hết hạn, mở lại để xem trạng thái và duyệt mới.');
+ message('Đã duyệt bước thống kê chạy nền. Bạn có thể đóng tab. Xem hạn bắt đầu ở dòng của bước; nếu hết hạn mà chưa chạy, mở lại để xem và duyệt mới.');
 });
 $('role-context').onchange=clearPrepared;
 $('run').onclick=()=>locked(async()=>{const roleContext=preparedRoleContext;const approvals=prepared.map(({task_id,version,input_sha256})=>({task_id,version,input_sha256}));clearPrepared();channel?.postMessage({type:'execution-requested'});const r=await runtime('run_ready',{workflow_id:current.workflow_id,approvals,consent:true,free:true,...(roleContext?{role_context:true}:{})});setCurrent(r.workflow);render();const completed=current.nodes.filter(n=>approvals.some(x=>x.task_id===n.task_id));if(completed.length===1)showResult(completed[0]);else {clearResult();$('result').textContent=JSON.stringify(completed.map(n=>({task:n.task_id,state:n.state,result:n.result})),null,2);}message('Đã đọc trạng thái đã ghi nhận. Nếu một bước bị giữ, xem lỗi và checkpoint; không tự gửi lại.')});
