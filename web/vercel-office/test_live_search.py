@@ -1,0 +1,41 @@
+import unittest
+from unittest.mock import patch
+import live_search
+import search_gateway
+
+ENV={"OFFICE_LIVE_SEARCH_ENABLED":"1","OFFICE_SEARCH_OWNERS":"11111111-1111-1111-1111-111111111111"}
+OWNER=ENV["OFFICE_SEARCH_OWNERS"]
+class LiveSearchTest(unittest.TestCase):
+    def test_provider_fusion_partial_failure_no_storage(self):
+        calls=[]
+        def transport(url,headers):
+            calls.append(url)
+            if "crossref" in url:return {"message":{"items":[{"DOI":"10.1234/Example","title":["Article"]}]}}
+            if "ebi.ac.uk" in url:return {"resultList":{"result":[{"doi":"10.1234/example","title":"Article"}]}}
+            raise live_search.Unavailable("http_429")
+        r=live_search.search("wind energy",live_search.configured(ENV),3,ENV,transport)
+        self.assertEqual(len(calls),3)
+        self.assertEqual(r["storage"],"none")
+        self.assertEqual(r["ai_calls"],0)
+        self.assertEqual(len(r["results"]),1)
+        self.assertEqual(r["results"][0]["providers"],["crossref","europepmc"])
+        self.assertEqual(r["providers"][-1]["status"],"http_429")
+    def test_disabled_owner_and_consent_do_not_dispatch(self):
+        with patch("live_search.search") as run:
+            self.assertEqual(search_gateway.dispatch_live("search_live_status",{"action":"search_live_status"},OWNER,{}),{"enabled":False})
+            with self.assertRaises(search_gateway.Problem):search_gateway.dispatch_live("search_live_status",{"action":"search_live_status"},"other",ENV)
+            with self.assertRaises(search_gateway.Problem):search_gateway.dispatch_live("search_live",{"action":"search_live"},OWNER,ENV)
+            run.assert_not_called()
+    def test_optional_provider_exact_config_and_invalid_urls(self):
+        env={**ENV,"OFFICE_LIVE_SEARXNG_FREE_CONFIRMED":"1","OFFICE_LIVE_SEARXNG_ORIGIN":"http://localhost"}
+        self.assertNotIn("searxng",live_search.configured(env))
+        env["OFFICE_LIVE_SEARXNG_ORIGIN"]="https://search.example.org"
+        self.assertIn("searxng",live_search.configured(env))
+        with self.assertRaises(ValueError):live_search.search("x",["crossref"],3,ENV,lambda *a:self.fail("network"))
+        for url in ("https://127.0.0.1/","https://user@example.org","javascript:alert(1)","https://example.org:444/"):
+            self.assertIsNone(live_search.safe_url(url))
+    def test_searxng_and_marginalia_candidates_not_evidence(self):
+        for p in ("searxng","marginalia"):
+            rows=live_search.candidates(p,{"results":[{"title":"Page","url":"https://example.org/"},{"title":"Bad","url":"http://localhost/"}]},3)
+            self.assertEqual(len(rows),1)
+            self.assertEqual(rows[0]["verification"],"discovery_only_not_evidence")
