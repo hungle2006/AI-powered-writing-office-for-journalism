@@ -207,6 +207,13 @@ body.agent-studio #agent-workspace {
 html body.agent-studio .agent-coordination-intro {gap:10px;}
 html body.agent-studio .agent-heading .eyebrow {font-size:12px;}
 .agent-entry-layout { display:contents; }
+html body.agent-studio:has(.agent-entry-layout > #agent-auth:not([hidden])) {
+ height:auto;min-height:100svh;overflow-y:visible;overflow-x:clip;
+}
+html body.agent-studio .agent-shell:has(> .agent-entry-layout > #agent-auth:not([hidden])) {
+ flex:none;overflow:visible;
+}
+
 html body.agent-studio .agent-entry-layout:has(> #agent-auth:not([hidden])) {
  display:grid;
  width:min(100%,1120px);

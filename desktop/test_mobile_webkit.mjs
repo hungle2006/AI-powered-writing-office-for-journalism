@@ -141,6 +141,13 @@ try{
    assert.ok(entry.height>=44&&!entry.overflow,JSON.stringify(entry));
    assert.equal(viewport.width<=800?entry.stacked:entry.sideBySide,true);
    if(viewport.height>=568)assert.ok(entry.buttonBottom<=viewport.height+1,JSON.stringify(entry));
+   else {
+    await google.scrollIntoViewIfNeeded();
+    const button=await google.boundingBox();
+    assert.ok(button&&button.y>=0&&button.y+button.height<=viewport.height+1,'landscape sign-in unreachable');
+    await harnessLink.scrollIntoViewIfNeeded();
+    assert.ok(await harnessLink.isVisible(),'landscape Harness link unreachable');
+   }
    console.log('AGENT_ENTRY PASS '+JSON.stringify({viewport,entry}));
    await page.route('**/api/cloud',async route=>{
     const {action}=route.request().postDataJSON();
