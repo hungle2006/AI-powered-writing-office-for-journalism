@@ -1,4 +1,4 @@
-import {createNativeSearchPanel} from './native-search-panel.mjs?v=static-source-metadata-1';
+import {createNativeSearchPanel} from './native-search-panel.mjs?v=runner-cancel-1';
 import {availablePdfPages,importPdfPages,defaultPdfPages} from './scientific-page-import.mjs';
 import {importOaBlocks} from './scientific-oa-import.mjs';
 const $=id=>document.getElementById(id);let current=null,busy=false,dirty=false,scientificResult=null,oaDocument=null;

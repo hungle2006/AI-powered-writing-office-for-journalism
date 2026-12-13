@@ -171,3 +171,46 @@ class RunnerTest(unittest.TestCase):
         with self.assertRaises(r.RunnerProblem) as err:
             r.dispatch(d["action"],d,OWNER,ENV,transport,claim=lambda:self.fail("No claim for malformed queue"))
         self.assertEqual(err.exception.status,502)
+
+    def test_cancellation_is_owner_ticket_bound_and_never_forced_or_retried(self):
+        d={"action":"search_runner_cancel","expected_owner":OWNER,"consent":True,
+           "ticket":r.seal({"owner":OWNER,"repo":"owner/private","sha":"b"*40,"run":42,
+                           "query_sha256":"c"*64,"expires":10},bytes.fromhex("a"*64))}
+        for state,conclusion,expected,writes in (
+            ("in_progress",None,"cancel_requested",1),
+            ("pending",None,"cancel_unknown",1),
+            ("completed","success","already_finished",0),
+            ("completed","cancelled","cancelled",0),
+            ("unknown",None,"unknown",0),
+        ):
+            posts=[]
+            def transport(repo,token,path,*args):
+                if path=="/actions/runs/42":
+                    return {"id":42,"head_sha":"b"*40,"workflow_id":9,"event":"workflow_dispatch",
+                            "run_attempt":1,"status":state,"conclusion":conclusion}
+                if path.endswith("/cancel"):
+                    posts.append((path,args))
+                    if expected=="cancel_unknown":raise r.RunnerProblem(503,"timeout")
+                    return {"accepted":True}
+                return start_preflight(repo,path)
+            with self.subTest(expected=expected):
+                self.assertEqual(r.dispatch(d["action"],d,OWNER,ENV,transport,clock=lambda:9),
+                                 {"status":expected,"run_id":42})
+                self.assertEqual(posts,[("/actions/runs/42/cancel",("POST",))]*writes)
+        for invalid,clock in (
+            ({**d,"consent":False},9),({**d,"run_id":15},9),({**d,"ticket":d["ticket"]+"x"},9),(d,10),
+        ):
+            with self.assertRaises(r.RunnerProblem):
+                r.dispatch(d["action"],invalid,OWNER,ENV,lambda *a:self.fail("Unexpected network"),clock=lambda:clock)
+
+    def test_github_202_is_accepted_only_for_normal_cancel_post(self):
+        from unittest.mock import MagicMock
+        response=MagicMock(status=202)
+        opener=MagicMock()
+        opener.open.return_value.__enter__.return_value=response
+        with patch("private_runner.build_opener",return_value=opener):
+            self.assertEqual(r.api("owner/private","token","/actions/runs/42/cancel","POST"),{"accepted":True})
+            response.read.assert_not_called()
+            for invalid in ("/actions/runs/42/force-cancel","/actions/workflows/office-research.yml/dispatches"):
+                with self.assertRaises(r.RunnerProblem):
+                    r.api("owner/private","token",invalid,"POST")

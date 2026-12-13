@@ -46,12 +46,14 @@ def api(repo,token,path,method="GET",payload=None,redirect=False):
     headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json",
              "X-GitHub-Api-Version":"2026-03-10","User-Agent":"AIWritingOffice/1.0"}
     body=None
+    cancellation=method=="POST" and bool(re.fullmatch(r"/actions/runs/[1-9][0-9]*/cancel",path))
     if payload is not None:
         headers["Content-Type"]="application/json"
         body=json.dumps(payload,separators=(",",":")).encode()
     try:
         with build_opener(ProxyHandler({}),NoRedirect()).open(Request("https://api.github.com/repos/"+repo+path,headers=headers,data=body,method=method),timeout=8) as response:
-            if response.status!=200:raise RunnerProblem(502,"GitHub không trả mã job xác định")
+            if cancellation and response.status==202:return {"accepted":True}
+            if cancellation or response.status!=200:raise RunnerProblem(502,"GitHub không trả mã job xác định")
             raw=response.read(MAX+1)
             if len(raw)>MAX:raise RunnerProblem(502,"Phản hồi runner vượt giới hạn")
             return json.loads(raw)
@@ -155,7 +157,7 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
         ticket=seal({"owner":owner,"repo":repo,"sha":sha,"run":run,
                      "query_sha256":hashlib.sha256(data["query"].encode()).hexdigest(),"expires":expires},key)
         return {"status":"queued","ticket":ticket,"run_id":run,"expires_at":expires}
-    if action!="search_runner_result" or set(data)!=common|{"ticket"}:raise RunnerProblem(400,"Tham số không hợp lệ")
+    if action not in ("search_runner_result","search_runner_cancel") or set(data)!=common|{"ticket"}:raise RunnerProblem(400,"Tham số không hợp lệ")
     repo,token,key,sha=configuration(env)
     t=unseal(data["ticket"],key,owner,repo,sha,int(clock()))
     repo,token,key,sha,wf=checked(env,transport)
@@ -163,6 +165,18 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
     if not isinstance(r,dict) or r.get("id")!=run or r.get("head_sha")!=sha or r.get("workflow_id")!=wf or r.get("event")!="workflow_dispatch" or type(r.get("run_attempt")) is not int or r["run_attempt"]!=1:
         raise RunnerProblem(409,"Job không khớp phiên bản được duyệt")
     state=r.get("status")
+    if action=="search_runner_cancel":
+        if state=="completed":
+            return {"status":"cancelled" if r.get("conclusion")=="cancelled" else "already_finished","run_id":run}
+        if state not in ("queued","requested","waiting","pending","in_progress"):
+            return {"status":"unknown","run_id":run}
+        # Normal cancellation only. An accepted request is not a terminal job
+        # state. Any ambiguous response must be reconciled by a read, never POSTed again.
+        try:
+            receipt=transport(repo,token,f"/actions/runs/{run}/cancel","POST")
+        except RunnerProblem:
+            return {"status":"cancel_unknown","run_id":run}
+        return {"status":"cancel_requested" if isinstance(receipt,dict) and set(receipt)=={"accepted"} and receipt["accepted"] is True else "cancel_unknown","run_id":run}
     if state!="completed":
         public_state={"queued":"queued","requested":"queued","waiting":"preparing",
                       "pending":"preparing","in_progress":"running"}.get(state,"unknown") if isinstance(state,str) else "unknown"
