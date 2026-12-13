@@ -10,14 +10,14 @@ if(nav){
  }
  const icons={
   'Thêm':['M5 12h.01M12 12h.01M19 12h.01'],
-  'Tổng quan':['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  'Tổng quan':['M4 4.5h6v6H4zm10 0h6v6h-6zm-10 10h6v5H4zm10 0h6v5h-6z'],
   'Văn phòng 3D':['M12 2 3 7v10l9 5 9-5V7L12 2z','m3 7 9 5 9-5M12 12v10'],
   'Bàn biên tập':['M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8','m16 3 5 5M10 14l-1 4 4-1 8-8-3-3-8 8z'],
   'Cấu hình AI':['M4 6h16M4 12h16M4 18h16','M9 3v6M15 9v6M9 15v6'],
   'Agent':['M12 3v3M4 9h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z','M8 13v2M16 13v2M9 17h6'],
   'Không gian tệp':['M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
-  'Cloud':['M7 18a5 5 0 1 1 .8-9.94 6 6 0 0 1 11.5 2.5A3.8 3.8 0 0 1 18 18z'],
-  'Download':['M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5']
+  'Cloud':['M6.5 18A4.5 4.5 0 1 1 7 9a6 6 0 0 1 11.4 2.1A3.5 3.5 0 0 1 18 18z'],
+  'Download':['M12 3v11m-4-4 4 4 4-4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4']
  };
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const activeSelector='[aria-pressed="true"],[aria-current="page"],[aria-current="location"]';
