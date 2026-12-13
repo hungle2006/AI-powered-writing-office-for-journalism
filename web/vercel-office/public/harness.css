@@ -230,3 +230,16 @@
  .harness-status:has(#hr-login:not([hidden])) {grid-template-columns:minmax(0,1fr);margin-top:8px;}
  .harness-status:has(#hr-login:not([hidden])) #hr-login {grid-column:1;grid-row:auto;}
 }
+
+
+/* The outer page and read-only step data can still scroll without a track. */
+@media (forced-colors: none) {
+ html:has(> body.harness-studio),
+ .harness-studio .harness-card pre {
+  scrollbar-width:none;
+ }
+ html:has(> body.harness-studio)::-webkit-scrollbar,
+ .harness-studio .harness-card pre::-webkit-scrollbar {
+  display:none;
+ }
+}

@@ -187,6 +187,23 @@ try{
   await page.getByRole('button',{name:'Xem checkpoint'}).click();
   assert.equal(await page.locator('#hr-result-heading').evaluate(e=>document.activeElement===e),true);
   assert.match(await page.locator('#hr-result').innerText(),/"mean": 3/);
+  const resultBox=page.locator('#hr-result');
+  assert.ok(await resultBox.evaluate(el=>
+   getComputedStyle(el).overflowY==='auto'&&['html','#hr-preview','#hr-result','#hr-events'].every(sel=>{
+    const pane=document.querySelector(sel);
+    return getComputedStyle(pane).scrollbarWidth==='none'||getComputedStyle(pane,'::-webkit-scrollbar').display==='none';
+   })));
+  if(viewport.width===1440){
+   const original=await resultBox.textContent();
+   // Layout-only fixture: exercise the existing focusable box with a long checkpoint.
+   await resultBox.evaluate(el=>{el.textContent+='\n'+'Dòng kiểm tra cuộn.\n'.repeat(100)+'Dòng cuối';});
+   await resultBox.focus();
+   await page.keyboard.press('PageDown');
+   await page.waitForFunction(()=>document.querySelector('#hr-result').scrollTop>20);
+   await resultBox.evaluate((el,value)=>{el.textContent=value;el.scrollTop=0;},original);
+   console.log('HARNESS_CHECKPOINT_SCROLL PASS hidden tracks, native PageDown');
+  }
+
   assert.equal(await page.locator('#hr-progress-bar').getAttribute('value'),'1');
   if(process.env.HARNESS_SHOTS)await page.screenshot({path:process.env.HARNESS_SHOTS+'/run-'+viewport.width+'.png'});
   await memoryPane.click();assert.match(await page.locator('#hr-memory-project').innerText(),/Fixture project/);
