@@ -10,6 +10,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 
+from office_canonical_json import utf8 as encoded
+
 ACTIONS=frozenset(("search_status","search_query","search_read","search_research"))
 HEX=re.compile(r"[a-f0-9]{64}")
 HOST=re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}")
@@ -24,9 +26,6 @@ class Problem(Exception):
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         return None
-
-def encoded(value):
-    return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False).encode("utf-8")
 
 def configuration(env):
     url=env.get("OFFICE_SEARCH_URL","")

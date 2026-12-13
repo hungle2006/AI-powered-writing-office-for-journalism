@@ -3,18 +3,16 @@
 Only authenticated gateway code may write records. Never treat them as verified
 claims; a record is a historical result at an exact source revision.
 """
-import hashlib,json,uuid
+import uuid
 from datetime import datetime,timezone
+
+from office_canonical_json import utf8 as encoded, sha256 as digest
 from scientific_runtime import require,EngineProblem
 
 MAX_RECORDS=8
 MAX_BYTES=64000
 ALLOWED={"search","citation","evidence","knowledge","statistics","review"}
 
-def encoded(value):
-    return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
-def digest(value):
-    return hashlib.sha256(encoded(value)).hexdigest()
 def existing(project):
     rows=project.get("scientific_records",[])
     require(isinstance(rows,list) and len(rows)<=MAX_RECORDS and all(isinstance(r,dict) and isinstance(r.get("record_id"),str) for r in rows),"Invalid scientific record store")
