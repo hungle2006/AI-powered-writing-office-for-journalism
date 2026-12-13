@@ -58,8 +58,8 @@
     },
     {
       "path": "app.mjs",
-      "size": 664981,
-      "sha1": "b9ec9701526e826112e8ceb6696913574f0afff9"
+      "size": 662916,
+      "sha1": "5b6e106d35e33efeda3de065925863ea85a67e43"
     },
     {
       "path": "asset-decode-worker.mjs",
@@ -393,8 +393,8 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 9180,
-      "sha1": "230992a8d1ccdcfef6abd1c2a4c5e60be37ff9fe"
+      "size": 8944,
+      "sha1": "80eec9abdaff02e082af28d765ec66c457b90414"
     },
     {
       "path": "harness-citation-review.mjs",
@@ -488,8 +488,8 @@
     },
     {
       "path": "index.html",
-      "size": 25154,
-      "sha1": "a655ce0332eca48246eba1c59e403935ecb2ae64"
+      "size": 24310,
+      "sha1": "e9c377b4451b7f8d1987fb24871cae97e0156b40"
     },
     {
       "path": "live-ai.css",
@@ -518,8 +518,8 @@
     },
     {
       "path": "office-bootstrap.mjs",
-      "size": 1525,
-      "sha1": "52b2ad62668672531d4dab2b9e4c03f8d378b537"
+      "size": 1526,
+      "sha1": "0b30bca6532d28927edcfc8b844d1f0fedd977a1"
     },
     {
       "path": "office-harness-motion.mjs",
@@ -553,8 +553,8 @@
     },
     {
       "path": "performance.css",
-      "size": 5250,
-      "sha1": "7d79143636734900ae3121373d6e8fc7552e24ac"
+      "size": 4764,
+      "sha1": "2b9d459aa734c2b190bab072bf55789f8b6e0d4f"
     },
     {
       "path": "replay.mjs",
@@ -608,13 +608,13 @@
     },
     {
       "path": "studio-editorial.css",
-      "size": 8795,
-      "sha1": "a30889c3dd29a792e3af7f54e6cc3706cea1c2ac"
+      "size": 8451,
+      "sha1": "44a4757e678663856ec82352f8e6c8b1f609671f"
     },
     {
       "path": "studio-icons.css",
-      "size": 1406,
-      "sha1": "3b778e4e6781f425d575c6c002990f35241f16ca"
+      "size": 1396,
+      "sha1": "cbb1132030b6bad70d0f5f3a2e8f8e4447dcd294"
     },
     {
       "path": "studio-shell.css",
@@ -623,8 +623,8 @@
     },
     {
       "path": "studio-ui.mjs",
-      "size": 6156,
-      "sha1": "b7703399e88d99762cb26c5bf7c03d0162a6bbf2"
+      "size": 6189,
+      "sha1": "b4189ed442fdf66790569c6aa82cca65ea9d082b"
     },
     {
       "path": "style.css",
