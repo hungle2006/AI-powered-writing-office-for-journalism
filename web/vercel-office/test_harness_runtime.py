@@ -134,6 +134,36 @@ class Harness(unittest.TestCase):
   with self.assertRaises(EngineProblem):execute_background(OWNER,hint,self.bridge,env,lambda:NOW,account)
   self.assertEqual(self.calls,['ai_workflow_runtime_get']);self.assertEqual(self.invocations,[])
 
+ def test_doaj_preview_discloses_destination_and_fences_exact_step(self):
+  self.create([{'id':'lookup','role':'sofia','kind':'tool','tool':'search',
+    'parameters':{'query':'wind energy','approved_public_value':'wind energy','registry':'doaj'}}])
+  with patch('scientific_runtime.registry',return_value=({'results':[]},'a'*64)) as network:
+   with self.assertRaises(account.Problem) as disabled:
+    self.preview('lookup')
+   self.assertEqual(disabled.exception.status,503)
+   self.assertNotIn('ai_workflow_runtime_prepare',self.calls)
+   with patch.dict(ENV,{'OFFICE_SCIENTIFIC_DOAJ_ENABLED':'1'}):
+    preview=self.preview('lookup')
+   self.assertEqual(preview['preview']['external_request'],{
+    'destination':'https://doaj.org/api/v4/search/articles','action':'search',
+    'public_value':'wind energy','data_sent':'public_value_only'})
+   network.assert_not_called()
+   with patch.dict(ENV,{'OFFICE_SCIENTIFIC_DOAJ_ENABLED':'1'}):
+    with self.assertRaises(account.Problem) as stale:
+     self.step('lookup',{**preview,'input_sha256':'0'*64})
+   self.assertEqual(stale.exception.status,409)
+   network.assert_not_called()
+   with self.assertRaises(account.Problem) as switched_off:
+    self.step('lookup',preview)
+   self.assertEqual(switched_off.exception.status,503)
+   self.assertNotIn('ai_workflow_runtime_claim',self.calls)
+   network.assert_not_called()
+   with patch.dict(ENV,{'OFFICE_SCIENTIFIC_DOAJ_ENABLED':'1'}):
+    out=self.step('lookup',preview)['workflow']
+   self.assertEqual(out['state'],'completed')
+   self.assertEqual(out['nodes'][0]['result']['scientific']['registry'],'doaj')
+   network.assert_called_once()
+  self.assertEqual(self.invocations,[])
  def test_permissions_and_cycle_rejected_before_creation_or_effect(self):
   with self.assertRaises(account.Problem):self.create([{'id':'bad','role':'mia','kind':'tool','tool':'statistics','parameters':{'values':[1,2]}}])
   with self.assertRaises(account.Problem):self.create([{'id':'a','role':'leo','kind':'tool','tool':'statistics','parameters':{},'deps':['b']},{'id':'b','role':'leo','kind':'tool','tool':'statistics','parameters':{},'deps':['a']}])
