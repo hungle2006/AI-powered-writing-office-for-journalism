@@ -84,5 +84,29 @@ try{
  await pulse();assert.equal(deliveries.length,1);
  const n=await db.prepare('SELECT attempts FROM ai_workflow_runtime_nodes WHERE workflow_id=?').bind(wid).first();
  assert.equal(n.attempts,1);
- console.log('PASS workerd Cron entrypoint, D1 migration, exact signed wake, shared claim, no ineligible delivery');
+ // Control commands must fence the exact grant even if nobody has an app tab open.
+ const controlId=randomUUID();
+ const control=(action,extra={})=>call(action,{workflow_id:controlId,...extra});
+ await control('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),
+  goal:'Control affects grants',priority:0,nodes:[{id:'stat',request_id:randomUUID(),role:'leo',
+  kind:'tool',tool:'statistics',deps:[],parameters:{values:[2,4,6]},instruction:'',memory_ids:[],priority:0}]});
+ const grant=async()=>{
+  const {workflow}=await control('get');
+  const prepared=await control('prepare',{task_id:'stat',version:workflow.nodes[0].version,input_sha256:hash});
+  await control('background_grant',{task_id:'stat',version:prepared.version,input_sha256:hash,
+   job_version:workflow.version,protocol:'office.harness-background.v1',free:true,consent:true});
+  return workflow.version;
+ };
+ const firstVersion=await grant();
+ await control('control',{command:'pause',version:firstVersion});
+ await pulse();assert.equal(deliveries.length,1,'A paused grant must not wake');
+ await assert.rejects(control('control',{command:'resume',version:firstVersion}),{status:409});
+ await control('control',{command:'resume',version:firstVersion+1});
+ await pulse();assert.equal(deliveries.length,1,'Resuming must not reuse the pre-pause grant');
+ const resumedVersion=await grant();
+ await control('control',{command:'cancel',version:resumedVersion});
+ await pulse();assert.equal(deliveries.length,1,'Cancelled grant must not wake');
+ const cancelled=await db.prepare('SELECT state,attempts FROM ai_workflow_runtime_nodes WHERE workflow_id=?').bind(controlId).first();
+ assert.deepEqual(cancelled,{state:'cancelled',attempts:0});
+ console.log('PASS workerd Cron entrypoint, D1 migration, exact signed wake, shared claim, pause/resume/cancel grant fencing');
 } finally{await mf.dispose();}
