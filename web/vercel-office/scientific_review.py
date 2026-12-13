@@ -41,6 +41,13 @@ CLAUSE_BREAK = re.compile(r"[;!?。\r\n]|\.(?!\d)")
 # This is a conservative local attribution heuristic, not a sentence parser.
 CITATION_BREAK = re.compile(r"[;!?。]+|\.(?=\s|$)")
 CITATION_GAP = re.compile(r"\s+")
+STAT_PREFIX = re.compile(
+    r"(?<![\w-])(?P<label>sample[ \t]+size|cỡ[ \t]+mẫu|p(?:[- \t]+value)?|n)"
+    r"[ \t\u00a0]*(?P<operator><=|>=|[=<>≤≥])[ \t\u00a0]*\Z",
+    re.I,
+)
+STAT_OPERATORS = {"<=": "≤", ">=": "≥"}
+
 
 
 def review_lines(draft):
@@ -111,6 +118,17 @@ def citation_clauses(line, references):
 def literal(match):
     return match[0].replace(" ", "").replace("\u00a0", "")
 
+def statistical_qualifier(text, lo):
+    # Prefixes must be adjacent and explicit; plain values and threshold prose
+    # such as "the sample contained 25 people" do not assert a qualifier here.
+    match = STAT_PREFIX.search(text, max(0, lo-48), lo)
+    if not match:
+        return None
+    label, operator = match["label"].casefold(), match["operator"]
+    kind = "p_value" if label.startswith("p") else "sample_size"
+    return kind, STAT_OPERATORS.get(operator, operator)
+
+
 def number_anchors(text):
     """Yield literal value, offsets and narrow lexical qualifiers, not semantic assertions."""
     for match in VALUE.finditer(text):
@@ -135,16 +153,25 @@ def number_anchors(text):
         years = {year[1] for year in EXPLICIT_YEAR.finditer(text, left, right)
                  if year.span(1) != (lo, hi)}
         year = next(iter(years)) if len(years) == 1 else None
-        yield value, (lo, hi, unit, year)
+        yield value, (lo, hi, unit, year, statistical_qualifier(text, lo))
 
 
-def context_warnings(unit, year, source_unit, source_year):
+def context_warnings(unit, year, qualifier, source_unit, source_year, source_qualifier):
     warnings = []
     if unit and source_unit and unit != source_unit:
         warnings.append("different_explicit_unit")
     if year and source_year and year != source_year:
         warnings.append("different_nearby_explicit_year")
+    if qualifier and source_qualifier:
+        if qualifier[0] != source_qualifier[0]:
+            warnings.append("different_statistical_quantity")
+        elif qualifier[1] != source_qualifier[1]:
+            warnings.append("different_statistical_comparator")
     return warnings
+
+
+def qualifier_data(qualifier):
+    return {"quantity": qualifier[0], "comparator": qualifier[1]} if qualifier else None
 
 
 def numeric_trace(draft, sources, *, references=SOURCE_REF):
@@ -165,9 +192,9 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
             # Replace labels with spaces to avoid gluing neighboring values.
             prose = references.sub(lambda m: " " * len(m[0]), clause)
             distinct = {}
-            for value, (lo,hi,unit,year) in number_anchors(prose):
-                distinct.setdefault((value,unit,year), (lo,hi))
-            for (value, unit, year), (lo,hi) in distinct.items():
+            for value, (lo,hi,unit,year,qualifier) in number_anchors(prose):
+                distinct.setdefault((value,unit,year,qualifier), (lo,hi))
+            for (value, unit, year, qualifier), (lo,hi) in distinct.items():
                 if len(findings) == 24:
                     return trace_report(findings, truncated=True)
                 refs_found, all_warnings = [], set()
@@ -180,11 +207,11 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
                     # Show a mismatch preferentially, but check all occurrences
                     # so a later matching value never hides disagreement.
                     for anchor in anchors:
-                        issues = context_warnings(unit, year, anchor[2], anchor[3])
+                        issues = context_warnings(unit, year, qualifier, *anchor[2:])
                         if issues and not warnings:
                             chosen, warnings = anchor, issues
                         all_warnings.update(issues)
-                    source_lo, source_hi, source_unit, source_year = chosen
+                    source_lo, source_hi, source_unit, source_year, source_qualifier = chosen
                     start, end = max(0, source_lo-50), min(len(text), source_hi+50)
                     match = {"source_id":source_id, "source_sha256":digest,
                              "start":start, "end":end, "text":text[start:end],
@@ -192,6 +219,8 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
                     if warnings:
                         match.update(context_warnings=warnings,
                                      explicit_unit=source_unit, nearby_explicit_year=source_year)
+                        if source_qualifier:
+                            match["statistical_qualifier"] = qualifier_data(source_qualifier)
                     refs_found.append(match)
                 status = ("numeric_context_requires_review" if all_warnings else "literal_match" if refs_found else
                           "not_found_in_cited_excerpts" if cited else "no_cited_excerpt")
@@ -200,11 +229,13 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
                 if all_warnings:
                     item.update(context_warnings=sorted(all_warnings), explicit_unit=unit,
                                 nearby_explicit_year=year)
+                    if qualifier:
+                        item["statistical_qualifier"] = qualifier_data(qualifier)
                 findings.append(item)
     return trace_report(findings, truncated=False)
 
 
 def trace_report(findings, *, truncated):
     return {"status":"manual_review_required", "items":findings, "truncated":truncated,
-            "limitation":"Literal values and explicit unit/year cues within local clauses only. No semantic support, "
+            "limitation":"Literal values and explicit unit/year/statistical cues within local clauses only. No semantic support, "
                          "contradiction, population, or time-period equivalence is established."}

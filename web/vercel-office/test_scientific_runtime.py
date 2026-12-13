@@ -279,6 +279,39 @@ class ScientificRuntimeTests(unittest.TestCase):
         trace = numeric_trace("20 triệu người [S1].", [("S1", "", "20 people")])
         self.assertEqual(trace["items"][0]["context_warnings"], ["different_explicit_unit"])
 
+    def test_review_flags_explicit_statistical_quantity_and_comparator_mismatches(self):
+        from hashlib import sha256
+        source = "Tham số p <= 0.05; cỡ mẫu = 25."
+        draft = "Kết quả p > 0.05 [S1]; p-value = 25 [S1]."
+        self.project.update(sources=[{"title": "Fixture", "text": source}], draft=draft)
+        result = self.invoke("review")
+        self.assertTrue(result["requires_human_review"])
+        self.assertEqual(result["citation_audit"]["warning_lines"], 0)
+        first, second = result["numeric_trace"]["items"]
+        self.assertEqual(first["context_warnings"], ["different_statistical_comparator"])
+        self.assertEqual(second["context_warnings"], ["different_statistical_quantity"])
+        for row, expected_source, literal in [
+            (first, {"quantity": "p_value", "comparator": "≤"}, "0.05"),
+            (second, {"quantity": "sample_size", "comparator": "="}, "25"),
+        ]:
+            self.assertEqual(row["status"], "numeric_context_requires_review")
+            self.assertEqual(draft[row["column_start"]:row["column_end"]], literal)
+            witness = row["matches"][0]
+            self.assertEqual(witness["statistical_qualifier"], expected_source)
+            self.assertEqual(witness["source_sha256"], sha256(source.encode()).hexdigest())
+            self.assertEqual(source[witness["value_start"]:witness["value_end"]], literal)
+
+    def test_review_preserves_aliases_and_does_not_infer_implicit_qualifiers(self):
+        from scientific_review import numeric_trace
+        sources = [("S1", "", "p-value >= 0.05; n = 25; a bare 42")]
+        draft = "p ≥ 0.05 [S1]; sample size = 25 [S1]; p = 42 [S1]."
+        rows = numeric_trace(draft, sources)["items"]
+        self.assertEqual([row["status"] for row in rows], ["literal_match"] * 3)
+        self.assertTrue(all("context_warnings" not in row for row in rows))
+        # A p suffix in another identifier is not a p-value.
+        self.assertEqual(numeric_trace("p < 0.05 [S1]", [("S1", "", "step > 0.05")])
+                         ["items"][0]["status"], "literal_match")
+
     def test_unknown_operation(self):
         with self.assertRaises(EngineProblem):
             self.invoke("shell")
