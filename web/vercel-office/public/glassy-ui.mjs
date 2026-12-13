@@ -85,9 +85,8 @@ const mobileStage=document.querySelector('#office-panel>.stage');
 if(mobileStage&&!mobileStage.querySelector('.mobile-scene-info')){
  const info=document.createElement('div');
  info.className='mobile-scene-info';
- info.innerHTML='<span class="mobile-scene-label">KHÔNG GIAN LÀM VIỆC</span><div class="mobile-scene-row"><div class="mobile-scene-stats"><span><strong>12</strong>Thành viên</span><span><strong>6</strong>Khu vực</span></div><button type="button" id="mobile-team-open" aria-controls="team-drawer">Xem đội ngũ</button></div><p class="mobile-gesture-hint">Kéo để xoay · Chụm hai ngón tay để thu phóng</p>';
+ info.innerHTML='<span class="mobile-scene-label">KHÔNG GIAN LÀM VIỆC</span><div class="mobile-scene-row"><div class="mobile-scene-stats"><span><strong>12</strong>Thành viên</span><span><strong>6</strong>Khu vực</span></div></div><p class="mobile-gesture-hint">Kéo để xoay · Chụm hai ngón tay để thu phóng</p>';
  mobileStage.append(info);
- $('mobile-team-open').addEventListener('click',()=>{if($('team-toggle').getAttribute('aria-expanded')!=='true')$('team-toggle').click()});
 }
 
 // V28.0 entry point, separate from renderer tabs.

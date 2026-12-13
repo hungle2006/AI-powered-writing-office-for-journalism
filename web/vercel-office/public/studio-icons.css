@@ -20,7 +20,7 @@ html body.studio-shell-v2 :is(.stat-icon,.calendar-icon,.entry-kicker span) > .s
   --studio-icon-size:17px;
   margin:auto;
 }
-html body.studio-shell-v2 :is(.dock-settings>summary,.about-menu>summary,#team-close) > .studio-icon {
+html body.studio-shell-v2 :is(#team-toggle,.about-menu>summary,#team-close) > .studio-icon {
   display:block;
   margin:auto;
   --studio-icon-size:18px;
