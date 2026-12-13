@@ -18,6 +18,20 @@ try{
    assert.ok(actual.palette,path);assert.match(actual.body,/gradient/,path);assert.match(actual.background,/gradient/,path+' '+selector);
    assert.equal(actual.animation,'none',path+' background animation');assert.equal(actual.overflow,false,path+' horizontal overflow');
    console.log('PALETTE PASS '+JSON.stringify({path,viewport:viewport.width,...actual}));
+   const scrollTargets={
+    '/index.html#writing':['#writing-panel .paper','#project-list'],
+    '/hybrid.html':['#fileList','#output'],
+    '/ai-settings.html':['#people','.settings-detail'],
+   }[path];
+   if(scrollTargets){
+    const hidden=await page.evaluate(selectors=>selectors.map(s=>
+     getComputedStyle(document.querySelector(s)).scrollbarWidth),['html',...scrollTargets]);
+    assert.ok(hidden.every(x=>x==='none'),path+' should not show a vertical track '+JSON.stringify(hidden));
+    await page.emulateMedia({forcedColors:'active'});
+    assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollbarWidth),'none',path+' system scrollbar');
+    await page.emulateMedia({forcedColors:'none'});
+   }
+
   }
   // Use an authenticated synthetic vault only in this isolated browser fixture.
   // Never use real accounts, credentials or provider calls.

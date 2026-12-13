@@ -48,8 +48,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 15508,
-      "sha1": "ebe9a1eb7f02d219037d4299b8aff41b85c98cdb"
+      "size": 15521,
+      "sha1": "d4bd0376d033fe5fb41e6c76442be4bc813ecce5"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -478,8 +478,8 @@
     },
     {
       "path": "hybrid.html",
-      "size": 11157,
-      "sha1": "eb183bd224e1613036c984464483e0019d6b9f04"
+      "size": 11170,
+      "sha1": "603fd3d7759bc7ffbee9ea4bc2f9543408cbbfba"
     },
     {
       "path": "hybrid.mjs",
@@ -488,8 +488,8 @@
     },
     {
       "path": "index.html",
-      "size": 25138,
-      "sha1": "dd839710560510748d37d8fc9be2f81945321f90"
+      "size": 25154,
+      "sha1": "a655ce0332eca48246eba1c59e403935ecb2ae64"
     },
     {
       "path": "live-ai.css",
@@ -608,8 +608,8 @@
     },
     {
       "path": "studio-editorial.css",
-      "size": 7367,
-      "sha1": "c4dca54479a4a0f4e0049eb585dccfb8e10ff43d"
+      "size": 8795,
+      "sha1": "a30889c3dd29a792e3af7f54e6cc3706cea1c2ac"
     },
     {
       "path": "studio-icons.css",
@@ -863,8 +863,8 @@
     },
     {
       "path": "writing-desk.css",
-      "size": 14775,
-      "sha1": "0a69d21bc2563e15f6f3ecbab3a1bff6485054a9"
+      "size": 13937,
+      "sha1": "fe036a3c659558e74687e7013b91f26a264a3123"
     }
   ]
 }
