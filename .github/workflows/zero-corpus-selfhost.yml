@@ -1,0 +1,60 @@
+name: Zero Corpus self-host acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      searxng_image:
+        description: 'Reviewed searxng/searxng@sha256:... image; empty skips test'
+        type: string
+        required: false
+        default: ''
+      playwright_image:
+        description: 'Reviewed mcr.microsoft.com/playwright/python@sha256:... image matching Playwright 1.56.1; empty skips test'
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: zero-corpus-selfhost-acceptance
+  cancel-in-progress: false
+jobs:
+  searxng:
+    if: inputs.searxng_image != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate reviewed image and start loopback test instance
+        working-directory: services/search_engine/selfhost
+        env:
+          SEARXNG_IMAGE: ${{ inputs.searxng_image }}
+        run: |
+          set -euo pipefail
+          [[ "$SEARXNG_IMAGE" =~ ^searxng/searxng@sha256:[0-9a-f]{64}$ ]]
+          export SEARXNG_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$SEARXNG_SECRET"
+          docker compose up -d
+          trap 'docker compose down -v --remove-orphans' EXIT
+          python smoke_searxng.py
+  browser:
+    if: inputs.playwright_image != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify offline renderer on synthetic HTML
+        working-directory: services/search_engine/selfhost
+        env:
+          PLAYWRIGHT_IMAGE: ${{ inputs.playwright_image }}
+        run: |
+          set -euo pipefail
+          [[ "$PLAYWRIGHT_IMAGE" =~ ^mcr\.microsoft\.com/playwright/python@sha256:[0-9a-f]{64}$ ]]
+          docker build --build-arg BASE_IMAGE="$PLAYWRIGHT_IMAGE" -f acceptance.Dockerfile -t office-render-acceptance .
+          trap 'docker image rm office-render-acceptance >/dev/null 2>&1 || true' EXIT
+          printf '%s' '<html><head><title>Fixture</title></head><body><p id="text">Before</p><script>document.getElementById("text").textContent="Rendered synthetic fixture"</script></body></html>' |
+            timeout 30s docker run --rm -i --network none --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 1 --pids-limit 128 --user 1000:1000 -e HOME=/tmp office-render-acceptance |
+            python -c 'import json,sys; r=json.load(sys.stdin); assert "Rendered synthetic fixture" in r["excerpt"]; assert r["storage"]=="none"; print("OFFLINE_RENDER_ACCEPTANCE PASS")'
