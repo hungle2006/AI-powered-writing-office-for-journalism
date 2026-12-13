@@ -8,7 +8,7 @@ Rolling back is a Vercel deployment operation only. There are no schema, account
 - Harness inherited the global destinations, but not the same font or workspace width. Cloud and Download each had independent spacing and alignment rules.
 ## What to maintain
 - `studio-shell.css` defines shared font, position, logo, fixed status slot, safe page spacing, controls and tokens. Existing `office-navigation-motion.mjs` handles presentation, menu disclosure and actual header height; native links/buttons retain their original purpose. Signed-out Google buttons retain Google’s recognizable treatment.
-- Editor runs below the input and source blocks, Dashboard displays actionable steps, and 3D keeps its renderer and settings but surfaces the GPU control. The role roster, compact Agent/Harness navigation, Cloud alert, local file-drop feedback and Downloads metadata reuse existing data and authorization.
+- Editor runs below the input and source blocks, Dashboard displays actionable steps, and 3D keeps its renderer and settings but surfaces camera, pause, and GPU controls in the wrapping dock. The role roster, compact Agent/Harness navigation, Cloud alert, local file-drop feedback and Downloads metadata reuse existing data and authorization.
 - The new file-drop surface feeds the existing file-selection path. It does not send files and does not traverse dropped directories. The Download button still requires server-authorized installer metadata.
 ## Verification boundary
 - Capture the nine views at 1440, 768 and 390 CSS pixels, and compare heading, navigation, horizontal overflow and placement against baseline. Local fixtures do not constitute real Google login, a Windows install or a physical GPU benchmark.

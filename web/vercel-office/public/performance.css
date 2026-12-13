@@ -46,3 +46,39 @@ html body.editorial-studio #office-panel .stage .studio-dock #quality {
   html body.editorial-studio #office-panel .stage .studio-dock {gap:4px}
   html body.editorial-studio #office-panel .stage .studio-dock #light {min-width:0!important;padding-inline:8px!important}
 }
+
+/* One reachable 3D dock: restore the already wired camera and pause controls
+   that the legacy minimal toolbar hid. The dock wraps without covering WebGL. */
+html body.studio-shell-v2.editorial-studio #office-panel > .stage .studio-dock {
+  width: max-content !important;
+  max-width: calc(100% - var(--space-4)) !important;
+  justify-self: center !important;
+  align-self: center !important;
+  flex-wrap: wrap !important;
+  gap: var(--space-1) var(--space-2) !important;
+  margin: var(--space-2) auto !important;
+  padding: var(--space-1) var(--space-2) !important;
+  background: var(--studio-surface) !important;
+  border: 1px solid var(--studio-border) !important;
+  border-radius: var(--radius-xl) !important;
+}
+html body.studio-shell-v2.editorial-studio #office-panel .studio-dock > .dock-group {
+  display: flex !important;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+html body.studio-shell-v2.editorial-studio #office-panel .studio-dock :is(#reset,#face-view,#motion-toggle) {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--studio-control);
+  font-size: var(--studio-text-sm);
+}
+html body.studio-shell-v2.editorial-studio #office-panel .studio-dock #motion-toggle[aria-pressed="true"] {
+  background: #ffad9229 !important;
+  color: var(--studio-accent) !important;
+}
