@@ -82,12 +82,12 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  if action=='list':return call('ai_workflow_runtime_list')
  if action.startswith('memory_'):
   pid=identifier(d.get('project_id'));call('get',id=pid)
-  if action=='memory_list':return {'memories':[m for m in call('ai_workflow_memory_list',project_id=pid)['memories'] if session_visible(m)]}
-  data={k:d[k] for k in ('memory_id','version','scope','agent_id','session_id','title','content','ttl') if k in d}
+  if action=='memory_list':return {'memories':[m for m in call('ai_workflow_memory_list',project_id=pid,viewer_session_id=session_id)['memories'] if session_visible(m)]}
+  data={k:d[k] for k in ('memory_id','version','scope','agent_id','title','content','ttl') if k in d}
   if action=='memory_put':
    require(data.get('scope')!='agent' or data.get('agent_id') in ROLE_IDS,'Choose an Agent for Agent memory')
    if data.get('scope') in ('working','session'):data['session_id']=session_id
-  return call('ai_workflow_'+action,project_id=pid,**data)
+  return call('ai_workflow_'+action,project_id=pid,viewer_session_id=session_id,**data)
  if action in ('assisted_plan','assisted_observe','assisted_tool_advice_plan'):
   require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
   require(d.get('expected_owner')==owner and d.get('free') is True,'Cần đúng tài khoản và Free Only',409)
@@ -266,7 +266,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    require(saved and saved.get('status')=='completed' and saved.get('review_decision') not in ('rejected','revision_requested'),'Previous draft held for review',409)
  memory=[]
  if spec['memory_ids']:
-  rows=call('ai_workflow_memory_list',project_id=wf['project_id'])['memories']
+  rows=call('ai_workflow_memory_list',project_id=wf['project_id'],viewer_session_id=session_id)['memories']
   for key in spec['memory_ids']:
    row=next((m for m in rows if m['memory_id']==key),None)
    require(row is not None and session_visible(row) and (not row.get('agent_id') or row['agent_id']==node['role']),'Memory missing, expired or scoped to another Agent',409)
