@@ -24,11 +24,7 @@
 .harness-studio :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .harness-skip{position:absolute;inset:8px auto auto 8px;padding:10px;background:var(--page);transform:translateY(-160%)}
 .harness-skip:focus{z-index:3;transform:none}
-.harness-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;padding:10px max(16px,calc((100% - 1096px)/2));border-bottom:1px solid var(--border);background:#111c2c}
-.harness-header nav{display:flex;flex-wrap:wrap;gap:4px}
-.harness-header a{display:inline-flex;align-items:center;min-height:44px;padding:0 9px;color:var(--muted);text-decoration:none;font-size:.85rem;border-radius:8px}
-.harness-header a:hover{background:#293d55;color:#fff}
-.harness-header .harness-brand{padding:0;color:var(--text);font-weight:760;font-size:.98rem}
+.harness-brand{display:grid;gap:2px;color:var(--text);text-decoration:none;line-height:1.2}
 .harness-shell{width:min(100%,1144px);margin:auto;padding:clamp(20px,4vw,46px) clamp(14px,4vw,24px) 56px}
 .harness-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 20px}
 .harness-heading h1{margin:4px 0 6px;font-size:clamp(1.75rem,5vw,2.85rem);line-height:1.13;letter-spacing:-.026em}
@@ -99,4 +95,74 @@
   .agent-coordination-intro .coordination-nav>a{min-height:44px;padding:6px 8px}
   .agent-coordination-intro .coordination-nav a>span{display:none}
   .agent-coordination-intro .coordination-nav strong{font-size:.83rem}
+}
+
+/* Harness work desk: section-specific hierarchy with an exact preview kept visible. */
+.harness-studio{
+ --desk-outline:#405674;--desk-dim:#121e30;--desk-raised:#1b2b43;
+ --desk-violet:#c7b8ff;--desk-success:#a6ece1;--desk-warning:#ffd1a4;
+ min-height:100vh
+}
+.harness-studio .harness-heading{padding:clamp(17px,4vw,32px);border:1px solid #5a6482;
+ border-radius:19px;background:radial-gradient(ellipse at top right,#3b2b47,transparent 55%),linear-gradient(125deg,#23324c,#162337);
+ box-shadow:0 14px 34px #0b132549}
+.harness-studio .harness-heading>div{min-width:0}
+.harness-studio .harness-refresh{white-space:nowrap}
+.harness-refresh span{color:var(--focus);font-size:1rem;margin-inline-end:3px}
+.harness-studio .harness-steps{padding:7px;border:1px solid var(--desk-outline);border-radius:13px;background:var(--desk-dim)}
+.harness-studio .harness-steps button{min-width:0;border-color:transparent;background:transparent}
+.harness-studio .harness-steps button[aria-pressed=true]{border-color:#d09b91;background:#3a2a39}
+.harness-panel-head{padding-bottom:17px;border-bottom:1px solid var(--desk-outline);margin-bottom:5px}
+.harness-panel-head h2{margin:4px 0 6px}
+.harness-panel-head .harness-kicker,.harness-section-head .harness-kicker,
+.harness-result-desk>.harness-kicker{color:var(--desk-violet)}
+.harness-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+.harness-form-grid>div{min-width:0}
+.harness-card .harness-help{font-size:.8rem;color:#bdcbe2}
+.harness-section-head{display:flex;justify-content:space-between;align-items:center;gap:7px 12px;flex-wrap:wrap}
+.harness-section-head h3{margin:2px 0 4px}
+.harness-card #hr-plan-empty{padding:13px;margin-top:8px;background:#101c2e;border:1px dashed var(--desk-outline);border-radius:9px}
+.harness-plan-save,.harness-queue,.harness-controls{
+ margin-top:16px;padding:12px 14px;border:1px solid var(--desk-outline);border-radius:12px;background:var(--desk-dim)
+}
+.harness-plan-save label:not(.harness-check),.harness-queue label:not(.harness-check){margin-top:0}
+.harness-controls .harness-actions{margin-top:0}
+.harness-controls p{font-size:.81rem;line-height:1.45}
+.harness-run-heading{margin-top:18px}
+.harness-card :is(#hr-plan-summary,#hr-nodes,#hr-timeline,#hr-preview-summary){list-style:none;padding:0;margin:9px 0;display:grid;gap:8px}
+.harness-card .hr-step-card,.harness-card .hr-event,.harness-card .hr-preview-row{
+ margin:0;border:1px solid var(--desk-outline);padding:10px;border-radius:10px;background:var(--desk-raised)
+}
+.hr-step-card,.hr-run-card-main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 9px;align-items:start}
+.harness-card .hr-run-card{display:block}
+.hr-step-index{
+ display:grid;width:29px;height:29px;place-items:center;border-radius:7px;
+ border:1px solid #6f6899;background:#342d53;color:#e1d9ff;font:750 .72rem/1 system-ui,sans-serif
+}
+.hr-step-detail strong{font-size:.91rem;line-height:1.4}
+.hr-step-detail small{font-size:.8rem;margin-top:3px;line-height:1.35}
+.harness-card .hr-error-note{color:var(--desk-warning)}
+.hr-pill{
+ align-self:start;padding:4px 8px;border:1px solid #536b8b;border-radius:7px;
+ background:#253a53;color:#e3eeff;font-size:.73rem;font-weight:700;line-height:1.35
+}
+.hr-pill[data-tone=done]{color:var(--desk-success);background:#183937;border-color:#4e8279}
+.hr-pill[data-tone=approval]{color:#ffe5b5;background:#43351e;border-color:#9e8052}
+.hr-pill[data-tone=attention]{color:var(--desk-warning);background:#422f2c;border-color:#b78d71}
+.harness-card .hr-step-actions{margin:8px 0 0;padding-inline-start:38px}
+.harness-card .hr-step-actions button{margin:0}
+#hr-preview-box{background:#172238}
+#hr-preview-box summary{color:#ffcebf}
+#hr-preview-box pre,#hr-result{overscroll-behavior:contain}
+#hr-result,#hr-events{margin-block:10px 12px}
+#hr-memory-fields{margin-top:13px}
+.harness-studio #hr-memory-project{margin-bottom:0}
+@media(max-width:580px){
+ .harness-form-grid{grid-template-columns:1fr;gap:0}
+ .harness-studio .harness-heading{display:grid;justify-items:start}
+ .harness-card .hr-step-card,.hr-run-card-main{grid-template-columns:29px minmax(0,1fr)}
+ .hr-step-card .hr-pill{grid-column:2;justify-self:start}
+ .harness-card .hr-step-actions{padding-inline-start:0}
+ .harness-card .hr-step-actions button{flex:1 1 130px}
+ .harness-studio :is(#hr-suggest,#hr-create){width:100%}
 }

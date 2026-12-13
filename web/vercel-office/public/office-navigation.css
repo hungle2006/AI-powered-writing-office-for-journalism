@@ -146,7 +146,7 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
   gap:2px!important;
   width:100%!important;min-width:0!important;min-height:0!important;
   padding:3px 2px 3px!important;
-  border-radius:15px!important;font-size:11px!important;
+  border-radius:15px!important;font-size:clamp(12px,1vw,13px)!important;
   text-align:center!important;overflow:visible!important;
   transition:none;
 }
@@ -239,34 +239,34 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
  html body[data-office-palette] > header.office-global-header{margin-top:8px!important;top:8px}
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav{
   display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  grid-template-rows:none!important;grid-auto-rows:minmax(68px,auto)!important;grid-auto-flow:row!important;
+  grid-template-rows:none!important;grid-auto-rows:minmax(56px,auto)!important;grid-auto-flow:row!important;
   align-items:stretch!important;justify-items:stretch!important;align-content:start!important;
-  gap:6px!important;padding:9px 5px 5px!important;border-radius:17px!important;
+  gap:4px!important;padding:7px 4px 4px!important;border-radius:17px!important;
   background:linear-gradient(150deg,#19283D,#101A2B 70%)!important;
   border-color:#40516C!important;box-shadow:inset 0 1px 0 #ffffff0b!important;
   overflow:visible!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav > :is(a,button):nth-child(n){
   grid-column:auto!important;grid-row:auto!important;
-  min-height:68px!important;min-width:0!important;width:100%!important;
-  padding:4px 2px!important;margin:0!important;
+  min-height:56px!important;min-width:0!important;width:100%!important;
+  padding:2px 2px!important;margin:0!important;
   border-radius:12px!important;font-size:clamp(10px,2.85vw,12px)!important;
   white-space:normal!important;overflow-wrap:normal!important;
   background:#ffffff04!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready > :is(a,button):nth-child(n){
   --liquid-rise:-12px;
-  grid-template-rows:24px minmax(24px,auto) 5px!important;
-  gap:2px!important;align-content:center!important;
+  grid-template-rows:20px 24px 5px!important;
+  gap:1px!important;align-content:center!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-icon{
-  width:24px!important;height:24px!important;
+  width:20px!important;height:20px!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-icon svg{
   width:19px!important;height:19px!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav .liquid-nav-icon::after{
-  width:10px;height:13px;left:7px;top:19px;
+  width:10px;height:13px;left:5px;top:15px;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-label{
   line-height:1.15!important;white-space:normal!important;
@@ -290,25 +290,6 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
  html body[data-office-palette] > header.office-global-header #office-global-nav *::after{animation:none!important;transition:none!important}
 }
 
-/* Mobile comfort: preserve eight equal touch targets and the liquid motion,
-   but leave more of the small viewport for the actual workspace. */
-@media(max-width:800px){
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav{
-  grid-auto-rows:minmax(56px,auto)!important;gap:4px!important;padding:7px 4px 4px!important;
- }
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav > :is(a,button):nth-child(n){
-  min-height:56px!important;padding:2px 2px!important;
- }
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready > :is(a,button):nth-child(n){
-  grid-template-rows:20px minmax(24px,auto) 5px!important;gap:1px!important;
- }
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-icon{
-  width:20px!important;height:20px!important;
- }
- html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav .liquid-nav-icon::after{
-  left:5px;top:15px;
- }
-}
 /* The dashboard is ordinary content, not a fixed-height graphics viewport.
    Use one native page scroll on narrow or short touch screens. No change to 3D or editor layout. */
 @media(max-width:800px), (max-width:1050px) and (max-height:500px){
@@ -329,5 +310,32 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
  }
  html body.editorial-studio[data-v24-view="dashboard"] :is(.dashboard-overview,.welcome-card,.today-card,.dashboard-stats,.dashboard-stats article){
   animation:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+}
+
+
+/* Compact mobile menu preserves the four core destinations and puts the
+   secondary links on demand. Without motion JS, the original grid stays. */
+html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav > #office-nav-more{
+ display:none!important;
+}
+@media(max-width:800px){
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.office-nav-compact{
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+ }
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.office-nav-compact:not([data-nav-expanded]) > [data-nav-secondary]{
+  display:none!important;
+ }
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.office-nav-compact > #office-nav-more{
+  display:grid!important; grid-column:5!important; grid-row:1!important;
+ }
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.office-nav-compact > [data-nav-secondary]{
+  grid-row:2!important;
+ }
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.office-nav-compact > :is(#office-nav-more[aria-expanded="true"],#office-nav-more[data-nav-secondary-current]){
+  color:#ffb69d!important;background:#ffb69d16!important;border-color:#ffb69d48!important;
+ }
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.office-nav-compact:not([data-nav-expanded]) > #office-nav-more[data-nav-secondary-current] > .liquid-nav-dot{
+  visibility:visible!important;
  }
 }

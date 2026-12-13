@@ -134,3 +134,69 @@ html body.agent-studio #workflow-panel {
 .agent-harness-entry #plan-in-harness{min-height:44px;max-width:100%;white-space:normal;text-align:left}
 .agent-harness-entry p{margin:0}
 .agent-harness-entry p:empty{display:none}
+
+/* Compose and decision hierarchy; keep the existing Agent palette and controls. */
+body.agent-studio #agent-workspace {
+  --agent-coral:#ffb8aa;
+  --agent-coral-edge:#e68f824f;
+  --agent-coral-surface:#b75e5a1a;
+}
+#task-form :is(.agent-objective,.agent-assignee,.agent-connection-fields) {
+  display:grid;gap:7px;min-width:0;
+}
+#task-form .agent-objective {
+  padding:12px;border:1px solid var(--agent-coral-edge);border-radius:12px;
+  background:var(--agent-coral-surface);
+}
+#task-form .agent-objective label {color:var(--agent-coral)!important;font-weight:700}
+#task-form .agent-objective .field-counter {margin:0;justify-self:end}
+#task-form #handoff-note:empty {display:none}
+#task-form .agent-connection-options {
+  min-width:0;padding:0 12px;border:1px solid var(--agent-edge);border-radius:10px;
+  background:var(--agent-row);
+}
+#task-form .agent-connection-options summary {
+  display:list-item;cursor:pointer;min-height:44px;padding-block:12px;font-weight:650;
+}
+#task-form .agent-connection-fields {padding-bottom:12px}
+#task-form label:has(>input[type=checkbox]) {
+  display:flex;align-items:flex-start;gap:8px;min-width:0;
+}
+#task-form label>input[type=checkbox] {flex:none;accent-color:var(--agent-flow);margin-top:3px}
+#task-form .agent-harness-entry {padding-bottom:7px;border-bottom:1px solid var(--agent-edge)}
+#workflow-panel .decision-intro,.workflow-roster-help {
+  margin:0 0 8px;color:var(--agent-quiet);font-size:12px;line-height:1.55;
+}
+.decision-methods {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:8px;
+}
+.decision-method,.decision-history {
+  min-width:0;padding:10px;border:1px solid var(--agent-edge);border-radius:10px;background:var(--agent-soft);
+}
+.decision-method:first-child {border-color:var(--agent-coral-edge);background:var(--agent-coral-surface)}
+.decision-method h4,.decision-history h4 {margin:0 0 5px;font-size:13px;color:var(--agent-strong)}
+.decision-method p {margin:0;color:var(--agent-quiet);padding:0;line-height:1.5}
+.decision-method .workflow-actions {margin-block:8px 0}
+.decision-method label,.decision-history label {margin-top:7px;font-size:12px;color:var(--agent-quiet)}
+.decision-history {margin-top:8px}
+.decision-history .workflow-actions {margin-bottom:0}
+#decision-status {margin:8px 0 0}
+.decision-result-heading {
+  padding:0 0 12px;margin-bottom:12px;border-bottom:1px solid var(--agent-edge);
+}
+.decision-result-heading>span {
+  display:inline-block;padding:3px 7px;margin-bottom:6px;border-radius:6px;color:var(--agent-coral);
+  background:var(--agent-coral-surface);font-size:10px;font-weight:700;letter-spacing:.075em;
+}
+.decision-result-heading h4 {margin:0 0 4px}
+.decision-result-heading p {margin:0;padding:0;color:var(--agent-quiet)}
+#workflow-panel .workflow-roster-help {margin:0}
+#workflow-panel .workflow-roles label {min-height:54px}
+@media(max-width:800px) {
+  #agent-workspace .agent-pane-nav button {line-height:1.25;white-space:normal}
+  #task-form .agent-objective {padding:10px}
+}
+@media(max-width:480px) {
+  .decision-methods {grid-template-columns:minmax(0,1fr)}
+  .decision-method .workflow-actions,.decision-history .workflow-actions {grid-template-columns:minmax(0,1fr)}
+}

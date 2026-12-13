@@ -21,3 +21,27 @@
 .editorial-studio .stage .agent .cloud-role-status{display:block;font-size:10px;line-height:1.35;margin-top:3px;color:#c6d5ef;white-space:normal;overflow-wrap:anywhere}.editorial-studio .stage .agent[data-cloud-task-state=attention] .cloud-role-status{color:#ffccae}.editorial-studio .stage .agent[data-cloud-task-state=approval] .cloud-role-status{color:#e8d2ff}.editorial-studio .stage .agent[data-cloud-task-state=recorded] .cloud-role-status{color:#c3e8cc}
 
 .harness-role-status{display:block;font-size:10px;line-height:1.4;color:#b7ebe2;white-space:normal}.office-task-panel>button{margin-left:8px;min-height:36px}
+
+/* Office-stage controls only; canvas sizing and runtime classes are unchanged. */
+html body.editorial-studio main#office-panel>.stage :is(#team-toggle,#team-close,#office-task-refresh,#light,.dock-settings>summary) {
+  min-block-size:44px!important; min-inline-size:44px!important;
+}
+html body.editorial-studio main#office-panel>.stage :is(.dock-menu button,.dock-menu summary,.replay-controls button) {min-height:44px}
+html body.editorial-studio main#office-panel>.stage .dock-settings>.dock-menu {
+  box-sizing:border-box; inline-size:min(280px,calc(100vw - 32px)); overscroll-behavior:contain;
+}
+html body.editorial-studio main#office-panel>.stage #team-drawer :is(.office-task-panel,.replay-panel) {
+  border-color:#829ac061; border-radius:11px;
+}
+html body.editorial-studio main#office-panel>.stage #team-drawer .office-task-panel {padding:10px; background:#1b2b44!important}
+html body.editorial-studio main#office-panel>.stage #team-drawer .replay-heading {flex-wrap:wrap}
+html body.editorial-studio main#office-panel>.stage #team-drawer .office-task-panel a {
+  display:inline-flex; align-items:center; justify-self:start;
+  min-height:44px; max-width:100%; overflow-wrap:anywhere;
+}
+@media(max-width:800px){
+  html body.editorial-studio main#office-panel>.stage #team-drawer .drawer-heading h2 {font-size:clamp(16px,4.5vw,19px); line-height:1.25}
+  html body.editorial-studio main#office-panel>.stage .mobile-scene-stats>span {
+    padding-inline:4px!important; flex-wrap:wrap; text-align:center; line-height:1.25;
+  }
+}

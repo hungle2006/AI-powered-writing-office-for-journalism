@@ -2,6 +2,7 @@
 const nav=document.getElementById('office-global-nav');
 if(nav){
  const icons={
+  'Thêm':['M5 12h.01M12 12h.01M19 12h.01'],
   'Tổng quan':['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
   'Văn phòng 3D':['M12 2 3 7v10l9 5 9-5V7L12 2z','m3 7 9 5 9-5M12 12v10'],
   'Bàn biên tập':['M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8','m16 3 5 5M10 14l-1 4 4-1 8-8-3-3-8 8z'],
@@ -55,12 +56,43 @@ if(nav){
    if(active?.dataset.navLabel===data.label)pop(active);
   }catch{}
  }
- decorate();restore();
+ // Keep original links and listeners in place. CSS alone controls the
+ // compact layout, so all eight destinations remain available without JS.
+ const compact=matchMedia('(max-width: 800px)');
+ const secondary=new Set(['Cấu hình AI','Không gian tệp','Cloud','Download']);
+ let more=null;
+ function updateMore(){
+  const current=nav.querySelector(activeSelector);
+  const active=current?.hasAttribute('data-nav-secondary');
+  more?.toggleAttribute('data-nav-secondary-current',active);
+  if(more)more.setAttribute('aria-label',active?'Thêm, trang hiện tại: '+current.dataset.navLabel:'Thêm mục điều hướng');
+ }
+ function expand(open,focus=false){
+  if(!more)return;
+  more.setAttribute('aria-expanded',String(open));
+  nav.toggleAttribute('data-nav-expanded',open);
+  if(focus)more.focus();
+ }
+ decorate();
+ const originals=[...nav.querySelectorAll(':scope > :is(a,button)[data-nav-label]')];
+ if(originals.length===8&&originals.filter(x=>secondary.has(x.dataset.navLabel)).length===4){
+  for(const item of originals)if(secondary.has(item.dataset.navLabel))item.setAttribute('data-nav-secondary','');
+  more=document.createElement('button');more.type='button';more.id='office-nav-more';more.textContent='Thêm';
+  nav.append(more); nav.classList.add('office-nav-compact'); decorate();
+  expand(false);updateMore();
+  more.addEventListener('click',()=>expand(more.getAttribute('aria-expanded')!=='true'));
+  nav.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&nav.hasAttribute('data-nav-expanded')){event.stopPropagation();expand(false,true)}
+  });
+  compact.addEventListener('change',()=>expand(false));
+  new MutationObserver(updateMore).observe(nav,{attributes:true,subtree:true,attributeFilter:['aria-current','aria-pressed']});
+ }
+ restore();
  // Only new direct children require decoration; never observe our own DOM writes.
  new MutationObserver(()=>decorate()).observe(nav,{childList:true});
  nav.addEventListener('click',event=>{
   if(!event.isTrusted||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-  const item=event.target.closest('a,button');if(!item||item.parentElement!==nav||!item.dataset.navLabel)return;
+  const item=event.target.closest('a,button');if(!item||item===more||item.parentElement!==nav||!item.dataset.navLabel)return;
   const local=['dashboard-tab','office-tab','writing-tab'].includes(item.id);
   if(local){pop(item);return}
   // Native navigation stays immediate. Replay a short pulse on arrival.

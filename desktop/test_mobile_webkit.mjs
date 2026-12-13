@@ -27,9 +27,9 @@ try{
    await page.locator('#office-global-nav.liquid-ready').waitFor();
    await page.waitForTimeout(500);
    assert.equal(imports,0);assert.equal(heavy,0);assert.equal(await page.locator('.stage').isVisible(),false);
-   const layout=await page.evaluate(()=>{const nav=[...document.querySelectorAll('#office-global-nav > :is(a,button)')];const cards=[...document.querySelectorAll('.dashboard-stats article')];const center=r=>r.left+r.width/2;return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+2,panel:getComputedStyle(document.getElementById('office-panel')).overflowY,overview:getComputedStyle(document.querySelector('.dashboard-overview')).overflowY,blur:cards.map(c=>getComputedStyle(c).backdropFilter||getComputedStyle(c).webkitBackdropFilter),nav:nav.map(el=>({height:el.getBoundingClientRect().height,dotError:Math.abs(center(el.getBoundingClientRect())-center(el.querySelector('.liquid-nav-dot').getBoundingClientRect()))}))}});
+   const layout=await page.evaluate(()=>{const nav=[...document.querySelectorAll('#office-global-nav > :is(a,button)')].filter(el=>el.getClientRects().length);const cards=[...document.querySelectorAll('.dashboard-stats article')];const center=r=>r.left+r.width/2;return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+2,panel:getComputedStyle(document.getElementById('office-panel')).overflowY,overview:getComputedStyle(document.querySelector('.dashboard-overview')).overflowY,blur:cards.map(c=>getComputedStyle(c).backdropFilter||getComputedStyle(c).webkitBackdropFilter),nav:nav.map(el=>({height:el.getBoundingClientRect().height,dotError:Math.abs(center(el.getBoundingClientRect())-center(el.querySelector('.liquid-nav-dot').getBoundingClientRect()))}))}});
    assert.equal(layout.width,viewport.width);assert.equal(layout.overflow,false);assert.equal(layout.panel,'visible');assert.equal(layout.overview,'visible');
-   assert.equal(layout.nav.length,8);assert.ok(layout.nav.every(x=>x.height>=44&&x.dotError<=1.5));assert.ok(layout.blur.every(x=>x==='none'));
+   assert.equal(layout.nav.length,viewport.width<=800?5:8);assert.ok(layout.nav.every(x=>x.height>=44&&x.dotError<=1.5));assert.ok(layout.blur.every(x=>x==='none'));
    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#10182A');
    if(viewport.width<=800){
     const polish=await page.evaluate(()=>{
@@ -44,6 +44,10 @@ try{
     assert.ok(polish.heroHeight<=240&&polish.todayHeight>0,'hero too tall or calendar missing');
     assert.ok(polish.statsTop>=polish.heroBottom-1&&polish.statsTop-polish.heroBottom<=14,'hero/stats gap');
     assert.equal(polish.actions.length,2);assert.ok(polish.actions.every(r=>r.h>=44&&r.w>=100));assert.ok(Math.abs(polish.actions[0].top-polish.actions[1].top)<=1);
+    const more=page.locator('#office-nav-more');
+    await more.click();assert.equal(await more.getAttribute('aria-expanded'),'true');
+    await page.locator('#office-global-nav .cloud-link').waitFor({state:'visible'});
+    await page.keyboard.press('Escape');assert.equal(await more.getAttribute('aria-expanded'),'false');
     console.log('DASHBOARD_POLISH PASS '+JSON.stringify({viewport,polish}));
    }
    await page.locator('.dashboard-stats article').last().scrollIntoViewIfNeeded();const last=await page.locator('.dashboard-stats article').last().boundingBox();assert.ok(last&&last.y>=-2&&last.y+last.height<=viewport.height+2,'last card unreachable');
@@ -152,7 +156,7 @@ try{
    console.log('AGENT_SCROLLBARS PASS '+JSON.stringify({viewport,tracks}));
    await page.getByText('Điều phối nhiều Agent · RC3.4',{exact:true}).click();
    await page.getByText(/Cấu hình đã tải/).waitFor();
-   const suggestions=page.getByText('Decision Center · Phân tích và lập kế hoạch',{exact:true});
+   const suggestions=page.locator('.workflow-advice > summary');
    await suggestions.click();
    assert.equal(await page.locator('#decision-jev, #decision-jev-consent').count(),0);
    assert.equal(await page.locator('#decision-clef').isDisabled(),true);

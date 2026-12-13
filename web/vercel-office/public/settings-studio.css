@@ -575,3 +575,55 @@ html body.settings-studio .vault-status-card [hidden] {display:none!important}
  .vault-status-actions {grid-column:1/-1;justify-content:flex-start}
  html body.settings-studio .vault-status-actions :is(a,button) {min-height:44px;flex:1 1 120px;white-space:normal}
 }
+
+/* Settings flow: connect, consent, then test. Keep page-only layout rules here. */
+html body.settings-studio .connection-grid {
+ grid-template-columns:minmax(0,1fr)!important;
+ align-items:start;
+}
+html body.settings-studio .person-ready[data-state="inactive"] {color:#c0cbdf!important}
+html body.settings-studio .person-ready:empty {display:none}
+html body.settings-studio .no-people {grid-column:1/-1;color:#cbd7ea!important;line-height:1.5;}
+html body.settings-studio .settings-count small {white-space:normal;}
+html body.settings-studio .person-tag {color:#dff8ac!important;background:#c5ec6912!important;border-color:#c5ec6938!important;}
+html body.settings-studio .connection-advanced {margin:10px 0 0;border-top:1px solid #7585ad38;padding-top:4px;}
+html body.settings-studio :is(.connection-advanced,.backup-connection)>summary {
+ cursor:pointer;min-height:44px;box-sizing:border-box;color:#e2ebf9!important;
+}
+html body.settings-studio .connection-advanced>summary {
+ display:list-item;line-height:24px;padding:10px 0;font-size:13px;
+}
+html body.settings-studio .backup-connection>summary {
+ display:grid;grid-template-columns:auto minmax(0,1fr) 16px;align-items:center;
+ list-style:none;margin:0!important;gap:10px!important;
+}
+html body.settings-studio .backup-connection>summary::-webkit-details-marker {display:none;}
+html body.settings-studio .fallback-heading :is(strong,small) {display:block;}
+html body.settings-studio .fallback-heading strong {font-size:15px;}
+html body.settings-studio .fallback-heading small {font-size:12px;color:#c0cbdf!important;margin-top:2px;}
+html body.settings-studio .fallback-indicator {
+ width:8px;height:8px;justify-self:center;border-right:2px solid currentColor;border-bottom:2px solid currentColor;
+ transform:translateY(-2px) rotate(45deg);
+}
+html body.settings-studio .backup-connection[open] .fallback-indicator {transform:translateY(2px) rotate(225deg);}
+html body.settings-studio .fallback-fields {border-top:1px solid #7585ad38;margin-top:10px;padding-top:4px;}
+html body.settings-studio .fallback-fields .setting-switch {margin-top:12px;padding-inline:0!important;}
+html body.settings-studio .settings-options {grid-template-columns:1fr!important;}
+html body.settings-studio .settings-detail .live-ai-task:has(textarea[hidden]) {display:none!important;}
+html body.settings-studio .settings-detail .live-ai-actions button {min-height:44px;white-space:normal;}
+html body.settings-studio #live-heading {scroll-margin-block-start:20px;}
+html body.settings-studio #live-approved {overflow-wrap:anywhere;}
+html body.settings-studio :is(.connection-advanced,.backup-connection)>summary:focus-visible {
+ outline:2px solid #c6d8fe;outline-offset:2px;border-radius:6px;
+}
+@media(min-width:1024px) and (min-height:480px){
+ html body.settings-studio .settings-detail {overflow:auto!important;overscroll-behavior:contain;scrollbar-width:thin;}
+ html body.settings-studio #settings-form {flex:0 0 auto!important;overflow:visible!important;}
+ html body.settings-studio .connection-grid {flex:0 0 auto!important;overflow:visible!important;}
+ html body.settings-studio .settings-help {max-height:none;overflow:visible;}
+}
+@media(max-width:480px){
+ html body.settings-studio .settings-people-list {grid-template-columns:repeat(2,minmax(0,1fr));}
+ html body.settings-studio .person-button {min-height:48px;text-align:start;}
+ html body.settings-studio .person-label small,html body.settings-studio .people-caption {display:block;}
+}

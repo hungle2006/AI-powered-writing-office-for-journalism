@@ -155,3 +155,38 @@ html body.editorial-studio #writing-panel :is(button,summary,.paper,#review-stat
  }
  html body.editorial-studio #writing-panel #draft {min-height:260px}
 }
+
+/* Editor controls: distinct modes and exports, without changing review states. */
+html body.editorial-studio #writing-panel .draft-toolbar {
+  gap:8px 12px; padding-block:2px 9px;
+  border-bottom:1px solid #8295b638;
+}
+html body.editorial-studio #writing-panel :is(.draft-toolbar,.writing-review-actions,.writing-detail-body,.source-heading,.prepare-action) :is(button,select) {
+  min-height:44px;
+}
+html body.editorial-studio #writing-panel .read-edit {
+  gap:3px; border-radius:11px; background:#111d31!important; border-color:#6d80a25c!important;
+}
+html body.editorial-studio #writing-panel .read-edit button[aria-pressed="true"] {
+  background:#a4e2d7!important; color:#112a2b!important; border-color:#b7f0e3!important; font-weight:700;
+}
+html body.editorial-studio #writing-panel .writing-export button:not(:disabled) {
+  background:#233653!important; color:var(--desk-text)!important; border-color:#7189b4!important;
+}
+#writing-panel .writing-review {border-inline-start-width:3px}
+html body.editorial-studio #writing-panel .writing-details details[open] {border-color:#8fa7c880}
+#writing-panel .writing-details summary {cursor:pointer; min-height:44px}
+#writing-panel .writing-details summary::marker {color:var(--desk-violet)}
+html body.editorial-studio #writing-panel :is(.writing-source-field :is(input,textarea),#topic,#draft):focus-visible {
+  outline:2px solid var(--desk-mint)!important; outline-offset:-2px;
+}
+@media(max-width:480px){
+  html body.editorial-studio #writing-panel .draft-toolbar {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:7px;
+  }
+  html body.editorial-studio #writing-panel .draft-toolbar :is(.read-edit,.writing-export) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; min-width:0;
+  }
+  html body.editorial-studio #writing-panel .writing-review-actions:not([hidden]) {flex:1 1 100%}
+  html body.editorial-studio #writing-panel .writing-review-actions button:not([hidden]) {flex:1 1 min(100%,128px)}
+}
