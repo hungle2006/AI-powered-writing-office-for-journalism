@@ -74,9 +74,22 @@ def request_for(provider,query,limit,env):
 class Unavailable(Exception):
     def __init__(self,code):self.code=code
 
-def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",)):
+def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),archive_range=None):
     if not safe_url(url):raise ValueError("Invalid public HTTPS URL")
     p=urlsplit(url)
+    if any(key.lower()=="range" for key in headers):
+        raise ValueError("Range must be set through the archive contract")
+    if archive_range is not None:
+        if (not isinstance(archive_range,tuple) or len(archive_range)!=2
+            or any(type(n) is not int for n in archive_range)):
+            raise ValueError("Invalid archive byte range")
+        offset,size=archive_range
+        if (p.netloc!="data.commoncrawl.org" or p.query or p.fragment
+            or not re.fullmatch(r"/crawl-data/CC-MAIN-20[0-9]{2}-[0-9]{2}/segments/[0-9]{13}\.[0-9]{1,4}/warc/CC-MAIN-[0-9]{14}-[0-9]{14}-[0-9]{5}\.warc\.gz",p.path)
+            or not 0<=offset<100_000_000_000 or not 0<size<=MAX_BYTES or size!=limit):
+            raise ValueError("Invalid archive byte range")
+        end=offset+size-1
+        headers={**headers,"Range":f"bytes={offset}-{end}"}
     addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)))
     if not addresses or len(addresses)>32:
         raise Unavailable("dns_denied")
@@ -93,12 +106,20 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",)):
     try:
         conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
         res=conn.getresponse()
-        if res.status!=200:raise Unavailable("http_"+str(res.status))
+        if res.status!=(206 if archive_range is not None else 200):
+            raise Unavailable("http_"+str(res.status))
+        if archive_range is not None:
+            ranges=res.headers.get_all("Content-Range") or []
+            lengths=res.headers.get_all("Content-Length") or []
+            content_range=re.fullmatch(r"bytes "+str(offset)+"-"+str(end)+r"/([1-9][0-9]{0,11})",ranges[0]) if len(ranges)==1 else None
+            if not content_range or int(content_range[1])<=end or lengths!=[str(size)] or res.headers.get_all("Transfer-Encoding"):
+                raise Unavailable("invalid_archive_range")
         media=res.headers.get_content_type()
         if media not in media_types or res.getheader("Content-Encoding","identity").lower()!="identity":
             raise Unavailable("invalid_media")
         raw=res.read(limit+1)
         if len(raw)>limit:raise Unavailable("response_limit")
+        if archive_range is not None and len(raw)!=size:raise Unavailable("truncated_archive_range")
         return raw,media,res.getheader("X-Robots-Tag",""),res.headers.get_content_charset()
     finally:conn.close()
 
