@@ -1,6 +1,6 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
 import {checkDraftCitations,renderDraftCitations} from './harness-citation-review.mjs?v=1';
-import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollView} from './harness-state.mjs?v=progress-state-1';
+import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollView} from './harness-state.mjs?v=background-pilot-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
@@ -142,6 +142,10 @@ function controls(){
  $('run-offline').disabled=!enabled||!offlinePreview||!prepared.length||!$('run-consent').checked;
  $('run').hidden=offlinePreview||!prepared.length;
  $('run-approval').hidden=!prepared.length;
+ const background=current?.control==='queued'&&!offlinePreview&&prepared.length===1&&
+   prepared[0].background?.protocol==='office.harness-background.v1'&&prepared[0].background.job_version===current.version;
+ $('run-background').hidden=!background;
+ $('run-background').disabled=!enabled||!background||!$('run-consent').checked;
  $('role-context-row').hidden=!catalog?.role_context;
  $('role-context').disabled=!enabled||!current;
  $('assist-review').disabled=!enabled||!current;
@@ -215,7 +219,7 @@ function render(){
  bar.max=Math.max(1,current.progress.total);bar.value=current.progress.completed;
  $('progress').textContent=current.goal+' · '+stateLabel(current.state)+' · '+current.progress.completed+'/'+current.progress.total+' bước đã hoàn tất kết quả · r'+current.project_revision+(current.execution_policy?.expired?' · Hết hạn bắt đầu bước mới':current.execution_policy?' · Tối đa 8 bước, 3 lần gọi model, không tự gửi lại':'');
  $('events').textContent=JSON.stringify(current.events,null,2);const ready=new Set((current.execution_policy?.expired?[]:readyNodes(current)).map(n=>n.task_id));
- for(const n of current.nodes){const li=document.createElement('li'),head=document.createElement('strong'),note=document.createElement('small'),view=document.createElement('button'),preview=document.createElement('button');const missing=missingDraftEvidence(current,n);head.textContent=roleName(n.role)+' · '+(toolNames[n.tool]||(n.input.id===adviceTask?'Tư vấn chọn công cụ':n.input.id))+' · '+(missing?'Chờ trích đoạn phù hợp':stateLabel(n.state));note.textContent=(n.tool||n.input.route?.primary?.provider+' / '+n.input.route?.primary?.model)+' · '+(n.input.deps.length?'Sau '+n.input.deps.join(', '):'Không có phụ thuộc')+(n.error_code?' · '+n.error_code:'');view.textContent='Xem checkpoint';view.onclick=()=>{showResult(n);$('result-heading').focus()};preview.textContent='Xem dữ liệu bước';preview.dataset.ready=String(ready.has(n.task_id)&&current.control==='queued');preview.onclick=()=>locked(()=>prepare([n]));li.append(head,note,view,preview);if(missing&&catalog?.assisted){const recover=document.createElement('button');recover.textContent='Tạo kế hoạch với truy vấn khác';recover.onclick=()=>freshResearchDraft(n);li.append(recover)}if(!current.execution_policy&&n.kind==='tool'&&['statistics','knowledge','evidence','review','publication'].includes(n.tool)&&['failed','retryable_error'].includes(n.state)&&n.result&&n.attempts<3){const retry=document.createElement('button');retry.textContent='Chuẩn bị chạy lại công cụ ngoại tuyến';retry.onclick=()=>locked(async()=>{clearPrepared();await runtime('retry',{workflow_id:current.workflow_id,task_id:n.task_id,version:n.version,consent:true});await refreshCurrent();message('Đã đặt lại công cụ ngoại tuyến; xem và xác nhận dữ liệu để chạy lại. Tối đa 3 lần.');});li.append(retry)}list.append(li)}
+ for(const n of current.nodes){const li=document.createElement('li'),head=document.createElement('strong'),note=document.createElement('small'),view=document.createElement('button'),preview=document.createElement('button');const missing=missingDraftEvidence(current,n);head.textContent=roleName(n.role)+' · '+(toolNames[n.tool]||(n.input.id===adviceTask?'Tư vấn chọn công cụ':n.input.id))+' · '+(missing?'Chờ trích đoạn phù hợp':n.background_expires_at?'Đã duyệt · chờ chạy nền':stateLabel(n.state));note.textContent=(n.tool||n.input.route?.primary?.provider+' / '+n.input.route?.primary?.model)+' · '+(n.input.deps.length?'Sau '+n.input.deps.join(', '):'Không có phụ thuộc')+(n.error_code?' · '+n.error_code:'');view.textContent='Xem checkpoint';view.onclick=()=>{showResult(n);$('result-heading').focus()};preview.textContent='Xem dữ liệu bước';preview.dataset.ready=String(ready.has(n.task_id)&&current.control==='queued');preview.onclick=()=>locked(()=>prepare([n]));li.append(head,note,view,preview);if(missing&&catalog?.assisted){const recover=document.createElement('button');recover.textContent='Tạo kế hoạch với truy vấn khác';recover.onclick=()=>freshResearchDraft(n);li.append(recover)}if(!current.execution_policy&&n.kind==='tool'&&['statistics','knowledge','evidence','review','publication'].includes(n.tool)&&['failed','retryable_error'].includes(n.state)&&n.result&&n.attempts<3){const retry=document.createElement('button');retry.textContent='Chuẩn bị chạy lại công cụ ngoại tuyến';retry.onclick=()=>locked(async()=>{clearPrepared();await runtime('retry',{workflow_id:current.workflow_id,task_id:n.task_id,version:n.version,consent:true});await refreshCurrent();message('Đã đặt lại công cụ ngoại tuyến; xem và xác nhận dữ liệu để chạy lại. Tối đa 3 lần.');});li.append(retry)}list.append(li)}
  schedulePoll();controls();
 }
 function schedulePoll(){
@@ -242,7 +246,7 @@ function schedulePoll(){
 }
 async function refreshCurrent(){if(current){setCurrent((await runtime('get',{workflow_id:current.workflow_id})).workflow);render()}await loadList()}
 async function prepare(nodes,offline=false){
- clearPrepared();const roleContext=!offline&&catalog?.role_context===true&&$('role-context').checked;const batch=[];for(const node of nodes){const r=await runtime('preview',{workflow_id:current.workflow_id,task_id:node.task_id,version:node.version,consent:true,...(roleContext?{role_context:true}:{})});batch.push({task_id:node.task_id,version:r.version,input_sha256:r.input_sha256,preview:r.preview})}
+ clearPrepared();const roleContext=!offline&&catalog?.role_context===true&&$('role-context').checked;const batch=[];for(const node of nodes){const r=await runtime('preview',{workflow_id:current.workflow_id,task_id:node.task_id,version:node.version,consent:true,...(roleContext?{role_context:true}:{})});batch.push({task_id:node.task_id,version:r.version,input_sha256:r.input_sha256,preview:r.preview,background:r.background})}
  offlinePreview=offline;preparedRoleContext=roleContext;prepared=batch;$('preview').textContent=JSON.stringify(batch.map(x=>x.preview),null,2);$('preview-box').hidden=false;$('preview-box').open=true;setCurrent((await runtime('get',{workflow_id:current.workflow_id})).workflow);render();$('preview-box').querySelector('summary').focus();message('Đã chuẩn bị '+batch.length+' bước; chưa gọi công cụ hoặc model. Đọc dữ liệu rồi xác nhận.')
 }
 function template(){
@@ -291,6 +295,14 @@ $('run-offline').onclick=()=>locked(async()=>{
  const reason={batch_complete:'Đã xử lý danh sách đã duyệt.',deadline_before_next_step:'Đã hết thời gian trước bước tiếp theo.',
  missing_evidence_needs_review:'Thiếu bằng chứng. Cần kiểm tra trước khi chạy tiếp.',step_held_no_replay:'Một bước cần xem checkpoint; không tự gọi lại.'};
  message(reason[r.reason]||'Đã đọc trạng thái.');
+});
+$('run-background').onclick=()=>locked(async()=>{
+ const approval=prepared.length===1?prepared[0]:null;
+ if($('run-background').hidden||!approval?.background||!$('run-consent').checked)return;
+ const {task_id,version,input_sha256,background:{job_version}}=approval;
+ await runtime('background_approve',{workflow_id:current.workflow_id,task_id,version,input_sha256,job_version,consent:true,free:true});
+ clearPrepared();await refreshCurrent();channel?.postMessage({type:'changed'});
+ message('Đã duyệt bước thống kê chạy nền. Bạn có thể đóng tab. Nếu chưa chạy sau khi hết hạn, mở lại để xem trạng thái và duyệt mới.');
 });
 $('role-context').onchange=clearPrepared;
 $('run').onclick=()=>locked(async()=>{const roleContext=preparedRoleContext;const approvals=prepared.map(({task_id,version,input_sha256})=>({task_id,version,input_sha256}));clearPrepared();channel?.postMessage({type:'execution-requested'});const r=await runtime('run_ready',{workflow_id:current.workflow_id,approvals,consent:true,free:true,...(roleContext?{role_context:true}:{})});setCurrent(r.workflow);render();const completed=current.nodes.filter(n=>approvals.some(x=>x.task_id===n.task_id));if(completed.length===1)showResult(completed[0]);else {clearResult();$('result').textContent=JSON.stringify(completed.map(n=>({task:n.task_id,state:n.state,result:n.result})),null,2);}message('Đã đọc trạng thái đã ghi nhận. Nếu một bước bị giữ, xem lỗi và checkpoint; không tự gửi lại.')});

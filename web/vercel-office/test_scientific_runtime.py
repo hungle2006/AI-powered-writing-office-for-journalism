@@ -258,6 +258,14 @@ class ScientificRuntimeTests(unittest.TestCase):
         latex=base64.b64decode(self.invoke("publication",format="latex")["content_base64"]).decode()
         self.assertIn(r"\# Methods",latex)
         with self.assertRaises(EngineProblem):self.invoke("evidence",pdf_base64="invalid")
+    def test_doaj_defaults_off_without_touching_network(self):
+        with patch.dict("os.environ",{},clear=True),patch("scientific_runtime.registry") as network:
+            with self.assertRaises(EngineProblem) as error:
+                self.invoke("search",registry="doaj",query="wind energy",approved_public_value="wind energy")
+            self.assertEqual(error.exception.status,503)
+            network.assert_not_called()
+
+    @patch.dict("os.environ",{"OFFICE_SCIENTIFIC_DOAJ_ENABLED":"1"})
     def test_doaj_only_sends_approved_title_phrase_to_fixed_registry(self):
         from urllib.parse import unquote
         query = "năng lượng / (gió)"
@@ -283,6 +291,7 @@ class ScientificRuntimeTests(unittest.TestCase):
             "authors":["Test Author"],"year":2024,"journal":"Test Journal","verification":"registry_metadata_only",
         }])
 
+    @patch.dict("os.environ",{"OFFICE_SCIENTIFIC_DOAJ_ENABLED":"1"})
     def test_doaj_does_not_retry_or_fallback(self):
         with patch("scientific_runtime.registry",side_effect=EngineProblem(429,"limited")) as registry:
             with self.assertRaises(EngineProblem) as caught:
@@ -290,6 +299,7 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertEqual(caught.exception.status,429)
         registry.assert_called_once()
 
+    @patch.dict("os.environ",{"OFFICE_SCIENTIFIC_DOAJ_ENABLED":"1"})
     def test_doaj_rejects_unapproved_query_or_query_syntax_before_network(self):
         with patch("scientific_runtime.registry") as registry:
             for query, approved in [("wind", "solar"), ('wind" OR title:solar', 'wind" OR title:solar'),

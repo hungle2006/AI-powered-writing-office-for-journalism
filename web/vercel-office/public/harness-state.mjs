@@ -15,7 +15,7 @@ export function missingDraftEvidence(workflow,node){
 }
 const previewable=new Set(['queued','waiting_dependency','waiting_approval']);
 const progressing=new Set(['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing']);
-export const hasProgressingNodes=workflow=>workflow?.nodes.some(node=>progressing.has(node.state))??false;
+export const hasProgressingNodes=workflow=>workflow?.nodes.some(node=>(progressing.has(node.state)||Number.isSafeInteger(node.background_expires_at)))??false;
 
 // The Worker bumps the job revision for control/plan changes and each
 // task revision for claims, finishes, recovery and expiry. Compare the
@@ -24,7 +24,7 @@ export function samePollView(a,b){
  return a.workflow_id===b.workflow_id&&a.version===b.version&&a.state===b.state&&a.control===b.control&&
    a.execution_policy?.expired===b.execution_policy?.expired&&
    a.nodes.length===b.nodes.length&&a.nodes.every((n,i)=>
-     n.task_id===b.nodes[i].task_id&&n.version===b.nodes[i].version&&n.state===b.nodes[i].state);
+     n.task_id===b.nodes[i].task_id&&n.version===b.nodes[i].version&&n.state===b.nodes[i].state&&n.background_expires_at===b.nodes[i].background_expires_at);
 }
 
 // Unit weights deliberately describe remaining dependency depth, not latency.

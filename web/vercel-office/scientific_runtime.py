@@ -20,6 +20,11 @@ REGISTRY_ENDPOINTS = {
     "doaj": "https://doaj.org/api/v4/search/articles",
 }
 OPERATIONS = ("search", "evidence", "citation", "statistics", "knowledge", "review", "publication")
+DOAJ_FLAG = "OFFICE_SCIENTIFIC_DOAJ_ENABLED"
+
+def doaj_enabled(env=os.environ):
+    return env.get(DOAJ_FLAG) == "1"
+
 # Preserve decimal and thousands separators between digits in source excerpts.
 SENTENCE = re.compile(r"(?:[^\n.!?。]|(?<=\d)\.(?=\d))+(?:[.!?。]+|(?=\n|$))")
 class EngineProblem(Exception):
@@ -174,7 +179,7 @@ def retrieve(project, query):
     hits.sort(key=lambda x:(-x["relevance"],x["source_id"],x["start"]))
     return hits[:10]
 
-def run(project, request):
+def run(project, request, *, env=os.environ):
     op = request.get("operation")
     require(op in OPERATIONS, "Unknown scientific operation")
     data = request.get("parameters", {})
@@ -194,6 +199,8 @@ def run(project, request):
                 message,digest=registry("?"+urlencode({"query.bibliographic":value,"rows":limit,"select":"DOI,title,author,published,container-title"}))
                 items=message.get("items")
             elif service=="doaj":
+                if not doaj_enabled(env):
+                    raise EngineProblem(503,"DOAJ is not enabled; no request sent")
                 message,digest=registry(doaj_title_path(value,limit),service="doaj")
                 items=message.get("results")
                 if isinstance(items,list):

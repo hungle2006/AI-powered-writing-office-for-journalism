@@ -2,16 +2,18 @@
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {createInterface} from 'node:readline';
+import {backgroundScope,runScheduledWake} from '../../backend/cloudflare/workflow-wake.mjs';
 import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
 import {aiQuota} from '../../backend/cloudflare/ai-quota.mjs';
 const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
-for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql'])sql.exec(readFileSync(new URL('../../backend/cloudflare/'+f,import.meta.url),'utf8'));
+for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql','migration-google-contract.sql'])sql.exec(readFileSync(new URL('../../backend/cloudflare/'+f,import.meta.url),'utf8'));
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',pid='33333333-3333-3333-3333-333333333333',now=1796860000;
 for(const id of [owner,other])sql.prepare('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)').run(id,id+'@example.invalid','fixture');
+sql.prepare('INSERT INTO office_google_accounts VALUES(?,?)').run(owner,'fixture-subject');
 let project={id:pid,revision:1,topic:'Fixture research',draft:'A sample contained 12 observations [S1].',sources:[{title:'Fixture excerpt',url:'https://example.invalid/study',text:'A sample contained 12 observations.'}]};
 sql.prepare('INSERT INTO projects(id,owner_id,payload) VALUES(?,?,?)').run(pid,owner,JSON.stringify(project));
 const db={prepare(s){return {bind(...p){return {first:async()=>sql.prepare(s).get(...p)||null,all:async()=>({results:sql.prepare(s).all(...p)}),run:async()=>sql.prepare(s).run(...p)}}}},async batch(stmts){sql.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.all());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
-const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_ASSISTED_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
+const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_ENABLED:'1',OFFICE_GOOGLE_ALLOWED_EMAILS:owner+'@example.invalid',OFFICE_HARNESS_WAKE_KEY:'a'.repeat(64),OFFICE_HARNESS_ASSISTED_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
 const vault=(role,publicOnly)=>({role,revision:1,auto:false,primary:{provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',approved_until:now+86400,...(publicOnly?{has_key:true}:{api_key:'fixture-only-never-persist'})},fallback:null,providers:['Groq'],testProviders:['Groq']});
 for await(const line of createInterface({input:process.stdin})){
@@ -19,6 +21,15 @@ for await(const line of createInterface({input:process.stdin})){
   const {action,...d}=JSON.parse(line),who=d.token_hash==='other'?other:owner;let result;
   if(action==='status')result={user:{id:who}};
   else if(action==='get'){if(d.id!==pid||who!==owner)throw Object.assign(Error('Project unavailable'),{status:404});result={project}}
+  else if(action==='harness_background_scope')result=await backgroundScope(db,env,{action,...d},now,r=>({...JSON.parse(r.payload),id:r.id,revision:r.revision}));
+  else if(action==='fixture_scheduled_wake'){
+   let request=null;
+   const scheduled=await runScheduledWake({...env,DB:db},now,async(url,options)=>{
+    request={url,headers:options.headers,body:options.body,redirect:options.redirect};
+    return new Response(null,{status:200});
+   });
+   result={...scheduled,request};
+  }
   else if(action==='fixture_project_edit'){project={...project,revision:project.revision+1};sql.prepare('UPDATE projects SET revision=? WHERE id=?').run(project.revision,pid);result={project}}
   else if(action==='ai_vault_list')result={roles:roles.map(r=>vault(r,true)),providers:['Groq'],testProviders:['Groq']};
   else if(action==='ai_vault_credentials')result=vault(d.role,false);

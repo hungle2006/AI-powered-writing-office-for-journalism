@@ -56,3 +56,7 @@ approval, DOI filtering and no fallback. The isolated Python runtime's
 configured direct outbound route could not reach DOAJ; this is not an
 authenticated Preview or Production receipt. Do not claim deployment success
 until a permitted live runtime path passes.
+
+### DOAJ release gate
+
+The deployed Cloud and Harness paths are default-off (`OFFICE_SCIENTIFIC_DOAJ_ENABLED=1` opts in). Cloud shows the provider only to the signed-in owner when both the general science flag and DOAJ are enabled. Harness checks the DOAJ flag before preparing or claiming a step, and the adapter repeats it before egress. GitHub-hosted runner success is not Vercel-function egress. Use an existing protected Preview and its configured Google owner path (never change protection or use a production session cookie). For an isolated candidate, enable the science/DOAJ flags only for that target, run **wind energy** without retaining results, and record the deployment SHA, positive DOI-metadata count and response digest. A 503 or an inaccessible Preview is not acceptance. Keep production off until that receipt exists.

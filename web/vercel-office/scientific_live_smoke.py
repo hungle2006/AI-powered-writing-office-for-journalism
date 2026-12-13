@@ -21,7 +21,7 @@ def doaj():
     limit = 5
     result = run({"revision": 1, "sources": [], "draft": ""}, {"operation": "search",
                  "parameters": {"registry": "doaj", "query": query, "approved_public_value": query,
-                                "limit": limit}})
+                                "limit": limit}}, env={"OFFICE_SCIENTIFIC_DOAJ_ENABLED": "1"})
     records = result["records"]
     assert result["registry"] == "doaj" and result["network_used"] is True
     assert result["llm_calls"] == result["ai_tokens"] == 0

@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {runtimeAction} from './workflow-runtime.mjs';
+import {backgroundCandidatesSQL} from './workflow-background.mjs';
 import {aiQuota} from './ai-quota.mjs';
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',pid='33333333-3333-3333-3333-333333333333',wid='44444444-4444-4444-4444-444444444444',now=1796860000;
 const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
 function setup(settings=env){
  const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
- for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql'])sql.exec(readFileSync(new URL('./'+f,import.meta.url),'utf8'));
+ for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql'])sql.exec(readFileSync(new URL('./'+f,import.meta.url),'utf8'));
  for(const id of [owner,other])sql.prepare('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)').run(id,id+'@invalid','unused');
  sql.prepare("INSERT INTO projects(id,owner_id,payload) VALUES(?,?,'{}')").run(pid,owner);
  const db={prepare(s){return {bind(...p){return {first:async()=>sql.prepare(s).get(...p)||null,all:async()=>({results:sql.prepare(s).all(...p)}),run:async()=>sql.prepare(s).run(...p)}}}},async batch(stmts){sql.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.all());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
@@ -168,4 +169,129 @@ test('batched recovery restores the owned model draft and marks an expired tool 
  assert.equal(first.nodes[0].result.text,'right draft');assert.equal(first.nodes[0].result.recovered,true);
  assert.deepEqual((await call('get',{},owner,now+241)).workflow,first);assert.deepEqual(sizes,[3]);
  await assert.rejects(call('get',{},other,now+241),{status:404});sql.close();
+});
+
+const background = {...env,OFFICE_HARNESS_BACKGROUND_ENABLED:'1'};
+const approveBackground = version => ({task_id:'a',version,job_version:1,
+ input_sha256:'b'.repeat(64),protocol:'office.harness-background.v1',free:true,consent:true});
+
+test('background approval defaults off and never dispatches', async()=>{
+ const {call,sql}=setup();await call('create',create([node('a')]));
+ const p=await prepare(call);
+ await assert.rejects(call('background_grant',approveBackground(p.version)),{status:503});
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM ai_workflow_background_grants').get().n,0);
+ sql.close();
+});
+
+test('exact background receipt is owner scoped, idempotent, and expires without renewal',async()=>{
+ const {call,sql}=setup(background);await call('create',create([node('a')]));
+ const p=await prepare(call),approval=approveBackground(p.version);
+ await assert.rejects(call('background_grant',approval,other),{status:404});
+ await assert.rejects(call('background_grant',{...approval,consent:false}),{status:400});
+ await assert.rejects(call('background_grant',{...approval,input_sha256:'d'.repeat(64)}),{status:409});
+ const grant=await call('background_grant',approval);
+ assert.equal(grant.recorded,true);assert.equal(grant.dispatched,false);
+ assert.deepEqual(await call('background_grant',approval,owner,now+10),grant);
+ await assert.rejects(call('background_grant',approval,owner,grant.expires_at),{status:409});
+ const saved=(await call('get')).workflow.nodes[0];assert.equal(saved.state,'waiting_approval');
+ assert.equal(saved.attempts,0);assert.equal(saved.version,p.version);
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM ai_workflow_background_grants').get().n,1);
+ sql.close();
+});
+
+test('background receipt is invalid after re-preview, control change, or project revision',async()=>{
+ const {call,sql}=setup(background);await call('create',create([node('a')]));
+ const p=await prepare(call);await call('background_grant',approveBackground(p.version));
+ const newer=await prepare(call);
+ await assert.rejects(call('background_grant',approveBackground(p.version)),{status:409});
+ await call('control',{command:'pause',version:1});await call('control',{command:'resume',version:2});
+ const latest=await prepare(call);
+ await assert.rejects(call('background_grant',approveBackground(latest.version)),{status:409});
+ const current={...approveBackground(latest.version),job_version:3};
+ assert.equal((await call('background_grant',current)).recorded,true);
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM ai_workflow_background_grants').get().n,1);
+ sql.prepare('UPDATE projects SET revision=2 WHERE id=?').run(pid);
+ await assert.rejects(call('background_grant',current),{status:409});
+ sql.close();
+});
+
+test('background approval rejects a network tool, a model and independent memory input',async()=>{
+ for(const spec of [node('a','sofia',[],'tool','native_search'),node('a','emma',[],'model'),
+  {...node('a'),memory_ids:['55555555-5555-5555-5555-555555555555']}]){
+  const {call,sql}=setup(background);
+  await call('create',create([spec]));const p=await prepare(call);
+  await assert.rejects(call('background_grant',approveBackground(p.version)),{status:409});
+  sql.close();
+ }
+});
+
+const bgClaim = (p,lease='c',task_id='a')=>({
+ task_id,version:p.version,input_sha256:'b'.repeat(64),lease:lease.repeat(64),phase:'computing'
+});
+
+test('wake only sees exact live grants for its owner; an unapproved task cannot be claimed',async()=>{
+ const {call,sql}=setup(background);await call('create',create([node('a')]));
+ const p=await prepare(call),claim=bgClaim(p);assert.deepEqual((await call('background_candidates')).candidates,[]);
+ assert.equal((await call('background_claim',claim)).granted,false);
+ const grant=await call('background_grant',approveBackground(p.version));
+ assert.deepEqual(JSON.parse(JSON.stringify((await call('background_candidates')).candidates)),
+  [{workflow_id:wid,task_id:'a',version:p.version,input_sha256:'b'.repeat(64)}]);
+ assert.deepEqual((await call('background_candidates',{},other)).candidates,[]);
+ await assert.rejects(call('background_claim',claim,other),{status:404});
+ await assert.rejects(call('background_claim',{...claim,phase:'writing'}),{status:409});
+ assert.equal((await call('background_claim',claim,owner,grant.expires_at)).granted,false);
+ assert.deepEqual((await call('background_candidates',{},owner,grant.expires_at)).candidates,[]);
+ assert.equal((await call('get')).workflow.nodes[0].attempts,0);sql.close();
+});
+
+test('manual and background executors share one atomic lease and cannot replay after lost outcome',async()=>{
+ const {call,sql}=setup(background);await call('create',create([node('a')]));
+ const p=await prepare(call);await call('background_grant',approveBackground(p.version));
+ const outcomes=await Promise.allSettled([call('background_claim',bgClaim(p,'c')),
+  call('background_claim',bgClaim(p,'d')),call('claim',bgClaim(p,'e'))]);
+ assert.equal(outcomes.filter(x=>x.status==='fulfilled'&&x.value.granted).length,1);
+ assert.deepEqual((await call('background_candidates')).candidates,[]);
+ const expired=(await call('get',{},owner,now+241)).workflow.nodes[0];
+ assert.equal(expired.error_code,'outcome_unknown');assert.equal(expired.attempts,1);
+ await assert.rejects(call('background_claim',bgClaim(p)),{status:409});sql.close();
+});
+
+test('background admission uses existing owner concurrency and cancel fences completion',async()=>{
+ const {call,sql}=setup(background);await call('create',create([node('a'),node('b'),node('c')]));
+ const pa=await prepare(call),pb=await prepare(call,'b'),pc=await prepare(call,'c');
+ for(const [p,task_id] of [[pa,'a'],[pb,'b'],[pc,'c']]){
+  await call('background_grant',{...approveBackground(p.version),task_id});
+ }
+ assert.equal((await call('background_candidates')).candidates.length,2);
+ assert.equal((await call('background_claim',bgClaim(pa))).granted,true);
+ assert.equal((await call('background_claim',bgClaim(pb,'d','b'))).granted,true);
+ assert.equal((await call('background_claim',bgClaim(pc,'e','c'))).granted,false);
+ await call('control',{command:'cancel',version:1});
+ assert.deepEqual((await call('background_candidates')).candidates,[]);
+ await assert.rejects(call('background_claim',bgClaim(pc,'e','c')),{status:409});
+ const result=await call('finish',{task_id:'a',lease:'c'.repeat(64),state:'completed',
+  result:{schema:'office.harness-result.v1',provider_outcome:'completed',llm_calls:0}});
+ assert.equal(result.state,'cancelled');sql.close();
+});
+
+test('grant loses eligibility after project revision or control version changes',async()=>{
+ const {call,sql}=setup(background);await call('create',create([node('a')]));
+ const p=await prepare(call);await call('background_grant',approveBackground(p.version));
+ sql.prepare('UPDATE ai_workflow_runtime_jobs SET version=version+1 WHERE owner_id=? AND workflow_id=?').run(owner,wid);
+ assert.equal((await call('background_claim',bgClaim(p))).granted,false);
+ assert.deepEqual((await call('background_candidates')).candidates,[]);
+ const latest=await prepare(call);
+ await call('background_grant',{...approveBackground(latest.version),job_version:2});
+ sql.prepare('UPDATE projects SET revision=2 WHERE id=?').run(pid);
+ await assert.rejects(call('background_claim',bgClaim(latest)),{status:409});
+ assert.deepEqual((await call('background_candidates')).candidates,[]);sql.close();
+});
+
+
+test('idle wake reads only the indexed owner and unexpired receipt range',()=>{
+ const {sql}=setup(background);
+ const plan=sql.prepare('EXPLAIN QUERY PLAN '+backgroundCandidatesSQL).all(owner,now,now).map(row=>row.detail);
+ assert.ok(plan.some(line=>/SEARCH g USING INDEX workflow_background_live \(owner_id=\? AND expires_at>\?\)/.test(line)),plan.join(' | '));
+ assert.ok(!plan.some(line=>/^SCAN g\b/.test(line)),plan.join(' | '));
+ sql.close();
 });

@@ -16,7 +16,7 @@ let browser;
 try{
  browser=process.env.OFFICE_CHROMIUM_PATH?await chromium.launch({headless:true,executablePath:process.env.OFFICE_CHROMIUM_PATH,args:['--no-sandbox']}):await webkit.launch({headless:true});
  for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]){
-  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
+  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,backgroundEnabled=false,backgroundGrants=0,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
   const calls=[];let signInAgent=false,linkedRecovery=false,adviceEnabled=false,adviceExecuted=0;
@@ -98,7 +98,14 @@ try{
     value={version:2,input_sha256:'a'.repeat(64),
            preview:{workflow_id:wf.workflow_id,task_id:d.task_id,payload:{free:true,task:wf.goal}}};
    }
-   else if(action==='preview'){wf.nodes[0].state='waiting_approval';wf.nodes[0].version=2;value={version:2,input_sha256:'a'.repeat(64),preview:{workflow_id:wf.workflow_id,task_id:'statistics',parameters:wf.nodes[0].input.parameters,payload:null}}}
+   else if(action==='preview'){wf.nodes[0].state='waiting_approval';wf.nodes[0].version=2;value={version:2,input_sha256:'a'.repeat(64),preview:{workflow_id:wf.workflow_id,task_id:'statistics',parameters:wf.nodes[0].input.parameters,payload:null},...(backgroundEnabled?{background:{protocol:'office.harness-background.v1',job_version:wf.version}}:{})}}
+   else if(action==='background_approve'){
+    assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);assert.equal(d.free,true);
+    assert.equal(d.input_sha256,'a'.repeat(64));assert.equal(d.job_version,wf.version);
+    assert.equal(d.task_id,wf.nodes[0].task_id);assert.equal(d.version,wf.nodes[0].version);
+    backgroundGrants++;wf.nodes[0].background_expires_at=1796860900;
+    value={recorded:true,dispatched:false,expires_at:1796860900};
+   }
    else if(action==='control'){assert.equal(d.version,wf.version);wf.control='cancelled';wf.state='cancelled';wf.version++;wf.nodes.forEach(n=>n.state='cancelled');value={controlled:true}}
    else if(action==='run_ready'&&adviceEnabled){
     assert.equal(d.approvals[0].task_id,'assisted_tool_advice');
@@ -201,6 +208,19 @@ try{
   await page.locator('#hr-append').click();
   await page.locator('#hr-revisions').filter({hasText:'Nguồn bổ sung'}).waitFor();
   assert.equal(executed,3);
+  // A separate exact opt-in queues the step without running it from the tab.
+  backgroundEnabled=true;
+  await plan.click();await page.locator('#hr-template').selectOption('statistics');
+  await page.locator('#hr-goal').fill('Background statistics fixture');
+  await page.locator('#hr-values').fill('3,4,5');await page.locator('#hr-suggest').click();
+  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));
+  await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();
+  await page.locator('#hr-batch:not([disabled])').waitFor();await page.locator('#hr-batch').click();
+  await page.locator('#hr-run-background').waitFor();assert.equal(await page.locator('#hr-run-background').isEnabled(),false);
+  await page.locator('#hr-run-consent').check();await page.locator('#hr-run-background').click();
+  await page.locator('#hr-nodes').filter({hasText:'Đã duyệt · chờ chạy nền'}).waitFor();
+  assert.equal(backgroundGrants,1);assert.equal(executed,3);
+  backgroundEnabled=false;
   // Empty search results must not offer a runnable model step or copy a public query.
   linkedRecovery=true;nativeEnabled=true;
   wf={...wf,goal:'Tìm nguồn cho bài về dân số',control:'queued',state:'queued',
