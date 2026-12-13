@@ -90,6 +90,9 @@
               <input id="hr-query" maxlength="255" placeholder="Chỉ gửi ra ngoài khi bạn xác nhận truy vấn này" />
             </div>
             <div id="hr-assist-inputs" hidden>
+              <label for="hr-public-followup">Truy vấn công khai vòng 2 (không bắt buộc)</label>
+              <input id="hr-public-followup" maxlength="180" placeholder="Chỉ thực hiện sau vòng 1 và xác nhận riêng" aria-describedby="hr-public-followup-note" />
+              <p id="hr-public-followup-note">Chỉ tìm trong chỉ mục Native Search. Bỏ trống nếu không cần tìm thêm.</p>
               <label for="hr-project-query">Truy vấn nội bộ dự án (không gửi ra ngoài)</label>
               <input id="hr-project-query" maxlength="255" />
               <label for="hr-assist-values">Số liệu thật (cách nhau bằng dấu phẩy hoặc chấm phẩy)</label>
@@ -285,6 +288,6 @@
         </div>
       </section>
     </main>
-    <script type="module" src="./harness-ui.mjs?v=research-export-1"></script>
+    <script type="module" src="./harness-ui.mjs?v=research-followup-1"></script>
   </body>
 </html>

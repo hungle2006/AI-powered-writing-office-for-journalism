@@ -1,3 +1,31 @@
+# Optional second Native Search round
+
+The existing assisted plan can take a separate, explicitly entered public
+follow-up query. It never derives that query from a project, prompt, document,
+model output, or the first round. This is a bounded search of the reviewed
+Native Search index, not arbitrary Internet crawling.
+
+- The plan contains at most two public Native Search nodes, at most one
+  excerpt per round. Accent-only and same-token variants of the first query
+  are not suggested as a second round.
+- The second node cannot be prepared until round one has a saved checkpoint.
+  Both queries require their own exact input preview and explicit approval.
+  Drafting requires both checkpoints plus at least one valid excerpt; any
+  empty round remains visible. Two empty rounds hold drafting without an AI
+  call. Retrieved excerpts stay distinct by provenance; repeated excerpts
+  are deduplicated in the existing projection.
+- Reuses Sofia, the same D1 claims/checkpoints, Mia/Eva, and the existing
+  optional Iris Markdown draft export. No automatic retries, new provider,
+  registry fallback, model settings, secrets, migration, or paid service.
+- Tests exercise two planned World Bank topic queries in SQLite with a
+  simulated Native Search response, distinct consent, draft context, and
+  empty-round outcomes. These are not live query measurements. Before
+  Product acceptance, verify both distinct excerpts from the live index,
+  separately approve each query, reopen without replay, and confirm that
+  a single verified configured Free Only model call is the maximum on this plan.
+
+---
+
 # Native Search production update · 2026-12-11
 
 The existing imported public index is now callable through Sofia Harness nodes with exact query approval, durable claims and source handoff. Real Native Search → Mia acceptance completed 2/2 nodes and survived reload on code `a0021c7`. Coverage is still the one-page pilot; broad Internet research, citation-format quality and runtime-driven mesh animation are not certified. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md). Earlier deployment/pending statements below describe their historical checkpoints.

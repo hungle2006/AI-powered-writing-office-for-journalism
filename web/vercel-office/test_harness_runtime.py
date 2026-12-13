@@ -433,6 +433,114 @@ class Harness(unittest.TestCase):
                                    inputs={'public_value': '10.1038/nphys1170'})['nodes'], [])
      self.assertEqual(self.invocations, [])
 
+ def test_assisted_two_round_native_search_requires_separate_approvals(self):
+  import hashlib
+  import search_gateway
+  first='dân số Việt Nam 2024'
+  second='tuổi thọ Việt Nam 2024'
+  goal='Nghiên cứu dân số và tuổi thọ Việt Nam năm 2024'
+  proposal=self.assisted('plan',goal=goal,native=True,
+                         inputs={'public_value':first,'public_followup':second,
+                                 'write_draft':True,'export_draft':True})
+  self.assertFalse(proposal['execution'])
+  self.assertEqual([n['id'] for n in proposal['nodes']],
+                   ['native_search','native_search_followup','assisted_draft','review','publication'])
+  self.assertEqual(proposal['nodes'][1]['deps'],['native_search'])
+  self.assertEqual(proposal['nodes'][2]['deps'],['native_search','native_search_followup'])
+  self.assertEqual(proposal['limits']['suggested_steps_max'],5)
+  for variant, use_native, problem in [
+      ({'public_value':first,'public_followup':'2024 Viet Nam dan so'},True,'followup_query_must_differ'),
+      ({'public_value':first,'public_followup':' ... '},True,'invalid_public_followup'),
+      ({'project_query':first,'public_followup':second},True,'followup_requires_native_search'),
+      ({'public_value':first,'public_followup':second},False,'followup_requires_native_search'),
+      ({'public_value':'10.1038/nphys1170','public_followup':second},True,'followup_requires_native_search'),
+  ]:
+   held=self.assisted('plan',goal=goal,native=use_native,inputs=variant)
+   self.assertEqual(held['nodes'],[])
+   self.assertIn(problem,held['missing'])
+
+  wid=str(uuid.uuid4())
+  env={**self.native_env(),'OFFICE_HARNESS_ASSISTED_ENABLED':'1'}
+  def invoke(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+       'consent':True,'free':True,'workflow_id':wid,**data},'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  def packet(query,letter,title,excerpt,url):
+   p=self.native_packet()['packet']
+   p['query']=query
+   p['sources'][0].update(id=letter*64,evidence_id='web-'+letter*24+'-0',
+                           title=title,excerpt=excerpt,url=url)
+   return {'packet':p,'sha256':hashlib.sha256(search_gateway.encoded(p)).hexdigest()}
+  packets=[packet(first,'a','World Bank population fixture','Population observation fixture, Vietnam 2024.',
+                  'https://data.worldbank.org/indicator/SP.POP.TOTL?locations=VN'),
+           packet(second,'d','World Bank life expectancy fixture','Life expectancy observation fixture, Vietnam 2024.',
+                  'https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=VN')]
+  def prepare(task):
+   n=next(n for n in invoke('get')['workflow']['nodes'] if n['task_id']==task)
+   return invoke('preview',task_id=task,version=n['version'])
+  def step(task,p):
+   return invoke('step',task_id=task,version=p['version'],input_sha256=p['input_sha256'])
+  with patch('search_gateway.upstream', side_effect=packets) as network:
+   invoke('create',project_id=PID,project_revision=1,goal=goal,execution_mode='assisted',nodes=proposal['nodes'])
+   with self.assertRaises(account.Problem):prepare('native_search_followup')
+   with self.assertRaises(account.Problem):prepare('assisted_draft')
+   p=prepare('native_search')
+   network.assert_not_called()
+   self.assertEqual(step('native_search',p)['status'],'completed')
+   with self.assertRaises(account.Problem):prepare('assisted_draft')
+   q=prepare('native_search_followup')
+   with self.assertRaises(account.Problem):step('native_search_followup',{**q,'input_sha256':p['input_sha256']})
+   self.assertEqual(network.call_count,1)
+   self.assertEqual(step('native_search_followup',q)['status'],'completed')
+   self.assertEqual([c.args[3] for c in network.call_args_list],
+                    [{'query':first,'limit':1},{'query':second,'limit':1}])
+   draft=prepare('assisted_draft')['preview']['payload']['task']
+   self.assertIn('[web-'+'a'*24+'-0]',draft)
+   self.assertIn('[web-'+'d'*24+'-0]',draft)
+   self.assertEqual(self.invocations,[])
+   for _ in range(2):invoke('get')
+   self.assertEqual(network.call_count,2)
+
+ def test_assisted_two_round_empty_results_hold_or_continue_without_replay(self):
+  import hashlib
+  import search_gateway
+  first='dân số Việt Nam 2024';second='tuổi thọ Việt Nam 2024'
+  goal='Nghiên cứu biến động dân số và tuổi thọ Việt Nam'
+  env={**self.native_env(),'OFFICE_HARNESS_ASSISTED_ENABLED':'1'}
+  nodes=self.assisted('plan',goal=goal,native=True,inputs={'public_value':first,
+      'public_followup':second,'write_draft':True})['nodes']
+  for empty_second in (False,True):
+   with self.subTest(empty_second=empty_second):
+    wid=str(uuid.uuid4())
+    def invoke(action,**data):
+     return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+        'consent':True,'free':True,'workflow_id':wid,**data},'fixture',self.bridge,env,lambda:NOW,self.adapter)
+    def run_search(task):
+     p=invoke('preview',task_id=task,version=1)
+     return invoke('step',task_id=task,version=p['version'],input_sha256=p['input_sha256'])
+    def packet(query,empty):
+     p=self.native_packet()['packet']
+     p.update(query=query,sources=[] if empty else p['sources'])
+     return {'packet':p,'sha256':hashlib.sha256(search_gateway.encoded(p)).hexdigest()}
+    invoke('create',project_id=PID,project_revision=1,goal=goal,execution_mode='assisted',nodes=nodes)
+    with patch('search_gateway.upstream',side_effect=[packet(first,True),packet(second,empty_second)]) as network:
+     run_search('native_search')
+     seen=invoke('assisted_observe')
+     self.assertEqual(seen['missing_source_tasks'],['native_search'])
+     self.assertEqual(seen['next_action'],'request_approval')
+     run_search('native_search_followup')
+     seen=invoke('assisted_observe')
+     if empty_second:
+      self.assertEqual(seen['next_action'],'propose_plan_update')
+      self.assertEqual(seen['missing_source_tasks'],['native_search','native_search_followup'])
+      with self.assertRaises(account.Problem):invoke('preview',task_id='assisted_draft',version=1)
+     else:
+      self.assertEqual(seen['next_action'],'request_approval')
+      self.assertEqual(seen['missing_source_tasks'],['native_search'])
+      invoke('preview',task_id='assisted_draft',version=1)
+     invoke('get')
+     self.assertEqual(network.call_count,2)
+     self.assertEqual(self.invocations,[])
+
  def test_assisted_export_waits_for_review_and_preserves_exact_draft(self):
      options={'project_query':'observations','write_draft':True,'export_draft':True}
      proposed=self.assisted('plan',goal='Nghiên cứu bằng chứng và soạn nháp',inputs=options)
