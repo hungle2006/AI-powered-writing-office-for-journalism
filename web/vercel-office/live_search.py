@@ -147,7 +147,12 @@ def candidates(provider,data,limit):
             url=doi_url(value.removeprefix("https://doi.org/")) if isinstance(value,str) else None
             work=row.get("id")
             if not url and isinstance(work,str) and re.fullmatch(r"https://openalex.org/W[1-9][0-9]{0,15}",work):url=work
-        else:url=safe_url(row.get("url"))
+        else:
+            value=row.get("url")
+            # An Atom record may identify the canonical arXiv article with an HTTP ID.
+            if provider=="searxng" and isinstance(value,str) and re.fullmatch(r"http://arxiv\.org/abs/(?:[0-9]{4}\.[0-9]{4,5}|[a-z-]+(?:\.[A-Za-z]{2})?/[0-9]{7})(?:v[1-9][0-9]*)?",value):
+                value="https"+value[4:]
+            url=safe_url(value)
         if url and title(name):
             entry={"title":title(name),"url":url,"provider":provider,"verification":"discovery_only_not_evidence"}
             if provider=="europepmc":

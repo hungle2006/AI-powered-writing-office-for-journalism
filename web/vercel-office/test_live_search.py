@@ -61,6 +61,17 @@ class LiveSearchTest(unittest.TestCase):
         with self.assertRaises(ValueError):live_search.search("x",["crossref"],3,ENV,lambda *a:self.fail("network"))
         for url in ("https://127.0.0.1/","https://user@example.org","javascript:alert(1)","https://example.org:444/"):
             self.assertIsNone(live_search.safe_url(url))
+    def test_searxng_normalizes_only_canonical_arxiv_atom_ids(self):
+        urls=("http://arxiv.org/abs/1706.03762v7","http://arxiv.org/abs/hep-ph/9901234",
+              "http://example.org/abs/1706.03762","http://arxiv.org.example.org/abs/1706.03762",
+              "http://arxiv.org/abs/1706.03762?redirect=a")
+        data={"results":[{"url":url,"title":"Candidate"} for url in urls]}
+        rows=live_search.candidates("searxng",data,5)
+        self.assertEqual([row["url"] for row in rows],["https://arxiv.org/abs/1706.03762v7",
+                                                        "https://arxiv.org/abs/hep-ph/9901234"])
+        self.assertTrue(all(row["verification"]=="discovery_only_not_evidence" for row in rows))
+        self.assertEqual(live_search.candidates("marginalia",data,5),[])
+
     def test_searxng_and_marginalia_candidates_not_evidence(self):
         for p in ("searxng","marginalia"):
             rows=live_search.candidates(p,{"results":[{"title":"Page","url":"https://example.org/"},{"title":"Bad","url":"http://localhost/"}]},3)

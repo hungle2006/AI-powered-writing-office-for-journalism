@@ -1,7 +1,6 @@
 use_default_settings:
   engines:
     keep_only:
-      - wikipedia
       - arxiv
 search:
   formats:
@@ -14,3 +13,9 @@ server:
 general:
   debug: false
   enable_metrics: false
+# Keep arXiv visible to callers that use the default General category.
+engines:
+  - name: arxiv
+    categories:
+      - general
+      - science
