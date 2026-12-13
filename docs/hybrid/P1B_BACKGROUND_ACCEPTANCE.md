@@ -24,6 +24,21 @@
 
 Historical pre-pilot baseline: `103c5487a80626b79709c214ccf6ac8380cc81dc`.
 
+## Immediate wake: second live offline receipt
+
+On 2026-12-13 at 10:46 UTC, the released signed immediate wake handled one
+independently approved Leo Statistics step, with fixture values `[7,11,15]`.
+The receipt was approved at 10:46:40, claimed at 10:46:42, and saved at 10:46:43.
+The Harness tab was closed after claim and before the checkpoint. A later
+read-only check of the same D1 receipt confirmed mean 11, one attempt, one
+background dispatch event, zero model calls and zero AI tokens. This did not
+rerun the workflow. The existing Cron remained a fallback.
+
+This is one measured immediate-wake sample, not a latency benchmark. It
+does not establish claim after tab closure, whole-browser shutdown,
+multi-device controls, provider execution or background continuation of
+dependent nodes.
+
 ## Implemented in the offline pilot
 
 An additive D1 approval receipt, keyed to an existing Harness node, records the

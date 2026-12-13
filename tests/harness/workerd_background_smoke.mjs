@@ -229,6 +229,25 @@ try{
  await pulse();assert.equal(deliveries.length,5,'Shared lease fences duplicate immediate and Cron delivery');
  console.log('PASS authenticated immediate wake, exact consent, duplicate suppression and scheduled failed-delivery recovery');
 
+ // A delayed duplicate of the original approval or wake cannot reopen a
+ // completed node or replace the checkpoint saved by the winning lease.
+ const immediateResult={schema:'office.harness-result.v1',scientific:{mean:4},llm_calls:0,ai_tokens:0};
+ await immediate('finish',{task_id:'stat',state:'completed',lease:exactImmediate.lease,result:immediateResult});
+ const receipt=()=>db.prepare(
+  'SELECT state,attempts,result_json,events_json FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=?'
+ ).bind(owner,immediateId,'stat').first();
+ const committed=await receipt();
+ assert.equal(committed.state,'completed');
+ assert.equal(committed.attempts,1);
+ assert.deepEqual(JSON.parse(committed.result_json),immediateResult);
+ assert.equal((await send(approved)).status,409,'An old approval no longer matches the completed task');
+ await assert.rejects(immediate('background_claim',exactImmediate),{status:409});
+ await pulse();
+ assert.equal(deliveries.length,5,'Cron cannot redispatch a finished step');
+ assert.deepEqual(await receipt(),committed,'Rejected deliveries cannot change the stored checkpoint or event history');
+ console.log('PASS completed checkpoint remains unchanged after late approval, wake and Cron');
+
+
 } finally{
  try{await mf?.dispose();}finally{rmSync(persistence,{recursive:true,force:true});}
 }
