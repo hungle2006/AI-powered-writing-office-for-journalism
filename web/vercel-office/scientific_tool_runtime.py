@@ -9,6 +9,7 @@ import hmac
 import json
 import re
 
+from office_canonical_json import text as canonical_text
 from scientific_runtime import bounded, run
 
 KEYS = {
@@ -26,7 +27,7 @@ PUBLICATION = frozenset({"markdown", "docx", "html", "latex", "pdf"})
 
 
 def sealed(value, cap=240_000):
-    blob = json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    blob = canonical_text(value)
     if len(blob.encode("utf-8")) > cap:
         raise ValueError("Scientific plan exceeds its transfer budget")
     return blob

@@ -1,5 +1,6 @@
 """Shared bounded execution contract; role identity never grants credentials."""
-import hashlib,json,re,uuid
+import re,uuid
+from office_canonical_json import text as encoded, sha256 as digest
 from agent_registry import ROLE_IDS,ROLE_INSTRUCTIONS
 from scientific_runtime import EngineProblem
 SCHEMA='office.harness.v1'
@@ -15,8 +16,6 @@ PHASE={'native_search':'researching','search':'researching','citation':'retrievi
 ROLE_PHASE={'atlas':'planning','sofia':'researching','leo':'analyzing','noah':'analyzing','oliver':'reviewing','kai':'reviewing','mia':'writing','eva':'reviewing','emma':'writing','luna':'writing','hugo':'reviewing','iris':'writing'}
 def require(ok,message,status=400):
  if not ok:raise EngineProblem(status,message)
-def encoded(value):return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
-def digest(value):return hashlib.sha256(encoded(value).encode()).hexdigest()
 def identifier(value):
  try:require(isinstance(value,str) and str(uuid.UUID(value))==value,'Invalid UUID');return value
  except (ValueError,TypeError,AttributeError):raise EngineProblem(400,'Invalid UUID') from None
