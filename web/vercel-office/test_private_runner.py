@@ -34,9 +34,31 @@ class RunnerTest(unittest.TestCase):
         with zipfile.ZipFile(b,"w") as z:z.writestr("result.json",json.dumps({"schema":"office.private-runner-discovery.v1","query_sha256":hashlib.sha256(q.encode()).hexdigest(),"results":[{"title":"Test","url":"https://example.org/"}]}))
         common={"expected_owner":OWNER,"consent":True}
         start=r.dispatch("search_runner_start",{"action":"search_runner_start",**common,"query":q,"destination":"owner/private"},OWNER,ENV,t,clock=lambda:1)
-        self.assertEqual(start["run_id"],42)
+        self.assertEqual((start["run_id"], start["expires_at"]),(42,1801))
         d={"action":"search_runner_result",**common,"ticket":start["ticket"]}
         res=r.dispatch("search_runner_result",d,OWNER,ENV,t,lambda _:b.getvalue(),clock=lambda:2)
         self.assertEqual(res["results"][0]["verification"],"discovery_only_not_evidence")
         with self.assertRaises(r.RunnerProblem):r.dispatch("search_runner_result",{**d,"ticket":start["ticket"]+"x"},OWNER,ENV,t,clock=lambda:2)
         self.assertEqual(sum(x.endswith("dispatches") for x in calls),1)
+
+    def test_job_status_preserves_uncertainty_and_terminal_states(self):
+        d={"action":"search_runner_result","expected_owner":OWNER,"consent":True,
+           "ticket":r.seal({"owner":OWNER,"repo":"owner/private","sha":"b"*40,"run":42,
+                           "query_sha256":"c"*64,"expires":10},bytes.fromhex("a"*64))}
+        for state, conclusion, expected in (
+            ("queued", None, "queued"), ("pending", None, "preparing"),
+            ("in_progress", None, "running"), ({"unexpected": True}, None, "unknown"),
+            ("completed", "cancelled", "cancelled"), ("completed", "timed_out", "expired"),
+            ("completed", "failure", "failed"), ("completed", None, "unknown"),
+        ):
+            with self.subTest(expected=expected):
+                def transport(repo, _token, path):
+                    if not path:return {"private":True,"visibility":"private","full_name":repo}
+                    if path.startswith("/git/ref/"):return {"object":{"type":"commit","sha":"b"*40}}
+                    if path.endswith("office-research.yml"):return {"path":".github/workflows/office-research.yml","state":"active","id":9}
+                    if path=="/actions/runs/42":return {"id":42,"head_sha":"b"*40,"workflow_id":9,"event":"workflow_dispatch","run_attempt":1,"status":state,"conclusion":conclusion}
+                    self.fail("Unexpected upstream call")
+                self.assertEqual(r.dispatch("search_runner_result",d,OWNER,ENV,transport,clock=lambda:9),
+                                 {"status":expected,"run_id":42})
+        with self.assertRaises(r.RunnerProblem):
+            r.dispatch("search_runner_result",d,OWNER,ENV,lambda *a:self.fail("Expired approval must not call GitHub"),clock=lambda:10)

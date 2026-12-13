@@ -21,6 +21,7 @@ from live_search import safe_url, get_raw, title
 WORKFLOW="office-research.yml"
 TAG="office-runner-v1"
 MAX=128000
+TICKET_TTL=1800
 class RunnerProblem(Exception):
     def __init__(self,status,message):super().__init__(message);self.status=status
 
@@ -87,7 +88,7 @@ def unseal(ticket,key,owner,repo,sha,now):
         data=json.loads(raw)
         if (set(data)!={"owner","repo","sha","run","query_sha256","expires"} or
             data["owner"]!=owner or data["repo"]!=repo or data["sha"]!=sha or
-            type(data["run"]) is not int or data["run"]<1 or type(data["expires"]) is not int or data["expires"]<now):
+            type(data["run"]) is not int or data["run"]<1 or type(data["expires"]) is not int or data["expires"]<=now):
             raise ValueError()
         return data
     except (ValueError,TypeError,KeyError,UnicodeError):
@@ -141,9 +142,10 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
         r=transport(repo,token,"/actions/workflows/"+WORKFLOW+"/dispatches","POST",{"ref":TAG,"inputs":{"query":data["query"]}})
         run=r.get("workflow_run_id") if isinstance(r,dict) else None
         if type(run)is not int or run<1:raise RunnerProblem(502,"Không xác định được mã job; không tự gửi lại")
+        expires=int(clock())+TICKET_TTL
         ticket=seal({"owner":owner,"repo":repo,"sha":sha,"run":run,
-                     "query_sha256":hashlib.sha256(data["query"].encode()).hexdigest(),"expires":int(clock())+1800},key)
-        return {"status":"queued","ticket":ticket,"run_id":run}
+                     "query_sha256":hashlib.sha256(data["query"].encode()).hexdigest(),"expires":expires},key)
+        return {"status":"queued","ticket":ticket,"run_id":run,"expires_at":expires}
     if action!="search_runner_result" or set(data)!=common|{"ticket"}:raise RunnerProblem(400,"Tham số không hợp lệ")
     repo,token,key,sha=configuration(env)
     t=unseal(data["ticket"],key,owner,repo,sha,int(clock()))
@@ -151,8 +153,17 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
     run=t["run"];r=transport(repo,token,"/actions/runs/"+str(run))
     if not isinstance(r,dict) or r.get("id")!=run or r.get("head_sha")!=sha or r.get("workflow_id")!=wf or r.get("event")!="workflow_dispatch" or r.get("run_attempt")!=1:
         raise RunnerProblem(409,"Job không khớp phiên bản được duyệt")
-    if r.get("status")!="completed":return {"status":"running","run_id":run}
-    if r.get("conclusion")!="success":return {"status":"failed","run_id":run}
+    state=r.get("status")
+    if state!="completed":
+        public_state={"queued":"queued","requested":"queued","waiting":"preparing",
+                      "pending":"preparing","in_progress":"running"}.get(state,"unknown") if isinstance(state,str) else "unknown"
+        return {"status":public_state,"run_id":run}
+    conclusion=r.get("conclusion")
+    if conclusion=="cancelled":return {"status":"cancelled","run_id":run}
+    if conclusion=="timed_out":return {"status":"expired","run_id":run}
+    if conclusion in ("failure","startup_failure","action_required","skipped","stale","neutral"):
+        return {"status":"failed","run_id":run}
+    if conclusion!="success":return {"status":"unknown","run_id":run}
     artifacts=transport(repo,token,"/actions/runs/"+str(run)+"/artifacts?per_page=10")
     rows=artifacts.get("artifacts") if isinstance(artifacts,dict) else None
     if not isinstance(rows,list):raise RunnerProblem(502,"Không xác định được kết quả")
