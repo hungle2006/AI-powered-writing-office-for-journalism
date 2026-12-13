@@ -419,7 +419,6 @@ html body .agent-shell {max-width:1480px;}
 html body :is(#agent-auth,.agent-card,.task-card,.task-list,.task-detail,.agent-compose,.compose-card,.result-panel,.plan-panel) {background:#141d36!important;border-color:var(--galaxy-line)!important;color:var(--galaxy-ink)!important;}
 html body :is(.auth-access,.agent-access,.auth-form) {background:#141d36!important;color:var(--galaxy-ink)!important;}
 html body .agent-heading p {color:var(--galaxy-muted)!important;}
-html body .studio-dock .dock-settings>summary {color:var(--galaxy-cyan)!important;background:#71e6eb10!important;border:1px solid var(--galaxy-line)!important;}
 html body .mobile-scene-info {background:#19273f!important;border:1px solid var(--galaxy-line)!important;color:var(--galaxy-ink)!important;}
 html body .mobile-scene-info :is(.mobile-scene-label,.mobile-scene-stats>span,.mobile-scene-stats strong,.mobile-gesture-hint) {color:var(--galaxy-muted)!important;}
 html body .compact-editor-nav {background:#101a31!important;border:1px solid var(--galaxy-line)!important;}

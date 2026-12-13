@@ -1,0 +1,16 @@
+use_default_settings:
+  engines:
+    keep_only:
+      - wikipedia
+      - arxiv
+search:
+  formats:
+    - html
+    - json
+  safe_search: 1
+server:
+  secret_key: "change-via-SEARXNG_SECRET"
+  limiter: false
+general:
+  debug: false
+  enable_metrics: false

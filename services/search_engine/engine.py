@@ -61,7 +61,7 @@ class Engine:
             sleep(max(0,delay-(clock()-row[0])))
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO host_access VALUES(?,?)",(host,clock()))
-    def _robots(self,url,transport,sleep,clock,cache):
+    def _robots(self,url,transport,sleep,clock,cache,*,discover_sitemaps=True):
         p=urlsplit(url)
         root="https://"+p.hostname
         if root not in cache:
@@ -80,7 +80,7 @@ class Engine:
             else:
                 raise FetchError("Robots unavailable or denied",f"robots_http_{status}")
             cache[root]=robot
-            for sitemap in (robot.site_maps() or [])[:10]:
+            for sitemap in (robot.site_maps() or [])[:10] if discover_sitemaps else []:
                 try:
                     if urlsplit(canonical(sitemap)).hostname==p.hostname:
                         self.enqueue(sitemap,1)

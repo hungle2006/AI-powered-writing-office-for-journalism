@@ -1,0 +1,36 @@
+# Private on-demand Actions backend (optional)
+
+The Cloud mode “GitHub Actions · Runner riêng” can dispatch one explicit public
+query and retrieve a small private result artifact using a signed, owner-bound
+ticket. It is not a GitHub-hosted compute service. No automatic polling,
+retries, public tunnels or corpus creation. The artifact contains at most five
+candidate URLs and titles, expires after one day, and is not evidence.
+
+Setup requires an operator-owned Linux Docker runner, a **separate private
+repository** (never register a self-hosted runner to the public source repo),
+the `office-private-research` runner label and a dedicated least-privilege
+fine-grained GitHub token (Actions read/write, contents read, metadata read,
+only that private repo). Copy `workflow.template.yml` to
+`.github/workflows/office-research.yml` on private main and copy
+`run_private_query.py`, plus the reviewed compose.yml and settings.yml from
+../selfhost to its root. Create the reviewed lightweight tag
+`office-runner-v1` pointing to that exact commit. No public PR triggers.
+Use dedicated isolated compute without personal files, broad tokens or
+unreviewed repositories. Review Docker image and enabled upstream engines.
+
+Production server environment (not frontend):
+- OFFICE_RUNNER_PRIVATE_REPO (owner/name)
+- OFFICE_RUNNER_GITHUB_TOKEN (dedicated secret)
+- OFFICE_RUNNER_TICKET_KEY (random 32-byte key as 64 lowercase hex characters)
+- OFFICE_RUNNER_REF_SHA (exact private tag commit)
+- OFFICE_RUNNER_OWNED_COMPUTE_CONFIRMED=1 only after verifying operator-owned compute
+- OFFICE_RUNNER_ENABLED=1 only after actual owner acceptance
+
+No GitHub token is sent to external artifact hosts. Never send private research
+data or credentials as workflow inputs; even private runs have retained event
+metadata. Ticket expires after 30 minutes; it is in browser memory only.
+A page reload loses the ticket. The queue check is advisory, workflow concurrency
+limits simultaneous jobs; no automatic replay after uncertain dispatch.
+This source repo does not provision a private repository, register a runner,
+set secrets, or enable the adapter. Real acceptance is separate.
+GitHub terms: https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features

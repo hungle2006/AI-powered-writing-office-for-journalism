@@ -32,6 +32,7 @@ jobs:
         run: |
           node --test backend/native-search/worker.test.mjs
           python -m unittest discover -s tests/local_engine -p test_reviewed_sources.py
+          python -m unittest discover -s tests/local_engine -p test_native_retrieval.py
           (cd web/vercel-office && python -m unittest test_search_gateway)
       - name: Collect reviewed public snapshots
         run: python -m services.search_engine.batch --corpus --include-vgp --output "$RUNNER_TEMP/native-search-batch.json"
@@ -41,5 +42,16 @@ jobs:
         with:
           name: native-search-public-batch
           path: ${{ runner.temp }}/native-search-batch.json
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Collect and validate expanded v4 candidate
+        run: |
+          python -m services.search_engine.batch --corpus --include-vgp --expanded --output "$RUNNER_TEMP/native-search-v4.json"
+          python backend/native-search/prepare_batch.py --corpus "$RUNNER_TEMP/native-search-v4.json" >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-search-v4-candidate
+          path: ${{ runner.temp }}/native-search-v4.json
           retention-days: 7
           if-no-files-found: error

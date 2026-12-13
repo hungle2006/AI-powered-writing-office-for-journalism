@@ -3,7 +3,6 @@ from copy import deepcopy
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-import re
 from threading import Lock
 import time
 from urllib.error import HTTPError, URLError
@@ -11,10 +10,8 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 REPOSITORY="hungle2006/AI-powered-writing-office-for-journalism"
-WEB="https://github.com/"+REPOSITORY
 API="https://api.github.com/repos/"+REPOSITORY
 CACHE_SECONDS=300
-MAX_PAGE=1
 
 class Problem(Exception):
  def __init__(self,status,message):super().__init__(message);self.status=status
@@ -25,15 +22,6 @@ class NoRedirect(HTTPRedirectHandler):
 def _text(value,limit=180):
  return value if isinstance(value,str) and len(value)<=limit and not any(ord(c)<32 for c in value) else None
 
-def _number(value):
- return value if type(value) is int and 0<=value<=2**63-1 else None
-
-def _id(value):
- return value if type(value) is int and 0<value<=2**63-1 else None
-
-def _sha(value):
- return value if isinstance(value,str) and re.fullmatch(r"[a-fA-F0-9]{40}",value) else None
-
 def _date(value):
  if not isinstance(value,str) or len(value)>40:return None
  try:
@@ -41,10 +29,6 @@ def _date(value):
   if parsed.tzinfo is None:return None
   return parsed.astimezone(timezone.utc).isoformat().replace("+00:00","Z")
  except (ValueError,OverflowError):return None
-
-def _epoch(value):
- parsed=_date(value)
- return datetime.fromisoformat(parsed.replace("Z","+00:00")).timestamp() if parsed else None
 
 def _stamp(now):return datetime.fromtimestamp(now,timezone.utc).isoformat().replace("+00:00","Z")
 

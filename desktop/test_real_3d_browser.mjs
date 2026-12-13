@@ -24,6 +24,8 @@ try{
   assert.equal(await page.locator('#status').getAttribute('data-state'),'ready');
   assert.equal(await page.locator('#viewport').getAttribute('data-agents'),'12');
   await page.waitForFunction(()=>window.officeDiagnostics?.().renderedFrames>0,{},{timeout:30000});
+  assert.deepEqual(await page.locator('.studio-dock button').evaluateAll(nodes=>nodes.map(n=>n.id)),['light','team-toggle']);
+  assert.equal(await page.locator('.studio-dock details,#reset,#face-view,#motion-toggle,#quality,#natural-toggle,#mobile-team-open').count(),0);
   // Real renderer + mocked authenticated summary; no real user or provider access.
   let summaryRequests=0;
   const empty={total:0,reserved:0,completed:0,failed:0,paused:0,review:0,waiting_approval:0,approved:0,rejected:0,revision_requested:0};
@@ -93,6 +95,8 @@ try{
   const background=()=>page.locator('#viewport').evaluate(el=>getComputedStyle(el).backgroundImage);
   async function checkPalette(width, height, expected) {
    await page.setViewportSize({width,height});
+   const dock=await page.locator('.studio-dock').boundingBox();const team=await page.locator('#team-toggle').boundingBox();
+   assert.ok(dock&&team&&team.width>=44&&team.height>=44&&dock.x>=0&&dock.x+dock.width<=width+1);
    const day=await background();
    assert.match(day,/radial-gradient/,`${width}px day blush must be a gradient`);
    assert.match(day,/rgba\(217, 152, 180, [^)]+\)/,`${width}px day blush`);

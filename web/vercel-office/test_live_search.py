@@ -1,0 +1,105 @@
+import http.client
+import socket
+import ssl
+import unittest
+from unittest.mock import patch
+import live_search
+import search_gateway
+
+ENV={"OFFICE_LIVE_SEARCH_ENABLED":"1","OFFICE_SEARCH_OWNERS":"11111111-1111-1111-1111-111111111111"}
+OWNER=ENV["OFFICE_SEARCH_OWNERS"]
+class LiveSearchTest(unittest.TestCase):
+    def test_provider_fusion_partial_failure_no_storage(self):
+        calls=[]
+        def transport(url,headers):
+            calls.append(url)
+            if "crossref" in url:return {"message":{"items":[{"DOI":"10.1234/Example","title":["Article"]}]}}
+            if "ebi.ac.uk" in url:return {"resultList":{"result":[{"doi":"10.1234/example","title":"Article"}]}}
+            raise live_search.Unavailable("http_429")
+        r=live_search.search("wind energy",live_search.configured(ENV),3,ENV,transport)
+        self.assertEqual(len(calls),3)
+        self.assertEqual(r["storage"],"none")
+        self.assertEqual(r["ai_calls"],0)
+        self.assertEqual(len(r["results"]),1)
+        self.assertEqual(r["results"][0]["providers"],["crossref","europepmc"])
+        self.assertEqual(r["providers"][-1]["status"],"http_429")
+    def test_transport_failures_report_only_fixed_codes_without_retry(self):
+        failures = (
+            (socket.gaierror, "dns_unavailable"),
+            (TimeoutError, "network_timeout"),
+            (ssl.SSLError, "tls_failed"),
+            (http.client.BadStatusLine, "invalid_response"),
+            (ValueError, "invalid_response"),
+            (OSError, "network_unavailable"),
+        )
+        for error, status in failures:
+            with self.subTest(error=error):
+                with patch("live_search.request_for", wraps=live_search.request_for) as requests:
+                    def transport(url, _headers):
+                        if "ebi.ac.uk" in url:
+                            raise error("private diagnostic")
+                        if "crossref" in url:
+                            return {"message": {"items": []}}
+                        return {"query": {"search": []}}
+                    result = live_search.search("wind energy", live_search.configured(ENV), 3, ENV, transport)
+                    self.assertEqual(requests.call_count, 3)
+                self.assertEqual(result["providers"][1], {"provider": "europepmc", "status": status, "count": 0})
+                self.assertEqual([p["status"] for p in result["providers"][::2]], ["ok", "ok"])
+                self.assertNotIn("private diagnostic", repr(result))
+
+    def test_disabled_owner_and_consent_do_not_dispatch(self):
+        with patch("live_search.search") as run:
+            self.assertEqual(search_gateway.dispatch_live("search_live_status",{"action":"search_live_status"},OWNER,{}),{"enabled":False})
+            with self.assertRaises(search_gateway.Problem):search_gateway.dispatch_live("search_live_status",{"action":"search_live_status"},"other",ENV)
+            with self.assertRaises(search_gateway.Problem):search_gateway.dispatch_live("search_live",{"action":"search_live"},OWNER,ENV)
+            run.assert_not_called()
+    def test_optional_provider_exact_config_and_invalid_urls(self):
+        env={**ENV,"OFFICE_LIVE_SEARXNG_FREE_CONFIRMED":"1","OFFICE_LIVE_SEARXNG_ORIGIN":"http://localhost"}
+        self.assertNotIn("searxng",live_search.configured(env))
+        env["OFFICE_LIVE_SEARXNG_ORIGIN"]="https://search.example.org"
+        self.assertIn("searxng",live_search.configured(env))
+        with self.assertRaises(ValueError):live_search.search("x",["crossref"],3,ENV,lambda *a:self.fail("network"))
+        for url in ("https://127.0.0.1/","https://user@example.org","javascript:alert(1)","https://example.org:444/"):
+            self.assertIsNone(live_search.safe_url(url))
+    def test_searxng_and_marginalia_candidates_not_evidence(self):
+        for p in ("searxng","marginalia"):
+            rows=live_search.candidates(p,{"results":[{"title":"Page","url":"https://example.org/"},{"title":"Bad","url":"http://localhost/"}]},3)
+            self.assertEqual(len(rows),1)
+            self.assertEqual(rows[0]["verification"],"discovery_only_not_evidence")
+
+    def test_openalex_keyless_optional_and_doi_merge(self):
+        env={**ENV,"OFFICE_LIVE_OPENALEX_KEYLESS":"1"}
+        self.assertIn("openalex",live_search.configured(env))
+        url,headers=live_search.request_for("openalex","wind energy",3,env)
+        self.assertIn("api.openalex.org/works?",url)
+        self.assertNotIn("api_key",url)
+        rows=live_search.candidates("openalex",{"results":[{"display_name":"Test","doi":"https://doi.org/10.1234/ABC"}]},3)
+        self.assertEqual(rows[0]["url"],"https://doi.org/10.1234/abc")
+
+    def test_wiki_read_no_store_and_owner_gate(self):
+        def transport(url,headers):
+            self.assertIn("pageids=123",url)
+            return {"query":{"pages":[{"pageid":123,"title":"Test","extract":"Actual fixture excerpt"}]}}
+        r=live_search.read_public("wiki:123",ENV,transport)
+        self.assertEqual(r["storage"],"none")
+        self.assertEqual(r["receipt"]["excerpt"],"Actual fixture excerpt")
+        with self.assertRaises(ValueError):live_search.read_public("https://example.org",ENV,transport)
+        with self.assertRaises(live_search.Unavailable):live_search.read_public("pmc:PMC123",ENV)
+        with patch("live_search.read_public") as run:
+            with self.assertRaises(search_gateway.Problem):search_gateway.dispatch_live("search_live_read",{"action":"search_live_read","target":"wiki:123"},OWNER,ENV)
+            run.assert_not_called()
+
+    def test_additional_read_targets(self):
+        from live_retrieval import web_read, archive_lookup, unpaywall
+        self.assertEqual(live_search.read_target("archive:https://example.org/"),("archive","https://example.org/"))
+        for value in ("web:http://example.org/","web:https://127.0.0.1/","archive:https://example.org/*"):
+            with self.assertRaises(ValueError):live_search.read_target(value)
+        def transport(url,headers,**kwargs):
+            if url.endswith("robots.txt"):return b"User-agent: *\nAllow: /","text/plain","",None
+            return b"<title>Public example</title><p>"+b"Public source text. "*10+b"</p>","text/html","",None
+        row=web_read("https://example.org/",transport,lambda _:None)
+        self.assertEqual(row["verification"],"retrieved_not_fact_verified")
+        self.assertEqual(row["offset"],0)
+        with self.assertRaises(live_search.Unavailable):unpaywall("10.1234/example",{})
+        with self.assertRaises(live_search.Unavailable):
+            web_read("https://example.org/",lambda *a,**k:(b"User-agent: *\nDisallow: /","text/plain","",None),lambda _:None)

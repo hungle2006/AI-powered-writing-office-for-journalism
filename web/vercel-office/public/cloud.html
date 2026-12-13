@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Writing Office · Cloud</title>
-<link rel="stylesheet" href="./style.css?v=eq-20261213"><link rel="stylesheet" href="./cloud.css"><link rel="stylesheet" href="./mirror-studio.css"><link rel="stylesheet" href="./glassy-studio.css?v=eq-20261213"><link rel="stylesheet" href="./cloud-workspace.css?v=eq-20261213"><link rel="stylesheet" href="./office-hybrid-unified.css?v=30-unified"><link rel="stylesheet" href="./downloads-link.css"><link rel="stylesheet" href="./cloud-workspace-polish.css?v=workspace-alert-3"><link rel="stylesheet" href="./editorial-palette.css?v=1"><link rel="stylesheet" href="./office-navigation.css?v=eq-20261213"><link rel="stylesheet" href="./studio-shell.css?v=1">
+<link rel="stylesheet" href="./style.css?v=eq-20261213"><link rel="stylesheet" href="./cloud.css"><link rel="stylesheet" href="./mirror-studio.css?v=dead-dock-1"><link rel="stylesheet" href="./glassy-studio.css?v=dead-dock-1"><link rel="stylesheet" href="./cloud-workspace.css?v=dead-dock-1"><link rel="stylesheet" href="./office-hybrid-unified.css?v=30-unified"><link rel="stylesheet" href="./downloads-link.css"><link rel="stylesheet" href="./cloud-workspace-polish.css?v=workspace-alert-3"><link rel="stylesheet" href="./editorial-palette.css?v=1"><link rel="stylesheet" href="./office-navigation.css?v=eq-20261213"><link rel="stylesheet" href="./studio-shell.css?v=1">
 <link rel="stylesheet" href="./studio-editorial.css?v=4">
 <link rel="stylesheet" href="./studio-icons.css?v=1">
 </head>
@@ -52,13 +52,15 @@
       <span class="native-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg></span>
       <span class="native-search-heading">
         <strong>Tìm nguồn công khai</strong>
-        <span>Tra cứu các trang đã lập chỉ mục.</span>
+        <span>Tìm trực tuyến hoặc tra cứu chỉ mục cũ.</span>
       </span>
       <span class="native-search-tag" aria-hidden="true">NATIVE SEARCH</span>
       <svg class="native-search-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
     <div class="native-search-body">
-      <p class="native-search-note">Chỉ tìm trong chỉ mục hiện có. Không chạy Agent hoặc Deep Research.</p>
+      <p class="native-search-note">Tìm trực tuyến không lưu kho hoặc dùng chỉ mục cũ. Không tự chạy Agent.</p>
+      <label class="native-search-field" for="native-search-mode">Chế độ tìm kiếm</label>
+      <select id="native-search-mode"><option value="live">Live Search · Không lưu kho</option><option value="index">Chỉ mục cũ</option><option value="runner">GitHub Actions · Runner riêng</option></select>
       <div class="native-search-connection">
         <button type="button" id="native-search-check">Kiểm tra kết nối</button>
         <p id="native-search-status" role="status" aria-live="polite">Chưa kiểm tra kết nối Search Server.</p>
@@ -68,9 +70,16 @@
         <input id="native-search-query" type="search" maxlength="180" autocomplete="off" placeholder="Ví dụ: tuổi thọ Việt Nam 2024">
         <label class="native-search-consent" for="native-search-consent">
           <input type="checkbox" id="native-search-consent">
-          <span>Tôi đồng ý chỉ gửi từ khóa này tới Search Server. Không nhập dữ liệu riêng tư.</span>
+          <span>Tôi đồng ý gửi từ khóa này tới các nguồn công khai đã hiển thị. Không nhập dữ liệu riêng tư.</span>
         </label>
-        <button type="button" id="native-search-run" disabled>Tìm trong chỉ mục</button>
+        <button type="button" id="native-search-run" disabled>Tìm nguồn</button>
+      </div>
+      <button type="button" id="native-search-runner-poll" hidden disabled>Lấy kết quả job</button>
+      <div id="native-search-read-form" hidden>
+        <label class="native-search-field" for="native-search-read-target">Mã đọc: wiki:ID, pmc:PMC…, web:URL, archive:URL, oa:DOI</label>
+        <input id="native-search-read-target" type="text" maxlength="2060" autocomplete="off">
+        <label class="native-search-consent"><input type="checkbox" id="native-search-read-consent"> Tôi đồng ý đọc đúng nguồn công khai này.</label>
+        <button type="button" id="native-search-read-run" disabled>Đọc nguồn trực tuyến</button>
       </div>
       <pre id="native-search-result" aria-label="Đoạn nguồn được truy xuất"></pre>
     </div>
@@ -118,4 +127,4 @@
 <div class="science-actions"><label id="scientific-retain-label"><input type="checkbox" id="scientific-retain"> Lưu kết quả vào phiên bản dự án, dùng lại cho nhân sự (tối đa 8 kết quả).</label><button type="button" id="scientific-run"><svg class="studio-icon" data-studio-icon="play" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 12 7-12 7z"/></svg> Thực thi công cụ</button><button type="button" id="scientific-download" disabled><svg class="studio-icon" data-studio-icon="download" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Tải kết quả</button></div></section>
 <div class="science-output"><p id="scientific-status" role="status" class="rule-note"></p><pre id="scientific-result" aria-label="Kết quả công cụ"></pre><label id="scientific-page-label" hidden>Chọn trang PDF (cách nhau bằng dấu phẩy)<span id="scientific-page-options" class="rule-note"></span><input id="scientific-pages" maxlength="100" placeholder="2,4" autocomplete="off" aria-describedby="scientific-page-options"></label><button type="button" id="scientific-add-page" hidden disabled>Thêm các trang đã chọn vào nguồn nháp</button><p class="rule-note">Lưu nguồn dự án trước khi nhân sự sử dụng. Không tự gửi sang AI.</p></div><details class="science-records"><summary>Kết quả đã lưu</summary><label>Chọn kết quả<select id="scientific-record-list"><option value="">Chọn kết quả</option></select></label><button type="button" id="scientific-record-open">Mở kết quả</button><button type="button" id="scientific-record-delete">Xóa khỏi phiên bản hiện tại</button><p class="rule-note">Kết quả lịch sử không tự cập nhật sau khi nguồn thay đổi. Xóa ở đây không xóa lịch sử phiên bản.</p></details></div></details>
 </section></div></section></main>
-<script type="module" src="./cloud-google.mjs?v=oa-fulltext-1"></script><script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script></body></html>
+<script type="module" src="./cloud-google.mjs?v=zero-corpus-4"></script><script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script></body></html>

@@ -1,0 +1,13 @@
+# Operator supplies a reviewed pinned image digest. No paid cloud service.
+services:
+  searxng:
+    image: ${SEARXNG_IMAGE:?Set a reviewed searxng/searxng image digest}
+    ports:
+      - "127.0.0.1:8888:8080"
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set a random local secret}
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    restart: "no"
+    logging:
+      driver: none

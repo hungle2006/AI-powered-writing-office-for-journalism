@@ -12,7 +12,9 @@ const active = 's.id IN (SELECT j.value FROM native_corpus_active a, json_each(a
 const reviewed = new Set(['https://example.org/',
   'https://api.worldbank.org/v2/country/VNM/indicator/SP.POP.TOTL?date=2024&format=json',
   'https://api.worldbank.org/v2/country/VNM/indicator/SP.DYN.LE00.IN?date=2024&format=json',
-  'https://en.baochinhphu.vn/viet-nams-population-ranks-third-in-southeast-asia-111250107151701807.htm']);
+  'https://en.baochinhphu.vn/viet-nams-population-ranks-third-in-southeast-asia-111250107151701807.htm',
+  ...['NY.GDP.PCAP.CD','NY.GDP.MKTP.KD.ZG','EG.ELC.ACCS.ZS','IT.NET.USER.ZS'].map(key =>
+    'https://api.worldbank.org/v2/country/VNM/indicator/'+key+'?date=2024&format=json')]);
 const token = /^[A-Za-z0-9_-]{32,128}$/;
 const idPattern = /^[a-f0-9]{64}$/;
 const keys = (obj,allowed,required=allowed) => obj && typeof obj==='object' && !Array.isArray(obj)

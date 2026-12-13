@@ -1,11 +1,11 @@
 // UI-only layer, original modules retained.
 const $=id=>document.getElementById(id);
-const team=$('team-drawer'),teamToggle=$('team-toggle'),settings=document.querySelector('.dock-settings');
-function showTeam(show,focus=false){team.hidden=!show;teamToggle.setAttribute('aria-expanded',String(show));if(focus)(show?$('team-close'):teamToggle).focus()}
+const team=$('team-drawer'),teamToggle=$('team-toggle');
+function showTeam(show,focus=false){team.hidden=!show;teamToggle.setAttribute('aria-expanded',String(show));teamToggle.setAttribute('aria-label',show?'Đóng đội ngũ':'Mở đội ngũ');teamToggle.title=show?'Đóng đội ngũ':'Mở đội ngũ';if(focus)(show?$('team-close'):teamToggle).focus()}
 teamToggle.addEventListener('click',()=>showTeam(team.hidden,true));$('team-close').addEventListener('click',()=>showTeam(false,true));
-$('view-replay').addEventListener('click',()=>showTeam(true));$('writing-tab').addEventListener('click',()=>{settings.open=false;showTeam(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){const open=[...document.querySelectorAll('.about-menu[open],.draft-menu[open],.dock-settings[open]')].at(-1);if(open){open.open=false;open.querySelector('summary').focus()}else if(!team.hidden&&!$('office-panel').hidden)showTeam(false,true)}});
-document.addEventListener('click',e=>{for(const menu of document.querySelectorAll('.about-menu[open],.draft-menu[open],.dock-settings[open]'))if(!menu.contains(e.target))menu.open=false});
+$('view-replay').addEventListener('click',()=>showTeam(true));$('writing-tab').addEventListener('click',()=>{showTeam(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const open=[...document.querySelectorAll('.about-menu[open],.draft-menu[open]')].at(-1);if(open){open.open=false;open.querySelector('summary').focus()}else if(!team.hidden&&!$('office-panel').hidden)showTeam(false,true)}});
+document.addEventListener('click',e=>{for(const menu of document.querySelectorAll('.about-menu[open],.draft-menu[open]'))if(!menu.contains(e.target))menu.open=false});
 const hint=$('scene-hint'),hideHint=()=>hint.classList.add('is-hidden');setTimeout(hideHint,4000);$('viewport').addEventListener('pointerdown',hideHint,{once:true});$('viewport').addEventListener('wheel',hideHint,{once:true,passive:true});
 const indicator=$('project-indicator');function updateIndicator(){const v=indicator.textContent;if(v==='Đã lưu trên trình duyệt')indicator.textContent='Lưu cục bộ';indicator.dataset.error=String(v.startsWith('Không lưu'))}
 new MutationObserver(updateIndicator).observe(indicator,{childList:true,characterData:true,subtree:true});updateIndicator();
