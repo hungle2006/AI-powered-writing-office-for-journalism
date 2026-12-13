@@ -301,6 +301,39 @@ class ScientificRuntimeTests(unittest.TestCase):
             self.assertEqual(witness["source_sha256"], sha256(source.encode()).hexdigest())
             self.assertEqual(source[witness["value_start"]:witness["value_end"]], literal)
 
+    def test_review_percentage_notation_preserves_witness_offsets_and_units(self):
+        from hashlib import sha256
+        cases = [
+            ("20 %", "20 percent", "literal_match", None, "20"),
+            ("20 phần trăm", "20%", "literal_match", None, "20%"),
+            ("20%", "20 điểm phần trăm", "numeric_context_requires_review", "different_explicit_unit", "20"),
+            ("20 điểm phần trăm", "20%", "numeric_context_requires_review", "different_explicit_unit", "20%"),
+            ("20%", "20 people", "numeric_context_requires_review", "different_explicit_unit", "20"),
+            ("20%", "20", "numeric_context_requires_review", "missing_explicit_percent_unit", "20"),
+            ("20", "20%", "numeric_context_requires_review", "missing_explicit_percent_unit", "20%"),
+            ("5%", "0.05", "not_found_in_cited_excerpts", None, None),
+            ("2,5%", "2.5 percent", "not_found_in_cited_excerpts", None, None),
+        ]
+        for claim, witness, status, warning, literal in cases:
+            with self.subTest(claim=claim, witness=witness):
+                source = "Measured change: " + witness + "."
+                draft = "Mức thay đổi là " + claim + " [S1]."
+                self.project.update(sources=[{"title": "Fixture", "text": source}], draft=draft)
+                result = self.invoke("review")
+                self.assertTrue(result["requires_human_review"])
+                self.assertEqual(result["citation_audit"]["warning_lines"], 0)
+                row, = result["numeric_trace"]["items"]
+                self.assertEqual(row["status"], status)
+                self.assertEqual(row.get("context_warnings", []), [warning] if warning else [])
+                self.assertTrue(claim.startswith(draft[row["column_start"]:row["column_end"]]))
+                if literal is None:
+                    self.assertEqual(row["matches"], [])
+                    continue
+                hit, = row["matches"]
+                self.assertEqual(hit["source_sha256"], sha256(source.encode()).hexdigest())
+                self.assertEqual(source[hit["value_start"]:hit["value_end"]], literal)
+                self.assertEqual(source[hit["start"]:hit["end"]], hit["text"])
+
     def test_review_preserves_aliases_and_does_not_infer_implicit_qualifiers(self):
         from scientific_review import numeric_trace
         sources = [("S1", "", "p-value >= 0.05; n = 25; a bare 42")]

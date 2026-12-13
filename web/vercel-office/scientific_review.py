@@ -47,6 +47,7 @@ STAT_PREFIX = re.compile(
     re.I,
 )
 STAT_OPERATORS = {"<=": "≤", ">=": "≥"}
+PERCENT_UNITS = frozenset(("percent", "percentage_points"))
 
 
 
@@ -118,6 +119,12 @@ def citation_clauses(line, references):
 def literal(match):
     return match[0].replace(" ", "").replace("\u00a0", "")
 
+def magnitude_key(value):
+    # Unit is checked separately. Do not convert % to a fraction, normalize
+    # digits/separators, or change the literal saved for display and offsets.
+    return value.removesuffix("%")
+
+
 def statistical_qualifier(text, lo):
     # Prefixes must be adjacent and explicit; plain values and threshold prose
     # such as "the sample contained 25 people" do not assert a qualifier here.
@@ -160,6 +167,9 @@ def context_warnings(unit, year, qualifier, source_unit, source_year, source_qua
     warnings = []
     if unit and source_unit and unit != source_unit:
         warnings.append("different_explicit_unit")
+    elif (unit in PERCENT_UNITS and source_unit is None
+          or source_unit in PERCENT_UNITS and unit is None):
+        warnings.append("missing_explicit_percent_unit")
     if year and source_year and year != source_year:
         warnings.append("different_nearby_explicit_year")
     if qualifier and source_qualifier:
@@ -180,7 +190,7 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
     for ident, _, text in sources:
         entries = {}
         for value, anchor in number_anchors(text):
-            entries.setdefault(value, []).append(anchor)
+            entries.setdefault(magnitude_key(value), []).append(anchor)
         source_index[ident] = (text, hashlib.sha256(text.encode("utf-8")).hexdigest(), entries)
     findings = []
     for line_number, line in review_lines(draft):
@@ -200,7 +210,7 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
                 refs_found, all_warnings = [], set()
                 for source_id in cited:
                     text, digest, entries = source_index[source_id]
-                    anchors = entries.get(value)
+                    anchors = entries.get(magnitude_key(value))
                     if not anchors:
                         continue
                     chosen, warnings = anchors[0], []
@@ -237,5 +247,5 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
 
 def trace_report(findings, *, truncated):
     return {"status":"manual_review_required", "items":findings, "truncated":truncated,
-            "limitation":"Literal values and explicit unit/year/statistical cues within local clauses only. No semantic support, "
+            "limitation":"Literal values and explicit unit/year/statistical cues within local clauses only. No ratio conversion or semantic support, "
                          "contradiction, population, or time-period equivalence is established."}
