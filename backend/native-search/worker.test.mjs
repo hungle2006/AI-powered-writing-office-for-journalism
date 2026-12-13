@@ -79,9 +79,9 @@ const population=variant(row,{url:urls[0],title:'Dân số Việt Nam',
   body:'😀'.repeat(120)+'Đa\u0301nh giá dân số Việt Nam'});
 const life=variant(row,{url:urls[1],title:'Tuổi thọ Việt Nam',body:'Tuổi thọ Việt Nam, thử nghiệm.'});
 const fixture=[variant(row),population,life];
-const plan=sources=>spawnSync('python',['-c',
+const plan=(sources,schema='office.native-search-batch.v2')=>spawnSync('python',['-c',
   "import runpy,sys,json; n=runpy.run_path('backend/native-search/prepare_batch.py'); print(json.dumps(n['corpus_commands'](n['load_corpus'](sys.stdin.buffer.read()))))"],
-  {input:JSON.stringify({schema:'office.native-search-batch.v2',sources}),encoding:'utf8'});
+  {input:JSON.stringify({schema,sources}),encoding:'utf8'});
 const exec=(db,c)=>db.prepare(c.sql).run(...c.params);
 test('reviewed corpus ranks real FTS matches, preserves Unicode coordinates and honors limits',async()=>{
   const {db,env}=setup();
@@ -178,5 +178,33 @@ test('refresh keeps BM25 statistics active-only while old snapshots remain reada
     assert.equal(packet.fetched_at,refreshedAt);
     assert.equal(packet.body_sha256,refreshed.body_sha256);
     assert.equal(packet.excerpt,Array.from(refreshed.body).slice(0,1200).join(''));
+  } finally { db.close(); }
+});
+
+test('v3 requires the reviewed VGP URL in order, while v2 can be reactivated',async()=>{
+  const {db,env}=setup();
+  env.SEARCH_CORPUS_VERSION='2'; // same Worker routing, additive corpus only
+  const vgp=variant(row,{
+    url:'https://en.baochinhphu.vn/viet-nams-population-ranks-third-in-southeast-asia-111250107151701807.htm',
+    title:'Điều tra giữa kỳ VGP',body:'Điều tra giữa kỳ. Dân số tại ngày 1/4/2024.'
+  });
+  const v3='office.native-search-batch.v3';
+  const status=async()=>(await (await worker.fetch(request('/v1/status'),env)).json()).pages;
+  try {
+    assert.notEqual(plan(fixture,v3).status,0);
+    assert.notEqual(plan([...fixture,life],v3).status,0);
+    assert.notEqual(plan([...fixture,vgp]).status,0);
+    for(const corpus of [plan(fixture),plan([...fixture,vgp],v3)]){
+      assert.equal(corpus.status,0,corpus.stderr);
+      for(const c of JSON.parse(corpus.stdout))exec(db,c);
+    }
+    assert.equal(await status(),4);
+    const {packet}=await (await worker.fetch(request('/v1/research',{query:'dieu tra giua ky',limit:1}),env)).json();
+    assert.equal(packet.sources[0].url,vgp.url);
+    assert.equal(packet.sources[0].verification,'retrieved_not_fact_verified');
+    for(const c of JSON.parse(plan(fixture).stdout))exec(db,c);
+    assert.equal(await status(),3);
+    const old=await worker.fetch(request('/v1/tools/execute',{name:'web_read',args:{id:vgp.id}}),env);
+    assert.equal((await old.json()).body_sha256,vgp.body_sha256);
   } finally { db.close(); }
 });

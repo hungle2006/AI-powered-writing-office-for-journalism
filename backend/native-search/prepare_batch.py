@@ -73,16 +73,18 @@ CORPUS_MAX = 84_000
 
 
 def load_corpus(raw):
-    from services.search_engine.reviewed_sources import REVIEWED_URLS
+    from services.search_engine.reviewed_sources import REVIEWED_CORPORA
 
     if len(raw) > CORPUS_MAX:
         raise ValueError("Corpus too large")
     packet = json.loads(raw, object_pairs_hook=reject_duplicate)
     if (type(packet) is not dict or set(packet) != {"schema", "sources"} or
-            packet["schema"] != "office.native-search-batch.v2" or
-            type(packet["sources"]) is not list or len(packet["sources"]) != len(REVIEWED_URLS)):
+            type(packet["schema"]) is not str or type(packet["sources"]) is not list):
+        raise ValueError("Invalid reviewed corpus")
+    urls = REVIEWED_CORPORA.get(packet["schema"])
+    if not urls or len(packet["sources"]) != len(urls):
         raise ValueError("Incomplete reviewed corpus")
-    return [validate_source(s, url, exact_id=True) for s, url in zip(packet["sources"], REVIEWED_URLS)]
+    return [validate_source(s, url, exact_id=True) for s, url in zip(packet["sources"], urls)]
 
 
 def fold(text):

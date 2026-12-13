@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .engine import Engine, sha
 from .fetch import fetch
-from .reviewed_sources import SAMPLE, collect_indicators
+from .reviewed_sources import SAMPLE, SCHEMA_V2, SCHEMA_V3, collect_indicators, collect_vgp
 
 SEED = SAMPLE
 FIELDS = ("id", "url", "title", "body", "body_sha256", "raw_sha256", "fetched_at")
@@ -33,8 +33,11 @@ def export_snapshot(engine):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", action="store_true", help="include reviewed World Bank data")
+    parser.add_argument("--include-vgp", action="store_true", help="add the dated VGP observation")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
+    if args.include_vgp and not args.corpus:
+        parser.error("--include-vgp requires --corpus")
     with tempfile.TemporaryDirectory(prefix="office-search-batch-") as tmp:
         path = Path(tmp) / "search.sqlite"
         with closing(Engine(path)) as engine:
@@ -45,8 +48,10 @@ def main():
                                  json.dumps(result.get("error_reasons", {})))
             content = export_snapshot(engine)
             if args.corpus:
-                content["schema"] = "office.native-search-batch.v2"
+                content["schema"] = SCHEMA_V3 if args.include_vgp else SCHEMA_V2
                 content["sources"].extend(collect_indicators(engine, fetch))
+                if args.include_vgp:
+                    content["sources"].append(collect_vgp(engine, fetch))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as output:
         output.write(json.dumps(content, ensure_ascii=False, sort_keys=True) + "\n")
