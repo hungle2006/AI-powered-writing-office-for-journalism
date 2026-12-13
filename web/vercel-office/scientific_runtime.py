@@ -239,9 +239,21 @@ def run(project, request, *, env=os.environ):
                 "limitation":"Lexical retrieval from saved project only; excerpts are not verified claims."}
     if op=="knowledge":
         from scientific_knowledge import POLICY, retrieve_passages
-        hits=retrieve_passages(sources(project),bounded(data.get("query"),180))
+        rows=sources(project)
+        scope={}
+        if "source_ids" in data:
+            ids=data["source_ids"]
+            known={row[0] for row in rows}
+            require(isinstance(ids,list) and 1<=len(ids)<=12 and
+                    all(isinstance(ident,str) and ident in known for ident in ids) and
+                    len(set(ids))==len(ids),"Select unique source IDs from this project revision")
+            selected=set(ids)
+            # Filter before BM25 corpus statistics and retain revision-local identities and order.
+            rows=[row for row in rows if row[0] in selected]
+            scope={"source_scope":[row[0] for row in rows]}
+        hits=retrieve_passages(rows,bounded(data.get("query"),180))
         require(hits is not None,"Query needs searchable terms")
-        return {**base,"matches":hits,"retrieval_policy":POLICY,
+        return {**base,**scope,"matches":hits,"retrieval_policy":POLICY,
                 "limitation":"Lexical passage ranking within the selected project; excerpts are not verified claims."}
     if op=="statistics":
         if data.get("method","descriptive")!="descriptive":
