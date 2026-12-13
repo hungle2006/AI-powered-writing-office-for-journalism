@@ -37,13 +37,13 @@ try{
   const layout=await mobile.evaluate(()=>{
    const panel=document.getElementById('office-panel'),overview=document.querySelector('.dashboard-overview');
    const cards=[...document.querySelectorAll('.dashboard-stats article')];
-   const nav=[...document.querySelectorAll('#office-global-nav > :is(a,button)')];
+   const nav=[...document.querySelectorAll('#office-global-nav > :is(a,button)')].filter(el=>el.getClientRects().length);
    return {panelOverflow:getComputedStyle(panel).overflowY,overviewOverflow:getComputedStyle(overview).overflowY,
     blur:cards.map(c=>getComputedStyle(c).backdropFilter),targets:nav.map(c=>c.getBoundingClientRect().height),
     horizontalOverflow:document.documentElement.scrollWidth>innerWidth+2};
   });
   assert.equal(layout.panelOverflow,'visible');assert.equal(layout.overviewOverflow,'visible');
-  assert.ok(layout.blur.every(x=>x==='none'));assert.ok(layout.targets.every(x=>x>=44));
+  assert.ok(layout.blur.every(x=>x==='none'));assert.equal(layout.targets.length,viewport.width<=800?5:8);assert.ok(layout.targets.every(x=>x>=44));
   assert.equal(layout.horizontalOverflow,false);
   await mobile.locator('.dashboard-stats article').last().scrollIntoViewIfNeeded();
   const last=await mobile.locator('.dashboard-stats article').last().boundingBox();
