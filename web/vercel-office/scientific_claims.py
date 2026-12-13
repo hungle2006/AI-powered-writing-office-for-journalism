@@ -89,8 +89,10 @@ def claim_audit(draft, sources, *, references, trace):
             elif exact:
                 # Even exact source attribution remains subject to source-quality
                 # and human review; it is not scientific validation of the claim.
-                status = "supported"
+                status = "supported" if len(exact) == len(usable) else "needs_human_review"
                 reasons.append("verbatim_clause_in_cited_excerpt")
+                if status == "needs_human_review":
+                    reasons.append("other_cited_excerpts_not_matched_verbatim")
             else:
                 status = "needs_human_review"
                 reasons.append("semantic_support_not_established")
@@ -98,7 +100,7 @@ def claim_audit(draft, sources, *, references, trace):
                 status = "needs_human_review"
                 reasons.append("explicit_numeric_context_mismatch")
             if (CAUSAL.search(clean) and any(ASSOCIATION.search(source_index[ident]) for ident in usable)
-                    and not exact):
+                    and len(exact) != len(usable)):
                 reasons.append("causal_inference_requires_review")
             for row in rows:
                 for match in row["matches"]:
@@ -124,6 +126,6 @@ def claim_audit(draft, sources, *, references, trace):
             "omitted_claims": total - len(claims), "report_budget_utf8_bytes": MAX_REPORT_BYTES,
             "numeric_trace_truncated": trace["truncated"],
             "verification_scope": "verbatim_source_attribution_and_explicit_numeric_cues_only",
-            "limitation": "Clause segmentation is heuristic. Supported means verbatim attribution to a saved excerpt, "
-                          "not factual or scientific truth. Paraphrases, contradictions, population equivalence and methods "
+            "limitation": "Clause segmentation is heuristic. Supported means verbatim attribution in every cited saved "
+                          "source, not factual or scientific truth. Paraphrases, contradictions, population equivalence and methods "
                           "need human or separately authorized semantic review. Page locations are unavailable in text-only sources."}
