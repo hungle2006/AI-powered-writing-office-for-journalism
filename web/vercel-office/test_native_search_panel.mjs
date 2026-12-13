@@ -121,3 +121,20 @@ test('zero corpus sends only reviewed query and displayed provider list; metadat
  assert.match(n('result').textContent,/Candidate/);assert.match(n('status').textContent,/chưa đọc toàn văn/);
  assert.equal(n('run').disabled,true);
 });
+
+test('private runner submits exact approved query once, polls without repeating it',async()=>{
+ const calls=[];
+ const {panel,n}=fixture(async(name,payload)=>{
+  calls.push({name,payload});
+  if(name==='search_runner_status')return {enabled:true,mode:'private_owned_runner',destination:'owner/private'};
+  if(name==='search_runner_start')return {status:'queued',ticket:'signed',run_id:42};
+  return {status:'completed',run_id:42,results:[{title:'Candidate',url:'https://example.org/'}]};
+ });
+ panel.setUser({id:owner});n('mode').value='runner';n('mode').onchange();await n('check').onclick();
+ n('query').value='public query';n('query').oninput();n('consent').checked=true;n('consent').onchange();await n('run').onclick();
+ assert.equal(n('run').disabled,true);assert.equal(n('runner-poll').hidden,false);
+ await n('runner-poll').onclick();
+ assert.deepEqual(calls.map(x=>x.name),['search_runner_status','search_runner_start','search_runner_result']);
+ assert.equal(calls[1].payload.destination,'owner/private');assert.equal(calls[2].payload.ticket,'signed');
+ assert.match(n('result').textContent,/Candidate/);
+});

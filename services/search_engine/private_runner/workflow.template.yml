@@ -1,0 +1,44 @@
+# Copy to .github/workflows/office-research.yml ONLY in a private runner repo.
+name: Office private research
+on:
+  workflow_dispatch:
+    inputs:
+      query:
+        description: 'Explicit public search terms only'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: office-private-research
+  cancel-in-progress: false
+jobs:
+  search:
+    if: github.event.repository.private == true && github.ref == 'refs/tags/office-runner-v1'
+    runs-on: [self-hosted, linux, office-private-research]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run disposable SearXNG job
+        env:
+          OFFICE_PUBLIC_QUERY: ${{ inputs.query }}
+          SEARXNG_IMAGE: searxng/searxng@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581
+        run: |
+          set -euo pipefail
+          umask 077
+          export SEARXNG_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$SEARXNG_SECRET"
+          docker compose up -d
+          trap 'docker compose down -v --remove-orphans' EXIT
+          python3 run_private_query.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: office-result
+          path: result.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Clear temporary result
+        if: always()
+        run: rm -f result.json
