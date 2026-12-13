@@ -28,3 +28,17 @@ search snippet or registry title as claim evidence. No legacy data is deleted.
 ## Additional source read and keyless OpenAlex
 
 OFFICE_LIVE_OPENALEX_KEYLESS=1 opts into the shared anonymous budget only; no key or prepaid usage. An explicit second consent accepts a wiki:pageid or pmc:PMC identifier, never an arbitrary URL. Wikipedia returns an attributed introductory excerpt; PMC uses the existing separately gated OA license-checked engine. Neither stores a document. Browser rendering and SearXNG hosting still require isolated live acceptance.
+
+## Release checks and evidence boundaries
+
+`Zero Corpus live discovery smoke` runs the real keyless Python adapters on
+GitHub's runner for three fixed public topics, with no provider credential,
+AI or database. It reports counts and per-provider failures, and attempts
+one independently selected public source read with a hash-only receipt.
+The smoke does not publish a report or persist any full document, and its
+success is not evidence of Vercel egress or of owner-login acceptance.
+
+Enable on Production only after verifying the owner session, exact consent,
+live provider outcomes, a real source receipt and no persistent storage.
+Keep paid or separately hosted providers off by default. No Web Browser,
+Common Crawl or extra provider is claimed to be available by this smoke.
