@@ -247,6 +247,41 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertEqual(source[match["start"]:match["end"]], match["text"])
         self.assertEqual(source[match["value_start"]:match["value_end"]], "74.736")
 
+    def test_numeric_trace_warns_on_explicit_as_of_date_mismatch(self):
+        source = "Dân số Việt Nam tại ngày 1/4/2024: 101112656 người."
+        self.project["sources"] = [{"title": "Test excerpt", "text": source}]
+        self.project["draft"] = "Tại thời điểm ngày 4/1/2024: 101112656 người [S1]."
+        report = self.invoke("review")
+        self.assertEqual(report["citation_audit"]["warning_lines"], 0)
+        self.assertTrue(report["requires_human_review"])
+        row = next(x for x in report["numeric_trace"]["items"] if x["value"] == "101112656")
+        self.assertEqual(row["status"], "numeric_context_requires_review")
+        self.assertEqual(row["context_warnings"], ["different_explicit_as_of_date"])
+        self.assertEqual(row["explicit_as_of_date"], "2024-01-04")
+        match, = row["matches"]
+        self.assertEqual(match["explicit_as_of_date"], "2024-04-01")
+        self.assertEqual(source[match["value_start"]:match["value_end"]], "101112656")
+
+    def test_as_of_date_requires_two_unambiguous_local_cues(self):
+        from scientific_review import numeric_trace
+        source = "Tính đến ngày 1/4/2024: 101112656 người."
+        examples = [
+            ("As of 2024-04-01: 101112656 people [S1].", source),
+            ("Tại ngày 01/04/2024: 101112656 người [S1].", source),
+            ("As of 4/1/2024: 101112656 people [S1].", source),
+            ("Tại ngày 31/4/2024: 101112656 người [S1].", source),
+            ("Tại ngày 2/4/2024; 101112656 người [S1].", source),
+            ("Tại ngày 2/4/2024 và tại ngày 3/4/2024: 101112656 người [S1].", source),
+            ("Tại ngày 2/4/2024: 101112656 người [S1].", "Năm 2024: 101112656 người."),
+            ("As of 2024-02-30: 101112656 people [S1].", source),
+        ]
+        for draft, snippet in examples:
+            with self.subTest(draft=draft, snippet=snippet):
+                row = next(x for x in numeric_trace(draft, [("S1", "", snippet)])["items"]
+                           if x["value"] == "101112656")
+                self.assertEqual(row["status"], "literal_match")
+                self.assertNotIn("explicit_as_of_date", row)
+
     def test_numeric_trace_repeated_values_do_not_mask_a_warning(self):
         from scientific_review import numeric_trace
         sources = [("S1", "", "20 kg. 20 days."), ("S2", "", "20 kg.")]

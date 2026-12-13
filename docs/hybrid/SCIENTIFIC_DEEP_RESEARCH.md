@@ -24,6 +24,25 @@ Native Search index, not arbitrary Internet crawling.
   separately approve each query, reopen without replay, and confirm that
   a single verified configured Free Only model call is the maximum on this plan.
 
+
+## Production check: two publishers · 2026-12-13
+
+On GitHub main and canonical Production `d4ab022` (Vercel deployment
+`dpl_Hvs67Qp8kCpVzZqB2dDbkgP3SEx9`), Sofia ran separately approved public
+queries `SP.POP.TOTL` and `dân số Việt Nam 1/4/2024` against the four-entry
+index. The saved excerpts record World Bank WDI's 2024 figure of 100,987,686
+people and the Government Portal's report of the GSO count of 101,112,656
+people on 1 April 2024. They are different reference periods, not
+independent corroboration of one measurement.
+
+The workflow reached 5/5 with 1 attempt per node after reopening.
+Mia made one Google Gemini `gemini-3.5-flash-lite` Free Only call (654 input
+and 321 output tokens, as reported). Eva matched both cited counts and kept
+one opening-line citation warning. Iris downloaded a Markdown draft
+(SHA-256 `e0fcd579c4ce9028a809e78918de53e7e036e88ce456883099dc2b5eb79ac649`),
+not an approved publication. This verifies the bounded two-round route,
+not Internet-wide retrieval, autonomous follow-up, or claim-level verification.
+
 ---
 
 # Native Search production update · 2026-12-11
