@@ -484,7 +484,7 @@
     {
       "path": "index.html",
       "size": 17393,
-      "sha1": "92eb5f1a1aabc42da79f5005bf10590ae51af66b"
+      "sha1": "45770f44769cb7575649088790d06c3030aa3c53"
     },
     {
       "path": "live-ai.css",
@@ -548,8 +548,8 @@
     },
     {
       "path": "performance.css",
-      "size": 4994,
-      "sha1": "cc30f092b9bf8bbf325db327fb28f08be4515420"
+      "size": 5250,
+      "sha1": "7d79143636734900ae3121373d6e8fc7552e24ac"
     },
     {
       "path": "replay.mjs",

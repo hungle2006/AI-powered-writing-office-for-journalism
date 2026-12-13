@@ -62,7 +62,8 @@ html body.studio-shell-v2.editorial-studio #office-panel > .stage .studio-dock {
   border: 1px solid var(--studio-border) !important;
   border-radius: var(--radius-xl) !important;
 }
-html body.studio-shell-v2.editorial-studio #office-panel .studio-dock > .dock-group {
+html body.studio-shell-v2.editorial-studio #office-panel .studio-dock > .dock-group,
+html body.studio-shell-v2.editorial-studio #office-panel .studio-dock > .dock-group:has(> #reset):has(> #face-view) {
   display: flex !important;
   flex-wrap: wrap;
   justify-content: center;
@@ -81,4 +82,8 @@ html body.studio-shell-v2.editorial-studio #office-panel .studio-dock :is(#reset
 html body.studio-shell-v2.editorial-studio #office-panel .studio-dock #motion-toggle[aria-pressed="true"] {
   background: #ffad9229 !important;
   color: var(--studio-accent) !important;
+}
+
+html body.studio-shell-v2.editorial-studio #office-panel > .stage .studio-dock #light {
+  min-height: var(--studio-control) !important;
 }
