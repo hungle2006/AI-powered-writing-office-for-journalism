@@ -110,3 +110,64 @@ class RunnerTest(unittest.TestCase):
                                  {"status":expected,"run_id":42})
         with self.assertRaises(r.RunnerProblem):
             r.dispatch("search_runner_result",d,OWNER,ENV,lambda *a:self.fail("Expired approval must not call GitHub"),clock=lambda:10)
+
+    def test_runner_artifact_must_be_for_this_run_and_match_reported_digest(self):
+        query_hash="c"*64
+        buf=io.BytesIO()
+        with zipfile.ZipFile(buf,"w") as archive:
+            archive.writestr("result.json",json.dumps({
+                "schema":"office.private-runner-discovery.v1","query_sha256":query_hash,
+                "results":[{"title":"Verified fixture","url":"https://example.org/"}]}))
+        payload=buf.getvalue()
+        artifact={"id":8,"name":"office-result","expired":False,"size_in_bytes":len(payload),
+                  "digest":"sha256:"+hashlib.sha256(payload).hexdigest(),
+                  "workflow_run":{"id":42,"head_sha":"b"*40}}
+        d={"action":"search_runner_result","expected_owner":OWNER,"consent":True,
+           "ticket":r.seal({"owner":OWNER,"repo":"owner/private","sha":"b"*40,"run":42,
+                           "query_sha256":query_hash,"expires":10},bytes.fromhex("a"*64))}
+        for rows, body, expected, calls in (
+            ([artifact],payload,"completed",1),
+            ([artifact],payload+b"extra",502,1),
+            ([{**artifact,"expired":True}],payload,"expired",0),
+            ([{**artifact,"workflow_run":{"id":43,"head_sha":"b"*40}}],payload,409,0),
+            ([{**artifact,"digest":"md5:invalid"}],payload,502,0),
+            ([artifact,{**artifact,"expired":True}],payload,502,0),
+            ([None,artifact],payload,502,0),
+        ):
+            downloads=[]
+            def transport(repo,token,path,**kwargs):
+                if path=="/actions/runs/42":
+                    return {"id":42,"head_sha":"b"*40,"workflow_id":9,"run_attempt":1,
+                            "event":"workflow_dispatch","status":"completed","conclusion":"success"}
+                if path.endswith("artifacts?per_page=10"):return {"artifacts":rows}
+                if path.endswith("/zip"):return "fixture"
+                return start_preflight(repo,path)
+            def download(location):
+                downloads.append(location)
+                return body
+            with self.subTest(expected=expected,calls=calls):
+                if isinstance(expected,int):
+                    with self.assertRaises(r.RunnerProblem) as err:
+                        r.dispatch(d["action"],d,OWNER,ENV,transport,download,clock=lambda:9)
+                    self.assertEqual(err.exception.status,expected)
+                else:
+                    result=r.dispatch(d["action"],d,OWNER,ENV,transport,download,clock=lambda:9)
+                    self.assertEqual(result["status"],expected)
+                self.assertEqual(len(downloads),calls)
+
+    def test_bad_candidate_or_queue_contract_fails_closed(self):
+        for value in (None,False,12,[],{},"http://example.org"):
+            buf=io.BytesIO()
+            with zipfile.ZipFile(buf,"w") as archive:
+                archive.writestr("result.json",json.dumps({
+                    "schema":"office.private-runner-discovery.v1","query_sha256":"c"*64,
+                    "results":[{"title":"Invalid","url":value}]}))
+            with self.assertRaises(r.RunnerProblem):r.decode_result(buf.getvalue(),"c"*64)
+        d={"action":"search_runner_start","expected_owner":OWNER,"consent":True,
+           "query":"public topic","destination":"owner/private"}
+        def transport(repo,token,path):
+            if path.endswith("runs?per_page=10"):return {"workflow_runs":[None]}
+            return start_preflight(repo,path)
+        with self.assertRaises(r.RunnerProblem) as err:
+            r.dispatch(d["action"],d,OWNER,ENV,transport,claim=lambda:self.fail("No claim for malformed queue"))
+        self.assertEqual(err.exception.status,502)
