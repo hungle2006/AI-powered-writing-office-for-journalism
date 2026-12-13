@@ -9,7 +9,7 @@ import re
 import time
 from html.parser import HTMLParser
 from urllib.parse import urlencode, quote, urlsplit
-from live_search import safe_url, get_raw, get_json, doi_url, Unavailable
+from live_search import safe_url, get_raw, get_json, doi_url, title as bounded_title, Unavailable
 
 UA="AIWritingOffice"
 HEADERS={"User-Agent":UA+"/1.0 (explicit public source retrieval)","Accept-Encoding":"identity"}
@@ -152,17 +152,47 @@ def archive_lookup(url,json_transport=get_json,raw_transport=get_raw):
     return {"title":"Common Crawl archive lookup","url":url,"excerpt":note,"verification":"lookup_only_not_evidence","method":"common_crawl_index"}
 
 def unpaywall(doi,env,json_transport=get_json):
+    from scientific_runtime import doi as canonical_doi, EngineProblem
     email=env.get("OFFICE_LIVE_UNPAYWALL_CONTACT","")
     if not isinstance(email,str) or not re.fullmatch(r"[^\s@]{1,100}@[^\s@]{1,150}\.[A-Za-z]{2,24}",email):raise Unavailable("unpaywall_contact_not_configured")
-    if not doi_url(doi):raise ValueError("Invalid DOI")
+    try:
+        if canonical_doi(doi)!=doi.lower():raise ValueError("Invalid exact DOI")
+    except (EngineProblem,AttributeError):
+        raise ValueError("Invalid exact DOI") from None
     endpoint="https://api.unpaywall.org/v2/"+quote(doi,safe="/")+"?"+urlencode({"email":email})
     data=json_transport(endpoint,{**HEADERS,"Accept":"application/json"})
-    if not isinstance(data,dict) or not isinstance(data.get("doi"),str) or data["doi"].lower()!=doi.lower():raise ValueError("DOI mismatch")
-    location=data.get("best_oa_location") or {}
-    candidate=safe_url(location.get("url_for_landing_page") or location.get("url")) if isinstance(location,dict) else None
-    license_note=location.get("license") if isinstance(location,dict) else None
-    note="Open access reported: "+("yes" if data.get("is_oa") is True else "no")+". "+("Candidate: "+candidate if candidate else "No HTTPS location returned.")+" License metadata: "+str(license_note or "unknown")[:80]+". Not retrieved full text."
-    return {"title":str(data.get("title") or "Open access lookup")[:300],"url":doi_url(doi),"excerpt":note,"verification":"lookup_only_not_evidence","method":"unpaywall"}
+    if (not isinstance(data,dict) or not isinstance(data.get("doi"),str)
+        or data["doi"].lower()!=doi.lower() or type(data.get("is_oa")) is not bool):
+        raise ValueError("Invalid Open Access response")
+    is_oa=data["is_oa"]
+    location=data.get("best_oa_location")
+    candidate=None
+    if is_oa and isinstance(location,dict):
+        # The generic url may point directly at a PDF. This step presents only
+        # an explicit landing-page candidate; it never resolves or fetches it.
+        landing=safe_url(location.get("url_for_landing_page"))
+        if (landing and "*" not in landing and len("web:"+landing)<=2060
+            and not urlsplit(landing).path.lower().endswith(".pdf")
+            and landing!=safe_url(location.get("url_for_pdf"))):
+            license_name=location.get("license")
+            if not isinstance(license_name,str) or not re.fullmatch(
+                r"cc0|cc-by(?:-nc)?(?:-sa|-nd)?|public-domain|implied-oa",license_name
+            ):
+                license_name=None
+            version=location.get("version")
+            if version not in ("submittedVersion","acceptedVersion","publishedVersion"):version=None
+            candidate={"url":landing,"read_target":"web:"+landing,"reported_license":license_name,
+                       "version":version}
+    note="Unpaywall báo có bản truy cập mở." if is_oa else "Unpaywall không báo có bản truy cập mở."
+    if candidate:
+        note+="\nGiấy phép do Unpaywall báo: "+(candidate["reported_license"] or "chưa rõ")+"."
+        if candidate["version"]:note+="\nPhiên bản: "+candidate["version"]+"."
+        note+="\nMã để duyệt đọc trang nguồn riêng: "+candidate["read_target"]
+    elif is_oa:note+="\nKhông có trang nguồn HTTPS hợp lệ để đề xuất."
+    note+="\nĐây là metadata, chưa đọc tài liệu và chưa xác nhận giấy phép."
+    return {"title":bounded_title(data.get("title")) or "Tra cứu Open Access","url":doi_url(doi),
+            "excerpt":note,"verification":"lookup_only_not_evidence","method":"unpaywall",
+            "open_access":{"reported":is_oa,"candidate":candidate}}
 
 def retrieve(kind,ident,env):
     if kind=="web":
