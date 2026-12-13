@@ -28,7 +28,7 @@ body.settings-studio {height:auto;overflow:visible;font-size:15px;--settings-gap
 .settings-count small {display:block;font-size:12px;margin-top:5px;}
 .settings-layout {display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;align-items:start;}
 .settings-people,.settings-detail {background:#111a32d9!important;border:1px solid #7585ad38!important;border-radius:20px;box-shadow:0 12px 40px #00000012!important;}
-.settings-people {padding:18px 12px 12px;position:sticky;top:112px;}
+.settings-people {padding:18px 12px 12px;position:sticky;top:var(--studio-sticky-offset,128px);}
 .people-heading {display:flex;align-items:center;justify-content:space-between;padding:0 6px;margin-bottom:16px;}
 .people-heading h2 {font-size:15px;font-weight:600;margin:0;}
 .people-heading>span {font-size:12px;color:var(--galaxy-muted)!important;background:#27314a!important;border-radius:6px;padding:1px 7px;}
@@ -99,7 +99,6 @@ html body.settings-studio .fallback-test button {font-size:12px;padding:8px 12px
  .settings-studio .settings-header {grid-template-columns:1fr auto;height:auto;gap:12px;}
  .settings-studio .workspace-nav {order:3;grid-column:1/-1;width:100%;justify-content:center;}
  .settings-layout {grid-template-columns:220px minmax(0,1fr);gap:16px;}
- .settings-people {top:166px;}
  .person-heading {padding:22px;}
  #settings-form {padding:20px 22px 0;}
  .connection-grid {gap:14px;}
@@ -308,100 +307,6 @@ html body.agent-studio .result-paper #result-empty svg {color:var(--ec-cyan)!imp
  html body:is(.editorial-studio,.agent-studio,.settings-studio,.mirror-cloud) :is(input,textarea,select) {font-size:16px;}
 }
 @media(prefers-reduced-motion:reduce) {html body:is(.editorial-studio,.agent-studio,.settings-studio,.mirror-cloud) button {transition:none!important;}}
-
-
-/* Settings workspace: viewport-fit desktop v4 — 20261203 */
-@media (min-width:1024px) and (min-height:480px) {
- html:has(> body.settings-studio) {height:100%;overflow:hidden!important;}
- html body.settings-studio {
-  display:flex!important;flex-direction:column!important;align-items:stretch!important;
-  width:100%;height:100dvh!important;min-height:0!important;max-height:100dvh!important;
-  margin:0!important;padding:0!important;gap:0!important;overflow:hidden!important;box-sizing:border-box;
- }
- html body.settings-studio .settings-header {
-  position:relative!important;top:auto!important;flex:0 0 auto!important;
-  width:calc(100% - 32px)!important;max-width:1600px;min-height:60px!important;height:auto!important;
-  margin:10px auto 0!important;padding:8px 16px!important;gap:12px!important;
- }
- html body.settings-studio .settings-header .workspace-nav a {min-height:38px;padding:7px 12px;}
- html body.settings-studio .settings-shell {
-  display:flex!important;flex-direction:column!important;flex:1 1 0!important;
-  width:100%;max-width:1600px;min-width:0;min-height:0!important;height:auto!important;
-  margin:0 auto!important;padding:14px 16px 12px!important;gap:12px!important;overflow:hidden!important;
-  box-sizing:border-box;
- }
- html body.settings-studio .settings-page-heading {flex:0 0 auto;min-width:0;gap:16px;margin:0!important;}
- html body.settings-studio .settings-page-heading h1 {font-size:clamp(22px,2vw,28px);line-height:1.15;margin:3px 0 4px;}
- html body.settings-studio .settings-page-heading p {font-size:13px;line-height:1.4;margin:0;}
- html body.settings-studio .settings-page-heading .eyebrow {font-size:10px;}
- html body.settings-studio .settings-count {padding:8px 14px;gap:10px;border-radius:12px;}
- html body.settings-studio .count-graphic {width:34px;height:34px;}
- html body.settings-studio .count-graphic svg {width:21px;height:21px;}
- html body.settings-studio .settings-count strong {font-size:23px;}
- html body.settings-studio .settings-count small {font-size:11px;margin-top:2px;}
- html body.settings-studio .settings-layout {
-  display:grid!important;grid-template-columns:clamp(185px,17vw,244px) minmax(0,1fr)!important;
-  flex:1 1 0!important;min-height:0!important;min-width:0;gap:14px;align-items:stretch!important;overflow:hidden!important;
- }
- html body.settings-studio :is(.settings-people,.settings-detail) {
-  position:relative!important;inset:auto!important;display:flex!important;flex-direction:column!important;
-  min-height:0!important;min-width:0!important;height:100%!important;max-height:100%!important;overflow:hidden!important;
- }
- html body.settings-studio .settings-people {padding:12px 10px 8px!important;gap:8px;}
- html body.settings-studio .people-heading {flex:none;margin:0;padding:0 4px;}
- html body.settings-studio .search-control {flex:none;margin:0 2px;}
- html body.settings-studio .search-control input {height:38px!important;min-height:38px!important;}
- html body.settings-studio .search-control>svg {top:11px;}
- html body.settings-studio .settings-people-list {
-  flex:1 1 0!important;min-height:0!important;max-height:none!important;overflow:auto!important;
-  grid-auto-rows:max-content;align-content:start;gap:4px;overscroll-behavior:contain;
- }
- html body.settings-studio .person-button {min-height:46px;padding:6px 8px;gap:8px;}
- html body.settings-studio .person-initials {width:29px;height:29px;}
- html body.settings-studio .people-caption {flex:none;margin:0;padding:7px 4px 0;}
- html body.settings-studio .person-heading {flex:0 0 auto!important;padding:12px 18px!important;gap:10px;}
- html body.settings-studio .person-avatar {width:40px;height:40px;border-radius:12px;font-size:15px;}
- html body.settings-studio .person-heading h2 {font-size:21px;margin:1px 0 0;}
- html body.settings-studio #settings-form {
-  display:flex!important;flex-direction:column!important;flex:1 1 0!important;min-height:0!important;min-width:0;
-  padding:12px 16px 0!important;gap:10px;overflow:hidden!important;
- }
- html body.settings-studio .connection-grid {
-  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  align-content:start;align-items:start;flex:1 1 0!important;min-height:0!important;min-width:0;
-  gap:12px!important;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain;
-  scrollbar-width:thin;scrollbar-color:#61759c77 transparent;padding:2px 2px 4px;
- }
- html body.settings-studio .connection-card {padding:12px 14px!important;min-width:0;align-self:start;border-radius:13px;}
- html body.settings-studio .connection-heading {margin:0 0 9px!important;gap:8px;}
- html body.settings-studio .connection-symbol {width:32px;height:32px;}
- html body.settings-studio .connection-symbol svg {width:18px;height:18px;}
- html body.settings-studio .connection-heading h3 {font-size:15px;}
- html body.settings-studio .connection-heading p {font-size:11px;}
- html body.settings-studio .connection-card label {font-size:12px;margin:8px 0 4px!important;}
- html body.settings-studio .connection-card :is(input,select) {height:38px!important;min-height:38px!important;padding:7px 10px!important;font-size:13px;}
- html body.settings-studio .settings-options {flex:0 0 auto!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;margin:0!important;}
- html body.settings-studio .setting-switch {padding:8px 12px!important;gap:8px;}
- html body.settings-studio .setting-switch+.setting-switch {border-top:0!important;border-left:1px solid #7585ad30!important;}
- html body.settings-studio .setting-switch small {font-size:10px;line-height:1.3;margin:2px 0 0;}
- html body.settings-studio .settings-actions {flex:0 0 auto!important;gap:8px;padding:0 0 10px!important;margin:0!important;}
- html body.settings-studio .settings-actions button {min-height:38px!important;padding:7px 12px!important;}
- html body.settings-studio .settings-help {flex:0 0 auto!important;min-height:0;max-height:25dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 16px!important;}
- html body.settings-studio .settings-help summary {min-height:34px!important;padding:8px 0!important;}
- html body.settings-studio .settings-help-content {padding:0 0 10px;}
-}
-@media (min-width:1024px) and (min-height:480px) and (max-height:680px) {
- html body.settings-studio .settings-shell {padding-top:8px!important;gap:8px!important;}
- html body.settings-studio .settings-header {margin-top:6px!important;padding-block:5px!important;min-height:52px!important;}
- html body.settings-studio .settings-page-heading .eyebrow {display:none;}
- html body.settings-studio .settings-page-heading h1 {font-size:22px;}
- html body.settings-studio .settings-count {padding:5px 10px;}
- html body.settings-studio .person-heading {padding:7px 14px!important;}
- html body.settings-studio .person-avatar {width:34px;height:34px;}
- html body.settings-studio #settings-form {padding:8px 12px 0!important;gap:6px;}
- html body.settings-studio .settings-actions {padding-bottom:6px!important;}
- html body.settings-studio .setting-switch {padding:5px 10px!important;}
-}
 
 
 /* Settings mobile navigation sync v6 — 20261203 */
@@ -616,14 +521,89 @@ html body.settings-studio #live-approved {overflow-wrap:anywhere;}
 html body.settings-studio :is(.connection-advanced,.backup-connection)>summary:focus-visible {
  outline:2px solid #c6d8fe;outline-offset:2px;border-radius:6px;
 }
-@media(min-width:1024px) and (min-height:480px){
- html body.settings-studio .settings-detail {overflow:auto!important;overscroll-behavior:contain;scrollbar-width:thin;}
- html body.settings-studio #settings-form {flex:0 0 auto!important;overflow:visible!important;}
- html body.settings-studio .connection-grid {flex:0 0 auto!important;overflow:visible!important;}
- html body.settings-studio .settings-help {max-height:none;overflow:visible;}
-}
 @media(max-width:480px){
  html body.settings-studio .settings-people-list {grid-template-columns:repeat(2,minmax(0,1fr));}
  html body.settings-studio .person-button {min-height:48px;text-align:start;}
  html body.settings-studio .person-label small,html body.settings-studio .people-caption {display:block;}
+}
+
+/* This page scrolls once. Only the roster scrolls independently, below its
+   own heading/search and below the measured global-navigation boundary. */
+html body.settings-studio .settings-shell {
+ width:min(calc(100% - 32px),var(--studio-content-wide,1280px));
+ max-width:none;min-height:0;overflow:visible;padding:var(--page-top-offset,24px) 0 40px;
+}
+html body.settings-studio .settings-layout {
+ grid-template-columns:minmax(196px,240px) minmax(0,1fr);align-items:start;
+}
+html body.settings-studio .settings-people {
+ top:var(--studio-sticky-offset,128px);display:grid;gap:10px;padding:14px 12px;
+ min-width:0;align-self:start;
+}
+html body.settings-studio :is(.people-heading,.search-control,.people-caption) {margin:0;}
+html body.settings-studio .settings-people-list {
+ min-height:0;max-height:clamp(156px,calc(100dvh - var(--studio-sticky-offset,128px) - 150px),34rem);
+ align-content:start;overflow-y:auto;overflow-x:hidden;padding:3px;scrollbar-gutter:stable;
+}
+html body.settings-studio .settings-detail {overflow:visible;min-width:0;}
+html body.settings-studio .person-heading {
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;
+ position:static;inset:auto;margin:0;min-width:0;padding:18px clamp(12px,2vw,24px);gap:8px 12px;
+}
+html body.settings-studio .person-heading>div{min-width:0;overflow-wrap:anywhere}
+html body.settings-studio .person-avatar {width:42px;height:42px;border-radius:12px;}
+html body.settings-studio .person-live-link {
+ display:flex;align-items:center;justify-content:center;max-width:100%;
+ min-height:44px;grid-column:4;grid-row:1;padding:8px 10px;text-align:center;
+}
+html body.settings-studio .person-tag {
+ grid-column:3;grid-row:1;justify-self:end;margin:0;white-space:nowrap;font-size:12px;
+}
+html body.settings-studio #live-heading {scroll-margin-block-start:12px;}
+html body.settings-studio .settings-count {
+ min-width:0;padding:10px 12px;gap:10px;
+ background:var(--studio-surface,#172438)!important;border-color:var(--studio-border,#455b76)!important;
+}
+html body.settings-studio .settings-count strong {color:var(--studio-ink,#f0f4fc)!important;white-space:nowrap;}
+html body.settings-studio .settings-count small {max-width:none;font-size:12px;}
+html body.settings-studio .count-graphic {flex:none;}
+html body.settings-studio .settings-free-callout {
+ display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 11px;margin:14px 0 0;
+ padding:13px;border:1px solid #67908c;border-radius:10px;background:#172e39;color:var(--studio-ink,#edf4ff);
+}
+html body.settings-studio .settings-free-callout svg {width:20px;height:20px;color:#a3e9db;}
+html body.settings-studio .settings-free-callout p {margin:3px 0 0;font-size:13px;line-height:1.5;}
+html body.settings-studio .settings-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;}
+html body.settings-studio #save-status {flex:1 0 min(100%,22ch);max-width:none;}
+html body.settings-studio .settings-detail :is(button,select,input:not([type=checkbox]),.settings-help summary,.fallback-heading) {min-height:44px;}
+html body.settings-studio .settings-save {
+ color:var(--studio-ink-on-accent,#2d1a17)!important;
+ border-color:var(--studio-accent,#ffad92)!important;background:var(--studio-accent,#ffad92)!important;
+}
+html body.settings-studio .settings-save:disabled {opacity:.72;cursor:not-allowed;}
+html body.settings-studio .connection-card :is(input,select):disabled {opacity:.66;}
+html body.settings-studio .settings-detail .backup-connection {
+ background:var(--studio-surface,#172438)!important;border-color:var(--studio-border,#455b76)!important;box-shadow:none!important;
+}
+html body.settings-studio .backup-connection .connection-symbol {color:#a3e9db!important;}
+html body.settings-studio .settings-count .count-graphic {color:#a3e9db!important;background:#223c4b!important;}
+@media(max-width:840px) {
+ html body.settings-studio .settings-layout {grid-template-columns:minmax(0,1fr);}
+ html body.settings-studio .settings-people {position:static;}
+ html body.settings-studio .settings-people-list {max-height:190px;overscroll-behavior:auto;}
+}
+@media(max-width:580px) {
+ html body.settings-studio .settings-shell {width:calc(100% - 24px);padding-top:var(--page-top-offset,16px);}
+ html body.settings-studio .settings-page-heading {display:grid;gap:10px;justify-items:start;margin-bottom:16px;}
+ html body.settings-studio .settings-count {display:flex;padding:6px 9px;min-height:38px;}
+ html body.settings-studio .settings-count .count-graphic {display:none;}
+ html body.settings-studio .settings-count strong {display:inline-block;font-size:1.125rem;}
+ html body.settings-studio .settings-count strong span {font-size:.82rem;}
+ html body.settings-studio .settings-count small {display:inline;margin:0 0 0 5px;}
+ html body.settings-studio .settings-people-list {max-height:146px;}
+ html body.settings-studio .person-heading {grid-template-columns:auto minmax(0,1fr) auto;}
+ html body.settings-studio .person-live-link {grid-column:1/-1;grid-row:2;justify-self:stretch;margin-inline:0!important;}
+ html body.settings-studio #save-status {flex-basis:100%;}
+ html body.settings-studio .settings-actions :is(#export,#vault-remove) {flex:1 1 8rem;white-space:normal;}
+ html body.settings-studio .settings-actions #vault-save {width:100%;}
 }

@@ -1,7 +1,10 @@
 /* Cloud workspace polish — scoped to cloud.html; no API or shared theme changes. */
 html body.mirror-cloud.cloud-refined { --cloud-page-gap:12px; }
-html body.mirror-cloud.cloud-refined .cloud.cloud-shell { display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:var(--cloud-page-gap)!important;min-height:0!important;max-width:1600px!important;overflow-y:auto!important;overflow-x:hidden!important;padding-block:12px max(14px,env(safe-area-inset-bottom))!important;scrollbar-width:thin;scrollbar-color:#64789b #152036; }
-html body.mirror-cloud.cloud-refined .cloud .connection-bar { flex:0 0 auto!important;margin:0!important;min-height:38px!important; }
+html body.mirror-cloud.cloud-refined .cloud.cloud-shell { display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:var(--cloud-page-gap)!important;min-height:0!important;max-width:1600px!important;overflow-y:auto!important;overflow-x:hidden!important;padding-block:var(--page-top-offset,28px) max(var(--space-4,16px),env(safe-area-inset-bottom))!important;scrollbar-width:thin;scrollbar-color:#64789b #152036; }
+html body.mirror-cloud.cloud-refined .cloud .connection-bar { flex:0 0 auto!important;margin:0!important;min-height:44px!important;box-sizing:border-box;
+ padding:var(--space-2,8px) var(--space-3,12px)!important;gap:var(--space-2,8px);
+ border:1px solid var(--studio-border,#576f93)!important;border-radius:var(--radius-md,12px)!important;
+ background:var(--studio-surface,#182740)!important;color:var(--studio-ink,#eef4ff)!important; }
 html body.mirror-cloud.cloud-refined .cloud #workspace:not([hidden]) { display:flex!important;flex-direction:column!important;justify-content:flex-start!important;gap:12px!important;flex:1 0 auto!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;background:transparent!important;border:0!important;box-shadow:none!important; }
 html body.mirror-cloud.cloud-refined #workspace .workspace-heading { display:flex!important;flex:0 0 auto;align-items:center;justify-content:space-between;gap:12px;padding:3px 2px!important;margin:0!important; }
 html body.mirror-cloud.cloud-refined #workspace .workspace-heading h1 { font-size:clamp(21px,2vw,27px)!important;line-height:1.2;margin:3px 0 0!important;color:#edf2ff!important; }
@@ -113,7 +116,7 @@ html body.mirror-cloud.cloud-refined [hidden] { display:none!important; }
 /* Signed-out entry: different controls and layout from the authenticated workspace. */
 .cloud-refined .cloud #auth.cloud-entry {
  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.07fr);
- align-self:center;flex:0 0 auto;width:100%;min-width:0;max-width:56rem;margin:auto 0;padding:0;
+ align-self:center;flex:0 0 auto;width:100%;min-width:0;max-width:56rem;margin:clamp(12px,3vw,32px) 0 var(--space-6,32px);padding:0;
  border:1px solid #5a6b8e;border-radius:24px;overflow:hidden;
  color:#eff4ff;background:linear-gradient(145deg,#1a2740,#151f34 60%);box-shadow:0 22px 56px #070b1490;
 }
@@ -123,7 +126,7 @@ html body.mirror-cloud.cloud-refined [hidden] { display:none!important; }
  background:radial-gradient(ellipse at 40% 36%,#405281 0,transparent 67%),linear-gradient(145deg,#302d51,#1b3546);
  border-inline-end:1px solid #556786;
 }
-.cloud-entry-label {display:block;color:#c6c6ff;font-size:.68rem;line-height:1.4;letter-spacing:.13em;font-weight:750}
+.cloud-entry-label {display:block;color:#c6c6ff;font-size:.75rem;line-height:1.4;letter-spacing:.13em;font-weight:750}
 .cloud-entry-art {display:block;width:min(100%,320px);height:auto;margin-inline:auto}
 .cloud-entry-story h2 {margin:0;color:#f0f4ff;font-size:clamp(1.5rem,2.3vw,2.05rem);line-height:1.16;letter-spacing:-.035em;text-wrap:balance}
 html body.cloud-refined .cloud-entry :is(.cloud-entry-story p,.cloud-entry-intro) {
@@ -165,7 +168,7 @@ html body.cloud-refined .cloud-entry-back {
 html body.cloud-refined .cloud-entry-back:hover {color:#f1f6ff!important;text-decoration:underline!important}
 html body.cloud-refined .cloud-entry a:focus-visible {outline:2px solid #a6d8ff!important;outline-offset:3px!important}
 @media(max-width:700px) {
- .cloud-refined .cloud #auth.cloud-entry {grid-template-columns:minmax(0,1fr);max-width:31rem;border-radius:18px;margin:8px 0 auto}
+ .cloud-refined .cloud #auth.cloud-entry {grid-template-columns:minmax(0,1fr);max-width:31rem;border-radius:18px;margin:var(--space-2,8px) 0 var(--space-4,16px)}
  .cloud-entry-story {display:none}
 }
 @media(max-height:550px) {
@@ -249,4 +252,10 @@ html body.mirror-cloud.cloud-refined #workspace #scientific-panel .science-card:
 @media(max-width:900px){
  html body.mirror-cloud.cloud-refined #workspace #project .project-content,
  html body.mirror-cloud.cloud-refined #workspace #project .cloud-draft{flex:0 0 auto!important}
+}
+
+html body.mirror-cloud.cloud-refined .cloud .connection-bar p{margin:0;color:inherit;font-size:.875rem;line-height:1.4}
+html body.mirror-cloud.cloud-refined .cloud .connection-bar .connection-caption{font-size:.75rem}
+@media(max-width:800px){
+ html body.mirror-cloud.cloud-refined .cloud.cloud-shell{padding-block-start:var(--page-top-offset,16px)!important}
 }

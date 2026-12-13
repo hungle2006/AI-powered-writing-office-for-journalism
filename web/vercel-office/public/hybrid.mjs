@@ -139,7 +139,12 @@ function renderList({ resetScroll = false } = {}) {
     fragment.append(row);
   }
   if (!matches.length) {
-    fragment.append(el('p', state.items.length ? 'Không tìm thấy tệp phù hợp.' : 'Chưa có tệp. Chọn tệp hoặc thư mục để bắt đầu.', 'desk-list-empty'));
+    if (state.items.length) fragment.append(el('p', 'Không tìm thấy tệp phù hợp.', 'desk-list-empty'));
+    else {
+      const empty = el('p', undefined, 'desk-empty desk-empty-files');
+      empty.append(el('strong', 'Chưa có tài liệu'), el('span', 'Chọn tệp hoặc thư mục để bắt đầu phân tích cục bộ.'));
+      fragment.append(empty);
+    }
   }
   $('file-count').textContent = query
     ? number.format(matches.length) + ' tệp phù hợp' + (matches.length > DISPLAY_LIMIT ? ' · chỉ hiện 300 tệp đầu' : '')
@@ -216,6 +221,37 @@ function show(results) {
   const output = $('output');
   output.replaceChildren(list);
   output.scrollTop = 0;
+}
+
+// The drop zone delegates to the same reset path as the file picker.
+const picker = document.querySelector('.pick');
+const dropHint = $('desk-drop-hint');
+if (picker && dropHint) {
+  const carriesFiles = event => Array.from(event.dataTransfer?.types || []).includes('Files');
+  const stopDrag = () => { picker.removeAttribute('data-drag-active'); dropHint.textContent = ''; };
+  for (const type of ['dragenter','dragover']) picker.addEventListener(type, event => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = state.busy ? 'none' : 'copy';
+    if (state.busy || picker.dataset.dragActive) return;
+    picker.dataset.dragActive = 'true';
+    dropHint.textContent = 'Thả tệp để thay danh sách tài liệu.';
+  });
+  picker.addEventListener('dragleave', event => {
+    if (!event.relatedTarget || !picker.contains(event.relatedTarget)) stopDrag();
+  });
+  picker.addEventListener('drop', event => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    stopDrag();
+    if (state.busy) return;
+    const transfer = event.dataTransfer;
+    if (Array.from(transfer.items || []).some(item => item.webkitGetAsEntry?.()?.isDirectory)) {
+      dropHint.textContent = 'Dùng nút Chọn thư mục để mở thư mục.';
+      return;
+    }
+    if (transfer.files.length) reset(transfer.files);
+  });
 }
 
 for (const id of ['folder', 'files']) {

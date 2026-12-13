@@ -200,3 +200,23 @@ body.agent-studio #agent-workspace {
   .decision-methods {grid-template-columns:minmax(0,1fr)}
   .decision-method .workflow-actions,.decision-history .workflow-actions {grid-template-columns:minmax(0,1fr)}
 }
+
+/* Keep the Google gate and its status in the same reading order, closer to
+   the compose/Harness switch. Auth visibility stays owned by agent.mjs. */
+html body.agent-studio .agent-coordination-intro {gap:10px;}
+html body.agent-studio .agent-heading .eyebrow {font-size:.75rem;}
+html body.agent-studio #agent-auth:not([hidden]) {
+ margin:clamp(12px,3vh,30px) auto auto;width:min(900px,100%);max-height:none;
+}
+html body.agent-studio #agent-auth :is(.auth-story,.auth-form) {
+ padding:clamp(18px,2.6vw,34px);gap:10px;
+}
+html body.agent-studio #agent-auth :is(.story-tags span,.auth-story p,.auth-form p) {font-size:.8rem;}
+html body.agent-studio #agent-auth .auth-art {max-height:98px;}
+@media(max-width:800px) {
+ html body.agent-studio #agent-auth:not([hidden]) {margin:8px auto 0;}
+ html body.agent-studio .agent-heading {flex-wrap:wrap;gap:7px 12px;}
+ html body.agent-studio .agent-status-group {max-width:100%;}
+ html body.agent-studio #agent-auth :is(.auth-story,.auth-form) {padding:16px 18px;}
+ html body.agent-studio #agent-auth .auth-story h2 {font-size:1.25rem;}
+}
