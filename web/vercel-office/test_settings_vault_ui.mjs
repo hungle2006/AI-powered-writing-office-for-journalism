@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 const source=await readFile(new URL('./public/settings-studio.mjs',import.meta.url),'utf8');
 const html=await readFile(new URL('./public/ai-settings.html',import.meta.url),'utf8');
 const tick=()=>new Promise(r=>setImmediate(r));
-const ids=['settings-form','vault-status','vault-login','vault-retry','vault-card','vault-badge','vault-config','vault-details','vault-technical','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','search','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
+const ids=['settings-form','vault-status','vault-login','vault-retry','vault-card','vault-badge','vault-config','vault-details','vault-technical','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','people-caption','search','fallback-details','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
 function fixture({enabled=true,initialStatus=200,providers,testProviders}={}){
  const el=(tag='')=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},dispatchEvent(e){this.events[e.type]?.(e)},setAttribute(){},replaceChildren(...c){this.children=c.flatMap(v=>v?.tag==='fragment'?v.children:[v])},append(...c){this.children.push(...c)},add(c){this.children.push(c)},querySelectorAll(t){return this.children.filter(x=>x.tag===t)},querySelector(t){return this.children.find(x=>'.'+x.className===t)}});
  const n=Object.fromEntries(ids.map(id=>[id,Object.assign(el(),{id})])),calls=[];
@@ -110,4 +110,25 @@ test('Cloudflare key reuse hint is restricted to same account and slot',async()=
  n['primary-model'].value=other+'/@cf/openai/gpt-oss-20b';n['settings-form'].events.input({target:n['primary-model']});assert.equal(n['primary-api-key'].placeholder,'Nhập khóa API mới');assert.match(n['primary-key-status'].textContent,/Không dùng lại khóa/);
  n['fallback-provider'].value='Cloudflare Workers AI';n['fallback-model'].value=model;n['settings-form'].events.input({target:n['fallback-model']});assert.equal(n['fallback-api-key'].placeholder,'Nhập khóa API mới');
  assert.equal(calls.length,2);
+});
+
+
+test('roster searches names and Vietnamese roles without accents and explains no matches',async()=>{
+ const {n,calls}=fixture();await tick();
+ n.search.value='nghien cuu';n.search.events.input();
+ assert.equal(n.people.children.length,1);assert.equal(n.people.children[0].dataset.index,'1');
+ assert.equal(n['people-caption'].textContent,'1 / 12 nhân sự');
+ n.search.value='khong co';n.search.events.input();assert.match(n.people.children[0].textContent,/Không tìm thấy/);
+ assert.equal(n['people-caption'].textContent,'0 / 12 nhân sự');assert.equal(calls.length,1);
+});
+test('unavailable vault is not zero saved slots; backup expansion follows saved slot',async()=>{
+ const a=fixture({initialStatus:401});await tick();
+ assert.equal(a.n.count.children[0],'—');assert.equal(a.n['fallback-details'].open,false);
+ assert.match(a.n['save-status'].textContent,/Đăng nhập Google/);
+ const b=fixture();await tick();
+ assert.equal(b.n.count.children[0],'0');assert.equal(b.n['fallback-details'].open,false);
+ b.n['primary-provider'].value='Groq';b.n['primary-model'].value='test';b.n['primary-api-key'].value='test-primary';
+ b.n['fallback-provider'].value='OpenRouter Free';b.n['fallback-model'].value='test/free:free';b.n['fallback-api-key'].value='test-fallback';
+ b.n['vault-confirm'].checked=true;b.n['settings-form'].events.submit({preventDefault(){}});await tick();
+ assert.equal(b.n['fallback-details'].open,true);assert.equal(b.n.count.children[0],'2');
 });

@@ -30,7 +30,7 @@ function validSlots(){
 function controls(){
  $('live-save-history').disabled=busy||checking||modeControl.value!=='task';
  go.disabled=!(modeControl.value==='test'?testReady:ready)||busy||checking||!validSlots()||!consent.checked||!$('free').checked||(modeControl.value==='task'&&!task.value.trim());
- go.textContent=busy?'Đang xử lý…':last?'Gửi lượt mới (có thể trùng)':'Thực hiện API thật';
+ go.textContent=busy?'Đang xử lý…':last?'Gửi lượt mới (có thể trùng)':modeControl.value==='test'?'Chạy thử bằng dữ liệu mẫu':'Gửi nhiệm vụ thật';
  check.disabled=!last||busy||checking;refresh.disabled=busy||checking;
 }
 async function status(){

@@ -5,17 +5,47 @@ const status=s=>{$('cloud-status').textContent=s;};
 async function api(action,data={}){const r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...data})});let d;try{d=await r.json()}catch{throw Error('Chưa kết nối được Cloud. Vui lòng thử lại sau hoặc quay về bàn biên tập.')}if(!r.ok)throw Error(d.error||'Cloud lỗi');return d}
 const nativeSearch=createNativeSearchPanel($,api,()=>busy);
 async function act(fn){if(busy)return;busy=true;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=true);controls();try{await fn()}catch(e){status(e.message)}finally{busy=false;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=false);controls()}}
-function controls(){scientificControls();nativeSearch.controls();for(const id of ['topic','kind','draft','sources'])$(id).disabled=busy;$('empty-create').disabled=busy;$('empty-import').disabled=busy;for(const id of ['save','run','approve','reject','export','delete'])$(id).disabled=busy||!current;for(const id of ['run','approve','reject','export'])$(id).disabled||=dirty;for(const id of ['approve','reject'])$(id).disabled||=current?.status!=='awaiting_approval';$('export').disabled||=current?.status!=='approved'}
+function controls(){scientificControls();nativeSearch.controls();updateSourceEntry();for(const id of ['topic','kind','draft','sources'])$(id).disabled=busy;$('empty-create').disabled=busy;$('empty-import').disabled=busy;for(const id of ['save','run','approve','reject','export','delete'])$(id).disabled=busy||!current;for(const id of ['run','approve','reject','export'])$(id).disabled||=dirty;for(const id of ['approve','reject'])$(id).disabled||=current?.status!=='awaiting_approval';$('export').disabled||=current?.status!=='approved'}
+const projectStatus={draft:'Bản nháp',awaiting_approval:'Chờ duyệt',approved:'Đã duyệt',rejected:'Cần chỉnh sửa'};
+const sourceFields=['source-title','source-url','source-text'];
+function updateSourceEntry(){for(const id of sourceFields)$(id).disabled=busy||!current;
+ $('source-add').disabled=busy||!current||!sourceFields.some(id=>$(id).value.trim());}
+function clearSourceEntry(){for(const id of sourceFields)$(id).value='';}
+for(const id of sourceFields)$(id).oninput=()=>{dirty=true;controls()};
+$('source-add').onclick=()=>{
+ if($('source-add').disabled)return;
+ try{
+  const sources=JSON.parse($('sources').value);
+  if(!Array.isArray(sources))throw Error('JSON nguồn phải là một danh sách.');
+  if(sources.length>=12)throw Error('Dự án đã có tối đa 12 nguồn.');
+  const [title,url,text]=sourceFields.map(id=>$(id).value.trim());
+  const first=sources[0];
+  if(sources.length===1&&first?.title===''&&first.url===''&&first.text==='')sources[0]={title,url,text};
+  else sources.push({title,url,text});
+  $('sources').value=JSON.stringify(sources,null,2);
+  clearSourceEntry();dirty=true;controls();status('Đã thêm nguồn vào bản nháp. Lưu phiên bản để giữ thay đổi.');
+ }catch(e){status(e instanceof SyntaxError?'JSON nguồn không hợp lệ. Mở phần chỉnh sửa JSON để kiểm tra.':e.message)}
+};
+function filterProjects(){
+ const query=$('project-filter').value.trim().toLocaleLowerCase('vi');
+ const projects=Array.from($('cloud-projects').children);
+ let count=0;
+ for(const item of projects){item.hidden=!item.dataset.projectLabel.toLocaleLowerCase('vi').includes(query);if(!item.hidden)count++}
+ $('project-count').textContent=query?count+'/'+projects.length:projects.length;
+ $('library-empty').hidden=count>0;
+ $('library-empty').textContent=query?'Không tìm thấy dự án phù hợp.':'Chưa có dự án cloud.';
+}
+$('project-filter').oninput=filterProjects;
 function guard(){return !dirty||confirm('Bỏ thay đổi chưa lưu?')}
-function show(p){resetScientific();current=p;renderKnowledgeSources();renderScientificRecords();dirty=false;$('project').hidden=!p;$('cloud-empty').hidden=!!p;for(const b of $('cloud-projects').children)b.setAttribute('aria-current',String(b.dataset.id===p?.id));if(!p){$('events').textContent='';controls();return}for(const k of ['topic','kind','draft'])$(k).value=p[k]||'';$('sources').value=JSON.stringify(p.sources,null,2);$('revision').textContent='Phiên bản '+p.revision+' · '+p.status;$('events').textContent=(p.notes||[]).map(x=>x.agent+' · '+x.message).join('\n');controls()}
-async function list(){const {projects}=await api('list');$('cloud-projects').replaceChildren();$('project-count').textContent=projects.length;$('library-empty').hidden=projects.length>0;$('empty-title').textContent=projects.length?'Chọn một bản thảo':'Bắt đầu bản thảo mới';$('empty-description').textContent=projects.length?'Mở dự án trong thư viện hoặc tạo một bài viết mới.':'Tạo dự án mới hoặc nhập bản nháp từ thiết bị để tiếp tục công việc.';const states={draft:'Bản nháp',awaiting_approval:'Chờ duyệt',approved:'Đã duyệt',rejected:'Cần chỉnh sửa'};for(const p of projects){const b=document.createElement('button'),name=document.createElement('strong'),meta=document.createElement('small');b.type='button';b.dataset.id=p.id;b.setAttribute('aria-current',String(current?.id===p.id));name.textContent=p.topic||'Chưa đặt tên';meta.textContent=(states[p.status]||'Bản nháp')+' · v'+p.revision;b.append(name,meta);b.onclick=()=>act(async()=>{if(!guard())return;show((await api('get',{id:p.id})).project);await history();status('Đã tải dự án')});$('cloud-projects').append(b)}}
-async function history(){const box=$('history');box.replaceChildren();if(!current)return;const {revisions}=await api('history',{id:current.id});for(const v of revisions){const b=document.createElement('button');b.textContent='v'+v.revision+' · '+new Date(v.created_at).toLocaleString('vi-VN');b.onclick=()=>act(async()=>{if(!guard())return;const {snapshot}=await api('version',{id:current.id,revision:v.revision});for(const k of ['topic','kind','draft'])$(k).value=snapshot[k]||'';$('sources').value=JSON.stringify(snapshot.sources,null,2);dirty=true;status('Đang xem phiên bản cũ; lưu sẽ tạo phiên bản mới');controls()});box.append(b)}}
-async function auth(user){nativeSearch.setUser(user);$('cloud-downloads').hidden=!user;$('auth').hidden=!!user;$('workspace').hidden=!user;$('logout').hidden=!user;document.querySelector('.connection-bar').dataset.connected=String(!!user);$('account').textContent=user?.email||'';if(user){await list();status('Đã kết nối cloud')}else{show(null);status('Đăng nhập để quản lý dự án cloud')}}
+function show(p){resetScientific();clearSourceEntry();current=p;renderKnowledgeSources();renderScientificRecords();dirty=false;$('project').hidden=!p;$('cloud-empty').hidden=!!p;for(const b of $('cloud-projects').children)b.setAttribute('aria-current',String(b.dataset.id===p?.id));if(!p){$('events').textContent='';controls();return}for(const k of ['topic','kind','draft'])$(k).value=p[k]||'';$('sources').value=JSON.stringify(p.sources,null,2);$('revision').textContent='Phiên bản '+p.revision+' · '+(projectStatus[p.status]||p.status);$('events').textContent=(p.notes||[]).map(x=>x.agent+' · '+x.message).join('\n');controls()}
+async function list(){const {projects}=await api('list');$('cloud-projects').replaceChildren();$('project-count').textContent=projects.length;$('library-empty').hidden=projects.length>0;$('empty-title').textContent=projects.length?'Chọn một bản thảo':'Bắt đầu bản thảo mới';$('empty-description').textContent=projects.length?'Mở dự án trong thư viện hoặc tạo một bài viết mới.':'Tạo dự án mới hoặc nhập bản nháp từ thiết bị để tiếp tục công việc.';for(const p of projects){const b=document.createElement('button'),name=document.createElement('strong'),meta=document.createElement('small');b.type='button';b.dataset.id=p.id;b.setAttribute('aria-current',String(current?.id===p.id));name.textContent=p.topic||'Chưa đặt tên';b.dataset.projectLabel=name.textContent;meta.textContent=(projectStatus[p.status]||'Bản nháp')+' · v'+p.revision;b.append(name,meta);b.onclick=()=>act(async()=>{if(!guard())return;show((await api('get',{id:p.id})).project);await history();status('Đã tải dự án')});$('cloud-projects').append(b)}filterProjects()}
+async function history(){const box=$('history');box.replaceChildren();if(!current)return;const {revisions}=await api('history',{id:current.id});for(const v of revisions){const b=document.createElement('button');b.textContent='v'+v.revision+' · '+new Date(v.created_at).toLocaleString('vi-VN');b.onclick=()=>act(async()=>{if(!guard())return;clearSourceEntry();const {snapshot}=await api('version',{id:current.id,revision:v.revision});for(const k of ['topic','kind','draft'])$(k).value=snapshot[k]||'';$('sources').value=JSON.stringify(snapshot.sources,null,2);dirty=true;status('Đang xem phiên bản cũ; lưu sẽ tạo phiên bản mới');controls()});box.append(b)}}
+async function auth(user){nativeSearch.setUser(user);$('cloud-downloads').hidden=!user;$('auth').hidden=!!user;$('workspace').hidden=!user;$('logout').hidden=!user;document.querySelector('.connection-bar').dataset.connected=String(!!user);$('account').textContent=user?.email||'';if(user){await list();status('Đã kết nối cloud')}else{$('project-filter').value='';$('cloud-projects').replaceChildren();filterProjects();show(null);status('Đăng nhập để quản lý dự án cloud')}}
 $('logout').onclick=()=>act(async()=>{if(!guard())return;await api('logout');await auth(null)});
 $('create').onclick=()=>act(async()=>{if(!guard())return;show((await api('create',{project:{sources:[{title:'',url:'',text:''}]}})).project);await list();await history()});
 $('import').onclick=()=>act(async()=>{if(!guard())return;const p=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');if(!p.length){status('Không có bản nháp trên thiết bị');return}const i=prompt(p.map((x,i)=>(i+1)+'. '+(x.topic||'Chưa đặt tên')).join('\n')+'\nNhập số dự án muốn sao chép');if(i===null)return;const x=p[Number(i)-1];if(!x||!confirm('Sao chép dự án và nguồn tài liệu lên tài khoản cloud hiện tại?'))return;show((await api('create',{project:x})).project);await list();await history();status('Đã sao chép; bản cục bộ không bị xóa')});
 for(const id of ['topic','kind','draft','sources'])$(id).oninput=()=>{dirty=true;controls()};
-$('save').onclick=()=>act(async()=>{let sources;try{sources=JSON.parse($('sources').value)}catch{throw Error('JSON nguồn không hợp lệ')}show((await api('save',{id:current.id,revision:current.revision,project:{topic:$('topic').value,kind:$('kind').value,draft:$('draft').value,sources}})).project);await list();await history();status('Đã lưu phiên bản mới')});
+$('save').onclick=()=>act(async()=>{if(sourceFields.some(id=>$(id).value.trim()))throw Error('Thêm nguồn đang nhập vào bản nháp trước khi lưu phiên bản.');let sources;try{sources=JSON.parse($('sources').value)}catch{throw Error('JSON nguồn không hợp lệ')}show((await api('save',{id:current.id,revision:current.revision,project:{topic:$('topic').value,kind:$('kind').value,draft:$('draft').value,sources}})).project);await list();await history();status('Đã lưu phiên bản mới')});
 for(const action of ['run','approve','reject'])$(action).onclick=()=>act(async()=>{if(dirty)throw Error('Lưu thay đổi trước');show((await api(action,{id:current.id,revision:current.revision})).project);await list();await history();status('Đã cập nhật · '+current.status)});
 $('delete').onclick=()=>act(async()=>{if(!current||!confirm('Xóa dự án cloud và lịch sử của nó?'))return;await api('delete',{id:current.id,revision:current.revision});show(null);await list();$('history').replaceChildren();status('Đã xóa dự án')});
 $('export').onclick=()=>{if(dirty||current?.status!=='approved')return;const a=document.createElement('a');const url=URL.createObjectURL(new Blob([current.draft],{type:'text/markdown;charset=utf-8'}));a.href=url;a.download='ban-thao-'+current.id.slice(0,8)+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
@@ -37,8 +67,22 @@ function renderKnowledgeSources(){
  el.value='';
 }
 function renderScientificRecords(){const el=$('scientific-record-list');el.replaceChildren(new Option('Chọn kết quả',''));for(const r of current?.scientific_records||[])el.add(new Option(r.operation+' · v'+r.project_revision+' · '+r.created_at.slice(0,10),r.record_id));}
+const scienceCards=Array.from(document.querySelectorAll('[data-science-tool]'));
+for(const card of scienceCards)card.onclick=()=>{
+ const operation=$('scientific-operation');
+ if(card.disabled||operation.value===card.dataset.scienceTool)return;
+ operation.value=card.dataset.scienceTool;
+ operation.dispatchEvent(new Event('input',{bubbles:true}));
+};
 function scientificControls(){
  const op=$('scientific-operation').value,network=['search','citation'].includes(op),record=!!$('scientific-record-list').value;
+ for(const card of scienceCards){
+  const selected=card.dataset.scienceTool===op;
+  card.setAttribute('aria-pressed',String(selected));card.disabled=busy;
+  if(selected)$('scientific-active-title').textContent=card.querySelector('strong').textContent;
+ }
+ $('scientific-context-note').hidden=!dirty;
+
  const scan=op==='evidence'&&$('scientific-ocr').checked,pdfFile=$('scientific-pdf').files?.length;
  const canRetain=op!=='publication'&&!(op==='evidence'&&(pdfFile||scan));
  $('scientific-retain-label').hidden=!canRetain;$('scientific-retain').disabled=busy||!canRetain;

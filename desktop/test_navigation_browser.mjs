@@ -4,18 +4,18 @@ const {chromium}=await import('playwright-core');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
 const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;if(pathname.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'});res.end('{"error":"fixture"}');return}const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
-const routes=[['/index.html#dashboard','Tổng quan'],['/index.html#writing','Bàn biên tập'],['/agent.html','Agent'],['/ai-settings.html','Cấu hình AI'],['/cloud.html','Cloud'],['/hybrid.html','Không gian tệp'],['/downloads.html','Download'],['/devices.html','Không gian tệp'],['/evidence-review.html','Không gian tệp']];
+const routes=[['/index.html#dashboard','Tổng quan'],['/index.html#writing','Bàn biên tập'],['/agent.html','Agent'],['/harness.html','Agent'],['/ai-settings.html','Cấu hình AI'],['/cloud.html','Cloud'],['/hybrid.html','Không gian tệp'],['/downloads.html','Download'],['/devices.html','Không gian tệp'],['/evidence-review.html','Không gian tệp']];
 const expected=['Tổng quan','Văn phòng 3D','Bàn biên tập','Cấu hình AI','Agent','Không gian tệp','Cloud','Download'];
 try{
- browser=await chromium.launch({channel:'msedge',headless:true});
+ browser=await chromium.launch({...(process.env.OFFICE_CHROMIUM_PATH?{executablePath:process.env.OFFICE_CHROMIUM_PATH}:{channel:'msedge'}),headless:true});
  for(const viewport of [{width:1530,height:864},{width:1366,height:900},{width:1024,height:768},{width:844,height:390},{width:801,height:800},{width:800,height:800},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:320,height:568}]){
   const page=await browser.newPage({viewport});
   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for nav QA'}));
   for(const [path,active] of routes){
-   await page.goto(origin+path,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('#office-global-nav > :is(a,button) .liquid-nav-dot').length===8);
-   const actual=await page.evaluate(()=>{const nav=document.getElementById('office-global-nav'),header=nav.parentElement;const items=[...nav.children];const rects=items.map(x=>x.getBoundingClientRect());const bounds=nav.getBoundingClientRect(),head=header.getBoundingClientRect();return {labels:items.map(x=>x.textContent.trim()),active:items.filter(x=>x.getAttribute('aria-pressed')==='true'||['page','location'].includes(x.getAttribute('aria-current'))).map(x=>x.textContent.trim()),rows:new Set(rects.map(r=>Math.round(r.top))).size,allInside:rects.every(r=>r.width>0&&r.height>0&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),headerHeight:head.height,overflow:document.documentElement.scrollWidth>innerWidth+2}});
+   await page.goto(origin+path,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('#office-global-nav > :is(a,button) .liquid-nav-dot').length===9);
+   const actual=await page.evaluate(()=>{const nav=document.getElementById('office-global-nav'),header=nav.parentElement;const items=[...nav.children];const rects=items.filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect());const bounds=nav.getBoundingClientRect(),head=header.getBoundingClientRect();return {labels:items.filter(x=>x.id!=='office-nav-more').map(x=>x.textContent.trim()),active:items.filter(x=>x.getAttribute('aria-pressed')==='true'||['page','location'].includes(x.getAttribute('aria-current'))).map(x=>x.textContent.trim()),rows:new Set(rects.map(r=>Math.round(r.top))).size,allInside:rects.every(r=>r.width>0&&r.height>0&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),headerHeight:head.height,overflow:document.documentElement.scrollWidth>innerWidth+2}});
    const alignment=await page.evaluate(()=>{
-    const items=[...document.querySelectorAll('#office-global-nav > :is(a,button)')];
+    const items=[...document.querySelectorAll('#office-global-nav > :is(a,button)')].filter(x=>x.getClientRects().length);
     const center=r=>r.left+r.width/2;
     return items.map(el=>{
      const cell=el.getBoundingClientRect(),icon=el.querySelector('.liquid-nav-icon').getBoundingClientRect(),label=el.querySelector('.liquid-nav-label').getBoundingClientRect(),dotEl=el.querySelector('.liquid-nav-dot'),dot=dotEl.getBoundingClientRect();
@@ -27,8 +27,18 @@ try{
    assert.equal(alignment.filter(x=>x.visible).length,1,path+' wrong visible indicator count');
    for(const row of alignment){for(const other of alignment.filter(x=>Math.abs(x.top-row.top)<1)){assert.ok(Math.abs(other.iconTop-row.iconTop)<=1&&Math.abs(other.labelTop-row.labelTop)<=1&&Math.abs(other.dotTop-row.dotTop)<=1,path+' vertical misalignment')}}
    assert.deepEqual(actual.labels,expected,path);assert.deepEqual(actual.active,[active],path);
-   assert.equal(actual.rows,viewport.width<=800?2:1,path+' nav row count');assert.equal(actual.allInside,true,path+' clipped nav');assert.equal(actual.overflow,false,path+' page overflow');
+   assert.equal(actual.rows,1,path+' nav row count');assert.equal(alignment.length,viewport.width<=800?5:8);assert.equal(actual.allInside,true,path+' clipped nav');assert.equal(actual.overflow,false,path+' page overflow');
    if(viewport.width>=1200)assert.ok(actual.headerHeight<=100,path+' desktop header too tall: '+actual.headerHeight);
+   if(viewport.width<=800){
+    const more=page.locator('#office-nav-more');
+    const secondary=page.locator('#office-global-nav > [data-nav-secondary]');
+    await more.click();assert.equal(await more.getAttribute('aria-expanded'),'true');
+    assert.equal(await secondary.count(),4);
+    for(const control of await secondary.all()){const box=await control.boundingBox();assert.ok(box&&box.height>=44&&box.x>=0&&box.x+box.width<=viewport.width+1);}
+    await page.keyboard.press('Escape');assert.equal(await more.getAttribute('aria-expanded'),'false');
+    assert.equal(await secondary.first().isVisible(),false);
+    assert.equal(await more.evaluate(el=>el===document.activeElement),true);
+   }
    console.log('NAV PASS '+JSON.stringify({path,viewport:viewport.width,rows:actual.rows,height:actual.headerHeight,active}));
   }
   if(viewport.width===1366||viewport.width===390){
@@ -67,7 +77,7 @@ try{
   }
   if(viewport.width===1366){
    await page.goto(origin+'/index.html#dashboard');
-   await page.locator('#office-global-nav .liquid-nav-icon').last().waitFor();
+   await page.locator('#office-global-nav .liquid-nav-icon:visible').last().waitFor();
    await page.locator('#writing-tab').click();
    await page.locator('#writing-tab.liquid-nav-pop').waitFor();
    assert.equal(await page.locator('#writing-tab').getAttribute('aria-pressed'),'true');

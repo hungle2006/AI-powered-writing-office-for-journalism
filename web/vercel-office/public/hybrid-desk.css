@@ -181,3 +181,18 @@ html body.hybrid-workspace .desk-files:not([data-has-files]) .filelist{min-heigh
   html body.hybrid-workspace .desk-files:not([data-has-files]) :is(.desk-filter,#desk-next){display:none;}
   html body.hybrid-workspace .desk-files:not([data-has-files]) .filelist{min-height:64px;}
 }
+
+/* File browser and workflow hierarchy; preserve the shared palette and navigation. */
+html body.hybrid-workspace .desk-file-browser{display:grid;gap:8px;min-width:0;align-content:start}
+html body.hybrid-workspace .desk-file-browser h3{font-size:14px;margin:0;color:var(--desk-ink)}
+html body.hybrid-workspace .desk-panel-intro{font-size:13px;line-height:1.5;color:var(--desk-muted);margin:0}
+html body.hybrid-workspace .pick{padding-block:19px!important}
+html body.hybrid-workspace .pick p{max-width:31ch;font-size:12px!important;color:var(--desk-muted)!important}
+html body.hybrid-workspace .stats small{overflow-wrap:anywhere}
+html body.hybrid-workspace .file:has(input:checked){background:#70e1dc14;border-radius:7px}
+html body.hybrid-workspace :is(#fileList,#output):focus-visible{outline:2px solid #70e1dc;outline-offset:2px}
+html body.hybrid-workspace #output:not(:has(.desk-empty)){min-height:155px}
+@media(max-width:400px){
+  html body.hybrid-workspace .hero{flex-wrap:wrap}
+  html body.hybrid-workspace .pick .actions label{min-width:0;max-width:none;flex:1 1 0}
+}

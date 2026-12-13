@@ -10,6 +10,8 @@ const role=i=>people[i][0].toLowerCase(),empty=()=>({revision:0,primary:null,fal
 let selected=0,cfg=people.map(empty),enabled=false,busy=false,simulated=false,owner=null;
 const clearKeys=()=>{for(const n of names)$(n+'-api-key').value='';$('vault-confirm').checked=false;};
 const notify=()=>form.dispatchEvent(new Event('office-vault-change'));
+const searchKey=text=>text.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d');
+const missingGuide={auth:'Đăng nhập Google để lưu',denied:'Tài khoản chưa được cấp quyền',locked:'Kho API chưa được kích hoạt',error:'Hãy kiểm tra lại kết nối',pending:'Đang xác minh tài khoản'};
 function status(message,state='pending',code=''){
  const labels={pending:'Đang kiểm tra',ready:'Sẵn sàng',locked:'Chưa kích hoạt',auth:'Cần đăng nhập',denied:'Chưa cấp quyền',error:'Mất kết nối'};
  $('vault-card').dataset.state=state;$('vault-status').dataset.state=state;$('vault-status').textContent=message;
@@ -50,20 +52,28 @@ async function api(data){
 }
 function counts(){
  const valid=s=>s?.has_key===true&&s.approved_until>Date.now()/1000;
- const count=cfg.flatMap(c=>[c.primary,c.fallback]).filter(valid).length;
+ const count=enabled?cfg.flatMap(c=>[c.primary,c.fallback]).filter(valid).length:'—';
  $('count').replaceChildren(document.createTextNode(String(count)),Object.assign(document.createElement('span'),{textContent:'/24'}));
- for(const b of $('people').querySelectorAll('button')){const n=Number(b.dataset.index),c=cfg[n],ready=[c.primary,c.fallback].filter(valid).length;b.querySelector('.person-ready').textContent=ready?ready+'/2':'';}
+ for(const b of $('people').querySelectorAll('button')){
+  const c=cfg[Number(b.dataset.index)],slots=[c.primary,c.fallback],ready=slots.filter(valid).length,chip=b.querySelector('.person-ready');
+  chip.textContent=!enabled?'':ready?ready+'/2':slots.some(x=>x?.has_key===true)?'Hết hạn':'Chưa lưu';
+  chip.dataset.state=ready?'ready':'inactive';
+ }
 }
 function list(){
- const query=$('search').value.trim().toLocaleLowerCase('vi'),fragment=document.createDocumentFragment();
+ const query=searchKey($('search').value.trim()),fragment=document.createDocumentFragment();
+ let matches=0;
  people.forEach(([name,r],index)=>{
-  if(![name,r].join(' ').toLocaleLowerCase('vi').includes(query))return;
+  if(!searchKey([name,r].join(' ')).includes(query))return;
+  matches+=1;
   const b=document.createElement('button');b.type='button';b.className='person-button';b.dataset.index=String(index);b.disabled=busy;b.setAttribute('aria-pressed',String(index===selected));
   const initials=document.createElement('span');initials.className='person-initials';initials.textContent=name.slice(0,2).toUpperCase();
   const label=document.createElement('span');label.className='person-label';label.append(Object.assign(document.createElement('strong'),{textContent:name}),Object.assign(document.createElement('small'),{textContent:r}));
   const ready=document.createElement('span');ready.className='person-ready';b.append(initials,label,ready);
   b.onclick=()=>{if(busy)return;selected=index;simulated=false;render();notify()};fragment.append(b);
  });
+ if(!matches)fragment.append(Object.assign(document.createElement('p'),{className:'no-people',textContent:'Không tìm thấy nhân sự. Thử tên hoặc vai trò khác.'}));
+ $('people-caption').textContent=matches+' / '+people.length+' nhân sự';
  $('people').replaceChildren(fragment);counts();
 }
 function simulation(){
@@ -79,19 +89,20 @@ function render(){
   el.value=c[n]?.provider||'';providerHint(n);$(n+'-model').value=c[n]?.model||'';$(n+'-connection').value=el.value?'vault-'+role(selected)+'-'+n:'';
   keyHint(n);
  }
- $('auto').checked=c.auto;$('save-status').textContent=enabled?'Lưu theo tài khoản Cloud':'Kho API chưa sẵn sàng';
+ $('auto').checked=c.auto;$('fallback-details').open=!!c.fallback;
+ $('save-status').textContent=enabled?'Lưu cho '+name+' trên Cloud':(missingGuide[$('vault-card').dataset.state]||missingGuide.pending);
  list();controls();simulation();
 }
 async function load(){
  if(busy)return;
- busy=true;enabled=false;owner=null;availableProviders=new Set(legacy);taskProviders=new Set(legacy);cfg=people.map(empty);render();status('Đang kiểm tra tài khoản và kho khóa…');
+ busy=true;enabled=false;owner=null;availableProviders=new Set(legacy);taskProviders=new Set(legacy);cfg=people.map(empty);render();status('Đang kiểm tra phiên Google và trạng thái kho…');
  try{
   const j=await api({action:'ai_account_vault_list'});
-  if(j.enabled!==true){status('Kho chưa được kích hoạt. Bật cấu hình trên Vercel, triển khai lại rồi kiểm tra kết nối.','locked','VAULT_DISABLED');return}
+  if(j.enabled!==true){status('Phiên hợp lệ, nhưng kho API chưa bật trên máy chủ. Kiểm tra cấu hình Vercel rồi tải lại.','locked','VAULT_DISABLED');return}
   if(!Array.isArray(j.roles))throw Error('Dữ liệu kho khóa không hợp lệ');
   for(const r of j.roles){const i=people.findIndex((_,i)=>role(i)===r.role);if(i<0||!Number.isSafeInteger(r.revision)||r.revision<1)throw Error('Dữ liệu kho khóa không hợp lệ');cfg[i]=r}
   if(typeof j.owner_id!=='string'||!j.owner_id)throw Error('Không xác minh được tài khoản');
-  owner=j.owner_id;taskProviders=new Set((Array.isArray(j.providers)?j.providers:legacy).filter(p=>providers.includes(p)));availableProviders=new Set([...taskProviders,...(Array.isArray(j.testProviders)?j.testProviders:[]).filter(p=>providers.includes(p))]);enabled=true;status('Kho đã mở. Đổi model cùng nhà cung cấp có thể dùng lại API Key đã lưu.','ready');
+  owner=j.owner_id;taskProviders=new Set((Array.isArray(j.providers)?j.providers:legacy).filter(p=>providers.includes(p)));availableProviders=new Set([...taskProviders,...(Array.isArray(j.testProviders)?j.testProviders:[]).filter(p=>providers.includes(p))]);enabled=true;status('Đã xác minh phiên và mở kho. Kết nối chỉ dùng được sau khi cấu hình và xác nhận Free Only.','ready');
  }catch(e){cfg=people.map(empty);if(e.status===401)status('Đăng nhập Google để mở kho API bảo mật.','auth','HTTP 401');else if(e.status===403)status('Tài khoản chưa có quyền sử dụng kho API.','denied','HTTP 403');else status('Chưa kết nối được kho API. Hãy kiểm tra lại.','error',(e.status?'HTTP '+e.status+' · ':'')+e.message)}
  finally{busy=false;render();notify()}
 }
