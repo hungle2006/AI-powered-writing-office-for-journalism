@@ -29,3 +29,7 @@ jobs:
         env:
           PYTHONPATH: web/vercel-office
         run: PYTHONUNBUFFERED=1 python scripts/smoke_zero_corpus.py
+      - name: Check optional DOAJ public metadata through federated discovery
+        env:
+          PYTHONPATH: web/vercel-office
+        run: PYTHONUNBUFFERED=1 python scripts/smoke_zero_corpus.py --with-doaj

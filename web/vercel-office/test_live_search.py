@@ -165,3 +165,41 @@ class LiveSearchTest(unittest.TestCase):
                 web_read("https://example.org/article",transport,lambda _:self.fail("must not wait"))
             self.assertEqual(exc.exception.code,code)
             self.assertEqual(requests,["https://example.org/robots.txt"])
+
+    def test_optional_doaj_discovery_uses_exact_provider_approval_and_shared_doi_rules(self):
+        from urllib.parse import parse_qs, unquote, urlsplit
+        env={**ENV,"OFFICE_LIVE_DOAJ_ENABLED":"1"}
+        providers=live_search.configured(env)
+        self.assertNotIn("doaj",live_search.configured(ENV))
+        self.assertEqual(providers,["crossref","europepmc","wikipedia","doaj"])
+        with self.assertRaises(ValueError):
+            live_search.search("solar energy",providers[:-1],3,env,lambda *a:self.fail("network"))
+        def doc(title,*ids):
+            return {"bibjson":{"title":title,"identifier":[{"type":"doi","id":ident} for ident in ids]}}
+        def transport(url,headers):
+            parts=urlsplit(url)
+            if parts.hostname=="doaj.org":
+                self.assertEqual(unquote(parts.path),'/api/v4/search/articles/bibjson.title:"solar energy"')
+                self.assertEqual(parse_qs(parts.query),{"pageSize":["3"]})
+                self.assertNotIn("Authorization",headers)
+                return {"results":[doc("Peer-reviewed article","10.1234/Example"),
+                                   doc("Ambiguous DOI","10.1234/a","10.1234/b"),doc("No DOI")]}
+            if parts.hostname=="api.crossref.org":
+                return {"message":{"items":[{"DOI":"10.1234/example","title":["Peer-reviewed article"]}]}}
+            if parts.hostname=="vi.wikipedia.org":return {"query":{"search":[]}}
+            return {"resultList":{"result":[]}}
+        result=live_search.search("solar energy",providers,3,env,transport)
+        self.assertEqual(result["providers"][-1],{"provider":"doaj","status":"ok","count":1})
+        self.assertEqual(result["storage"],"none")
+        self.assertEqual(result["ai_calls"],0)
+        self.assertEqual(result["results"],[{"title":"Peer-reviewed article","url":"https://doi.org/10.1234/example",
+            "providers":["crossref","doaj"],"verification":"discovery_only_not_evidence"}])
+
+    def test_doaj_refuses_query_syntax_without_changing_other_providers(self):
+        env={**ENV,"OFFICE_LIVE_DOAJ_ENABLED":"1"}
+        def transport(url,_headers):
+            self.assertNotIn("doaj.org",url)
+            return {"message":{"items":[]},"query":{"search":[]},"resultList":{"result":[]}}
+        result=live_search.search('public "term"',live_search.configured(env),3,env,transport)
+        self.assertEqual(result["providers"][-1],{"provider":"doaj","status":"query_not_supported","count":0})
+        self.assertTrue(all(p["status"]=="ok" for p in result["providers"][:-1]))

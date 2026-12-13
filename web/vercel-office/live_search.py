@@ -15,7 +15,6 @@ from urllib.parse import urlencode, urlsplit, quote
 from datetime import datetime, timezone
 
 MAX_BYTES=512_000
-PROVIDERS=("crossref","europepmc","wikipedia","openalex","marginalia","searxng")
 
 def origin(value):
     if not isinstance(value,str) or not re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+",value):
@@ -31,6 +30,8 @@ def configured(env):
     result=["crossref","europepmc","wikipedia"]
     if env.get("OFFICE_LIVE_OPENALEX_KEYLESS")=="1":
         result.append("openalex")
+    if env.get("OFFICE_LIVE_DOAJ_ENABLED")=="1":
+        result.append("doaj")
     if env.get("OFFICE_LIVE_MARGINALIA_NONCOMMERCIAL")=="1":
         result.append("marginalia")
     if env.get("OFFICE_LIVE_SEARXNG_FREE_CONFIRMED")=="1":
@@ -53,6 +54,13 @@ def request_for(provider,query,limit,env):
     elif provider=="openalex":
         endpoint="https://api.openalex.org/works"
         args={"search":query,"per_page":limit,"select":"id,doi,display_name"}
+    elif provider=="doaj":
+        from scientific_runtime import EngineProblem, REGISTRY_ENDPOINTS, doaj_title_path
+        try:
+            path=doaj_title_path(query,limit)
+        except EngineProblem:
+            raise Unavailable("query_not_supported") from None
+        return REGISTRY_ENDPOINTS["doaj"]+path,headers
     elif provider=="marginalia":
         endpoint="https://api2.marginalia-search.com/search"
         args={"query":query,"count":limit,"nsfw":1}
@@ -141,6 +149,12 @@ def candidates(provider,data,limit):
         elif provider=="wikipedia":
             pageid=row.get("pageid")
             url="https://vi.wikipedia.org/?curid="+str(pageid) if type(pageid)is int and pageid>0 else None
+        elif provider=="doaj":
+            from scientific_runtime import doaj_item
+            item=doaj_item(row)
+            if item is None:continue
+            name=item["title"][0]
+            url=doi_url(item["DOI"])
         elif provider=="openalex":
             name=row.get("display_name")
             value=row.get("doi")
