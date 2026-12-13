@@ -82,8 +82,10 @@ try{
    call('claim',{...opts,lease:'d'.repeat(64)})]);
  assert.equal(both.filter(x=>x.value?.granted===true).length,1);
  await pulse();assert.equal(deliveries.length,1);
- const n=await db.prepare('SELECT attempts FROM ai_workflow_runtime_nodes WHERE workflow_id=?').bind(wid).first();
+ const n=await db.prepare('SELECT attempts,events_json FROM ai_workflow_runtime_nodes WHERE workflow_id=?').bind(wid).first();
  assert.equal(n.attempts,1);
+ const samples=JSON.parse(n.events_json).filter(e=>Object.hasOwn(e,'approved_queue_wait_seconds'));
+ assert.deepEqual(samples.map(e=>e.approved_queue_wait_seconds),both[0].value?.granted?[0]:[]);
  // Control commands must fence the exact grant even if nobody has an app tab open.
  const controlId=randomUUID();
  const control=(action,extra={})=>call(action,{workflow_id:controlId,...extra});
