@@ -138,3 +138,9 @@ html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .calendar-
   background:#2b535b!important;color:#d4fff8!important;
   box-shadow:inset 0 0 0 1px #80cfbd!important;
 }
+
+/* Mobile promotes the main CTA and metrics with explicit flex order. Keep
+   the new shortcuts below those blocks, matching their placement in the DOM. */
+@media(max-width:800px) {
+  .studio-shell-v2 .editorial-shortcuts {order:4;}
+}
