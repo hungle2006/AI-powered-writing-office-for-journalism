@@ -6,7 +6,7 @@ const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'h
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
 const routes=[['/index.html#dashboard','.welcome-card'],['/index.html#writing','.prepare-pane'],['/agent.html','.auth-story'],['/ai-settings.html','.settings-people'],['/cloud.html','.cloud-entry'],['/hybrid.html','#desk-files'],['/downloads.html','.auth-card'],['/devices.html','.layout>section'],['/evidence-review.html','.layout>section']];
 try{
- browser=await chromium.launch({channel:'msedge',headless:true});
+ browser=await chromium.launch({...(process.env.OFFICE_BROWSER_PATH?{executablePath:process.env.OFFICE_BROWSER_PATH}:{channel:'msedge'}),headless:true});
  for(const viewport of [{width:1366,height:900},{width:390,height:844}]){
   const page=await browser.newPage({viewport});
   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL needed for palette QA'}));
@@ -27,10 +27,14 @@ try{
   });
   await page.goto(origin+'/ai-settings.html',{waitUntil:'load'});
   await page.waitForFunction(()=>!document.getElementById('primary-provider').disabled);
+  const fallback=page.locator('#fallback-details');
+  assert.equal(await fallback.getAttribute('open'),null);
   for(const scheme of ['light','dark']){
    await page.emulateMedia({colorScheme:scheme});
    for(const id of ['primary-provider','fallback-provider']){
-    const select=page.locator('#'+id);await select.scrollIntoViewIfNeeded();await select.focus();
+    const select=page.locator('#'+id);
+    if(id==='fallback-provider'&&!await select.isVisible())await fallback.locator(':scope > summary').click();
+    await select.scrollIntoViewIfNeeded();await select.focus();
     const a=await select.evaluate(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),c=e.closest('.connection-card').getBoundingClientRect();return {appearance:s.appearance,outlineOffset:parseFloat(s.outlineOffset),radius:parseFloat(s.borderRadius),height:r.height,contained:r.left>=c.left&&r.right<=c.right,scheme:s.colorScheme,arrow:s.backgroundImage,options:[...e.options].map(o=>({value:o.value,disabled:o.disabled}))}});
     assert.equal(a.appearance,'none');assert.ok(a.outlineOffset<=0);assert.ok(a.radius>=9);assert.equal(a.contained,true);assert.equal(a.scheme,'dark');assert.match(a.arrow,/gradient/);assert.deepEqual(a.options.map(o=>o.value),['','Groq','Google Gemini','OpenRouter Free','Cloudflare Workers AI','Cohere','SambaNova','Z.ai','Mistral AI','NVIDIA NIM']);assert.deepEqual(a.options.map(o=>o.disabled),[false,false,false,false,true,true,true,true,true,true]);
     if(viewport.width<=800)assert.ok(a.height>=48);
