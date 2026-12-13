@@ -166,8 +166,18 @@ def search(query,providers,limit,env,transport=get_json):
             rows=candidates(provider,transport(url,headers),limit)
             return {"provider":provider,"status":"ok","count":len(rows)},rows
         except Unavailable as exc:return {"provider":provider,"status":exc.code,"count":0},[]
-        except (OSError,ValueError,KeyError,TypeError,RecursionError,http.client.HTTPException):
-            return {"provider":provider,"status":"unavailable","count":0},[]
+        except socket.gaierror:
+            status="dns_unavailable"
+        except TimeoutError:
+            status="network_timeout"
+        except ssl.SSLError:
+            status="tls_failed"
+        except (ValueError,KeyError,TypeError,RecursionError,http.client.HTTPException):
+            status="invalid_response"
+        except OSError:
+            status="network_unavailable"
+        # Expose only fixed categories; exception text can contain request or network details.
+        return {"provider":provider,"status":status,"count":0},[]
     with ThreadPoolExecutor(max_workers=len(providers)) as pool:
         responses=list(pool.map(one,providers))
     # Reciprocal rank fusion: merge exact canonical URLs; never treat agreement as fact verification.
