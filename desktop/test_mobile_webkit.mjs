@@ -44,6 +44,9 @@ try{
     assert.ok(polish.heroHeight<=240&&polish.todayHeight>0,'hero too tall or calendar missing');
     assert.ok(polish.statsTop>=polish.heroBottom-1&&polish.statsTop-polish.heroBottom<=14,'hero/stats gap');
     assert.equal(polish.actions.length,2);assert.ok(polish.actions.every(r=>r.h>=44&&r.w>=100));assert.ok(Math.abs(polish.actions[0].top-polish.actions[1].top)<=1);
+    const links=page.getByRole('region',{name:'Tiếp tục công việc'}).getByRole('link');
+    assert.deepEqual(await links.evaluateAll(els=>els.map(el=>el.getAttribute('href'))),['./agent.html','./hybrid.html','./cloud.html']);
+    assert.ok(await links.evaluateAll(els=>els.every(el=>el.getBoundingClientRect().height>=44)));
     const more=page.locator('#office-nav-more');
     await more.click();assert.equal(await more.getAttribute('aria-expanded'),'true');
     await page.locator('#office-global-nav .cloud-link').waitFor({state:'visible'});
