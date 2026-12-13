@@ -86,9 +86,13 @@ html body.studio-shell-v2.harness-studio .harness-steps [aria-pressed="true"],
 html body.studio-shell-v2.hybrid-workspace .desk-tabs [aria-selected="true"] {
   box-shadow:inset 0 -2px var(--editorial-mark);
 }
-html body.studio-shell-v2.harness-studio .harness-steps button > span,
-html body.studio-shell-v2.hybrid-workspace .desk-tabs [aria-selected="true"] {
+html body.studio-shell-v2.harness-studio .harness-steps button > span {
   color:var(--editorial-active)!important;
+}
+html body.studio-shell-v2.hybrid-workspace .desk-tabs [aria-selected="true"] {
+  color:#ffd3c4!important;
+  background:#2b2a3f!important;
+  border-color:#b67e77!important;
 }
 html body.studio-shell-v2.cloud-refined #auth.cloud-entry .cloud-entry-form {
   border-inline-start:1px solid var(--editorial-edge);

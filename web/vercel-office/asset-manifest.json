@@ -24,7 +24,7 @@
     {
       "path": "agent.html",
       "size": 22871,
-      "sha1": "70fa582fcf56c0ef23e0506350a4578e2f39b0db"
+      "sha1": "675af0a5c36c7152af3b24c941b1b51dcaa3f451"
     },
     {
       "path": "agent.mjs",
@@ -49,7 +49,7 @@
     {
       "path": "ai-settings.html",
       "size": 14890,
-      "sha1": "313d581818687252b9c9340ea437cc6db07ffa4f"
+      "sha1": "af15082d6772e40b7e6de4401fd973a13822a12b"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -214,7 +214,7 @@
     {
       "path": "cloud.html",
       "size": 22091,
-      "sha1": "32dc540a93087331580bd371d8438a89a258c942"
+      "sha1": "ebfd6985bda6e5496a313308a96a5dd4077a8a1e"
     },
     {
       "path": "cloud.mjs",
@@ -314,7 +314,7 @@
     {
       "path": "downloads.html",
       "size": 4162,
-      "sha1": "169696e61492963007ce455d595692393082c615"
+      "sha1": "67c78153a31bc577ccbc063ca59b62b91f4614e2"
     },
     {
       "path": "downloads.mjs",
@@ -424,7 +424,7 @@
     {
       "path": "harness.html",
       "size": 20672,
-      "sha1": "95653fbf01b27655f2b9ba6d301ce63544921720"
+      "sha1": "b5b0ae64d02a46f4ac9d2ef33a70932f41af6916"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -474,7 +474,7 @@
     {
       "path": "hybrid.html",
       "size": 9379,
-      "sha1": "a927f7a30f546d7915d7c5f5454c6f7a7cf6c559"
+      "sha1": "955ca56e2770365e023441fee7581d89963a347f"
     },
     {
       "path": "hybrid.mjs",
@@ -484,7 +484,7 @@
     {
       "path": "index.html",
       "size": 18662,
-      "sha1": "f45b418bb338a8575bf2ee350a34abda8c86dcf1"
+      "sha1": "69bfead493f70094d51a5435f913855d868ad50e"
     },
     {
       "path": "live-ai.css",
@@ -598,8 +598,8 @@
     },
     {
       "path": "studio-editorial.css",
-      "size": 7271,
-      "sha1": "0196e723fd9ed59e1aec2adadb9b2cacd0836ff2"
+      "size": 7367,
+      "sha1": "c4dca54479a4a0f4e0049eb585dccfb8e10ff43d"
     },
     {
       "path": "studio-shell.css",
