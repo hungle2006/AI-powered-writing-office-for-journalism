@@ -49,3 +49,28 @@ separately, without deleting existing project or research data.
 Compare under the same route, viewport and state (including focused controls and mobile navigation). In an existing stylesheet, an earlier declaration can be removed when a later declaration repeats the exact selector, media/supports context, property, value and importance. Leave fallbacks, layer/scope changes and candidate dead selectors alone until their behavior is verified. Bump only touched stylesheet URLs and update the pinned manifest.
 
 Baseline `fd83275`: audited 699 tracked paths and 414 code-extension files (including tests and the pinned generated renderer). Removed 253 repeated declarations across five Production stylesheets, including 20 emptied rules. The 32 Production stylesheets fell from 649,753 to 645,068 bytes (4,685 bytes, 0.72%); the tracked code-extension group fell by 4,634 bytes, after HTML cache keys. This does not meet a 50% reduction. The two byte-identical cross-package files are intentional: the separate CSS release and Python preview/Vercel entry points each read their own copy. Do not delete assets, test fixtures or published artifacts to meet a source target.
+
+### Retired 3D dock styles · 13 December 2026
+
+Baseline: `a48414481de527754e616bf5e588d533d2217ebc`, after the smaller
+3D dock shipped. A tracked-file inventory covered 720 paths. In the served
+frontend, HTML and script references were checked for the retired dock
+settings, groups and menu. The active light and roster controls remain.
+Remove only selector branches that require an absent control, retaining
+the declarations and ordering of the branches that still match. Do not
+drop nested alternatives when doing so could change selector specificity.
+
+This pass removes 49 unused rules and trims obsolete branches in six
+other rules, from six loaded stylesheets. Public CSS decreases from
+650,448 to 644,527 bytes (5,921 bytes; 0.91%). HTML changes are cache-key
+updates only. The asset manifest must still verify exact output bytes.
+
+Keep generators, historical 3D fixtures, archived themes, desktop assets,
+migration files, and tests with a separate consumer outside this cleanup.
+For any future removal, search not just imports but dynamic markup, CSS
+composition, packaging, workflows and standalone tooling. If a candidate
+has uncertain consumers, keep it until there is a specific proof.
+
+Method references: [GitHub's surgical refactoring guide](https://github.com/github/awesome-copilot/blob/main/skills/refactor/SKILL.md)
+and [Addy Osmani's review checkpoints](https://github.com/addyosmani/agent-skills/blob/main/skills/code-review-and-quality/SKILL.md).
+Read as guidance, not installed as a dependency or run as a script.
