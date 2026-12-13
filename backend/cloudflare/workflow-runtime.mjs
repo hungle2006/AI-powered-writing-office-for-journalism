@@ -243,7 +243,25 @@ export async function runtimeAction(db,env,owner,d,now){
   need(!expired,'Execution deadline reached',409);
   need(job.control==='queued'&&['queued','waiting_dependency','waiting_approval'].includes(node.state)&&node.version===d.version&&hex(d.input_sha256),'Task changed or held',409);
   const deps=JSON.parse(node.deps_json);const all=await q('SELECT task_id,state FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=?',owner,d.workflow_id).all();need(deps.every(x=>all.results.some(n=>n.task_id===x&&n.state==='completed')),'Dependencies unfinished',409);
-  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state='waiting_approval',prepared_sha256=?,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state IN('queued','waiting_dependency','waiting_approval')`,d.input_sha256,now,event('waiting_approval',node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version).run();need(changes(r)===1,'Prepare conflict',409);return {prepared:true,version:node.version+1};
+  // A stale tab must not accidentally invalidate an approved background run.
+  // Guard the same UPDATE that bumps the preview version; a read-then-check
+  // could lose to a grant recorded by another tab in between.
+  const protectBackground=env.OFFICE_HARNESS_BACKGROUND_ENABLED==='1'&&node.kind==='tool'&&node.tool==='statistics';
+  const noLiveGrant=protectBackground?` AND NOT EXISTS(
+    SELECT 1 FROM ai_workflow_background_grants g
+    JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id)
+    JOIN projects p ON p.owner_id=j.owner_id AND p.id=j.project_id
+    WHERE ${backgroundReceipt('ai_workflow_runtime_nodes')} AND j.control='queued'
+      AND p.revision=j.project_revision
+  )`:'';
+  const r=await q(`UPDATE ai_workflow_runtime_nodes
+    SET state='waiting_approval',prepared_sha256=?,version=version+1,updated_at=?,events_json=${append}
+    WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?
+      AND state IN('queued','waiting_dependency','waiting_approval')${noLiveGrant}`,
+    d.input_sha256,now,event('waiting_approval',node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version,
+    ...(protectBackground?[now,now]:[])).run();
+  need(changes(r)===1,protectBackground?'Bước đã thay đổi hoặc đang chờ chạy nền; hãy làm mới trạng thái':'Prepare conflict',409);
+  return {prepared:true,version:node.version+1};
  }
  if(['ai_workflow_runtime_claim','ai_workflow_runtime_background_claim'].includes(d.action)){
   const background=d.action==='ai_workflow_runtime_background_claim';

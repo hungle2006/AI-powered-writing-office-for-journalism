@@ -85,6 +85,7 @@ export async function recordBackgroundGrant(db, env, owner, job, node, d, now) {
       node_version=excluded.node_version,job_version=excluded.job_version,input_sha256=excluded.input_sha256,
       approved_at=excluded.approved_at,expires_at=excluded.expires_at
     WHERE ai_workflow_background_grants.node_version < excluded.node_version
+    RETURNING approved_at
   `, now, expiry, ...identity);
   const read = q(`
     SELECT g.approved_at,g.expires_at ${joins}
@@ -93,8 +94,9 @@ export async function recordBackgroundGrant(db, env, owner, job, node, d, now) {
       AND g.job_version=j.version AND g.input_sha256=n.prepared_sha256
     ${current} AND g.expires_at>?
   `, ...identity, now);
-  const [, rows] = await db.batch([write, read]);
+  const [written, rows] = await db.batch([write, read]);
   const receipt = rows.results?.[0];
   if (!receipt) reject(409, 'Approval expired or task changed; preview again');
-  return {protocol, recorded: true, dispatched: false, approved_at: receipt.approved_at, expires_at: receipt.expires_at};
+  return {protocol, recorded: true, newly_recorded: written.results?.length === 1,
+    dispatched: false, approved_at: receipt.approved_at, expires_at: receipt.expires_at};
 }

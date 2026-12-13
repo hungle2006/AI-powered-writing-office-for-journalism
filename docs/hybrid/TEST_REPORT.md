@@ -1,3 +1,9 @@
+# Integration release · 13 December 2026
+
+Current integration scope, requirement statuses, validation and release receipts are tracked in [Final integration checkpoint](FINAL_INTEGRATION_20261213.md). Earlier entries below are historical and do not supersede that scoped matrix.
+
+---
+
 # P1-B offline Statistics pilot · 2026-12-13
 
 Live Production offline canary: checkpoint 1/1, mean 4, one background claim, zero model calls. Exact CI and rollback IDs are in [P1-B background acceptance](P1B_BACKGROUND_ACCEPTANCE.md). Isolated workerd validation is separate from live multi-device acceptance.

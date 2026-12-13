@@ -1,3 +1,9 @@
+# Integration release · 13 December 2026
+
+Current integration scope, requirement statuses, validation and release receipts are tracked in [Final integration checkpoint](FINAL_INTEGRATION_20261213.md). Earlier entries below are historical and do not supersede that scoped matrix.
+
+---
+
 # P1-B offline Statistics pilot · 2026-12-13
 
 Offline Statistics: live tab-closed canary verified. Remaining P1-B: live cross-device controls and interruption recovery, dependency continuation, delayed jobs, heartbeat and separately approved provider calls. See [P1-B background acceptance](P1B_BACKGROUND_ACCEPTANCE.md).

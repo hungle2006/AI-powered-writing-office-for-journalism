@@ -35,8 +35,10 @@ print(json.dumps(out))
 const owner=randomUUID(),other=randomUUID(),project=randomUUID(),wid=randomUUID(),email='owner@example.invalid';
 const key='a'.repeat(64);
 const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_ENABLED:'1',
- OFFICE_GOOGLE_ALLOWED_EMAILS:email,OFFICE_HARNESS_WAKE_KEY:key};
+ OFFICE_GOOGLE_ALLOWED_EMAILS:email,OFFICE_HARNESS_WAKE_KEY:key,
+ OFFICE_AUTH_ENV:'preview',OFFICE_HMAC_KEY_V1:'b'.repeat(64)};
 const deliveries=[];
+let rejectDelivery=false;
 const modules=Object.fromEntries(readdirSync(dir).filter(name=>name.endsWith('.mjs')&&!name.endsWith('.test.mjs'))
  .map(name=>[name,{type:'esm',contents:readFileSync(dir+'/'+name,'utf8')}]));
 const bindings=Object.fromEntries(Object.entries(env).map(([name,value])=>[name,{type:'text',value}]));
@@ -53,7 +55,7 @@ const startWorker=()=>new Miniflare({enableDevRegistry:false,resourcePersistence
    const expected=createHmac('sha256',Buffer.from(key,'hex')).update('office.harness-wake.v1\n'+stamp+'\n'+digest).digest('hex');
    assert.equal(request.headers.get('X-Office-Wake-Signature'),expected);
    deliveries.push(JSON.parse(body));
-   return new Response(null,{status:204});
+   return new Response(null,{status:rejectDelivery?503:204});
  }}}}]});
 let mf;
 try{
@@ -80,6 +82,7 @@ try{
  const exact={task_id:'stat',version:p.version,input_sha256:hash};
  await pulse();assert.equal(deliveries.length,0);
  await call('background_grant',{...exact,job_version:1,protocol:'office.harness-background.v1',free:true,consent:true});
+ await assert.rejects(call('prepare',{...exact,input_sha256:'e'.repeat(64)}),{status:409});
  await pulse();assert.deepEqual(deliveries,[{action:'office.harness-wake.v1',owner_id:owner,candidates:[{workflow_id:wid,...exact}]}]);
  const opts={...exact,phase:'computing'};
  const both=await Promise.allSettled([call('background_claim',{...opts,lease:'c'.repeat(64)}),
@@ -185,6 +188,46 @@ try{
  assert.equal(second.dependent.attempts,0);
  await pulse();assert.equal(deliveries.length,3,'Unknown effects are not replayed after lease expiry');
  console.log('PASS persistent workerd restart, saved checkpoint recovery, unknown lease fencing, and fresh dependent consent boundary');
+
+ // Exercise the real HTTP approval entrypoint and ctx.waitUntil in workerd.
+ // There is no timer or second scheduler: only a newly committed exact receipt
+ // invokes the existing signed wake; a duplicate receipt cannot trigger it again.
+ const token='7'.repeat(64),immediateId=randomUUID();
+ await q('INSERT INTO office_google_sessions(token_hash,user_id,expires) VALUES(?,?,?)',token,owner,now+3600);
+ const immediate=(action,extra={})=>call(action,{workflow_id:immediateId,...extra},owner,Math.floor(Date.now()/1000));
+ await immediate('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),
+  goal:'Immediate exact wake',priority:0,nodes:[newNode('stat')]});
+ const ip=await immediate('prepare',{task_id:'stat',version:1,input_sha256:hash});
+ const approved={action:'ai_workflow_runtime_background_grant',token_hash:token,
+  workflow_id:immediateId,task_id:'stat',version:ip.version,input_sha256:hash,
+  job_version:1,protocol:'office.harness-background.v1',free:true,consent:true};
+ const send=async data=>{
+  const body=JSON.stringify(data),stamp=String(Math.floor(Date.now()/1000)),nonce=randomUUID().replaceAll('-','');
+  const digest=createHash('sha256').update(body).digest('hex');
+  const signature=createHmac('sha256',Buffer.from(env.OFFICE_HMAC_KEY_V1,'hex'))
+   .update(['ai-writing-office:preview:v1','POST','/internal',stamp,nonce,digest].join('\n')).digest('hex');
+  return mf.dispatchFetch('https://fixture.invalid/internal',{method:'POST',body,headers:{
+   'Content-Type':'application/json','X-Office-Auth':'hmac-v1','X-Office-Timestamp':stamp,
+   'X-Office-Nonce':nonce,'X-Office-Signature':signature}});
+ };
+ assert.equal((await send({...approved,consent:false})).status,400);
+ assert.equal(deliveries.length,3,'Rejected consent must not wake');
+ rejectDelivery=true;
+ const approvedResponse=await send(approved);
+ assert.equal(approvedResponse.status,200);
+ assert.equal((await approvedResponse.json()).newly_recorded,true);
+ // Await the actual waitUntil effect with a bounded local-only observation.
+ for(let attempt=0;attempt<80&&deliveries.length<4;attempt++)await new Promise(resolve=>setTimeout(resolve,25));
+ assert.equal(deliveries.length,4,'New consent sends immediately without Cron');
+ assert.equal(deliveries.at(-1).candidates[0].workflow_id,immediateId);
+ assert.equal((await (await send(approved)).json()).newly_recorded,false);
+ assert.equal(deliveries.length,4,'Idempotent consent must not create another immediate wake');
+ rejectDelivery=false;
+ await pulse();assert.equal(deliveries.length,5,'Scheduled recovery retains a committed grant after failed delivery');
+ const exactImmediate={task_id:'stat',version:ip.version,input_sha256:hash,phase:'computing',lease:'8'.repeat(64)};
+ assert.equal((await immediate('background_claim',exactImmediate)).granted,true);
+ await pulse();assert.equal(deliveries.length,5,'Shared lease fences duplicate immediate and Cron delivery');
+ console.log('PASS authenticated immediate wake, exact consent, duplicate suppression and scheduled failed-delivery recovery');
 
 } finally{
  try{await mf?.dispose();}finally{rmSync(persistence,{recursive:true,force:true});}

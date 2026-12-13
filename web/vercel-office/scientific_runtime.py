@@ -13,11 +13,13 @@ import os
 from urllib.parse import urlencode, quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
+from scientific_search import EUROPEPMC_ENDPOINT, europepmc_path, europepmc_items
 
 REGISTRY_ENDPOINTS = {
     "crossref": "https://api.crossref.org/works",
     "openalex": "https://api.openalex.org/works",
     "doaj": "https://doaj.org/api/v4/search/articles",
+    "europepmc": EUROPEPMC_ENDPOINT,
 }
 OPERATIONS = ("search", "evidence", "citation", "statistics", "knowledge", "review", "publication")
 DOAJ_FLAG = "OFFICE_SCIENTIFIC_DOAJ_ENABLED"
@@ -205,6 +207,16 @@ def run(project, request, *, env=os.environ):
                 items=message.get("results")
                 if isinstance(items,list):
                     items=[doaj_item(item) for item in items[:limit]]
+            elif service=="europepmc":
+                try:
+                    path=europepmc_path(value,limit)
+                except ValueError as exc:
+                    raise EngineProblem(400,str(exc)) from None
+                message,digest=registry(path,service="europepmc")
+                try:
+                    items=europepmc_items(message,limit)
+                except ValueError as exc:
+                    raise EngineProblem(502,str(exc)) from None
             else:
                 key=os.getenv("OFFICE_OPENALEX_KEY","")
                 if not key or os.getenv("OFFICE_OPENALEX_ENABLED")!="1":
@@ -229,8 +241,11 @@ def run(project, request, *, env=os.environ):
                 records[record["doi"]]=record
         if op=="citation" and ident not in records:
             raise EngineProblem(502,"Registry DOI mismatch")
+        limitation="Metadata only; not full text or support for a claim."
+        if service=="europepmc":
+            limitation+=" Europe PMC records without a usable DOI are omitted; no publisher or full-text links were followed."
         return {**base,"network_used":True,"registry":service,"response_sha256":digest,
-                "records":list(records.values()),"limitation":"Metadata only; not full text or support for a claim."}
+                "records":list(records.values()),"limitation":limitation}
     if op=="evidence" and data.get("pdf_base64") is not None:
         from scientific_formats import extract_pdf
         return {**base,**extract_pdf(data["pdf_base64"], ocr=data.get("pdf_ocr",False), page_start=data.get("ocr_page_start",1))}
@@ -268,14 +283,15 @@ def run(project, request, *, env=os.environ):
     draft=project.get("draft","")
     require(isinstance(draft,str) and len(draft)<=220000,"Invalid draft")
     if op=="review":
-        from scientific_review import citation_audit,numeric_trace
+        from scientific_review import review_with_claims
         rows=sources(project)
+        audit,trace=review_with_claims(draft,rows)
         ids={ident for ident,_,_ in rows}
         refs=set(re.findall(r"\[(S\d+)\]",draft))
         headings={m.group(1).strip().casefold() for m in re.finditer(r"^#{1,6}\s+(.+)$",draft,re.M)}
         return {**base,"checks":{"nonempty":bool(draft.strip()),"unknown_source_ids":sorted(refs-ids),
                 "source_reference_present":bool(refs & ids),"headings":sorted(headings)[:50]},
-                "citation_audit":citation_audit(draft,rows),"numeric_trace":numeric_trace(draft,rows),
+                "citation_audit":audit,"numeric_trace":trace,
                 "requires_human_review":True,"limitation":"Structural checks only; semantic and methodological review pending."}
     require(bool(draft.strip()),"No draft to export")
     if data.get("format","markdown")!="markdown":
