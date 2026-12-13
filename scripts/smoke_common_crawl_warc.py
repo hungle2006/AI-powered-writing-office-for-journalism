@@ -6,10 +6,10 @@ content in logs. A transport or validation failure is a failed smoke test.
 from archive_record import ArchiveRecordError, decode_response
 from live_search import Unavailable, get_raw
 
-# Common Crawl publishes this exact sample at https://www.commoncrawl.org/cdxj-index.
+# Use the CDXJ record's filename, not the shell example's filename, at https://www.commoncrawl.org/cdxj-index.
 SAMPLE_URL = (
     "https://data.commoncrawl.org/crawl-data/CC-MAIN-2025-43/"
-    "segments/1759648664410.92/warc/CC-MAIN-20251016192109-20251016205923-00549.warc.gz"
+    "segments/1759648664410.92/warc/CC-MAIN-20251016175923-20251016205923-00549.warc.gz"
 )
 SAMPLE_RANGE = (160581106, 12695)
 SAMPLE_TARGET = "https://commoncrawl.org/get-started"
