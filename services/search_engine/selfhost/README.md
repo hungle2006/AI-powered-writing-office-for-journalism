@@ -26,8 +26,14 @@ Use the manual workflow `Zero Corpus self-host acceptance` with reviewed pinned 
 The acceptance workflow uses the official SearXNG 2026.12.6 release image
 digest and an immutable MCR index digest for the official Playwright Python
 1.66.0 Noble image. The Dockerfile installs the matching Python package.
-The offline browser fixture runs against pull requests touching it; the live
-SearXNG test still runs on configured main pushes or manual CI dispatch.
+The offline browser fixture and one fixed public arXiv query via loopback
+SearXNG are checked on affected pull requests, matched main pushes, and
+manual CI dispatch. JSON API health alone is not acceptance: the test needs
+a validated arXiv result and logs only counts and a failure flag. The
+default allowlist is arXiv only. If adding Wikipedia later, review the
+engine's operator-contact requirement and result display type; no contact
+is fabricated or put in the public template.
+https://docs.searxng.org/_modules/searx/engines/wikipedia.html
 No cron or production dispatch is added. The source repository is public:
 never send personal research queries or credentials to these workflows.
 The offline test proves synthetic HTML script execution only, not browser

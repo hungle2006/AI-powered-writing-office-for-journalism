@@ -34,6 +34,9 @@ def main():
             if not isinstance(row,dict):continue
             u,n=row.get("url"),row.get("title")
             if not isinstance(u,str) or len(u)>2048 or re.search(r"[\x00-\x20\\\x7f]",u) or not isinstance(n,str) or not n.strip():continue
+            # Match only arXiv Atom article identifiers; never follow an HTTP URL.
+            if re.fullmatch(r"http://arxiv\.org/abs/(?:[0-9]{4}\.[0-9]{4,5}|[a-z-]+(?:\.[A-Za-z]{2})?/[0-9]{7})(?:v[1-9][0-9]*)?",u):
+                u="https"+u[4:]
             p=urlsplit(u)
             if p.scheme!="https" or not p.hostname or p.username or p.password or p.port not in (None,443):continue
             out.append({"url":p._replace(fragment="").geturl(),"title":" ".join(n.split())[:300]})

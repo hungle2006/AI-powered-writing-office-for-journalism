@@ -2,9 +2,9 @@ name: Zero Corpus self-host acceptance
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/zero-corpus-selfhost.yml', 'services/search_engine/selfhost/acceptance.Dockerfile', 'services/search_engine/selfhost/offline_render.py']
+    paths: ['.github/workflows/zero-corpus-selfhost.yml', 'services/search_engine/selfhost/acceptance.Dockerfile', 'services/search_engine/selfhost/offline_render.py', 'services/search_engine/selfhost/settings.yml', 'services/search_engine/selfhost/smoke_searxng.py']
   pull_request:
-    paths: ['.github/workflows/zero-corpus-selfhost.yml', 'services/search_engine/selfhost/acceptance.Dockerfile', 'services/search_engine/selfhost/offline_render.py']
+    paths: ['.github/workflows/zero-corpus-selfhost.yml', 'services/search_engine/selfhost/acceptance.Dockerfile', 'services/search_engine/selfhost/offline_render.py', 'services/search_engine/selfhost/settings.yml', 'services/search_engine/selfhost/smoke_searxng.py']
   workflow_dispatch:
     inputs:
       searxng_image:
@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   searxng:
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.searxng_image != '')
+    if: github.event_name != 'workflow_dispatch' || inputs.searxng_image != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -34,7 +34,7 @@ jobs:
       - name: Validate reviewed image and start loopback test instance
         working-directory: services/search_engine/selfhost
         env:
-          SEARXNG_IMAGE: ${{ github.event_name == 'push' && 'searxng/searxng@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581' || inputs.searxng_image }}
+          SEARXNG_IMAGE: ${{ github.event_name != 'workflow_dispatch' && 'searxng/searxng@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581' || inputs.searxng_image }}
         run: |
           set -euo pipefail
           [[ "$SEARXNG_IMAGE" =~ ^searxng/searxng@sha256:[0-9a-f]{64}$ ]]
@@ -42,7 +42,7 @@ jobs:
           echo "::add-mask::$SEARXNG_SECRET"
           docker compose up -d
           trap 'docker compose down -v --remove-orphans' EXIT
-          python smoke_searxng.py
+          PYTHONPATH=../../../web/vercel-office python smoke_searxng.py
   browser:
     if: github.event_name != 'workflow_dispatch' || inputs.playwright_image != ''
     runs-on: ubuntu-24.04
