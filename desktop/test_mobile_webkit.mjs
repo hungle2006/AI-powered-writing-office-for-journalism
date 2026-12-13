@@ -38,7 +38,11 @@ try{
     assert.ok(scroll.extent>20,'fixture must have content below the fold');
     await page.locator('#dashboard-write').focus();
     await page.keyboard.press('PageDown');
-    await page.waitForFunction(()=>document.getElementById('office-panel').scrollTop>20);
+    // Wait for native scrolling to finish before reversing direction (WebKit).
+    await page.waitForFunction(()=>{
+     const el=document.getElementById('office-panel');
+     return el.scrollHeight-el.clientHeight-el.scrollTop<=1;
+    });
     await page.keyboard.press('PageUp');
     await page.waitForFunction(()=>document.getElementById('office-panel').scrollTop<1);
     await page.locator('.editorial-shortcuts li').last().scrollIntoViewIfNeeded();
