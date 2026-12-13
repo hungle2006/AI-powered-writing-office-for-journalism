@@ -144,6 +144,7 @@ try{
  await pulse();assert.equal(deliveries.length,3);
  const unknownClaim={...unknown,phase:'computing',lease:'f'.repeat(64)};
  assert.equal((await recovery('background_claim',unknownClaim)).granted,true);
+ await recovery('control',{command:'pause',version:1},now+1);
 
  await mf.dispose();
  mf=startWorker();
@@ -155,8 +156,15 @@ try{
  assert.equal(first.saved.state,'completed');
  assert.deepEqual(first.saved.result,result);
  assert.equal(first.saved.attempts,1);
- assert.equal(first.unknown.state,'computing');
- assert.equal(first.dependent.state,'waiting_approval');
+ assert.equal(reopened.control,'paused');
+ assert.equal(first.unknown.state,'paused');
+ await assert.rejects(recovery('control',{command:'resume',version:1},now+2),{status:409});
+ await recovery('control',{command:'resume',version:2},now+2);
+ const resumed=byName((await recovery('get',{},now+3)).workflow);
+ assert.equal(resumed.unknown.state,'computing');
+ assert.equal(resumed.unknown.attempts,1);
+ assert.equal(resumed.dependent.state,'queued');
+ assert.equal(first.dependent.state,'paused');
  assert.equal(first.dependent.attempts,0);
  await pulse();assert.equal(deliveries.length,3,'Restart must not rediscover a dispatched receipt or auto-approve a dependent');
  await assert.rejects(recovery('finish',finish),{status:409});

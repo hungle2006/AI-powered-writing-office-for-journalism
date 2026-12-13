@@ -4,6 +4,7 @@ No dispatch, storage, HTTP clients, privilege grants or automated retries here.
 Only explicitly supplied data can become a public-query candidate.
 """
 from math import isfinite
+import unicodedata
 from decision_intelligence import analyze
 from harness_contract import ACTIVE, digest, parameters, require
 from scientific_runtime import EngineProblem, doi
@@ -16,11 +17,19 @@ OFFLINE_TOOLS = ('statistics', 'evidence', 'knowledge', 'review')
 RESEARCH = {'science', 'research', 'journalism', 'verification'}
 
 
+def _native_query_terms(value):
+    """Reject obvious no-op follow-ups, including Vietnamese accent variants."""
+    folded = unicodedata.normalize('NFD', value.lower().replace('đ', 'd'))
+    clean = ''.join(c for c in folded if not unicodedata.category(c).startswith('M'))
+    words = ''.join(c if unicodedata.category(c)[0] in 'LN' else ' ' for c in clean).split()
+    return frozenset(list(dict.fromkeys(words))[:24])
+
+
 def suggest(goal, inputs, catalog):
     require(isinstance(inputs, dict) and set(inputs) <= {
-        'public_value', 'project_query', 'values', 'write_draft', 'export_draft',
+        'public_value', 'public_followup', 'project_query', 'values', 'write_draft', 'export_draft',
     }, 'Dữ liệu hỗ trợ không hợp lệ')
-    for key in ('public_value', 'project_query'):
+    for key in ('public_value', 'public_followup', 'project_query'):
         value = inputs.get(key, '')
         require(isinstance(value, str) and len(value) <= 255
                 and not any(ord(c) < 32 or ord(c) == 127 or 0xd800 <= ord(c) <= 0xdfff for c in value),
@@ -35,17 +44,18 @@ def suggest(goal, inputs, catalog):
     intent = analyze(goal)
     available = {t['tool_id'] for t in catalog if t['available']}
     public = inputs.get('public_value', '').strip()
+    followup = inputs.get('public_followup', '').strip()
     local = inputs.get('project_query', '').strip()
     nodes, missing = [], []
     action = 'request_approval'
 
-    def add(role, tool, data=None, deps=()):
+    def add(role, tool, data=None, deps=(), *, task_id=None):
         if tool not in available:
             missing.append('tool_unavailable:' + tool)
             return False
         args = data or {}
         parameters(role, tool, args)
-        nodes.append({'id': tool, 'role': role, 'kind': 'tool', 'tool': tool,
+        nodes.append({'id': task_id or tool, 'role': role, 'kind': 'tool', 'tool': tool,
                       'parameters': args, 'deps': list(deps)})
         return True
 
@@ -81,11 +91,25 @@ def suggest(goal, inputs, catalog):
         else:
             missing.append('structured_input_or_manual_plan_required')
 
+        if followup:
+            if not nodes or nodes[0]['tool'] != 'native_search':
+                missing.append('followup_requires_native_search')
+                nodes.clear()
+            elif len(followup) > 180 or not _native_query_terms(followup):
+                missing.append('invalid_public_followup')
+                nodes.clear()
+            elif _native_query_terms(followup) == _native_query_terms(public):
+                missing.append('followup_query_must_differ')
+                nodes.clear()
+            else:
+                add('sofia', 'native_search', {'query': followup, 'approved_public_value': followup,
+                                               'limit': 1}, deps=('native_search',), task_id='native_search_followup')
+
         # Only source retrieval (not DOI metadata or statistics alone) can feed
         # this draft suggestion. The user still reviews each exact handoff.
         if inputs.get('write_draft') and nodes and nodes[0]['tool'] in ('native_search', 'evidence'):
             nodes.append({'id': 'assisted_draft', 'role': 'mia', 'kind': 'model', 'instruction': goal,
-                          'deps': [nodes[0]['id']]})
+                          'deps': [n['id'] for n in nodes]})
             if 'review' in available:
                 add('eva', 'review', deps=('assisted_draft',))
         elif inputs.get('write_draft'):
@@ -103,7 +127,9 @@ def suggest(goal, inputs, catalog):
     return {'schema': SCHEMA, 'goal': goal, 'intent': intent['primary'],
             'suggested_roles': list(dict.fromkeys(n['role'] for n in nodes)),
             'nodes': nodes, 'missing': missing, 'next_action': action,
-            'authority': 'advisory_only', 'limits': {**LIMITS, 'suggested_steps_max': 4} if export_draft else LIMITS,
+            'authority': 'advisory_only', 'limits': {
+                **LIMITS, 'suggested_steps_max': LIMITS['suggested_steps_max'] + bool(followup) + export_draft,
+            },
             'completion_criteria': ['checkpoint_completed', 'review_evidence_before_publication'],
             'execution': False}
 
@@ -178,10 +204,18 @@ def observe(wf):
                                              and type(v) is int and v >= 0}})
     gaps = [o['task_id'] for o in observations if any(
         m in o['missing'] for m in ('no_matching_evidence', 'no_matching_metadata'))]
+    # A planned second round is already the bounded response to a first-round gap.
+    # Keep each empty-round warning, but don't tell the owner to recreate a viable plan.
+    round_ids = {'native_search', 'native_search_followup'}
+    rounds = {o['task_id']: o for o in observations if o['task_id'] in round_ids and o['tool'] == 'native_search'}
+    viable_followup = (set(rounds) == round_ids and set(gaps) <= round_ids and (
+        rounds['native_search_followup']['state'] in ('queued', 'waiting_dependency', 'waiting_approval') or
+        any(o['state'] == 'completed' and o['task_id'] not in gaps for o in rounds.values())
+    ))
     action = ('pause' if wf['control'] != 'queued' or (wf.get('execution_policy') or {}).get('expired') or
               any(o['state'] in ('failed', 'retryable_error') for o in observations) else
               'evaluate_result' if any(o['state'] in ACTIVE for o in observations) else
-              'propose_plan_update' if gaps else
+              'propose_plan_update' if gaps and not viable_followup else
               'finish' if wf['state'] == 'completed' else 'request_approval')
     return {'schema': SCHEMA, 'workflow_id': wf['workflow_id'], 'project_revision': wf['project_revision'],
             'next_action': action, 'missing_source_tasks': gaps, 'observations': observations,

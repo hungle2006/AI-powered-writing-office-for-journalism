@@ -331,3 +331,75 @@ test('idle wake reads only the indexed owner and unexpired receipt range',()=>{
  assert.ok(!plan.some(line=>/^SCAN g\b/.test(line)),plan.join(' | '));
  sql.close();
 });
+
+test('resuming a live paused background claim preserves its original lease and consumes the owner slot',async()=>{
+ const {call,sql}=setup(background);
+ const sibling=crypto.randomUUID();
+ await call('create',create([node('a')]));
+ const p=await prepare(call);
+ const approval=approveBackground(p.version),leased=bgClaim(p,'c');
+ await call('background_grant',approval);
+ assert.equal((await call('background_claim',leased)).granted,true);
+ await call('control',{command:'pause',version:1},owner,now+1);
+ await assert.rejects(call('control',{command:'resume',version:1},owner,now+2),{status:409});
+ const siblingCall=(op,d)=>call(op,{...d,workflow_id:sibling},owner,now+2);
+ await siblingCall('create',create([node('b'),node('c')]));
+ assert.equal((await claim(siblingCall,'b')).result.granted,true);
+ assert.equal((await claim(siblingCall,'c','d'.repeat(64))).result.granted,false);
+ await call('control',{command:'resume',version:2},owner,now+3);
+ const w=(await call('get',{},owner,now+4)).workflow;
+ assert.equal(w.state,'analyzing');
+ assert.equal(w.nodes[0].state,'computing');
+ assert.equal(w.nodes[0].attempts,1);
+ assert.equal(w.nodes[0].version,p.version+3);
+ assert.deepEqual((await call('background_candidates',{},owner,now+4)).candidates,[]);
+ await assert.rejects(call('background_claim',leased,owner,now+4),{status:409});
+ const done={task_id:'a',lease:leased.lease,state:'completed',
+  result:{schema:'office.harness-result.v1',scientific:{mean:2},provider_outcome:'completed'}};
+ assert.equal((await call('finish',done,owner,now+5)).state,'completed');
+ await assert.rejects(call('finish',done,owner,now+5),{status:409});
+ assert.equal((await call('get',{},owner,now+5)).workflow.nodes[0].attempts,1);
+ sql.close();
+});
+
+test('resuming an expired paused background claim holds the unknown result without preparing or retrying',async()=>{
+ const {call,sql}=setup(background);await call('create',create([node('a')]));
+ const p=await prepare(call);
+ await call('background_grant',approveBackground(p.version));
+ const leased=bgClaim(p);
+ assert.equal((await call('background_claim',leased)).granted,true);
+ await call('control',{command:'pause',version:1},owner,now+1);
+ await call('control',{command:'resume',version:2},owner,now+241);
+ const w=(await call('get',{},owner,now+242)).workflow,n=w.nodes[0];
+ assert.equal(w.state,'retryable_error');
+ assert.equal(n.error_code,'outcome_unknown');
+ assert.equal(n.attempts,1);
+ assert.equal(n.result,null);
+ await assert.rejects(prepare(call),{status:409});
+ await assert.rejects(call('retry',{task_id:'a',version:n.version},owner,now+243),{status:409});
+ assert.deepEqual((await call('background_candidates',{},owner,now+243)).candidates,[]);
+ sql.close();
+});
+
+test('a background checkpoint received during pause resumes its recorded outcome, not its worker',async()=>{
+ for(const [state,error] of [['completed',null],['failed','http_400'],['retryable_error','outcome_unknown']]){
+  const {call,sql}=setup(background);await call('create',create([node('a')]));
+  const p=await prepare(call);
+  await call('background_grant',approveBackground(p.version));
+  const leased=bgClaim(p);
+  assert.equal((await call('background_claim',leased)).granted,true);
+  await call('control',{command:'pause',version:1},owner,now+1);
+  // A legitimate failed result can still include an algorithm result, e.g. export budget exceeded.
+  const result={schema:'office.harness-result.v1',scientific:{mean:2},provider_outcome:'completed'};
+  assert.equal((await call('finish',{task_id:'a',lease:leased.lease,state,error_code:error,result},owner,now+2)).state,'paused');
+  await call('control',{command:'resume',version:2},owner,now+3);
+  const n=(await call('get',{},owner,now+4)).workflow.nodes[0];
+  assert.equal(n.state,state);
+  assert.equal(n.attempts,1);
+  assert.equal(n.error_code,error);
+  assert.deepEqual(n.result,result);
+  if(error==='outcome_unknown')await assert.rejects(call('retry',{task_id:'a',version:n.version}),{status:409});
+  assert.deepEqual((await call('background_candidates')).candidates,[]);
+  sql.close();
+ }
+});

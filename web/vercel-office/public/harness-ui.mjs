@@ -53,6 +53,9 @@ const assistMessages={
  manual_goal_review:'Cần rà soát mục tiêu thủ công.',
  numeric_sample_required:'Nhập ít nhất hai số liệu thật.',
  explicit_research_goal_required:'Nêu rõ mục tiêu tìm tài liệu hoặc kiểm chứng.',
+ followup_requires_native_search:'Vòng 2 cần truy vấn vòng 1 qua Native Search, không dùng với DOI hoặc truy vấn nội bộ.',
+ invalid_public_followup:'Nhập truy vấn vòng 2 có từ khóa, tối đa 180 ký tự.',
+ followup_query_must_differ:'Truy vấn vòng 2 cần từ khóa khác vòng 1.',
  shorter_public_query_required:'Truy vấn công khai tối đa 180 ký tự.',
  explicit_search_input_required:'Nhập riêng truy vấn công khai hoặc truy vấn nội bộ.',
  structured_input_or_manual_plan_required:'Bổ sung dữ liệu có cấu trúc hoặc chọn luồng thủ công.',
@@ -122,7 +125,7 @@ function renderToolAdvice(suggestion){
   if(current?.workflow_id!==workflow||!owner||busy||!catalog?.tool_advice)return;
   clearPrepared();setPlan([]);recoveryDraft=null;
   $('goal').value=current.goal;$('template').value=tool;
-  for(const field of ['query','project-query','assist-values','values'])$(field).value='';
+  for(const field of ['query','public-followup','project-query','assist-values','values'])$(field).value='';
   for(const check of ['decision-consent','run-consent','store-consent','assist-draft','assist-export'])$(check).checked=false;
   showPane('plan',true);controls();
   message('Đã chọn công cụ. Hãy nhập dữ liệu và tạo kế hoạch riêng; chưa chạy công cụ.');
@@ -199,7 +202,7 @@ function freshResearchDraft(node){
  recoveryDraft=catalog.recovery&&publicLookup&&current.nodes.length===3
   ?{id:current.workflow_id,project:project.id,revision:project.revision,goal:current.goal}:null;
  clearPrepared();setPlan([]);$('goal').value=current.goal;$('template').value='assisted';
- for(const field of ['query','project-query','assist-values'])$(field).value='';
+ for(const field of ['query','public-followup','project-query','assist-values'])$(field).value='';
  for(const check of ['decision-consent','run-consent','store-consent'])$(check).checked=false;
  $('assist-draft').checked=true;
  $('assist-export').checked=current.nodes.some(n=>n.tool==='publication'&&n.input.deps.includes('review'));
@@ -268,7 +271,9 @@ $('suggest').onclick=()=>locked(async()=>{clearPrepared();assistStatus('');if($(
  setPlan(r.nodes);$('store-consent').checked=false;$('decision-consent').checked=false;
  message('Đã tạo đề xuất tư vấn. Chưa gửi mục tiêu đến model; sau khi lưu cần xem và xác nhận riêng.');return;
  }if($('template').value==='assisted'){
- const r=await runtime('assisted_plan',{goal:$('goal').value,free:true,inputs:{public_value:$('query').value.trim(),project_query:$('project-query').value.trim(),values:numbers($('assist-values').value),write_draft:$('assist-draft').checked,export_draft:$('assist-export').checked}});
+ const publicFollowup=$('public-followup').value.trim();
+ if(recoveryDraft&&publicFollowup)throw Error('Luồng khôi phục chỉ nhận một truy vấn mới. Bỏ trống vòng 2.');
+ const r=await runtime('assisted_plan',{goal:$('goal').value,free:true,inputs:{public_value:$('query').value.trim(),public_followup:publicFollowup,project_query:$('project-query').value.trim(),values:numbers($('assist-values').value),write_draft:$('assist-draft').checked,export_draft:$('assist-export').checked}});
  setPlan(r.nodes);$('store-consent').checked=false;$('decision-consent').checked=false;
  message(r.missing.length?r.missing.map(x=>assistMessages[x]||'Công cụ hiện không khả dụng.').join(' '):'Đã đề xuất '+r.nodes.length+' bước; chưa chạy công cụ hay gọi AI.');return;
  }let nodes=template();if(!nodes){const engine=$('engine').value;if(engine!=='local'&&!$('decision-consent').checked)throw Error('Xác nhận gửi mục tiêu đến engine đã chọn trước.');const r=await runtime('plan',{goal:$('goal').value,engine,request_id:uuid(),free:engine!=='modal',clef_consent:$('decision-consent').checked,reasoning_consent:$('decision-consent').checked,modal_consent:$('decision-consent').checked});nodes=r.nodes;message(r.decision.intelligence?.needsReview?'Đề xuất còn điểm chưa chắc chắn; chỉnh các bước và xác nhận lưu trước khi thực thi.':'Đã đề xuất nhân sự; chưa thực thi.')}else message('Đã tạo đề xuất dùng thuật toán hoặc gateway hiện có; chưa thực thi.');setPlan(nodes);$('store-consent').checked=false;$('decision-consent').checked=false});
@@ -310,7 +315,7 @@ $('role-context').onchange=clearPrepared;
 $('run').onclick=()=>locked(async()=>{const roleContext=preparedRoleContext;const approvals=prepared.map(({task_id,version,input_sha256})=>({task_id,version,input_sha256}));clearPrepared();channel?.postMessage({type:'execution-requested'});const r=await runtime('run_ready',{workflow_id:current.workflow_id,approvals,consent:true,free:true,...(roleContext?{role_context:true}:{})});setCurrent(r.workflow);render();const completed=current.nodes.filter(n=>approvals.some(x=>x.task_id===n.task_id));if(completed.length===1)showResult(completed[0]);else {clearResult();$('result').textContent=JSON.stringify(completed.map(n=>({task:n.task_id,state:n.state,result:n.result})),null,2);}message('Đã đọc trạng thái đã ghi nhận. Nếu một bước bị giữ, xem lỗi và checkpoint; không tự gửi lại.')});
 for(const command of ['pause','resume','cancel'])$(command).onclick=async()=>{if(controlBusy||!current)return;controlBusy=true;const workflow_id=current.workflow_id,version=current.version;clearPrepared();controls();try{await runtime('control',{workflow_id,version,command,consent:true});setCurrent((await runtime('get',{workflow_id})).workflow);render();channel?.postMessage({type:'changed'});message('Đã '+({pause:'tạm dừng',resume:'mở lại các bước chưa gửi',cancel:'dừng workflow'}[command])+'. Bước đã gửi không được tự phát lại.')}catch(e){message(e.message)}finally{controlBusy=false;controls()}};
 $('project').onchange=()=>locked(chooseProject);$('run-consent').onchange=controls;$('store-consent').onchange=controls;$('memory-consent').onchange=controls;
-for(const name of ['goal','plan','template','query','values','format','engine','project-query','assist-values','assist-draft','assist-export'])$(name).addEventListener('input',()=>{if(name==='plan')planValid=renderPlan();clearPrepared();$('store-consent').checked=false;$('decision-consent').checked=false;controls()});
+for(const name of ['goal','plan','template','query','values','format','engine','public-followup','project-query','assist-values','assist-draft','assist-export'])$(name).addEventListener('input',()=>{if(name==='plan')planValid=renderPlan();clearPrepared();$('store-consent').checked=false;$('decision-consent').checked=false;controls()});
 $('memory-list').onchange=()=>{memory=memories.find(m=>m.memory_id===$('memory-list').value)||null;$('memory-title').value=memory?.title||'';$('memory-content').value=memory?.content||'';$('memory-scope').value=memory?.scope||'project';$('memory-agent').value=memory?.agent_id||'';$('memory-id').textContent=memory?'memory_ids: ["'+memory.memory_id+'"] · v'+memory.version:'';$('memory-consent').checked=false;clearPrepared();controls()};
 $('memory-save').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_put',{project_id:project.id,memory_id:memory?.memory_id||uuid(),version:memory?.version||0,scope:$('memory-scope').value,agent_id:$('memory-agent').value||null,title:$('memory-title').value,content:$('memory-content').value,ttl:7*86400,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã lưu ghi nhớ theo dự án. Chưa gửi đến model.')});
 $('memory-delete').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_delete',{project_id:project.id,memory_id:memory.memory_id,version:memory.version,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã xóa ghi nhớ đang chọn; các bản nháp và workflow cũ được giữ nguyên.')});
