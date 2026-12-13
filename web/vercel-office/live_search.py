@@ -66,7 +66,8 @@ def request_for(provider,query,limit,env):
 class Unavailable(Exception):
     def __init__(self,code):self.code=code
 
-def get_json(url,headers):
+def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",)):
+    if not safe_url(url):raise ValueError("Invalid public HTTPS URL")
     p=urlsplit(url)
     addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)))
     if not addresses or len(addresses)>32:
@@ -82,15 +83,19 @@ def get_json(url,headers):
             except BaseException:sock.close();raise
     conn=Pinned(p.hostname,443,timeout=5,context=ssl.create_default_context())
     try:
-        conn.request("GET",p.path+"?"+p.query,headers=headers)
+        conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
         res=conn.getresponse()
         if res.status!=200:raise Unavailable("http_"+str(res.status))
-        if res.headers.get_content_type()!="application/json" or res.getheader("Content-Encoding","identity").lower()!="identity":
+        media=res.headers.get_content_type()
+        if media not in media_types or res.getheader("Content-Encoding","identity").lower()!="identity":
             raise Unavailable("invalid_media")
-        raw=res.read(MAX_BYTES+1)
-        if len(raw)>MAX_BYTES:raise Unavailable("response_limit")
-        return json.loads(raw)
+        raw=res.read(limit+1)
+        if len(raw)>limit:raise Unavailable("response_limit")
+        return raw,media,res.getheader("X-Robots-Tag",""),res.headers.get_content_charset()
     finally:conn.close()
+
+def get_json(url,headers):
+    return json.loads(get_raw(url,headers)[0])
 
 def title(value):
     if not isinstance(value,str):return ""
@@ -151,6 +156,8 @@ def candidates(provider,data,limit):
                     entry["read_target"]="pmc:"+pmcid
             elif provider=="wikipedia":
                 entry["read_target"]="wiki:"+str(pageid)
+            elif provider in ("marginalia","searxng"):
+                entry["read_target"]="web:"+url
             out.append(entry)
     return out
 
@@ -200,13 +207,22 @@ def search(query,providers,limit,env,transport=get_json):
             "storage":"none","ai_calls":0}
 
 def read_target(value):
-    if not isinstance(value,str) or not re.fullmatch(r"(?:wiki:[1-9][0-9]{0,11}|pmc:PMC[1-9][0-9]{0,9})",value):
-        raise ValueError("Choose an exact Wikipedia page ID or PMCID")
-    return value.split(":",1)
+    if not isinstance(value,str) or len(value)>2060 or ":" not in value:
+        raise ValueError("Choose an exact public source")
+    kind,ident=value.split(":",1)
+    if kind=="wiki" and re.fullmatch(r"[1-9][0-9]{0,11}",ident):return kind,ident
+    if kind=="pmc" and re.fullmatch(r"PMC[1-9][0-9]{0,9}",ident):return kind,ident
+    if kind in ("web","archive") and safe_url(ident)==ident and "*" not in ident:return kind,ident
+    if kind=="oa" and doi_url(ident):return kind,ident
+    raise ValueError("Invalid public read target")
 
 def read_public(target,env,transport=get_json,oa_retrieve=None):
     """A separately approved read; no general URL fetch or document store."""
     kind,ident=read_target(target)
+    if kind in ("web","archive","oa"):
+        from live_retrieval import retrieve
+        receipt=retrieve(kind,ident,env)
+        return {"schema":"office.live-read.v1","target":target,"receipt":receipt,"retrieved_at":datetime.now(timezone.utc).isoformat(),"storage":"none","ai_calls":0}
     if kind=="wiki":
         import hashlib
         url="https://vi.wikipedia.org/w/api.php?"+urlencode({"action":"query","prop":"extracts","pageids":ident,"explaintext":1,"exintro":1,"exchars":1200,"format":"json","formatversion":2})

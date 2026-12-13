@@ -42,3 +42,16 @@ Enable on Production only after verifying the owner session, exact consent,
 live provider outcomes, a real source receipt and no persistent storage.
 Keep paid or separately hosted providers off by default. No Web Browser,
 Common Crawl or extra provider is claimed to be available by this smoke.
+
+## Stateless URL and archive reads
+
+The Cloud read box accepts web:https://… (static HTTPS; opt-in
+OFFICE_LIVE_WEB_READ_ENABLED=1), archive:https://… (latest Common Crawl
+CDX index exact-URL lookup, metadata only), and oa:DOI (Unpaywall lookup,
+requires an explicitly configured contact OFFICE_LIVE_UNPAYWALL_CONTACT).
+No archive or OA candidate is automatically fetched. The web reader stops
+on robots denial, complex rules, access challenge, unsupported media or
+dynamic/empty content. It uses pinned DNS, bounded responses and no redirect.
+No full page or archive is stored. A human must review rights and excerpts.
+SearXNG self-host and the isolated local rendering toolkit are separate;
+do not claim public cloud browser acceptance without an actual deployment.
