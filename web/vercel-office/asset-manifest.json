@@ -198,8 +198,8 @@
     },
     {
       "path": "cloud-workspace-polish.css",
-      "size": 22552,
-      "sha1": "06a247df443e3e4716f0525c9ad1b25fcec8b6c8"
+      "size": 23321,
+      "sha1": "4035e6ff8bdb5890a368d61b96911cde46e48c0b"
     },
     {
       "path": "cloud-workspace.css",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 22035,
-      "sha1": "8eff673b35e3c570b7a8151b5a2495a33c271546"
+      "size": 22033,
+      "sha1": "4479b7ef7d233bfb39be2be62700ecdce70fe45c"
     },
     {
       "path": "cloud.mjs",
@@ -308,18 +308,18 @@
     },
     {
       "path": "downloads.css",
-      "size": 5367,
-      "sha1": "51bec6573480cad25ef3fbb2be631e9bfb06d239"
+      "size": 6403,
+      "sha1": "297e33ca28bf3a0bb2ebc2646b697ad0e372cda2"
     },
     {
       "path": "downloads.html",
-      "size": 3934,
-      "sha1": "b50cf9f0cb4deb00d4b199a7f52b63c2044aa50a"
+      "size": 4104,
+      "sha1": "09fc2b237405d8236c6e9dd60858cdf61d229621"
     },
     {
       "path": "downloads.mjs",
-      "size": 2985,
-      "sha1": "5eedff8e6fba38f899e7830d97fdb25fb18a85da"
+      "size": 3120,
+      "sha1": "d5ce779da63a1b16c41fd4a8c2b0e9ec59590d7d"
     },
     {
       "path": "editor-storage.mjs",
@@ -443,8 +443,8 @@
     },
     {
       "path": "hybrid-desk.css",
-      "size": 17762,
-      "sha1": "c1c4f1c59c45dce2f2c149b857ddb62ab748f889"
+      "size": 19277,
+      "sha1": "43492c9f538cf805d972cd0af85678c10610eeb2"
     },
     {
       "path": "hybrid-desk.mjs",
@@ -473,13 +473,13 @@
     },
     {
       "path": "hybrid.html",
-      "size": 9091,
-      "sha1": "6c0de5e1c9a62fb55c7a30aeb2f8313ba4a93b7d"
+      "size": 9321,
+      "sha1": "7746ca3f15c804855367a0941a01f13bfa2ce132"
     },
     {
       "path": "hybrid.mjs",
-      "size": 13982,
-      "sha1": "f3b7bfa83d8411544ca9035344b8f8400512b7bc"
+      "size": 15556,
+      "sha1": "f122709ff6395d35aa6d20479e0a1eb600ed25be"
     },
     {
       "path": "index.html",
