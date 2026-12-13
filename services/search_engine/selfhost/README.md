@@ -23,4 +23,12 @@ Use the manual workflow `Zero Corpus self-host acceptance` with reviewed pinned 
 
 ## Default acceptance images
 
-The manual workflow now supplies a SearXNG release index digest from the official Docker Hub registry (2026.12.6 release) and the official Playwright Python v1.56.1-noble version tag, resolved to an immutable digest before the Docker build. A push changing the workflow on main triggers one deployment acceptance run. No cron or live API integration is added. The repository is public: never submit personal research queries or credentials to Actions logs or inputs. These fixtures test the software only; real user research requires an authorized runtime. No public listener or persistent service is started.
+The acceptance workflow uses the official SearXNG 2026.12.6 release image
+digest and an immutable MCR index digest for the official Playwright Python
+1.66.0 Noble image. The Dockerfile installs the matching Python package.
+The offline browser fixture runs against pull requests touching it; the live
+SearXNG test still runs on configured main pushes or manual CI dispatch.
+No cron or production dispatch is added. The source repository is public:
+never send personal research queries or credentials to these workflows.
+The offline test proves synthetic HTML script execution only, not browser
+navigation or live upstream access.
