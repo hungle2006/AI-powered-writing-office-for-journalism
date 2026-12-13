@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import time
+from datetime import datetime
 from html.parser import HTMLParser
 from urllib.parse import urlencode, quote, urlsplit
 from live_search import safe_url, get_raw, get_json, doi_url, title as bounded_title, Unavailable
@@ -129,27 +130,73 @@ def web_read(url,raw_transport=get_raw,sleep=time.sleep):
             "verification":"retrieved_not_fact_verified","method":"public_static_http",
             "license_note":"Public accessibility is not a reuse license; review rights before retaining or publishing."}
 
+ARCHIVE_ROWS=20
+ARCHIVE_COMPRESSED_LIMIT=512_000
+ARCHIVE_HTML_TYPES=("text/html","application/xhtml+xml","text/plain")
+ARCHIVE_FILE_TAIL=r"/segments/[0-9]{13}\.[0-9]{1,4}/warc/CC-MAIN-[0-9]{14}-[0-9]{14}-[0-9]{5}\.warc\.gz"
+
+def capture_timestamp(value):
+    if not isinstance(value,str) or not re.fullmatch(r"[0-9]{14}",value):
+        return None
+    try:
+        datetime.strptime(value,"%Y%m%d%H%M%S")
+    except ValueError:
+        return None
+    return value
+
+def capture_pointer(row,index):
+    """Validate an index-provided pointer without requesting or exposing it."""
+    path=row.get("filename")
+    offset,length=row.get("offset"),row.get("length")
+    digest=row.get("digest")
+    if (not isinstance(path,str) or not re.fullmatch(r"crawl-data/"+re.escape(index)+ARCHIVE_FILE_TAIL,path)
+        or not isinstance(offset,str) or not re.fullmatch(r"0|[1-9][0-9]{0,10}",offset)
+        or not isinstance(length,str) or not re.fullmatch(r"[1-9][0-9]{0,5}",length)
+        or not isinstance(digest,str) or not re.fullmatch(r"[A-Z2-7]{32}",digest)
+        or row.get("mime") not in ARCHIVE_HTML_TYPES
+        or row.get("mime-detected",row.get("mime")) not in ARCHIVE_HTML_TYPES):
+        return None
+    size=int(length)
+    if size>ARCHIVE_COMPRESSED_LIMIT:return None
+    return path,int(offset),size,digest
+
 def archive_lookup(url,json_transport=get_json,raw_transport=get_raw):
     if safe_url(url)!=url or "*" in url:raise ValueError("Exact URL required")
     collections=json_transport("https://index.commoncrawl.org/collinfo.json",{**HEADERS,"Accept":"application/json"})
-    if not isinstance(collections,list) or not collections:raise ValueError("No collection")
+    if not isinstance(collections,list) or not collections or not isinstance(collections[0],dict):
+        raise ValueError("No valid collection")
     # Only a validated collection identifier is used, never an upstream-supplied URL.
     index=collections[0].get("id")
-    if not isinstance(index,str) or not re.fullmatch(r"CC-MAIN-20[0-9]{2}-[0-9]{2}",index):raise ValueError("Invalid index")
-    endpoint="https://index.commoncrawl.org/"+index+"-index?"+urlencode({"url":url,"matchType":"exact","output":"json","filter":"status:200","pageSize":1,"collapse":"urlkey"})
+    if not isinstance(index,str) or not re.fullmatch(r"CC-MAIN-20[0-9]{2}-(?:0[1-9]|[1-4][0-9]|5[0-3])",index):
+        raise ValueError("Invalid index")
+    endpoint="https://index.commoncrawl.org/"+index+"-index?"+urlencode({"url":url,"matchType":"exact","output":"json","filter":"status:200","pageSize":1})
     try:
         raw,_,_,_=raw_transport(endpoint,{**HEADERS,"Accept":"application/json,application/x-ndjson,text/plain"},limit=256_000,media_types=("application/json","application/x-ndjson","text/plain"))
     except Unavailable as exc:
         if exc.code=="http_404":raw=b""
         else:raise
-    captures=[]
-    for line in raw.splitlines()[:20]:
-        row=json.loads(line)
+    captures={}
+    for line in raw.splitlines()[:ARCHIVE_ROWS]:
+        if not line.strip():continue
+        try:
+            row=json.loads(line)
+        except RecursionError:
+            raise ValueError("Invalid capture record") from None
+        if not isinstance(row,dict):raise ValueError("Invalid capture record")
         if row.get("url")!=url or row.get("status")!="200":continue
-        stamp=row.get("timestamp")
-        if isinstance(stamp,str) and re.fullmatch(r"[0-9]{14}",stamp):captures.append(stamp)
-    note="Collection "+index+"; exact URL matches: "+str(len(captures))+". "+", ".join(captures[:3])+". Archive index metadata only; no WARC was downloaded or read."
-    return {"title":"Common Crawl archive lookup","url":url,"excerpt":note,"verification":"lookup_only_not_evidence","method":"common_crawl_index"}
+        stamp=capture_timestamp(row.get("timestamp"))
+        if stamp:
+            # More than one distinct pointer at the same time is ambiguous.
+            captures.setdefault(stamp,set()).add(capture_pointer(row,index))
+    dates=sorted(captures,reverse=True)
+    selected=next((stamp for stamp in dates if len(captures[stamp])==1 and None not in captures[stamp]),None)
+    note=f"{index}: {len(dates)} mốc chụp khớp URL trong phần chỉ mục đã kiểm tra."
+    if selected:
+        note+=f" Mốc HTML/văn bản phù hợp nhất trong phần đã kiểm tra: {selected} (UTC)."
+    note+=" Chỉ mới tra cứu chỉ mục; chưa tải hoặc đọc bản lưu."
+    return {"title":"Tra cứu bản lưu Common Crawl","url":url,"excerpt":note,
+            "verification":"lookup_only_not_evidence","method":"common_crawl_index",
+            "archive":{"collection":index,"exact_capture_count":len(dates),"latest_candidate_utc":selected}}
 
 def unpaywall(doi,env,json_transport=get_json):
     from scientific_runtime import doi as canonical_doi, EngineProblem
