@@ -141,3 +141,25 @@ html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .calendar-
 @media(max-width:800px) {
   .studio-shell-v2 .editorial-shortcuts {order:4;}
 }
+
+/* These workspace views scroll natively without visible vertical tracks.
+   Leave horizontal navigation, file tables and system high-contrast controls alone. */
+@media (forced-colors: none) {
+ html:has(> body:is(.hybrid-workspace,.settings-studio)),
+ html:has(> body.editorial-studio > #writing-panel:not([hidden])),
+ html body.editorial-studio:has(> #writing-panel:not([hidden])),
+ html body.editorial-studio:has(> #writing-panel:not([hidden])) #writing-panel :is(.prepare-fields,.paper,#project-list,.writing-details details),
+ html body.hybrid-workspace :is(.layout > .panel,#fileList,#output),
+ html body.settings-studio :is(.settings-people-list,.settings-detail:has(.live-ai-panel)) {
+  scrollbar-width:none;
+ }
+ html:has(> body:is(.hybrid-workspace,.settings-studio))::-webkit-scrollbar,
+ html:has(> body.editorial-studio > #writing-panel:not([hidden]))::-webkit-scrollbar,
+ html body.editorial-studio:has(> #writing-panel:not([hidden]))::-webkit-scrollbar,
+ html body.editorial-studio:has(> #writing-panel:not([hidden])) #writing-panel :is(.prepare-fields,.paper,#project-list,.writing-details details)::-webkit-scrollbar,
+ html body.hybrid-workspace :is(.layout > .panel,#fileList,#output)::-webkit-scrollbar,
+ html body.settings-studio :is(.settings-people-list,.settings-detail:has(.live-ai-panel))::-webkit-scrollbar {
+  display:none;
+ }
+ html body.settings-studio .settings-people-list {scrollbar-gutter:auto}
+}
