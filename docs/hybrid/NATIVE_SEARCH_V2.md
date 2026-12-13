@@ -37,8 +37,9 @@ The four new exact URLs were checked via Firecrawl and returned HTTP 200,
 with one matching VNM observation each. This is not evidence of runner
 or Worker reachability. All WDI indicators remain one publisher.
 
-Run the existing Native Search GitHub batch workflow manually to generate
-the v4 candidate artifact. The old v3 artifact is preserved. Review output
+The Native Search GitHub batch workflow validates and uploads both the v3
+baseline and the v4 candidate separately on relevant pull requests or a
+manual run. Uploading a candidate does not change or activate any index. Review output
 and exact hashes, deploy the additive Worker allowlist, then apply the
 validated eight-entry D1 transaction in the dedicated database only.
 Do not change SEARCH_CORPUS_VERSION=2. Reapply the old v3 artifact for

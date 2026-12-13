@@ -45,13 +45,11 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      - name: Collect expanded v4 candidate (manual run only)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Collect and validate expanded v4 candidate
         run: |
           python -m services.search_engine.batch --corpus --include-vgp --expanded --output "$RUNNER_TEMP/native-search-v4.json"
           python backend/native-search/prepare_batch.py --corpus "$RUNNER_TEMP/native-search-v4.json" >/dev/null
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
         with:
           name: native-search-v4-candidate
           path: ${{ runner.temp }}/native-search-v4.json
