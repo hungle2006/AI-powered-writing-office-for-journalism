@@ -57,6 +57,9 @@ class Handler:
     def end_headers(self):
         pass
 
+    def background_wake(self):
+        return cloud.handler.background_wake(self)
+
     def set_session(self, value):
         cloud.handler.set_session(self, value)
 
@@ -334,6 +337,40 @@ class GoogleOwnerLogin(unittest.TestCase):
                 cloud.handler.do_POST(handler)
                 self.assertEqual(handler.status, 403)
                 dispatch.assert_not_called()
+
+
+    def test_background_gateway_preserves_cross_origin_and_cookie_boundary(self):
+        import hashlib
+        import hmac
+        from harness_wake import PROTOCOL
+        payload = json.dumps({"action": PROTOCOL, "owner_id": "fixture", "candidates": []}).encode()
+        stamp = "1796860000"
+        key = "a" * 64
+        message = (PROTOCOL + "\n" + stamp + "\n" + hashlib.sha256(payload).hexdigest()).encode()
+        sig = hmac.new(bytes.fromhex(key), message, hashlib.sha256).hexdigest()
+        with patch.dict(os.environ, {"OFFICE_HARNESS_BACKGROUND_ENABLED": "1",
+                                     "OFFICE_HARNESS_WAKE_KEY": key, "VERCEL_ENV": "production"}), \
+             patch.object(cloud.time, "time", return_value=int(stamp)), \
+             patch("harness_wake.run", return_value={"results": []}) as scoped:
+            for host, cookie, origin, signature, expected in (
+                ("preview.example.test", "", "", sig, 403),
+                ("ai-writing-office.vercel.app", "session=fixture", "", sig, 403),
+                ("ai-writing-office.vercel.app", "", "https://ai-writing-office.vercel.app", sig, 403),
+                ("ai-writing-office.vercel.app", "", "", "0" * 64, 403),
+                ("ai-writing-office.vercel.app", "", "", sig, 200),
+            ):
+                handler = Handler(cookie=cookie, host=host)
+                if origin:
+                    handler.headers["Origin"] = origin
+                handler.headers["X-Office-Wake-Time"] = stamp
+                handler.headers["X-Office-Wake-Signature"] = signature
+                handler.headers["Content-Type"] = "application/json"
+                handler.headers["Content-Length"] = str(len(payload))
+                handler.rfile = io.BytesIO(payload)
+                cloud.handler.do_POST(handler)
+                self.assertEqual(handler.status, expected)
+                self.assertEqual(handler.header("Set-Cookie"), [])
+            scoped.assert_called_once()
 
 
 class ServiceFallback(unittest.TestCase):

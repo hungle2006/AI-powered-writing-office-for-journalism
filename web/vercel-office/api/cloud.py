@@ -294,6 +294,9 @@ class handler(BaseHTTPRequestHandler):
   except Problem as e:r={"configured":False,"error":e.message};status=e.status
   raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(raw)
  def do_POST(self):
+  if self.headers.get_all("X-Office-Wake-Signature") or self.headers.get_all("X-Office-Wake-Time"):
+   return self.background_wake()
+
   identity.set(self.headers.get('x-vercel-oidc-token','') or os.getenv('VERCEL_OIDC_TOKEN',''))
   self.cookies=[];status=200;timing=None
   try:
@@ -327,4 +330,36 @@ class handler(BaseHTTPRequestHandler):
   self.send_response(status);self.send_header("Content-Type","application/json; charset=utf-8");self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff")
   if status==200 and timing is not None:self.send_header("Server-Timing",timing.header())
   for c in self.cookies:self.send_header("Set-Cookie",c)
+  self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
+
+ def background_wake(self):
+  from harness_wake import MAX_BODY,verify,run
+  from scientific_runtime import EngineProblem
+  import account_ai
+  identity.set(self.headers.get('x-vercel-oidc-token','') or os.getenv('VERCEL_OIDC_TOKEN',''))
+  status=200
+  try:
+   stamps=self.headers.get_all("X-Office-Wake-Time",[])
+   signatures=self.headers.get_all("X-Office-Wake-Signature",[])
+   lengths=self.headers.get_all("Content-Length",[])
+   if (self.path!="/api/cloud" or self.headers.get("Host")!=PUBLIC_HOST or
+       self.headers.get("Origin") or self.headers.get("Cookie") or self.headers.get("Transfer-Encoding") or
+       self.headers.get_content_type()!="application/json" or
+       len(stamps)!=1 or len(signatures)!=1 or len(lengths)!=1 or not re.fullmatch(r"[0-9]{1,4}",lengths[0])):
+    raise Problem(403,"Background wake rejected")
+   n=int(lengths[0])
+   if not 0<n<=MAX_BODY:raise Problem(413,"Background wake rejected")
+   raw=self.rfile.read(n)
+   if len(raw)!=n:raise Problem(400,"Background wake rejected")
+   verify(raw,stamps[0],signatures[0],os.environ,int(time.time()))
+   outcome=run(strict_json(raw),bridge,os.environ,time.time,account_ai)
+  except (Problem,EngineProblem,account_ai.Problem) as e:
+   status=e.status;outcome={"error":"Background wake held"}
+  except (ValueError,TypeError,RecursionError):
+   status=400;outcome={"error":"Background wake rejected"}
+  except Exception:
+   status=503;outcome={"error":"Background wake not confirmed"}
+  raw=json.dumps(outcome).encode("utf-8")
+  self.send_response(status);self.send_header("Content-Type","application/json")
+  self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff")
   self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
