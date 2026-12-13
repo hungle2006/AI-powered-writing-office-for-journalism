@@ -72,3 +72,5 @@ window.addEventListener('office-view',()=>{invalidate();renderer.shadowMap.needs
 // Diagnostic only: sample actual loaded meshes and joint transforms without changing playback.
 window.officeSurfaceDiagnostics=()=>mixers.map(m=>{const meshes=[];m.root.updateMatrixWorld(true);m.root.traverse(o=>{if(!o.isSkinnedMesh)return;const mats=Array.isArray(o.material)?o.material:[o.material];meshes.push({name:o.name,type:o.userData.MhObjectType||o.userData.MPFB_GEN_object_type||'',visible:o.visible,culled:o.frustumCulled,depth:mats.every(x=>x.depthWrite&&x.depthTest&&!x.transparent),finite:o.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)),map:mats.every(x=>!!x.map?.image),joints:o.skeleton.bones.length})});return {id:m.id,meshes,tailoringMeshes:m.root.userData.tailoringMeshes||0}});
 window.officeBehaviorDiagnostics=()=>({time:behaviorTime,enabled:naturalEnabled,paused,reducedMotion:reduce,agents:mixers.map(m=>({id:m.id,...m.natural.snapshot(),facialUnits:m.natural.facialCount,rate:m.rate,clipTime:m.action.time,motion:officeMotionProfile(m.id,replay.snapshot())}))});
+
+} // Renderer unavailable: editor remains usable with the Blender room poster.

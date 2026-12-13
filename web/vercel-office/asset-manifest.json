@@ -59,7 +59,7 @@
     {
       "path": "app.mjs",
       "size": 662916,
-      "sha1": "93ba9ddc996337f07d18335b81b4cc73c3229305"
+      "sha1": "5b6e106d35e33efeda3de065925863ea85a67e43"
     },
     {
       "path": "asset-decode-worker.mjs",
