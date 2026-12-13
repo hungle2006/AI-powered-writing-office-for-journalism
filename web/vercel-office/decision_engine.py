@@ -32,6 +32,9 @@ def _dispatch(d,owner,token,bridge,env,clock,account):
  if not isinstance(goal,str) or not goal.strip() or len(goal.encode("utf-16-le"))//2>1500:raise Problem(400,"Mục tiêu cần từ 1 đến 1500 ký tự")
  if d.get("engine")=="auto":
   analysis=decision_intelligence.analyze(goal)
+  # Local warning is an escalation veto, not a reason to send the goal to AI.
+  if analysis["injectionWarning"]:
+   return {**recommendation(local_choice(goal),"local"),"routing_hint":"local","automaticSelection":"local_review_required","message":"Mục tiêu có chỉ dẫn liên quan quyền hệ thống; chỉ rà soát nội bộ, không gửi model."}
   if analysis.get("clearLocalRule") and analysis["confidence"]>=decision_intelligence.threshold(env):
    return {**recommendation(local_choice(goal),"local"),"routing_hint":"local","automaticSelection":"clear_local_rule"}
   if env.get("OFFICE_DECISION_SEMANTIC_ENABLED")=="1" and d.get("clef_consent") is True and d.get("free") is True and atlas_cloud.available(env,owner,token,bridge,int(clock())):
