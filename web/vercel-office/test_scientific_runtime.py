@@ -214,7 +214,8 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertEqual([(x["line"],x["status"]) for x in audit["items"]], [
             (2,"literal_match"), (3,"not_found_in_cited_excerpts"),
             (4,"not_found_in_cited_excerpts"), (5,"no_cited_excerpt"),
-            (6,"literal_match"), (7,"not_found_in_cited_excerpts")])
+            (6,"literal_match"), (7,"numeric_context_requires_review")])
+        self.assertEqual(audit["items"][-1]["context_warnings"], ["missing_explicit_percent_unit"])
         match = audit["items"][0]["matches"][0]
         self.assertEqual(first[match["start"]:match["end"]], match["text"])
         self.assertEqual(first[match["value_start"]:match["value_end"]], "101.112.656")
