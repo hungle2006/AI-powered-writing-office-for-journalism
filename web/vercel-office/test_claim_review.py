@@ -93,6 +93,42 @@ class ClaimReviewTests(unittest.TestCase):
         self.assertEqual(claim["verification_status"], "unverifiable")
         self.assertIn("conflicting_source_identity", claim["reasons"])
 
+    def test_one_matching_citation_does_not_clear_the_other_cited_source(self):
+        positive = "Visits increased during the trial."
+        candidates = [
+            ("Visits did not increase during the trial.", "needs_human_review"),
+            ("Attendance rose over the trial period.", "needs_human_review"),
+            ("", "unverifiable"),
+            (positive, "supported"),
+        ]
+        for other, status in candidates:
+            with self.subTest(other=other):
+                draft = "Visits increased during the trial [S1] [S2] [S1]."
+                sources = [("S1", "Primary", positive), ("S2", "Second", other)]
+                audit, _ = review_with_claims(draft, sources)
+                claim, = audit["claim_audit"]["claims"]
+                self.assertEqual(claim["verification_status"], status)
+                self.assertEqual(claim["source_ids"], ["S1", "S2"])
+                self.assertEqual(claim["review_status"], "pending_human_review")
+                witnesses = claim["exact_excerpts"]
+                self.assertEqual([w["source_id"] for w in witnesses],
+                                 ["S1", "S2"] if status == "supported" else ["S1"])
+                for w in witnesses:
+                    original = next(text for ident, _, text in sources if ident == w["source_id"])
+                    self.assertEqual(w["text"], original[w["start"]:w["end"]])
+                    self.assertEqual(w["source_sha256"], hashlib.sha256(original.encode()).hexdigest())
+                if status == "needs_human_review":
+                    self.assertIn("other_cited_excerpts_not_matched_verbatim", claim["reasons"])
+
+    def test_one_causal_quote_does_not_clear_a_second_associational_source(self):
+        audit, _ = review_with_claims("The intervention leads to higher attendance [S1] [S2].", [
+            ("S1", "First", "The intervention leads to higher attendance."),
+            ("S2", "Second", "The intervention is associated with higher attendance."),
+        ])
+        claim, = audit["claim_audit"]["claims"]
+        self.assertEqual(claim["verification_status"], "needs_human_review")
+        self.assertIn("causal_inference_requires_review", claim["reasons"])
+
     def test_harness_review_uses_real_excerpts_not_label_placeholder(self):
         from harness_citations import review_draft
         ident = "web-" + "a" * 24 + "-1"
