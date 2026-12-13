@@ -27,6 +27,8 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
   const live = () => mode.value === 'live';
   const runner = () => mode.value === 'runner';
   const poll=$('native-search-runner-poll');
+  const cancelForm=$('native-search-runner-cancel-form');
+  const cancelConsent=$('native-search-runner-cancel-consent'),cancel=$('native-search-runner-cancel');
   let runnerDestination='', checkpoint=null;
   const unexpired=()=>checkpoint!==null&&checkpoint.expires>now();
   function remember(value){
@@ -53,6 +55,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
   }
   function runnerHint(){
     if(!unexpired())return 'Chưa kiểm tra kết nối Search Server.';
+    if(checkpoint.cancelSent===true)return 'Đã ghi nhận thao tác hủy. Bấm Lấy kết quả để kiểm tra trạng thái; không tự gửi lại.';
     return checkpoint.ticket ? 'Đã khôi phục mã job. Bấm Lấy kết quả để kiểm tra trạng thái.'
       : 'Chưa xác định lần gửi trước. Không tự gửi lại; đối chiếu trạng thái trên GitHub.';
   }
@@ -71,6 +74,10 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     const hasTicket=runner()&&!!checkpoint?.ticket;
     poll.hidden=!hasTicket;
     poll.disabled=!owner||busy||sharedBusy()||!hasTicket;
+    const canCancel=hasTicket&&checkpoint.cancelSent!==true;
+    cancelForm.hidden=!canCancel;
+    cancelConsent.disabled=!owner||busy||sharedBusy()||!canCancel;
+    cancel.disabled=cancelConsent.disabled||!cancelConsent.checked;
     if(runner()&&checkpoint)run.disabled=true;
     readForm.hidden=!ready||!live();
     readInput.disabled=readConsent.disabled=!ready||!live()||busy||sharedBusy();
@@ -93,6 +100,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     if(checkpoint)mode.value='runner';
     readApproved=null;readInput.value='';readConsent.checked=false;
     input.value = '';
+    cancelConsent.checked=false;
     status.textContent = runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.';
     reset();
   }
@@ -101,7 +109,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     return 'Không kết nối được Search Server hoặc tài khoản chưa được cấp quyền. Chưa có truy vấn nào được gửi lại.';
   }
 
-  mode.onchange = () => { ready=false; providers=[];runnerDestination='';readApproved=null;readInput.value='';readConsent.checked=false; status.textContent=runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.'; reset(); };
+  mode.onchange = () => { cancelConsent.checked=false;ready=false; providers=[];runnerDestination='';readApproved=null;readInput.value='';readConsent.checked=false; status.textContent=runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.'; reset(); };
 
   check.onclick = async () => {
     if (check.disabled) return;
@@ -232,6 +240,29 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
       result.textContent=[...blocks,r.receipt.excerpt].join('\n\n');
       status.textContent=r.receipt.verification==='lookup_only_not_evidence'?'Thông tin tra cứu, chưa đọc tài liệu; không phải bằng chứng.':'Đoạn văn bản truy xuất trực tiếp; chưa kiểm chứng, chưa lưu vào dự án.';
     }catch{if(epoch===sessionEpoch)status.textContent='Không đọc được nguồn. Không tự thử lại.'}
+    finally{if(epoch===sessionEpoch){busy=false;controls()}}
+  };
+  cancelConsent.onchange=controls;
+  cancel.onclick=async()=>{
+    if(cancel.disabled||!cancelConsent.checked||!runner()||!checkpoint?.ticket||!unexpired()||checkpoint.cancelSent===true)return;
+    const epoch=sessionEpoch,held=checkpoint.ticket;
+    cancelConsent.checked=false;
+    if(!remember({...checkpoint,cancelSent:true})){
+      status.textContent='Không lưu được yêu cầu hủy. Chưa gửi đến GitHub.';controls();return;
+    }
+    busy=true;controls();
+    const unknown='Chưa xác định GitHub đã nhận yêu cầu hủy. Bấm Lấy kết quả để kiểm tra; không tự gửi lại.';
+    try{
+      const r=await api('search_runner_cancel',{expected_owner:owner,consent:true,ticket:held});
+      if(epoch!==sessionEpoch)return;
+      if(r?.status==='cancel_requested'){
+        status.textContent='GitHub đã nhận yêu cầu hủy; chưa xác nhận job đã dừng. Bấm Lấy kết quả để kiểm tra.';
+      }else if(r?.status==='cancelled'){
+        remember(null);status.textContent=runnerStatus.cancelled;
+      }else if(r?.status==='already_finished'){
+        status.textContent='Job đã kết thúc trước khi hủy. Bấm Lấy kết quả để xem trạng thái cuối.';
+      }else status.textContent=unknown;
+    }catch{if(epoch===sessionEpoch)status.textContent=unknown}
     finally{if(epoch===sessionEpoch){busy=false;controls()}}
   };
   poll.onclick=async()=>{

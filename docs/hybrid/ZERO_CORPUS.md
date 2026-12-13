@@ -100,3 +100,13 @@ cap compressed and decoded size, and verify capture URL/time and payload
 digest for one complete supported response. No user-facing route calls them.
 A future read still needs explicit capture approval and current access and
 robots checks; the archive is not a fallback for a restricted source.
+
+### Cancelling a private-runner job
+
+A signed-in owner who still has the signed job ticket may confirm cancellation
+separately from dispatch. This calls GitHub's normal cancellation endpoint on
+the verified run, never force-cancel. An HTTP 202 means the request was accepted,
+not that the job stopped. The tab keeps its ticket and prevents another cancel
+after an uncertain result; use **Lấy kết quả job** to read the final state.
+Cancellation does not need a new permission beyond the existing private
+repository's Actions write permission. It is not an automatic network retry.

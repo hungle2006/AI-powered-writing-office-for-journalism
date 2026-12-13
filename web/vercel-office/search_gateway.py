@@ -12,7 +12,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHand
 
 from office_canonical_json import utf8 as encoded
 
-ACTIONS=frozenset(("search_status","search_query","search_read","search_research","search_live_status","search_live","search_live_read","search_runner_status","search_runner_start","search_runner_result"))
+ACTIONS=frozenset(("search_status","search_query","search_read","search_research","search_live_status","search_live","search_live_read","search_runner_status","search_runner_start","search_runner_result","search_runner_cancel"))
 HEX=re.compile(r"[a-f0-9]{64}")
 HOST=re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}")
 MAX_RESPONSE=256000
@@ -125,7 +125,7 @@ def dispatch(data,session,bridge,owner_for,env=os.environ,transport=upstream):
     if action not in ACTIONS:
         raise Problem(400,"Thao tác Search không hợp lệ")
     owner=owner_for(bridge,session)
-    if action in ("search_runner_status","search_runner_start","search_runner_result"):
+    if action in ("search_runner_status","search_runner_start","search_runner_result","search_runner_cancel"):
         def claim():
             receipt=bridge("research_runner_claim",token_hash=session,expected_owner=owner)
             if not isinstance(receipt,dict) or set(receipt)!={"claimed"} or type(receipt["claimed"]) is not bool:

@@ -230,3 +230,34 @@ test('approved static read labels declared metadata separately from the excerpt'
  assert.match(n('status').textContent,/chưa kiểm chứng/);
  assert.equal(n('read-consent').checked,false);
 });
+
+test('cancelling requires fresh consent, records uncertainty across reload, and only polls later',async()=>{
+ const storage=memoryStorage(),calls=[];
+ const api=async (name,data)=>{
+  calls.push([name,data]);
+  if(name==='search_runner_status')return runnerReady;
+  if(name==='search_runner_start')return startResult;
+  if(name==='search_runner_cancel')throw Error('uncertain response');
+  return {status:'cancelled',run_id:42};
+ };
+ const {panel,n}=fixture(api,storage);
+ await sendRunner(panel,n);
+ const cancel=n('runner-cancel'),confirm=n('runner-cancel-consent');
+ assert.equal(cancel.disabled,true);
+ await cancel.onclick();
+ assert.equal(calls.length,2);
+ confirm.checked=true;confirm.onchange();await cancel.onclick();
+ assert.deepEqual(calls[2],['search_runner_cancel',{expected_owner:owner,consent:true,ticket:'signed'}]);
+ assert.match(n('status').textContent,/Chưa xác định/);
+ assert.equal(confirm.checked,false);
+ const restored=fixture(api,storage);
+ restored.panel.setUser({id:owner});
+ assert.equal(restored.n('runner-cancel').disabled,true);
+ assert.match(restored.n('status').textContent,/Bấm Lấy kết quả/);
+ await restored.n('runner-cancel').onclick();
+ assert.equal(calls.length,3);
+ await restored.n('runner-poll').onclick();
+ assert.equal(calls[3][0],'search_runner_result');
+ assert.match(restored.n('status').textContent,/đã bị hủy/);
+ assert.equal(storage.data.size,0);
+});
