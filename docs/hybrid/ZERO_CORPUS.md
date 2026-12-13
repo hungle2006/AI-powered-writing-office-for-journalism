@@ -64,3 +64,13 @@ precedence. An unsupported pattern, encoding, access challenge, rate limit or
 long crawl delay stops the read rather than switching routes. There is no
 automatic retry or browser fallback. This is a conservative subset of
 [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html), not a general crawler.
+
+### Optional DOAJ discovery
+
+`OFFICE_LIVE_DOAJ_ENABLED=1` adds DOAJ to the exact Live Search provider list.
+The user must approve the revised list and their public query. The adapter
+reuses the Scientific Search title query and DOI validation; it requests only
+one bounded page of public metadata without a key, never reads the article
+automatically, and merges exact DOI duplicates with other sources. This is
+separate from the existing Scientific Engine DOAJ control and does not
+configure a premium account. See [DOAJ metadata terms](https://doaj.org/terms/).

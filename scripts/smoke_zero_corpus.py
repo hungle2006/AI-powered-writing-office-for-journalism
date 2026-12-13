@@ -1,4 +1,5 @@
 """Network smoke for keyless Live Search; never touches Production, D1 or AI."""
+import argparse
 import json
 from hashlib import sha256
 
@@ -49,5 +50,22 @@ def main():
         raise SystemExit("No live candidates for: " + ", ".join(missing))
 
 
+def doaj():
+    env={**ENV,"OFFICE_LIVE_DOAJ_ENABLED":"1"}
+    providers=live_search.configured(env)
+    assert providers==["crossref","europepmc","wikipedia","doaj"]
+    result=live_search.search("solar energy",providers,3,env)
+    status=next(p for p in result["providers"] if p["provider"]=="doaj")
+    hits=[r for r in result["results"] if "doaj" in r["providers"]]
+    print(json.dumps({"doaj":status,"displayed":len(hits),"storage":result["storage"],"ai_calls":result["ai_calls"]}),flush=True)
+    assert status["status"]=="ok" and 1<=len(hits)<=3
+    assert result["storage"]=="none" and result["ai_calls"]==0
+    assert all(r["url"].startswith("https://doi.org/") and r["verification"]=="discovery_only_not_evidence"
+               and "excerpt" not in r and ("read_target" not in r or r["read_target"].startswith("pmc:"))
+               for r in hits)
+
+
 if __name__ == "__main__":
-    main()
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--with-doaj",action="store_true")
+    (doaj if parser.parse_args().with_doaj else main)()
