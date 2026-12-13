@@ -256,6 +256,24 @@ test('manual and background executors share one atomic lease and cannot replay a
  await assert.rejects(call('background_claim',bgClaim(p)),{status:409});sql.close();
 });
 
+test('background claim measures only elapsed time since exact approval; manual claim has no sample',async()=>{
+ const {call,sql}=setup(background);
+ await call('create',create([node('a'),node('b')]));
+ const read=id=>JSON.parse(sql.prepare('SELECT events_json FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=?').get(owner,wid,id).events_json);
+ const pa=await prepare(call),pb=await prepare(call,'b');
+ await call('background_grant',approveBackground(pa.version),owner,now+70);
+ const replay=await call('background_grant',approveBackground(pa.version),owner,now+80);
+ assert.equal(replay.approved_at,now+70);
+ assert.equal((await call('background_claim',bgClaim(pa),owner,now+95)).granted,true);
+ const events=read('a').filter(e=>Object.hasOwn(e,'approved_queue_wait_seconds'));
+ assert.equal(events.length,1);
+ assert.deepEqual([events[0].dispatch,events[0].timestamp,events[0].approved_queue_wait_seconds],
+  ['background',now+95,25]);
+ assert.equal((await call('claim',bgClaim(pb,'d','b'),owner,now+100)).granted,true);
+ assert.equal(read('b').some(e=>Object.hasOwn(e,'approved_queue_wait_seconds')),false);
+ sql.close();
+});
+
 test('background admission uses existing owner concurrency and cancel fences completion',async()=>{
  const {call,sql}=setup(background);await call('create',create([node('a'),node('b'),node('c')]));
  const pa=await prepare(call),pb=await prepare(call,'b'),pc=await prepare(call,'c');

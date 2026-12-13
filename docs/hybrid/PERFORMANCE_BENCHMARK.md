@@ -61,3 +61,17 @@ without tracing and measures memory separately:
 git show ba24d95f33e91eac44a382e4b38abb66c1433345:web/vercel-office/scientific_knowledge.py > /tmp/office-bm25-before.py
 python web/vercel-office/benchmark_knowledge_passages.py /tmp/office-bm25-before.py
 ```
+
+
+### Background approval-to-claim timing (candidate)
+
+`approved_queue_wait_seconds` is attached to a successful background claim event only. It
+subtracts the immutable exact approval receipt time from the timestamp used by the atomic
+claim, in whole-second precision. It includes waiting for an eligible scheduler tick and
+any delay until successful claim; it excludes time before approval (including draft and
+approval review), and time after claim (including algorithm execution and checkpoint).
+The existing version/revision/expiry/owner guard is unchanged. The metric uses one indexed
+receipt lookup in the same write statement, with no extra D1 round trip. Repeated approval
+does not reset the origin. Manual, historical, expired, and rejected claims do not gain a
+sample. This is not browser latency, inference, or a percentile estimate. The new field is
+not assumed to exist in previously recorded Production receipts.

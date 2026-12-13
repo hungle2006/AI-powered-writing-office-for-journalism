@@ -33,7 +33,8 @@ export async function runtimeAction(db,env,owner,d,now){
  const q=(sql,...p)=>db.prepare(sql).bind(...p);
  const project=async pid=>{need(id(pid),'Invalid project');const p=await q('SELECT revision FROM projects WHERE owner_id=? AND id=?',owner,pid).first();need(p,'Project unavailable',404);return p};
  const event=(state,task,tool=null,code=null)=>json({state,task_id:task,tool,timestamp:now,progress:state==='completed'?1:null,error_code:code});
- const append="json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json(?))";
+ const appendEvent=(value)=>`json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',${value})`;
+ const append=appendEvent('json(?)');
  if(d.action.startsWith('ai_workflow_memory_')){
   await project(d.project_id);await q('DELETE FROM ai_workflow_memory WHERE owner_id=? AND project_id=? AND expires_at<=?',owner,d.project_id,now).run();
   if(d.action==='ai_workflow_memory_list'){
@@ -220,7 +221,16 @@ export async function runtimeAction(db,env,owner,d,now){
     SELECT 1 FROM ai_workflow_background_grants g JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id)
     WHERE ${backgroundReceipt('ai_workflow_runtime_nodes')}
   )`:'';
-  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND NOT EXISTS(SELECT 1 FROM json_each(ai_workflow_runtime_nodes.deps_json) dep LEFT JOIN ai_workflow_runtime_nodes prev ON prev.owner_id=? AND prev.workflow_id=? AND prev.task_id=dep.value LEFT JOIN ai_task_reviews review ON review.owner_id=prev.owner_id AND review.request_id=prev.request_id WHERE prev.state IS NULL OR prev.state!='completed' OR review.decision IN('rejected','revision_requested')) AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes WHERE owner_id=? AND state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'))<2${receiptGuard}`,d.phase,d.lease,now+240,now,background?json({...JSON.parse(event(d.phase,node.task_id,node.tool)),dispatch:'background',claim_version:node.version+1}):event(d.phase,node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,d.workflow_id,owner,...(background?[now,now]:[])).run();return {granted:changes(r)===1};
+  // Measure only post-approval background delay, from the exact receipt and the same
+  // clock as the claim. The existing guard (not the metric) authorizes the effect.
+  const claimHistory=background?appendEvent(`json_set(json(?),'$.approved_queue_wait_seconds',(
+    SELECT ?-g.approved_at FROM ai_workflow_background_grants g
+    WHERE g.owner_id=ai_workflow_runtime_nodes.owner_id AND g.workflow_id=ai_workflow_runtime_nodes.workflow_id
+      AND g.task_id=ai_workflow_runtime_nodes.task_id AND g.node_version=ai_workflow_runtime_nodes.version
+      AND g.input_sha256=ai_workflow_runtime_nodes.prepared_sha256
+  ))`):append;
+  const claimEvent=background?json({...JSON.parse(event(d.phase,node.task_id,node.tool)),dispatch:'background',claim_version:node.version+1}):event(d.phase,node.task_id,node.tool);
+  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${claimHistory} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND NOT EXISTS(SELECT 1 FROM json_each(ai_workflow_runtime_nodes.deps_json) dep LEFT JOIN ai_workflow_runtime_nodes prev ON prev.owner_id=? AND prev.workflow_id=? AND prev.task_id=dep.value LEFT JOIN ai_task_reviews review ON review.owner_id=prev.owner_id AND review.request_id=prev.request_id WHERE prev.state IS NULL OR prev.state!='completed' OR review.decision IN('rejected','revision_requested')) AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes WHERE owner_id=? AND state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'))<2${receiptGuard}`,d.phase,d.lease,now+240,now,claimEvent,...(background?[now]:[]),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,d.workflow_id,owner,...(background?[now,now]:[])).run();return {granted:changes(r)===1};
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');
