@@ -30,3 +30,16 @@ The Gemini upstream first-text measurement is request-local `h_upstream_ttft_min
 ## Not enabled by this release
 
 P1-B is **not** a background executor yet. An owner-authorized browser request remains necessary to initiate new model work. A future wake should reuse D1 as authority, reserve quotas under the same atomic claim, and never replay an ambiguous provider request. Validate actual free-tier resources and four-axis per-provider limits: documented headers may expose fewer than RPM/TPM/RPD/TPD. Do not hard-code guessed quotas. New provider streaming and representative Production P50/P95 remain unverified.
+
+### Harness memory deployment and retention
+
+Release the Vercel caller that binds a memory viewer to the authenticated session
+before deploying the corresponding Worker. The Worker scopes reads and atomic changes
+by owner, project, data version, expiry and the persisted private-note session. It uses
+its existing D1 table; no data migration or new storage service is needed. Roll back the
+Worker before rolling back the Vercel caller to preserve legacy access.
+
+Expiry is a visibility boundary. Reading the list does not physically delete expired
+records, revive old IDs, or count expired records against the active-note limit.
+Do not assume an archival or purge policy: define and approve physical retention
+separately, without deleting existing project or research data.

@@ -71,6 +71,24 @@ test('memory is project/owner scoped, version fenced, expiring and deletable',as
  assert.equal((await call('put')).version,1);await assert.rejects(call('put'),{status:409});await assert.rejects(call('list',{},other),{status:404});assert.equal((await call('list')).memories.length,1);
  await assert.rejects(call('delete',{version:2}),{status:409});await call('delete',{version:1});assert.equal((await call('list')).memories.length,0);await call('put');assert.equal((await call('list',{},owner,now+61)).memories.length,0);sql.close();
 });
+test('private memory is session fenced and listing never mutates expired rows',async()=>{
+ const {db,sql}=setup(),key=crypto.randomUUID(),viewer=crypto.randomUUID(),peer=crypto.randomUUID();
+ const data={project_id:pid,memory_id:key,version:0,scope:'session',title:'fixture',content:'private fixture',ttl:60};
+ const call=(op,d={},at=now)=>runtimeAction(db,env,owner,{action:'ai_workflow_memory_'+op,...data,...d},at);
+ await call('put',{viewer_session_id:viewer});
+ assert.equal((await call('list',{viewer_session_id:viewer})).memories[0].memory_id,key);
+ assert.deepEqual((await call('list',{viewer_session_id:peer})).memories,[]);
+ assert.deepEqual((await call('list')).memories,[]);
+ await assert.rejects(call('put',{scope:'project',version:1,viewer_session_id:peer}),{status:409});
+ await assert.rejects(call('delete',{version:1,viewer_session_id:peer}),{status:409});
+ assert.equal((await call('put',{version:1,viewer_session_id:viewer})).version,2);
+ assert.deepEqual((await call('list',{viewer_session_id:viewer},now+60)).memories,[]);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM ai_workflow_memory WHERE memory_id=?').get(key).n,1);
+ await assert.rejects(call('put',{version:2,viewer_session_id:viewer},now+60),{status:409});
+ await assert.rejects(call('put',{viewer_session_id:viewer},now+60),{status:409});
+ await call('put',{memory_id:crypto.randomUUID(),scope:'project'},now+60);
+ assert.equal((await call('list',{},now+60)).memories.length,1);sql.close();
+});
 test('offline retry is manual, reapproved and bounded; model unknown outcome is never replayed',async()=>{
  const {call,sql}=setup();await call('create',create([node('a')]));for(let i=0;i<3;i++){const {lease}=await claim(call);await call('finish',{task_id:'a',lease,state:'retryable_error',error_code:'fixture',result:{schema:'office.harness-result.v1',error:'fixture'}});const n=(await call('get')).workflow.nodes[0];if(i<2){await call('retry',{task_id:'a',version:n.version});assert.equal((await call('get')).workflow.nodes[0].state,'queued')}else await assert.rejects(call('retry',{task_id:'a',version:n.version}),{status:409})}sql.close();
 });

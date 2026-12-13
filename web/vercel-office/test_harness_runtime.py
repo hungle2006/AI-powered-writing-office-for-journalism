@@ -336,6 +336,15 @@ class Harness(unittest.TestCase):
   self.assertEqual(len(self.api('memory_list',project_id=PID)['memories']),1)
   other=account.dispatch_account({'action':'ai_account_harness_memory_list','project_id':PID},'fixture-another-session',self.bridge,ENV,lambda:NOW,self.adapter)
   self.assertEqual(other['memories'],[])
+  session=self.api('memory_list',project_id=PID)['memories'][0]['session_id']
+  def peer(action,**fields):
+   return account.dispatch_account({'action':'ai_account_harness_memory_'+action,
+       'project_id':PID,'memory_id':key,'version':1,'expected_owner':OWNER,'consent':True,
+       'viewer_session_id':session,'session_id':session,**fields},'fixture-another-session',
+       self.bridge,ENV,lambda:NOW,self.adapter)
+  with self.assertRaises(account.Problem):peer('put',scope='project',title='Not shared',content='fixture',ttl=60)
+  with self.assertRaises(account.Problem):peer('delete')
+  self.assertEqual(self.api('memory_list',project_id=PID)['memories'][0]['version'],1)
   with self.assertRaises(account.Problem):self.api('memory_put',project_id=PID,memory_id=str(uuid.uuid4()),version=0,scope='agent',title='Invalid agent',content='fixture',ttl=60)
 
  def native_env(self):

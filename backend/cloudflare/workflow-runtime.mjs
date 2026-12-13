@@ -36,18 +36,29 @@ export async function runtimeAction(db,env,owner,d,now){
  const appendEvent=(value)=>`json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',${value})`;
  const append=appendEvent('json(?)');
  if(d.action.startsWith('ai_workflow_memory_')){
-  await project(d.project_id);await q('DELETE FROM ai_workflow_memory WHERE owner_id=? AND project_id=? AND expires_at<=?',owner,d.project_id,now).run();
+  await project(d.project_id);
+  // Private notes are scoped by the authenticated bridge session, not a proposed note scope.
+  const viewer=id(d.viewer_session_id)?d.viewer_session_id:null;
+  const visible="(scope NOT IN('working','session') OR session_id=?)";
+  const live="owner_id=? AND project_id=? AND expires_at>?";
   if(d.action==='ai_workflow_memory_list'){
-   const r=await q('SELECT memory_id,scope,agent_id,session_id,title,content,provenance_json,version,updated_at,expires_at FROM ai_workflow_memory WHERE owner_id=? AND project_id=? AND expires_at>? ORDER BY updated_at DESC LIMIT 100',owner,d.project_id,now).all();return {memories:r.results.map(r=>({...r,provenance:JSON.parse(r.provenance_json),provenance_json:undefined}))};
+   const r=await q(`SELECT memory_id,scope,agent_id,session_id,title,content,provenance_json,version,updated_at,expires_at FROM ai_workflow_memory WHERE ${live} AND ${visible} ORDER BY updated_at DESC LIMIT 100`,owner,d.project_id,now,viewer).all();return {memories:r.results.map(r=>({...r,provenance:JSON.parse(r.provenance_json),provenance_json:undefined}))};
   }
   need(id(d.memory_id)&&Number.isSafeInteger(d.version)&&d.version>=0,'Invalid memory version');
+  const current=`${live} AND ${visible} AND memory_id=? AND version=?`;
+  const rowArgs=[owner,d.project_id,now,viewer,d.memory_id,d.version];
   if(d.action==='ai_workflow_memory_delete'){
-   const r=await q('DELETE FROM ai_workflow_memory WHERE owner_id=? AND project_id=? AND memory_id=? AND version=?',owner,d.project_id,d.memory_id,d.version).run();need(changes(r)===1,'Memory version changed',409);return {deleted:true};
+   const r=await q(`DELETE FROM ai_workflow_memory WHERE ${current}`,...rowArgs).run();need(changes(r)===1,'Memory version changed',409);return {deleted:true};
   }
-  need(d.action==='ai_workflow_memory_put'&&['working','session','project','agent','evidence','execution'].includes(d.scope)&&typeof d.title==='string'&&d.title.length<=120&&typeof d.content==='string'&&d.content.trim()&&d.content.length<=4000&&(!d.agent_id||roles.includes(d.agent_id))&&(!d.session_id||id(d.session_id))&&Number.isSafeInteger(d.ttl)&&d.ttl>=60&&d.ttl<=30*86400,'Invalid memory');
-  const prior=await q('SELECT version FROM ai_workflow_memory WHERE owner_id=? AND project_id=? AND memory_id=?',owner,d.project_id,d.memory_id).first();
-  if(prior){need(prior.version===d.version,'Memory version changed',409);const r=await q('UPDATE ai_workflow_memory SET scope=?,agent_id=?,session_id=?,title=?,content=?,version=version+1,updated_at=?,expires_at=? WHERE owner_id=? AND project_id=? AND memory_id=? AND version=?',d.scope,d.agent_id||null,d.session_id||null,d.title,d.content,now,now+d.ttl,owner,d.project_id,d.memory_id,d.version).run();need(changes(r)===1,'Memory update conflict',409)}
-  else{need(d.version===0,'Memory unavailable',409);const r=await q("INSERT INTO ai_workflow_memory SELECT ?,?,?,?,?,?,?,?,?,1,?,? WHERE (SELECT COUNT(*) FROM ai_workflow_memory WHERE owner_id=? AND project_id=?)<100 ON CONFLICT DO NOTHING",owner,d.project_id,d.memory_id,d.scope,d.agent_id||null,d.session_id||null,d.title,d.content,json({authority:'user_supplied_untrusted',project_id:d.project_id}),now,now+d.ttl,owner,d.project_id).run();need(changes(r)===1,'Memory limit or conflict',409)}
+  need(d.action==='ai_workflow_memory_put'&&['working','session','project','agent','evidence','execution'].includes(d.scope)&&typeof d.title==='string'&&d.title.length<=120&&typeof d.content==='string'&&d.content.trim()&&d.content.length<=4000&&(!d.agent_id||roles.includes(d.agent_id))&&Number.isSafeInteger(d.ttl)&&d.ttl>=60&&d.ttl<=30*86400,'Invalid memory');
+  const privateScope=d.scope==='working'||d.scope==='session';
+  need(!privateScope||viewer,'Missing memory session',409);
+  const targetSession=privateScope?viewer:null;
+  if(d.version>0){
+   const r=await q(`UPDATE ai_workflow_memory SET scope=?,agent_id=?,session_id=?,title=?,content=?,version=version+1,updated_at=?,expires_at=? WHERE ${current}`,d.scope,d.agent_id||null,targetSession,d.title,d.content,now,now+d.ttl,...rowArgs).run();need(changes(r)===1,'Memory update conflict',409);
+  }else{
+   const r=await q(`INSERT INTO ai_workflow_memory SELECT ?,?,?,?,?,?,?,?,?,1,?,? WHERE (SELECT COUNT(*) FROM ai_workflow_memory WHERE ${live})<100 ON CONFLICT DO NOTHING`,owner,d.project_id,d.memory_id,d.scope,d.agent_id||null,targetSession,d.title,d.content,json({authority:'user_supplied_untrusted',project_id:d.project_id}),now,now+d.ttl,owner,d.project_id,now).run();need(changes(r)===1,'Memory limit or conflict',409);
+  }
   return {saved:true,memory_id:d.memory_id,version:d.version+1};
  }
  if(d.action==='ai_workflow_runtime_capabilities')return {assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null,recovery_protocol:env.OFFICE_HARNESS_RECOVERY_ENABLED==='1'&&env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?lineageProtocol:null};
