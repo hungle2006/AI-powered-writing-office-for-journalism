@@ -8,6 +8,8 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
+import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
+import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
 
 assert.equal(process.argv.length, 3, 'Supply the isolated npm directory (see P1B_BACKGROUND_ACCEPTANCE.md)');
 const local = createRequire(resolve(process.argv[2], 'package.json'));
@@ -16,7 +18,8 @@ const {Miniflare} = local('miniflare');
 const dir=fileURLToPath(new URL('../../backend/cloudflare',import.meta.url));
 const names=['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
  'migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
- 'migration-workflow-background.sql','migration-google-contract.sql'];
+ 'migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql',
+ 'migration-workflow-background-model.sql','migration-ai-provider-admission.sql'];
 const statements=JSON.parse(execFileSync('python',['-c',`
 import json, sqlite3, sys
 from pathlib import Path
@@ -247,6 +250,66 @@ try{
  assert.deepEqual(await receipt(),committed,'Rejected deliveries cannot change the stored checkpoint or event history');
  console.log('PASS completed checkpoint remains unchanged after late approval, wake and Cron');
 
+ // Optional model support is off in Production. Rehearse its durable capsule
+ // and service scope in isolated workerd/D1, never sending a provider request.
+ await call('get',{},owner,Math.floor(Date.now()/1000)+241); // Fence the initial lost test lease.
+ Object.assign(env,{OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED:'1',OFFICE_AI_PROVIDER_QUOTA_ENABLED:'1',
+  OFFICE_AI_VAULT_KEY_V1:'9'.repeat(64),OFFICE_AI_TASK_QUOTA_UNLIMITED:'1',
+  OFFICE_AI_PROVIDER_LIMITS:JSON.stringify([{provider:'Groq',model:'fixture',rpm:2,tpm:50000,rpd:4,tpd:100000,
+   approved_until:Math.floor(Date.now()/1000)+86400,free_confirmed:true}])});
+ for(const [name,value] of Object.entries(env))bindings[name]={type:'text',value};
+ await vaultAction(db,env,owner,{action:'ai_vault_save',role:'mia',revision:0,auto:false,free_confirmed:true,
+  primary:{provider:'Groq',model:'fixture',api_key:'isolated-fixture-key'},fallback:null},Math.floor(Date.now()/1000));
+ const modelId=randomUUID(),requestId=randomUUID();
+ const model=(action,extra={})=>call(action,{workflow_id:modelId,...extra},owner,Math.floor(Date.now()/1000));
+ const route={revision:1,auto:false,primary:{provider:'Groq',model:'fixture',connection:'vault-mia-primary'},fallback:null};
+ await model('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),goal:'Exact model fixture',priority:0,
+  nodes:[{id:'draft',request_id:requestId,role:'mia',kind:'model',tool:null,deps:[],parameters:{},
+   instruction:'Exact model fixture',memory_ids:[],priority:0,route}]});
+ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'
+  ?Object.fromEntries(Object.keys(value).sort().map(name=>[name,canonical(value[name])])):value;
+ const spaced=value=>Array.isArray(value)?'['+value.map(spaced).join(', ')+']':value&&typeof value==='object'
+  ?'{'+Object.keys(value).sort().map(name=>JSON.stringify(name)+': '+spaced(value[name])).join(', ')+'}':JSON.stringify(value);
+ const modelPayload={role:'mia',mode:'task',task:'Exact approved model task.',free:true,consent:true,save_history:true,
+  vault_owner:owner,vault_revision:1,primary:route.primary,auto:false,fallback:null};
+ const modelPreview={schema:'office.harness.v1',workflow_id:modelId,task_id:'draft',request_id:requestId,
+  agent_id:'mia',kind:'model',tool:null,parameters:{},project_revision:1,payload:modelPayload,
+  background_model_policy:{schema:'office.harness-background-model.v1',harness_assisted:false,
+   max_output_tokens:4096,system_prompt_utf8_bytes:100,reserved_tokens:5000,
+   system_prompt_sha256:'a'.repeat(64),policy_sha256:'b'.repeat(64)},
+  background_model_account_fingerprint:await sha256(spaced(modelPayload))};
+ const modelConsent=JSON.stringify(canonical([owner,modelPreview])),modelHash=await sha256(modelConsent);
+ const mp=await model('prepare',{task_id:'draft',version:1,input_sha256:modelHash});
+ await mf.dispose();mf=startWorker();db=await mf.getD1Database('DB');worker=await mf.getWorker();
+ const beforeModel=deliveries.length;
+ const modelApproved={action:'ai_workflow_runtime_background_grant',token_hash:token,workflow_id:modelId,
+  task_id:'draft',version:mp.version,input_sha256:modelHash,job_version:1,
+  protocol:'office.harness-background.v1',free:true,consent:true,model_consent_json:modelConsent};
+ const modelApproval=await send(modelApproved);
+ assert.equal(modelApproval.status,200);
+ assert.equal((await modelApproval.json()).newly_recorded,true);
+ assert.equal(deliveries.length,beforeModel,'Model receipt must await Cron rather than the short HTTP waitUntil window');
+ await pulse();assert.equal(deliveries.length,beforeModel+1);
+ assert.equal(deliveries.at(-1).candidates.length,1);
+ const modelCandidate={workflow_id:modelId,task_id:'draft',version:mp.version,input_sha256:modelHash};
+ const scopedModel=async(operation,data)=>{
+  const response=await send({action:'harness_background_scope',owner_id:owner,candidate:modelCandidate,operation,data});
+  assert.equal(response.status,200,await response.clone().text());return response.json();
+ };
+ assert.deepEqual(await scopedModel('ai_workflow_runtime_background_payload',{workflow_id:modelId,task_id:'draft'}),
+  {model:true,preview:modelPreview});
+ const modelLease='6'.repeat(64);
+ assert.equal((await scopedModel('ai_workflow_runtime_background_claim',{...modelCandidate,lease:modelLease,phase:'writing'})).granted,true);
+ const accountArgs={request_id:requestId,fingerprint:modelPreview.background_model_account_fingerprint,
+  lease:'5'.repeat(64),workflow_id:modelId,role:'mia',prompt:modelPayload.task};
+ assert.equal((await scopedModel('ai_task_reserve',accountArgs)).granted,true);
+ const providerArgs={request_id:requestId,fingerprint:accountArgs.fingerprint,lease:accountArgs.lease,
+  role:'mia',mode:'task',provider:'Groq',model:'fixture',vault_revision:1,connection:'vault-mia-primary',
+  reserved_tokens:5000,system_prompt_utf8_bytes:100,max_output_tokens:4096};
+ assert.equal((await scopedModel('ai_provider_reserve',providerArgs)).granted,true);
+ assert.equal((await scopedModel('ai_provider_reserve',providerArgs)).granted,false);
+ await pulse();assert.equal(deliveries.length,beforeModel+1,'Claimed model receipt must never wake again');
+ console.log('PASS optional exact model capsule, Cron-only single candidate, encrypted vault binding and shared provider admission on workerd/D1 (no inference)');
 
 } finally{
  try{await mf?.dispose();}finally{rmSync(persistence,{recursive:true,force:true});}

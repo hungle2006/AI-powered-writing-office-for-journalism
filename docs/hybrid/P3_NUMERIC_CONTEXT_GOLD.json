@@ -1,0 +1,49 @@
+{
+  "schema": "office.numeric-review-evaluation.v1",
+  "dataset_sha256": "789b4172c24777a629d24db7c6dfb34e069dd3aa4e43edf5583484045ebf0f08",
+  "cases": 42,
+  "true_positives": 19,
+  "false_positives": 1,
+  "false_negatives": 0,
+  "true_negatives": 22,
+  "precision": 0.95,
+  "recall": 1.0,
+  "exact_warning_sets": 41,
+  "groups": {
+    "population": {
+      "cases": 10,
+      "exact_warning_sets": 10
+    },
+    "sample_size": {
+      "cases": 10,
+      "exact_warning_sets": 10
+    },
+    "denominator": {
+      "cases": 7,
+      "exact_warning_sets": 6
+    },
+    "combined": {
+      "cases": 3,
+      "exact_warning_sets": 3
+    },
+    "regression": {
+      "cases": 11,
+      "exact_warning_sets": 11
+    },
+    "limits": {
+      "cases": 1,
+      "exact_warning_sets": 1
+    }
+  },
+  "incorrect": [
+    {
+      "id": "denominator-ratio-not-parsed",
+      "expected": [],
+      "actual": [
+        "missing_explicit_percent_unit"
+      ]
+    }
+  ],
+  "provenance": "Hand-authored bilingual synthetic excerpts with fixed labels reviewed against their literal wording. No external annotator, provider inference or scientific-truth validation.",
+  "limitation": "Binary metrics measure explicit numeric-context warning presence against authored labels. This synthetic, developer-authored set is not independently expert-annotated, representative of research literature or evidence of semantic/factual verification accuracy. Missing cues and implicit or ambiguous contexts intentionally yield no mismatch warning."
+}

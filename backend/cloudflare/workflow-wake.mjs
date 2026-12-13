@@ -1,5 +1,6 @@
 import {backgroundReceipt,listBackgroundCandidates} from './workflow-background.mjs';
 import {runtimeAction} from './workflow-runtime.mjs';
+import {backgroundModelScope} from './workflow-background-model-scope.mjs';
 
 const protocol = 'office.harness-wake.v1';
 const target = 'https://ai-writing-office.vercel.app/api/cloud';
@@ -31,7 +32,7 @@ export async function runScheduledWake(env, now=Math.floor(Date.now()/1000), fet
  const signature=asHex(await crypto.subtle.sign('HMAC',key,encode(protocol+'\n'+now+'\n'+digest)));
  const response=await fetcher(target,{method:'POST',redirect:'error',body,
   headers:{'Content-Type':'application/json','X-Office-Wake-Time':String(now),'X-Office-Wake-Signature':signature},
-  signal:AbortSignal.timeout(15000)});
+  signal:AbortSignal.timeout(env.OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED==='1'?170000:15000)});
  if(response.body)await response.body.cancel();
  if(!response.ok)fail(503,'Background wake not acknowledged');
  return {sent:true};
@@ -46,6 +47,8 @@ export async function backgroundScope(db,env,request,now,projectView){
  if(!hasKeys(c,['workflow_id','task_id','version','input_sha256'])||!uuid(c.workflow_id)||
   typeof c.task_id!=='string'||!/^[A-Za-z0-9_-]{1,40}$/.test(c.task_id)||
   !Number.isSafeInteger(c.version)||c.version<1||!hex(c.input_sha256))fail(400,'Invalid background scope');
+ const modelResult=await backgroundModelScope(db,env,owner,c,op,data,now,runtimeAction);
+ if(modelResult!==null)return modelResult;
  const q=(s,...args)=>db.prepare(s).bind(...args);
  const grant=await q(`
   SELECT j.project_id,n.version,n.lease,n.state,n.attempts,g.expires_at,
@@ -63,6 +66,8 @@ export async function backgroundScope(db,env,request,now,projectView){
  if(!grant)fail(404,'Background approval unavailable');
  const ready=grant.current===1&&grant.attempts===0&&grant.version===c.version&&grant.state==='waiting_approval'&&grant.expires_at>now;
  const started=grant.background_started===1&&grant.attempts===1&&grant.expires_at+240>now;
+ if(op==='ai_workflow_runtime_background_payload'&&ready&&hasKeys(data,['workflow_id','task_id'])&&
+  data.workflow_id===c.workflow_id&&data.task_id===c.task_id)return {model:false};
  if(op==='get'&&ready&&hasKeys(data,['id'])&&data.id===grant.project_id){
   const p=await q('SELECT * FROM projects WHERE id=? AND owner_id=?',grant.project_id,owner).first();
   if(!p)fail(404,'Project unavailable');

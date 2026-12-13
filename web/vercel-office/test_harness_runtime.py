@@ -84,6 +84,106 @@ class Harness(unittest.TestCase):
   with self.assertRaises(EngineProblem):execute_background(OWNER,hint,scoped,env,lambda:NOW,account)
   self.assertEqual(self.invocations,[])
 
+ def test_model_background_approval_seals_preview_not_client_capsule(self):
+  import harness_background_model as capsule
+  self.create([{'id':'draft','role':'mia','kind':'model'}])
+  env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1',capsule.FLAG:'1'}
+  grants=[]
+  def bridge(action,**data):
+   if action=='ai_workflow_runtime_background_grant':
+    grants.append(data)
+    return {'recorded':True,'dispatched':False}
+   return self.bridge(action,**data)
+  def invoke(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,
+       'workflow_id':self.wid,'task_id':'draft','expected_owner':OWNER,
+       'consent':True,'free':True,**data},'fixture',bridge,env,lambda:NOW,self.adapter)
+  p=invoke('preview',version=1)
+  self.assertIn('background',p)
+  self.assertEqual(p['preview']['background_model_policy']['max_output_tokens'],4096)
+  self.assertEqual(p['preview']['payload']['primary']['model'],'fixture')
+  self.assertFalse(p['preview']['payload']['auto'])
+  with self.assertRaises(account.Problem):
+   invoke('background_approve',version=p['version'],input_sha256='0'*64,
+          job_version=p['background']['job_version'])
+  self.assertEqual(grants,[])
+  receipt=invoke('background_approve',version=p['version'],input_sha256=p['input_sha256'],
+      job_version=p['background']['job_version'],model_consent_json='untrusted client text')
+  self.assertFalse(receipt['dispatched'])
+  self.assertEqual(json.loads(grants[0]['model_consent_json']),[OWNER,p['preview']])
+  self.assertNotIn('fixture-only-never-persist',grants[0]['model_consent_json'])
+  self.assertEqual(self.invocations,[])
+
+ def test_exact_model_capsule_runs_once_through_scoped_worker_vault_and_shared_quota(self):
+  from harness_runtime import execute_background
+  self.bridge('fixture_model_enable')
+  env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1','OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED':'1',
+       'OFFICE_AI_PROVIDER_QUOTA_ENABLED':'1'}
+  self.create([
+    {'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}},
+    {'id':'draft','role':'mia','kind':'model','deps':['stats']},
+    {'id':'peer','role':'emma','kind':'model','instruction':'Private unrelated peer'}])
+  self.step('stats')
+  def invoke(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+       'consent':True,'free':True,'workflow_id':self.wid,'task_id':'draft',**data},
+       'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  p=invoke('preview',version=1)
+  invoke('background_approve',version=p['version'],input_sha256=p['input_sha256'],
+         job_version=p['background']['job_version'])
+  candidate={key:p[key] for key in ('version','input_sha256')}
+  candidate.update(workflow_id=self.wid,task_id='draft')
+  operations=[]
+  def scoped(op,**fields):
+   operations.append(op)
+   return self.bridge('harness_background_scope',owner_id=OWNER,candidate=candidate,operation=op,data=fields)
+  visible=scoped('ai_workflow_runtime_get',workflow_id=self.wid)['workflow']
+  self.assertEqual({n['task_id'] for n in visible['nodes']},{'draft','stats'})
+  self.assertNotIn('Private unrelated peer',json.dumps(visible))
+  out=execute_background(OWNER,candidate,scoped,env,lambda:NOW,account,self.adapter)
+  self.assertEqual(out,{'status':'completed','dispatched':True})
+  self.assertEqual(self.invocations,[('mia',p['preview']['payload']['task'])])
+  for operation in ('ai_workflow_runtime_background_claim','ai_task_reserve','ai_provider_reserve','ai_task_finish'):
+   self.assertEqual(operations.count(operation),1)
+  saved=self.api('get',workflow_id=self.wid)['workflow']
+  draft=next(n for n in saved['nodes'] if n['task_id']=='draft')
+  self.assertEqual(draft['attempts'],1)
+  self.assertEqual(draft['result']['llm_calls'],1)
+  self.assertEqual(next(n for n in saved['nodes'] if n['task_id']=='peer')['attempts'],0)
+  with self.assertRaises((account.Problem,EngineProblem)):
+   execute_background(OWNER,candidate,scoped,env,lambda:NOW,account,self.adapter)
+  self.assertEqual(len(self.invocations),1)
+
+ def test_background_unknown_model_outcome_is_retained_without_replay(self):
+  from harness_runtime import execute_background
+  self.bridge('fixture_model_enable')
+  env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1','OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED':'1',
+       'OFFICE_AI_PROVIDER_QUOTA_ENABLED':'1'}
+  self.create([{'id':'draft','role':'mia','kind':'model'}])
+  def invoke(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+       'consent':True,'free':True,'workflow_id':self.wid,'task_id':'draft',**data},
+       'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  p=invoke('preview',version=1)
+  invoke('background_approve',version=p['version'],input_sha256=p['input_sha256'],
+         job_version=p['background']['job_version'])
+  candidate={'workflow_id':self.wid,'task_id':'draft',**{k:p[k] for k in ('version','input_sha256')}}
+  def scoped(op,**fields):
+   return self.bridge('harness_background_scope',owner_id=OWNER,candidate=candidate,operation=op,data=fields)
+  calls=[]
+  def uncertain(*args):
+   calls.append(args)
+   raise TimeoutError('Fixture connection lost after provider dispatch')
+  out=execute_background(OWNER,candidate,scoped,env,lambda:NOW,account,uncertain)
+  self.assertEqual(out,{'status':'retryable_error','dispatched':True})
+  self.assertEqual(len(calls),1)
+  node=self.api('get',workflow_id=self.wid)['workflow']['nodes'][0]
+  self.assertEqual(node['result']['provider_outcome'],'review')
+  self.assertEqual(node['attempts'],1)
+  with self.assertRaises((account.Problem,EngineProblem)):
+   execute_background(OWNER,candidate,scoped,env,lambda:NOW,account,uncertain)
+  self.assertEqual(len(calls),1)
+
  def test_signed_scheduled_wake_uses_scoped_worker_rpc_and_duplicate_is_held(self):
   from harness_wake import run,verify
   env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1','OFFICE_HARNESS_WAKE_KEY':'a'*64,'VERCEL_ENV':'production'}
@@ -803,6 +903,90 @@ class CompactHandoff(unittest.TestCase):
   self.assertIsNone(metrics)
   rows.append({**rows[0],'excerpt':'mâu thuẫn cùng ID'})
   with self.assertRaises(EngineProblem):project_native_draft(context,{'s'})
+
+
+class BackgroundModelCapsule(unittest.TestCase):
+ def fixture(self):
+  import harness_background_model as capsule
+  route={'primary':{'provider':'Groq','model':'fixture','connection':'vault-mia-primary'},
+         'fallback':None,'auto':False,'revision':1}
+  payload={'role':'mia','mode':'task','task':'Keep all 2024 findings and cite [S1].',
+           'free':True,'consent':True,'save_history':True,'vault_owner':OWNER,'vault_revision':1,
+           **{k:v for k,v in route.items() if k!='revision'}}
+  result={'schema':'office.harness-result.v1','scientific':{'mean':4}}
+  from harness_contract import digest
+  context={'agent_id':'mia','goal':'Exact background task','instruction':'',
+           'project':{'id':PID,'revision':1},'selected_memory':[],
+           'dependencies':[{'task_id':'stats','result':result,'result_sha256':digest(result)}]}
+  wid=str(uuid.uuid4());request=str(uuid.uuid4())
+  preview={'schema':'office.harness.v1','workflow_id':wid,'task_id':'draft','request_id':request,
+           'agent_id':'mia','kind':'model','tool':None,'parameters':{},'project_revision':1,
+           'payload':payload,'context':context,'background_model_policy':capsule.policy(payload,False,account),
+           'background_model_account_fingerprint':capsule.account_fingerprint(payload),
+           'background_model_citations':{'mode':'selected','ids':['S1']}}
+  candidate={'workflow_id':wid,'task_id':'draft','version':2,'input_sha256':digest([OWNER,preview])}
+  node={'task_id':'draft','request_id':request,'role':'mia','kind':'model','state':'waiting_approval',
+        'version':2,'attempts':0,'input_sha256':candidate['input_sha256'],
+        'input':{'id':'draft','kind':'model','role':'mia','route':route,'memory_ids':[],'deps':['stats']}}
+  workflow={'workflow_id':wid,'project_id':PID,'project_revision':1,'goal':context['goal'],
+            'control':'queued','execution_policy':None,
+            'nodes':[node,{'task_id':'stats','state':'completed','result':result}]}
+  return candidate,preview,workflow
+
+ def test_capsule_resolves_saved_exact_payload_without_shortening_or_new_permissions(self):
+  import harness_background_model as capsule
+  candidate,preview,wf=self.fixture()
+  node,payload,assisted,citations=capsule.validate(OWNER,candidate,preview,wf,account)
+  self.assertIs(payload,preview['payload'])
+  self.assertEqual(payload['task'],'Keep all 2024 findings and cite [S1].')
+  self.assertFalse(assisted)
+  self.assertEqual(citations,{'mode':'selected','ids':['S1']})
+  sealed=preview['background_model_policy']
+  self.assertEqual(sealed['max_output_tokens'],4096)
+  self.assertGreater(sealed['reserved_tokens'],4096)
+  self.assertEqual(node['input']['route']['auto'],False)
+
+ def test_policy_drift_holds_before_dispatch(self):
+  import harness_background_model as capsule
+  candidate,preview,wf=self.fixture()
+  with patch.object(account.live_ai,'system_prompt',return_value='Changed system instructions'):
+   with self.assertRaises(EngineProblem):capsule.validate(OWNER,candidate,preview,wf,account)
+
+ def test_capsule_mismatch_changed_dependency_and_changed_vault_are_held(self):
+  from copy import deepcopy
+  import harness_background_model as capsule
+  candidate,preview,wf=self.fixture()
+  for change in ('prompt','dependency','vault','owner','advice','memory','fallback','paused'):
+   with self.subTest(change=change):
+    c,p,w=deepcopy((candidate,preview,wf))
+    if change=='prompt':p['payload']['task']='Unapproved new task'
+    if change=='dependency':w['nodes'][1]['result']['scientific']['mean']=99
+    if change=='vault':w['nodes'][0]['input']['route']['revision']=2
+    if change=='owner':p['payload']['vault_owner']=str(uuid.uuid4())
+    if change=='advice':w['nodes'][0]['input']['id']='assisted_tool_advice'
+    if change=='memory':w['nodes'][0]['input']['memory_ids']=[str(uuid.uuid4())]
+    if change=='fallback':w['nodes'][0]['input']['route']['auto']=True
+    if change=='paused':w['control']='paused'
+    with self.assertRaises(EngineProblem):capsule.validate(OWNER,c,p,w,account)
+
+ def test_existing_output_allowances_are_sealed_without_reduction(self):
+  import harness_background_model as capsule
+  candidate,preview,wf=self.fixture()
+  payload=preview['payload']
+  payload['primary']['provider']='Google Gemini';payload['primary']['model']='gemini-3.5-flash-lite'
+  self.assertEqual(capsule.policy(payload,False,account)['max_output_tokens'],8192)
+  self.assertEqual(capsule.policy(payload,True,account)['max_output_tokens'],4096)
+
+ def test_provider_admission_hold_is_zero_inference_not_a_model_failure(self):
+  from harness_runtime import model_checkpoint
+  diagnostic={'code':'provider_admission_held','provider_dispatched':False}
+  response={'status':'failed','recorded':True,'diagnostic':diagnostic,
+            'attempts':[{'status':'failed','diagnostic':diagnostic}]}
+  result={}
+  state,error=model_checkpoint(response,result)
+  self.assertEqual(result['llm_calls'],0)
+  self.assertEqual(error,'provider_admission_held')
+  self.assertEqual(state,'retryable_error')
 
 
 class RoleContextProjection(unittest.TestCase):

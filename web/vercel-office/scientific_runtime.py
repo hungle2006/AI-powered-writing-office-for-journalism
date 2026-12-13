@@ -5,6 +5,7 @@ Metadata is not evidence. All outputs are candidates, not publication approval.
 """
 import hashlib
 import json
+import logging
 import math
 import re
 import statistics
@@ -23,6 +24,7 @@ REGISTRY_ENDPOINTS = {
 }
 OPERATIONS = ("search", "evidence", "citation", "statistics", "knowledge", "review", "publication")
 DOAJ_FLAG = "OFFICE_SCIENTIFIC_DOAJ_ENABLED"
+LOGGER = logging.getLogger(__name__)
 
 def doaj_enabled(env=os.environ):
     return env.get(DOAJ_FLAG) == "1"
@@ -63,7 +65,11 @@ def registry(path, *, service="crossref", key=None):
         with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=8) as response:
             raw = response.read(1_000_001)
     except HTTPError as e:
-        raise EngineProblem(e.code if e.code in (404,429) else 502, "Bibliographic registry request failed; no retry") from None
+        # Log only the fixed registry name and status. URLs, approved query text,
+        # response bodies and authorization data may not enter diagnostics.
+        LOGGER.warning("scientific_registry name=%s upstream_status=%s", service, e.code)
+        status = e.code if e.code in (404, 429) else 503 if e.code in (503, 504) else 502
+        raise EngineProblem(status, f"Bibliographic registry returned HTTP {e.code}; no retry") from None
     except (URLError, TimeoutError, OSError):
         raise EngineProblem(503, "Bibliographic registry unavailable; no retry") from None
     if len(raw) > 1_000_000:
@@ -269,7 +275,9 @@ def run(project, request, *, env=os.environ):
         hits=retrieve_passages(rows,bounded(data.get("query"),180))
         require(hits is not None,"Query needs searchable terms")
         return {**base,**scope,"matches":hits,"retrieval_policy":POLICY,
-                "limitation":"Lexical passage ranking within the selected project; excerpts are not verified claims."}
+                "abstained":not bool(hits),
+                "abstention_reason":"no_passage_meets_relevance_policy" if not hits else None,
+                "limitation":"Conservative lexical candidates with bounded bilingual aliases; not semantic embeddings or verified answers. An empty result does not prove the fact is absent."}
     if op=="statistics":
         if data.get("method","descriptive")!="descriptive":
             from scientific_stats import analyze

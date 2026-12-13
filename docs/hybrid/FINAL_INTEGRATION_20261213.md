@@ -38,3 +38,30 @@ PR #119 stale-preview change is integrated with additional immediate-wake valida
 ## Evidence boundaries
 
 Local fixture tests never prove a live model call. No model/key/effort/output allowance, OAuth, owner allowlist, billing, Vault/history or existing research is changed. No paid resource is enabled. Complete product acceptance is not claimed by this checkpoint.
+
+## Strict acceptance update · 13 December 2026
+
+Reference baseline `00f5a6777290be4502e7c401ea8f5061931d14da` matched canonical Vercel `dpl_2uWwmqDhSihdAh6rggkguhSuPFzW` at first inspection. Concurrent changes #134 (`ab849a6`) and #135 (`428fd98`) were incorporated with history intact. Before this candidate the Worker served `f6fae29f-70ee-47ed-8dd6-5eff8fdcd63c` at 100%. Owner sign-in and existing saved project revision 2 were observed on Production. Existing deployment history provides rollback; the model and provider quota flags remain disabled.
+
+| ID | Status | Evidence and remaining condition |
+| --- | --- | --- |
+| P5-A / P2 | PARTIAL | Prior approved indexed research checkpoint remains recorded. An authenticated query to Europe PMC returned HTTP 502 for a public search and HTTP 503 for a separate public DOI. A direct small public API request returned HTTP 200. Full-text, gap detection and second round remain distinct acceptance steps. |
+| P5-B / SE-04 | VERIFIED | Previously approved offline Statistics receipt completed once, mean 4, with zero model calls or network. This scope is descriptive statistics only. |
+| P5-C / P1-B | IMPLEMENTED_NOT_VERIFIED | Exact model capsule is exercised in isolated workerd/D1 and the Python/Worker integration with a provider fixture. Requires verified account limits, an eligible unchanged primary route, production migrations and closed-browser inference. |
+| P5-D / P1-B | PARTIAL | Isolated test starts a model with context from an already completed dependency under separate exact consent. Automatic continuation for an unresolved successor payload is pending. |
+| P5-E / P1-A+ | PARTIAL | Assisted plan, tool advice, bounded DAG, gap/replan controls exist. Full live autonomous cycle is pending. |
+| P5-F / P1-A+ | PARTIAL | 12 role profiles accept scoped checkpoint excerpts. Historical paired case recorded input 620→501 with output 55 unchanged. A broader whole-workflow token benchmark and the target range remain unverified. |
+| P5-G / P3 | PARTIAL | Authenticated review returned one exact source attribution and held an overgeneralization for human review, zero AI calls. New labelled numerical context warnings scored TP19/FP1/FN0/TN22 on 42 authored cases. Independent adjudication and semantic claim verification remain open. |
+| P5-H / SE-02 | PARTIAL | Historical selected-page OCR. Current bilingual noisy scans, tables and complete provenance matrix remain open. |
+| P5-I / P4 | PARTIAL | BM25 v3 Top 1 hits 7/7 from 6/7, Top 3 precision 7/10 from 7/15, no-answer false hit removed in the historical authored fixture. Three false-positive passages remain. Semantic embeddings and live retrieval latency remain unverified. |
+| P5-J / P1-B | PARTIAL | Local workerd restart, lost lease, duplicate/late delivery and immutable checkpoint tests. Production model recovery and cross-device control remain open. |
+| P5-K / P1-C | PARTIAL | Shared optional RPM/TPM/RPD/TPD admission tested with fixtures across AccountAI routes. No new live entitlement or shared external usage was assumed. |
+| P5-L / Decision | PARTIAL | Local and Clef have scoped historical proofs. Modal remains disabled pending a verified zero-cost entitlement. |
+| P5-M / Registry | PARTIAL | 12 role contracts and previously configured roles. Current live execution per role is pending. |
+| P5-N / Engines | PARTIAL | All seven are exposed in existing workspace. Scientific Search, Evidence, Citation, Statistics, Knowledge, Review and Publication retain their existing contracts and scoped tests. Comprehensive live acceptance remains pending. |
+| P5-O / UI | PARTIAL | #134 and #135 CSS preserve scrolling. The baseline main WebKit run timed out on a keyboard scroll assertion; candidate makes the panel focusable and verifies movement at 320, 390, 768, 844 landscape, 1024, 1440 and 1920px. Cloud browser reported WebGL disabled. Physical GPU and clean Windows installation are separate pending checks. |
+| P5-P / Reliability | PARTIAL | Isolated SQL/owner/lease regression and verified deployment rollback candidates. Signed immediate Statistics wake has a live two-second queue timing sample. Full export, throughput and live adversarial/rollback exercises remain open. |
+
+Cost for the added local/review acceptance was zero AI tokens. The existing Free Only provider settings are retained. No paid resource, paid fallback or GPU was enabled. CSS cleanup in #130 reduced its measured stylesheet subset by 0.72%. The requested repository-wide reduction is unverified. See the [Knowledge benchmark](KNOWLEDGE_RETRIEVAL_BENCHMARK.md), [numerical fixture results](P3_NUMERIC_CONTEXT_GOLD.md) and [exact background model gates](P1B_EXACT_MODEL_CAPSULE.md).
+
+Open PR triage after #134 and #135: #113 and #111 have equivalent recovery behavior in #114 and later integration tests. #110 comparator checks are in the current review runtime. #112 is historical receipt reconciliation. #61's container and bridge have landed through later Search changes; its leftover deployment scope requires review before reuse. #70 needs cleanup rebasing and bundle measurements, #48 retains optional local CLI scope, and #32 retains separate experiments that must be compared against current memory and advice contracts. #28 and #12 predate the current navigation and orchestration. No stale branch was merged or closed.

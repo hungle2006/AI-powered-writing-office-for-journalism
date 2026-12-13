@@ -5,8 +5,10 @@ import {createInterface} from 'node:readline';
 import {backgroundScope,runScheduledWake} from '../../backend/cloudflare/workflow-wake.mjs';
 import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
 import {aiQuota} from '../../backend/cloudflare/ai-quota.mjs';
+import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
+import {providerAdmission} from '../../backend/cloudflare/ai-provider-admission.mjs';
 const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
-for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql','migration-google-contract.sql'])sql.exec(readFileSync(new URL('../../backend/cloudflare/'+f,import.meta.url),'utf8'));
+for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql','migration-workflow-background-model.sql','migration-ai-provider-admission.sql'])sql.exec(readFileSync(new URL('../../backend/cloudflare/'+f,import.meta.url),'utf8'));
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',pid='33333333-3333-3333-3333-333333333333',now=1796860000;
 for(const id of [owner,other])sql.prepare('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)').run(id,id+'@example.invalid','fixture');
 sql.prepare('INSERT INTO office_google_accounts VALUES(?,?)').run(owner,'fixture-subject');
@@ -31,8 +33,17 @@ for await(const line of createInterface({input:process.stdin})){
    result={...scheduled,request};
   }
   else if(action==='fixture_project_edit'){project={...project,revision:project.revision+1};sql.prepare('UPDATE projects SET revision=? WHERE id=?').run(project.revision,pid);result={project}}
+  else if(action==='fixture_model_enable'){
+   env.OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED='1';env.OFFICE_AI_PROVIDER_QUOTA_ENABLED='1';
+   env.OFFICE_AI_VAULT_KEY_V1='b'.repeat(64);
+   env.OFFICE_AI_PROVIDER_LIMITS=JSON.stringify([{provider:'Groq',model:'fixture',rpm:30,tpm:1000000,rpd:1000,tpd:10000000,approved_until:now+86400,free_confirmed:true}]);
+   for(const role of roles)await vaultAction(db,env,owner,{action:'ai_vault_save',role,revision:0,auto:false,free_confirmed:true,
+    primary:{provider:'Groq',model:'fixture',api_key:'fixture-only-never-persist'},fallback:null},now);
+   result={enabled:true};
+  }
   else if(action==='ai_vault_list')result={roles:roles.map(r=>vault(r,true)),providers:['Groq'],testProviders:['Groq']};
   else if(action==='ai_vault_credentials')result=vault(d.role,false);
+  else if(action==='ai_provider_reserve')result=await providerAdmission(db,env,who,d,now);
   else if(action.startsWith('ai_workflow_runtime_')||action.startsWith('ai_workflow_memory_'))result=await runtimeAction(db,env,who,{action,...d},now);
   else result=await aiQuota(db,who,{action,...d},now,env);
   process.stdout.write(JSON.stringify({ok:true,result})+'\n');

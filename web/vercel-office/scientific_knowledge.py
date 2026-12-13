@@ -10,7 +10,7 @@ import re
 import unicodedata
 from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v2"
+POLICY = "office.knowledge-passage-bm25.v3"
 MAX_PASSAGE = 500
 # Query admission is bounded to 180 Unicode characters by scientific_runtime.
 # Retain complete words across windows so a searchable phrase is not lost at a seam.
@@ -21,6 +21,71 @@ _NONSPACE = re.compile(r"\S+")
 _WORD = re.compile(r"[^\W_]+")
 _K1 = 1.2
 _B = 0.75
+# Conservative candidate admission, not a calibrated probability of an answer.
+# Missing content words must not be hidden by a large BM25 score on common words.
+MIN_QUERY_COVERAGE = .85
+_STOP_WORDS = frozenset("the a an of in on at for to and or is are was were be by with from what which how please nam la cua tai va ve cho trong voi cac nhung mot co duoc".split())
+# Small, inspectable lexical equivalences; these are not semantic embeddings.
+# Longest aliases match first and consume complete tokens, never substrings.
+_CONCEPTS = {
+    "tree_canopy": ("tree canopy", "canopy", "cay xanh", "tan cay"),
+    "residential": ("around homes", "khu dan cu", "quanh nha", "residential", "household"),
+    "change": ("thay doi", "change"),
+    "increase": ("increased", "increase", "tang"),
+    "decrease": ("decreased", "decrease", "giam"),
+    "sampling": ("lay mau", "chon mau", "co mau", "sampling", "sampled"),
+}
+_ALIASES = sorted(((tuple(alias.split()), "concept_" + concept)
+                   for concept, aliases in _CONCEPTS.items() for alias in aliases),
+                  key=lambda pair: (-len(pair[0]), pair[0]))
+_ALIASES_BY_FIRST = {}
+for _alias, _concept in _ALIASES:
+    _ALIASES_BY_FIRST.setdefault(_alias[0], []).append((_alias, _concept))
+_ABSENCE = re.compile(
+    r"\b(?:no|without|missing|unavailable)\b.{0,100}\b(?:data|measurements?|values?|results?|observations?|figures?)\b|"
+    r"\b(?:data|measurements?|measure|values?|results?|observations?|figures?)\b.{0,80}\b(?:not reported|not available|unavailable|missing)\b|"
+    r"\b(?:khong|chua)\b.{0,60}\b(?:so do|so lieu|ket qua|du lieu|cong bo|ghi nhan)\b")
+_ABSENCE_QUERY = re.compile(r"\b(?:missing|unavailable|not reported|absence|thieu|chua co|khong co|khong cong bo|chua cong bo)\b")
+_CLAUSES = re.compile(r"[.!?](?:\s+|$)|;")
+
+
+def _features(text):
+    return _token_features(_terms(text))
+
+
+def _token_features(tokens):
+    features = []
+    index = 0
+    while index < len(tokens):
+        for alias, concept in _ALIASES_BY_FIRST.get(tokens[index], ()):
+            if tuple(tokens[index:index + len(alias)]) == alias:
+                # A cultural hall is not a residential household.
+                if alias == ("quanh", "nha") and tokens[index + 2:index + 4] == ["van", "hoa"]:
+                    continue
+                features.append(concept)
+                if concept in ("concept_increase", "concept_decrease"):
+                    features.append("concept_change")
+                index += len(alias)
+                break
+        else:
+            if tokens[index] not in _STOP_WORDS:
+                features.append(tokens[index])
+            index += 1
+    return features
+
+
+def _missing_measurement(passage, query_terms, seeking_absence, normalized):
+    if seeking_absence or not _ABSENCE.search(normalized):
+        return False
+    clauses = [" ".join(_terms(clause)) for clause in _CLAUSES.split(passage) if clause.strip()]
+    absent = [clause for clause in clauses if _ABSENCE.search(clause)]
+    if not absent:
+        return False
+    # Do not suppress a separate, relevant positive result merely because another
+    # sentence disclaims a different measurement. The original source stays intact.
+    return not any(not _ABSENCE.search(clause) and
+                   len(query_terms.intersection(_features(clause))) / len(query_terms) >= MIN_QUERY_COVERAGE
+                   for clause in clauses)
 
 
 def _terms(text):
@@ -64,17 +129,20 @@ def _score(tf, length, average):
 
 def retrieve_passages(sources, query):
     """Search only supplied authorized sources, preserving evidence coordinates."""
-    terms = tuple(sorted(set(_terms(query))))
+    terms = tuple(sorted(set(_features(query))))
     if not terms:
         return None
     term_set = set(terms)
+    numeric_terms = {term for term in terms if term.isdigit()}
+    seeking_absence = bool(_ABSENCE_QUERY.search(" ".join(_terms(query))))
     matches = []
     doc_freq = Counter()
     count = total_length = 0
     for index, (source_id, title, text) in enumerate(sources):
-        title_terms = term_set.intersection(_terms(title))
+        title_terms = term_set.intersection(_features(title))
         for start, end, passage in _passages(text):
-            tokens = _terms(passage)
+            raw_tokens = _terms(passage)
+            tokens = _token_features(raw_tokens)
             if not tokens:
                 continue
             # Nonmatching passages still contribute to BM25 corpus statistics.
@@ -83,6 +151,9 @@ def retrieve_passages(sources, query):
             matched = Counter(token for token in tokens if token in term_set)
             if matched:
                 doc_freq.update(matched.keys())
+            coverage = len(matched) / len(terms)
+            if (coverage >= MIN_QUERY_COVERAGE and numeric_terms.issubset(matched)
+                    and not _missing_measurement(passage, term_set, seeking_absence, " ".join(raw_tokens))):
                 matches.append((index, source_id, title, title_terms, text, start, end,
                                 len(tokens), matched))
     if not matches:
@@ -109,6 +180,7 @@ def retrieve_passages(sources, query):
         hits.append({
             "source_id": source_id, "evidence_id": "ev-" + evidence, "title": title,
             "source_sha256": digest, "start": start, "end": end, "text": text[start:end],
-            "matched_terms": len(matched), "relevance": -key[0],
+            "matched_terms": len(matched), "query_coverage": round(len(matched) / len(terms), 4),
+            "relevance": -key[0],
         })
     return hits

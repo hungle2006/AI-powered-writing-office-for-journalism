@@ -319,3 +319,127 @@ class EvaluationProbe(unittest.TestCase):
   calls.clear()
   with self.assertRaises(Problem):run({**REQ,"payload":{**payload,"mode":"task"}})
   self.assertNotIn("ai_test_reserve",calls);self.assertNotIn("ai_quota_reserve",calls);self.assertEqual(len(sent),1)
+
+class SharedProviderAdmission(unittest.TestCase):
+ """AccountAI uses one Worker action immediately before each provider attempt."""
+ def setUp(self):
+  self.calls=[];self.sent=[];self.admissions=[];self.granted=True
+  self.env={'OFFICE_AI_VAULT_ENABLED':'1','OFFICE_AI_PROVIDER_QUOTA_ENABLED':'1'}
+  self.primary={'provider':'Groq','model':'openai/gpt-oss-120b','connection':'vault-atlas-primary'}
+  self.fallback=None
+ def bridge(self,action,**fields):
+  self.calls.append(action)
+  if action=='status':return {'user':{'id':OWNER}}
+  if action=='ai_vault_credentials':
+   return {'revision':3,'auto':self.fallback is not None,
+           'primary':{**self.primary,'approved_until':NOW+1000,'api_key':'private-fixture-primary'},
+           'fallback':None if self.fallback is None else {**self.fallback,'approved_until':NOW+1000,'api_key':'private-fixture-fallback'}}
+  if action in ('ai_task_reserve','ai_quota_reserve','ai_test_reserve'):
+   return {'granted':True,'status':'reserved'}
+  if action=='ai_provider_reserve':
+   self.admissions.append(fields)
+   return {'granted':self.granted,'status':'reserved' if self.granted else 'provider_rate_limited'}
+  if action in ('ai_task_finish','ai_quota_finish','ai_test_finish'):return {'status':fields['status']}
+  raise AssertionError(action)
+ def request(self,mode='task'):
+  return {**REQ,'payload':{'role':'atlas','mode':mode,'free':True,'consent':True,
+   'task':'Nghiên cứu dữ liệu có bằng chứng.','save_history':mode=='task',
+   'vault_owner':OWNER,'vault_revision':3,'primary':self.primary,
+   'fallback':self.fallback,'auto':self.fallback is not None}}
+ def execute(self,request=None,adapter=None,**kwargs):
+  def default(slot,key,role,task,mode):
+   self.sent.append((slot,task,mode));self.assertEqual(self.calls[-1],'ai_provider_reserve');return 'OK'
+  return dispatch_account(request or self.request(),'session',self.bridge,self.env,lambda:NOW,adapter or default,**kwargs)
+ def test_exact_existing_budget_and_lease_are_reserved_without_key_or_prompt(self):
+  from live_ai import system_prompt
+  from token_policy import harness_output_budget
+  request=self.request();result=self.execute(request)
+  self.assertEqual(result['status'],'completed')
+  admission,=self.admissions
+  output,_=harness_output_budget('Groq','openai/gpt-oss-120b','atlas',request['payload']['task'],'task')
+  self.assertEqual(admission['max_output_tokens'],output)
+  self.assertEqual(admission['mode'],'task')
+  self.assertEqual(admission['system_prompt_utf8_bytes'],len(system_prompt('atlas').encode()))
+  self.assertEqual(admission['reserved_tokens'],len(request['payload']['task'].encode())+len(system_prompt('atlas').encode())+output+256)
+  self.assertEqual((admission['request_id'],admission['vault_revision'],admission['connection']),
+                   (REQ['request_id'],3,'vault-atlas-primary'))
+  self.assertEqual(len(admission['fingerprint']),64);self.assertEqual(len(admission['lease']),64)
+  self.assertNotIn('private-fixture',json.dumps(admission))
+  self.assertNotIn(request['payload']['task'],json.dumps(admission))
+ def test_probe_reserves_fixed_synthetic_prompt_and_same_output_allowance(self):
+  result=self.execute(self.request('test'))
+  self.assertEqual(result['status'],'completed')
+  admission,=self.admissions
+  self.assertEqual(admission['system_prompt_utf8_bytes'],0)
+  self.assertEqual(admission['mode'],'test')
+  self.assertEqual(admission['max_output_tokens'],256)
+  self.assertEqual(admission['reserved_tokens'],len('Reply only: OK.'.encode())+256+256)
+  self.assertEqual(self.sent[0][1],'Reply only: OK.')
+ def test_denied_unknown_or_malformed_admission_never_calls_or_falls_back(self):
+  self.fallback={'provider':'OpenRouter Free','model':'test/model:free','connection':'vault-atlas-fallback'}
+  self.granted=False
+  result=self.execute()
+  self.assertEqual(result['status'],'failed');self.assertEqual(self.sent,[]);self.assertEqual(len(self.admissions),1)
+  self.assertIs(result['diagnostic']['provider_dispatched'],False)
+  original=self.bridge
+  for response in (None,{}, {'granted':1}):
+   self.bridge=lambda action,_response=response,**fields: _response if action=='ai_provider_reserve' else original(action,**fields)
+   self.assertEqual(self.execute()['status'],'failed');self.assertEqual(self.sent,[])
+ def test_bridge_failure_holds_without_exposing_error_or_sending(self):
+  original=self.bridge
+  def bridge(action,**fields):
+   if action=='ai_provider_reserve':raise RuntimeError('private-fixture internal error')
+   return original(action,**fields)
+  self.bridge=bridge
+  result=self.execute()
+  self.assertEqual(result['status'],'failed');self.assertEqual(self.sent,[])
+  self.assertNotIn('private-fixture',json.dumps(result))
+ def test_explicit_provider_429_admits_approved_fallback_separately(self):
+  self.fallback={'provider':'OpenRouter Free','model':'test/model:free','connection':'vault-atlas-fallback'}
+  def adapter(slot,key,role,task,mode):
+   self.sent.append(slot);self.assertEqual(self.calls[-1],'ai_provider_reserve')
+   if slot[0]=='Groq':raise Upstream(429,'rate limit')
+   return 'OK'
+  result=self.execute(adapter=adapter)
+  self.assertEqual(result['status'],'completed');self.assertEqual(result['slot'],'fallback')
+  self.assertEqual([r['provider'] for r in self.admissions],['Groq','OpenRouter Free'])
+  self.assertEqual(len({r['request_id'] for r in self.admissions}),1)
+  self.assertEqual(len({r['lease'] for r in self.admissions}),1)
+ def test_background_flag_cannot_bypass_missing_shared_policy_flag(self):
+  del self.env['OFFICE_AI_PROVIDER_QUOTA_ENABLED'];self.env['OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED']='1'
+  self.assertEqual(self.execute()['status'],'failed');self.assertEqual(self.admissions,[]);self.assertEqual(self.sent,[])
+ def test_flag_on_nonvault_is_held_while_legacy_flag_off_stays_available(self):
+  calls=[]
+  def bridge(action,**fields):
+   if action=='status':return {'user':{'id':OWNER}}
+   if action=='ai_quota_reserve':return {'granted':True}
+   if action=='ai_quota_finish':return {'status':fields['status']}
+   raise AssertionError(action)
+  for enabled in (False,True):
+   result=dispatch_account(REQ,'session',bridge,{**ENV,**({'OFFICE_AI_PROVIDER_QUOTA_ENABLED':'1'} if enabled else {})},lambda:NOW,lambda *args:calls.append(args) or 'OK')
+   self.assertEqual(result['status'],'failed' if enabled else 'completed')
+  self.assertEqual(len(calls),1)
+ def test_all_twelve_roles_use_the_same_admission_callback(self):
+  import uuid
+  from agent_registry import ROLE_IDS
+  for role in ROLE_IDS:
+   self.primary={**self.primary,'connection':'vault-'+role+'-primary'}
+   request=self.request('test');request['payload']['role']=role
+   request['request_id']=str(uuid.uuid5(uuid.UUID(REQ['request_id']),role))
+   self.assertEqual(self.execute(request)['status'],'completed')
+   self.assertEqual(self.admissions[-1]['role'],role)
+   self.assertEqual(self.admissions[-1]['connection'],'vault-'+role+'-primary')
+  self.assertEqual(len(self.sent),12)
+ def test_harness_uses_existing_assisted_output_allowance_without_changing_it(self):
+  self.primary={'provider':'Google Gemini','model':'gemini-fixture','connection':'vault-atlas-primary'}
+  request=self.request();request['harness_assisted']=True
+  original=self.bridge
+  self.bridge=lambda action,**fields: {'allowed':True} if action=='ai_workflow_runtime_gate' else original(action,**fields)
+  result=self.execute(request,runtime=True,workflow_id='bbbbbbbb-1111-1111-1111-111111111111')
+  self.assertEqual(result['status'],'completed')
+  self.assertEqual(self.admissions[-1]['max_output_tokens'],4096)
+ def test_unknown_provider_outcome_keeps_one_admission_and_no_refund(self):
+  def adapter(*args):self.sent.append(args);raise Upstream(504,'unknown outcome')
+  result=self.execute(adapter=adapter)
+  self.assertEqual(result['status'],'review');self.assertEqual(len(self.sent),1);self.assertEqual(len(self.admissions),1)
+  self.assertNotIn('ai_provider_refund',self.calls)

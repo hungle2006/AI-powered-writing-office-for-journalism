@@ -10,11 +10,15 @@ const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript'
 const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;if(path.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'});res.end('{"error":"fixture"}');return}const file=resolve(root,'.'+(path==='/'?'/index.html':path));if(!file.startsWith(root+sep))throw Error('invalid path');const data=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
+const capture=process.env.OFFICE_WRITING_CAPTURE;
 let browser;
 try{
  browser=process.env.OFFICE_CHROMIUM_PATH?await chromium.launch({headless:true,executablePath:process.env.OFFICE_CHROMIUM_PATH,args:['--no-sandbox']}):await webkit.launch({headless:true});
  const {defaultBrowserType,...device}=devices['iPhone 13'];
- for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]){
+ for(const viewport of [
+  {width:320,height:568},{width:390,height:844},{width:768,height:1024},
+  {width:844,height:390},{width:1024,height:768},{width:1440,height:900},{width:1920,height:1080},
+ ]){
   const context=await browser.newContext({...viewport.width<1000?device:{},viewport,screen:viewport});
   try{
    const page=await context.newPage(),errors=[];let heavy=0,imports=0;
@@ -36,18 +40,17 @@ try{
     assert.equal(scroll.hidden,true,'dashboard should not paint a scrollbar');
     assert.equal(scroll.gutter,0,'hidden scrollbar should not reserve a gutter');
     assert.ok(scroll.extent>20,'fixture must have content below the fold');
-    await page.locator('#dashboard-write').focus();
+    await panel.focus();
+    assert.equal(await panel.evaluate(el=>el===document.activeElement),true);
     await page.keyboard.press('PageDown');
-    // Wait for native scrolling to finish before reversing direction (WebKit).
-    await page.waitForFunction(()=>{
-     const el=document.getElementById('office-panel');
-     return el.scrollHeight-el.clientHeight-el.scrollTop<=1;
-    });
-    await page.keyboard.press('PageUp');
+    // PageDown need only move one viewport; it does not guarantee the end.
+    await page.waitForFunction(()=>document.getElementById('office-panel').scrollTop>20);
+    await page.keyboard.press('Home');
     await page.waitForFunction(()=>document.getElementById('office-panel').scrollTop<1);
     await page.locator('.editorial-shortcuts li').last().scrollIntoViewIfNeeded();
     assert.ok(await panel.evaluate(el=>el.scrollTop>20),'last shortcut can be reached');
     await page.setViewportSize(viewport);
+    if(capture)await page.screenshot({path:resolve(capture,`dashboard-${viewport.width}.png`)});
     console.log('DASHBOARD_SCROLL PASS hidden track, keyboard up/down, last shortcut reachable');
    }
    if(viewport.width<1000 && !process.env.OFFICE_AGENT_READER_ONLY){
@@ -111,6 +114,7 @@ try{
     console.log('DASHBOARD_POLISH PASS '+JSON.stringify({viewport,polish}));
    }
    await page.locator('.dashboard-stats article').last().scrollIntoViewIfNeeded();const last=await page.locator('.dashboard-stats article').last().boundingBox();assert.ok(last&&last.y>=-2&&last.y+last.height<=viewport.height+2,'last card unreachable');
+   if(capture)await page.screenshot({path:resolve(capture,`dashboard-${viewport.width}.png`),fullPage:true});
    await page.locator('#dashboard-write').click();await page.locator('#writing-panel').waitFor({state:'visible'});
    assert.equal(imports,0);assert.equal(heavy,0);
    await page.locator('#topic').fill('WebKit fixture');
@@ -167,7 +171,7 @@ try{
     assert.equal(fit.overflow,false);
     assert.ok(fit.paper>=100,JSON.stringify(fit));
     if(viewport.width<=1050)assert.ok(fit.controls.every(h=>h>=44),JSON.stringify(fit));
-    if(process.env.OFFICE_WRITING_CAPTURE && viewport.height>400)await page.screenshot({path:process.env.OFFICE_WRITING_CAPTURE+'/desk-'+viewport.width+'.png'});
+    if(capture&&viewport.height>400)await page.screenshot({path:resolve(capture,`desk-${viewport.width}.png`)});
     await page.locator('#draft-edit').click();
     await page.locator('#draft').fill('# Nội dung đã sửa');
     assert.equal(await page.locator('#export-draft-html').isDisabled(),true);
@@ -302,6 +306,7 @@ try{
     const r=el.getBoundingClientRect();
     return r.bottom>0&&r.top<innerHeight;
    }));
+   if(capture)await page.screenshot({path:resolve(capture,`agent-result-${viewport.width}.png`)});
    assert.deepEqual(errors,[]);
    console.log('AGENT_READER PASS '+JSON.stringify({viewport,reading}));
   }finally{await context.close()}

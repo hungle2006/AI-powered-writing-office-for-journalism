@@ -47,6 +47,7 @@ jobs:
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_runtime.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_knowledge.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_claim_review.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_scientific_numeric_context.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_search.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_tool_runtime.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_search_gateway.py -v
@@ -74,7 +75,7 @@ jobs:
       - run: node --test web/vercel-office/test_harness_citation_review.mjs
       - run: npm test
       - run: node --check web/vercel-office/public/app.mjs && node --check web/vercel-office/public/office-bootstrap.mjs && node --check web/vercel-office/public/editor.mjs
-      - run: node --test backend/cloudflare/workflow-runtime.test.mjs backend/ai-cloud/worker.test.mjs backend/ai-cloud/decision-analysis.test.mjs backend/cloudflare/ai-decisions.test.mjs backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs backend/cloudflare/ai-tasks.test.mjs backend/cloudflare/google-contract.test.mjs
+      - run: node --test backend/cloudflare/workflow-runtime.test.mjs backend/cloudflare/background-model.test.mjs backend/ai-cloud/worker.test.mjs backend/ai-cloud/decision-analysis.test.mjs backend/cloudflare/ai-decisions.test.mjs backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs backend/cloudflare/ai-tasks.test.mjs backend/cloudflare/google-contract.test.mjs
 
       - name: Exercise background grant controls in isolated workerd
         run: |

@@ -1,8 +1,9 @@
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
-from scientific_runtime import run, EngineProblem, REGISTRY_ENDPOINTS
+from scientific_runtime import run, registry, EngineProblem, REGISTRY_ENDPOINTS
 from scientific_search import EUROPEPMC_ENDPOINT, europepmc_path, europepmc_items
 
 
@@ -57,6 +58,18 @@ class EuropePmcDiscoveryTests(unittest.TestCase):
                     run(self.project, self.request())
                 self.assertEqual(error.exception.status, status)
                 network.assert_called_once()
+
+    def test_upstream_failure_exposes_status_without_request_or_response_data(self):
+        for upstream, status in ((301, 502), (403, 502), (429, 429), (503, 503), (504, 503)):
+            with self.subTest(upstream=upstream), patch("scientific_runtime.build_opener") as opener:
+                opener.return_value.open.side_effect = HTTPError(
+                    EUROPEPMC_ENDPOINT + "?query=private-marker", upstream, "private detail", {}, None)
+                with self.assertLogs("scientific_runtime", "WARNING") as logs, self.assertRaises(EngineProblem) as error:
+                    registry("?query=private-marker", service="europepmc")
+                self.assertEqual(error.exception.status, status)
+                self.assertIn(f"HTTP {upstream}", str(error.exception))
+                self.assertNotIn("private", str(error.exception) + str(logs.output))
+                opener.return_value.open.assert_called_once()
 
     def test_malformed_or_oversized_result_is_not_a_successful_empty_search(self):
         for response in ({}, {"error":"bad query"}, {"hitCount":0,"resultList":{"result":[{}]}},
