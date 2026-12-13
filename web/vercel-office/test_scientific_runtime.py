@@ -135,6 +135,33 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertTrue(audit["truncated"])
         self.assertEqual(len(audit["warnings"]), 30)
         self.assertNotIn("citation_audit", context("atlas", self.project, {"revision":2,"operation":"review"}))
+    def test_editorial_summary_flags_uncited_numbers_on_a_line_with_citations(self):
+        from scientific_review import citation_audit, numeric_trace
+        from harness_citations import audit_indexed_draft
+        draft = (
+            "1. Đo được 74.736 năm. [S1] Đoạn khác ghi 12 kg; mẫu có 20 người [S2].\n"
+            "Trích dẫn sau câu: 20 người. [S2] Không có số nào ở đây.\n"
+            "Thiếu nguồn cho 12 kg;; [S2] kết quả ở ý kế là 20 người.\n"
+            "Nêu 9 ngày [S9]; nêu 12 kg.\n"
+        )
+        sources = [("S1", "", "74.736 năm; 12 kg."), ("S2", "", "20 người.")]
+        self.assertEqual(citation_audit(draft, sources)["warnings"], [
+            {"line":1,"reasons":["numeric_clause_without_source_id"]},
+            {"line":3,"reasons":["numeric_clause_without_source_id"]},
+            {"line":4,"reasons":["unknown_source_id","numeric_clause_without_source_id"]},
+        ])
+        rows = numeric_trace(draft, sources)["items"]
+        self.assertEqual([(x["value"], x["status"]) for x in rows if x["line"] == 3],
+                         [("12", "no_cited_excerpt"), ("20", "literal_match")])
+
+        # Harness uses opaque evidence labels instead of project S1/S2 labels.
+        label = "[web-" + "a"*24 + "-1]"
+        from harness_citations import REFERENCE
+        self.assertIsNotNone(REFERENCE.fullmatch(label))
+        audit = audit_indexed_draft("Đo được 74.736 năm " + label + ". Có thêm 12 kg.", {label})
+        self.assertTrue(audit["has_matching_reference"])
+        self.assertEqual(audit["warnings"], [{"line":1, "reasons":["numeric_clause_without_source_id"]}])
+
     def test_numeric_traces_detect_swapped_and_modified_values(self):
         from scientific_tools import context
         first = "Đà Nẵng: 101.112.656 người tại 01/04/2024."
