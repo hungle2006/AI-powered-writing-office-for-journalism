@@ -60,6 +60,41 @@ class ScientificRuntimeTests(unittest.TestCase):
         with self.assertRaises(EngineProblem):
             self.invoke("knowledge",query="???")
 
+    def test_knowledge_source_scope_excludes_hits_and_corpus_statistics(self):
+        self.project["sources"] = [
+            {"title":"Other source","text":"Đà Nẵng xuất hiện nhiều lần. " * 15},
+            {"title":"Reviewed source","text":"Giới thiệu.\n\nTại Đà Nẵng đo được 12 kg."},
+            {"title":"Third source","text":"Đà Nẵng có 32 quan sát."},
+        ]
+        original = self.project["sources"][1]["text"]
+        unfiltered = self.invoke("knowledge",query="da nang")
+        self.assertNotIn("source_scope",unfiltered)
+        self.assertIn("S1",{hit["source_id"] for hit in unfiltered["matches"]})
+        result = self.invoke("knowledge",query="da nang",source_ids=["S2"])
+        self.assertEqual(result["source_scope"],["S2"])
+        self.assertEqual(result["project_revision"],2)
+        self.assertFalse(result["network_used"])
+        hit, = result["matches"]
+        self.assertEqual((hit["source_id"],hit["start"],hit["end"]),("S2",13,len(original)))
+        self.assertEqual(hit["text"],original[hit["start"]:hit["end"]])
+        import hashlib
+        receipt=f"S2:{hashlib.sha256(original.encode()).hexdigest()}:{hit['start']}:{hit['end']}"
+        self.assertEqual(hit["evidence_id"],"ev-"+hashlib.sha256(receipt.encode()).hexdigest())
+        self.project["sources"][0]["text"] = "Một đoạn khác với corpus ban đầu " * 50
+        self.assertEqual(self.invoke("knowledge",query="da nang",source_ids=["S2"]),result)
+        left = self.invoke("knowledge",query="da nang",source_ids=["S2","S3"])
+        right = self.invoke("knowledge",query="da nang",source_ids=["S3","S2"])
+        self.assertEqual(left,right)
+        self.assertEqual(right["source_scope"],["S2","S3"])
+
+    def test_knowledge_source_scope_rejects_invalid_or_stale_ids_without_fallback(self):
+        self.project["sources"] = [{"title":"Reviewed source","text":"Đà Nẵng"}]
+        for invalid in (None,[], "S1",["S1","S1"],["S1","S2"],["S99"],[{}],[True],
+                        ["S1"]*13):
+            with self.subTest(source_ids=invalid), self.assertRaises(EngineProblem):
+                self.invoke("knowledge",query="da nang",source_ids=invalid)
+        self.assertEqual(self.invoke("knowledge",query="absent",source_ids=["S1"])["matches"],[])
+
     def test_knowledge_top_k_preserves_preoptimization_ties_and_corpus_scores(self):
         from scientific_knowledge import retrieve_passages
         sources = [
@@ -258,6 +293,56 @@ class ScientificRuntimeTests(unittest.TestCase):
         latex=base64.b64decode(self.invoke("publication",format="latex")["content_base64"]).decode()
         self.assertIn(r"\# Methods",latex)
         with self.assertRaises(EngineProblem):self.invoke("evidence",pdf_base64="invalid")
+    def test_doaj_defaults_off_without_touching_network(self):
+        with patch.dict("os.environ",{},clear=True),patch("scientific_runtime.registry") as network:
+            with self.assertRaises(EngineProblem) as error:
+                self.invoke("search",registry="doaj",query="wind energy",approved_public_value="wind energy")
+            self.assertEqual(error.exception.status,503)
+            network.assert_not_called()
+
+    @patch.dict("os.environ",{"OFFICE_SCIENTIFIC_DOAJ_ENABLED":"1"})
+    def test_doaj_only_sends_approved_title_phrase_to_fixed_registry(self):
+        from urllib.parse import unquote
+        query = "năng lượng / (gió)"
+        article = {"bibjson": {
+            "title": "Wind power", "year": "2024", "author": [{"name": "Test Author"}],
+            "journal": {"title": "Test Journal"},
+            "identifier": [{"type": "DOI", "id": "https://doi.org/10.1234/one"}],
+            "link": [{"url": "https://example.org/not-fetched"}],
+        }}
+        def request(path, **kw):
+            self.assertEqual(kw, {"service":"doaj"})
+            self.assertEqual(path.count("/"), 1)
+            self.assertEqual(unquote(path), '/bibjson.title:"năng lượng / (gió)"?pageSize=3')
+            return {"results":[article, {"bibjson":{"title":"no DOI"}}, {"bibjson":None}]}, "a"*64
+        with patch("scientific_runtime.registry", side_effect=request) as registry:
+            result = self.invoke("search",registry="doaj",query=query,approved_public_value=query,limit=3)
+        registry.assert_called_once()
+        self.assertTrue(result["network_used"])
+        self.assertEqual(result["registry"],"doaj")
+        self.assertEqual(result["response_sha256"],"a"*64)
+        self.assertEqual(result["records"],[{
+            "doi":"10.1234/one","title":"Wind power","url":"https://doi.org/10.1234/one",
+            "authors":["Test Author"],"year":2024,"journal":"Test Journal","verification":"registry_metadata_only",
+        }])
+
+    @patch.dict("os.environ",{"OFFICE_SCIENTIFIC_DOAJ_ENABLED":"1"})
+    def test_doaj_does_not_retry_or_fallback(self):
+        with patch("scientific_runtime.registry",side_effect=EngineProblem(429,"limited")) as registry:
+            with self.assertRaises(EngineProblem) as caught:
+                self.invoke("search",registry="doaj",query="wind",approved_public_value="wind")
+        self.assertEqual(caught.exception.status,429)
+        registry.assert_called_once()
+
+    @patch.dict("os.environ",{"OFFICE_SCIENTIFIC_DOAJ_ENABLED":"1"})
+    def test_doaj_rejects_unapproved_query_or_query_syntax_before_network(self):
+        with patch("scientific_runtime.registry") as registry:
+            for query, approved in [("wind", "solar"), ('wind" OR title:solar', 'wind" OR title:solar'),
+                                    ("wind\nsolar","wind\nsolar"), ("wind","wind ")]:
+                with self.assertRaises(EngineProblem):
+                    self.invoke("search",registry="doaj",query=query,approved_public_value=approved)
+        registry.assert_not_called()
+
     def test_openalex_opt_in(self):
         with patch.dict("os.environ",{},clear=True),patch("scientific_runtime.registry") as registry:
             with self.assertRaises(EngineProblem):self.invoke("search",registry="openalex",query="AI",approved_public_value="AI")

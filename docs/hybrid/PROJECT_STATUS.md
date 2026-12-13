@@ -1,3 +1,9 @@
+# P1-B offline Statistics pilot · 2026-12-13
+
+Production `8ebafd0` verified one approved offline Statistics step after its app tab closed. Full P1-B and wider program remain partial; see [P1-B background acceptance](P1B_BACKGROUND_ACCEPTANCE.md) and [master matrix](MASTER_ACCEPTANCE.md).
+
+---
+
 # Native Search Harness · 2026-12-11
 
 Production `a0021c7` (PR #82) is READY. Sofia Native Search → Mia completed 2/2 actual nodes and survived reload. Search used zero model tokens; Mia returned HTTP 200 with 1,200 tokens total. Current coverage is one imported public snapshot; no query-time crawl. Human citation-format review remains required because the draft used the full source ID rather than the excerpt ID. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for CI, source/packet/request evidence and rollback. Runtime mesh animation remains pending; older local-only notes below are historical.

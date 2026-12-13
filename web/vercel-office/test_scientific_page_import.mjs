@@ -36,13 +36,16 @@ test('Cloud controller resets selection on saved result changes and never autosa
     {record_id:'second',operation:'evidence',project_revision:3,created_at:'2026-12-11',result:second},
     {record_id:'stats',operation:'statistics',project_revision:3,created_at:'2026-12-11',result:{count:2}},
    ]};
+ const scoped={...project,id:'scoped',revision:8,sources:[{title:'Nguồn một',text:'Đà Nẵng'},{title:'Nguồn hai',text:'Đà Nẵng 12 kg'}]};
+ const scopeRequests=[];
  const versions=new Map([
   ['document',{getElementById:el,querySelector:()=>make(),querySelectorAll:()=>[],createElement:make}],
   ['window',{addEventListener(){}}],['Option',class {constructor(text,value){Object.assign(this,{text,value})}}],
   ['fetch',async(_url,request)=>{
    const body=JSON.parse(request.body);calls.push(body.action);
-   const data={status:{user:{id:'owner'}},list:{projects:[project]},get:{project},history:{revisions:[]}}[body.action];
+   const data={status:{user:{id:'owner'}},list:{projects:[project,scoped]},get:{project:body.id===scoped.id?scoped:project},history:{revisions:[]},scientific_run:{schema:'office.scientific.v1',operation:'knowledge',project_revision:8,ai_tokens:0,...(body.parameters?.source_ids?{source_scope:body.parameters.source_ids}:{})}}[body.action];
    assert.ok(data,'Unexpected request '+body.action);
+   if(body.action==='scientific_run')scopeRequests.push(body);
    return {ok:true,json:async()=>data};
   }],
  ]);
@@ -52,7 +55,26 @@ test('Cloud controller resets selection on saved result changes and never autosa
  }
  await import('./public/cloud-google.mjs?ocr-ui-test');
  await new Promise(resolve=>setImmediate(resolve));
+ await el('cloud-projects').children[1].onclick();
+ assert.equal(el('scientific-knowledge-source-label').hidden,true);
+ el('scientific-operation').value='knowledge';el('scientific-operation').oninput();
+ assert.equal(el('scientific-knowledge-source-label').hidden,false);
+ const scope=el('scientific-knowledge-source');
+ assert.deepEqual(scope.children.map(x=>x.value),['','S1','S2']);
+ el('scientific-query').value='Đà Nẵng';
+ await el('scientific-run').onclick();
+ assert.deepEqual(scopeRequests[0].parameters,{query:'Đà Nẵng'});
+ scope.value='S2';scope.oninput();
+ await el('scientific-run').onclick();
+ assert.deepEqual(scopeRequests[1].parameters,{query:'Đà Nẵng',source_ids:['S2']});
+ assert.equal(scopeRequests[1].revision,8);
+ assert.equal(scopeRequests[1].retain,false);
  await el('cloud-projects').children[0].onclick();
+ assert.equal(scope.value,'');
+ assert.equal(scope.disabled,true);
+ assert.deepEqual(scope.children.map(x=>x.value),['']);
+ el('scientific-operation').value='evidence';el('scientific-operation').oninput();
+ assert.equal(el('scientific-knowledge-source-label').hidden,true);
  const showRecord=id=>{el('scientific-record-list').value=id;el('scientific-record-open').onclick()};
  showRecord('first');
  assert.match(el('scientific-page-options').textContent,/1, 2, 3, 4/);
@@ -71,5 +93,5 @@ test('Cloud controller resets selection on saved result changes and never autosa
  assert.match(el('scientific-status').textContent,/Đã thêm 2 trang/);
  assert.equal(el('scientific-add-page').disabled,true);
  assert.equal(el('approve').disabled,true);
- assert.deepEqual(calls,['status','list','get','history']);
+ assert.deepEqual(calls,['status','list','get','history','scientific_run','scientific_run','get','history']);
 });

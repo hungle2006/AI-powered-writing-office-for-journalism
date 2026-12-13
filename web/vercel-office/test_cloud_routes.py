@@ -71,6 +71,35 @@ class CloudRoutes(unittest.TestCase):
    self.assertEqual(status,200);self.assertEqual(body["mean"],2)
    self.assertEqual(body["llm_calls"],0)
   self.assertEqual(len(self.calls),2)
+ def test_doaj_capability_needs_owner_session_and_both_flags(self):
+  os.environ["OFFICE_SCIENTIFIC_DOAJ_ENABLED"]="1"
+  with patch.object(cloud,"bridge",side_effect=[{},{"user":{"id":OWNER}},{},{"user":{"id":OWNER}}]):
+   status,body,_=self.post({"action":"status"},cookie=False)
+   self.assertEqual(status,200);self.assertNotIn("scientificDoajEnabled",body)
+   status,body,_=self.post({"action":"status"})
+   self.assertEqual(status,200);self.assertIs(body["scientificDoajEnabled"],False)
+   os.environ["OFFICE_SCIENTIFIC_ENABLED"]="1"
+   status,body,_=self.post({"action":"status"})
+   self.assertEqual(status,200);self.assertIs(body["scientificDoajEnabled"],True)
+
+ def test_doaj_route_is_owner_only_default_off_and_never_retries(self):
+  os.environ["OFFICE_SCIENTIFIC_ENABLED"]="1"
+  data={"action":"scientific_run","id":OWNER,"revision":2,"operation":"search",
+        "parameters":{"registry":"doaj","query":"wind energy","approved_public_value":"wind energy"}}
+  with patch("scientific_runtime.registry",return_value=({"results":[]},"a"*64)) as network:
+   status,_,_=self.post(data,cookie=False);self.assertEqual(status,401)
+   status,_,_=self.post(data);self.assertEqual(status,503)
+   self.assertEqual(self.calls,[]);network.assert_not_called()
+   os.environ["OFFICE_SCIENTIFIC_DOAJ_ENABLED"]="1"
+   with patch.object(cloud,"bridge",return_value={"project":{"revision":2,"sources":[]}}) as upstream:
+    status,_,_=self.post(dict(data,parameters={**data["parameters"],"approved_public_value":"other"}))
+    self.assertEqual(status,400);network.assert_not_called()
+    status,body,_=self.post(data);self.assertEqual(status,200)
+    self.assertEqual(body["registry"],"doaj");self.assertEqual(body["llm_calls"],0)
+    network.assert_called_once()
+    self.assertTrue(all(call.args==("get",) and call.kwargs=={"id":OWNER,"token_hash":HASH}
+                        for call in upstream.call_args_list))
+
  def test_only_explicit_scientific_ocr_can_use_the_larger_request_budget(self):
   os.environ["OFFICE_SCIENTIFIC_ENABLED"]="1"
   data={"action":"scientific_run","id":OWNER,"revision":2,"operation":"evidence",
