@@ -16,12 +16,22 @@ SERIES = {
     "SP.POP.TOTL": ("Dân số Việt Nam", "Population, total", "người", 1_000_000_000),
     "SP.DYN.LE00.IN": ("Tuổi thọ Việt Nam", "Life expectancy at birth, total (years)", "năm", 150),
 }
+ADDITIONAL_SERIES = {
+    "NY.GDP.PCAP.CD": ("GDP bình quân đầu người Việt Nam", "GDP per capita (current US$)", "USD hiện hành", 1_000_000),
+    "NY.GDP.MKTP.KD.ZG": ("Tăng trưởng GDP Việt Nam", "GDP growth (annual %)", "%", 100),
+    "EG.ELC.ACCS.ZS": ("Tiếp cận điện Việt Nam", "Access to electricity (% of population)", "% dân số", 100),
+    "IT.NET.USER.ZS": ("Sử dụng Internet Việt Nam", "Individuals using the Internet (% of population)", "% dân số", 100),
+}
 API_URLS = {WDI_ROOT + k + "?date=" + YEAR + "&format=json": k for k in SERIES}
+EXPANDED_API_URLS = {WDI_ROOT + k + "?date=" + YEAR + "&format=json": k for k in ADDITIONAL_SERIES}
+ALL_API_URLS = {**API_URLS, **EXPANDED_API_URLS}
 VGP = "https://en.baochinhphu.vn/viet-nams-population-ranks-third-in-southeast-asia-111250107151701807.htm"
 SCHEMA_V2 = "office.native-search-batch.v2"
 SCHEMA_V3 = "office.native-search-batch.v3"
 REVIEWED_URLS = (SAMPLE, *API_URLS)
-REVIEWED_CORPORA = {SCHEMA_V2: REVIEWED_URLS, SCHEMA_V3: (*REVIEWED_URLS, VGP)}
+SCHEMA_V4 = "office.native-search-batch.v4"
+REVIEWED_CORPORA = {SCHEMA_V2: REVIEWED_URLS, SCHEMA_V3: (*REVIEWED_URLS, VGP),
+                    SCHEMA_V4: (*REVIEWED_URLS, VGP, *EXPANDED_API_URLS)}
 VGP_OBSERVATION = re.compile(
     r"(?m)^VGP\s*[-–]\s*As of April 1, 2024, Viet Nam[’']s population reached "
     r"([0-9]{1,3}(?:,[0-9]{3}){2}) people\b[^\n]{0,170}General Statistics Office reported"
@@ -38,8 +48,9 @@ def unique_fields(pairs):
 
 
 def indicator_source(url, raw, fetched_at):
-    key = API_URLS[url]
-    vi, en, unit, ceiling = SERIES[key]
+    key = ALL_API_URLS[url]
+    vi, en, unit, ceiling = (SERIES | ADDITIONAL_SERIES)[key]
+    floor = -100 if key == "NY.GDP.MKTP.KD.ZG" else 0
     if len(raw) > 16_000:
         raise ValueError("Oversized World Development Indicators response")
     document = json.loads(raw, object_pairs_hook=unique_fields)
@@ -51,7 +62,8 @@ def indicator_source(url, raw, fetched_at):
     value = item.get("value")
     if not (item.get("indicator") == {"id": key, "value": en} and
             item.get("countryiso3code") == "VNM" and item.get("date") == YEAR and
-            type(value) in (int, float) and 0 < value <= ceiling and math.isfinite(value) and
+            type(value) in (int, float) and floor <= value <= ceiling and math.isfinite(value)
+            and (key not in SERIES or value > 0) and
             (key != "SP.POP.TOTL" or type(value) is int)):
         raise ValueError("Unexpected World Development Indicators observation")
     title = f"{vi} {YEAR} | World Bank WDI {key}"
@@ -84,9 +96,9 @@ def reviewed_payload(engine, url, transport, cache, *, media_types):
     return media, raw, charset
 
 
-def collect_indicators(engine, transport):
+def collect_indicators(engine, transport, *, expanded=False):
     cache = {}
-    for url in API_URLS:
+    for url in (EXPANDED_API_URLS if expanded else API_URLS):
         _, raw, _ = reviewed_payload(engine, url, transport, cache, media_types={"application/json"})
         yield indicator_source(url, raw, now_iso())
 

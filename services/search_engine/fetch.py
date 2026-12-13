@@ -8,7 +8,7 @@ import socket
 import ssl
 import subprocess
 import sys
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
 UA = "OfficeResearchBot"
 MAX_BYTES = 1_000_000
@@ -68,12 +68,28 @@ def _fetch_https(url):
     url = canonical(url)
     p = urlsplit(url)
     reviewed_wdi = (p.hostname == "api.worldbank.org" and p.query == "date=2024&format=json" and
-                    p.path in ("/v2/country/VNM/indicator/SP.POP.TOTL", "/v2/country/VNM/indicator/SP.DYN.LE00.IN"))
+                    p.path in tuple("/v2/country/VNM/indicator/" + key for key in (
+                        "SP.POP.TOTL", "SP.DYN.LE00.IN", "NY.GDP.PCAP.CD", "NY.GDP.MKTP.KD.ZG",
+                        "EG.ELC.ACCS.ZS", "IT.NET.USER.ZS")))
+    registry = False
+    if p.hostname == "www.ebi.ac.uk" and p.path == "/europepmc/webservices/rest/search":
+        try:
+            items = parse_qsl(p.query, strict_parsing=True, max_num_fields=4)
+            fields = dict(items)
+            query = fields.get("query", "")
+            registry = (len(items) == 4 and list(fields) == ["query", "format", "resultType", "pageSize"]
+                        and fields["format"] == "json" and fields["resultType"] == "lite"
+                        and fields["pageSize"] in tuple(str(n) for n in range(1, 11))
+                        and 1 <= len(query) <= 180 and not any(ord(c)<32 or ord(c)==127 for c in query)
+                        and urlencode(items) == p.query)
+        except (ValueError, KeyError):
+            pass
+    json_allowed = reviewed_wdi or registry
     address = resolve_public(p.hostname)[0]
     conn = PinnedHTTPS(p.hostname,address)
     try:
         conn.request("GET",p.path+("?" + p.query if p.query else ""),headers={
-            "User-Agent":UA+"/0.1", "Accept":("application/json" if reviewed_wdi else "text/html,text/plain,application/xml,text/xml,application/rss+xml,application/atom+xml"),
+            "User-Agent":UA+"/0.1", "Accept":("application/json" if json_allowed else "text/html,text/plain,application/xml,text/xml,application/rss+xml,application/atom+xml"),
             "Accept-Encoding":"identity", "Connection":"close"})
         r = conn.getresponse()
         status = r.status
@@ -82,10 +98,10 @@ def _fetch_https(url):
             return status,content_type,b"","",None
         if r.getheader("Content-Encoding","identity").lower() != "identity":
             raise FetchError("Unsupported encoding","unsupported_content_encoding")
-        if not (reviewed_wdi and content_type == "application/json") and content_type not in ("text/html","text/plain","application/xhtml+xml","application/xml","text/xml","application/rss+xml","application/atom+xml"):
+        if not (json_allowed and content_type == "application/json") and content_type not in ("text/html","text/plain","application/xhtml+xml","application/xml","text/xml","application/rss+xml","application/atom+xml"):
             raise FetchError("Unsupported media","unsupported_media")
         # Cap bytes; no auto-decompression.
-        limit = 16_000 if reviewed_wdi else MAX_BYTES
+        limit = 16_000 if reviewed_wdi else 128_000 if registry else MAX_BYTES
         raw = r.read(limit+1)
         if len(raw)>limit:
             raise FetchError("Body too large","body_limit")

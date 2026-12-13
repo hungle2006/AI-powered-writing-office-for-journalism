@@ -69,7 +69,7 @@ def ingest_commands(source):
     ]
 
 
-CORPUS_MAX = 84_000
+CORPUS_MAX = 128_000
 
 
 def load_corpus(raw):
