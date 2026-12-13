@@ -4,6 +4,10 @@ import {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,require
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
 const permissions={native_search:['sofia'],search:['sofia'],evidence:['sofia','leo','noah','oliver','kai','mia','eva','hugo'],citation:['oliver','kai','hugo','iris'],statistics:['leo','noah','hugo'],knowledge:roles,review:['atlas','kai','eva','emma','luna','hugo','iris'],publication:['luna','iris']};
 const active=['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'];
+// Scoped to the existing one-shot offline pilot; never includes model leases.
+const startedBackgroundStatistics=(alias='ai_workflow_runtime_nodes')=>`${alias}.kind='tool'
+  AND ${alias}.tool='statistics' AND ${alias}.attempts=1 AND ${alias}.lease IS NOT NULL
+  AND EXISTS(SELECT 1 FROM json_each(${alias}.events_json) e WHERE json_extract(e.value,'$.dispatch')='background')`;
 const id=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x);
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
@@ -172,7 +176,27 @@ export async function runtimeAction(db,env,owner,d,now){
   // An already dispatched provider can finish its own ledger, but cannot turn a cancelled workflow into completed.
   const stop=q(`UPDATE ai_workflow_runtime_nodes SET state=?,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND state!='completed' AND state!='cancelled' AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id AND j.control=? AND j.version=?)`,control,now,event(control,null),owner,d.workflow_id,control,d.version+1);
   let written;
-  if(d.command==='resume')written=await db.batch([update,q("UPDATE ai_workflow_runtime_nodes SET state=CASE WHEN json_extract(result_json,'$.provider_outcome')='completed' THEN 'completed' ELSE 'queued' END,version=version+1,updated_at=? WHERE owner_id=? AND workflow_id=? AND state='paused' AND (lease IS NULL OR json_extract(result_json,'$.provider_outcome')='completed') AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id AND j.control='queued' AND j.version=?)",now,owner,d.workflow_id,d.version+1)]);else written=await db.batch([update,stop]);
+  if(d.command==='resume'){
+   // Resume a scoped Statistics claim, never its dispatch. Keep the original lease
+   // and attempt, and never turn an uncertain effect into a fresh queued node.
+   const pilot=startedBackgroundStatistics();
+   const checkpoint=`(SELECT json_extract(e.value,'$.checkpoint_state') FROM json_each(events_json) e
+     WHERE json_extract(e.value,'$.checkpoint_state') IN('completed','failed','retryable_error')
+     ORDER BY e.key DESC LIMIT 1)`;
+   const recovered=`CASE WHEN ${pilot} THEN
+      CASE WHEN result_json IS NOT NULL THEN COALESCE(${checkpoint},
+        CASE WHEN error_code IS NULL AND json_extract(result_json,'$.provider_outcome')='completed'
+        THEN 'completed' ELSE 'retryable_error' END)
+      WHEN expires_at<=? THEN 'retryable_error' ELSE 'computing' END
+     WHEN json_extract(result_json,'$.provider_outcome')='completed' THEN 'completed' ELSE 'queued' END`;
+   written=await db.batch([update,q(`UPDATE ai_workflow_runtime_nodes SET state=${recovered},version=version+1,updated_at=?,
+      error_code=CASE WHEN (${pilot}) AND result_json IS NULL AND expires_at<=? THEN 'outcome_unknown' ELSE error_code END
+      WHERE owner_id=? AND workflow_id=? AND state='paused'
+      AND (lease IS NULL OR json_extract(result_json,'$.provider_outcome')='completed' OR (${pilot}))
+      AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j
+        WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id
+        AND j.control='queued' AND j.version=?)`,now,now,now,owner,d.workflow_id,d.version+1)]);
+  }else written=await db.batch([update,stop]);
   need((written[0].results?.length||changes(written[0]))===1,'Workflow control conflict',409);
   return {controlled:true};
  }
@@ -211,8 +235,8 @@ export async function runtimeAction(db,env,owner,d,now){
  }
  if(d.action==='ai_workflow_runtime_retry'){
   need(!assisted,'Assisted tasks are single-dispatch',409);
-  need(job.control==='queued'&&node.kind==='tool'&&['statistics','knowledge','evidence','review','publication'].includes(node.tool)&&['failed','retryable_error'].includes(node.state)&&node.result_json!==null&&node.attempts<3&&node.version===d.version,'Only a settled offline tool can be retried',409);
-  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state='queued',lease=NULL,expires_at=NULL,prepared_sha256=NULL,result_json=NULL,error_code=NULL,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state IN('failed','retryable_error') AND result_json IS NOT NULL AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id AND j.control='queued')`,now,event('queued',node.task_id,node.tool,'manual_offline_retry'),owner,d.workflow_id,node.task_id,node.version).run();need(changes(r)===1,'Retry conflict',409);return {reset:true};
+  need(job.control==='queued'&&node.kind==='tool'&&['statistics','knowledge','evidence','review','publication'].includes(node.tool)&&['failed','retryable_error'].includes(node.state)&&node.result_json!==null&&node.error_code!=='outcome_unknown'&&node.attempts<3&&node.version===d.version,'Only a settled offline tool can be retried',409);
+  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state='queued',lease=NULL,expires_at=NULL,prepared_sha256=NULL,result_json=NULL,error_code=NULL,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state IN('failed','retryable_error') AND result_json IS NOT NULL AND COALESCE(error_code,'')!='outcome_unknown' AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id AND j.control='queued')`,now,event('queued',node.task_id,node.tool,'manual_offline_retry'),owner,d.workflow_id,node.task_id,node.version).run();need(changes(r)===1,'Retry conflict',409);return {reset:true};
  }
  if(d.action==='ai_workflow_runtime_prepare'){
   need(!assisted||env.OFFICE_HARNESS_ASSISTED_ENABLED==='1','Assisted Harness disabled',503);
@@ -241,13 +265,15 @@ export async function runtimeAction(db,env,owner,d,now){
       AND g.input_sha256=ai_workflow_runtime_nodes.prepared_sha256
   ))`):append;
   const claimEvent=background?json({...JSON.parse(event(d.phase,node.task_id,node.tool)),dispatch:'background',claim_version:node.version+1}):event(d.phase,node.task_id,node.tool);
-  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${claimHistory} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND NOT EXISTS(SELECT 1 FROM json_each(ai_workflow_runtime_nodes.deps_json) dep LEFT JOIN ai_workflow_runtime_nodes prev ON prev.owner_id=? AND prev.workflow_id=? AND prev.task_id=dep.value LEFT JOIN ai_task_reviews review ON review.owner_id=prev.owner_id AND review.request_id=prev.request_id WHERE prev.state IS NULL OR prev.state!='completed' OR review.decision IN('rejected','revision_requested')) AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes WHERE owner_id=? AND state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'))<2${receiptGuard}`,d.phase,d.lease,now+240,now,claimEvent,...(background?[now]:[]),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,d.workflow_id,owner,...(background?[now,now]:[])).run();return {granted:changes(r)===1};
+  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${claimHistory} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND NOT EXISTS(SELECT 1 FROM json_each(ai_workflow_runtime_nodes.deps_json) dep LEFT JOIN ai_workflow_runtime_nodes prev ON prev.owner_id=? AND prev.workflow_id=? AND prev.task_id=dep.value LEFT JOIN ai_task_reviews review ON review.owner_id=prev.owner_id AND review.request_id=prev.request_id WHERE prev.state IS NULL OR prev.state!='completed' OR review.decision IN('rejected','revision_requested')) AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes busy WHERE owner_id=? AND
+   (busy.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing') OR
+   (busy.state='paused' AND busy.result_json IS NULL AND busy.expires_at>? AND ${startedBackgroundStatistics('busy')})))<2${receiptGuard}`,d.phase,d.lease,now+240,now,claimEvent,...(background?[now]:[]),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,d.workflow_id,owner,now,...(background?[now,now]:[])).run();return {granted:changes(r)===1};
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');
   const keys=['schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
   const state="CASE (SELECT control FROM ai_workflow_runtime_jobs WHERE owner_id=ai_workflow_runtime_nodes.owner_id AND workflow_id=ai_workflow_runtime_nodes.workflow_id) WHEN 'cancelled' THEN 'cancelled' WHEN 'paused' THEN 'paused' ELSE ? END";
-  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=${state},result_json=?,error_code=?,version=version+1,updated_at=?,events_json=json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json_set(json(?),'$.state',${state})) WHERE owner_id=? AND workflow_id=? AND task_id=? AND lease=? AND result_json IS NULL RETURNING state`,d.state,json(d.result),d.error_code||null,now,event(d.state,node.task_id,node.tool,d.error_code||null),d.state,owner,d.workflow_id,node.task_id,d.lease).first();need(r,'Stale or duplicate completion',409);return {recorded:true,state:r.state};
+  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=${state},result_json=?,error_code=?,version=version+1,updated_at=?,events_json=json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json_set(json(?),'$.checkpoint_state',?,'$.state',${state})) WHERE owner_id=? AND workflow_id=? AND task_id=? AND lease=? AND result_json IS NULL RETURNING state`,d.state,json(d.result),d.error_code||null,now,event(d.state,node.task_id,node.tool,d.error_code||null),d.state,d.state,owner,d.workflow_id,node.task_id,d.lease).first();need(r,'Stale or duplicate completion',409);return {recorded:true,state:r.state};
  }
  fail(400,'Unknown workflow runtime operation');
 }
