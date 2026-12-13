@@ -88,3 +88,18 @@ class LiveSearchTest(unittest.TestCase):
         with patch("live_search.read_public") as run:
             with self.assertRaises(search_gateway.Problem):search_gateway.dispatch_live("search_live_read",{"action":"search_live_read","target":"wiki:123"},OWNER,ENV)
             run.assert_not_called()
+
+    def test_additional_read_targets(self):
+        from live_retrieval import web_read, archive_lookup, unpaywall
+        self.assertEqual(live_search.read_target("archive:https://example.org/"),("archive","https://example.org/"))
+        for value in ("web:http://example.org/","web:https://127.0.0.1/","archive:https://example.org/*"):
+            with self.assertRaises(ValueError):live_search.read_target(value)
+        def transport(url,headers,**kwargs):
+            if url.endswith("robots.txt"):return b"User-agent: *\nAllow: /","text/plain","",None
+            return b"<title>Public example</title><p>"+b"Public source text. "*10+b"</p>","text/html","",None
+        row=web_read("https://example.org/",transport,lambda _:None)
+        self.assertEqual(row["verification"],"retrieved_not_fact_verified")
+        self.assertEqual(row["offset"],0)
+        with self.assertRaises(live_search.Unavailable):unpaywall("10.1234/example",{})
+        with self.assertRaises(live_search.Unavailable):
+            web_read("https://example.org/",lambda *a,**k:(b"User-agent: *\nDisallow: /","text/plain","",None),lambda _:None)

@@ -131,7 +131,7 @@ export function createNativeSearchPanel($, api, sharedBusy) {
   };
 
   readInput.oninput=()=>{readApproved=null;readConsent.checked=false;controls()};
-  readConsent.onchange=()=>{const value=readInput.value.trim();readApproved=readConsent.checked&&/^(wiki:[1-9][0-9]{0,11}|pmc:PMC[1-9][0-9]{0,9})$/.test(value)?value:null;controls()};
+  readConsent.onchange=()=>{const value=readInput.value.trim();readApproved=readConsent.checked&&value.length<=2060&&/^(wiki:[1-9][0-9]{0,11}|pmc:PMC[1-9][0-9]{0,9}|(?:web|archive):https:\/\/\S+|oa:10\.\d{4,9}\/\S+)$/.test(value)?value:null;controls()};
   readRun.onclick=async()=>{
     if(readRun.disabled||readApproved!==readInput.value.trim())return;
     const target=readApproved,epoch=sessionEpoch;
@@ -142,7 +142,7 @@ export function createNativeSearchPanel($, api, sharedBusy) {
       if(epoch!==sessionEpoch)return;
       if(r?.schema!=='office.live-read.v1'||r.target!==target||r.storage!=='none'||typeof r.receipt?.excerpt!=='string')throw Error('Invalid read');
       result.textContent=[r.receipt.title,r.receipt.url,r.receipt.excerpt].join('\n\n');
-      status.textContent='Đoạn văn bản truy xuất trực tiếp; chưa kiểm chứng, chưa lưu vào dự án.';
+      status.textContent=r.receipt.verification==='lookup_only_not_evidence'?'Thông tin tra cứu, chưa đọc tài liệu; không phải bằng chứng.':'Đoạn văn bản truy xuất trực tiếp; chưa kiểm chứng, chưa lưu vào dự án.';
     }catch{if(epoch===sessionEpoch)status.textContent='Không đọc được nguồn. Không tự thử lại.'}
     finally{if(epoch===sessionEpoch){busy=false;controls()}}
   };
