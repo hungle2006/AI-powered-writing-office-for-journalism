@@ -69,7 +69,7 @@ export function criticalPathDepth(workflow){
 export function readyNodes(workflow){
  if(workflow?.control!=='queued'||workflow.execution_policy?.expired||!Array.isArray(workflow.nodes))return [];
  const completed=new Set(workflow.nodes.filter(n=>n?.state==='completed').map(n=>n.task_id));
- const ready=workflow.nodes.filter(n=>previewable.has(n?.state)&&Array.isArray(n.input?.deps)&&
+ const ready=workflow.nodes.filter(n=>previewable.has(n?.state)&&!Number.isSafeInteger(n.background_expires_at)&&Array.isArray(n.input?.deps)&&
   n.input.deps.every(id=>completed.has(id))&&!missingDraftEvidence(workflow,n));
  if(ready.length<2)return ready;
  const depth=criticalPathDepth(workflow);

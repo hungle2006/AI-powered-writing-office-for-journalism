@@ -85,3 +85,15 @@ test('polling observes active work and compares only checkpoint view revisions',
   {nodes:[{...view.nodes[0],version:3}]},{nodes:[{...view.nodes[0],state:'completed'}]}
  ]) assert.equal(samePollView(view,{...view,...change}),false);
 });
+
+
+test('an approved background step remains observable, but is not offered for re-preview',()=>{
+ const bg={...task('bg',[],0,'waiting_approval'),background_expires_at:100};
+ const other=task('independent',[],0,'queued');
+ const wf={control:'queued',nodes:[bg,other]};
+ assert.equal(hasProgressingNodes(wf),true);
+ assert.deepEqual(readyNodes(wf).map(n=>n.task_id),['independent']);
+ const expired={...wf,nodes:[{...bg,background_expires_at:undefined},other]};
+ assert.equal(hasProgressingNodes(expired),false);
+ assert.deepEqual(readyNodes(expired).map(n=>n.task_id),['bg','independent']);
+});

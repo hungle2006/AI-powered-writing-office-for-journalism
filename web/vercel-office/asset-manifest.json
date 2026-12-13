@@ -408,8 +408,8 @@
     },
     {
       "path": "harness-state.mjs",
-      "size": 5741,
-      "sha1": "a176be44da6e84fe73b41212e49c97474cbd369d"
+      "size": 5789,
+      "sha1": "0068c9c155fdd6c154f976eceeec90129df53328"
     },
     {
       "path": "harness-ui.mjs",
