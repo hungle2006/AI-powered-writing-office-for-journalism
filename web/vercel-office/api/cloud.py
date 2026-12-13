@@ -119,7 +119,10 @@ def dispatch(h,d):
  if action=="status":
   if not t:return {"configured":oauth_start_available(h),"user":None,"auth":"google"}
   health=bridge("health")
-  try:return {**health,**bridge("status",token_hash=t)}
+  try:
+   from scientific_runtime import doaj_enabled
+   state=bridge("status",token_hash=t)
+   return {**health,**state,"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled()}
   except Problem as e:
    if e.status==401:h.clear_session();return {**health,"user":None}
    raise
@@ -140,8 +143,12 @@ def dispatch(h,d):
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
  if action in ("scientific_run","scientific_record_delete"):
   if os.getenv("OFFICE_SCIENTIFIC_ENABLED")!="1":raise Problem(503,"Scientific Runtime chưa bật")
-  from scientific_runtime import run as scientific_run,EngineProblem
+  from scientific_runtime import run as scientific_run,EngineProblem,doaj_enabled
   import scientific_records as records
+  params=d.get("parameters")
+  if (action=="scientific_run" and d.get("operation")=="search" and isinstance(params,dict)
+      and params.get("registry")=="doaj" and not doaj_enabled()):
+   raise Problem(503,"DOAJ chưa bật; chưa gửi truy vấn")
   pid=uid(d.get("id"));ver=revision(d.get("revision"))
   p=bridge("get",token_hash=t,id=pid)["project"]
   if p["revision"]!=ver:raise Problem(409,"Phiên bản đã thay đổi")
