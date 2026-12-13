@@ -29,7 +29,7 @@ try{
    assert.equal(imports,0);assert.equal(heavy,0);assert.equal(await page.locator('.stage').isVisible(),false);
    const layout=await page.evaluate(()=>{const nav=[...document.querySelectorAll('#office-global-nav > :is(a,button)')].filter(el=>el.getClientRects().length);const cards=[...document.querySelectorAll('.dashboard-stats article')];const center=r=>r.left+r.width/2;return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+2,panel:getComputedStyle(document.getElementById('office-panel')).overflowY,overview:getComputedStyle(document.querySelector('.dashboard-overview')).overflowY,blur:cards.map(c=>getComputedStyle(c).backdropFilter||getComputedStyle(c).webkitBackdropFilter),nav:nav.map(el=>({height:el.getBoundingClientRect().height,dotError:Math.abs(center(el.getBoundingClientRect())-center(el.querySelector('.liquid-nav-dot').getBoundingClientRect()))}))}});
    assert.equal(layout.width,viewport.width);assert.equal(layout.overflow,false);assert.equal(layout.panel,'visible');assert.equal(layout.overview,'visible');
-   assert.equal(layout.nav.length,viewport.width<=800?5:8);assert.ok(layout.nav.every(x=>x.height>=44&&x.dotError<=1.5));assert.ok(layout.blur.every(x=>x==='none'));
+   assert.equal(layout.nav.length,8);assert.ok(layout.nav.every(x=>x.height>=44&&x.dotError<=1.5));assert.ok(layout.blur.every(x=>x==='none'));
    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#10182A');
    if(viewport.width<=800){
     const polish=await page.evaluate(()=>{
@@ -54,36 +54,30 @@ try{
     assert.ok(await page.getByRole('region',{name:'Tiếp tục công việc'}).evaluate(el=>
       el.getBoundingClientRect().top>=document.querySelector('.today-card').getBoundingClientRect().bottom-1
     ),'shortcuts interrupt the main dashboard flow');
-    const more=page.locator('#office-nav-more');
-    await more.click();assert.equal(await more.getAttribute('aria-expanded'),'true');
-    await page.locator('#office-global-nav .cloud-link').waitFor({state:'visible'});
-    await page.keyboard.press('Escape');assert.equal(await more.getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('#office-nav-more').count(),0);
+    const rail=page.locator('#office-global-nav');
+    assert.ok(await rail.evaluate(el=>el.scrollLeft===0&&el.scrollWidth>el.clientWidth));
     if(viewport.width===390){
      const tab=page.locator('#writing-tab');
      await tab.tap();
-     await page.waitForFunction(()=>{
-      const plate=document.querySelector('.liquid-nav-plate'),active=document.querySelector('#writing-tab[aria-pressed=true]');
-      return active&&Math.abs(plate.getBoundingClientRect().left-active.getBoundingClientRect().left)<=1;
-     });
      await page.locator('#dashboard-tab').tap();
      await tab.tap();
      await page.waitForFunction(()=>{
       const plate=document.querySelector('.liquid-nav-plate'),active=document.querySelector('#writing-tab[aria-pressed=true]');
       return active&&Math.abs(plate.getBoundingClientRect().left-active.getBoundingClientRect().left)<=1;
      });
-     await page.goto(origin+'/cloud.html');
-     const snappedTo=selector=>page.waitForFunction(sel=>{
-      const a=document.querySelector('.liquid-nav-plate'),b=document.querySelector(sel);
+     await rail.getByRole('link',{name:'Download',exact:true}).tap();
+     await page.waitForURL('**/downloads.html');
+     await page.waitForFunction(()=>{
+      const nav=document.querySelector('#office-global-nav'),a=nav.querySelector('.liquid-nav-plate');
+      const b=nav.querySelector('a[aria-current=page]');
       if(!a?.getClientRects().length||!b?.getClientRects().length)return false;
-      const r=a.getBoundingClientRect(),s=b.getBoundingClientRect();
-      return Math.abs(r.left-s.left)<=1&&Math.abs(r.top-s.top)<=1;
-     },selector);
-     await snappedTo('#office-nav-more');
-     await more.tap();await snappedTo('#office-global-nav a[aria-current=page]');
-     await page.keyboard.press('Escape');await snappedTo('#office-nav-more');
+      const r=a.getBoundingClientRect(),s=b.getBoundingClientRect(),clip=nav.getBoundingClientRect();
+      return nav.scrollLeft>0&&s.right<=clip.right+1&&Math.abs(r.left-s.left)<=1&&Math.abs(r.top-s.top)<=1;
+     });
      await page.goto(origin+'/',{waitUntil:'load'});
      await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
-     console.log('MOBILE_NAV_SLIDE PASS fast touch, More proxy and exact landing');
+     console.log('MOBILE_NAV_RAIL PASS touch, direct Download and exact landing');
     }
     console.log('DASHBOARD_POLISH PASS '+JSON.stringify({viewport,polish}));
    }
