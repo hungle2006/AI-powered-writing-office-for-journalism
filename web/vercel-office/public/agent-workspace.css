@@ -316,3 +316,25 @@ html body.agent-studio #agent-auth .agent-access-card .back-link {min-height:44p
  html body.agent-studio #agent-auth .agent-access-card .entry-kicker > span {width:20px;height:20px;}
  html body.agent-studio #agent-auth .agent-access-card > p:not(.entry-kicker) {font-size:13px;}
 }
+
+/* In short landscape windows the global header + workspace intro may leave
+   less than one control of usable height. Put the workspace in page flow
+   instead of trapping compose controls inside a clipped flex remainder. */
+@media(min-width:801px) and (max-height:500px) {
+ html body.agent-studio[data-agent-auth="ready"] {
+  height:auto;min-height:100svh;overflow-y:visible;overflow-x:clip;
+ }
+ html body.agent-studio[data-agent-auth="ready"] .agent-shell {
+  flex:none;overflow:visible;
+ }
+ html body.agent-studio[data-agent-auth="ready"] #agent-workspace {
+  flex:none;overflow:visible;
+ }
+ html body.agent-studio[data-agent-auth="ready"] #pane-compose {align-self:start;}
+ html body.agent-studio[data-agent-auth="ready"] :is(#pane-history,#pane-result) {max-height:max(320px,90dvh);}
+}
+@media(min-width:801px) and (max-width:1050px) and (max-height:500px) {
+ html body.agent-studio[data-agent-auth="ready"] #agent-workspace {
+  grid-template-rows:minmax(150px,auto) minmax(0,auto);
+ }
+}
