@@ -1,17 +1,20 @@
 name: Zero Corpus self-host acceptance
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zero-corpus-selfhost.yml']
   workflow_dispatch:
     inputs:
       searxng_image:
         description: 'Reviewed searxng/searxng@sha256:... image; empty skips test'
         type: string
         required: false
-        default: ''
+        default: 'searxng/searxng@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581'
       playwright_image:
-        description: 'Reviewed mcr.microsoft.com/playwright/python@sha256:... image matching Playwright 1.56.1; empty skips test'
+        description: 'Official Playwright 1.56.1 image tag or reviewed digest; empty skips test'
         type: string
         required: false
-        default: ''
+        default: 'mcr.microsoft.com/playwright/python:v1.56.1-noble'
 permissions:
   contents: read
 concurrency:
@@ -19,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   searxng:
-    if: inputs.searxng_image != ''
+    if: github.event_name == 'push' || inputs.searxng_image != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -29,7 +32,7 @@ jobs:
       - name: Validate reviewed image and start loopback test instance
         working-directory: services/search_engine/selfhost
         env:
-          SEARXNG_IMAGE: ${{ inputs.searxng_image }}
+          SEARXNG_IMAGE: ${{ github.event_name == 'push' && 'searxng/searxng@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581' || inputs.searxng_image }}
         run: |
           set -euo pipefail
           [[ "$SEARXNG_IMAGE" =~ ^searxng/searxng@sha256:[0-9a-f]{64}$ ]]
@@ -39,7 +42,7 @@ jobs:
           trap 'docker compose down -v --remove-orphans' EXIT
           python smoke_searxng.py
   browser:
-    if: inputs.playwright_image != ''
+    if: github.event_name == 'push' || inputs.playwright_image != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
@@ -49,9 +52,12 @@ jobs:
       - name: Verify offline renderer on synthetic HTML
         working-directory: services/search_engine/selfhost
         env:
-          PLAYWRIGHT_IMAGE: ${{ inputs.playwright_image }}
+          PLAYWRIGHT_IMAGE: ${{ github.event_name == 'push' && 'mcr.microsoft.com/playwright/python:v1.56.1-noble' || inputs.playwright_image }}
         run: |
           set -euo pipefail
+          [[ "$PLAYWRIGHT_IMAGE" == "mcr.microsoft.com/playwright/python:v1.56.1-noble" || "$PLAYWRIGHT_IMAGE" =~ ^mcr\.microsoft\.com/playwright/python@sha256:[0-9a-f]{64}$ ]]
+          docker pull "$PLAYWRIGHT_IMAGE"
+          PLAYWRIGHT_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PLAYWRIGHT_IMAGE")"
           [[ "$PLAYWRIGHT_IMAGE" =~ ^mcr\.microsoft\.com/playwright/python@sha256:[0-9a-f]{64}$ ]]
           docker build --build-arg BASE_IMAGE="$PLAYWRIGHT_IMAGE" -f acceptance.Dockerfile -t office-render-acceptance .
           trap 'docker image rm office-render-acceptance >/dev/null 2>&1 || true' EXIT
