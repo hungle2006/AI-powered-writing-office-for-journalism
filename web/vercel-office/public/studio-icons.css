@@ -1,0 +1,41 @@
+/* Glyph contract: an optical 24px grid, rounded 1.65px stroke, and inherited
+   color. Artwork and vendor logos are deliberately not part of this layer. */
+.studio-icon {
+  display:inline-block;
+  inline-size:var(--studio-icon-size,18px);
+  block-size:var(--studio-icon-size,18px);
+  flex:none;
+  vertical-align:-.2em;
+  pointer-events:none;
+}
+.studio-icon-anchor {
+  display:inline-grid;
+  place-items:center;
+  vertical-align:middle;
+}
+.studio-icon-anchor .studio-icon,
+.dashboard-step-icon + span + .studio-icon-anchor .studio-icon {--studio-icon-size:15px;}
+html body.studio-shell-v2 :is(.stat-icon,.calendar-icon,.entry-kicker span) > .studio-icon {
+  display:block;
+  --studio-icon-size:17px;
+  margin:auto;
+}
+html body.studio-shell-v2 :is(.dock-settings>summary,.about-menu>summary,#team-close) > .studio-icon {
+  display:block;
+  margin:auto;
+  --studio-icon-size:18px;
+}
+html body.studio-shell-v2 :is(.back-link,#dashboard-empty-cta,.person-live-link,#hr-login,#hr-task-link,
+ .desktop-copy .primary-link) > .studio-icon {
+  --studio-icon-size:15px;
+}
+html body.studio-shell-v2 :is(.stat-icon,.calendar-icon) > .studio-icon {
+  color:inherit;
+}
+html body.studio-shell-v2 #office-global-nav .liquid-nav-icon > svg {
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+html body.studio-shell-v2 :is(#dashboard-write,#draft-read,#draft-edit,.studio-tag) > .studio-icon {
+  --studio-icon-size:15px;
+}
