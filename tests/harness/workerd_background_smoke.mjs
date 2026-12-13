@@ -1,7 +1,8 @@
 // Isolated workerd/D1 fixture. Its outbound service intercepts every request.
 import assert from 'node:assert/strict';
 import {createHash,createHmac,randomUUID} from 'node:crypto';
-import {readFileSync,readdirSync} from 'node:fs';
+import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
@@ -39,7 +40,8 @@ const deliveries=[];
 const modules=Object.fromEntries(readdirSync(dir).filter(name=>name.endsWith('.mjs')&&!name.endsWith('.test.mjs'))
  .map(name=>[name,{type:'esm',contents:readFileSync(dir+'/'+name,'utf8')}]));
 const bindings=Object.fromEntries(Object.entries(env).map(([name,value])=>[name,{type:'text',value}]));
-const mf=new Miniflare({enableDevRegistry:false,workers:[{
+const persistence=mkdtempSync(resolve(tmpdir(),'office-p1b-recovery-'));
+const startWorker=()=>new Miniflare({enableDevRegistry:false,resourcePersistencePath:persistence,workers:[{
  config:{name:'p1b-isolated',compatibilityDate:'2026-11-01',compatibilityFlags:['fetch_redirect_error'],
   manifest:{mainModule:'worker-google.mjs',modulesRoot:dir,modules},
   env:{...bindings,DB:{type:'d1',id:'office-test-d1'}}},
@@ -53,8 +55,10 @@ const mf=new Miniflare({enableDevRegistry:false,workers:[{
    deliveries.push(JSON.parse(body));
    return new Response(null,{status:204});
  }}}}]});
+let mf;
 try{
- const db=await mf.getD1Database('DB');
+ mf=startWorker();
+ let db=await mf.getD1Database('DB');
  for(const sql of statements)await db.exec(sql);
  const q=(s,...params)=>db.prepare(s).bind(...params).run();
  const liveIndex=await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='workflow_background_live'").first();
@@ -63,11 +67,11 @@ try{
  await q('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)',other,'other@example.invalid','fixture');
  await q('INSERT INTO office_google_accounts VALUES(?,?)',owner,'isolated-owner-fixture');
  await q("INSERT INTO projects(id,owner_id,payload) VALUES(?,?,'{}')",project,owner);
- const worker=await mf.getWorker();
+ let worker=await mf.getWorker();
  const pulse=async()=>assert.equal((await worker.scheduled({cron:'*/5 * * * *'})).outcome,'ok');
  await pulse(); assert.equal(deliveries.length,0);
  const now=Math.floor(Date.now()/1000);
- const call=(action,extra={},who=owner)=>runtimeAction(db,env,who,{action:'ai_workflow_runtime_'+action,workflow_id:wid,...extra},now);
+ const call=(action,extra={},who=owner,at=now)=>runtimeAction(db,env,who,{action:'ai_workflow_runtime_'+action,workflow_id:wid,...extra},at);
  await call('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),
   goal:'Isolated test',priority:0,nodes:[{id:'stat',request_id:randomUUID(),role:'leo',kind:'tool',tool:'statistics',
   deps:[],parameters:{values:[2,4,6]},instruction:'',memory_ids:[],priority:0}]});
@@ -111,4 +115,69 @@ try{
  const cancelled=await db.prepare('SELECT state,attempts FROM ai_workflow_runtime_nodes WHERE workflow_id=?').bind(controlId).first();
  assert.deepEqual(cancelled,{state:'cancelled',attempts:0});
  console.log('PASS workerd Cron entrypoint, D1 migration, exact signed wake, shared claim, pause/resume/cancel grant fencing');
-} finally{await mf.dispose();}
+
+ // Persist across actual workerd shutdown and startup, without any outbound service.
+ // The first caller loses the response after D1 committed; the second stops after claim.
+ const recoveryId=randomUUID();
+ const newNode=(id,deps=[])=>({id,request_id:randomUUID(),role:'leo',kind:'tool',tool:'statistics',
+  deps,parameters:{values:[2,4,6]},instruction:'',memory_ids:[],priority:0});
+ const recovery=(action,extra={},at=now)=>call(action,{workflow_id:recoveryId,...extra},owner,at);
+ await recovery('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),
+  goal:'Persistent checkpoint recovery',priority:0,nodes:[newNode('saved'),newNode('dependent',['saved']),newNode('unknown')]});
+ const prepareAndApprove=async task_id=>{
+  const {version}=await recovery('prepare',{task_id,version:1,input_sha256:hash});
+  const approval={task_id,version,input_sha256:hash};
+  await recovery('background_grant',{...approval,job_version:1,protocol:'office.harness-background.v1',free:true,consent:true});
+  return approval;
+ };
+ const saved=await prepareAndApprove('saved');
+ await pulse();assert.equal(deliveries.length,2);
+ const savedLease='e'.repeat(64);
+ assert.equal((await recovery('background_claim',{...saved,phase:'computing',lease:savedLease})).granted,true);
+ const result={schema:'office.harness-result.v1',scientific:{mean:4},llm_calls:0,ai_tokens:0};
+ const finish={task_id:'saved',state:'completed',lease:savedLease,result};
+ await recovery('finish',finish); // Deliberately discard the acknowledgment.
+ const {version:dependentVersion}=await recovery('prepare',{task_id:'dependent',version:1,input_sha256:hash});
+ await assert.rejects(recovery('background_grant',{task_id:'dependent',version:dependentVersion,input_sha256:hash,
+  job_version:1,protocol:'office.harness-background.v1',free:true,consent:true}),{status:409});
+ const unknown=await prepareAndApprove('unknown');
+ await pulse();assert.equal(deliveries.length,3);
+ const unknownClaim={...unknown,phase:'computing',lease:'f'.repeat(64)};
+ assert.equal((await recovery('background_claim',unknownClaim)).granted,true);
+
+ await mf.dispose();
+ mf=startWorker();
+ db=await mf.getD1Database('DB');
+ worker=await mf.getWorker();
+ const reopened=(await recovery('get')).workflow;
+ const byName=flow=>Object.fromEntries(flow.nodes.map(node=>[node.task_id,node]));
+ const first=byName(reopened);
+ assert.equal(first.saved.state,'completed');
+ assert.deepEqual(first.saved.result,result);
+ assert.equal(first.saved.attempts,1);
+ assert.equal(first.unknown.state,'computing');
+ assert.equal(first.dependent.state,'waiting_approval');
+ assert.equal(first.dependent.attempts,0);
+ await pulse();assert.equal(deliveries.length,3,'Restart must not rediscover a dispatched receipt or auto-approve a dependent');
+ await assert.rejects(recovery('finish',finish),{status:409});
+
+ // Use the same clock as the existing lease predicate without waiting four wall-clock minutes.
+ const later=now+241;
+ const after=byName((await recovery('get',{},later)).workflow);
+ assert.equal(after.unknown.state,'retryable_error');
+ assert.equal(after.unknown.error_code,'outcome_unknown');
+ assert.equal(after.unknown.result,null);
+ assert.equal(after.unknown.attempts,1);
+ await assert.rejects(recovery('retry',{task_id:'unknown',version:after.unknown.version},later),{status:409});
+ await assert.rejects(recovery('background_claim',unknownClaim,later),{status:409});
+ assert.equal((await recovery('background_claim',{...unknownClaim,version:after.unknown.version},later)).granted,false);
+ const second=byName((await recovery('get',{},later+1)).workflow);
+ assert.deepEqual(second.unknown,after.unknown,'Reopen is not a second reconciliation or dispatch');
+ assert.equal(second.saved.attempts,1);
+ assert.equal(second.dependent.attempts,0);
+ await pulse();assert.equal(deliveries.length,3,'Unknown effects are not replayed after lease expiry');
+ console.log('PASS persistent workerd restart, saved checkpoint recovery, unknown lease fencing, and fresh dependent consent boundary');
+
+} finally{
+ try{await mf?.dispose();}finally{rmSync(persistence,{recursive:true,force:true});}
+}

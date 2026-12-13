@@ -433,6 +433,36 @@ class Harness(unittest.TestCase):
                                    inputs={'public_value': '10.1038/nphys1170'})['nodes'], [])
      self.assertEqual(self.invocations, [])
 
+ def test_assisted_export_waits_for_review_and_preserves_exact_draft(self):
+     options={'project_query':'observations','write_draft':True,'export_draft':True}
+     proposed=self.assisted('plan',goal='Nghiên cứu bằng chứng và soạn nháp',inputs=options)
+     self.assertFalse(proposed['execution'])
+     self.assertNotIn('ai_workflow_runtime_create',self.calls)
+     self.assertEqual([n['id'] for n in proposed['nodes']],['evidence','assisted_draft','review','publication'])
+     self.assertEqual(proposed['nodes'][-1]['deps'],['assisted_draft','review'])
+     self.assertEqual(proposed['nodes'][-1]['parameters'],{'format':'markdown'})
+     self.assertEqual(proposed['limits']['suggested_steps_max'],4)
+     for inputs in ({'public_value':'10.1038/nphys1170','write_draft':True},
+                    {'project_query':'evidence','write_draft':False}):
+         held=self.assisted('plan',goal='Nghiên cứu tài liệu',inputs={**inputs,'export_draft':True})
+         self.assertNotIn('publication',[n['id'] for n in held['nodes']])
+         self.assertIn('reviewed_draft_required_for_export',held['missing'])
+     self.create(proposed['nodes'])
+     with self.assertRaises(account.Problem):self.preview('publication')
+     self.step('evidence')
+     def by_id(workflow, task):
+         return next(n for n in workflow['nodes'] if n['task_id']==task)
+     draft=by_id(self.step('assisted_draft')['workflow'],'assisted_draft')['result']['text']
+     with self.assertRaises(account.Problem):self.preview('publication')
+     review=by_id(self.step('review')['workflow'],'review')['result']['scientific']
+     self.assertTrue(review['requires_human_review'])
+     final=by_id(self.step('publication')['workflow'],'publication')['result']
+     self.assertEqual(final['scientific']['content'],draft)
+     self.assertIn('not journal-ready',final['scientific']['limitation'])
+     self.assertEqual(final['llm_calls'],0)
+     self.assertEqual(by_id(self.api('get',workflow_id=self.wid)['workflow'],'publication')['attempts'],1)
+     self.assertEqual(len(self.invocations),1)
+
  def test_assisted_empty_evidence_blocks_draft_and_proposes_revision_without_replay(self):
      proposal = self.assisted('plan', goal='Nghiên cứu nguồn', inputs={
          'project_query': 'unobtainium-71c8', 'write_draft': True})

@@ -18,7 +18,7 @@ RESEARCH = {'science', 'research', 'journalism', 'verification'}
 
 def suggest(goal, inputs, catalog):
     require(isinstance(inputs, dict) and set(inputs) <= {
-        'public_value', 'project_query', 'values', 'write_draft',
+        'public_value', 'project_query', 'values', 'write_draft', 'export_draft',
     }, 'Dữ liệu hỗ trợ không hợp lệ')
     for key in ('public_value', 'project_query'):
         value = inputs.get(key, '')
@@ -26,6 +26,8 @@ def suggest(goal, inputs, catalog):
                 and not any(ord(c) < 32 or ord(c) == 127 or 0xd800 <= ord(c) <= 0xdfff for c in value),
                 'Truy vấn phải là văn bản một dòng, tối đa 255 ký tự')
     require(type(inputs.get('write_draft', False)) is bool, 'Lựa chọn soạn nháp không hợp lệ')
+    export_draft = inputs.get('export_draft', False)
+    require(type(export_draft) is bool, 'Lựa chọn tải bản nháp không hợp lệ')
     values = inputs.get('values', [])
     require(isinstance(values, list) and len(values) <= 500 and all(
         type(n) in (int, float) and abs(n) <= 1e100 and isfinite(n) for n in values),
@@ -89,12 +91,19 @@ def suggest(goal, inputs, catalog):
         elif inputs.get('write_draft'):
             missing.append('source_excerpts_required_for_draft')
 
+    if export_draft:
+        if any(n['id'] == 'review' and n['deps'] == ['assisted_draft'] for n in nodes):
+            # Bind both checkpoints: the exact draft bytes and its preceding review.
+            add('iris', 'publication', {'format': 'markdown'}, deps=('assisted_draft', 'review'))
+        else:
+            missing.append('reviewed_draft_required_for_export')
+
     if not nodes:
         action = 'pause'
     return {'schema': SCHEMA, 'goal': goal, 'intent': intent['primary'],
             'suggested_roles': list(dict.fromkeys(n['role'] for n in nodes)),
             'nodes': nodes, 'missing': missing, 'next_action': action,
-            'authority': 'advisory_only', 'limits': LIMITS,
+            'authority': 'advisory_only', 'limits': {**LIMITS, 'suggested_steps_max': 4} if export_draft else LIMITS,
             'completion_criteria': ['checkpoint_completed', 'review_evidence_before_publication'],
             'execution': False}
 
