@@ -58,6 +58,33 @@ try{
     await more.click();assert.equal(await more.getAttribute('aria-expanded'),'true');
     await page.locator('#office-global-nav .cloud-link').waitFor({state:'visible'});
     await page.keyboard.press('Escape');assert.equal(await more.getAttribute('aria-expanded'),'false');
+    if(viewport.width===390){
+     const tab=page.locator('#writing-tab');
+     await tab.tap();
+     await page.waitForFunction(()=>{
+      const plate=document.querySelector('.liquid-nav-plate'),active=document.querySelector('#writing-tab[aria-pressed=true]');
+      return active&&Math.abs(plate.getBoundingClientRect().left-active.getBoundingClientRect().left)<=1;
+     });
+     await page.locator('#dashboard-tab').tap();
+     await tab.tap();
+     await page.waitForFunction(()=>{
+      const plate=document.querySelector('.liquid-nav-plate'),active=document.querySelector('#writing-tab[aria-pressed=true]');
+      return active&&Math.abs(plate.getBoundingClientRect().left-active.getBoundingClientRect().left)<=1;
+     });
+     await page.goto(origin+'/cloud.html');
+     const snappedTo=selector=>page.waitForFunction(sel=>{
+      const a=document.querySelector('.liquid-nav-plate'),b=document.querySelector(sel);
+      if(!a?.getClientRects().length||!b?.getClientRects().length)return false;
+      const r=a.getBoundingClientRect(),s=b.getBoundingClientRect();
+      return Math.abs(r.left-s.left)<=1&&Math.abs(r.top-s.top)<=1;
+     },selector);
+     await snappedTo('#office-nav-more');
+     await more.tap();await snappedTo('#office-global-nav a[aria-current=page]');
+     await page.keyboard.press('Escape');await snappedTo('#office-nav-more');
+     await page.goto(origin+'/',{waitUntil:'load'});
+     await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
+     console.log('MOBILE_NAV_SLIDE PASS fast touch, More proxy and exact landing');
+    }
     console.log('DASHBOARD_POLISH PASS '+JSON.stringify({viewport,polish}));
    }
    await page.locator('.dashboard-stats article').last().scrollIntoViewIfNeeded();const last=await page.locator('.dashboard-stats article').last().boundingBox();assert.ok(last&&last.y>=-2&&last.y+last.height<=viewport.height+2,'last card unreachable');

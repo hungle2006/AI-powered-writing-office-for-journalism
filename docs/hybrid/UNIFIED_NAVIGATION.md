@@ -9,3 +9,7 @@ Fourth bar in supplied video: icon-above-label, rounded bar, dot under current i
 ## Alignment and elastic hold correction
 
 Replaced variable-width flex cells with eight equal grid columns (four by two on small screens), explicit icon/label/dot rows, and a real aria-hidden dot centered in the grid, with legacy pseudo indicators disabled. All labels share a fixed row height; mobile labels may wrap without displacing adjacent icons/dots. Static top/row spacing reserves clearance for the raised droplet. Animation is 1080ms, 31px desktop/23px mobile lift, holds from 32% to 56% (259ms) then settles with a small bounce. Native navigation remains immediate; cross-page arrival replay and reduced-motion handling retained. Browser assertions measure widths, centers, row positions, dot visibility and actual animation positions at the apex and hold. No backend or 3D change.
+
+## Continuous selection slide
+
+The existing active state drives one decorative selection plate. Each change starts from its rendered position, including a rapid reversal, and ends aligned to the selected cell. On narrow screens the plate follows the current secondary page into the More cell while collapsed and returns to its real cell on expansion. The dot stays centered under the current label rather than moving across text. A short 420 ms icon lift replaces the long pause; motion does not delay navigation. Native page changes may replay from the previous selection in the same tab; reduced-motion users get an immediate state update. No service, permission, route, or 3D renderer changes.

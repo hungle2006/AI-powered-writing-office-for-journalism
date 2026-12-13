@@ -21,7 +21,7 @@ if(nav){
  };
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const activeSelector='[aria-pressed="true"],[aria-current="page"],[aria-current="location"]';
- const storageKey='office-nav-pop-v1';
+ const storageKey='office-nav-pop-v2';
  const svgNS='http://www.w3.org/2000/svg';
  let last=null, timer=null;
  function decorate(){
@@ -50,7 +50,7 @@ if(nav){
   if(reduced.matches||!item?.querySelector('.liquid-nav-icon')||last===item)return;
   if(timer!==null)clearTimeout(timer);
   last?.classList.remove('liquid-nav-pop');last=item;setBusy(true);item.classList.add('liquid-nav-pop');
-  timer=setTimeout(stop,1150);
+  timer=setTimeout(stop,455);
  }
  // Read once on arrival, not on every ARIA mutation or local tab click.
  function restore(){
@@ -60,7 +60,10 @@ if(nav){
    const data=JSON.parse(raw);
    if(!data||Date.now()-data.time>8000)return;
    const active=nav.querySelector(activeSelector);
-   if(active?.dataset.navLabel===data.label)pop(active);
+   if(active?.dataset.navLabel!==data.label)return;
+   const source=originals.find(item=>item.dataset.navLabel===data.from);
+   alignIndicator(true,visibleItem(source));
+   pop(visibleItem(active));
   }catch{}
  }
  // Keep original links and listeners in place. CSS alone controls the
@@ -68,6 +71,46 @@ if(nav){
  const compact=matchMedia('(max-width: 800px)');
  const secondary=new Set(['Cấu hình AI','Không gian tệp','Cloud','Download']);
  let more=null;
+ const plate=document.createElement('span');
+ plate.className='liquid-nav-plate';
+ plate.setAttribute('aria-hidden','true');
+ let targetBox=null, slide=null;
+
+ function visibleItem(item){
+  if(compact.matches&&item?.hasAttribute('data-nav-secondary')&&!nav.hasAttribute('data-nav-expanded'))return more;
+  return item;
+ }
+ function box(item){
+  if(!item?.getClientRects().length)return null;
+  const container=nav.getBoundingClientRect(),rect=item.getBoundingClientRect();
+  return {x:rect.left-container.left-nav.clientLeft,y:rect.top-container.top-nav.clientTop,
+          width:rect.width,height:rect.height};
+ }
+ const translate=({x,y})=>`translate3d(${x}px,${y}px,0)`;
+ function alignIndicator(animate,origin){
+  const next=box(visibleItem(nav.querySelector(activeSelector)));
+  if(!next){
+   slide?.cancel();slide=null;targetBox=null;
+   nav.removeAttribute('data-nav-plate');
+   return;
+  }
+  const unchanged=targetBox&&Object.keys(next).every(key=>Math.abs(next[key]-targetBox[key])<.25);
+  if(unchanged&&!origin&&(animate||!slide||slide.playState==='finished'))return;
+  let from=box(origin);
+  if(!from&&targetBox&&animate){
+   const container=nav.getBoundingClientRect(),rect=plate.getBoundingClientRect();
+   from={x:rect.left-container.left-nav.clientLeft,y:rect.top-container.top-nav.clientTop};
+  }
+  slide?.cancel();slide=null;targetBox=next;
+  Object.assign(plate.style,{width:next.width+'px',height:next.height+'px',transform:translate(next)});
+  nav.setAttribute('data-nav-plate','');
+  if(!animate||!from||reduced.matches||typeof plate.animate!=='function')return;
+  const distance=Math.hypot(next.x-from.x,next.y-from.y);
+  if(distance<1)return;
+  slide=plate.animate([{transform:translate(from)},{transform:translate(next)}],{
+   duration:Math.min(350,225+distance*.23),easing:'cubic-bezier(.22,.74,.24,1)'
+  });
+ }
  function updateMore(){
   const current=nav.querySelector(activeSelector);
   const active=current?.hasAttribute('data-nav-secondary');
@@ -78,6 +121,7 @@ if(nav){
   if(!more)return;
   more.setAttribute('aria-expanded',String(open));
   nav.toggleAttribute('data-nav-expanded',open);
+  alignIndicator(true);
   if(focus)more.focus();
  }
  decorate();
@@ -91,20 +135,29 @@ if(nav){
   nav.addEventListener('keydown',event=>{
    if(event.key==='Escape'&&nav.hasAttribute('data-nav-expanded')){event.stopPropagation();expand(false,true)}
   });
-  compact.addEventListener('change',()=>expand(false));
-  new MutationObserver(updateMore).observe(nav,{attributes:true,subtree:true,attributeFilter:['aria-current','aria-pressed']});
+  compact.addEventListener('change',()=>{expand(false);alignIndicator(false)});
  }
+ nav.prepend(plate);
+ updateMore();
+ alignIndicator(false);
  restore();
+ new MutationObserver(()=>{
+  updateMore();
+  alignIndicator(true);
+ }).observe(nav,{attributes:true,subtree:true,attributeFilter:['aria-current','aria-pressed']});
+ if(typeof ResizeObserver!=='undefined'){
+  new ResizeObserver(()=>alignIndicator(true)).observe(nav);
+ }
  // Only new direct children require decoration; never observe our own DOM writes.
- new MutationObserver(()=>decorate()).observe(nav,{childList:true});
+ new MutationObserver(()=>{decorate();alignIndicator(true)}).observe(nav,{childList:true});
  nav.addEventListener('click',event=>{
   if(!event.isTrusted||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const item=event.target.closest('a,button');if(!item||item===more||item.parentElement!==nav||!item.dataset.navLabel)return;
   const local=['dashboard-tab','office-tab','writing-tab'].includes(item.id);
-  if(local){pop(item);return}
+  if(local){if(!item.matches(activeSelector))pop(item);return}
   // Native navigation stays immediate. Replay a short pulse on arrival.
-  if(!reduced.matches)try{sessionStorage.setItem(storageKey,JSON.stringify({label:item.dataset.navLabel,time:Date.now()}))}catch{}
+  if(!reduced.matches)try{sessionStorage.setItem(storageKey,JSON.stringify({label:item.dataset.navLabel,from:nav.querySelector(activeSelector)?.dataset.navLabel,time:Date.now()}))}catch{}
  },{capture:true});
- reduced.addEventListener('change',()=>{if(reduced.matches)stop()});
- window.addEventListener('pagehide',stop);
+ reduced.addEventListener('change',()=>{if(reduced.matches){stop();alignIndicator(false)}});
+ window.addEventListener('pagehide',()=>{stop();alignIndicator(false)});
 }
