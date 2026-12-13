@@ -74,3 +74,12 @@ one bounded page of public metadata without a key, never reads the article
 automatically, and merges exact DOI duplicates with other sources. This is
 separate from the existing Scientific Engine DOAJ control and does not
 configure a premium account. See [DOAJ metadata terms](https://doaj.org/terms/).
+
+### Open Access follow-up
+
+When an operator has configured the contact required by Unpaywall, an approved
+DOI lookup returns reported license/version metadata and may offer an HTTPS
+landing-page code for a **separate** approval. The lookup never fetches the
+landing page or PDF, never promotes metadata to evidence, and does not infer
+a reuse license when the provider has no recognized value. A PDF-only record
+does not become an HTML read target. See [Unpaywall's response contract](https://unpaywall.org/data-format).

@@ -203,3 +203,57 @@ class LiveSearchTest(unittest.TestCase):
         result=live_search.search('public "term"',live_search.configured(env),3,env,transport)
         self.assertEqual(result["providers"][-1],{"provider":"doaj","status":"query_not_supported","count":0})
         self.assertTrue(all(p["status"]=="ok" for p in result["providers"][:-1]))
+
+    def test_unpaywall_oas_location_is_a_separately_approved_html_candidate(self):
+        from live_retrieval import unpaywall
+        from urllib.parse import parse_qs,unquote,urlsplit
+        env={"OFFICE_LIVE_UNPAYWALL_CONTACT":"contact@example.org"}
+        calls=[]
+        def transport(url,headers):
+            calls.append(url)
+            parts=urlsplit(url)
+            self.assertEqual(parts.hostname,"api.unpaywall.org")
+            self.assertEqual(unquote(parts.path),"/v2/10.1234/paper")
+            self.assertEqual(parse_qs(parts.query),{"email":["contact@example.org"]})
+            self.assertNotIn("Authorization",headers)
+            return {"doi":"10.1234/PAPER","title":"Test paper","is_oa":True,
+                    "best_oa_location":{"url":"https://example.org/file.pdf",
+                                        "url_for_landing_page":"https://example.org/paper#section",
+                                        "license":"cc-by","version":"acceptedVersion"}}
+        result=unpaywall("10.1234/paper",env,transport)
+        self.assertEqual(result["url"],"https://doi.org/10.1234/paper")
+        self.assertEqual(result["verification"],"lookup_only_not_evidence")
+        candidate=result["open_access"]["candidate"]
+        self.assertEqual(candidate,{"url":"https://example.org/paper","read_target":"web:https://example.org/paper",
+                                    "reported_license":"cc-by","version":"acceptedVersion"})
+        self.assertEqual(live_search.read_target(candidate["read_target"]),("web","https://example.org/paper"))
+        self.assertIn("chưa xác nhận giấy phép",result["excerpt"])
+        self.assertNotIn("file.pdf",repr(result))
+        self.assertNotIn("contact@",repr(result))
+        self.assertEqual(len(calls),1)
+
+    def test_unpaywall_rejects_mismatch_and_does_not_promote_closed_or_pdf_only_locations(self):
+        from live_retrieval import unpaywall
+        env={"OFFICE_LIVE_UNPAYWALL_CONTACT":"contact@example.org"}
+        for value in ("10.1234/has?query","https://doi.org/10.1234/paper"):
+            with self.assertRaises(ValueError):
+                unpaywall(value,env,lambda *a:self.fail("No network"))
+        for wrong in ({"doi":"10.1234/wrong","is_oa":True},{"doi":"10.1234/paper","is_oa":"yes"}):
+            with self.assertRaises(ValueError):unpaywall("10.1234/paper",env,lambda *a:wrong)
+        for is_oa, location in (
+            (False,{"url_for_landing_page":"https://example.org/paper"}),
+            (True,{"url":"https://example.org/file.pdf"}),
+            (True,{"url_for_landing_page":"https://example.org/file.PDF"}),
+            (True,{"url_for_landing_page":"https://example.org/download","url_for_pdf":"https://example.org/download"}),
+            (True,{"url_for_landing_page":"http://example.org/insecure"}),
+            (True,{"url_for_landing_page":"https://127.0.0.1/private"}),
+        ):
+            result=unpaywall("10.1234/paper",env,lambda *a:
+                            {"doi":"10.1234/paper","is_oa":is_oa,"best_oa_location":location})
+            self.assertEqual(result["open_access"],{"reported":is_oa,"candidate":None})
+            self.assertNotIn("web:",result["excerpt"])
+        result=unpaywall("10.1234/paper",env,lambda *a:{"doi":"10.1234/paper","is_oa":True,
+            "best_oa_location":{"url_for_landing_page":"https://example.org/paper","license":"unknown text",
+                                "version":["invalid"]}})
+        self.assertIsNone(result["open_access"]["candidate"]["reported_license"])
+        self.assertIsNone(result["open_access"]["candidate"]["version"])
