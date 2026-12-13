@@ -208,3 +208,27 @@ test('v3 requires the reviewed VGP URL in order, while v2 can be reactivated',as
     assert.equal((await old.json()).body_sha256,vgp.body_sha256);
   } finally { db.close(); }
 });
+
+test('v4 adds four approved API records and can restore v3 atomically',async()=>{
+  const {db,env}=setup();env.SEARCH_CORPUS_VERSION='2';
+  const vgp=variant(row,{url:'https://en.baochinhphu.vn/viet-nams-population-ranks-third-in-southeast-asia-111250107151701807.htm',title:'VGP',body:'Điều tra giữa kỳ'});
+  const v3=[...fixture,vgp];
+  const extras=['NY.GDP.PCAP.CD','NY.GDP.MKTP.KD.ZG','EG.ELC.ACCS.ZS','IT.NET.USER.ZS'].map((key,i)=>variant(row,{
+    url:'https://api.worldbank.org/v2/country/VNM/indicator/'+key+'?date=2024&format=json',
+    title:key,body:i===3?'Sử dụng Internet Việt Nam':'Chỉ số thử nghiệm '+key
+  }));
+  const schema='office.native-search-batch.v4';
+  const apply=p=>{assert.equal(p.status,0,p.stderr);db.exec('BEGIN');try{for(const c of JSON.parse(p.stdout))exec(db,c);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}};
+  try{
+    apply(plan(v3,'office.native-search-batch.v3'));
+    assert.notEqual(plan([...v3,...extras.slice(1)],schema).status,0);
+    assert.notEqual(plan([...v3,...extras.slice(0,3),{...extras[3],url:'https://unreviewed.example.org/'}],schema).status,0);
+    apply(plan([...v3,...extras],schema));
+    assert.equal((await (await worker.fetch(request('/v1/status'),env)).json()).pages,8);
+    const result=await (await worker.fetch(request('/v1/research',{query:'su dung internet'}),env)).json();
+    assert.equal(result.packet.sources[0].url,extras[3].url);
+    apply(plan(v3,'office.native-search-batch.v3'));
+    assert.equal((await (await worker.fetch(request('/v1/status'),env)).json()).pages,4);
+    assert.equal((await (await worker.fetch(request('/v1/tools/execute',{name:'web_read',args:{id:extras[3].id}}),env)).json()).excerpt,extras[3].body);
+  }finally{db.close()}
+});
