@@ -247,6 +247,29 @@ try{
   assert.equal(await backlink.getAttribute('href'),'./harness.html?workflow='+originalID);
   assert.equal(await page.locator('#hr-run-consent').isVisible(),false);assert.equal(executed,3);
   linkedRecovery=false;
+  // Opening Eva's saved review only renders it; no inferred approval or dispatch.
+  const [native,draft,review]=wf.nodes;
+  Object.assign(draft,{state:'completed',attempts:1,result:{text:'25 người [S1].'}});
+  Object.assign(review,{state:'completed',attempts:1,result:{scientific:{
+   citation_audit:{warning_lines:0,warnings:[]},numeric_trace:{items:[
+    {line:1,value:'25',status:'numeric_context_requires_review',context_warnings:['different_explicit_unit'],
+     matches:[{source_id:'S1',text:'25 years <em>literal</em>'}]},
+   ]},
+  }}});
+  wf={...wf,state:'completed',control:'completed',progress:{completed:3,total:3},
+   nodes:[{...native,state:'completed'},draft,review]};
+  await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);
+  await waitForHarness();await page.locator('#hr-nodes li').filter({hasText:'Eva'}).waitFor();
+  const beforeReading=calls.length;
+  await page.locator('#hr-nodes li').filter({hasText:'Eva'}).getByRole('button',{name:'Xem checkpoint'}).click();
+  const reviewPanel=page.locator('#hr-citation-review');
+  await reviewPanel.getByRole('heading',{name:'Kết quả đối chiếu của Eva'}).waitFor();
+  assert.match(await reviewPanel.textContent(),/Dòng 1.*khác đơn vị/);
+  assert.equal(await reviewPanel.locator('blockquote').textContent(),'25 years <em>literal</em>');
+  assert.equal(await reviewPanel.locator('em').count(),0);
+  await page.locator('#hr-nodes li').filter({hasText:'Mia'}).getByRole('button',{name:'Xem checkpoint'}).click();
+  await reviewPanel.getByRole('heading',{name:'Đối chiếu trích dẫn trước khi duyệt'}).waitFor();
+  assert.equal(calls.length,beforeReading);
   // This is one distinct approval for a model suggestion, not for the suggested tool.
   adviceEnabled=true;
   await page.goto(origin+'/harness.html');await waitForHarness();

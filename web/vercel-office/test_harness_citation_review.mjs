@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkDraftCitations,renderDraftCitations} from './public/harness-citation-review.mjs';
+import {checkDraftCitations,renderDraftCitations,renderCheckpointReview} from './public/harness-citation-review.mjs';
 
 const id='web-'+'a'.repeat(24)+'-0', other='web-'+'b'.repeat(24)+'-1';
 const row={evidence_id:id,excerpt:'literal excerpt',verification:'retrieved_not_fact_verified',body_sha256:'c'.repeat(64),url:'https://example.org/',title:'Example'};
@@ -42,4 +42,31 @@ test('a full snapshot ID suggests only an unambiguous excerpt and remains unappr
  assert.equal(refs[0].source.evidence_id,id);
  view.nodes[0].result.native_search.packet.sources.push({...exact,evidence_id:'web-'+'a'.repeat(24)+'-20'});
  assert.deepEqual(checkDraftCitations(`[${full}]`,model,view,project),[{id:full,kind:'unresolved'}]);
+});
+
+test('title disagreements cannot silently select one saved excerpt',()=>{
+ const input={input:{deps:['native','native2']}};
+ assert.equal(checkDraftCitations(`[${id}]`,input,{...wf,nodes:[wf.nodes[0],step('native2',{...row,title:'different title'})]},project)[0].kind,'unresolved');
+});
+test('Eva checkpoint shows warnings first, exact excerpts as text, and no approval',()=>{
+ const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}})};
+ const root=doc.createElement('div');
+ const report={
+  citation_audit:{warning_lines:1,warnings:[{line:3,reasons:['numeric_clause_without_source_id']}]},
+  numeric_trace:{truncated:true,items:[
+   {line:2,value:'25',status:'literal_match',matches:[]},
+   {line:4,value:'25',status:'numeric_context_requires_review',context_warnings:['different_explicit_unit'],
+    matches:[{source_id:'S1',text:'<em>25 years</em>'}]},
+   {line:5,value:'999',status:'not_found_in_cited_excerpts',matches:[]},
+  ]},
+ };
+ assert.equal(renderCheckpointReview(root,report),true);
+ const content=el=>[el.textContent,...el.children.flatMap(content)];
+ const text=content(root).join('|');
+ assert.match(text,/Bản nháp vẫn cần người duyệt/);
+ assert.match(text,/Dòng 3.*thiếu mã trích dẫn/);
+ assert.match(text,/Dòng 4.*khác đơn vị.*<em>25 years<\/em>.*Dòng 5.*Không thấy.*Dòng 2.*chưa xác minh/);
+ assert.match(text,/đã được giới hạn/);
+ assert.equal(renderCheckpointReview(root,{}),false);
+ assert.equal(root.children.length,0);
 });

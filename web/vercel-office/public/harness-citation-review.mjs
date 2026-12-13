@@ -11,7 +11,7 @@ export function checkDraftCitations(text,node,workflow,project){
   for(const row of packet.sources){
    if(!nativeId.test(row?.evidence_id)||typeof row.excerpt!=='string'||row.verification!=='retrieved_not_fact_verified')continue;
    const prev=native.get(row.evidence_id);
-   if(prev&&(prev.id!==row.id||prev.body_sha256!==row.body_sha256||prev.excerpt!==row.excerpt||prev.url!==row.url))conflicts.add(row.evidence_id);
+   if(prev&&(prev.id!==row.id||prev.body_sha256!==row.body_sha256||prev.excerpt!==row.excerpt||prev.url!==row.url||prev.title!==row.title))conflicts.add(row.evidence_id);
    native.set(row.evidence_id,row);
   }
  }
@@ -27,10 +27,11 @@ export function checkDraftCitations(text,node,workflow,project){
   return {id,kind:'unresolved'};
  });
 }
+function add(parent,tag,content){
+ const element=parent.ownerDocument.createElement(tag);
+ element.textContent=content;parent.append(element);return element;
+}
 export function renderDraftCitations(container,refs){
- function add(parent,tag,content){
-  const element=container.ownerDocument.createElement(tag);element.textContent=content;parent.append(element);return element;
- }
  container.replaceChildren();
  add(container,'p','Bản nháp chờ người duyệt. Đối chiếu mã nguồn không xác minh nội dung và không phê duyệt xuất bản.');
  if(!refs.length){add(container,'p','Chưa thấy mã nguồn dạng [S1] hoặc [web-…]. Kiểm tra các nhận định cần dẫn nguồn.');return}
@@ -46,4 +47,65 @@ export function renderDraftCitations(container,refs){
    const link=add(item,'a','Mở trang gốc');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
   }
  }
+}
+
+const citationReasons=new Map([
+ ['unknown_source_id','Mã trích dẫn không có trong nguồn đã lưu'],
+ ['source_missing_excerpt','Nguồn không có đoạn trích'],
+ ['numeric_line_without_source_id','Dòng có số liệu nhưng thiếu mã trích dẫn'],
+ ['numeric_clause_without_source_id','Mệnh đề có số liệu nhưng thiếu mã trích dẫn'],
+]);
+const traceStates=new Map([
+ ['literal_match','Trùng cách ghi số; chưa xác minh nhận định'],
+ ['numeric_context_requires_review','Cần đối chiếu ngữ cảnh của số liệu'],
+ ['not_found_in_cited_excerpts','Không thấy số này trong đoạn được dẫn'],
+ ['no_cited_excerpt','Không có đoạn trích để đối chiếu số này'],
+]);
+const contextReasons=new Map([
+ ['different_explicit_unit','khác đơn vị'],
+ ['different_nearby_explicit_year','khác năm được nêu'],
+ ['different_statistical_quantity','khác đại lượng thống kê'],
+ ['different_statistical_comparator','khác dấu so sánh thống kê'],
+]);
+const labels=(codes,dictionary)=>(Array.isArray(codes)?codes:[]).map(code=>dictionary.get(code)||'Cần rà soát thêm').join('; ');
+const lineIsValid=line=>Number.isSafeInteger(line)&&line>0;
+
+export function renderCheckpointReview(container,report){
+ const audit=report?.citation_audit, trace=report?.numeric_trace;
+ container.replaceChildren();
+ if(!Array.isArray(audit?.warnings)&&!Array.isArray(trace?.items))return false;
+ add(container,'p','Kiểm tra tự động chỉ đối chiếu mã trích dẫn và số liệu. Bản nháp vẫn cần người duyệt.');
+ if(Array.isArray(audit?.warnings)){
+  const count=Number.isSafeInteger(audit.warning_lines)&&audit.warning_lines>=0?audit.warning_lines:null;
+  add(container,'p',count===0?'Không phát hiện cảnh báo về mã trích dẫn.':
+   count===null?'Cảnh báo về mã trích dẫn:':count+' dòng có cảnh báo về mã trích dẫn.');
+  if(audit.warnings.length){
+   const list=add(container,'ul','');
+   for(const row of audit.warnings.slice(0,30)){
+    if(!lineIsValid(row?.line))continue;
+    add(list,'li','Dòng '+row.line+': '+(labels(row.reasons,citationReasons)||'Cần rà soát thêm')+'.');
+   }
+  }
+  if(audit.truncated||audit.warnings.length>30)add(container,'p','Danh sách cảnh báo đã được giới hạn.');
+ }
+ if(Array.isArray(trace?.items)){
+  if(!trace.items.length)add(container,'p','Không có số liệu được ghi nhận trong lần rà soát này.');
+  else{
+   // Flag first, while keeping line numbers from the saved server checkpoint.
+   const ordered=trace.items.slice(0,24).sort((a,b)=>Number(a?.status==='literal_match')-Number(b?.status==='literal_match'));
+   const list=add(container,'ul','');
+   for(const row of ordered){
+    if(!lineIsValid(row?.line)||typeof row.value!=='string')continue;
+    const why=labels(row.context_warnings,contextReasons);
+    const item=add(list,'li','Dòng '+row.line+' · '+row.value+' — '+(traceStates.get(row.status)||'Cần rà soát thêm')+(why?' ('+why+')':'')+'.');
+    for(const match of Array.isArray(row.matches)?row.matches.slice(0,2):[]){
+     if(typeof match?.text!=='string'||typeof match.source_id!=='string')continue;
+     add(item,'p','['+match.source_id+'] · Một phần đoạn trích đã lưu');
+     add(item,'blockquote',match.text);
+    }
+   }
+  }
+  if(trace.truncated||trace.items.length>24)add(container,'p','Danh sách đối chiếu số liệu đã được giới hạn.');
+ }
+ return true;
 }

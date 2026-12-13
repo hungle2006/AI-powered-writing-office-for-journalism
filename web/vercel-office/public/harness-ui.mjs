@@ -1,5 +1,5 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
-import {checkDraftCitations,renderDraftCitations} from './harness-citation-review.mjs?v=1';
+import {checkDraftCitations,renderDraftCitations,renderCheckpointReview} from './harness-citation-review.mjs?v=2';
 import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollView} from './harness-state.mjs?v=background-pilot-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
@@ -192,9 +192,19 @@ function summarizeResult(node,result){
  if(node.kind==='model'&&result.text)return 'Bản nháp chờ duyệt, chưa xuất bản.';
  return '';
 }
+function showCitationReview(node,result,isDraft){
+ const container=$('citation-review-content'),heading=$('citation-review-heading');
+ if(isDraft){
+  renderDraftCitations(container,checkDraftCitations(result.text,node,current,project));
+  heading.textContent='Đối chiếu trích dẫn trước khi duyệt';
+ }else if(node.tool==='review'&&renderCheckpointReview(container,result?.scientific)){
+  heading.textContent='Kết quả đối chiếu của Eva';
+ }else return;
+ $('citation-review').hidden=false;
+}
 function showResult(node){clearResult();const r=node.result,summary=summarizeResult(node,r),isDraft=node.kind==='model'&&node.task_id!==adviceTask&&!!r?.text;
  $('result-summary').textContent=summary;$('result-summary').hidden=!summary;
- $('result').classList.toggle('harness-prose',isDraft);if(isDraft){renderDraftCitations($('citation-review-content'),checkDraftCitations(r.text,node,current,project));$('citation-review').hidden=false;}$('result').textContent=r?.text||JSON.stringify(r||{state:node.state,error_code:node.error_code},null,2);$('events').textContent=JSON.stringify(node.events,null,2);$('task-link').hidden=!isDraft;download=r?.scientific?.operation==='publication'?r.scientific:null;$('download').hidden=!download}
+ $('result').classList.toggle('harness-prose',isDraft);showCitationReview(node,r,isDraft);$('result').textContent=r?.text||JSON.stringify(r||{state:node.state,error_code:node.error_code},null,2);$('events').textContent=JSON.stringify(node.events,null,2);$('task-link').hidden=!isDraft;download=r?.scientific?.operation==='publication'?r.scientific:null;$('download').hidden=!download}
 function setCurrent(w){if(!current||current.workflow_id!==w.workflow_id||w.version>=current.version)current=w}
 function freshResearchDraft(node){
  if(!missingDraftEvidence(current,node)||!project||project.id!==current.project_id||!catalog?.assisted)return;
