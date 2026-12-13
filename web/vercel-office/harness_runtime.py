@@ -321,9 +321,12 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
  elif node['tool'] in ('search','citation'):
   tool=node['tool'];args=spec['parameters'];provider=args.get('registry','crossref') if tool=='search' else 'crossref'
-  endpoint={'crossref':'https://api.crossref.org/works','openalex':'https://api.openalex.org/works'}
-  require(isinstance(provider,str) and provider in endpoint,'Unknown registry')
-  preview['external_request']={'destination':endpoint[provider],'action':tool,
+  from scientific_runtime import REGISTRY_ENDPOINTS, doaj_enabled, doaj_title_path
+  require(isinstance(provider,str) and provider in REGISTRY_ENDPOINTS,'Unknown registry')
+  if provider=='doaj':
+   require(doaj_enabled(env),'DOAJ is not enabled; no request sent',503)
+   doaj_title_path(args['query'],args.get('limit',5))
+  preview['external_request']={'destination':REGISTRY_ENDPOINTS[provider],'action':tool,
                                'public_value':args['query' if tool=='search' else 'doi'],'data_sent':'public_value_only'}
  fingerprint=digest([owner,preview])
  if action=='preview':
@@ -352,7 +355,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
     with perf.span('algorithm'):
      scientific=(perf.STATISTICS_CACHE.run(owner,wf['project_sha256'],effective,request,scientific_run)
                  if env.get('OFFICE_HARNESS_STAT_CACHE_ENABLED')=='1' and node['tool']=='statistics'
-                 else scientific_run(effective,request))
+                 else scientific_run(effective,request,env=env))
    if review_citations:
     audit,trace=harness_citations.review_draft(effective.get('draft',''),review_citations,review_excerpts)
     scientific={**scientific,'citation_audit':audit,'numeric_trace':trace,
