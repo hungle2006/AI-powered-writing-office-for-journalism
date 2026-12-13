@@ -29,8 +29,10 @@ Historical pre-pilot baseline: `103c5487a80626b79709c214ccf6ac8380cc81dc`.
 An additive D1 approval receipt, keyed to an existing Harness node, records the
 current owner, job/node versions, preview digest and a short absolute deadline.
 Approval is not dispatch; it cannot grant a provider or mint a browser session.
-Identical approvals do not extend expiry. An old receipt is invalid after a
-new preview, pause/cancel, a job version change or a project revision change.
+Identical approvals do not extend expiry. A live exact receipt blocks
+re-preview (including from a stale tab), while its checkpoint remains readable.
+After expiry a fresh preview is available. Pause/cancel, a job version change
+or a project revision change invalidate older approval.
 The flag defaults off and the pilot accepts only independent offline statistics
 without selected memory. Owner-scoped discovery returns at most two task IDs
 and their exact preview digests. The background claim checks the live receipt

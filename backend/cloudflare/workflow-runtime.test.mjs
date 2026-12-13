@@ -217,19 +217,32 @@ test('exact background receipt is owner scoped, idempotent, and expires without 
  sql.close();
 });
 
-test('background receipt is invalid after re-preview, control change, or project revision',async()=>{
+test('a live receipt survives stale previews; expiry, control change and project revision still fence it',async()=>{
  const {call,sql}=setup(background);await call('create',create([node('a')]));
- const p=await prepare(call);await call('background_grant',approveBackground(p.version));
- const newer=await prepare(call);
- await assert.rejects(call('background_grant',approveBackground(p.version)),{status:409});
- await call('control',{command:'pause',version:1});await call('control',{command:'resume',version:2});
- const latest=await prepare(call);
- await assert.rejects(call('background_grant',approveBackground(latest.version)),{status:409});
+ const p=await prepare(call),grant=await call('background_grant',approveBackground(p.version));
+ const rePreview={task_id:'a',version:p.version,input_sha256:'d'.repeat(64)};
+ for(const hash of [rePreview.input_sha256,'b'.repeat(64)]){
+  await assert.rejects(call('prepare',{...rePreview,input_sha256:hash}),{status:409});
+ }
+ const state=(await call('get')).workflow.nodes[0];
+ assert.equal(state.version,p.version);
+ assert.equal(state.background_expires_at,grant.expires_at);
+ assert.equal((await call('background_candidates')).candidates.length,1);
+ assert.equal(state.attempts,0);
+ const newer=await call('prepare',rePreview,owner,grant.expires_at);
+ await assert.rejects(call('background_grant',approveBackground(p.version),owner,grant.expires_at),{status:409});
+ assert.equal(newer.version,p.version+1);
+ await call('control',{command:'pause',version:1},owner,grant.expires_at+1);
+ await call('control',{command:'resume',version:2},owner,grant.expires_at+2);
+ const timestamp=grant.expires_at+3;
+ const resumed=(await call('get',{},owner,timestamp)).workflow.nodes[0];
+ const latest=await call('prepare',{...rePreview,version:resumed.version,input_sha256:'b'.repeat(64)},owner,timestamp);
+ await assert.rejects(call('background_grant',approveBackground(latest.version),owner,timestamp),{status:409});
  const current={...approveBackground(latest.version),job_version:3};
- assert.equal((await call('background_grant',current)).recorded,true);
+ assert.equal((await call('background_grant',current,owner,timestamp)).recorded,true);
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM ai_workflow_background_grants').get().n,1);
  sql.prepare('UPDATE projects SET revision=2 WHERE id=?').run(pid);
- await assert.rejects(call('background_grant',current),{status:409});
+ await assert.rejects(call('background_grant',current,owner,timestamp),{status:409});
  sql.close();
 });
 

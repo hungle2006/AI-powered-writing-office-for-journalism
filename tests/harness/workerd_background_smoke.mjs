@@ -80,6 +80,7 @@ try{
  const exact={task_id:'stat',version:p.version,input_sha256:hash};
  await pulse();assert.equal(deliveries.length,0);
  await call('background_grant',{...exact,job_version:1,protocol:'office.harness-background.v1',free:true,consent:true});
+ await assert.rejects(call('prepare',{...exact,input_sha256:'e'.repeat(64)}),{status:409});
  await pulse();assert.deepEqual(deliveries,[{action:'office.harness-wake.v1',owner_id:owner,candidates:[{workflow_id:wid,...exact}]}]);
  const opts={...exact,phase:'computing'};
  const both=await Promise.allSettled([call('background_claim',{...opts,lease:'c'.repeat(64)}),
