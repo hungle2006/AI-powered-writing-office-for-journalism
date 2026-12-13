@@ -9,7 +9,6 @@ if(nav){
   measure();
  }
  const icons={
-  'Thêm':['M5 12h.01M12 12h.01M19 12h.01'],
   'Tổng quan':['M4 4.5h6v6H4zm10 0h6v6h-6zm-10 10h6v5H4zm10 0h6v5h-6z'],
   'Văn phòng 3D':['M12 2 3 7v10l9 5 9-5V7L12 2z','m3 7 9 5 9-5M12 12v10'],
   'Bàn biên tập':['M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8','m16 3 5 5M10 14l-1 4 4-1 8-8-3-3-8 8z'],
@@ -21,7 +20,7 @@ if(nav){
  };
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const activeSelector='[aria-pressed="true"],[aria-current="page"],[aria-current="location"]';
- const storageKey='office-nav-pop-v2';
+ const storageKey='office-nav-pop-v3';
  const svgNS='http://www.w3.org/2000/svg';
  let last=null, timer=null;
  function decorate(){
@@ -62,33 +61,41 @@ if(nav){
    const active=nav.querySelector(activeSelector);
    if(active?.dataset.navLabel!==data.label)return;
    const source=originals.find(item=>item.dataset.navLabel===data.from);
-   alignIndicator(true,visibleItem(source));
-   pop(visibleItem(active));
+   if(source&&fullyVisible(source))alignIndicator(true,source);
+   pop(active);
   }catch{}
  }
- // Keep original links and listeners in place. CSS alone controls the
- // compact layout, so all eight destinations remain available without JS.
+ // Keep the original controls and order on desktop. On mobile put Agent
+ // among the four lead items, in both the visual order and the tab order.
  const compact=matchMedia('(max-width: 800px)');
- const secondary=new Set(['Cấu hình AI','Không gian tệp','Cloud','Download']);
- let more=null;
  const plate=document.createElement('span');
  plate.className='liquid-nav-plate';
  plate.setAttribute('aria-hidden','true');
  let targetBox=null, slide=null;
 
- function visibleItem(item){
-  if(compact.matches&&item?.hasAttribute('data-nav-secondary')&&!nav.hasAttribute('data-nav-expanded'))return more;
-  return item;
- }
  function box(item){
   if(!item?.getClientRects().length)return null;
   const container=nav.getBoundingClientRect(),rect=item.getBoundingClientRect();
-  return {x:rect.left-container.left-nav.clientLeft,y:rect.top-container.top-nav.clientTop,
-          width:rect.width,height:rect.height};
+  return {x:rect.left-container.left-nav.clientLeft+nav.scrollLeft,
+          y:rect.top-container.top-nav.clientTop+nav.scrollTop,width:rect.width,height:rect.height};
+ }
+ function fullyVisible(item){
+  if(!compact.matches)return true;
+  const rect=box(item);
+  return rect&&rect.x>=nav.scrollLeft-1&&rect.x+rect.width<=nav.scrollLeft+nav.clientWidth+1;
+ }
+ function revealActive(){
+  if(!compact.matches)return;
+  const rect=box(nav.querySelector(activeSelector));
+  if(!rect)return;
+  const gap=5,left=nav.scrollLeft,right=left+nav.clientWidth;
+  // Reveal only when necessary and only inside the rail, never scroll the page.
+  if(rect.x<left)nav.scrollLeft=rect.x-gap;
+  else if(rect.x+rect.width>right)nav.scrollLeft=rect.x+rect.width-nav.clientWidth+gap;
  }
  const translate=({x,y})=>`translate3d(${x}px,${y}px,0)`;
  function alignIndicator(animate,origin){
-  const next=box(visibleItem(nav.querySelector(activeSelector)));
+  const next=box(nav.querySelector(activeSelector));
   if(!next){
    slide?.cancel();slide=null;targetBox=null;
    nav.removeAttribute('data-nav-plate');
@@ -98,8 +105,7 @@ if(nav){
   if(unchanged&&!origin&&(animate||!slide||slide.playState==='finished'))return;
   let from=box(origin);
   if(!from&&targetBox&&animate){
-   const container=nav.getBoundingClientRect(),rect=plate.getBoundingClientRect();
-   from={x:rect.left-container.left-nav.clientLeft,y:rect.top-container.top-nav.clientTop};
+   from=box(plate);
   }
   slide?.cancel();slide=null;targetBox=next;
   Object.assign(plate.style,{width:next.width+'px',height:next.height+'px',transform:translate(next)});
@@ -111,39 +117,25 @@ if(nav){
    duration:Math.min(350,225+distance*.23),easing:'cubic-bezier(.22,.74,.24,1)'
   });
  }
- function updateMore(){
-  const current=nav.querySelector(activeSelector);
-  const active=current?.hasAttribute('data-nav-secondary');
-  more?.toggleAttribute('data-nav-secondary-current',active);
-  if(more)more.setAttribute('aria-label',active?'Thêm, trang hiện tại: '+current.dataset.navLabel:'Thêm mục điều hướng');
- }
- function expand(open,focus=false){
-  if(!more)return;
-  more.setAttribute('aria-expanded',String(open));
-  nav.toggleAttribute('data-nav-expanded',open);
-  alignIndicator(true);
-  if(focus)more.focus();
- }
  decorate();
  const originals=[...nav.querySelectorAll(':scope > :is(a,button)[data-nav-label]')];
- if(originals.length===8&&originals.filter(x=>secondary.has(x.dataset.navLabel)).length===4){
-  for(const item of originals)if(secondary.has(item.dataset.navLabel))item.setAttribute('data-nav-secondary','');
-  more=document.createElement('button');more.type='button';more.id='office-nav-more';more.textContent='Thêm';
-  nav.append(more); nav.classList.add('office-nav-compact'); decorate();
-  expand(false);updateMore();
-  more.addEventListener('click',()=>expand(more.getAttribute('aria-expanded')!=='true'));
-  nav.addEventListener('keydown',event=>{
-   if(event.key==='Escape'&&nav.hasAttribute('data-nav-expanded')){event.stopPropagation();expand(false,true)}
-  });
-  compact.addEventListener('change',()=>{expand(false);alignIndicator(false)});
+ const agent=originals.find(item=>item.dataset.navLabel==='Agent');
+ const settings=originals.find(item=>item.dataset.navLabel==='Cấu hình AI');
+ function layoutRail(){
+  if(agent&&settings){
+   if(compact.matches)nav.insertBefore(agent,settings);
+   else nav.insertBefore(settings,agent);
+  }
+  revealActive();
+  alignIndicator(false);
  }
  nav.prepend(plate);
- updateMore();
- alignIndicator(false);
+ layoutRail();
  restore();
+ compact.addEventListener('change',layoutRail);
  new MutationObserver(()=>{
-  updateMore();
   alignIndicator(true);
+  revealActive();
  }).observe(nav,{attributes:true,subtree:true,attributeFilter:['aria-current','aria-pressed']});
  if(typeof ResizeObserver!=='undefined'){
   new ResizeObserver(()=>alignIndicator(true)).observe(nav);
@@ -152,7 +144,7 @@ if(nav){
  new MutationObserver(()=>{decorate();alignIndicator(true)}).observe(nav,{childList:true});
  nav.addEventListener('click',event=>{
   if(!event.isTrusted||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-  const item=event.target.closest('a,button');if(!item||item===more||item.parentElement!==nav||!item.dataset.navLabel)return;
+  const item=event.target.closest('a,button');if(!item||item.parentElement!==nav||!item.dataset.navLabel)return;
   const local=['dashboard-tab','office-tab','writing-tab'].includes(item.id);
   if(local){if(!item.matches(activeSelector))pop(item);return}
   // Native navigation stays immediate. Replay a short pulse on arrival.
