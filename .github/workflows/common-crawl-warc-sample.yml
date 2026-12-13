@@ -1,0 +1,28 @@
+name: Common Crawl published WARC sample
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/common-crawl-warc-sample.yml'
+      - 'scripts/smoke_common_crawl_warc.py'
+      - 'web/vercel-office/archive_record.py'
+permissions:
+  contents: read
+concurrency:
+  group: common-crawl-published-warc-sample
+  cancel-in-progress: false
+jobs:
+  fixed-documentation-range:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify one published byte-range sample without storing it
+        env:
+          PYTHONPATH: web/vercel-office
+        run: python scripts/smoke_common_crawl_warc.py

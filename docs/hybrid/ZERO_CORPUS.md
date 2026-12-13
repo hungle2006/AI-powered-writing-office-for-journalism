@@ -110,3 +110,9 @@ not that the job stopped. The tab keeps its ticket and prevents another cancel
 after an uncertain result; use **Lấy kết quả job** to read the final state.
 Cancellation does not need a new permission beyond the existing private
 repository's Actions write permission. It is not an automatic network retry.
+
+The **Common Crawl published WARC sample** workflow tests the exact public
+documentation sample with one request, no retry, and no private input, response
+body in logs or saved artifact. A green test verifies only that sample and
+transport/decoder combination; it does not enable or verify archive reading
+from the website.
