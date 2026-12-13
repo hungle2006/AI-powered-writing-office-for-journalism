@@ -215,7 +215,21 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
       const r=await api('search_live_read',{expected_owner:owner,consent:true,target});
       if(epoch!==sessionEpoch)return;
       if(r?.schema!=='office.live-read.v1'||r.target!==target||r.storage!=='none'||typeof r.receipt?.excerpt!=='string')throw Error('Invalid read');
-      result.textContent=[r.receipt.title,r.receipt.url,r.receipt.excerpt].join('\n\n');
+      const blocks=[r.receipt.title,r.receipt.url];
+      const meta=r.receipt.method==='public_static_http'?r.receipt.publication_metadata:null;
+      if(meta?.verification==='page_declared_not_verified'){
+        const lines=[];
+        if(Array.isArray(meta.authors)&&meta.authors.length&&meta.authors.length<=8
+            &&meta.authors.every(author=>typeof author==='string'&&author.length<=160)){
+          lines.push('Tác giả: '+meta.authors.join(' · '));
+        }
+        if(meta.published_date_conflict===true)lines.push('Ngày xuất bản: thông tin không nhất quán.');
+        else if(typeof meta.published_date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(meta.published_date)){
+          lines.push('Ngày xuất bản: '+meta.published_date);
+        }
+        if(lines.length)blocks.push(['Thông tin do trang khai báo, chưa xác minh',...lines].join('\n'));
+      }
+      result.textContent=[...blocks,r.receipt.excerpt].join('\n\n');
       status.textContent=r.receipt.verification==='lookup_only_not_evidence'?'Thông tin tra cứu, chưa đọc tài liệu; không phải bằng chứng.':'Đoạn văn bản truy xuất trực tiếp; chưa kiểm chứng, chưa lưu vào dự án.';
     }catch{if(epoch===sessionEpoch)status.textContent='Không đọc được nguồn. Không tự thử lại.'}
     finally{if(epoch===sessionEpoch){busy=false;controls()}}

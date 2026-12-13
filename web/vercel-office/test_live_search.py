@@ -314,3 +314,31 @@ class LiveSearchTest(unittest.TestCase):
         self.assertEqual(limited.exception.code,"http_429")
         with self.assertRaises(ValueError):
             archive_lookup(url,valid,lambda *a,**k:(b"[]","text/plain","",None))
+
+    def test_static_read_publication_metadata_is_declared_and_kept_outside_excerpt(self):
+        from live_retrieval import web_read
+        import hashlib
+        markup='<head><title>Test article</title><meta name="author" content="Nguyễn An" />'
+        markup+='<meta name="citation_author" content="Nguyễn An" /><meta name="citation_author" content="Trần Bình" />'
+        markup+='<meta property="article:author" content="https://example.org/person" />'
+        markup+='<meta property="article:published_time" content="2026-12-10T14:30:00+07:00" />'
+        markup+='<meta name="citation_publication_date" content="2026-12-10" />'
+        markup+='<meta name="citation_publication_date" content="2026-02-31" /></head>'
+        markup+='<body><meta name="author" content="Ignored" /><p>'+('Public body text. '*10)+'</p></body>'
+        def read(source):
+            def transport(url,headers,**kwargs):
+                if url.endswith('/robots.txt'):return b'User-agent: *\nAllow: /','text/plain','',None
+                return source.encode(),'text/html','','utf-8'
+            return web_read('https://example.org/public',transport,lambda _:None)
+        actual=read(markup)
+        self.assertEqual(actual["publication_metadata"],{"authors":["Nguyễn An","Trần Bình"],
+            "published_date":"2026-12-10","published_date_conflict":False,"verification":"page_declared_not_verified"})
+        self.assertEqual(actual["verification"],"retrieved_not_fact_verified")
+        self.assertNotIn("Nguyễn",actual["excerpt"])
+        self.assertEqual(actual["excerpt_sha256"],hashlib.sha256(actual["excerpt"].encode()).hexdigest())
+        without=read(markup.split('<head>',1)[0]+'<head><title>Test article</title></head>'+markup.split('</head>',1)[1])
+        self.assertNotIn("publication_metadata",without)
+        self.assertEqual(actual["excerpt_sha256"],without["excerpt_sha256"])
+        conflict=read(markup.replace('content="2026-02-31"','content="2026-12-09"'))
+        self.assertIsNone(conflict["publication_metadata"]["published_date"])
+        self.assertTrue(conflict["publication_metadata"]["published_date_conflict"])

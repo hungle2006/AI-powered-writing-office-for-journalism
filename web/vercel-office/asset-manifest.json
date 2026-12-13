@@ -193,8 +193,8 @@
     },
     {
       "path": "cloud-google.mjs",
-      "size": 22601,
-      "sha1": "231d55a62a51dcd79e9252899a2838d4379c6eb2"
+      "size": 22608,
+      "sha1": "56b3f7365dcb66e6bd1bf50b702bda4d57c14cb0"
     },
     {
       "path": "cloud-workspace-polish.css",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 24767,
-      "sha1": "66b6e2e8c6a60af05260bd336780d678f4e9735c"
+      "size": 24774,
+      "sha1": "7894a3924d542681a697e6880f4986a5356133e2"
     },
     {
       "path": "cloud.mjs",
@@ -508,8 +508,8 @@
     },
     {
       "path": "native-search-panel.mjs",
-      "size": 12978,
-      "sha1": "b46c189699332b1cc49af8706bd3014ef9b48d2d"
+      "size": 13848,
+      "sha1": "49a9246e0124add6c00b4963132b8f3d91b22eb0"
     },
     {
       "path": "office-bootstrap.mjs",
