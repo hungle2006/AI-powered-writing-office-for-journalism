@@ -74,3 +74,18 @@ has uncertain consumers, keep it until there is a specific proof.
 Method references: [GitHub's surgical refactoring guide](https://github.com/github/awesome-copilot/blob/main/skills/refactor/SKILL.md)
 and [Addy Osmani's review checkpoints](https://github.com/addyosmani/agent-skills/blob/main/skills/code-review-and-quality/SKILL.md).
 Read as guidance, not installed as a dependency or run as a script.
+
+### Project cleanup skill and orphaned stylesheet
+
+Use [office-code-cleanup](../../.agents/skills/office-code-cleanup/SKILL.md) for
+future behavior-preserving cleanup. The skill synthesizes the five linked
+public references and project constraints; it runs no third-party installers.
+
+On the `13fb13c` baseline, `craft-studio.css` had only one tracked
+reference, its release-inventory entry. The active web entrypoints did not
+request or load it in 22 browser views, including the three index modes.
+A deliberate local request was detected by the capture. Desktop packaging
+copies an explicit set of independent inputs and did not consume this
+stylesheet. No release script loads it as CSS. Removing the unused asset
+reduces the public package by 10,672 bytes and leaves one fewer manifest
+entry. Other renderer and historical resources are unchanged.
