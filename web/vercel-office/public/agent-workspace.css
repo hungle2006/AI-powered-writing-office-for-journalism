@@ -206,13 +206,13 @@ body.agent-studio #agent-workspace {
    The existing agent.mjs remains the sole owner of authentication state. */
 html body.agent-studio .agent-coordination-intro {gap:10px;}
 html body.agent-studio .agent-heading .eyebrow {font-size:12px;}
-html body.agent-studio:has(.agent-shell > #agent-auth:not([hidden])) {
+html body.agent-studio[data-agent-auth="required"] {
  height:auto;min-height:100svh;overflow-y:visible;overflow-x:clip;
 }
-html body.agent-studio .agent-shell:has(> #agent-auth:not([hidden])) {
+html body.agent-studio[data-agent-auth="required"] .agent-shell {
  flex:none;overflow:visible;gap:0;
 }
-html body.agent-studio .agent-shell:has(> #agent-auth:not([hidden])) > .agent-coordination-intro {
+html body.agent-studio[data-agent-auth="required"] .agent-shell > .agent-coordination-intro {
  display:block;
  align-self:center;
  width:min(100%,1120px);
@@ -221,13 +221,13 @@ html body.agent-studio .agent-shell:has(> #agent-auth:not([hidden])) > .agent-co
  border-radius:var(--radius-xl,24px) var(--radius-xl,24px) 0 0;
  background:#131e31;
 }
-html body.agent-studio .agent-shell:has(> #agent-auth:not([hidden])) .agent-coordination-intro .coordination-nav { display:none; }
-html body.agent-studio .agent-shell:has(> #agent-auth:not([hidden])) .agent-heading {padding:0;}
-html body.agent-studio .agent-shell:has(> #agent-auth:not([hidden])) .agent-heading h1 {
+html body.agent-studio[data-agent-auth="required"] .agent-shell .agent-coordination-intro .coordination-nav { display:none; }
+html body.agent-studio[data-agent-auth="required"] .agent-shell .agent-heading {padding:0;}
+html body.agent-studio[data-agent-auth="required"] .agent-shell .agent-heading h1 {
  font-size:clamp(25px,3vw,40px); line-height:1.14; margin:4px 0 8px;
 }
-html body.agent-studio .agent-shell:has(> #agent-auth:not([hidden])) .agent-heading p {margin:0;}
-html body.agent-studio .agent-shell > #agent-auth:not([hidden]) {
+html body.agent-studio[data-agent-auth="required"] .agent-shell .agent-heading p {margin:0;}
+html body.agent-studio[data-agent-auth="required"] .agent-shell > #agent-auth:not([hidden]) {
  display:grid;
  grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
  gap:clamp(16px,2vw,24px);
@@ -303,15 +303,15 @@ html body.agent-studio #agent-auth .agent-access-card .back-link {min-height:44p
 @media(max-width:800px) {
  html body.agent-studio .agent-heading {flex-wrap:wrap;gap:7px 12px;}
  html body.agent-studio .agent-status-group {max-width:100%;}
- html body.agent-studio .agent-shell > #agent-auth:not([hidden]) {
+ html body.agent-studio[data-agent-auth="required"] .agent-shell > #agent-auth:not([hidden]) {
   grid-template-columns:minmax(0,1fr);
  }
 }
 
 @media(max-width:480px) {
- html body.agent-studio .agent-shell:has(> #agent-auth:not([hidden])) > .agent-coordination-intro {padding:12px 14px;}
- html body.agent-studio .agent-shell:has(> #agent-auth:not([hidden])) .agent-heading h1 {font-size:24px;margin-bottom:5px;}
- html body.agent-studio .agent-shell > #agent-auth:not([hidden]) {padding:12px;gap:12px;}
+ html body.agent-studio[data-agent-auth="required"] .agent-shell > .agent-coordination-intro {padding:12px 14px;}
+ html body.agent-studio[data-agent-auth="required"] .agent-shell .agent-heading h1 {font-size:24px;margin-bottom:5px;}
+ html body.agent-studio[data-agent-auth="required"] .agent-shell > #agent-auth:not([hidden]) {padding:12px;gap:12px;}
  html body.agent-studio #agent-auth .agent-access-card {gap:9px;padding:14px;}
  html body.agent-studio #agent-auth .agent-access-card .entry-kicker > span {width:20px;height:20px;}
  html body.agent-studio #agent-auth .agent-access-card > p:not(.entry-kicker) {font-size:13px;}
