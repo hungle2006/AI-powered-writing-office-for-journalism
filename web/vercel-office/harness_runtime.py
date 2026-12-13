@@ -379,6 +379,12 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
                                      for label,_,excerpt in review_excerpts]
  if single and node['kind']=='model':
   preview['budget']={'max_calls':1,'max_input_utf8_bytes':ASSISTED_INPUT_BYTES,'max_output_tokens':ASSISTED_OUTPUT_TOKENS}
+ if node['tool']=='evidence' and 'pmcid' in spec['parameters']:
+  from scientific_fulltext import enabled, selection, fulltext_url
+  require(enabled(env),'Open-access full-text retrieval is not enabled',503)
+  pmcid,_,_,_=selection(spec['parameters'])
+  preview['external_request']={'destination':fulltext_url(pmcid),'action':'evidence',
+                               'public_value':pmcid,'data_sent':'public_identifier_only'}
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
  elif node['tool'] in ('search','citation'):
   tool=node['tool'];args=spec['parameters'];provider=args.get('registry','crossref') if tool=='search' else 'crossref'

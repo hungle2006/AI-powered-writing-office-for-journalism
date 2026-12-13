@@ -252,6 +252,9 @@ def run(project, request, *, env=os.environ):
             limitation+=" Europe PMC records without a usable DOI are omitted; no publisher or full-text links were followed."
         return {**base,"network_used":True,"registry":service,"response_sha256":digest,
                 "records":list(records.values()),"limitation":limitation}
+    if op=="evidence" and "pmcid" in data:
+        from scientific_fulltext import retrieve as retrieve_fulltext
+        return {**base,**retrieve_fulltext(data,env=env)}
     if op=="evidence" and data.get("pdf_base64") is not None:
         from scientific_formats import extract_pdf
         return {**base,**extract_pdf(data["pdf_base64"], ocr=data.get("pdf_ocr",False), page_start=data.get("ocr_page_start",1))}

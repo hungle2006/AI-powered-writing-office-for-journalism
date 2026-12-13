@@ -38,3 +38,52 @@ https://europepmc.org/RestfulWebService
 
 Release acceptance must record the actual commit, deployment and live request
 receipt before marking this registry live verified.
+
+## OA primary text intake (candidate, separate flag)
+
+The existing Evidence operation now accepts an exact approved `pmcid` (for
+example `PMC9992853`), `section_start` (1–100), `section_count` (1–4) and optional
+`expected_document_sha256`. `OFFICE_SCIENTIFIC_OA_FULLTEXT_ENABLED=1` is separately
+required; it defaults off. This is the same Scientific Runtime, Tool Registry,
+Harness durable claim and Cloud project revision path, not another crawler.
+
+The only outbound request is the documented Europe PMC fullTextXML API under the
+same fixed REST origin as metadata search. There is no redirect, proxy, key,
+provider fallback or automatic retry. No URL from the article is followed.
+Only an explicit CC BY 2.0/2.5/3.0/4.0 or CC0 1.0 URI on the article license is
+accepted; unsupported, absent or conflicting licenses require manual review.
+The returned PMCID must match the approved identifier. Author attribution and
+license remain in the receipt and explicitly imported project source.
+
+XML is limited to 2 MB, UTF-8, 50,000 elements and bounded traversal depth. Entity
+declarations and internal DTD subsets are rejected; a standard flat JATS article
+DTD declaration is removed without fetching it. The complete supported main
+article text (title, abstract, body, tables as text, back matter/references) is
+normalized and hashed before selecting contiguous blocks. No middle or tail is
+silently discarded. Oversized documents or selected receipts are held with an
+explicit error. Figures, external supplements and publisher pages are not
+retrieved. Table structure is represented as rows/cells, not scientifically
+validated values; complex mathematics and graphics still require original review.
+
+Receipts contain raw XML and normalized-document SHA256, source/retrieval URLs,
+license, author attribution, timestamp and exact block offsets. Subsequent block
+requests may bind the expected document hash to detect changed source text.
+XML page numbers are `null`; offsets are not presented as PDF page references.
+The Cloud controls can explicitly add selected text plus attribution into the
+existing source draft; the owner still saves a project revision before Agent use.
+This neither verifies claims nor automatically dispatches an AI task. Long direct
+model handoffs remain subject to the existing exact-context budget; use saved
+project retrieval to select relevant excerpts rather than silently truncating.
+
+The example is an education/computational methods article. No biological protocol
+or hazardous-topic example is needed for this intake acceptance.
+
+Official API and reuse documentation:
+https://europepmc.org/RestfulWebService and https://europepmc.org/Copyright.
+
+Status: **IMPLEMENTED_NOT_VERIFIED** for live Production OA retrieval. Controlled
+XML, transport, license, consent, version/hash, partitioning, imported-source and
+real SQLite/Worker claim tests are distinct from a successful upstream response.
+Keep the flag off until an actual lawful source receipt is observed on the exact
+deployment. The upstream unavailability seen on metadata does not authorize a
+publisher fallback or automatic replay.
