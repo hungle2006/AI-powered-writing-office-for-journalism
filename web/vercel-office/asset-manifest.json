@@ -438,8 +438,8 @@
     },
     {
       "path": "harness.html",
-      "size": 22500,
-      "sha1": "82cdc934073f143f37848ba39bbafb8ca6d1b825"
+      "size": 22609,
+      "sha1": "749dcd556b8513560ad12fca58a5285011986b04"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -498,8 +498,23 @@
     },
     {
       "path": "index.html",
-      "size": 24768,
-      "sha1": "27f329d2a662857d1674a6d8ee5010b25501dd7e"
+      "size": 24947,
+      "sha1": "9676152c9b01d19c20c161aa975406e314018b9b"
+    },
+    {
+      "path": "intelligence.css",
+      "size": 2938,
+      "sha1": "d59fd2519d19dcbe7fb8bf930fdecd96dea7fb04"
+    },
+    {
+      "path": "intelligence.html",
+      "size": 2693,
+      "sha1": "1afd2edabe039d501cdeaea3b456719c26aca51e"
+    },
+    {
+      "path": "intelligence.mjs",
+      "size": 5499,
+      "sha1": "a440a9a558f11771f4215798ad9a45168afd1cf3"
     },
     {
       "path": "live-ai.css",

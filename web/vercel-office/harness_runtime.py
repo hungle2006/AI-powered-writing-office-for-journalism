@@ -142,6 +142,12 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  def session_visible(row):return row.get('scope') not in ('working','session') or row.get('session_id')==session_id
  if action in MUTATIONS:require(d.get('expected_owner')==owner and d.get('consent') is True,'Xác nhận đúng tài khoản và thao tác',409)
  if action=='overview':return call('ai_workflow_runtime_overview')
+ if action=='intelligence':
+  from agent_workspaces import snapshot
+  # Validate before touching storage; account_ai has already resolved the owner.
+  role=d.get('agent_id')
+  require(role is None or role in ROLE_IDS,'Unknown Agent workspace')
+  return snapshot(role,catalogue(env,owner),call('ai_workflow_runtime_overview'))
  if action=='list':return call('ai_workflow_runtime_list')
  if action.startswith('memory_'):
   pid=identifier(d.get('project_id'));call('get',id=pid)
