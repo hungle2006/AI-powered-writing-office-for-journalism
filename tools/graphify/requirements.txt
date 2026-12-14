@@ -1,0 +1,2 @@
+# Official Graphify CLI + SQL grammar, development only.
+graphifyy[sql] @ git+https://github.com/Graphify-Labs/graphify.git@8eb5e25e13da200fd8bef51aa07a45626f690acc
