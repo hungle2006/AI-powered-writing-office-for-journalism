@@ -29,6 +29,22 @@ export async function researchRunnerJournal(db,env,owner,d,now){
     AND workflow_sha=? AND expires_at>?`,owner,d.destination_sha256,d.workflow_sha,now).first();
   return {checkpoint};
  }
+ if(d.action==='research_runner_checkpoint_cancel_claim'){
+  exact('destination_sha256','workflow_sha','query_sha256','upstream_run_id');
+  const {destination_sha256,workflow_sha,query_sha256,upstream_run_id}=d;
+  if(![destination_sha256,query_sha256].every(sha256)||!gitSha(workflow_sha)||
+     !Number.isSafeInteger(upstream_run_id)||upstream_run_id<=0)fail(400,'Biên nhận runner không hợp lệ');
+  // Consume the exact cancel intent once before any upstream POST. The marker
+  // survives a lost response and does not imply that the run was cancelled.
+  const row=await q(`INSERT INTO research_runner_cancel_intents(owner_id,attempt_id)
+   SELECT owner_id,attempt_id FROM research_runner_checkpoints
+   WHERE owner_id=? AND destination_sha256=? AND workflow_sha=? AND query_sha256=?
+    AND upstream_run_id=? AND dispatch_state='run_known' AND expires_at>?
+   ON CONFLICT(owner_id) DO UPDATE SET attempt_id=excluded.attempt_id
+   WHERE research_runner_cancel_intents.attempt_id<>excluded.attempt_id
+   RETURNING attempt_id`,owner,destination_sha256,workflow_sha,query_sha256,upstream_run_id,now).first();
+  return {claimed:!!row};
+ }
  if(d.action==='research_runner_checkpoint_finish'){
   exact('attempt_id','upstream_run_id');
   if(!sha256(d.attempt_id)||!Number.isSafeInteger(d.upstream_run_id)||d.upstream_run_id<=0)fail(400,'Biên nhận runner không hợp lệ');

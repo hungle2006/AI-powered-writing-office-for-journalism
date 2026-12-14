@@ -322,3 +322,37 @@ class RunnerTest(unittest.TestCase):
             for invalid in ("/actions/runs/42/force-cancel","/actions/workflows/office-research.yml/dispatches"):
                 with self.assertRaises(r.RunnerProblem):
                     r.api("owner/private","token",invalid,"POST")
+
+    def test_durable_cancel_consumes_permit_once_and_never_falls_back(self):
+        env={**ENV,r.JOURNAL_FLAG:"1"}
+        qhash="c"*64
+        ticket=r.tracking_ticket(OWNER,"owner/private","b"*40,42,qhash,1750,bytes.fromhex("a"*64))
+        data={"action":"search_runner_cancel","expected_owner":OWNER,"consent":True,"ticket":ticket}
+        calls=[]
+        def transport(repo,token,path,*args,**kw):
+            if path=="/actions/runs/42":
+                return {"id":42,"head_sha":"b"*40,"workflow_id":9,"event":"workflow_dispatch","run_attempt":1,"status":"in_progress"}
+            if path=="/actions/runs/42/cancel":
+                calls.append("post")
+                return {"accepted":True}
+            return start_preflight(repo,path)
+        # Derive workflow id from the existing helper, not a fabricated run.
+        original=transport
+        def transport(repo,token,path,*args,**kw):
+            if path=="/actions/runs/42":
+                info=start_preflight(repo,"/actions/workflows/"+r.WORKFLOW)
+                return {"id":42,"head_sha":"b"*40,"workflow_id":info["id"],"event":"workflow_dispatch","run_attempt":1,"status":"in_progress"}
+            return original(repo,token,path,*args,**kw)
+        def journal(operation,**fields):
+            self.assertEqual(operation,"cancel_claim")
+            self.assertEqual(fields,{"destination_sha256":r.text_sha256("owner/private"),"workflow_sha":"b"*40,"query_sha256":qhash,"upstream_run_id":42})
+            calls.append("permit")
+            return {"claimed":calls.count("permit")==1}
+        first=r.dispatch(data["action"],data,OWNER,env,transport,clock=lambda:100,journal=journal)
+        second=r.dispatch(data["action"],data,OWNER,env,transport,clock=lambda:100,journal=journal)
+        self.assertEqual(first["status"],"cancel_requested")
+        self.assertEqual(second["status"],"cancel_unknown")
+        self.assertEqual(calls,["permit","post","permit"])
+        with self.assertRaises(r.RunnerProblem):
+            r.dispatch(data["action"],data,OWNER,env,transport,clock=lambda:100)
+        self.assertEqual(calls,["permit","post","permit"])

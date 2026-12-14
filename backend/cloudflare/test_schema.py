@@ -9,7 +9,7 @@ for _ in range(2):
     for name in ('migration-ai-ledger.sql', 'migration-devices.sql', 'migration-ai-tasks.sql', 'migration-ai-reviews.sql',
                  'migration-ai-workflows.sql', 'migration-workflow-runtime.sql', 'migration-workflow-background.sql',
                  'migration-workflow-background-model.sql', 'migration-ai-provider-admission.sql', 'migration-research-runner-claims.sql',
-                 'migration-research-runner-checkpoints.sql'):
+                 'migration-research-runner-checkpoints.sql', 'migration-research-runner-cancel-intents.sql'):
         db.executescript(pathlib.Path(__file__).with_name(name).read_text())
 assert db.execute("SELECT id, owner_id, payload, revision FROM projects").fetchall() == baseline
 assert db.execute("PRAGMA integrity_check").fetchall() == [('ok',)]
@@ -55,3 +55,16 @@ assert db.execute(finish, (43, "a", attempt, 102)).rowcount == 0
 assert db.execute("SELECT upstream_run_id FROM research_runner_checkpoints WHERE owner_id='a'").fetchone() == (42,)
 assert db.execute("SELECT COUNT(*) FROM research_runner_claims").fetchone() == (0,)
 print("Durable research checkpoint schema, expiry, owner predicate and fenced receipt PASS")
+
+# This marker can never outlive deletion of the parent research checkpoint.
+for owner, marker in (("b", attempt), ("a", "not-a-digest")):
+    try:
+        db.execute("INSERT INTO research_runner_cancel_intents VALUES(?,?)", (owner, marker))
+    except sqlite3.IntegrityError:
+        pass
+    else:
+        raise AssertionError("Invalid cancellation marker accepted")
+db.execute("INSERT INTO research_runner_cancel_intents VALUES(?,?)", ("a", attempt))
+db.execute("DELETE FROM research_runner_checkpoints WHERE owner_id='a'")
+assert db.execute("SELECT COUNT(*) FROM research_runner_cancel_intents").fetchone() == (0,)
+print("Cancellation marker scope, validation and cascade PASS")

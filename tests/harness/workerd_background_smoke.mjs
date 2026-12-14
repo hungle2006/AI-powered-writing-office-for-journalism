@@ -21,7 +21,7 @@ const names=['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
  'migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
  'migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql',
  'migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-research-runner-claims.sql',
- 'migration-research-runner-checkpoints.sql'];
+ 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql'];
 const statements=JSON.parse(execFileSync('python',['-c',`
 import json, sqlite3, sys
 from pathlib import Path
@@ -149,7 +149,23 @@ try{
  const scope={destination_sha256:winner.destination_sha256,workflow_sha:winner.workflow_sha};
  const recoverRunner=(scopeOverride={})=>journalCall('recover',secondToken,{...scope,...scopeOverride});
  assert.deepEqual(await recoverRunner(),{checkpoint:{dispatch_state:'unknown',upstream_run_id:null,expires_at:reopenedUnknown.expires_at,query_sha256:null}});
+ const cancellation={destination_sha256:winner.destination_sha256,workflow_sha:winner.workflow_sha,
+  query_sha256:winner.query_sha256,upstream_run_id:42};
+ const cancelRunner=(token_hash=ownerToken,extra={},status=200)=>
+  journalCall('cancel_claim',token_hash,{...cancellation,...extra},status);
+ assert.deepEqual(await cancelRunner(),{claimed:false},'An unknown dispatch cannot obtain a cancel permit');
  assert.deepEqual(await journalFinish(winner,42),{recorded:true,expires_at:reopenedUnknown.expires_at});
+ await cancelRunner(ownerToken,{expected_owner:other},409);
+ await cancelRunner('8'.repeat(64),{},401);
+ await cancelRunner(ownerToken,{upstream_run_id:Number.MAX_SAFE_INTEGER+1},400);
+ for(const changed of [{upstream_run_id:43},{workflow_sha:'e'.repeat(40)},
+      {destination_sha256:'e'.repeat(64)},{query_sha256:'e'.repeat(64)}]){
+  assert.deepEqual(await cancelRunner(ownerToken,changed),{claimed:false});
+ }
+ const cancellationRace=await Promise.all([cancelRunner(ownerToken),cancelRunner(secondToken)]);
+ assert.equal(cancellationRace.filter(x=>x.claimed).length,1);
+ const cancelMarker=await db.prepare('SELECT * FROM research_runner_cancel_intents').first();
+ assert.deepEqual(cancelMarker,{owner_id:owner,attempt_id:winner.attempt_id});
  assert.deepEqual(await journalFinish(winner,43),{recorded:false});
 
  const call=(action,extra={},who=owner,at=now)=>runtimeAction(db,env,who,{action:'ai_workflow_runtime_'+action,workflow_id:wid,...extra},at);
@@ -237,16 +253,23 @@ try{
   expires_at:reopenedUnknown.expires_at,query_sha256:winner.query_sha256}});
  assert.deepEqual(await recoverRunner({destination_sha256:'f'.repeat(64)}),{checkpoint:null});
  assert.deepEqual(await recoverRunner({workflow_sha:'f'.repeat(40)}),{checkpoint:null});
+ assert.deepEqual(await cancelRunner(secondToken),{claimed:false},'Restart and lost response must not reopen cancel permit');
  await q('UPDATE research_runner_checkpoints SET created_at=?, expires_at=? WHERE owner_id=?',now-1801,now-1,owner);
  await q('UPDATE research_runner_claims SET expires_at=? WHERE owner_id=?',now-1,owner);
  assert.deepEqual(await journalCall('get',secondToken),{checkpoint:null});
  assert.deepEqual(await recoverRunner(),{checkpoint:null});
  assert.deepEqual(await journalFinish(winner,44),{recorded:false});
+ assert.deepEqual(await cancelRunner(),{claimed:false});
  assert.deepEqual(await journalCall('claim',secondToken,winner),{claimed:false},'Expired attempt ID cannot claim its own replacement');
  assert.deepEqual(await journalCall('claim',secondToken,nextAttempt),{claimed:true});
  assert.deepEqual(await journalFinish(winner,45),{recorded:false},'Stale receipt cannot change a replacement attempt');
  assert.equal((await journalCall('get',ownerToken)).checkpoint.attempt_id,nextAttempt.attempt_id);
- console.log('PASS signed runner journal: atomic rollback, legacy interoperability, session recovery, and fenced expiry');
+ const nextCheckpoint=(await journalCall('get',ownerToken)).checkpoint;
+ assert.deepEqual(await journalFinish(nextAttempt,50),{recorded:true,expires_at:nextCheckpoint.expires_at});
+ assert.deepEqual(await cancelRunner(),{claimed:false},'Old run cannot acquire a permit for the new attempt');
+ assert.deepEqual(await cancelRunner(secondToken,{upstream_run_id:50}),{claimed:true});
+ assert.deepEqual(await cancelRunner(ownerToken,{upstream_run_id:50}),{claimed:false});
+ console.log('PASS signed runner journal: rollback, session recovery, expiry and one-shot cancellation across devices');
  worker=await mf.getWorker();
  const reopened=(await recovery('get')).workflow;
  const byName=flow=>Object.fromEntries(flow.nodes.map(node=>[node.task_id,node]));

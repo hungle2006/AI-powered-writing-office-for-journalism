@@ -147,7 +147,7 @@ export async function dispatch(d,db,env,ctx){
    WHERE research_runner_claims.expires_at<=? RETURNING expires_at`,owner,now+1800,now).first();
   return {claimed:!!row};
  }
- if(['research_runner_checkpoint_get','research_runner_checkpoint_claim','research_runner_checkpoint_finish','research_runner_checkpoint_recover'].includes(action))return researchRunnerJournal(db,env,owner,d,now);
+ if(['research_runner_checkpoint_get','research_runner_checkpoint_claim','research_runner_checkpoint_finish','research_runner_checkpoint_recover','research_runner_checkpoint_cancel_claim'].includes(action))return researchRunnerJournal(db,env,owner,d,now);
  if(action==='ai_provider_reserve')return providerAdmission(db,env,owner,d,now);
  if(['ai_decision_bind_task','ai_decision_bind','ai_decision_reserve','ai_decision_finish','ai_decision_get','ai_decision_list','ai_decision_cache','ai_decision_delete'].includes(action))return decisionAction(db,env,owner,d,now);
  if(action.startsWith('ai_workflow_runtime_')||action.startsWith('ai_workflow_memory_')||['ai_workflow_create','ai_workflow_get','ai_workflow_list'].includes(action)){

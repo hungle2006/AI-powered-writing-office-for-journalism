@@ -234,6 +234,16 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
             return {"status":"cancelled" if r.get("conclusion")=="cancelled" else "already_finished","run_id":run}
         if state not in ("queued","requested","waiting","pending","in_progress"):
             return {"status":"unknown","run_id":run}
+        # A durable dispatch must consume the exact cross-device cancel permit.
+        # Never fall back to a legacy cancellation after an uncertain permit.
+        if durable:
+            if journal is None:raise RunnerProblem(503,"Chưa có checkpoint điều phối runner")
+            permit=journal("cancel_claim",destination_sha256=text_sha256(repo),
+                           workflow_sha=sha,query_sha256=t["query_sha256"],upstream_run_id=run)
+            if not isinstance(permit,dict) or set(permit)!={"claimed"} or type(permit["claimed"]) is not bool:
+                raise RunnerProblem(502,"Không xác minh được quyền hủy runner")
+            if not permit["claimed"]:
+                return {"status":"cancel_unknown","run_id":run}
         # Normal cancellation only. An accepted request is not a terminal job
         # state. Any ambiguous response must be reconciled by a read, never POSTed again.
         try:
