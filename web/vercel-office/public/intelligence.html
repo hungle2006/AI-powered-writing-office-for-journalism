@@ -1,6 +1,88 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1428"><title>Agent Intelligence Center · AI Writing Office</title><link rel="stylesheet" href="./intelligence.css?v=1"></head>
-<body><a class="skip" href="#main">Đến nội dung chính</a><header><a href="./">AI Writing Office</a><nav aria-label="Điều hướng"><a href="./harness.html">Điều phối</a><a href="./agent.html">Giao việc</a><a href="./graphify.html">Graphify</a><a href="./cloud.html">Cloud</a></nav></header>
-<main id="main"><div class="heading"><div><p class="eyebrow">NAVY BLUE STUDIO / AGENT WORKSPACES</p><h1>Agent Intelligence Center</h1><p>Hồ sơ, quyền công cụ và công việc đã lưu của 12 nhân sự.</p></div><button id="refresh" type="button">Làm mới</button></div><p id="status" role="status" aria-live="polite">Đang xác minh phiên đăng nhập…</p><p id="auth" hidden><a href="./cloud.html">Đăng nhập Google tại Cloud</a></p>
-<section id="workspace" hidden><div id="metrics" class="metrics"></div><div class="layout"><aside><label for="filter">Tìm nhân sự</label><input id="filter" type="search" maxlength="80" placeholder="Tên hoặc vai trò"><div id="roster" aria-label="12 nhân sự"></div></aside><section aria-labelledby="agent-name"><div class="profile-head"><div><p class="eyebrow">WORKSPACE</p><h2 id="agent-name" tabindex="-1"></h2><p id="agent-role"></p></div><a href="./harness.html">Mở điều phối →</a></div><div id="profile"></div><section class="panel"><h3>Công việc gần đây</h3><p>Chỉ hiển thị các bước của nhân sự đang chọn trong tối đa 100 bước gần nhất của tài khoản. Đây là checkpoint công việc, không phải toàn bộ phiên trò chuyện.</p><label for="state">Trạng thái</label><select id="state"><option value="">Tất cả</option><option value="completed">Hoàn thành</option><option value="waiting_approval">Chờ duyệt</option><option value="retryable_error">Lỗi / chưa rõ kết quả</option><option value="failed">Thất bại</option></select><div id="tasks"></div></section>
-<section id="experience" class="panel" hidden><h3>Kinh nghiệm từ checkpoint</h3><p id="experience-status" role="status"></p><pre id="experience-preview" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><label><input id="experience-consent" type="checkbox"> Tôi đã đọc và đồng ý lưu đúng bản ghi này cho nhân sự, trong dự án nguồn, tối đa 7 ngày. Nội dung là quan sát vận hành, không phải bằng chứng khoa học.</label><p><button id="experience-save" type="button" disabled>Lưu kinh nghiệm đã xem</button></p></section><section class="panel"><h3>Kỹ năng và kinh nghiệm</h3><p>Có thể đề xuất kinh nghiệm từ checkpoint bằng nút trong từng công việc. Thống kê mô tả được tính lại trước khi lưu; các kết quả khác chỉ là ứng viên. Kho kỹ năng và quy trình phê duyệt kỹ năng chưa triển khai. Chưa đo hiệu quả có / không có kỹ năng.</p><p>Quản lý bộ nhớ theo dự án và phiên hiện có tại <a href="./harness.html">Điều phối Harness → Ghi nhớ</a>.</p></section></section></div></section></main><script type="module" src="./intelligence.mjs?v=2"></script></body></html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Trung tâm Điều phối · AI Writing Office</title>
+  <link rel="stylesheet" href="./intelligence.css?v=workbench-3">
+</head>
+<body>
+<a class="skip" href="#main">Đến nội dung chính</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./index.html#dashboard"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m4-10h4m-4 4h4"/></svg></span> AI Writing Office</a>
+    <nav aria-label="Điều hướng"><a href="./harness.html">Harness</a><a href="./agent.html">Giao việc</a><a href="./graphify.html">Graphify</a><a href="./cloud.html">Cloud</a></nav>
+  </div>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">KHÔNG GIAN NHÂN SỰ</p>
+      <h1 id="page-title">Trung tâm Điều phối</h1>
+      <p>Chọn một nhân sự, mở từng bước công việc để xem kết quả và các thông tin đã ghi nhận.</p>
+    </div>
+    <svg class="hero-mark" aria-hidden="true" viewBox="0 0 150 90"><rect x="51" y="23" width="88" height="48" rx="10"/><rect x="12" y="31" width="53" height="40" rx="9"/><path d="M76 38h41M76 47h32M76 56h23m-53-9h-7m-5 6h-10"/><circle cx="25" cy="41" r="3"/></svg>
+  </section>
+  <div class="status-bar">
+    <p id="status" role="status" aria-live="polite">Đang xác minh phiên đăng nhập…</p>
+    <button id="refresh" class="quiet" type="button">Làm mới</button>
+  </div>
+  <section id="auth" class="panel auth" hidden>
+    <h2>Đăng nhập để xem không gian riêng</h2>
+    <p>Hồ sơ và lịch sử công việc chỉ hiển thị cho chủ tài khoản.</p>
+    <a class="button primary" href="./cloud.html">Đăng nhập Google tại Cloud <span aria-hidden="true">↗</span></a>
+  </section>
+  <section id="workspace" aria-label="Không gian nhân sự" hidden>
+    <div id="metrics" class="metrics" aria-label="Tổng quan trong phạm vi dữ liệu"></div>
+    <div class="layout">
+      <aside class="panel roster-panel" aria-labelledby="roster-title">
+        <h2 id="roster-title">Nhân sự <span id="roster-count" class="count"></span></h2>
+        <label for="filter">Tìm nhân sự</label>
+        <input id="filter" type="search" maxlength="80" placeholder="Tên hoặc vai trò">
+        <div id="roster" aria-label="Danh sách nhân sự"></div>
+        <div class="roster-mobile"><label for="agent-select">Nhân sự đang xem</label><select id="agent-select"></select></div>
+        <p id="roster-empty" class="muted" hidden>Không có nhân sự phù hợp.</p>
+      </aside>
+      <div class="workspace-column">
+        <section class="panel profile-head" aria-labelledby="agent-name">
+          <span id="agent-mark" class="avatar avatar-large" aria-hidden="true"></span>
+          <div class="agent-heading"><p class="eyebrow">ĐANG XEM</p><h2 id="agent-name" tabindex="-1"></h2><p id="agent-role"></p></div>
+          <a class="button quiet" href="./harness.html">Mở Harness <span aria-hidden="true">↗</span></a>
+        </section>
+        <section class="panel work-panel" aria-labelledby="task-title">
+          <h2 id="task-title">Công việc gần đây</h2>
+          <p class="section-description">Các bước của nhân sự đang chọn, trong tối đa 100 bước đã lưu gần nhất của tài khoản.</p>
+          <div class="filters">
+            <div><label for="task-search">Tìm bước công việc</label><input id="task-search" type="search" maxlength="120" placeholder="Tên hoặc mã bước"></div>
+            <div><label for="state">Trạng thái</label><select id="state"><option value="">Tất cả trạng thái</option></select></div>
+          </div>
+          <p id="task-count" class="muted" role="status"></p>
+          <div id="tasks"></div>
+          <nav id="task-pages" aria-label="Phân trang công việc" hidden>
+            <button id="prev-task" type="button" aria-label="Trang công việc trước">‹ Trước</button>
+            <span id="task-page" class="muted"></span>
+            <button id="next-task" type="button" aria-label="Trang công việc sau">Sau ›</button>
+          </nav>
+        </section>
+        <section class="panel" aria-labelledby="profile-title"><h2 id="profile-title">Hồ sơ và quyền hạn</h2><div id="profile"></div></section>
+        <details class="panel knowledge"><summary>Kỹ năng và kinh nghiệm</summary>
+          <p>Trong chi tiết của một bước đã có checkpoint, bạn có thể xem bản đề xuất trước khi quyết định lưu. Thống kê mô tả được tính lại; kết quả khác chỉ là ứng viên. Kho kỹ năng và phép thử so sánh hiệu quả chưa triển khai.</p>
+          <a href="./harness.html">Quản lý bộ nhớ trong Harness ↗</a>
+        </details>
+      </div>
+    </div>
+  </section>
+  <div id="experience-slot" hidden>
+    <section id="experience" class="experience" aria-labelledby="experience-title" hidden>
+      <h3 id="experience-title" tabindex="-1">Xem trước kinh nghiệm</h3>
+      <p id="experience-status" role="status"></p>
+      <pre id="experience-preview" tabindex="0" aria-label="Toàn bộ bản ghi đề xuất" hidden></pre>
+      <label class="consent"><input id="experience-consent" type="checkbox" disabled><span>Tôi đã đọc và đồng ý lưu đúng bản ghi này cho nhân sự trong dự án nguồn, tối đa 7 ngày. Đây là ghi chú vận hành, không phải bằng chứng khoa học.</span></label>
+      <button id="experience-save" class="primary" type="button" disabled>Lưu kinh nghiệm đã xem</button>
+    </section>
+  </div>
+</main>
+<script type="module" src="./intelligence.mjs?v=workbench-3"></script>
+</body>
+</html>
