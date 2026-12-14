@@ -76,7 +76,7 @@ def checked(env,transport=api):
     if not isinstance(obj,dict) or obj.get("type")!="commit" or obj.get("sha")!=sha:
         raise RunnerProblem(409,"Phiên bản runner đã thay đổi")
     wf=transport(repo,token,"/actions/workflows/"+WORKFLOW)
-    if not isinstance(wf,dict) or wf.get("path")!=".github/workflows/"+WORKFLOW or wf.get("state")!="active" or type(wf.get("id")) is not int or wf["id"]<1:
+    if not isinstance(wf,dict) or wf.get("path")!=".github/workflows/"+WORKFLOW or wf.get("state")!="active" or not valid_run(wf.get("id")):
         raise RunnerProblem(503,"Workflow runner chưa khả dụng")
     return repo,token,key,sha,wf["id"]
 
@@ -93,7 +93,7 @@ def unseal(ticket,key,owner,repo,sha,now):
         data=json.loads(raw)
         if (not isinstance(data,dict) or set(data)!={"owner","repo","sha","run","query_sha256","expires"} or
             data["owner"]!=owner or data["repo"]!=repo or data["sha"]!=sha or
-            type(data["run"]) is not int or data["run"]<1 or type(data["expires"]) is not int
+            not valid_run(data["run"]) or type(data["expires"]) is not int
             or not isinstance(data["query_sha256"],str) or not re.fullmatch(r"[0-9a-f]{64}",data["query_sha256"])):
             raise ValueError()
     except (ValueError,TypeError,KeyError,UnicodeError,RecursionError):
@@ -228,7 +228,10 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
     t=unseal(data["ticket"],key,owner,repo,sha,int(clock()))
     repo,token,key,sha,wf=checked(env,transport)
     run=t["run"];r=transport(repo,token,"/actions/runs/"+str(run))
-    if not isinstance(r,dict) or r.get("id")!=run or r.get("head_sha")!=sha or r.get("workflow_id")!=wf or r.get("event")!="workflow_dispatch" or type(r.get("run_attempt")) is not int or r["run_attempt"]!=1:
+    if (not isinstance(r,dict) or not valid_run(r.get("id")) or r["id"]!=run
+        or not valid_run(r.get("workflow_id")) or r["workflow_id"]!=wf
+        or r.get("head_sha")!=sha or r.get("event")!="workflow_dispatch"
+        or type(r.get("run_attempt")) is not int or r["run_attempt"]!=1):
         raise RunnerProblem(409,"Job không khớp phiên bản được duyệt")
     state=r.get("status")
     if action=="search_runner_cancel":
@@ -270,12 +273,13 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
     matching=[row for row in rows if row.get("name")=="office-result"]
     if len(matching)!=1:raise RunnerProblem(502,"Không có đúng một kết quả hợp lệ")
     artifact=matching[0]
-    if (type(artifact.get("id")) is not int or artifact["id"]<1
+    if (not valid_run(artifact.get("id"))
         or type(artifact.get("size_in_bytes")) is not int or not 0<artifact["size_in_bytes"]<=MAX
         or type(artifact.get("expired")) is not bool):
         raise RunnerProblem(502,"Thông tin kết quả không hợp lệ")
     source=artifact.get("workflow_run")
-    if source is not None and (not isinstance(source,dict) or source.get("id")!=run or source.get("head_sha")!=sha):
+    if source is not None and (not isinstance(source,dict) or not valid_run(source.get("id"))
+                               or source["id"]!=run or source.get("head_sha")!=sha):
         raise RunnerProblem(409,"Kết quả không thuộc job được duyệt")
     if artifact["expired"]:return {"status":"expired","run_id":run}
     digest=artifact.get("digest")

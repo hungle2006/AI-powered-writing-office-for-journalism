@@ -231,6 +231,23 @@ class RunnerTest(unittest.TestCase):
                 self.assertEqual(err.exception.status,code)
                 if code==410:self.assertIn("chưa xác định trạng thái job",str(err.exception))
 
+    def test_noninteger_runner_identity_cannot_authorize_status_or_cancel(self):
+        key=bytes.fromhex("a"*64)
+        ticket=r.seal({"owner":OWNER,"repo":"owner/private","sha":"b"*40,"run":42,
+                       "query_sha256":"c"*64,"expires":10},key)
+        for action in ("search_runner_result","search_runner_cancel"):
+            data={"action":action,"expected_owner":OWNER,"consent":True,"ticket":ticket}
+            for change in ({"id":42.0},{"workflow_id":9.0},{"run_attempt":True}):
+                def transport(repo,token,path,*args,**kwargs):
+                    self.assertFalse(args or kwargs)
+                    if path=="/actions/runs/42":
+                        return {"id":42,"head_sha":"b"*40,"workflow_id":9,"run_attempt":1,
+                                "event":"workflow_dispatch","status":"in_progress",**change}
+                    return start_preflight(repo,path)
+                with self.subTest(action=action,change=change),self.assertRaises(r.RunnerProblem) as err:
+                    r.dispatch(action,data,OWNER,ENV,transport,clock=lambda:9)
+                self.assertEqual(err.exception.status,409)
+
     def test_runner_artifact_must_be_for_this_run_and_match_reported_digest(self):
         query_hash="c"*64
         buf=io.BytesIO()
@@ -250,6 +267,8 @@ class RunnerTest(unittest.TestCase):
             ([artifact],payload+b"extra",502,1),
             ([{**artifact,"expired":True}],payload,"expired",0),
             ([{**artifact,"workflow_run":{"id":43,"head_sha":"b"*40}}],payload,409,0),
+            ([{**artifact,"workflow_run":{"id":42.0,"head_sha":"b"*40}}],payload,409,0),
+            ([{**artifact,"id":r.MAX_RUN_ID+1}],payload,502,0),
             ([{**artifact,"digest":"md5:invalid"}],payload,502,0),
             ([artifact,{**artifact,"expired":True}],payload,502,0),
             ([None,artifact],payload,502,0),
