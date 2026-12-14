@@ -73,6 +73,7 @@ function readSourceLabel(target, receipt) {
   if (verification==='retrieved_not_fact_verified') {
     if (kind==='web' && method==='public_static_http' && url===ident) return 'Nội dung tĩnh từ website';
     if (kind==='wiki' && method===undefined && url==='https://vi.wikipedia.org/?curid='+ident) return 'Đoạn giới thiệu Wikipedia';
+    if (kind==='pmc-ncbi' && method==='ncbi_pmc_oai_getrecord' && url==='https://pmc.ncbi.nlm.nih.gov/articles/'+ident+'/') return 'Đoạn trích toàn văn qua NCBI PubMed Central';
     if (kind==='pmc' && method===undefined && url==='https://europepmc.org/articles/'+ident) return 'Đoạn trích toàn văn qua Europe PMC';
   }
   return null;
@@ -85,8 +86,8 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
   const result = $('native-search-result');
   const mode = $('native-search-mode');
   const readForm=$('native-search-read-form'), readInput=$('native-search-read-target'), readConsent=$('native-search-read-consent'), readRun=$('native-search-read-run');
-  const warcNote=$('native-search-warc-note');
-  let readApproved=null,archiveReady=false;
+  const warcNote=$('native-search-warc-note'),ncbiNote=$('native-search-ncbi-note');
+  let readApproved=null,archiveReady=false,ncbiReady=false;
   let owner = '', busy = false, ready = false, approved = null, providers = [];
   const live = () => mode.value === 'live';
   const runner = () => mode.value === 'runner';
@@ -145,6 +146,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     if(runner()&&checkpoint)run.disabled=true;
     readForm.hidden=!ready||!live();
     warcNote.hidden=!archiveReady||readForm.hidden;
+    ncbiNote.hidden=!ncbiReady||readForm.hidden;
     readInput.disabled=readConsent.disabled=!ready||!live()||busy||sharedBusy();
     readRun.disabled=readInput.disabled||!readApproved||readApproved!==readInput.value.trim();
   }
@@ -163,7 +165,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     ready = false;
     providers = [];checkpoint=restore();runnerDestination='';
     if(checkpoint)mode.value='runner';
-    archiveReady=false;readApproved=null;readInput.value='';readConsent.checked=false;
+    archiveReady=false;ncbiReady=false;readApproved=null;readInput.value='';readConsent.checked=false;
     input.value = '';
     cancelConsent.checked=false;
     status.textContent = runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.';
@@ -174,12 +176,12 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     return 'Không kết nối được Search Server hoặc tài khoản chưa được cấp quyền. Chưa có truy vấn nào được gửi lại.';
   }
 
-  mode.onchange = () => { archiveReady=false;cancelConsent.checked=false;ready=false; providers=[];runnerDestination='';readApproved=null;readInput.value='';readConsent.checked=false; status.textContent=runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.'; reset(); };
+  mode.onchange = () => { archiveReady=false;ncbiReady=false;cancelConsent.checked=false;ready=false; providers=[];runnerDestination='';readApproved=null;readInput.value='';readConsent.checked=false; status.textContent=runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.'; reset(); };
 
   check.onclick = async () => {
     if (check.disabled) return;
     const epoch = sessionEpoch;
-    ready = false;archiveReady=false;readApproved=null;readConsent.checked=false;
+    ready = false;archiveReady=false;ncbiReady=false;readApproved=null;readConsent.checked=false;
     busy = true;
     reset();
     status.textContent = 'Đang kiểm tra Search Server…';
@@ -193,7 +195,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
         runnerDestination=response.destination;ready=true;
         status.textContent=unexpired()?runnerHint():'Đã xác minh workflow riêng, chưa xác minh máy đang online. Đích nhận từ khóa công khai: '+runnerDestination+'.';
       } else if (isLive && response?.enabled===true && response.storage==='none' && validProviderList(response.providers)) {
-        providers=[...response.providers];ready=true;archiveReady=response.archive_read===true;
+        providers=[...response.providers];ready=true;archiveReady=response.archive_read===true;ncbiReady=response.ncbi_pmc_read===true;
         status.textContent='Nguồn được cấu hình: '+providers.map(providerName).join(', ')+'. Chưa kiểm tra phản hồi. Chỉ gửi từ khóa công khai và không lưu kho.';
       } else if (!isLive && response?.enabled === true && Number.isSafeInteger(response.pages) && response.pages >= 0) {
         ready = true;
@@ -282,7 +284,8 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     const value=readInput.value.trim();
     const normal=/^(wiki:[1-9][0-9]{0,11}|pmc:PMC[1-9][0-9]{0,9}|(?:web|archive):https:\/\/\S+|oa:10\.\d{4,9}\/\S+)$/.test(value);
     const archive=archiveReady&&/^warc:CC-MAIN-20[0-9]{2}-[0-9]{2}:[0-9]{14}:https:\/\/[^?*#\s]+$/.test(value);
-    readApproved=readConsent.checked&&value.length<=2060&&(normal||archive)?value:null;
+    const ncbi=ncbiReady&&/^pmc-ncbi:PMC[1-9][0-9]{0,9}$/.test(value);
+    readApproved=readConsent.checked&&value.length<=2060&&(normal||archive||ncbi)?value:null;
     controls();
   };
   readRun.onclick=async()=>{

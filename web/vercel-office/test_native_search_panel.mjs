@@ -357,3 +357,26 @@ test('lookup is not evidence; a mismatched receipt clears previous output withou
  }
  assert.equal(calls.length,3);
 });
+
+test('official NCBI read is opt-in and never substitutes for a Europe PMC read',async()=>{
+ const target='pmc-ncbi:PMC9992853';
+ for(const ncbi_pmc_read of [false,true]){
+  const calls=[];
+  const {panel,n}=fixture(async(name,data)=>{
+   calls.push([name,data]);
+   if(name==='search_live_status')return {enabled:true,providers:['europepmc'],storage:'none',ncbi_pmc_read};
+   return {schema:'office.live-read.v1',target,storage:'none',receipt:{
+    method:'ncbi_pmc_oai_getrecord',title:'Education',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9992853/',
+    excerpt:'Fixture',verification:'retrieved_not_fact_verified'}};
+  });
+  panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
+  n('read-target').value=target;n('read-target').oninput();await n('read-run').onclick();
+  assert.equal(calls.length,1);
+  assert.equal(n('ncbi-note').hidden,!ncbi_pmc_read);
+  n('read-consent').checked=true;n('read-consent').onchange();await n('read-run').onclick();
+  if(ncbi_pmc_read){
+   assert.deepEqual(calls[1],['search_live_read',{expected_owner:owner,consent:true,target}]);
+   assert.match(n('result').textContent,/qua NCBI PubMed Central/);
+  }else assert.equal(calls.length,1);
+ }
+});

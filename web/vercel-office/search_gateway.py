@@ -1,4 +1,5 @@
 """Opt-in same-origin Office Search bridge. No crawler writes or model calls."""
+from contextlib import contextmanager
 import hashlib
 import hmac
 import json
@@ -135,7 +136,8 @@ def dispatch(data,session,bridge,owner_for,env=os.environ,transport=upstream):
             return bridge("research_runner_checkpoint_"+operation,token_hash=session,expected_owner=owner,**fields)
         return dispatch_runner(action,data,owner,env,claim=claim,journal=journal)
     if action in ("search_live_status","search_live","search_live_read"):
-        return dispatch_live(action,data,owner,env)
+        return dispatch_live(action,data,owner,env,
+            ncbi_permit=lambda: ncbi_lease(bridge,session,owner))
     if env.get("OFFICE_SEARCH_ENABLED")!="1":
         if action=="search_status":return {"enabled":False}
         raise Problem(503,"Search chưa được bật")
@@ -178,7 +180,22 @@ def dispatch(data,session,bridge,owner_for,env=os.environ,transport=upstream):
         raise Problem(502,"Search Server trả dữ liệu không hợp lệ") from None
     return {"enabled":True,**result}
 
-def dispatch_live(action,data,owner,env):
+@contextmanager
+def ncbi_lease(bridge,session,owner):
+    nonce=uuid.uuid4().hex
+    args={"token_hash":session,"expected_owner":owner,"nonce":nonce}
+    receipt=bridge("ncbi_pmc_lease_claim",**args)
+    if not isinstance(receipt,dict) or set(receipt)!={"claimed"} or type(receipt["claimed"]) is not bool:
+        raise Problem(502,"Không xác minh được quyền tải NCBI PMC")
+    if not receipt["claimed"]:raise Problem(429,"NCBI PMC đang xử lý một tài liệu; không tự gửi lại")
+    try:
+        yield
+    finally:
+        try:bridge("ncbi_pmc_lease_finish",**args)
+        except Exception:pass # A lost release leaves the bounded lease held.
+
+
+def dispatch_live(action,data,owner,env,ncbi_permit=None):
     import live_search
     providers=live_search.configured(env)
     if not providers:
@@ -191,12 +208,22 @@ def dispatch_live(action,data,owner,env):
     if action=="search_live_status":
         if set(data)!={"action"}:raise Problem(400,"Tham số không hợp lệ")
         from live_retrieval import archive_configured
+        from ncbi_pmc_oai import FLAG as NCBI_FLAG
         return {"enabled":True,"providers":providers,"storage":"none",
-                **({"archive_read":True} if archive_configured(env) else {})}
+                **({"archive_read":True} if archive_configured(env) else {}),
+                **({"ncbi_pmc_read":True} if env.get(NCBI_FLAG)=="1" else {})}
     if action=="search_live_read":
         if set(data)!={"action","expected_owner","consent","target"} or data.get("expected_owner")!=owner or data.get("consent") is not True:
             raise Problem(409,"Cần duyệt chính xác tài liệu công khai")
-        try:return live_search.read_public(data["target"],env)
+        try:
+            target=data["target"]
+            if isinstance(target,str) and target.startswith("pmc-ncbi:"):
+                from datetime import datetime,timezone
+                from ncbi_pmc_oai import read
+                receipt=read(target.removeprefix("pmc-ncbi:"),env,ncbi_permit)
+                return {"schema":"office.live-read.v1","target":target,"receipt":receipt,
+                        "retrieved_at":datetime.now(timezone.utc).isoformat(),"storage":"none","ai_calls":0}
+            return live_search.read_public(target,env)
         except live_search.Unavailable as exc:raise Problem(429 if exc.code=="http_429" else 503,"Nguồn chưa khả dụng: "+exc.code) from None
         except (ValueError,KeyError,TypeError,OSError):raise Problem(502,"Không đọc được nguồn đã chọn") from None
         except Exception as exc:

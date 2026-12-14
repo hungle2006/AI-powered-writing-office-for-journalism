@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/smoke_pmc_oai.py'
+      - 'web/vercel-office/ncbi_pmc_oai.py'
       - '.github/workflows/pmc-oai-public-fixture.yml'
   workflow_dispatch:
 permissions:

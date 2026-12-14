@@ -139,6 +139,22 @@ export async function dispatch(d,db,env,ctx){
  if(!u||!allowedEmail(env,u.email))fail(401,'Cần đăng nhập Google');const owner=u.id;
  if(action==='status')return {user:userView(u),configured:true};
  if(['device_begin','device_list','device_revoke'].includes(action))return deviceAction(db,owner,d,now);
+ if(action==='ncbi_pmc_lease_claim'||action==='ncbi_pmc_lease_finish'){
+  if(env.OFFICE_NCBI_PMC_FULLTEXT_ENABLED!=='1')fail(503,'Chưa bật giới hạn tải NCBI PMC');
+  if(d.expected_owner!==owner||!Object.keys(d).every(k=>['action','token_hash','expected_owner','nonce'].includes(k))
+      ||typeof d.nonce!=='string'||!(/^[0-9a-f]{32}$/).test(d.nonce))fail(409,'Yêu cầu NCBI PMC không hợp lệ');
+  if(action==='ncbi_pmc_lease_claim'){
+   // A lost response holds the provider slot beyond the Vercel function cap (180s).
+   const row=await q(`INSERT INTO office_ncbi_pmc_lease(slot,owner_id,nonce,available_at) VALUES(1,?,?,?)
+    ON CONFLICT(slot) DO UPDATE SET owner_id=excluded.owner_id,nonce=excluded.nonce,available_at=excluded.available_at
+    WHERE office_ncbi_pmc_lease.available_at<=? RETURNING slot`,owner,d.nonce,now+190,now).first();
+   return {claimed:!!row};
+  }
+  // Keep spacing between requests, and never let an old release unlock a new lease.
+  const row=await q(`UPDATE office_ncbi_pmc_lease SET available_at=?
+    WHERE slot=1 AND owner_id=? AND nonce=? AND available_at>? RETURNING slot`,now+1,owner,d.nonce,now).first();
+  return {released:!!row};
+ }
  if(action==='research_runner_claim'){
   if(d.expected_owner!==owner||Object.keys(d).length!==3)fail(409,'Cần xác nhận đúng tài khoản runner');
   // Atomic per-owner cooldown; the only stored fields are owner and expiry.
