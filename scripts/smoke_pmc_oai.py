@@ -61,7 +61,23 @@ def extract_article(raw):
             and headers[0].findtext(OAI_NS + "identifier") == OAI_ID, "oai_record_mismatch")
     children = list(metadata[0])
     require(len(children) == 1 and children[0].tag.rsplit("}", 1)[-1] == "article", "oai_missing_article")
-    return ET.tostring(children[0], encoding="utf-8")
+    article = children[0]
+    if article.tag.startswith("{"):
+        # OAI envelopes a namespaced JATS document. Normalize only its
+        # uniform document namespace, never the OAI wrapper or attributes.
+        ns = article.tag.partition("}")[0] + "}"
+        require(ns != OAI_NS, "oai_invalid_article_namespace")
+        front = article.findall(ns + "front")
+        require(len(front) == 1 and len(front[0].findall(ns + "article-meta")) == 1,
+                "oai_article_structure")
+        protected = {"front", "article-meta", "article-id", "title-group",
+                     "article-title", "permissions", "license", "body", "back"}
+        for item in article.iter():
+            if item.tag.startswith(ns):
+                item.tag = item.tag[len(ns):]
+            else:
+                require(item.tag.rsplit("}", 1)[-1] not in protected, "oai_mixed_article_namespace")
+    return ET.tostring(article, encoding="utf-8")
 
 
 def inspect(raw):
@@ -108,10 +124,13 @@ def self_test():
             '</article-meta></front><body><sec><title>Methods</title><p>Education fixture.</p></sec></body></article>'
             '</metadata></record></GetRecord></OAI-PMH>').encode()
     assert inspect(body)["excerpt_chars"] > 0
+    namespaced = body.replace(b'<article xmlns=""', b'<article xmlns="urn:jats-fixture"')
+    assert inspect(namespaced)["document_sha256"] == inspect(body)["document_sha256"]
     assert decode_payload(zlib.compress(body), "deflate") == body
     for bad in (body.replace(OAI_ID.encode(), b"other"), b"<!DOCTYPE test>"+body,
                 body.replace(LICENSE.encode(), b"https://example.org/no-license"),
-                body.replace(PMCID.encode(), b"PMC1234")):
+                body.replace(PMCID.encode(), b"PMC1234"),
+                namespaced.replace(b"<permissions>", b'<permissions xmlns="urn:wrong">')):
         try:
             inspect(bad)
         except (ValueError, EngineProblem):
