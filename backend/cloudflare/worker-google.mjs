@@ -5,6 +5,7 @@ import {vaultAction} from './ai-vault.mjs';
 import {workflowAction} from './ai-workflows.mjs';
 import {backgroundScope,runScheduledWake} from './workflow-wake.mjs';
 import {providerAdmission} from './ai-provider-admission.mjs';
+import {researchRunnerJournal} from './research-runner-journal.mjs';
 // Recovered serving Google/HMAC contract; candidate only. Explicit environment configuration required.
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(status,message)=>{throw {status,message}};
@@ -146,6 +147,7 @@ export async function dispatch(d,db,env,ctx){
    WHERE research_runner_claims.expires_at<=? RETURNING expires_at`,owner,now+1800,now).first();
   return {claimed:!!row};
  }
+ if(['research_runner_checkpoint_get','research_runner_checkpoint_claim','research_runner_checkpoint_finish'].includes(action))return researchRunnerJournal(db,env,owner,d,now);
  if(action==='ai_provider_reserve')return providerAdmission(db,env,owner,d,now);
  if(['ai_decision_bind_task','ai_decision_bind','ai_decision_reserve','ai_decision_finish','ai_decision_get','ai_decision_list','ai_decision_cache','ai_decision_delete'].includes(action))return decisionAction(db,env,owner,d,now);
  if(action.startsWith('ai_workflow_runtime_')||action.startsWith('ai_workflow_memory_')||['ai_workflow_create','ai_workflow_get','ai_workflow_list'].includes(action)){
