@@ -41,6 +41,23 @@ class Harness(unittest.TestCase):
  def step(self,task,prepared=None):
   p=prepared or self.preview(task)
   return self.api('step',workflow_id=self.wid,task_id=task,version=p['version'],input_sha256=p['input_sha256'])
+ def test_intelligence_projects_real_checkpoints_and_cannot_grant_permissions(self):
+  self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}}])
+  self.step('stats')
+  report=self.api('intelligence')
+  self.assertEqual(report['schema'],'office.agent-intelligence.v1')
+  self.assertEqual(len(report['profiles']),12)
+  leo=next(p for p in report['profiles'] if p['agent_id']=='leo')
+  self.assertIn('statistics',leo['tool_permissions'])
+  self.assertNotIn('publication',leo['tool_permissions'])
+  self.assertFalse(leo['resource_budget']['arbitrary_code'])
+  self.assertIsNone(leo['skill_registry']['active_count'])
+  self.assertEqual([(t['task_id'],t['state']) for t in report['tasks']],[('stats','completed')])
+  self.assertEqual(self.api('intelligence',agent_id='sofia')['tasks'],[])
+  with self.assertRaises(account.Problem):self.api('intelligence',agent_id='root')
+  with self.assertRaises(account.Problem):
+   account.dispatch_account({'action':'ai_account_harness_intelligence'},None,lambda *a,**k:{},ENV,lambda:NOW,self.adapter)
+  self.assertEqual(self.invocations,[])
  def test_render_and_crossref_run_from_one_approved_batch_without_model(self):
   import harness_render
   env={**ENV,'OFFICE_LIVE_SEARCH_ENABLED':'1','OFFICE_LIVE_RENDER_SEARCH_ENABLED':'1',

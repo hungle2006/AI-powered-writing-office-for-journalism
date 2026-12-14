@@ -24,6 +24,8 @@ jobs:
       - run: node --test web/vercel-office/test_harness_citation_review.mjs
       - run: node test_graphify_browser.mjs
         working-directory: desktop
+      - run: node test_intelligence_browser.mjs
+        working-directory: desktop
       - run: node test_harness_browser.mjs
         working-directory: desktop
       - run: |
