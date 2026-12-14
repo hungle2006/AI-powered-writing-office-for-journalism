@@ -528,3 +528,38 @@ test('runner recovery is default-off and stale or malformed receipts do not rest
  assert.equal(storage.data.size,0);
  assert.equal(n('runner-poll').hidden,true);
 });
+
+test('Render is independently opted into and both approvals expire between searches', async () => {
+  const sent=[];
+  const providers=['crossref','searxng_render'];
+  const {panel,n}=fixture(async (action,payload)=>{
+    if(action==='search_live_status')return {enabled:true,providers,storage:'none'};
+    sent.push(payload);
+    return {schema:'office.live-discovery.v1',query:payload.query,storage:'none',results:[],
+      providers:payload.providers.map(provider=>({provider,status:'ok',count:0}))};
+  });
+  panel.setUser({id:owner});
+  n('mode').value='live';n('mode').onchange();
+  await n('check').onclick();
+  assert.equal(n('render-option').hidden,false);
+  const approve=(query,render)=>{
+    n('query').value=query;n('query').oninput();
+    n('consent').checked=true;n('consent').onchange();
+    n('render-consent').checked=render;
+  };
+  approve('public query',false);
+  await n('run').onclick();
+  assert.deepEqual(sent[0].providers,['crossref']);
+  assert.equal(Object.hasOwn(sent[0],'render_consent'),false);
+  approve('second query',true);
+  n('query').value='changed query';n('query').oninput();
+  assert.equal(n('render-consent').checked,false);
+  await n('run').onclick();
+  assert.equal(sent.length,1);
+  approve('changed query',true);
+  await n('run').onclick();
+  assert.deepEqual(sent[1].providers,providers);
+  assert.equal(sent[1].render_consent,true);
+  assert.equal(n('render-consent').checked,false);
+  assert.equal(n('consent').checked,false);
+});
