@@ -4,6 +4,7 @@ const OWNER = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const RUNNER_CHECKPOINT = 'office.runner.checkpoint.v1';
 const TICKET_TTL = 1800;
 const CLOCK_SKEW = 60;
+const RENDER_PROVIDER = 'searxng_render';
 const runnerStatus={
   queued:'Job đang xếp hàng.',preparing:'Job đang chuẩn bị.',running:'Job đang chạy.',
   failed:'Job thất bại.',cancelled:'Job đã bị hủy.',expired:'Job đã hết hạn.',
@@ -11,7 +12,7 @@ const runnerStatus={
 };
 const providerNames={
   crossref:'Crossref',europepmc:'Europe PMC',wikipedia:'Wikipedia',openalex:'OpenAlex',
-  doaj:'DOAJ',marginalia:'Marginalia',searxng:'SearXNG'
+  doaj:'DOAJ',marginalia:'Marginalia',searxng:'SearXNG',searxng_render:'arXiv qua Render Free'
 };
 const providerName=id=>Object.hasOwn(providerNames,id)?providerNames[id]:id;
 const validProviderList=ids=>Array.isArray(ids)&&ids.length>0&&ids.length<=12&&
@@ -24,7 +25,7 @@ const providerFailures={
   dns_unavailable:'không phân giải được tên miền',dns_denied:'địa chỉ không được phép',
   network_unavailable:'không kết nối được',tls_failed:'không thiết lập được kết nối bảo mật',
   invalid_response:'phản hồi không hợp lệ',http_429:'đang giới hạn truy cập',
-  http_401:'yêu cầu xác thực',http_403:'từ chối truy cập',http_503:'tạm thời không khả dụng'
+  http_401:'yêu cầu xác thực',http_403:'từ chối truy cập',http_503:'tạm thời không khả dụng',http_502:'nguồn arXiv chưa phản hồi hợp lệ'
 };
 function liveDiscoveryStatus(providers,receipts,resultCount){
   let available=0;
@@ -100,6 +101,7 @@ async function ncbiProvenance(target, receipt) {
 export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStorage, now=()=>Math.floor(Date.now()/1000)) {
   const check = $('native-search-check'), run = $('native-search-run');
   const input = $('native-search-query'), consent = $('native-search-consent');
+  const renderOption=$('native-search-render-option'), renderConsent=$('native-search-render-consent');
   const form = $('native-search-form'), status = $('native-search-status');
   const result = $('native-search-result');
   const mode = $('native-search-mode');
@@ -152,6 +154,10 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     check.disabled = !owner || busy || sharedBusy();
     mode.disabled = !owner || busy || sharedBusy();
     form.hidden = !ready;
+    if(renderOption&&renderConsent){
+      renderOption.hidden=!ready||!live()||!providers.includes(RENDER_PROVIDER);
+      renderConsent.disabled=renderOption.hidden||busy||sharedBusy();
+    }
     input.disabled = consent.disabled = !ready || busy || sharedBusy();
     run.disabled = !owner || !ready || busy || sharedBusy() || !approved || approved !== input.value.trim();
     if(checkpoint&&!unexpired()) {
@@ -185,6 +191,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
   function reset() {
     approved = null;
     consent.checked = false;
+    if(renderConsent)renderConsent.checked=false;
     result.textContent = '';
     if(ncbiTargets.has(readInput.value.trim()))readInput.value='';
     readApproved=null;readConsent.checked=false;
@@ -232,7 +239,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
         status.textContent=unexpired()?runnerHint():'Đã xác minh workflow riêng, chưa xác minh máy đang online. Đích nhận từ khóa công khai: '+runnerDestination+'.';
       } else if (isLive && response?.enabled===true && response.storage==='none' && validProviderList(response.providers)) {
         providers=[...response.providers];ready=true;archiveReady=response.archive_read===true;ncbiReady=response.ncbi_pmc_read===true;
-        status.textContent='Nguồn được cấu hình: '+providers.map(providerName).join(', ')+'. Chưa kiểm tra phản hồi. Chỉ gửi từ khóa công khai và không lưu kho.';
+        status.textContent='Nguồn được cấu hình: '+providers.filter(id=>id!==RENDER_PROVIDER).map(providerName).join(', ')+(providers.includes(RENDER_PROVIDER)?'. arXiv qua Render Free là tùy chọn':'')+'. Chưa kiểm tra phản hồi. Chỉ gửi từ khóa công khai và không lưu kho.';
       } else if (!isLive && response?.enabled === true && Number.isSafeInteger(response.pages) && response.pages >= 0) {
         ready = true;
         status.textContent = response.pages
@@ -261,6 +268,8 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
   run.onclick = async () => {
     if (run.disabled || approved !== input.value.trim() || (runner()&&unexpired())) return;
     const query = approved, bound = owner, epoch = sessionEpoch;
+    const includeRender=live()&&providers.includes(RENDER_PROVIDER)&&renderConsent?.checked===true;
+    const selectedProviders=providers.filter(id=>id!==RENDER_PROVIDER||includeRender);
     busy = true;
     reset(); // Single-use consent, even when the response fails.
     const isLive=live(), isRunner=runner();
@@ -283,7 +292,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
         }else status.textContent='Job '+r.run_id+' đã được tạo. Bấm Lấy kết quả để kiểm tra trạng thái.';
         return;
       }
-      const response = await api(isLive?'search_live':'search_research', {expected_owner:bound, consent:true, query, limit:3,...(isLive?{providers:[...providers]}:{})});
+      const response = await api(isLive?'search_live':'search_research', {expected_owner:bound, consent:true, query, limit:3,...(isLive?{providers:selectedProviders}:{}),...(includeRender?{render_consent:true}:{})});
       if (epoch !== sessionEpoch) return;
       if(isLive){
         if(response?.schema!=='office.live-discovery.v1'||response.query!==query||response.storage!=='none'||!Array.isArray(response.results)||response.results.length>15||!Array.isArray(response.providers))throw new Error('Invalid discovery');
@@ -293,7 +302,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
           if(pmc&&ncbiReady)choices.set('pmc-ncbi:'+pmc[1],row.title);
           const hint=pmc?(ncbiReady?'\nChọn bài này ở mục đọc qua NCBI.':'')
             :row.read_target?'\nMã đọc: '+row.read_target:'';
-          return row.title+'\n'+row.url+'\n'+row.providers.join(', ')+hint;
+          return row.title+'\n'+row.url+'\n'+row.providers.map(providerName).join(', ')+hint;
         }).join('\n\n');
         ncbiTargets=new Set(choices.keys());
         if(choices.size){
@@ -303,7 +312,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
           };
           ncbiChoice.replaceChildren(option('','Chọn tên bài'),...[...choices].map(([v,t])=>option(v,t)));
         }
-        status.textContent=liveDiscoveryStatus(providers,response.providers,response.results.length);
+        status.textContent=liveDiscoveryStatus(selectedProviders,response.providers,response.results.length);
         return;
       }
       const packet = response?.packet;

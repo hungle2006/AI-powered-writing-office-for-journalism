@@ -230,7 +230,12 @@ def dispatch_live(action,data,owner,env,ncbi_permit=None):
             from scientific_runtime import EngineProblem
             if isinstance(exc,EngineProblem):raise Problem(exc.status,str(exc)) from None
             raise
-    if set(data)!={"action","expected_owner","consent","query","providers","limit"} or data.get("expected_owner")!=owner or data.get("consent") is not True:
+    fields={"action","expected_owner","consent","query","providers","limit"}
+    requested=data.get("providers")
+    sends_render=isinstance(requested,list) and live_search.RENDER_PROVIDER in requested
+    if sends_render:fields.add("render_consent")
+    if (set(data)!=fields or data.get("expected_owner")!=owner or data.get("consent") is not True
+        or (sends_render and data.get("render_consent") is not True)):
         raise Problem(409,"Cần xác nhận đúng truy vấn và tài khoản")
     try:return live_search.search(data["query"],data["providers"],data["limit"],env)
     except ValueError:raise Problem(400,"Truy vấn hoặc danh sách nguồn đã thay đổi") from None
