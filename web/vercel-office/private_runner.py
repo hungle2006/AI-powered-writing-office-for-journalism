@@ -172,7 +172,9 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
         if set(data)!={"action"}:raise RunnerProblem(400,"Tham số không hợp lệ")
         if env.get("OFFICE_RUNNER_ENABLED")!="1":return {"enabled":False}
         repo,token,key,sha,wf=checked(env,transport)
-        return {"enabled":True,"destination":repo,"mode":"private_owned_runner","storage":"temporary_candidate_artifact"}
+        return {"enabled":True,"destination":repo,"mode":"private_owned_runner",
+                "storage":"temporary_candidate_artifact",
+                "checkpoint_configured":env.get(JOURNAL_FLAG)=="1" and journal is not None}
     common={"action","expected_owner","consent"}
     if data.get("expected_owner")!=owner or data.get("consent") is not True:raise RunnerProblem(409,"Cần xác nhận tài khoản và yêu cầu")
     durable=env.get(JOURNAL_FLAG)=="1"

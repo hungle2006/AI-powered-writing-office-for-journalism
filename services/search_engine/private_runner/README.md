@@ -41,8 +41,14 @@ metadata. An owner-bound ticket expires after 30 minutes. The Cloud panel
 keeps only the ticket, expiry and owner binding in same-tab session storage
 to survive reload; it never stores the query or candidate results. If the
 dispatch receipt is lost, a temporary local marker prevents resending from
-that tab and asks the owner to inspect GitHub. This is not a durable cross-device
-job ledger. The queue check is advisory; workflow concurrency limits running jobs.
+that tab and asks the owner to inspect GitHub. When durable checkpointing is
+configured and its Worker/D1 routes are deployed, the owner can select the private
+runner mode, check configuration, and click **Khôi phục mã job** on another device.
+This reads the current owner checkpoint only; it neither dispatches a job nor
+polls GitHub. A known checkpoint restores the owner ticket until its original
+expiry; an unknown checkpoint keeps dispatch held. No checkpoint does not clear
+an outstanding local hold. The owner must click **Lấy kết quả job** to check the
+restored run. The queue check is advisory; workflow concurrency limits running jobs.
 A configured workflow does not prove that a self-hosted machine is online.
 This source repo does not provision a private repository, register a runner,
 set secrets, or enable the adapter. Real acceptance is separate.

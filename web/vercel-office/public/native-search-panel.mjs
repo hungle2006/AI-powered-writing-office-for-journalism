@@ -113,10 +113,10 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
   let owner = '', busy = false, ready = false, approved = null, providers = [];
   const live = () => mode.value === 'live';
   const runner = () => mode.value === 'runner';
-  const poll=$('native-search-runner-poll');
+  const poll=$('native-search-runner-poll'),recover=$('native-search-runner-recover');
   const cancelForm=$('native-search-runner-cancel-form');
   const cancelConsent=$('native-search-runner-cancel-consent'),cancel=$('native-search-runner-cancel');
-  let runnerDestination='', checkpoint=null;
+  let runnerDestination='',checkpoint=null,checkpointConfigured=false;
   const unexpired=()=>checkpoint!==null&&checkpoint.expires>now();
   function remember(value){
     try {
@@ -159,6 +159,8 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
       if(runner())status.textContent='Mã theo dõi đã hết hạn. Kiểm tra GitHub trước khi gửi công việc mới.';
     }
     const hasTicket=runner()&&!!checkpoint?.ticket;
+    recover.hidden=!runner()||!ready||!checkpointConfigured||hasTicket;
+    recover.disabled=recover.hidden||!owner||busy||sharedBusy();
     poll.hidden=!hasTicket;
     poll.disabled=!owner||busy||sharedBusy()||!hasTicket;
     const canCancel=hasTicket&&checkpoint.cancelSent!==true;
@@ -196,7 +198,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     busy = false;
     owner = typeof user?.id === 'string' && OWNER.test(user.id) ? user.id : '';
     ready = false;
-    providers = [];checkpoint=restore();runnerDestination='';
+    providers = [];checkpoint=restore();runnerDestination='';checkpointConfigured=false;
     if(checkpoint)mode.value='runner';
     archiveReady=false;ncbiReady=false;readApproved=null;readInput.value='';readConsent.checked=false;
     input.value = '';
@@ -209,12 +211,12 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     return 'Không kết nối được Search Server hoặc tài khoản chưa được cấp quyền. Chưa có truy vấn nào được gửi lại.';
   }
 
-  mode.onchange = () => { archiveReady=false;ncbiReady=false;cancelConsent.checked=false;ready=false; providers=[];runnerDestination='';readApproved=null;readInput.value='';readConsent.checked=false; status.textContent=runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.'; reset(); };
+  mode.onchange = () => { archiveReady=false;ncbiReady=false;cancelConsent.checked=false;ready=false; providers=[];runnerDestination='';checkpointConfigured=false;readApproved=null;readInput.value='';readConsent.checked=false; status.textContent=runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.'; reset(); };
 
   check.onclick = async () => {
     if (check.disabled) return;
     const epoch = sessionEpoch;
-    ready = false;archiveReady=false;ncbiReady=false;readApproved=null;readConsent.checked=false;
+    ready = false;checkpointConfigured=false;archiveReady=false;ncbiReady=false;readApproved=null;readConsent.checked=false;
     busy = true;
     reset();
     status.textContent = 'Đang kiểm tra Search Server…';
@@ -226,6 +228,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
         status.textContent = runner()?'Runner riêng chưa được bật.':isLive?'Tìm nguồn trực tuyến chưa được bật.':'Search Server chưa được bật.';
       } else if (runner()&&response?.enabled===true&&response.mode==='private_owned_runner'&&typeof response.destination==='string') {
         runnerDestination=response.destination;ready=true;
+        checkpointConfigured=response.checkpoint_configured===true;
         status.textContent=unexpired()?runnerHint():'Đã xác minh workflow riêng, chưa xác minh máy đang online. Đích nhận từ khóa công khai: '+runnerDestination+'.';
       } else if (isLive && response?.enabled===true && response.storage==='none' && validProviderList(response.providers)) {
         providers=[...response.providers];ready=true;archiveReady=response.archive_read===true;ncbiReady=response.ncbi_pmc_read===true;
@@ -405,6 +408,33 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
         status.textContent='Job đã kết thúc trước khi hủy. Bấm Lấy kết quả để xem trạng thái cuối.';
       }else status.textContent=unknown;
     }catch{if(epoch===sessionEpoch)status.textContent=unknown}
+    finally{if(epoch===sessionEpoch){busy=false;controls()}}
+  };
+  recover.onclick=async()=>{
+    if(recover.disabled||!owner||!runner()||!ready||!checkpointConfigured||checkpoint?.ticket)return;
+    const epoch=sessionEpoch,bound=owner;
+    busy=true;
+    reset(); // A recovery lookup never carries or preserves search approval.
+    status.textContent='Đang đọc checkpoint của tài khoản…';
+    try{
+      const r=await api('search_runner_recover',{expected_owner:bound,consent:true});
+      if(epoch!==sessionEpoch)return;
+      if(r?.status==='no_active_checkpoint'){
+        status.textContent='Không có checkpoint đang hoạt động.'+(unexpired()?' Dấu theo dõi trong tab vẫn được giữ; không tự gửi lại.':'');
+        return;
+      }
+      if(!Number.isSafeInteger(r?.expires_at)||r.expires_at<=now()||r.expires_at>now()+TICKET_TTL+CLOCK_SKEW)
+        throw Error('Invalid checkpoint expiry');
+      const known=r.status==='run_known'&&Number.isSafeInteger(r.run_id)&&r.run_id>0&&
+        typeof r.ticket==='string'&&/^[A-Za-z0-9_.-]{1,1800}$/.test(r.ticket);
+      if(!known&&(r.status!=='unknown'||Object.hasOwn(r,'ticket')||Object.hasOwn(r,'run_id')))
+        throw Error('Invalid checkpoint identity');
+      const entry={owner:bound,ticket:known?r.ticket:'',
+        expires:known?r.expires_at:Math.max(r.expires_at,checkpoint?.expires??0)};
+      const persisted=remember(entry);
+      if(!persisted)checkpoint=entry;
+      status.textContent=runnerHint()+(persisted?'':' Không lưu được mã theo dõi sau khi tải lại.');
+    }catch{if(epoch===sessionEpoch)status.textContent='Chưa đọc được checkpoint. Không tự gửi lại.'}
     finally{if(epoch===sessionEpoch){busy=false;controls()}}
   };
   poll.onclick=async()=>{

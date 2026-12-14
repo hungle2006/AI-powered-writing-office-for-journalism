@@ -451,3 +451,80 @@ test('NCBI receipt shows provenance and rejects mismatched license, offset and e
  }
  assert.equal(calls.length,7);
 });
+async function openRunner(panel,n){
+ panel.setUser({id:owner});
+ n('mode').value='runner';n('mode').onchange();await n('check').onclick();
+}
+
+test('cross-device recovery reads checkpoint only, consumes existing consent, and polls only on request',async()=>{
+ const calls=[],storage=memoryStorage();
+ const {panel,n}=fixture(async(action,data)=>{
+   calls.push([action,data]);
+   if(action==='search_runner_status')return {...runnerReady,checkpoint_configured:true};
+   if(action==='search_runner_recover')return {...startResult,status:'run_known'};
+   if(action==='search_runner_result')return {status:'running'};
+   assert.fail(action);
+ },storage);
+ await openRunner(panel,n);
+ assert.equal(n('runner-recover').disabled,false);
+ n('query').value='never send in recovery';n('query').oninput();
+ n('consent').checked=true;n('consent').onchange();
+ await n('runner-recover').onclick();
+ assert.deepEqual(calls,[['search_runner_status',undefined],['search_runner_recover',{expected_owner:owner,consent:true}]]);
+ assert.equal(n('consent').checked,false);
+ assert.equal(n('run').disabled,true);
+ assert.equal(n('runner-poll').disabled,false);
+ assert.equal(n('runner-recover').hidden,true);
+ assert.equal([...storage.data.values()][0].includes('never send'),false);
+ assert.match(n('status').textContent,/Đã khôi phục mã job/);
+ await n('runner-poll').onclick();
+ assert.deepEqual(calls.at(-1),['search_runner_result',{expected_owner:owner,consent:true,ticket:'signed'}]);
+ assert.match(n('status').textContent,/đang chạy/);
+});
+
+test('unknown recovery holds dispatch and no active response preserves the local marker',async()=>{
+ let reply={status:'unknown',expires_at:2500};
+ const calls=[],storage=memoryStorage();
+ const {panel,n}=fixture(async action=>{
+   calls.push(action);
+   return action==='search_runner_status'?{...runnerReady,checkpoint_configured:true}:reply;
+ },storage);
+ await openRunner(panel,n);
+ await n('runner-recover').onclick();
+ assert.match(n('status').textContent,/Chưa xác định/);
+ assert.equal(n('runner-poll').disabled,true);
+ const snapshot=[...storage.data.values()];
+ reply={status:'no_active_checkpoint'};
+ await n('runner-recover').onclick();
+ assert.deepEqual([...storage.data.values()],snapshot);
+ assert.match(n('status').textContent,/Dấu theo dõi trong tab vẫn được giữ/);
+ n('query').value='another query';n('query').oninput();n('consent').checked=true;n('consent').onchange();
+ await n('run').onclick();
+ assert.deepEqual(calls,['search_runner_status','search_runner_recover','search_runner_recover']);
+});
+
+test('runner recovery is default-off and stale or malformed receipts do not restore a ticket',async()=>{
+ const calls=[],storage=memoryStorage();
+ let configured=false,finish;
+ const {panel,n}=fixture(action=>{
+   calls.push(action);
+   if(action==='search_runner_status')return {...runnerReady,checkpoint_configured:configured};
+   return new Promise(resolve=>{finish=resolve});
+ },storage);
+ await openRunner(panel,n);
+ assert.equal(n('runner-recover').hidden,true);
+ await n('runner-recover').onclick();
+ assert.deepEqual(calls,['search_runner_status']);
+ configured=true;await n('check').onclick();
+ let doing=n('runner-recover').onclick();
+ finish({...startResult,status:'run_known',ticket:'bad ticket'});
+ await doing;
+ assert.match(n('status').textContent,/Chưa đọc được checkpoint/);
+ assert.equal(n('runner-poll').hidden,true);
+ doing=n('runner-recover').onclick();
+ panel.setUser(null);
+ finish({...startResult,status:'run_known'});
+ await doing;
+ assert.equal(storage.data.size,0);
+ assert.equal(n('runner-poll').hidden,true);
+});

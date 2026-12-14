@@ -25,6 +25,18 @@ class RunnerTest(unittest.TestCase):
     def test_disabled_and_unauthorized(self):
         self.assertEqual(r.dispatch("search_runner_status",{"action":"search_runner_status"},OWNER,{},lambda *a:self.fail("network")),{"enabled":False})
         with self.assertRaises(Problem):dispatch_runner("search_runner_status",{"action":"search_runner_status"},"other",ENV)
+    def test_status_reports_checkpoint_configuration_without_reading_it(self):
+        action="search_runner_status"
+        def transport(repo,token,path):
+            return start_preflight(repo,path)
+        def journal(*a,**kw):
+            self.fail("Status must not read a checkpoint")
+        for flag,bridge,expected in (("0",journal,False),("1",None,False),("1",journal,True)):
+            with self.subTest(flag=flag,bridge=bool(bridge)):
+                status=r.dispatch(action,{"action":action},OWNER,{**ENV,r.JOURNAL_FLAG:flag},
+                                  transport,journal=bridge)
+                self.assertIs(status["checkpoint_configured"],expected)
+
     def test_start_poll_and_tamper(self):
         q="public topic";calls=[]
         def t(repo,token,path,*args,**kw):
