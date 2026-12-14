@@ -23,7 +23,7 @@ from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_
 
 BACKGROUND_FLAG='OFFICE_HARNESS_BACKGROUND_ENABLED'
 BACKGROUND_PROTOCOL='office.harness-background.v1'
-MUTATIONS={'create','preview','step','background_approve','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete'}
+MUTATIONS={'create','preview','step','background_approve','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete','experience_save'}
 
 def project_snapshot(p):
  return {k:p.get(k) for k in ('id','revision','topic','kind','draft','sources','scientific_records')}
@@ -40,6 +40,7 @@ def catalogue(env,owner=None):
          'recovery':env.get('OFFICE_HARNESS_RECOVERY_ENABLED')=='1',
          'tool_advice':advice.enabled(env),
          'role_context':env.get(harness_profiles.FLAG)=='1',
+         'experience_learning':env.get('OFFICE_HARNESS_EXPERIENCE_DISABLED')!='1',
          'limits':{'tasks':24,'parallel':2,'checkpoint_bytes':64000,'model_input_utf16':6000,'job_retention':'existing owner workflow history; explicit memory TTL 1 minute–30 days'},
          'native_search':'owner-scoped indexed public snapshots; explicit query approval; no crawl at request time','gpu':'explicit existing Modal decision approval only; never execution fallback'}
 
@@ -147,8 +148,33 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   # Validate before touching storage; account_ai has already resolved the owner.
   role=d.get('agent_id')
   require(role is None or role in ROLE_IDS,'Unknown Agent workspace')
-  return snapshot(role,catalogue(env,owner),call('ai_workflow_runtime_overview'))
+  return {**snapshot(role,catalogue(env,owner),call('ai_workflow_runtime_overview')),'owner_id':owner}
  if action=='list':return call('ai_workflow_runtime_list')
+ if action in ('experience_preview','experience_save'):
+  require(env.get('OFFICE_HARNESS_EXPERIENCE_DISABLED')!='1','Experience learning is disabled',503)
+  # Exact-owner approval and immutable checkpoint provenance precede retention.
+  require(not background and token is not None,'Learning requires an owner session',403)
+  workflow=call('ai_workflow_runtime_get',workflow_id=identifier(d.get('workflow_id')))['workflow']
+  project=call('get',id=workflow['project_id'])['project']
+  record=harness_assisted.checkpoint_experience(workflow,d.get('task_id'),project,int(clock()))
+  sha=digest(record)
+  key=str(uuid.uuid5(uuid.UUID(workflow['workflow_id']),'experience:'+sha))
+  prepared={'record':record,'record_sha256':sha,'memory_id':key,
+            'storage':'existing agent-scoped project memory; 100 live notes per project; 7 days'}
+  if action=='experience_preview':return prepared
+  require(d.get('record_sha256')==sha,'Experience changed; review a fresh preview',409)
+  content=encoded(record)
+  require(len(content)<=4000,'Experience exceeds memory budget',413)
+  rows=call('ai_workflow_memory_list',project_id=workflow['project_id'],viewer_session_id=session_id)['memories']
+  prior=next((r for r in rows if r['memory_id']==key),None)
+  if prior:
+   require(prior['scope']=='agent' and prior['agent_id']==record['agent_id'] and prior['content']==content,
+           'Existing experience was edited; do not overwrite it',409)
+   return {**prepared,'saved':True,'deduplicated':True}
+  saved=call('ai_workflow_memory_put',project_id=workflow['project_id'],viewer_session_id=session_id,
+       memory_id=key,version=0,scope='agent',agent_id=record['agent_id'],
+       title='Experience · '+record['task_type'],content=content,ttl=7*86400)
+  return {**prepared,**saved,'deduplicated':False}
  if action.startswith('memory_'):
   pid=identifier(d.get('project_id'));call('get',id=pid)
   if action=='memory_list':return {'memories':[m for m in call('ai_workflow_memory_list',project_id=pid,viewer_session_id=session_id)['memories'] if session_visible(m)]}
