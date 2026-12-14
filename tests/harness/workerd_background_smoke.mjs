@@ -21,7 +21,7 @@ const names=['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
  'migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
  'migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql',
  'migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-research-runner-claims.sql',
- 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql'];
+ 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql','migration-ncbi-pmc-lease.sql'];
 const statements=JSON.parse(execFileSync('python',['-c',`
 import json, sqlite3, sys
 from pathlib import Path
@@ -41,7 +41,7 @@ const owner=randomUUID(),other=randomUUID(),project=randomUUID(),wid=randomUUID(
 const key='a'.repeat(64);
 const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_ENABLED:'1',
  OFFICE_GOOGLE_ALLOWED_EMAILS:email,OFFICE_HARNESS_WAKE_KEY:key,
- OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED:'1',OFFICE_AUTH_ENV:'preview',OFFICE_HMAC_KEY_V1:'b'.repeat(64)};
+ OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED:'1',OFFICE_NCBI_PMC_FULLTEXT_ENABLED:'1',OFFICE_AUTH_ENV:'preview',OFFICE_HMAC_KEY_V1:'b'.repeat(64)};
 const deliveries=[];
 let rejectDelivery=false;
 const modules=Object.fromEntries(readdirSync(dir).filter(name=>name.endsWith('.mjs')&&!name.endsWith('.test.mjs'))
@@ -108,6 +108,20 @@ try{
    'Content-Type':'application/json','X-Office-Auth':'hmac-v1','X-Office-Timestamp':stamp,
    'X-Office-Nonce':nonce,'X-Office-Signature':signature}});
  };
+ const ncbi=(mode,token_hash,nonce,expected_owner=owner)=>({action:'ncbi_pmc_lease_'+mode,token_hash,expected_owner,nonce});
+ const ncbiRace=await Promise.all([send(ncbi('claim',ownerToken,'1'.repeat(32))),send(ncbi('claim',secondToken,'2'.repeat(32)))]);
+ const ncbiResults=await Promise.all(ncbiRace.map(async res=>{assert.equal(res.status,200);return res.json()}));
+ assert.equal(ncbiResults.filter(x=>x.claimed).length,1);
+ const winning=ncbiResults[0].claimed?'1'.repeat(32):'2'.repeat(32);
+ const losing=ncbiResults[0].claimed?'2'.repeat(32):'1'.repeat(32);
+ assert.deepEqual(await (await send(ncbi('finish',secondToken,losing))).json(),{released:false});
+ assert.equal((await send(ncbi('finish',secondToken,winning,other))).status,409);
+ assert.deepEqual(await (await send(ncbi('finish',secondToken,winning))).json(),{released:true});
+ assert.equal((await send({...ncbi('claim',secondToken,losing),query:'must not be stored'})).status,409);
+ await q('UPDATE office_ncbi_pmc_lease SET available_at=?',now-1);
+ assert.deepEqual(await (await send(ncbi('claim',secondToken,losing))).json(),{claimed:true});
+ assert.deepEqual(await (await send(ncbi('finish',ownerToken,winning))).json(),{released:false});
+ console.log('PASS signed NCBI slot is held across sessions; stale releases cannot unlock it');
  const journalData=(verb,token_hash=ownerToken,extra={})=>
   ({action:'research_runner_checkpoint_'+verb,token_hash,expected_owner:owner,...extra});
  const journalCall=async(verb,token_hash,extra,status=200)=>{
