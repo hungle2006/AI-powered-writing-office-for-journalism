@@ -31,6 +31,15 @@ jobs:
         run: python -m pip install -r tools/graphify/requirements.txt
       - name: Build current code graph
         run: python scripts/graphify_context.py
+      - name: Test website graph contract
+        run: |
+          python -m unittest discover -s web/vercel-office -p test_graphify_gateway.py -v
+          node web/vercel-office/test_graphify_web.mjs
+          python web/vercel-office/build_ui.py
+      - name: Export website graph
+        run: |
+          python scripts/graphify_web_export.py
+          PYTHONPATH=web/vercel-office python -c 'import json; from graphify_gateway import validate; validate(json.load(open("graphify-out/website.json")))'
       - name: Agent context
         run: |
           cat graphify-out/AGENT_CONTEXT.md
@@ -45,5 +54,43 @@ jobs:
             graphify-out/GRAPH_REPORT.md
             graphify-out/graph.json
             graphify-out/graph.html
+            graphify-out/website.json
           if-no-files-found: error
           retention-days: 7
+  publish-web:
+    needs: graph
+    if: github.repository == 'hungle2006/AI-powered-writing-office-for-journalism' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: office-graphify-${{ github.sha }}
+          path: ${{ runner.temp }}/office-graphify
+      - name: Publish only current main structural metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" || { echo 'Main advanced; newer run owns publication'; exit 0; }
+          file="$RUNNER_TEMP/office-graphify/website.json"
+          python -c 'import json,os,sys; p=sys.argv[1]; assert os.path.getsize(p)<=2500000; g=json.load(open(p)); assert g["schema"]=="office.graphify.web.v1" and g["commit"]==os.environ["GITHUB_SHA"]' "$file"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin refs/heads/graphify-data >/dev/null; then
+            git fetch --depth=1 origin refs/heads/graphify-data
+            git switch -c graphify-publish FETCH_HEAD
+          else
+            git switch --orphan graphify-publish
+          fi
+          cp "$file" website.json
+          git add website.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Graphify metadata for $GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" || { echo 'Main advanced; skip publication'; exit 0; }
+          git push origin HEAD:refs/heads/graphify-data

@@ -180,6 +180,10 @@ def dispatch(h,d):
    except (ValueError,RecursionError):raise search_gateway.Problem(502,"Biên nhận checkpoint không hợp lệ") from None
   try:return search_gateway.dispatch(d,t,search_bridge,owner_for)
   except (search_gateway.Problem,AccountProblem) as e:raise Problem(e.status,str(e)) from None
+ if action=="graphify_snapshot":
+  from graphify_gateway import dispatch as graphify_dispatch,Problem as GraphifyProblem
+  try:return graphify_dispatch(d,t,bridge,ALLOWED_EMAIL)
+  except GraphifyProblem as e:raise Problem(e.status,str(e)) from None
  if action=="downloads_list":
   try:return dispatch_downloads(d,t,bridge)
   except DownloadProblem as e:raise Problem(e.status,str(e)) from None
