@@ -377,6 +377,35 @@ class Harness(unittest.TestCase):
   self.assertEqual(final['stats']['attempts'],1);self.assertEqual(final['stats']['result']['scientific']['mean'],4)
   self.assertEqual(self.invocations,[])
 
+ def test_signed_wake_continues_batch_when_finish_acknowledgment_is_missing(self):
+  from harness_wake import PROTOCOL,run
+  self.create([{'id':key,'role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}}
+               for key in ('a','b')])
+  env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1'}
+  candidates=[]
+  for key in ('a','b'):
+   def api(action,**data):
+    return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+        'free':True,'consent':True,'workflow_id':self.wid,'task_id':key,**data},
+        'fixture',self.bridge,env,lambda:NOW,self.adapter)
+   preview=api('preview',version=1)
+   api('background_approve',version=preview['version'],input_sha256=preview['input_sha256'],
+       job_version=preview['background']['job_version'])
+   candidates.append({'workflow_id':self.wid,'task_id':key,
+                      **{k:preview[k] for k in ('version','input_sha256')}})
+  def distorted(action,**data):
+   result=self.bridge(action,**data)
+   if data['candidate']['task_id']=='a' and data['operation']=='ai_workflow_runtime_finish':
+    return {}
+   return result
+  message={'action':PROTOCOL,'owner_id':OWNER,'candidates':candidates}
+  self.assertEqual(run(message,distorted,env,lambda:NOW,account),{'results':[
+      {'status':'held','dispatched':True},{'status':'completed','dispatched':True}]})
+  self.assertEqual(run(message,self.bridge,env,lambda:NOW,account),
+                   {'results':[{'status':'held','dispatched':False}]*2})
+  nodes=self.api('get',workflow_id=self.wid)['workflow']['nodes']
+  self.assertEqual([(n['state'],n['attempts']) for n in nodes],[('completed',1)]*2)
+  self.assertEqual(self.invocations,[])
  def test_background_adapter_cannot_run_model_or_use_vault(self):
   from harness_runtime import execute_background,BACKGROUND_FLAG
   env={**ENV,BACKGROUND_FLAG:'1'}
@@ -600,6 +629,25 @@ class Harness(unittest.TestCase):
   self.assertEqual(self.step('a',p)['status'],'held');out=self.api('get',workflow_id=self.wid)['workflow'];self.assertEqual(out['state'],'completed');self.assertTrue(out['nodes'][0]['result']['recovered']);self.assertEqual(len(self.invocations),1)
   with self.assertRaises(account.Problem):self.step('a',p)
   self.assertEqual(len(self.invocations),1)
+ def test_unconfirmed_finish_receipt_holds_model_without_replay(self):
+  bridge=self.bridge
+  for receipt in (None,{}, {'recorded':False,'state':'completed'},
+                  {'recorded':True,'state':'writing'}, {'recorded':True,'state':'failed'}):
+   with self.subTest(receipt=receipt):
+    self.create([{'id':'a','role':'emma','kind':'model'}])
+    preview=self.preview('a')
+    before=len(self.invocations)
+    def distorted(action,**data):
+     result=bridge(action,**data)
+     return receipt if action=='ai_workflow_runtime_finish' else result
+    with patch.object(self,'bridge',distorted):
+     out=self.step('a',preview)
+    self.assertEqual((out['status'],out['dispatched']),('held',True))
+    self.assertNotIn('workflow',out)
+    node=self.api('get',workflow_id=self.wid)['workflow']['nodes'][0]
+    self.assertEqual((node['state'],node['attempts']),('completed',1))
+    with self.assertRaises(account.Problem):self.step('a',preview)
+    self.assertEqual(len(self.invocations),before+1)
  def test_cancel_during_model_dispatch_fences_final_state(self):
   self.create([{'id':'a','role':'mia','kind':'model'}]);p=self.preview('a');started=threading.Event();finish=threading.Event();base=self.adapter
   def held(*args):started.set();finish.wait(5);return base(*args)
