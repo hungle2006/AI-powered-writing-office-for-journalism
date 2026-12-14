@@ -159,7 +159,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    goal=d.get('goal')
    require(isinstance(goal,str) and 1<=len(goal.strip().encode('utf-16-le',errors='surrogatepass'))//2<=1500
            and not any(0xd800<=ord(c)<=0xdfff for c in goal),'Invalid goal')
-   return harness_assisted.suggest(goal.strip(),d.get('inputs',{}),catalogue(env,owner)['tools'])
+   catalog=catalogue(env,owner)
+   return harness_assisted.suggest(goal.strip(),d.get('inputs',{}),catalog['tools'],ncbi_evidence=catalog['ncbi_evidence'])
   wid=identifier(d.get('workflow_id'))
   workflow=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
   observed=harness_assisted.observe(workflow)
@@ -229,7 +230,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   source=call('get',id=wf['project_id'])['project']
   require(source['revision']==wf['project_revision'] and digest(project_snapshot(source))==wf['project_sha256'],
           'Dự án đã đổi; giữ workflow cũ và tạo kế hoạch mới',409)
-  candidate=harness_assisted.suggest(wf['goal'],d.get('inputs',{}),catalogue(env,owner)['tools'])
+  catalog=catalogue(env,owner)
+  candidate=harness_assisted.suggest(wf['goal'],d.get('inputs',{}),catalog['tools'],ncbi_evidence=catalog['ncbi_evidence'])
   require(len(candidate['nodes'])==1 and candidate['nodes'][0]['kind']=='tool',
           'Chỉ có thể thêm một bước công cụ mới',409)
   node={**candidate['nodes'][0],'id':'revision_'+rid.replace('-','')[:24]}

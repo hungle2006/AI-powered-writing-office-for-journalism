@@ -8,6 +8,8 @@ import unicodedata
 from decision_intelligence import analyze
 from harness_contract import ACTIVE, digest, parameters, require
 from scientific_runtime import EngineProblem, doi
+from scientific_fulltext import identifier as pmc_identifier
+from ncbi_pmc_oai import DESTINATION as PMC_DESTINATION
 from harness_citations import evidence_for_draft, review_draft
 from harness_tool_advice import TASK as ADVICE_TASK
 
@@ -25,7 +27,7 @@ def _native_query_terms(value):
     return frozenset(list(dict.fromkeys(words))[:24])
 
 
-def suggest(goal, inputs, catalog):
+def suggest(goal, inputs, catalog, *, ncbi_evidence=False):
     require(isinstance(inputs, dict) and set(inputs) <= {
         'public_value', 'public_followup', 'project_query', 'values', 'write_draft', 'export_draft',
     }, 'Dữ liệu hỗ trợ không hợp lệ')
@@ -68,6 +70,17 @@ def suggest(goal, inputs, catalog):
                 missing.append('numeric_sample_required')
             else:
                 add('leo', 'statistics', {'values': values})
+        elif public.casefold().startswith('pmc-ncbi:'):
+            try:
+                pmcid = pmc_identifier(public.split(':', 1)[1])
+            except EngineProblem:
+                missing.append('invalid_ncbi_identifier')
+            else:
+                if not ncbi_evidence:
+                    missing.append('ncbi_evidence_unavailable')
+                else:
+                    add('sofia', 'evidence', {'pmcid': pmcid, 'approved_public_value': pmcid,
+                         'pmc_provider': 'ncbi', 'approved_destination': PMC_DESTINATION})
         elif public:
             try:
                 doi(public)
@@ -107,7 +120,9 @@ def suggest(goal, inputs, catalog):
 
         # Only source retrieval (not DOI metadata or statistics alone) can feed
         # this draft suggestion. The user still reviews each exact handoff.
-        if inputs.get('write_draft') and nodes and nodes[0]['tool'] in ('native_search', 'evidence'):
+        if inputs.get('write_draft') and nodes and nodes[0]['parameters'].get('pmc_provider') == 'ncbi':
+            missing.append('review_ncbi_excerpts_before_draft')
+        elif inputs.get('write_draft') and nodes and nodes[0]['tool'] in ('native_search', 'evidence'):
             nodes.append({'id': 'assisted_draft', 'role': 'mia', 'kind': 'model', 'instruction': goal,
                           'deps': [n['id'] for n in nodes]})
             if 'review' in available:

@@ -101,7 +101,7 @@ function renderTemplate(){
  const internal=['evidence','knowledge','research'].includes(value);
  $('query-field').hidden=!internal&&!['assisted','native_search','search','citation','ncbi_evidence'].includes(value);
  label.textContent=internal?'Truy vấn nội bộ dự án':value==='ncbi_evidence'?'PMCID công khai (NCBI)':value==='citation'?'DOI công khai':value==='assisted'?'Truy vấn công khai (nếu cần)':'Truy vấn công khai';
- $('query').placeholder=internal?'Chỉ tìm trong dự án đã chọn':'Chỉ gửi ra ngoài sau khi bạn xác nhận';
+ $('query').placeholder=value==='assisted'&&catalog?.ncbi_evidence===true?'Từ khóa, DOI hoặc pmc-ncbi:PMC9992853':internal?'Chỉ tìm trong dự án đã chọn':'Chỉ gửi ra ngoài sau khi bạn xác nhận';
  $('values-field').hidden=value!=='statistics';$('format-field').hidden=value!=='publication';$('engine-field').hidden=value!=='model';
 }
 const assistMessages={
@@ -109,6 +109,9 @@ const assistMessages={
  numeric_sample_required:'Nhập ít nhất hai số liệu thật.',
  explicit_research_goal_required:'Nêu rõ mục tiêu tìm tài liệu hoặc kiểm chứng.',
  followup_requires_native_search:'Vòng 2 cần truy vấn vòng 1 qua Native Search, không dùng với DOI hoặc truy vấn nội bộ.',
+ invalid_ncbi_identifier:'Nhập đúng pmc-ncbi: rồi đến mã bài, ví dụ pmc-ncbi:PMC9992853.',
+ ncbi_evidence_unavailable:'Đọc bài qua NCBI chưa bật; chưa gửi mã bài hay chuyển sang nguồn khác.',
+ review_ncbi_excerpts_before_draft:'Chỉ đề xuất bước đọc NCBI. Hãy xem trích đoạn trước khi soạn nháp.',
  invalid_public_followup:'Nhập truy vấn vòng 2 có từ khóa, tối đa 180 ký tự.',
  followup_query_must_differ:'Truy vấn vòng 2 cần từ khóa khác vòng 1.',
  shorter_public_query_required:'Truy vấn công khai tối đa 180 ký tự.',
