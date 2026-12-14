@@ -7,12 +7,12 @@ SCHEMA='office.harness.v1'
 STATES=('idle','planning','queued','waiting_approval','retrieving','researching','reading','analyzing','computing','writing','reviewing','waiting_dependency','paused','retryable_error','failed','cancelled','completed')
 ACTIVE=('retrieving','researching','reading','analyzing','computing','writing','reviewing')
 TOOL_ROLES={
- 'native_search':('sofia',),'search':('sofia',),'evidence':('sofia','leo','noah','oliver','kai','mia','eva','hugo'),
+ 'runner_submit':('sofia',),'native_search':('sofia',),'search':('sofia',),'evidence':('sofia','leo','noah','oliver','kai','mia','eva','hugo'),
  'citation':('oliver','kai','hugo','iris'),'statistics':('leo','noah','hugo'),
  'knowledge':ROLE_IDS,'review':('atlas','kai','eva','emma','luna','hugo','iris'),
  'publication':('luna','iris')}
-PARAMS={'native_search':{'query','limit','approved_public_value'},'search':{'query','limit','registry','approved_public_value'},'citation':{'doi','approved_public_value'},'evidence':{'query','pmcid','approved_public_value','section_start','section_count','expected_document_sha256','pmc_provider','approved_destination'},'knowledge':{'query'},'statistics':{'method','values','x','y','groups','observed','expected','mu','alpha'},'review':set(),'publication':{'format'}}
-PHASE={'native_search':'researching','search':'researching','citation':'retrieving','evidence':'reading','knowledge':'retrieving','statistics':'computing','review':'reviewing','publication':'writing'}
+PARAMS={'runner_submit':{'query','approved_public_value'},'native_search':{'query','limit','approved_public_value'},'search':{'query','limit','registry','approved_public_value'},'citation':{'doi','approved_public_value'},'evidence':{'query','pmcid','approved_public_value','section_start','section_count','expected_document_sha256','pmc_provider','approved_destination'},'knowledge':{'query'},'statistics':{'method','values','x','y','groups','observed','expected','mu','alpha'},'review':set(),'publication':{'format'}}
+PHASE={'runner_submit':'researching','native_search':'researching','search':'researching','citation':'retrieving','evidence':'reading','knowledge':'retrieving','statistics':'computing','review':'reviewing','publication':'writing'}
 ROLE_PHASE={'atlas':'planning','sofia':'researching','leo':'analyzing','noah':'analyzing','oliver':'reviewing','kai':'reviewing','mia':'writing','eva':'reviewing','emma':'writing','luna':'writing','hugo':'reviewing','iris':'writing'}
 def require(ok,message,status=400):
  if not ok:raise EngineProblem(status,message)
@@ -36,8 +36,10 @@ def public_tools():
  out=[]
  for name,roles in TOOL_ROLES.items():
   properties={k:{'type':'array' if k in ('values','x','y','groups','observed','expected') else 'integer' if k in ('limit','section_start','section_count') else 'number' if k in ('mu','alpha') else 'string'} for k in sorted(PARAMS[name])}
-  required={'native_search':['query','approved_public_value'],'search':['query','approved_public_value'],'citation':['doi','approved_public_value'],'knowledge':['query'],'statistics':['values']}.get(name,[])
+  required={'runner_submit':['query','approved_public_value'],'native_search':['query','approved_public_value'],'search':['query','approved_public_value'],'citation':['doi','approved_public_value'],'knowledge':['query'],'statistics':['values']}.get(name,[])
   out.append({'tool_id':name,'version':'1','description':'Approved public index snapshots through the existing Native Search gateway; not whole-web or fact verification' if name=='native_search' else 'Existing bounded scientific '+name+' operation; results require review','input_schema':{'type':'object','properties':properties,'additionalProperties':False,'required':required if name!='statistics' else []},'output_schema':{'type':'object','required':['schema','operation','llm_calls','ai_tokens']},'roles':list(roles),'max_input_bytes':20000,'max_output_bytes':64000,'timeout_seconds':12 if name in ('search','citation') else 30 if name=='evidence' else 20,'estimated_ai_tokens':0,'estimated_cost':'no LLM; existing infrastructure usage, not a billing guarantee','confirmation':'exact_preview_and_public_value_for_network','availability':'owner_scoped_native_gateway' if name=='native_search' else 'scientific_runtime','error_policy':'hold; never replay ambiguous network requests'})
+  if name=='runner_submit':
+   out[-1].update(description='Submit one explicitly approved public query to the private GitHub Actions runner. A queue receipt is not a research result.', availability='private_runner_submission', output_schema={'type':'object','required':['schema','status','run_id','expires_at']})
   if name=='evidence':
    properties['pmc_provider']['const']='ncbi'
    properties['approved_destination']['const']='pmc.ncbi.nlm.nih.gov'
@@ -52,6 +54,10 @@ def public_tools():
 def parameters(role,tool,data):
  require(tool in TOOL_ROLES and role in TOOL_ROLES[tool],'Agent is not allowed to call this tool',403)
  require(isinstance(data,dict) and set(data)<=PARAMS[tool] and len(encoded(data).encode())<=20000,'Invalid tool parameters')
+ if tool=='runner_submit':
+  from private_runner import query_valid
+  require(set(data)==PARAMS[tool] and query_valid(data.get('query'))
+          and data['approved_public_value']==data['query'],'Approve the exact public runner query')
  if tool=='evidence' and 'pmc_provider' in data:
   from ncbi_pmc_oai import section_selection
   section_selection(data)
@@ -85,6 +91,9 @@ def plan(nodes,wid,owner):
   else:require(tool is None and data=={},'Model task cannot grant a tool call')
   out.append({'id':key,'request_id':str(uuid.uuid5(uuid.UUID(wid),owner+':'+key)),'role':role,'kind':kind,'tool':tool,'parameters':data,'instruction':instruction,'deps':deps,'memory_ids':memory,'priority':priority})
  require(all(set(n['deps'])<=ids and n['id'] not in n['deps'] for n in out),'Unknown/self dependency')
+ if any(n['tool']=='runner_submit' for n in out):
+  require(len(out)==1 and not out[0]['memory_ids'] and not out[0]['instruction'],
+          'Runner submission is standalone and cannot provide draft evidence',409)
  done=set()
  while len(done)<len(out):
   ready={n['id'] for n in out if set(n['deps'])<=done}-done

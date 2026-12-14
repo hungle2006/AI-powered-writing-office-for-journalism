@@ -53,3 +53,16 @@ A configured workflow does not prove that a self-hosted machine is online.
 This source repo does not provision a private repository, register a runner,
 set secrets, or enable the adapter. Real acceptance is separate.
 GitHub terms: https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features
+
+## Optional Sofia submission from Harness
+
+Keep `OFFICE_HARNESS_RUNNER_ENABLED` off on Worker and Vercel until the
+private runner and durable journal have passed live acceptance. This additional
+switch does not register a machine. The Worker's capability, runner setup,
+owner, public query and destination are checked before the standalone Sofia
+submission. The approved payload uses the existing private runner dispatch
+and journal; it never sends the task goal, project, model context or memory
+to GitHub. The Harness checkpoint records that the job was queued, not that
+research finished. For the result, open Cloud → Tìm nguồn công khai → Runner
+riêng → Khôi phục mã job. An uncertain submission must be reconciled through
+the existing recovery path; do not send it again.

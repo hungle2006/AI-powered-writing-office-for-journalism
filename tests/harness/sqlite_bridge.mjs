@@ -33,6 +33,9 @@ for await(const line of createInterface({input:process.stdin})){
    result={...scheduled,request};
   }
   else if(action==='fixture_project_edit'){project={...project,revision:project.revision+1};sql.prepare('UPDATE projects SET revision=? WHERE id=?').run(project.revision,pid);result={project}}
+  else if(action==='fixture_runner_enable'){
+   env.OFFICE_HARNESS_RUNNER_ENABLED='1';env.OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED='1';result={enabled:true};
+  }
   else if(action==='fixture_model_enable'){
    env.OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED='1';env.OFFICE_AI_PROVIDER_QUOTA_ENABLED='1';
    env.OFFICE_AI_VAULT_KEY_V1='b'.repeat(64);

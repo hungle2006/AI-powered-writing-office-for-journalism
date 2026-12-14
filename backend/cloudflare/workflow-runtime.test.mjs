@@ -416,3 +416,26 @@ test('a background checkpoint received during pause resumes its recorded outcome
   sql.close();
  }
 });
+
+test('private runner is default-off, isolated and stores only an acknowledged queue receipt',async()=>{
+ const standalone={...node('a','sofia',[],'tool','runner_submit'),instruction:'',
+                   parameters:{query:'fixture',approved_public_value:'fixture'}};
+ const off=setup();
+ await assert.rejects(off.call('create',create([standalone])),{status:503});
+ off.sql.close();
+ const {call,sql}=setup({...env,OFFICE_HARNESS_RUNNER_ENABLED:'1',OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED:'1'});
+ await assert.rejects(call('create',create([standalone,node('b','leo',['a'])])),{status:409});
+ await call('create',create([standalone]));
+ const {lease,result}=await claim(call);
+ assert.equal(result.granted,true);
+ const bare={schema:'office.harness-result.v1',verification:'submission_only_not_research',
+             llm_calls:0,ai_tokens:0,provider_outcome:'completed'};
+ const data={task_id:'a',lease,state:'completed'};
+ const receipt={schema:'office.harness-runner-submit.v1',status:'queued',run_id:42,expires_at:now+1800,
+                verification:'submission_only_not_research'};
+ await assert.rejects(call('finish',{...data,result:{...bare,research_runner:{...receipt,ticket:'not allowed'}}}),{status:409});
+ await call('finish',{...data,result:{...bare,research_runner:receipt}});
+ await assert.rejects(call('get',{},other),{status:404});
+ assert.deepEqual((await call('get')).workflow.nodes[0].result.research_runner,receipt);
+ sql.close();
+});

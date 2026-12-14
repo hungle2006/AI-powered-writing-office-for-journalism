@@ -9,6 +9,7 @@ from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROL
     public_tools,parameters,plan,require,identifier,encoded,digest,approval_batch,fingerprint_valid)
 from scientific_runtime import run as scientific_run,EngineProblem
 import harness_native
+import harness_runner
 from search_gateway import Problem as SearchProblem, ncbi_lease
 from ncbi_pmc_oai import FLAG as NCBI_FLAG
 import harness_assisted
@@ -32,7 +33,7 @@ def catalogue(env,owner=None):
          'roles':[{'agent_id':r,'role':ROLE_INSTRUCTIONS[r],'model_policy':'existing per-Agent vault; no fixed provider',
                    'tools':[t['tool_id'] for t in public_tools() if r in t['roles']],
                    'input_contract':SCHEMA,'output_contract':'office.harness-result.v1','token_budget':'existing token_policy at exact dispatch'} for r in ROLE_IDS],
-         'tools':[{**t,'available':harness_native.configured(owner,env) if t['tool_id']=='native_search' else env.get('OFFICE_SCIENTIFIC_ENABLED')=='1'} for t in public_tools()],
+         'tools':[{**t,'available':harness_native.configured(owner,env) if t['tool_id']=='native_search' else harness_runner.configured(owner,env) if t['tool_id']==harness_runner.TOOL else env.get('OFFICE_SCIENTIFIC_ENABLED')=='1'} for t in public_tools()],
          'ncbi_evidence':env.get('OFFICE_SCIENTIFIC_ENABLED')=='1' and env.get(NCBI_FLAG)=='1',
          'assisted':env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1',
          'recovery':env.get('OFFICE_HARNESS_RECOVERY_ENABLED')=='1',
@@ -186,6 +187,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   goal=d.get('goal');require(isinstance(goal,str) and 1<=len(goal.strip())<=1500,'Invalid goal')
   nodes=plan(d.get('nodes'),wid,owner)
   if any(n['tool']=='native_search' for n in nodes):harness_native.destination(owner,env)
+  if any(n['tool']==harness_runner.TOOL for n in nodes):
+   harness_runner.configured_destination(owner,env)
+   require(call('ai_workflow_runtime_capabilities').get('runner_protocol')==harness_runner.PROTOCOL,
+           'Worker chưa hỗ trợ runner riêng trong Harness',503)
   model_nodes=[n for n in nodes if n['kind']=='model']
   mode=d.get('execution_mode')
   require(mode in (None,'assisted'),'Invalid execution mode')
@@ -370,6 +375,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    payload.update(auto=False,fallback=None)
  else:
   if node['tool']=='native_search':harness_native.destination(owner,env)
+  elif node['tool']==harness_runner.TOOL:
+   require(len(wf['nodes'])==1 and token is not None,'Runner submission requires a standalone owner session',409)
+   require(call('ai_workflow_runtime_capabilities').get('runner_protocol')==harness_runner.PROTOCOL,
+           'Worker chưa hỗ trợ runner riêng trong Harness',503)
   else:require(env.get('OFFICE_SCIENTIFIC_ENABLED')=='1','Scientific tools are disabled',503)
   parameters(node['role'],node['tool'],spec['parameters'])
   drafts=[n['result']['text'] for n in deps if isinstance(n['result'].get('text'),str)]
@@ -397,7 +406,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    destination=fulltext_url(pmcid)
   preview['external_request']={'destination':destination,'action':'evidence',
                                'public_value':pmcid,'data_sent':'public_identifier_only'}
- if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
+ if node['tool']==harness_runner.TOOL:
+  preview['external_request']=harness_runner.disclosure(owner,spec['parameters'],env)
+ elif node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
  elif node['tool'] in ('search','citation'):
   tool=node['tool'];args=spec['parameters'];provider=args.get('registry','crossref') if tool=='search' else 'crossref'
   from scientific_runtime import REGISTRY_ENDPOINTS, doaj_enabled, doaj_title_path
@@ -435,7 +446,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  state='retryable_error';error=None;result={'schema':'office.harness-result.v1','context_sha256':digest(context),'verification':'unverified'}
  try:
   if node['kind']=='tool':
-   if node['tool']=='native_search':
+   if node['tool']==harness_runner.TOOL:
+    receipt=harness_runner.execute(owner,preview['external_request'],token,bridge,account,env)
+    result.update(research_runner=receipt,llm_calls=0,ai_tokens=0,verification='submission_only_not_research',provider_outcome='completed')
+   elif node['tool']=='native_search':
     native=harness_native.execute(owner,spec['parameters'],token,bridge,account,env)
     result.update(native_search=native,llm_calls=0,ai_tokens=0,verification='retrieved_not_fact_verified',provider_outcome='completed')
    else:
@@ -453,7 +467,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
                 'checks':{**scientific['checks'],'source_reference_present':audit['has_matching_reference']}}
    if node['tool'] in ('search','evidence'):
     scientific={**scientific,'evidence_packet':{'schema':'office.evidence-packet.v1','project_id':wf['project_id'],'project_revision':p['revision'],'result_sha256':digest(scientific),'source_ids':[x.get('source_id') for x in scientific.get('matches',[])],'verification':'registry_metadata_only' if node['tool']=='search' else 'unverified_exact_source_excerpts'}}
-   if node['tool']!='native_search':result.update(scientific=scientific,llm_calls=0,ai_tokens=0,verification='algorithm_result_requires_review',provider_outcome='completed')
+   if node['tool'] not in ('native_search',harness_runner.TOOL):result.update(scientific=scientific,llm_calls=0,ai_tokens=0,verification='algorithm_result_requires_review',provider_outcome='completed')
    require(len(encoded(result).encode())<=64000,'Result exceeds durable checkpoint budget; choose a smaller export',413)
    state='completed'
   else:
