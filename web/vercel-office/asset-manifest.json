@@ -423,8 +423,8 @@
     },
     {
       "path": "harness.html",
-      "size": 22288,
-      "sha1": "7ba51a963259d0d7e4d0d30b51dd710bcc6debc7"
+      "size": 22376,
+      "sha1": "caded7ae2dd313c1783b91f1d59d50959ffed7d1"
     },
     {
       "path": "hybrid-analysis-worker.mjs",

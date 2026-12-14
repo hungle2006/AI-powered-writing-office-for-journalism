@@ -61,6 +61,18 @@ def suggest(goal, inputs, catalog, *, ncbi_evidence=False):
                       'parameters': args, 'deps': list(deps)})
         return True
 
+    def add_ncbi(value, deps=(), *, task_id=None):
+        try:
+            pmcid = pmc_identifier(value.split(':', 1)[1])
+        except EngineProblem:
+            missing.append('invalid_ncbi_identifier')
+            return False
+        if not ncbi_evidence:
+            missing.append('ncbi_evidence_unavailable')
+            return False
+        return add('sofia', 'evidence', {'pmcid': pmcid, 'approved_public_value': pmcid,
+                   'pmc_provider': 'ncbi', 'approved_destination': PMC_DESTINATION}, deps, task_id=task_id)
+
     if intent['injectionWarning'] or intent['complexity']['factors']['highRisk'] or intent['primary'] == 'coding':
         missing.append('manual_goal_review')
     else:
@@ -71,16 +83,7 @@ def suggest(goal, inputs, catalog, *, ncbi_evidence=False):
             else:
                 add('leo', 'statistics', {'values': values})
         elif public.casefold().startswith('pmc-ncbi:'):
-            try:
-                pmcid = pmc_identifier(public.split(':', 1)[1])
-            except EngineProblem:
-                missing.append('invalid_ncbi_identifier')
-            else:
-                if not ncbi_evidence:
-                    missing.append('ncbi_evidence_unavailable')
-                else:
-                    add('sofia', 'evidence', {'pmcid': pmcid, 'approved_public_value': pmcid,
-                         'pmc_provider': 'ncbi', 'approved_destination': PMC_DESTINATION})
+            add_ncbi(public)
         elif public:
             try:
                 doi(public)
@@ -108,6 +111,9 @@ def suggest(goal, inputs, catalog, *, ncbi_evidence=False):
             if not nodes or nodes[0]['tool'] != 'native_search':
                 missing.append('followup_requires_native_search')
                 nodes.clear()
+            elif followup.casefold().startswith('pmc-ncbi:'):
+                if not add_ncbi(followup, ('native_search',), task_id='ncbi_followup'):
+                    nodes.clear()
             elif len(followup) > 180 or not _native_query_terms(followup):
                 missing.append('invalid_public_followup')
                 nodes.clear()
@@ -120,7 +126,7 @@ def suggest(goal, inputs, catalog, *, ncbi_evidence=False):
 
         # Only source retrieval (not DOI metadata or statistics alone) can feed
         # this draft suggestion. The user still reviews each exact handoff.
-        if inputs.get('write_draft') and nodes and nodes[0]['parameters'].get('pmc_provider') == 'ncbi':
+        if inputs.get('write_draft') and any(n['parameters'].get('pmc_provider') == 'ncbi' for n in nodes):
             missing.append('review_ncbi_excerpts_before_draft')
         elif inputs.get('write_draft') and nodes and nodes[0]['tool'] in ('native_search', 'evidence'):
             nodes.append({'id': 'assisted_draft', 'role': 'mia', 'kind': 'model', 'instruction': goal,
