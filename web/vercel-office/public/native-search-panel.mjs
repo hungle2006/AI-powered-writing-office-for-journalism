@@ -9,11 +9,74 @@ const runnerStatus={
   failed:'Job thất bại.',cancelled:'Job đã bị hủy.',expired:'Job đã hết hạn.',
   unknown:'Chưa xác định được trạng thái job.'
 };
+const providerNames={
+  crossref:'Crossref',europepmc:'Europe PMC',wikipedia:'Wikipedia',openalex:'OpenAlex',
+  doaj:'DOAJ',marginalia:'Marginalia',searxng:'SearXNG'
+};
+const providerName=id=>Object.hasOwn(providerNames,id)?providerNames[id]:id;
+const validProviderList=ids=>Array.isArray(ids)&&ids.length>0&&ids.length<=12&&
+  ids.every(id=>typeof id==='string'&&/^[a-z][a-z0-9_-]{0,29}$/.test(id))&&new Set(ids).size===ids.length;
+const timeoutPhases={
+  dns:'phân giải tên miền',tcp_connect:'mở kết nối',tls_handshake:'bắt tay TLS',
+  request_write:'gửi yêu cầu',response_headers:'chờ phản hồi',response_body:'đọc phản hồi'
+};
+const providerFailures={
+  dns_unavailable:'không phân giải được tên miền',dns_denied:'địa chỉ không được phép',
+  network_unavailable:'không kết nối được',tls_failed:'không thiết lập được kết nối bảo mật',
+  invalid_response:'phản hồi không hợp lệ',http_429:'đang giới hạn truy cập',
+  http_401:'yêu cầu xác thực',http_403:'từ chối truy cập',http_503:'tạm thời không khả dụng'
+};
+function liveDiscoveryStatus(providers,receipts,resultCount){
+  let available=0;
+  const lines=providers.map(id=>{
+    const matches=receipts.filter(row=>row?.provider===id);
+    const receipt=matches.length===1?matches[0]:null;
+    const prefix=providerName(id)+': ';
+    if(receipt?.status==='ok'){
+      available++;
+      return prefix+(receipt.count===0?'đã phản hồi, không có ứng viên':'đã phản hồi');
+    }
+    if(receipt?.status==='network_timeout'){
+      const phase=typeof receipt.timeout_phase==='string'&&Object.hasOwn(timeoutPhases,receipt.timeout_phase)
+        ?' ('+timeoutPhases[receipt.timeout_phase]+')':'';
+      return prefix+'hết thời gian chờ'+phase;
+    }
+    return prefix+(typeof receipt?.status==='string'&&Object.hasOwn(providerFailures,receipt.status)
+      ?providerFailures[receipt.status]:'chưa xác định kết quả');
+  });
+  const summary=resultCount?'Ứng viên nguồn, chưa đọc toàn văn hoặc xác minh.'
+    :available?'Không có ứng viên từ các nguồn đã phản hồi.'
+    :'Chưa có nguồn nào phản hồi thành công; không thể kết luận là không có tài liệu.';
+  return summary+' '+lines.join(' · ');
+}
 const defaultStorage={
   getItem:key=>globalThis.sessionStorage.getItem(key),
   setItem:(key,value)=>globalThis.sessionStorage.setItem(key,value),
   removeItem:key=>globalThis.sessionStorage.removeItem(key)
 };
+
+// Match existing gateway receipts to the approved route; metadata is never a read excerpt.
+function readSourceLabel(target, receipt) {
+  const colon=target.indexOf(':'),kind=target.slice(0,colon),ident=target.slice(colon+1);
+  const {method,verification,url}=receipt;
+  if (kind==='archive' && method==='common_crawl_index' && url===ident &&
+      verification==='lookup_only_not_evidence') return 'Chỉ mục bản lưu Common Crawl';
+  if (kind==='oa' && method==='unpaywall' &&
+      typeof url==='string' && url.startsWith('https://doi.org/') &&
+      decodeURIComponent(url.slice('https://doi.org/'.length))===ident.toLowerCase() &&
+      verification==='lookup_only_not_evidence') return 'Thông tin Open Access từ Unpaywall';
+  if (kind==='warc' && method==='common_crawl_warc' && verification==='archived_excerpt_not_fact_verified') {
+    const [collection,capture,...parts]=ident.split(':');
+    if (receipt.archive?.collection===collection && receipt.archive?.capture_utc===capture && url===parts.join(':'))
+      return 'Bản lưu Common Crawl · Mốc chụp UTC: '+capture;
+  }
+  if (verification==='retrieved_not_fact_verified') {
+    if (kind==='web' && method==='public_static_http' && url===ident) return 'Nội dung tĩnh từ website';
+    if (kind==='wiki' && method===undefined && url==='https://vi.wikipedia.org/?curid='+ident) return 'Đoạn giới thiệu Wikipedia';
+    if (kind==='pmc' && method===undefined && url==='https://europepmc.org/articles/'+ident) return 'Đoạn trích toàn văn qua Europe PMC';
+  }
+  return null;
+}
 
 export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStorage, now=()=>Math.floor(Date.now()/1000)) {
   const check = $('native-search-check'), run = $('native-search-run');
@@ -125,13 +188,13 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
       const response = await api(runner()?'search_runner_status':isLive?'search_live_status':'search_status');
       if (epoch !== sessionEpoch) return;
       if (response?.enabled === false) {
-        status.textContent = 'Search Server chưa được bật. Bạn vẫn dùng được tìm kiếm Crossref và các công cụ khoa học trong dự án.';
+        status.textContent = runner()?'Runner riêng chưa được bật.':isLive?'Tìm nguồn trực tuyến chưa được bật.':'Search Server chưa được bật.';
       } else if (runner()&&response?.enabled===true&&response.mode==='private_owned_runner'&&typeof response.destination==='string') {
         runnerDestination=response.destination;ready=true;
         status.textContent=unexpired()?runnerHint():'Đã xác minh workflow riêng, chưa xác minh máy đang online. Đích nhận từ khóa công khai: '+runnerDestination+'.';
-      } else if (isLive && response?.enabled===true && response.storage==='none' && Array.isArray(response.providers) && response.providers.length) {
+      } else if (isLive && response?.enabled===true && response.storage==='none' && validProviderList(response.providers)) {
         providers=[...response.providers];ready=true;archiveReady=response.archive_read===true;
-        status.textContent='Nguồn nhận từ khóa công khai: '+providers.join(', ')+'. Không lưu kho, kết quả là ứng viên nguồn.';
+        status.textContent='Nguồn được cấu hình: '+providers.map(providerName).join(', ')+'. Chưa kiểm tra phản hồi. Chỉ gửi từ khóa công khai và không lưu kho.';
       } else if (!isLive && response?.enabled === true && Number.isSafeInteger(response.pages) && response.pages >= 0) {
         ready = true;
         status.textContent = response.pages
@@ -187,7 +250,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
       if(isLive){
         if(response?.schema!=='office.live-discovery.v1'||response.query!==query||response.storage!=='none'||!Array.isArray(response.results)||response.results.length>15||!Array.isArray(response.providers))throw new Error('Invalid discovery');
         result.textContent=response.results.map(x=>x.title+'\n'+x.url+'\n'+x.providers.join(', ')+(x.read_target?'\nMã đọc: '+x.read_target:'')).join('\n\n');
-        status.textContent='Ứng viên nguồn, chưa đọc toàn văn hoặc xác minh. '+response.providers.map(p=>p.provider+': '+p.status).join(' · ');
+        status.textContent=liveDiscoveryStatus(providers,response.providers,response.results.length);
         return;
       }
       const packet = response?.packet;
@@ -226,16 +289,15 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     if(readRun.disabled||readApproved!==readInput.value.trim())return;
     const target=readApproved,epoch=sessionEpoch;
     busy=true;readApproved=null;readConsent.checked=false;controls();
+    result.textContent=''; // Do not leave an older excerpt beneath a new failure or pending read.
     status.textContent='Đang đọc nguồn đã duyệt…';
     try{
       const r=await api('search_live_read',{expected_owner:owner,consent:true,target});
       if(epoch!==sessionEpoch)return;
       if(r?.schema!=='office.live-read.v1'||r.target!==target||r.storage!=='none'||typeof r.receipt?.excerpt!=='string')throw Error('Invalid read');
-      const blocks=[r.receipt.title,r.receipt.url];
-      if(r.receipt.verification==='archived_excerpt_not_fact_verified'
-          &&typeof r.receipt.archive?.capture_utc==='string'&&/^[0-9]{14}$/.test(r.receipt.archive.capture_utc)){
-        blocks.push('Bản lưu Common Crawl · Mốc chụp UTC: '+r.receipt.archive.capture_utc);
-      }
+      const label=readSourceLabel(target,r.receipt);
+      if(!label)throw Error('Receipt does not match the approved route');
+      const blocks=[label,r.receipt.title,r.receipt.url];
       const meta=r.receipt.method==='public_static_http'?r.receipt.publication_metadata:null;
       if(meta?.verification==='page_declared_not_verified'){
         const lines=[];

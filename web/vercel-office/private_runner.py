@@ -90,12 +90,15 @@ def unseal(ticket,key,owner,repo,sha,now):
         data=json.loads(raw)
         if (not isinstance(data,dict) or set(data)!={"owner","repo","sha","run","query_sha256","expires"} or
             data["owner"]!=owner or data["repo"]!=repo or data["sha"]!=sha or
-            type(data["run"]) is not int or data["run"]<1 or type(data["expires"]) is not int or data["expires"]<=now
+            type(data["run"]) is not int or data["run"]<1 or type(data["expires"]) is not int
             or not isinstance(data["query_sha256"],str) or not re.fullmatch(r"[0-9a-f]{64}",data["query_sha256"])):
             raise ValueError()
-        return data
     except (ValueError,TypeError,KeyError,UnicodeError,RecursionError):
-        raise RunnerProblem(403,"Mã job không hợp lệ hoặc đã hết hạn") from None
+        raise RunnerProblem(403,"Mã job không hợp lệ") from None
+    if data["expires"]<=now:
+        # Expiry invalidates this approval, not the underlying GitHub run.
+        raise RunnerProblem(410,"Mã theo dõi đã hết hạn; chưa xác định trạng thái job. Đối chiếu trên GitHub trước khi gửi mới.")
+    return data
 
 def query_valid(q):
     return isinstance(q,str) and 1<=len(q)<=180 and q==q.strip() and not any(ord(c)<32 or ord(c)==127 or 0xd800<=ord(c)<=0xdfff for c in q)

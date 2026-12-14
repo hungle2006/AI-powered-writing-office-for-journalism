@@ -453,6 +453,26 @@ class Harness(unittest.TestCase):
   self.adapter=held;result=[]
   thread=threading.Thread(target=lambda:result.append(self.step('a',p)));thread.start();self.assertTrue(started.wait(5))
   self.api('control',workflow_id=self.wid,command='cancel',version=1);finish.set();thread.join(5);self.assertFalse(thread.is_alive());self.assertEqual(result[0]['workflow']['state'],'cancelled');self.assertEqual(result[0]['workflow']['nodes'][0]['state'],'cancelled');self.assertEqual(len(self.invocations),1)
+ def test_malformed_batch_leaves_even_valid_approval_undispatched(self):
+  self.create([{'id':'a','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[1,2]}},
+               {'id':'b','role':'noah','kind':'tool','tool':'statistics','parameters':{'values':[3,4]}}])
+  a=self.preview('a');b=self.preview('b')
+  good={'task_id':'a','version':a['version'],'input_sha256':a['input_sha256']}
+  other={'task_id':'b','version':b['version'],'input_sha256':b['input_sha256']}
+  for second in ({**other,'task_id':[]},{**other,'version':True},{**other,'input_sha256':'x'*64},good):
+   for invoke in (self.api,self.p1a):
+    action='run_ready' if invoke==self.api else 'run_bounded'
+    with self.subTest(second=second,action=action):
+     with self.assertRaises(account.Problem) as error:
+      invoke(action,workflow_id=self.wid,approvals=[good,second])
+     self.assertEqual(error.exception.status,400)
+  with self.assertRaises(account.Problem) as error:
+   self.api('step',workflow_id=self.wid,task_id='a',version=a['version'],input_sha256='é'*64)
+  self.assertEqual(error.exception.status,409)
+  self.assertNotIn('ai_workflow_runtime_claim',self.calls)
+  self.assertEqual(self.invocations,[])
+  self.assertEqual(self.api('run_ready',workflow_id=self.wid,approvals=[good,other])['workflow']['state'],'completed')
+
  def test_parallel_independent_tools_and_network_failure_hold(self):
   self.create([{'id':'a','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[1,2]}},{'id':'b','role':'oliver','kind':'tool','tool':'citation','parameters':{'doi':'10.1038/nphys1170','approved_public_value':'10.1038/nphys1170'}}])
   a=self.preview('a');b=self.preview('b')

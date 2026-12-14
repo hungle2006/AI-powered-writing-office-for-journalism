@@ -114,18 +114,24 @@ def parse_xml(raw, pmcid):
     require(ids and set(ids) == {pmcid}, "Full-text PMCID mismatch")
     licenses = meta.findall("./permissions/license")
     require(len(licenses) == 1, "An unambiguous reusable article license is required")
-    links = []
+    links = set()
     for element in licenses[0].iter():
-        link = element.get(XLINK) or element.get("href")
-        if link:
+        for link in (element.get(XLINK), element.get("href")):
+            if not link:
+                continue
             try:
-                if urlsplit(link).hostname in ("creativecommons.org", "www.creativecommons.org"):
-                    links.append(link)
+                hostname = urlsplit(link).hostname
             except ValueError:
                 raise EngineProblem(422,"Invalid article license URI; review manually") from None
-    require(bool(links) and all(LICENSE.fullmatch(link) for link in links),
-            "Only an explicit CC BY or CC0 license URI is supported; review other licenses manually")
-    canonical_license = re.sub(r"^http:", "https:", links[0], flags=re.I).rstrip("/") + "/"
+            if hostname not in ("creativecommons.org", "www.creativecommons.org"):
+                continue
+            require(LICENSE.fullmatch(link), "Unsupported Creative Commons license URI; review manually", 422)
+            # Collapse duplicate declarations, not different license versions
+            # or license families. No priority is inferred from XML position.
+            links.add("https://" + link.split("://", 1)[1].lower().rstrip("/") + "/")
+    require(len(links) == 1,
+            "One unambiguous CC BY or CC0 license URI is required; review manually", 422)
+    canonical_license = links.pop()
     title = text(meta.find("./title-group/article-title"))
     require(bool(title) and len(title) <= 1_000, "Invalid article title")
     return root, title, canonical_license

@@ -20,7 +20,8 @@ const dir=fileURLToPath(new URL('../../backend/cloudflare',import.meta.url));
 const names=['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
  'migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
  'migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql',
- 'migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-research-runner-claims.sql'];
+ 'migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-research-runner-claims.sql',
+ 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql'];
 const statements=JSON.parse(execFileSync('python',['-c',`
 import json, sqlite3, sys
 from pathlib import Path
@@ -40,7 +41,7 @@ const owner=randomUUID(),other=randomUUID(),project=randomUUID(),wid=randomUUID(
 const key='a'.repeat(64);
 const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_ENABLED:'1',
  OFFICE_GOOGLE_ALLOWED_EMAILS:email,OFFICE_HARNESS_WAKE_KEY:key,
- OFFICE_AUTH_ENV:'preview',OFFICE_HMAC_KEY_V1:'b'.repeat(64)};
+ OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED:'1',OFFICE_AUTH_ENV:'preview',OFFICE_HMAC_KEY_V1:'b'.repeat(64)};
 const deliveries=[];
 let rejectDelivery=false;
 const modules=Object.fromEntries(readdirSync(dir).filter(name=>name.endsWith('.mjs')&&!name.endsWith('.test.mjs'))
@@ -97,6 +98,72 @@ try{
  await q('UPDATE research_runner_claims SET expires_at=? WHERE owner_id=?',now,owner);
  assert.deepEqual(await runnerClaim(secondToken),{claimed:true});
  console.log('PASS runner dispatch claim is atomic across sessions, owner-scoped and expires');
+
+ const send=async data=>{
+  const body=JSON.stringify(data),stamp=String(Math.floor(Date.now()/1000)),nonce=randomUUID().replaceAll('-','');
+  const digest=createHash('sha256').update(body).digest('hex');
+  const signature=createHmac('sha256',Buffer.from(env.OFFICE_HMAC_KEY_V1,'hex'))
+   .update(['ai-writing-office:preview:v1','POST','/internal',stamp,nonce,digest].join('\n')).digest('hex');
+  return mf.dispatchFetch('https://fixture.invalid/internal',{method:'POST',body,headers:{
+   'Content-Type':'application/json','X-Office-Auth':'hmac-v1','X-Office-Timestamp':stamp,
+   'X-Office-Nonce':nonce,'X-Office-Signature':signature}});
+ };
+ const journalData=(verb,token_hash=ownerToken,extra={})=>
+  ({action:'research_runner_checkpoint_'+verb,token_hash,expected_owner:owner,...extra});
+ const journalCall=async(verb,token_hash,extra,status=200)=>{
+  const response=await send(journalData(verb,token_hash,extra));
+  assert.equal(response.status,status);
+  assert.equal(response.headers.get('Cache-Control'),'no-store');
+  return response.json();
+ };
+ const attempt=(id)=>({attempt_id:id.repeat(64),destination_sha256:'d'.repeat(64),
+  workflow_sha:'a'.repeat(40),query_sha256:'b'.repeat(64)});
+ const firstAttempt=attempt('1'),competingAttempt=attempt('2'),nextAttempt=attempt('3');
+ await assert.rejects(cloudDispatch(journalData('get'),db,{}),{status:401});
+ await assert.rejects(cloudDispatch(journalData('get'),db,{...env,OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED:undefined}),{status:503});
+ await journalCall('get','8'.repeat(64),{},401);
+ await journalCall('get',ownerToken,{expected_owner:other},409);
+ await journalCall('claim',ownerToken,{...firstAttempt,query:'unexpected plaintext'},400);
+ assert.deepEqual(await journalCall('get'),{checkpoint:null});
+ assert.deepEqual(await journalCall('claim',ownerToken,firstAttempt),{claimed:false},'Live legacy claim blocks journal claim');
+ await q('UPDATE research_runner_claims SET expires_at=? WHERE owner_id=?',now,owner);
+ await q("CREATE TRIGGER isolated_reject_runner_lock BEFORE UPDATE ON research_runner_claims BEGIN SELECT RAISE(ABORT,'test rollback'); END");
+ await journalCall('claim',ownerToken,firstAttempt,500);
+ assert.deepEqual(await journalCall('get'),{checkpoint:null},'Failed lock rolls back proposed journal');
+ await q('DROP TRIGGER isolated_reject_runner_lock');
+ const journalRace=await Promise.all([journalCall('claim',ownerToken,firstAttempt),
+  journalCall('claim',secondToken,competingAttempt)]);
+ assert.equal(journalRace.filter(x=>x.claimed).length,1);
+ const winner=journalRace[0].claimed?firstAttempt:competingAttempt;
+ const loser=journalRace[0].claimed?competingAttempt:firstAttempt;
+ assert.deepEqual(await runnerClaim(secondToken),{claimed:false},'Journal claim blocks legacy dispatch');
+ assert.deepEqual(await journalCall('claim',secondToken,winner),{claimed:false});
+ const reopenedUnknown=(await journalCall('get',secondToken)).checkpoint;
+ assert.equal(reopenedUnknown.dispatch_state,'unknown');
+ assert.equal(reopenedUnknown.attempt_id,winner.attempt_id);
+ assert.equal(reopenedUnknown.upstream_run_id,null);
+ assert.equal(reopenedUnknown.expires_at-reopenedUnknown.created_at,1800);
+ assert.deepEqual(Object.keys(reopenedUnknown).sort(),['attempt_id','created_at','dispatch_state','expires_at','upstream_run_id']);
+ const journalFinish=(row,upstream_run_id)=>journalCall('finish',ownerToken,{attempt_id:row.attempt_id,upstream_run_id});
+ assert.deepEqual(await journalFinish(loser,17),{recorded:false});
+ const cancellation={destination_sha256:winner.destination_sha256,workflow_sha:winner.workflow_sha,
+  query_sha256:winner.query_sha256,upstream_run_id:42};
+ const cancelRunner=(token_hash=ownerToken,extra={},status=200)=>
+  journalCall('cancel_claim',token_hash,{...cancellation,...extra},status);
+ assert.deepEqual(await cancelRunner(),{claimed:false},'An unknown dispatch cannot obtain a cancel permit');
+ assert.deepEqual(await journalFinish(winner,42),{recorded:true});
+ await cancelRunner(ownerToken,{expected_owner:other},409);
+ await cancelRunner('8'.repeat(64),{},401);
+ await cancelRunner(ownerToken,{upstream_run_id:Number.MAX_SAFE_INTEGER+1},400);
+ for(const changed of [{upstream_run_id:43},{workflow_sha:'e'.repeat(40)},
+      {destination_sha256:'e'.repeat(64)},{query_sha256:'e'.repeat(64)}]){
+  assert.deepEqual(await cancelRunner(ownerToken,changed),{claimed:false});
+ }
+ const cancellationRace=await Promise.all([cancelRunner(ownerToken),cancelRunner(secondToken)]);
+ assert.equal(cancellationRace.filter(x=>x.claimed).length,1);
+ const cancelMarker=await db.prepare('SELECT * FROM research_runner_cancel_intents').first();
+ assert.deepEqual(cancelMarker,{owner_id:owner,attempt_id:winner.attempt_id});
+ assert.deepEqual(await journalFinish(winner,43),{recorded:false});
 
  const call=(action,extra={},who=owner,at=now)=>runtimeAction(db,env,who,{action:'ai_workflow_runtime_'+action,workflow_id:wid,...extra},at);
  await call('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),
@@ -178,6 +245,22 @@ try{
  mf=startWorker();
  db=await mf.getD1Database('DB');
  assert.deepEqual(await runnerClaim(secondToken),{claimed:false},'Worker restart must not lose the dispatch guard');
+ assert.deepEqual((await journalCall('get',secondToken)).checkpoint,{...reopenedUnknown,dispatch_state:'run_known',upstream_run_id:42});
+ assert.deepEqual(await cancelRunner(secondToken),{claimed:false},'Restart and lost response must not reopen cancel permit');
+ await q('UPDATE research_runner_checkpoints SET created_at=?, expires_at=? WHERE owner_id=?',now-1801,now-1,owner);
+ await q('UPDATE research_runner_claims SET expires_at=? WHERE owner_id=?',now-1,owner);
+ assert.deepEqual(await journalCall('get',secondToken),{checkpoint:null});
+ assert.deepEqual(await journalFinish(winner,44),{recorded:false});
+ assert.deepEqual(await cancelRunner(),{claimed:false});
+ assert.deepEqual(await journalCall('claim',secondToken,winner),{claimed:false},'Expired attempt ID cannot claim its own replacement');
+ assert.deepEqual(await journalCall('claim',secondToken,nextAttempt),{claimed:true});
+ assert.deepEqual(await journalFinish(winner,45),{recorded:false},'Stale receipt cannot change a replacement attempt');
+ assert.equal((await journalCall('get',ownerToken)).checkpoint.attempt_id,nextAttempt.attempt_id);
+ assert.deepEqual(await journalFinish(nextAttempt,50),{recorded:true});
+ assert.deepEqual(await cancelRunner(),{claimed:false},'Old run cannot acquire a permit for the new attempt');
+ assert.deepEqual(await cancelRunner(secondToken,{upstream_run_id:50}),{claimed:true});
+ assert.deepEqual(await cancelRunner(ownerToken,{upstream_run_id:50}),{claimed:false});
+ console.log('PASS signed runner journal: rollback, session recovery, expiry and one-shot cancellation across devices');
  worker=await mf.getWorker();
  const reopened=(await recovery('get')).workflow;
  const byName=flow=>Object.fromEntries(flow.nodes.map(node=>[node.task_id,node]));
@@ -227,15 +310,6 @@ try{
  const approved={action:'ai_workflow_runtime_background_grant',token_hash:token,
   workflow_id:immediateId,task_id:'stat',version:ip.version,input_sha256:hash,
   job_version:1,protocol:'office.harness-background.v1',free:true,consent:true};
- const send=async data=>{
-  const body=JSON.stringify(data),stamp=String(Math.floor(Date.now()/1000)),nonce=randomUUID().replaceAll('-','');
-  const digest=createHash('sha256').update(body).digest('hex');
-  const signature=createHmac('sha256',Buffer.from(env.OFFICE_HMAC_KEY_V1,'hex'))
-   .update(['ai-writing-office:preview:v1','POST','/internal',stamp,nonce,digest].join('\n')).digest('hex');
-  return mf.dispatchFetch('https://fixture.invalid/internal',{method:'POST',body,headers:{
-   'Content-Type':'application/json','X-Office-Auth':'hmac-v1','X-Office-Timestamp':stamp,
-   'X-Office-Nonce':nonce,'X-Office-Signature':signature}});
- };
  assert.equal((await send({...approved,consent:false})).status,400);
  assert.equal(deliveries.length,3,'Rejected consent must not wake');
  rejectDelivery=true;
