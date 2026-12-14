@@ -89,7 +89,11 @@ summary { cursor: pointer; color: #e1d6ff; font-weight: 650; min-height: 44px; a
 .result strong, .neighbor strong, .file-link { overflow-wrap: anywhere; }
 .result small, .neighbor small { display: block; color: var(--muted); margin-top: .1rem; font-size: .76rem; }
 .result[aria-current="true"] { border-color: var(--violet); background: #302b49; }
-#more-results, #more-neighbors { width: 100%; margin-top: .6rem; }
+.result-pages { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .4rem; text-align: center; margin-top: .6rem; }
+.result-pages button { min-width: 0; padding-inline: .25rem; font-size: .85rem; color: var(--violet); }
+.result-pages button:disabled { cursor: default; opacity: .5; }
+.result-pages span { white-space: nowrap; }
+#more-neighbors { width: 100%; margin-top: .6rem; }
 .empty {
   display: grid; justify-items: center; gap: .5rem; text-align: center; min-height: 14rem;
   align-content: center; padding: 1.1rem; border: 1px solid #445371; border-radius: .9rem; background: radial-gradient(ellipse at center, #29324c, var(--surface) 75%);
