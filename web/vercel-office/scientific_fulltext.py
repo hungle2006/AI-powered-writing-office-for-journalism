@@ -205,18 +205,22 @@ def retrieve(parameters, *, env=os.environ, transport=None):
     require(enabled(env), "Open-access full-text retrieval is not enabled", 503)
     pmcid, first, count, expected = selection(parameters)
     raw = (transport or fetch_xml)(pmcid)
-    title, license_url, document, chunks, authors = extract_document(raw, pmcid)
+    return evidence_blocks(raw, pmcid, first, count, expected, extract_document(raw, pmcid),
+                           source_url="https://europepmc.org/articles/"+pmcid, retrieval_url=fulltext_url(pmcid))
+
+
+def evidence_blocks(raw, pmcid, first, count, expected, extracted, *, source_url, retrieval_url):
+    title, license_url, document, chunks, authors = extracted
     digest = hashlib.sha256(document.encode()).hexdigest()
     require(expected is None or expected == digest, "Article changed; review a fresh first block", 409)
     require(first <= len(chunks), "Requested text block is outside this article")
     chosen = chunks[first-1:first-1+count]
-    source_url = "https://europepmc.org/articles/"+pmcid
     matches = [{"source_id":pmcid, "evidence_id":"oa-"+hashlib.sha256((pmcid+":"+digest+":"+str(c["start"])+":"+str(c["end"])).encode()).hexdigest(),
                 "title":title+" · "+c["section_title"], "start":c["start"], "end":c["end"],
                 "source_sha256":digest, "text":c["text"]} for c in chosen]
     result = {"network_used":True, "matches":matches,
             "document":{"pmcid":pmcid, "title":title, "authors":authors, "url":source_url,
-                        "retrieval_url":fulltext_url(pmcid), "raw_sha256":hashlib.sha256(raw).hexdigest(),
+                        "retrieval_url":retrieval_url, "raw_sha256":hashlib.sha256(raw).hexdigest(),
                         "document_sha256":digest, "license_url":license_url,
                         "retrieved_at":datetime.now(timezone.utc).isoformat(),
                         "total_blocks":len(chunks), "first_block":first, "last_block":first+len(chosen)-1,

@@ -97,3 +97,52 @@ class FullTextTests(unittest.TestCase):
    with self.assertRaises(EngineProblem):parameters('sofia','evidence',self.params(**extra))
 
 if __name__=='__main__':unittest.main()
+
+class NcbiScientificTests(unittest.TestCase):
+ def params(self,**extra):
+  return {"pmcid":PMCID,"pmc_provider":"ncbi","approved_destination":"pmc.ncbi.nlm.nih.gov",
+          "approved_public_value":PMCID,**extra}
+ def test_ncbifulltext_reuses_bounded_scientific_evidence_and_continuation(self):
+  from contextlib import contextmanager
+  from ncbi_pmc_oai import FLAG as NCBI_FLAG,oai_id,url_for
+  raw=(f'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><GetRecord><record>'
+       f'<header><identifier>{oai_id(PMCID)}</identifier></header><metadata>').encode()+xml(
+       '<sec>'+''.join('<p>'+('Careful reporting on teaching. '*220)+'</p>' for _ in range(5))+'</sec>'
+       ).split(b'?>',1)[1].replace(b'<article xmlns:',b'<article xmlns="" xmlns:',1)+b'</metadata></record></GetRecord></OAI-PMH>'
+  calls=[]
+  @contextmanager
+  def lease():
+   calls.append("claim");yield;calls.append("finish")
+  env={NCBI_FLAG:"1"}
+  with patch("ncbi_pmc_oai.fetch_record",return_value=raw) as provider,patch("scientific_fulltext.fetch_xml") as ebi:
+   def read(**extra):
+    return run({"revision":3},{"operation":"evidence","parameters":self.params(**extra)},env=env,ncbi_permit=lease)
+   first=read()
+   doc=first["document"];next_block=doc["next_block"]
+   second=read(section_start=next_block,expected_document_sha256=doc["document_sha256"])
+   self.assertEqual((first["ai_tokens"],first["llm_calls"],first["project_revision"]),(0,0,3))
+   self.assertEqual(doc["retrieval_url"],url_for(PMCID))
+   self.assertEqual(doc["raw_sha256"],hashlib.sha256(raw).hexdigest())
+   self.assertEqual(doc["verification"],"retrieved_not_fact_verified")
+   self.assertEqual(doc["url"],"https://pmc.ncbi.nlm.nih.gov/articles/"+PMCID+"/")
+   self.assertEqual(second["matches"][0]["start"],first["matches"][0]["end"])
+   with self.assertRaises(EngineProblem) as changed:
+    read(section_start=next_block,expected_document_sha256="e"*64)
+   self.assertEqual(changed.exception.status,409)
+   self.assertEqual(provider.call_count,3)
+   self.assertEqual(calls,["claim","finish"]*3)
+   ebi.assert_not_called()
+ def test_ncbifulltext_blocks_wrong_approval_and_missing_permit_before_fetch(self):
+  from ncbi_pmc_oai import FLAG as NCBI_FLAG
+  env={NCBI_FLAG:"1"}
+  with patch("ncbi_pmc_oai.fetch_record") as provider,patch("scientific_fulltext.fetch_xml") as ebi:
+   for params in (self.params(approved_destination="europepmc.org"),self.params(pmc_provider="alternate"),
+                  self.params(approved_public_value="PMC1"),self.params(query="private")):
+    with self.subTest(params=params),self.assertRaises(EngineProblem) as problem:
+     run({},{"operation":"evidence","parameters":params},env=env,ncbi_permit=lambda:self.fail("lease"))
+    self.assertEqual(problem.exception.status,400)
+   for cfg,lease in (({},lambda:self.fail("lease")),(env,None)):
+    with self.assertRaises(EngineProblem) as blocked:
+     run({},{"operation":"evidence","parameters":self.params()},env=cfg,ncbi_permit=lease)
+    self.assertEqual(blocked.exception.status,503)
+   provider.assert_not_called();ebi.assert_not_called()

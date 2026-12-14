@@ -9,6 +9,7 @@ import { chromium, webkit } from 'playwright-core';
 const root = fileURLToPath(new URL('../web/vercel-office/public/', import.meta.url));
 const mime = { '.html':'text/html', '.css':'text/css', '.mjs':'text/javascript', '.woff2':'font/woff2' };
 const owner = '11111111-1111-1111-1111-111111111111';
+const fixtureProject={id:'77777777-7777-4777-8777-777777777777',revision:2,topic:'Dự án khoa học kiểm thử',kind:'article',status:'draft',draft:'',sources:[]};
 const query = 'tuổi thọ Việt Nam 2024';
 const evidence = 'Đoạn nguồn mẫu dùng riêng cho kiểm thử giao diện.';
 const ncbiExcerpt='Đoạn trích NCBI kiểm thử';
@@ -50,8 +51,16 @@ try {
       calls.push(body);
       const action = body.action;
       let response;
-      if (action === 'status') response = {configured,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null};
-      else if (action === 'list') response = {projects:[]};
+      if (action === 'status') response = {configured,scientificNcbiFulltextEnabled:signedIn,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null};
+      else if (action === 'list') response = {projects:[fixtureProject]};
+      else if (action === 'get') response = {project:fixtureProject};
+      else if (action === 'history') response = {revisions:[]};
+      else if (action === 'scientific_run') response = {
+        schema:'office.scientific.v1',operation:'evidence',project_revision:2,ai_tokens:0,
+        document:{...ncbiReceipt,pmcid:'PMC9992853',document_sha256:ncbiReceipt.document_sha256,authors:['Fixture Author'],
+          first_block:1,last_block:1,total_blocks:1,next_block:null},
+        matches:[{source_id:'PMC9992853',source_sha256:ncbiReceipt.document_sha256,start:0,end:ncbiReceipt.end,text:ncbiExcerpt}]
+      };
       else if (action === 'search_status') response = {enabled:true,pages:1};
       else if (action === 'search_live_status') response = {enabled:true,storage:'none',ncbi_pmc_read:true,providers:['crossref','europepmc','wikipedia']};
       else if (action === 'search_live') response = {schema:'office.live-discovery.v1',query:body.query,storage:'none',providers:[{provider:'wikipedia',status:'ok'}],results:[{title:'Ứng viên kiểm thử',url:'https://vi.wikipedia.org/?curid=123',providers:['wikipedia'],read_target:'wiki:123'},{title:'Bài nghiên cứu giáo dục mẫu',url:'https://europepmc.org/articles/PMC9992853',providers:['europepmc'],read_target:'pmc:PMC9992853'}]};
@@ -174,6 +183,26 @@ try {
     await summary.focus();
     await summary.press('Enter');
     assert.equal(await result.isVisible(),false);
+    await page.getByRole('button',{name:/Dự án khoa học kiểm thử/}).click();
+    await page.locator('#scientific-panel > summary').click();
+    await page.locator('[data-science-tool="evidence"]').click();
+    await page.locator('#scientific-evidence-mode').selectOption('ncbi');
+    const scientificQuery=page.locator('#scientific-query'),scientificRun=page.locator('#scientific-run');
+    await scientificQuery.fill('PMC9992853');
+    assert.equal(await scientificRun.isEnabled(),false);
+    assert.match(await page.locator('#scientific-approve-label').textContent(),/pmc.ncbi.nlm.nih.gov/);
+    await page.locator('#scientific-public').check();
+    await scientificRun.click();
+    await page.locator('#scientific-status').filter({hasText:'Đã đọc đoạn 1'}).waitFor();
+    assert.deepEqual(calls.filter(x=>x.action==='scientific_run'),[{action:'scientific_run',id:fixtureProject.id,
+      revision:2,operation:'evidence',retain:false,expected_owner:owner,parameters:{pmcid:'PMC9992853',
+      approved_public_value:'PMC9992853',section_start:1,section_count:1,pmc_provider:'ncbi',approved_destination:'pmc.ncbi.nlm.nih.gov'}}]);
+    assert.equal(await page.locator('#scientific-public').isChecked(),false);
+    await page.locator('#scientific-oa-add').click();
+    await page.locator('#scientific-status').filter({hasText:'Đã thêm 1 đoạn OA vào nguồn nháp'}).waitFor();
+    assert.equal(calls.filter(x=>x.action==='save').length,0);
+    await page.reload();
+    await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
     await page.locator('#logout').click();
     await page.locator('#auth').waitFor();
     assert.equal(await result.textContent(),'');

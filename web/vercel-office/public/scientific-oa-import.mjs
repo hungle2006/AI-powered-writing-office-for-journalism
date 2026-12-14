@@ -4,7 +4,7 @@ export function importOaBlocks(rows,result){
  if(!Array.isArray(rows)||rows.length>12||!doc||!/^PMC[1-9]\d{0,9}$/.test(doc.pmcid)||
     !/^[a-f0-9]{64}$/.test(doc.document_sha256)||doc.verification!=='retrieved_not_fact_verified'||
     !/^https:\/\/creativecommons\.org\/(?:licenses\/by\/(?:2\.0|2\.5|3\.0|4\.0)|publicdomain\/zero\/1\.0)\/$/.test(doc.license_url)||
-    doc.url!=='https://europepmc.org/articles/'+doc.pmcid||!Array.isArray(doc.authors)||doc.authors.some(name=>typeof name!=='string')||
+    (!['https://europepmc.org/articles/'+doc.pmcid,'https://pmc.ncbi.nlm.nih.gov/articles/'+doc.pmcid+'/'].includes(doc.url))||!Array.isArray(doc.authors)||doc.authors.some(name=>typeof name!=='string')||
     !Array.isArray(matches)||!matches.length||matches.length>4)throw Error('Kết quả toàn văn OA không hợp lệ');
  const selected=matches.map(match=>{
   if(match?.source_id!==doc.pmcid||match.source_sha256!==doc.document_sha256||

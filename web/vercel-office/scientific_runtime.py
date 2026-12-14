@@ -187,7 +187,7 @@ def retrieve(project, query):
     hits.sort(key=lambda x:(-x["relevance"],x["source_id"],x["start"]))
     return hits[:10]
 
-def run(project, request, *, env=os.environ):
+def run(project, request, *, env=os.environ, ncbi_permit=None):
     op = request.get("operation")
     require(op in OPERATIONS, "Unknown scientific operation")
     data = request.get("parameters", {})
@@ -252,6 +252,9 @@ def run(project, request, *, env=os.environ):
             limitation+=" Europe PMC records without a usable DOI are omitted; no publisher or full-text links were followed."
         return {**base,"network_used":True,"registry":service,"response_sha256":digest,
                 "records":list(records.values()),"limitation":limitation}
+    if op=="evidence" and "pmc_provider" in data:
+        from ncbi_pmc_oai import retrieve_sections
+        return {**base,**retrieve_sections(data,env,ncbi_permit)}
     if op=="evidence" and "pmcid" in data:
         from scientific_fulltext import retrieve as retrieve_fulltext
         return {**base,**retrieve_fulltext(data,env=env)}
