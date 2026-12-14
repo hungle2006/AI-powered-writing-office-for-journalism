@@ -134,6 +134,53 @@ class FullTextHarness(unittest.TestCase):
    network.assert_not_called();ebi.assert_not_called()
    self.assertEqual(self.invocations,[])
 
+ def test_assisted_native_then_ncbi_uses_two_distinct_approvals(self):
+  from contextlib import contextmanager
+  from ncbi_pmc_oai import FLAG as NCBI_FLAG, url_for, oai_id
+  import account_ai
+  fixture_env=fixture.Harness.native_env(self)
+  fixture_env.update({NCBI_FLAG:'1','OFFICE_HARNESS_ASSISTED_ENABLED':'1'})
+  raw=(f'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><GetRecord><record>'
+       f'<header><identifier>{oai_id(PMCID)}</identifier></header><metadata>').encode()+xml().split(
+        b"?>",1)[1].replace(b"<article xmlns:",b'<article xmlns="" xmlns:',1)+b"</metadata></record></GetRecord></OAI-PMH>"
+  @contextmanager
+  def lease(bridge,token,owner):
+   self.assertEqual((bridge,token,owner),(self.bridge,"fixture",fixture.OWNER))
+   yield
+  with patch.dict(fixture.ENV,fixture_env),patch('search_gateway.upstream',return_value=fixture.Harness.native_packet(self)) as native,patch(
+       'harness_runtime.ncbi_lease',side_effect=lease),patch('ncbi_pmc_oai.fetch_record',return_value=raw) as ncbi:
+   def advise(second):
+    return self.api('assisted_plan',goal='Tìm tài liệu khoa học',
+         inputs={'public_value':'example domain','public_followup':second,'write_draft':True,'export_draft':True})
+   followup='pmc-ncbi:'+PMCID
+   plan=advise(followup)
+   self.assertEqual([n['id'] for n in plan['nodes']],['native_search','ncbi_followup'])
+   self.assertEqual(plan['nodes'][1]['deps'],['native_search'])
+   self.assertIn('review_ncbi_excerpts_before_draft',plan['missing'])
+   bad=advise(followup+' extra')
+   self.assertEqual(bad['nodes'],[])
+   self.assertIn('invalid_ncbi_identifier',bad['missing'])
+   with patch.dict(fixture.ENV,{NCBI_FLAG:'0'}):
+    blocked=advise(followup)
+    self.assertEqual(blocked['nodes'],[])
+    self.assertIn('ncbi_evidence_unavailable',blocked['missing'])
+   self.create(plan['nodes'])
+   with self.assertRaises(account_ai.Problem):self.preview('ncbi_followup')
+   first=self.preview('native_search')
+   ncbi.assert_not_called();native.assert_not_called()
+   self.assertEqual(self.step('native_search',first)['status'],'completed')
+   self.assertEqual(native.call_args.args[3],{'query':'example domain','limit':1})
+   ncbi.assert_not_called()
+   second=self.preview('ncbi_followup')
+   self.assertEqual(second['preview']['external_request']['destination'],url_for(PMCID))
+   with self.assertRaises(account_ai.Problem):self.step('ncbi_followup',{**second,'input_sha256':first['input_sha256']})
+   ncbi.assert_not_called()
+   saved=self.step('ncbi_followup',second)['workflow']
+   self.assertEqual([n['state'] for n in saved['nodes']],['completed','completed'])
+   self.assertEqual(self.api('get',workflow_id=self.wid)['workflow']['nodes'][1]['result'],saved['nodes'][1]['result'])
+   self.assertEqual(self.invocations,[])
+   native.assert_called_once();ncbi.assert_called_once_with(PMCID)
+
  def test_legacy_pmc_is_not_an_offline_batch_tool(self):
   import account_ai
   with patch.dict(fixture.ENV,{FLAG:'1','OFFICE_HARNESS_ASSISTED_ENABLED':'1'}),patch('scientific_fulltext.fetch_xml') as network:
