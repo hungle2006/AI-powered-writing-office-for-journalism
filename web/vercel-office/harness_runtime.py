@@ -6,7 +6,7 @@ Tools run algorithms; models remain explicit text-only calls through account_ai.
 import os,time,secrets,uuid,json,contextvars
 from concurrent.futures import ThreadPoolExecutor
 from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROLE_PHASE,
-    public_tools,parameters,plan,require,identifier,encoded,digest)
+    public_tools,parameters,plan,require,identifier,encoded,digest,approval_batch,fingerprint_valid)
 from scientific_runtime import run as scientific_run,EngineProblem
 import harness_native
 import harness_assisted
@@ -240,11 +240,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   require(env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1','Hỗ trợ P1-A chưa bật',503)
   require(d.get('free') is True,'Free Only consent required')
   batch=d.get('approvals')
-  require(isinstance(batch,list) and 1<=len(batch)<=8,'Phê duyệt từ một đến tám bước ngoại tuyến')
-  require(all(isinstance(x,dict) and set(x)=={'task_id','version','input_sha256'}
-              and isinstance(x['task_id'],str) and type(x['version']) is int
-              and isinstance(x['input_sha256'],str) and len(x['input_sha256'])==64
-              for x in batch) and len({x['task_id'] for x in batch})==len(batch),'Invalid batch')
+  approval_batch(batch,8,'Phê duyệt từ một đến tám bước ngoại tuyến')
   wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
   nodes={n['task_id']:n for n in wf['nodes']}
   require(wf['control']=='queued' and all(x['task_id'] in nodes
@@ -272,8 +268,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   return {'mode':'bounded_offline','reason':reason,'receipts':receipts,
           'remaining_approved_steps':len(batch)-len(receipts),**call('ai_workflow_runtime_get',workflow_id=wid)}
  if action=='run_ready':
-  batch=d.get('approvals');require(isinstance(batch,list) and 1<=len(batch)<=2,'Approve one or two independent tasks')
-  require(all(isinstance(x,dict) and set(x)=={'task_id','version','input_sha256'} for x in batch) and len({x['task_id'] for x in batch})==len(batch),'Invalid batch')
+  batch=d.get('approvals')
+  approval_batch(batch,2,'Approve one or two independent tasks')
   # The D1 claim enforces owner-wide concurrency and current dependencies atomically.
   def invoke(x):
    try:return dispatch({**d,**x,'action':'ai_account_harness_step'},owner,token,bridge,env,clock,adapter,account)
@@ -409,7 +405,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   return {'preview':preview,'input_sha256':fingerprint,'version':result['version'],'dispatched':False,
           **({'background':{'protocol':BACKGROUND_PROTOCOL,'job_version':wf['version']}}
              if background_eligible and env.get(BACKGROUND_FLAG)=='1' else {})}
- require(d.get('free') is True and isinstance(d.get('input_sha256'),str) and secrets.compare_digest(d['input_sha256'],fingerprint),'Approve this exact current payload',409)
+ require(d.get('free') is True and fingerprint_valid(d.get('input_sha256')) and secrets.compare_digest(d['input_sha256'],fingerprint),'Approve this exact current payload',409)
  if background_approval:
   return call('ai_workflow_runtime_background_grant',workflow_id=wid,task_id=task_id,
               version=node['version'],job_version=d['job_version'],input_sha256=fingerprint,
