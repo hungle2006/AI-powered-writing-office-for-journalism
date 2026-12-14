@@ -70,7 +70,16 @@ let browser;try{
  assert.equal(await page.locator('#list-view').isVisible(),true);
  await page.locator('.snapshot summary').click();
  assert.match(await page.locator('#freshness').innerText(),/Khớp/);
- for(const width of [320,390,768,1366]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Graphify overflow at '+width)}
+ for(const width of [320,390,768,1366]){
+   await page.setViewportSize({width,height:844});
+   const layout=await page.evaluate(()=>({
+     viewport:innerWidth,
+     full:document.documentElement.scrollWidth,
+     overflowing:[...document.querySelectorAll('main *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1)
+       .slice(0,8).map(el=>[el.tagName,el.id,el.className,Math.round(el.getBoundingClientRect().right)])
+   }));
+   assert.ok(layout.full<=layout.viewport+1,'Graphify overflow at '+width+': '+JSON.stringify(layout));
+ }
  mode='error';await page.locator('#reload').click();await page.locator('#status').filter({hasText:'GitHub chưa sẵn sàng'}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);mode='anonymous';await page.locator('#reload').click();await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.locator('#workspace').isVisible(),false);
  const home = await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
  try{

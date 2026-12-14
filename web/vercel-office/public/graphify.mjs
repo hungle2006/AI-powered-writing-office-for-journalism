@@ -160,7 +160,7 @@ function renderMap() {
     element("small", current[1].split("/").pop()));
   $("map").replaceChildren(mapLane(incoming, true), arrows[0], focus, arrows[1], mapLane(outgoing, false));
   $("map-limit").textContent = direct.length
-    ? "Đọc từ trái sang phải trên màn hình rộng. Đây là bản đồ mã tĩnh, không phải trình tự thực thi."
+    ? "Đây là liên kết trong mã, không phải thứ tự chạy của chương trình."
     : "Mục này chưa có liên kết trên bản đồ.";
 }
 function setView(view) {

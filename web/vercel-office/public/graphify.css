@@ -27,9 +27,9 @@ h1, h2, h3, p { margin: 0; }
 svg { display: block; }
 .skip-link {
   position: fixed; z-index: 3; top: .5rem; left: .5rem; padding: .6rem;
-  background: var(--surface); transform: translateY(-160%);
+  background: var(--surface); clip-path: inset(50%);
 }
-.skip-link:focus { transform: none; }
+.skip-link:focus { clip-path: none; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
@@ -146,7 +146,7 @@ summary { cursor: pointer; color: #e1d6ff; font-weight: 650; min-height: 44px; a
 @container (max-width: 25rem) {
   #map { grid-template-columns: minmax(0,1fr); }
   .map-focus { grid-area: 1 / 1 / 2 / 2; }
-  .map-lane h4::before { content: "↳"; }
+  .map-lane h4::before { content: ""; flex: 0 0 .38rem; height: .38rem; border-radius: 50%; background: var(--lane); }
   .map-lane h4 span:first-of-type { margin-right: auto; }
 }
 .legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .82rem; margin-block: .6rem; color: var(--muted); }
@@ -155,20 +155,21 @@ summary { cursor: pointer; color: #e1d6ff; font-weight: 650; min-height: 44px; a
 .legend span + span i { border-top: 2px dashed #eaba79; }
 .disclosure { margin-top: .85rem; }
 .disclosure > :not(summary) { margin-top: .65rem; }
-#context { resize: vertical; font: .82rem/1.55 ui-monospace, monospace; }
+#context { display: block; min-width: 0; max-width: 100%; resize: vertical; font: .82rem/1.55 ui-monospace, monospace; }
 .primary {
   display: inline-flex; gap: .5rem; align-items: center; min-height: 44px; padding: .55rem .85rem;
   font-weight: 720; text-decoration: none; border-radius: .7rem; background: var(--coral); color: #261a24; border-color: transparent;
 }
 .auth .primary { margin-top: 1rem; }
-.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
+.snapshot { overflow-wrap: anywhere; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,8rem), 1fr)); gap: .5rem; }
 .metric { background: var(--surface); padding: .65rem; border-radius: .65rem; }
 .metric span, .revision span { color: var(--muted); font-size: .86rem; }
 .metric strong { display: block; font-size: 1.25rem; }
 .revision { display: flex; gap: .45rem 1rem; flex-wrap: wrap; overflow-wrap: anywhere; }
 .file-link { display: block; padding-block: .45rem; }
 @media (max-width: 780px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   .hero-mark { display: none; }
 }
 @media (max-width: 400px) {

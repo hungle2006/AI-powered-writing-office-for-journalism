@@ -393,8 +393,8 @@
     },
     {
       "path": "graphify.css",
-      "size": 11127,
-      "sha1": "d2e3789dc5d402e180fcbfd2ea550fd877335cc6"
+      "size": 11303,
+      "sha1": "ea76c6cbc519bde20369dd3860a109bcdc20dfc4"
     },
     {
       "path": "graphify.html",
@@ -403,8 +403,8 @@
     },
     {
       "path": "graphify.mjs",
-      "size": 12560,
-      "sha1": "5906812ae81566fa1d87aed8f2ffc6b8c1165bee"
+      "size": 12522,
+      "sha1": "fe9ad8a1df80de280c024ccaec5dce668456150a"
     },
     {
       "path": "harness-citation-review.mjs",
