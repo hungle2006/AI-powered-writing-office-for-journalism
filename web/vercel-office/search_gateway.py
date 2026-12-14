@@ -188,7 +188,9 @@ def dispatch_live(action,data,owner,env):
     if owner not in owners:raise Problem(403,"Tài khoản chưa được cấp quyền Search")
     if action=="search_live_status":
         if set(data)!={"action"}:raise Problem(400,"Tham số không hợp lệ")
-        return {"enabled":True,"providers":providers,"storage":"none"}
+        from live_retrieval import archive_configured
+        return {"enabled":True,"providers":providers,"storage":"none",
+                **({"archive_read":True} if archive_configured(env) else {})}
     if action=="search_live_read":
         if set(data)!={"action","expected_owner","consent","target"} or data.get("expected_owner")!=owner or data.get("consent") is not True:
             raise Problem(409,"Cần duyệt chính xác tài liệu công khai")

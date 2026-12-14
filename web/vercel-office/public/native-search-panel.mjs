@@ -22,7 +22,8 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
   const result = $('native-search-result');
   const mode = $('native-search-mode');
   const readForm=$('native-search-read-form'), readInput=$('native-search-read-target'), readConsent=$('native-search-read-consent'), readRun=$('native-search-read-run');
-  let readApproved=null;
+  const warcNote=$('native-search-warc-note');
+  let readApproved=null,archiveReady=false;
   let owner = '', busy = false, ready = false, approved = null, providers = [];
   const live = () => mode.value === 'live';
   const runner = () => mode.value === 'runner';
@@ -80,6 +81,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     cancel.disabled=cancelConsent.disabled||!cancelConsent.checked;
     if(runner()&&checkpoint)run.disabled=true;
     readForm.hidden=!ready||!live();
+    warcNote.hidden=!archiveReady||readForm.hidden;
     readInput.disabled=readConsent.disabled=!ready||!live()||busy||sharedBusy();
     readRun.disabled=readInput.disabled||!readApproved||readApproved!==readInput.value.trim();
   }
@@ -98,7 +100,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     ready = false;
     providers = [];checkpoint=restore();runnerDestination='';
     if(checkpoint)mode.value='runner';
-    readApproved=null;readInput.value='';readConsent.checked=false;
+    archiveReady=false;readApproved=null;readInput.value='';readConsent.checked=false;
     input.value = '';
     cancelConsent.checked=false;
     status.textContent = runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.';
@@ -109,12 +111,12 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     return 'Không kết nối được Search Server hoặc tài khoản chưa được cấp quyền. Chưa có truy vấn nào được gửi lại.';
   }
 
-  mode.onchange = () => { cancelConsent.checked=false;ready=false; providers=[];runnerDestination='';readApproved=null;readInput.value='';readConsent.checked=false; status.textContent=runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.'; reset(); };
+  mode.onchange = () => { archiveReady=false;cancelConsent.checked=false;ready=false; providers=[];runnerDestination='';readApproved=null;readInput.value='';readConsent.checked=false; status.textContent=runner()?runnerHint():'Chưa kiểm tra kết nối Search Server.'; reset(); };
 
   check.onclick = async () => {
     if (check.disabled) return;
     const epoch = sessionEpoch;
-    ready = false;
+    ready = false;archiveReady=false;readApproved=null;readConsent.checked=false;
     busy = true;
     reset();
     status.textContent = 'Đang kiểm tra Search Server…';
@@ -128,7 +130,7 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
         runnerDestination=response.destination;ready=true;
         status.textContent=unexpired()?runnerHint():'Đã xác minh workflow riêng, chưa xác minh máy đang online. Đích nhận từ khóa công khai: '+runnerDestination+'.';
       } else if (isLive && response?.enabled===true && response.storage==='none' && Array.isArray(response.providers) && response.providers.length) {
-        providers=[...response.providers];ready=true;
+        providers=[...response.providers];ready=true;archiveReady=response.archive_read===true;
         status.textContent='Nguồn nhận từ khóa công khai: '+providers.join(', ')+'. Không lưu kho, kết quả là ứng viên nguồn.';
       } else if (!isLive && response?.enabled === true && Number.isSafeInteger(response.pages) && response.pages >= 0) {
         ready = true;
@@ -213,7 +215,13 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
   };
 
   readInput.oninput=()=>{readApproved=null;readConsent.checked=false;controls()};
-  readConsent.onchange=()=>{const value=readInput.value.trim();readApproved=readConsent.checked&&value.length<=2060&&/^(wiki:[1-9][0-9]{0,11}|pmc:PMC[1-9][0-9]{0,9}|(?:web|archive):https:\/\/\S+|oa:10\.\d{4,9}\/\S+)$/.test(value)?value:null;controls()};
+  readConsent.onchange=()=>{
+    const value=readInput.value.trim();
+    const normal=/^(wiki:[1-9][0-9]{0,11}|pmc:PMC[1-9][0-9]{0,9}|(?:web|archive):https:\/\/\S+|oa:10\.\d{4,9}\/\S+)$/.test(value);
+    const archive=archiveReady&&/^warc:CC-MAIN-20[0-9]{2}-[0-9]{2}:[0-9]{14}:https:\/\/[^?*#\s]+$/.test(value);
+    readApproved=readConsent.checked&&value.length<=2060&&(normal||archive)?value:null;
+    controls();
+  };
   readRun.onclick=async()=>{
     if(readRun.disabled||readApproved!==readInput.value.trim())return;
     const target=readApproved,epoch=sessionEpoch;
@@ -224,6 +232,10 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
       if(epoch!==sessionEpoch)return;
       if(r?.schema!=='office.live-read.v1'||r.target!==target||r.storage!=='none'||typeof r.receipt?.excerpt!=='string')throw Error('Invalid read');
       const blocks=[r.receipt.title,r.receipt.url];
+      if(r.receipt.verification==='archived_excerpt_not_fact_verified'
+          &&typeof r.receipt.archive?.capture_utc==='string'&&/^[0-9]{14}$/.test(r.receipt.archive.capture_utc)){
+        blocks.push('Bản lưu Common Crawl · Mốc chụp UTC: '+r.receipt.archive.capture_utc);
+      }
       const meta=r.receipt.method==='public_static_http'?r.receipt.publication_metadata:null;
       if(meta?.verification==='page_declared_not_verified'){
         const lines=[];
@@ -238,7 +250,9 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
         if(lines.length)blocks.push(['Thông tin do trang khai báo, chưa xác minh',...lines].join('\n'));
       }
       result.textContent=[...blocks,r.receipt.excerpt].join('\n\n');
-      status.textContent=r.receipt.verification==='lookup_only_not_evidence'?'Thông tin tra cứu, chưa đọc tài liệu; không phải bằng chứng.':'Đoạn văn bản truy xuất trực tiếp; chưa kiểm chứng, chưa lưu vào dự án.';
+      status.textContent=r.receipt.verification==='archived_excerpt_not_fact_verified'
+        ?'Đoạn trích từ bản lưu; chưa xác minh nội dung và chưa lưu vào dự án.'
+        :r.receipt.verification==='lookup_only_not_evidence'?'Thông tin tra cứu, chưa đọc tài liệu; không phải bằng chứng.':'Đoạn văn bản truy xuất trực tiếp; chưa kiểm chứng, chưa lưu vào dự án.';
     }catch{if(epoch===sessionEpoch)status.textContent='Không đọc được nguồn. Không tự thử lại.'}
     finally{if(epoch===sessionEpoch){busy=false;controls()}}
   };

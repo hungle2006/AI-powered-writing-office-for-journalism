@@ -261,3 +261,28 @@ test('cancelling requires fresh consent, records uncertainty across reload, and 
  assert.match(restored.n('status').textContent,/đã bị hủy/);
  assert.equal(storage.data.size,0);
 });
+
+test('archive capture approval is explicit and disabled unless backend reports availability',async()=>{
+ const target='warc:CC-MAIN-2025-43:20251016192109:https://example.org/public';
+ for(const archive_read of [false,true]){
+  const calls=[];
+  const {panel,n}=fixture(async(name,data)=>{
+   calls.push([name,data]);
+   if(name==='search_live_status')return {enabled:true,providers:['crossref'],storage:'none',archive_read};
+   return {schema:'office.live-read.v1',target,storage:'none',receipt:{
+    method:'common_crawl_warc',title:'Page',url:'https://example.org/public',excerpt:'Historical fixture',
+    verification:'archived_excerpt_not_fact_verified',archive:{capture_utc:'20251016192109'}}};
+  });
+  panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
+  assert.equal(n('warc-note').hidden,!archive_read);
+  n('read-target').value=target;n('read-target').oninput();
+  await n('read-run').onclick();
+  assert.equal(calls.length,1);
+  n('read-consent').checked=true;n('read-consent').onchange();await n('read-run').onclick();
+  if(archive_read){
+   assert.deepEqual(calls[1],['search_live_read',{expected_owner:owner,consent:true,target}]);
+   assert.match(n('result').textContent,/Mốc chụp UTC: 20251016192109/);
+   assert.match(n('status').textContent,/Đoạn trích từ bản lưu; chưa xác minh/);
+  }else assert.equal(calls.length,1);
+ }
+});

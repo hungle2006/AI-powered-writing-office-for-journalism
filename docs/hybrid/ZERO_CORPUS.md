@@ -94,12 +94,14 @@ receipt exposes neither the storage path nor byte range. It stays
 `lookup_only_not_evidence`; no WARC, archive fallback, model, or cache is used.
 See the [Common Crawl CDXJ contract](https://www.commoncrawl.org/cdxj-index).
 
-The WARC transport and record decoder are available for integration testing
-only. They require an exact partial response from the Common Crawl data host,
+Exact WARC reads are off by default. They require an exact partial response from the Common Crawl data host,
 cap compressed and decoded size, and verify capture URL/time and payload
-digest for one complete supported response. No user-facing route calls them.
-A future read still needs explicit capture approval and current access and
-robots checks; the archive is not a fallback for a restricted source.
+digest for one complete supported response. The route is available only if the
+operator enables both static reading and WARC and lists the exact reviewed URLs
+(one path per line in `OFFICE_LIVE_WARC_REVIEWED_URLS`). An owner must then approve
+the precise `warc:COLLECTION:UTC_TIMESTAMP:URL` separately. The current original
+page must be publicly readable under its robots rules before the CDXJ date
+lookup or archive request. No archive fallback, corpus or automatic retry.
 
 ### Cancelling a private-runner job
 

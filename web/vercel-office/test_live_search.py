@@ -414,3 +414,76 @@ class LiveSearchTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     live_search.get_raw(invalid,{},limit=4,archive_range=(100,4))
             dns.assert_not_called()
+
+    def test_approved_warc_requires_current_access_and_exact_capture_before_range(self):
+        import base64
+        import gzip
+        import hashlib
+        import json
+        from live_retrieval import archive_read
+        from urllib.parse import parse_qs,urlsplit
+        url="https://example.org/public"
+        stamp="20251016192109"
+        index="CC-MAIN-2025-43"
+        ident=f"{index}:{stamp}:{url}"
+        target="warc:"+ident
+        allowed={**ENV,"OFFICE_LIVE_WEB_READ_ENABLED":"1","OFFICE_LIVE_WARC_ENABLED":"1",
+                 "OFFICE_LIVE_WARC_REVIEWED_URLS":url}
+        self.assertEqual(live_search.read_target(target),("warc",ident))
+        self.assertTrue(search_gateway.dispatch_live("search_live_status",{"action":"search_live_status"},OWNER,allowed)["archive_read"])
+        for env in (ENV,{**allowed,"OFFICE_LIVE_WARC_REVIEWED_URLS":"https://example.org/*"},
+                    {**allowed,"OFFICE_LIVE_WARC_REVIEWED_URLS":url+"/somewhere"}):
+            with self.assertRaises(live_search.Unavailable):
+                archive_read(ident,env,lambda *a,**k:self.fail("Unapproved archive called network"))
+        with patch("live_search.read_public") as read:
+            with self.assertRaises(search_gateway.Problem):
+                search_gateway.dispatch_live("search_live_read",{"action":"search_live_read","expected_owner":OWNER,
+                                            "target":target,"consent":False},OWNER,allowed)
+            read.assert_not_called()
+        for value in (target+"?private=value",target.replace("20251016","20250231"),target+"#part"):
+            with self.assertRaises(ValueError):live_search.read_target(value)
+
+        body=b"Public historical fixture. "*8
+        current=b"Current public fixture. "*9
+        payload=b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n"+body
+        digest=base64.b32encode(hashlib.sha1(body).digest()).decode()
+        record=(f"WARC/1.0\r\nWARC-Type: response\r\nWARC-Date: 2025-10-16T19:21:09Z\r\n"
+                f"WARC-Record-ID: <urn:uuid:a7d2560a-da6b-46ae-8db8-2632a5a661c6>\r\n"
+                f"WARC-Target-URI: {url}\r\nContent-Length: {len(payload)}\r\n"
+                f"Content-Type: application/http; msgtype=response\r\nWARC-Payload-Digest: sha1:{digest}\r\n\r\n").encode()
+        compressed=gzip.compress(record+payload+b"\r\n\r\n")
+        filename=(f"crawl-data/{index}/segments/1759648664410.92/"
+                  "warc/CC-MAIN-20251016175923-20251016205923-00549.warc.gz")
+        cdx={"url":url,"status":"200","timestamp":stamp,"mime":"text/plain","filename":filename,
+             "digest":digest,"length":str(len(compressed)),"offset":"100"}
+        for case in ("allowed","denied","paywall","archived_policy","wrong_capture","ambiguous"):
+            sent=[]
+            def fetch(request,headers,**kwargs):
+                sent.append(request)
+                if request.endswith("/robots.txt"):
+                    return (b"User-agent: *\nDisallow: /" if case=="denied" else b"User-agent: *\nAllow: /"),"text/plain","",None
+                if request==url:
+                    text=current+b' {"isAccessibleForFree": false}' if case=="paywall" else current
+                    return text,"text/plain","",None
+                if request.startswith("https://index.commoncrawl.org/"):
+                    args=parse_qs(urlsplit(request).query)
+                    self.assertEqual((args["url"],args["from"],args["to"]),([url],[stamp],[stamp]))
+                    row={**cdx,"timestamp":"20251016192110"} if case=="wrong_capture" else cdx
+                    rows=[row,{**row,"offset":"101"}] if case=="ambiguous" else [row]
+                    return "\n".join(map(json.dumps,rows)).encode(),"text/plain","",None
+                self.assertEqual(request,"https://data.commoncrawl.org/"+filename)
+                self.assertEqual(kwargs["archive_range"],(100,len(compressed)))
+                if case=="archived_policy":
+                    return b"malformed","application/octet-stream","",None
+                return compressed,"application/octet-stream","",None
+            if case=="allowed":
+                result=archive_read(ident,allowed,fetch,lambda _:None)
+                self.assertEqual(result["verification"],"archived_excerpt_not_fact_verified")
+                self.assertEqual(result["archive"]["capture_utc"],stamp)
+                self.assertEqual(result["excerpt_sha256"],hashlib.sha256(body).hexdigest())
+                self.assertNotIn(filename,repr(result))
+                self.assertNotIn(current.decode(),repr(result))
+            else:
+                with self.assertRaises(live_search.Unavailable):archive_read(ident,allowed,fetch,lambda _:None)
+            expected={"allowed":4,"denied":1,"paywall":2,"archived_policy":4,"wrong_capture":3,"ambiguous":3}
+            self.assertEqual(len(sent),expected[case])
