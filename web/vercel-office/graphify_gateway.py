@@ -14,7 +14,7 @@ class NoRedirect(HTTPRedirectHandler):
 def valid_text(v,n):
     return isinstance(v,str) and 0<len(v)<=n and not any(ord(c)<32 or ord(c)==127 for c in v)
 def valid_path(v):
-    return valid_text(v,240) and not v.startswith(("/", ".")) or (valid_text(v,240) and v.startswith(".github/"))
+    return valid_text(v,240) and (not v.startswith(("/", ".")) or v.startswith(".github/"))
 def safe_path(v):
     return valid_path(v) and "\\" not in v and ":" not in v and all(x not in ("",".","..") for x in v.split("/"))
 def validate(g):
