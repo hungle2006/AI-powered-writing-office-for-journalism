@@ -133,6 +133,52 @@ test('zero corpus sends only reviewed query and displayed provider list; metadat
  assert.equal(n('run').disabled,true);
 });
 
+test('configured sources are not verified online, and partial timeouts do not erase a valid empty response', async()=>{
+  const calls=[];
+  const {panel,n}=fixture(async(name,payload)=>{
+    calls.push(name);
+    if(name==='search_live_status')return {enabled:true,storage:'none',providers:['crossref','doaj','wikipedia']};
+    return {schema:'office.live-discovery.v1',query:payload.query,storage:'none',results:[],providers:[
+      {provider:'crossref',status:'ok',count:0},
+      {provider:'doaj',status:'network_timeout',timeout_phase:'response_headers',count:0},
+      {provider:'unknown injected source',status:'ok',count:12},
+    ]};
+  });
+  panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();
+  await n('check').onclick();
+  assert.match(n('status').textContent,/Nguồn được cấu hình: Crossref, DOAJ, Wikipedia.*Chưa kiểm tra phản hồi/);
+  assert.deepEqual(calls,['search_live_status']);
+  n('query').value='public study';n('query').oninput();n('consent').checked=true;n('consent').onchange();
+  await n('run').onclick();await n('run').onclick();
+  assert.deepEqual(calls,['search_live_status','search_live']);
+  const status=n('status').textContent;
+  assert.match(status,/Không có ứng viên từ các nguồn đã phản hồi/);
+  assert.match(status,/Crossref: đã phản hồi, không có ứng viên/);
+  assert.match(status,/DOAJ: hết thời gian chờ \(chờ phản hồi\)/);
+  assert.match(status,/Wikipedia: chưa xác định kết quả/);
+  assert.doesNotMatch(status,/injected source/);
+});
+
+test('when no source responds successfully, the panel does not say no papers exist',async()=>{
+  const {panel,n}=fixture(async(name,payload)=>{
+    if(name==='search_live_status')return {enabled:true,storage:'none',providers:['crossref','doaj','europepmc']};
+    return {schema:'office.live-discovery.v1',query:payload.query,storage:'none',results:[],providers:[
+      {provider:'crossref',status:'http_429',count:0},
+      {provider:'doaj',status:'network_timeout',timeout_phase:'raw private URL',count:0},
+      {provider:'europepmc',status:'raw server message',count:0},
+    ]};
+  });
+  panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
+  n('query').value='public study';n('query').oninput();n('consent').checked=true;n('consent').onchange();
+  await n('run').onclick();
+  const status=n('status').textContent;
+  assert.match(status,/Chưa có nguồn nào phản hồi thành công; không thể kết luận/);
+  assert.match(status,/Crossref: đang giới hạn truy cập/);
+  assert.match(status,/DOAJ: hết thời gian chờ/);
+  assert.match(status,/Europe PMC: chưa xác định kết quả/);
+  assert.doesNotMatch(status,/raw private URL|raw server message/);
+});
+
 test('private runner submits exact approved query once, polls without repeating it',async()=>{
  const calls=[];
  const {panel,n}=fixture(async(name,payload)=>{
