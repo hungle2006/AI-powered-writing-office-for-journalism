@@ -55,7 +55,8 @@ class FullTextHarness(unittest.TestCase):
    if not allow:raise SearchProblem(429,"fixture held")
    try:yield
    finally:trace.append("finish")
-  with patch.dict(fixture.ENV,{NCBI_FLAG:'1','OFFICE_HARNESS_ASSISTED_ENABLED':'1'}),patch(
+  with patch.dict(fixture.ENV,{NCBI_FLAG:'1','OFFICE_HARNESS_ASSISTED_ENABLED':'1',
+                              'OFFICE_HARNESS_ROLE_CONTEXT_ENABLED':'1'}),patch(
     'harness_runtime.ncbi_lease',side_effect=lease),patch('ncbi_pmc_oai.fetch_record',return_value=raw) as network,patch(
     'scientific_fulltext.fetch_xml') as ebi:
    def create(p):
@@ -84,10 +85,23 @@ class FullTextHarness(unittest.TestCase):
    receipt=next(node for node in completed['nodes'] if node['task_id']=='oa')['result']['scientific']
    self.assertEqual(receipt['document']['retrieval_url'],url_for(PMCID))
    self.assertEqual(receipt['document']['verification'],'retrieved_not_fact_verified')
-   draft=self.preview('draft')['preview']['payload']['task']
+   prepared_draft=self.preview('draft')
+   draft=prepared_draft['preview']['payload']['task']
    self.assertIn(receipt['document']['document_sha256'],draft)
    self.assertIn(receipt['matches'][0]['text'].splitlines()[0],draft)
+   role_preview=self.api('preview',workflow_id=self.wid,task_id='draft',
+                         version=prepared_draft['version'],role_context=True)
+   prompt=role_preview['preview']['payload']['task']
+   projected=json.loads(prompt[prompt.index('{'):])
+   hit=receipt['matches'][0]
+   self.assertEqual(projected['citation_ids'],sorted([PMCID,hit['evidence_id']]))
+   self.assertEqual(projected['inputs'][0]['data']['matches'][0]['text'],hit['text'])
+   from harness_profiles import has_unselected_citations
+   allowed=frozenset(projected['citation_ids'])
+   self.assertFalse(has_unselected_citations('Measured ['+hit['evidence_id']+'].',allowed))
+   self.assertTrue(has_unselected_citations('Measured [oa-'+'0'*64+'].',allowed))
    self.assertEqual(self.invocations,[])
+   network.assert_called_once_with(PMCID)
 
  def test_legacy_pmc_is_not_an_offline_batch_tool(self):
   import account_ai

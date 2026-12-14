@@ -195,10 +195,16 @@ def compile_context(context, nodes):
     }
 
 
-_BRACKETS = re.compile(r"\[([^\]\r\n]{1,160})\]")
-_LABEL = re.compile(r"(?<![\w-])(?:S[0-9]+|ev-[a-z0-9-]+|web-[a-z0-9-]+)(?![\w-])",re.IGNORECASE)
+# Four OA block IDs already exceed 160 characters. Scan complete, nonnested
+# groups without crossing a newline or treating ordinary numeric arrays as IDs.
+_BRACKETS = re.compile(r"\[([^\[\]\r\n]+)\]")
+_LABEL = re.compile(
+    r"(?<![\w-])(?:S[0-9]+|PMC[1-9][0-9]{0,9}|oa-[a-f0-9]{64}|ev-[a-z0-9-]+|web-[a-z0-9-]+)(?![\w-])",
+    re.IGNORECASE,
+)
 
 
 def has_unselected_citations(text, allowed):
     """Membership check, not claim verification; recognize grouped citations."""
-    return any(ref not in allowed for group in _BRACKETS.findall(text) for ref in _LABEL.findall(group))
+    return any(ref.group() not in allowed for group in _BRACKETS.finditer(text)
+               for ref in _LABEL.finditer(group[1]))

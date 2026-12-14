@@ -1160,6 +1160,26 @@ class ToolAdviceParser(unittest.TestCase):
   self.assertTrue(has_unselected_citations('A [web-aa-0]',frozenset({'S1'})))
   self.assertFalse(has_unselected_citations('Computed values [2, 4, 6]',frozenset()))
 
+ def test_role_context_checks_open_access_and_pmc_citations_in_long_groups(self):
+  from harness_profiles import has_unselected_citations
+  from harness_runtime import model_checkpoint
+  known=['oa-'+'a'*64,'oa-'+'b'*64,'oa-'+'c'*64,'PMC9992853']
+  allowed=frozenset(known)
+  def group(labels):
+   return 'Evidence ['+', '.join(labels)+'].'
+  self.assertGreater(len(group(known)),160)
+  self.assertFalse(has_unselected_citations(group(known),allowed))
+  for labels in (['PMC9992854'],['oa-'+'0'*64],known[:3]+['PMC9992854']):
+   with self.subTest(labels=labels):
+    self.assertTrue(has_unselected_citations(group(labels),allowed))
+    result={}
+    outcome=model_checkpoint({'status':'completed','recorded':True,'text':group(labels),
+        'provider':'test','model':'fixture'},result,projected_citations=allowed)
+    self.assertEqual(outcome,('completed',None))
+    self.assertEqual(result['text'],group(labels))
+    self.assertEqual(result['verification'],'draft_requires_citation_review')
+  self.assertFalse(has_unselected_citations('Measurements [20, 50, 76].',allowed))
+
  def test_lost_receipt_and_tool_availability_change_do_not_upgrade_output(self):
   from harness_tool_advice import SCHEMA,from_checkpoint
   result={'text':'{"v":1,"tool":"review"}'}
