@@ -1,10 +1,12 @@
 """Controlled OA XML/transport tests; not live registry evidence."""
 import hashlib
 import unittest
-from urllib.error import HTTPError
+import socket
+import ssl
+from urllib.error import HTTPError, URLError
 from unittest.mock import patch
 from scientific_runtime import run, EngineProblem
-from scientific_fulltext import FLAG, MAX_BYTES, extract_document, fetch_xml, fulltext_url, parse_xml, retrieve
+from scientific_fulltext import FLAG, MAX_BYTES, XML_IDLE_SECONDS, extract_document, fetch_xml, fulltext_url, parse_xml, retrieve
 from harness_contract import parameters
 
 PMCID='PMC9992853'
@@ -91,6 +93,30 @@ class FullTextTests(unittest.TestCase):
     self.assertEqual(error.exception.status,code if code in (404,429) else 502)
     opener.return_value.open.assert_called_once();request=opener.return_value.open.call_args.args[0]
     self.assertEqual(request.full_url,fulltext_url(PMCID));self.assertNotIn('Authorization',request.headers)
+ def test_transport_distinguishes_dns_tls_headers_and_body_without_retry(self):
+  for failing_stage,reason,expected in (
+      ('open',socket.gaierror('private host'),'DNS unavailable'),
+      ('open',ssl.SSLError('private certificate'),'TLS failed'),
+      ('open',TimeoutError('private message'),'timed out during connection or response headers'),
+      ('body',TimeoutError('private message'),'timed out during response body'),
+  ):
+   with self.subTest(stage=failing_stage,expected=expected),patch('scientific_fulltext.build_opener') as make:
+    opener=make.return_value
+    if failing_stage=='open':
+     opener.open.side_effect=URLError(reason)
+    else:
+     body=opener.open.return_value.__enter__.return_value
+     body.headers.get_content_type.return_value='application/xml'
+     body.headers.get.return_value='identity'
+     body.read.side_effect=reason
+    with self.assertRaises(EngineProblem) as error:fetch_xml(PMCID)
+    self.assertEqual(error.exception.status,503)
+    self.assertIn(expected,str(error.exception))
+    self.assertNotIn('private',str(error.exception))
+    opener.open.assert_called_once()
+    self.assertEqual(opener.open.call_args.kwargs['timeout'],XML_IDLE_SECONDS)
+    if failing_stage=='body':body.read.assert_called_once_with(MAX_BYTES+1)
+
  def test_common_harness_tool_checks_fulltext_variant(self):
   self.assertEqual(parameters('sofia','evidence',self.params()),self.params())
   for extra in ({'query':'private'},{'approved_public_value':'different'}):
