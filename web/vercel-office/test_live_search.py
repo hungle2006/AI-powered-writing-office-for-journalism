@@ -214,24 +214,26 @@ class LiveSearchTest(unittest.TestCase):
         self.assertEqual(result["results"],[{"title":"Peer-reviewed article","url":"https://doi.org/10.1234/example",
             "providers":["crossref","doaj"],"verification":"discovery_only_not_evidence"}])
 
-    def test_doaj_wait_is_bounded_and_does_not_change_europe_pmc(self):
+    def test_wait_budgets_are_scoped_to_exact_discovery_routes(self):
         for setting,expected in (("20",20),("900",60),("0",15),("forever",45)):
             self.assertEqual(live_search.doaj_idle_timeout({"OFFICE_DOAJ_READ_IDLE_SECONDS":setting}),expected)
         for url,expected in (
             ("https://doaj.org/api/v4/search/articles/public",45),
-            ("https://www.ebi.ac.uk/europepmc/webservices/rest/search",5),
+            ("https://www.ebi.ac.uk/europepmc/webservices/rest/search",15),
+            ("https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9992853/fullTextXML",5),
+            ("https://example.org/europepmc/webservices/rest/search",5),
             ("https://doaj.org/other",5),
         ):
             with self.subTest(url=url), patch.dict("live_search.os.environ",{"OFFICE_DOAJ_READ_IDLE_SECONDS":"45"}), \
                  patch("live_search.socket.getaddrinfo",return_value=[(0,0,0,"",("8.8.8.8",443))]), \
                  patch.object(http.client.HTTPSConnection,"request",autospec=True,side_effect=TimeoutError("internal")) as send:
-                with self.assertRaises(live_search.Unavailable if expected==45 else TimeoutError) as err:
+                with self.assertRaises(live_search.Unavailable if expected!=5 else TimeoutError) as err:
                     live_search.get_raw(url,{})
-                if expected==45:self.assertEqual(err.exception.timeout_phase,"request_write")
+                if expected!=5:self.assertEqual(err.exception.timeout_phase,"request_write")
                 self.assertEqual(send.call_args.args[0].timeout,expected)
                 self.assertEqual(send.call_count,1)
 
-    def test_doaj_timeout_phase_is_reported_without_retries_or_raw_error(self):
+    def test_provider_timeout_phase_is_reported_without_retries_or_raw_error(self):
         env={**ENV,"OFFICE_LIVE_DOAJ_ENABLED":"1"}
         def transport(url,headers):
             if "crossref" in url:
@@ -240,7 +242,7 @@ class LiveSearchTest(unittest.TestCase):
         with patch("live_search.request_for",wraps=live_search.request_for) as dispatch:
             result=live_search.search("wind energy",live_search.configured(env),3,env,transport)
         self.assertEqual(dispatch.call_count,4)
-        self.assertEqual(result["providers"][1],{"provider":"europepmc","status":"network_timeout","count":0})
+        self.assertEqual(result["providers"][1],{"provider":"europepmc","status":"network_timeout","count":0,"timeout_phase":"response_headers"})
         self.assertEqual(result["providers"][-1],{"provider":"doaj","status":"network_timeout","count":0,"timeout_phase":"response_headers"})
         self.assertIsNone(live_search.Unavailable("network_timeout","raw error").timeout_phase)
 

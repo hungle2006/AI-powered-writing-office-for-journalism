@@ -72,6 +72,8 @@ def request_for(provider,query,limit,env):
     else: raise ValueError("Unknown provider")
     return endpoint+"?"+urlencode(args),headers
 
+EUROPE_PMC_SEARCH_IDLE_SECONDS=15
+
 TIMEOUT_PHASES=frozenset(("dns","tcp_connect","tls_handshake","request_write","response_headers","response_body"))
 
 class Unavailable(Exception):
@@ -102,12 +104,15 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             raise ValueError("Invalid archive byte range")
         end=offset+size-1
         headers={**headers,"Range":f"bytes={offset}-{end}"}
-    doaj_discovery=(p.netloc=="doaj.org" and p.path.startswith("/api/v4/search/articles/")
-                    and media_types==("application/json",) and archive_range is None)
+    json_discovery=media_types==("application/json",) and archive_range is None
+    doaj_discovery=(json_discovery and p.netloc=="doaj.org" and p.path.startswith("/api/v4/search/articles/"))
+    europe_pmc_discovery=(json_discovery and p.netloc=="www.ebi.ac.uk"
+                          and p.path=="/europepmc/webservices/rest/search")
+    report_phase=doaj_discovery or europe_pmc_discovery
     try:
         addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)))
     except TimeoutError:
-        if not doaj_discovery:raise
+        if not report_phase:raise
         raise Unavailable("network_timeout","dns") from None
     if not addresses or len(addresses)>32:
         raise Unavailable("dns_denied")
@@ -120,26 +125,27 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             try:
                 sock=socket.create_connection((addresses[0],443),timeout=self.timeout)
             except TimeoutError:
-                if not doaj_discovery:raise
+                if not report_phase:raise
                 raise Unavailable("network_timeout","tcp_connect") from None
             try:self.sock=self._context.wrap_socket(sock,server_hostname=self.host)
             except TimeoutError:
                 sock.close()
-                if not doaj_discovery:raise
+                if not report_phase:raise
                 raise Unavailable("network_timeout","tls_handshake") from None
             except BaseException:sock.close();raise
-    timeout=doaj_idle_timeout() if doaj_discovery else 5
+    timeout=(doaj_idle_timeout() if doaj_discovery else
+             EUROPE_PMC_SEARCH_IDLE_SECONDS if europe_pmc_discovery else 5)
     conn=Pinned(p.hostname,443,timeout=timeout,context=ssl.create_default_context())
     try:
         try:
             conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
         except TimeoutError:
-            if not doaj_discovery:raise
+            if not report_phase:raise
             raise Unavailable("network_timeout","request_write") from None
         try:
             res=conn.getresponse()
         except TimeoutError:
-            if not doaj_discovery:raise
+            if not report_phase:raise
             raise Unavailable("network_timeout","response_headers") from None
         if res.status!=(206 if archive_range is not None else 200):
             raise Unavailable("http_"+str(res.status))
@@ -155,7 +161,7 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
         try:
             raw=res.read(limit+1)
         except TimeoutError:
-            if not doaj_discovery:raise
+            if not report_phase:raise
             raise Unavailable("network_timeout","response_body") from None
         if len(raw)>limit:raise Unavailable("response_limit")
         if archive_range is not None and len(raw)!=size:raise Unavailable("truncated_archive_range")
@@ -253,7 +259,7 @@ def search(query,providers,limit,env,transport=get_json):
             return {"provider":provider,"status":"ok","count":len(rows)},rows
         except Unavailable as exc:
             failure={"provider":provider,"status":exc.code,"count":0}
-            if provider=="doaj" and exc.code=="network_timeout" and exc.timeout_phase in TIMEOUT_PHASES:
+            if provider in ("doaj","europepmc") and exc.code=="network_timeout" and exc.timeout_phase in TIMEOUT_PHASES:
                 failure["timeout_phase"]=exc.timeout_phase
             return failure,[]
         except socket.gaierror:
