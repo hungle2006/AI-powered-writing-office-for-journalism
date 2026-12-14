@@ -11,6 +11,7 @@ import hmac
 import io
 import json
 import re
+import secrets
 import time
 import zipfile
 from urllib.error import HTTPError, URLError
@@ -22,6 +23,8 @@ WORKFLOW="office-research.yml"
 TAG="office-runner-v1"
 MAX=128000
 TICKET_TTL=1800
+MAX_RUN_ID=9007199254740991
+JOURNAL_FLAG="OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED"
 class RunnerProblem(Exception):
     def __init__(self,status,message):super().__init__(message);self.status=status
 
@@ -130,7 +133,41 @@ def decode_result(raw,expected_hash):
     except (ValueError,KeyError,TypeError,OSError,RuntimeError,zipfile.BadZipFile,RecursionError):
         raise RunnerProblem(502,"Kết quả runner không đúng hợp đồng") from None
 
-def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=time.time,claim=None):
+def text_sha256(value):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+def valid_run(run):
+    return type(run) is int and 0<run<=MAX_RUN_ID
+
+def valid_expiry(expires,now):
+    # Allow bounded positive clock skew between Vercel and the Worker.
+    return type(expires) is int and now<expires<=now+TICKET_TTL+30
+
+def tracking_ticket(owner,repo,sha,run,query_hash,expires,key):
+    return seal({"owner":owner,"repo":repo,"sha":sha,"run":run,
+                 "query_sha256":query_hash,"expires":expires},key)
+
+def recover(journal,owner,env,clock):
+    repo,_,key,sha=configuration(env)
+    reply=journal("recover",destination_sha256=text_sha256(repo),workflow_sha=sha)
+    if not isinstance(reply,dict) or set(reply)!={"checkpoint"}:
+        raise RunnerProblem(502,"Không xác minh được checkpoint runner")
+    row=reply["checkpoint"]
+    if row is None:return {"status":"no_active_checkpoint"}
+    if (not isinstance(row,dict) or set(row)!={"dispatch_state","upstream_run_id","expires_at","query_sha256"}
+        or not valid_expiry(row["expires_at"],int(clock()))):
+        raise RunnerProblem(502,"Không xác minh được checkpoint runner")
+    run,expires,query_hash=row["upstream_run_id"],row["expires_at"],row["query_sha256"]
+    if row["dispatch_state"]=="unknown" and run is None and query_hash is None:
+        return {"status":"unknown","expires_at":expires}
+    if (row["dispatch_state"]!="run_known" or not valid_run(run) or
+        not isinstance(query_hash,str) or not re.fullmatch(r"[0-9a-f]{64}",query_hash)):
+        raise RunnerProblem(502,"Không xác minh được checkpoint runner")
+    ticket=tracking_ticket(owner,repo,sha,run,query_hash,expires,key)
+    # A recovered receipt identifies a run, not its current GitHub status.
+    return {"status":"run_known","ticket":ticket,"run_id":run,"expires_at":expires}
+
+def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=time.time,claim=None,journal=None):
     if action=="search_runner_status":
         if set(data)!={"action"}:raise RunnerProblem(400,"Tham số không hợp lệ")
         if env.get("OFFICE_RUNNER_ENABLED")!="1":return {"enabled":False}
@@ -138,6 +175,11 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
         return {"enabled":True,"destination":repo,"mode":"private_owned_runner","storage":"temporary_candidate_artifact"}
     common={"action","expected_owner","consent"}
     if data.get("expected_owner")!=owner or data.get("consent") is not True:raise RunnerProblem(409,"Cần xác nhận tài khoản và yêu cầu")
+    durable=env.get(JOURNAL_FLAG)=="1"
+    if action=="search_runner_recover":
+        if set(data)!=common:raise RunnerProblem(400,"Tham số không hợp lệ")
+        if not durable or journal is None:raise RunnerProblem(503,"Chưa bật checkpoint cho runner")
+        return recover(journal,owner,env,clock)
     if action=="search_runner_start":
         if set(data)!=common|{"query","destination"} or not query_valid(data.get("query")):
             raise RunnerProblem(400,"Chỉ gửi từ khóa công khai tối đa 180 ký tự")
@@ -151,14 +193,33 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
         if any(row["status"]!="completed" for row in runs["workflow_runs"]):raise RunnerProblem(409,"Runner đang có tác vụ; không gửi trùng")
         # The upstream list is advisory. Only a committed, owner-scoped D1 claim
         # authorizes the POST. Never release it on ambiguous GitHub responses.
-        if claim is None:raise RunnerProblem(503,"Chưa có khóa điều phối runner")
-        if claim() is not True:raise RunnerProblem(409,"Tài khoản đã giữ lượt gửi runner; kiểm tra GitHub trước khi thử lại")
+        query_hash=text_sha256(data["query"])
+        if durable:
+            if journal is None:raise RunnerProblem(503,"Chưa có checkpoint điều phối runner")
+            attempt=secrets.token_hex(32)
+            receipt=journal("claim",attempt_id=attempt,destination_sha256=text_sha256(repo),
+                            workflow_sha=sha,query_sha256=query_hash)
+            if not isinstance(receipt,dict) or set(receipt)!={"claimed"} or type(receipt["claimed"]) is not bool:
+                raise RunnerProblem(502,"Không xác minh được khóa điều phối runner")
+            claimed=receipt["claimed"]
+        else:
+            if claim is None:raise RunnerProblem(503,"Chưa có khóa điều phối runner")
+            claimed=claim()
+        if claimed is not True:raise RunnerProblem(409,"Tài khoản đã giữ lượt gửi runner; kiểm tra GitHub trước khi thử lại")
         r=transport(repo,token,"/actions/workflows/"+WORKFLOW+"/dispatches","POST",{"ref":TAG,"inputs":{"query":data["query"]}})
         run=r.get("workflow_run_id") if isinstance(r,dict) else None
-        if type(run)is not int or run<1:raise RunnerProblem(502,"Không xác định được mã job; không tự gửi lại")
-        expires=int(clock())+TICKET_TTL
-        ticket=seal({"owner":owner,"repo":repo,"sha":sha,"run":run,
-                     "query_sha256":hashlib.sha256(data["query"].encode()).hexdigest(),"expires":expires},key)
+        if not valid_run(run):raise RunnerProblem(502,"Không xác định được mã job; không tự gửi lại")
+        if durable:
+            unresolved=RunnerProblem(503,"GitHub đã trả mã job nhưng chưa xác minh được checkpoint; không tự gửi lại")
+            try:receipt=journal("finish",attempt_id=attempt,upstream_run_id=run)
+            except RunnerProblem:raise unresolved from None
+            if (not isinstance(receipt,dict) or set(receipt)!={"recorded","expires_at"} or receipt["recorded"] is not True
+                or not valid_expiry(receipt["expires_at"],int(clock()))):
+                raise unresolved
+            expires=receipt["expires_at"]
+        else:
+            expires=int(clock())+TICKET_TTL
+        ticket=tracking_ticket(owner,repo,sha,run,query_hash,expires,key)
         return {"status":"queued","ticket":ticket,"run_id":run,"expires_at":expires}
     if action not in ("search_runner_result","search_runner_cancel") or set(data)!=common|{"ticket"}:raise RunnerProblem(400,"Tham số không hợp lệ")
     repo,token,key,sha=configuration(env)
@@ -173,6 +234,16 @@ def dispatch(action,data,owner,env,transport=api,fetch_archive=download,clock=ti
             return {"status":"cancelled" if r.get("conclusion")=="cancelled" else "already_finished","run_id":run}
         if state not in ("queued","requested","waiting","pending","in_progress"):
             return {"status":"unknown","run_id":run}
+        # A durable dispatch must consume the exact cross-device cancel permit.
+        # Never fall back to a legacy cancellation after an uncertain permit.
+        if durable:
+            if journal is None:raise RunnerProblem(503,"Chưa có checkpoint điều phối runner")
+            permit=journal("cancel_claim",destination_sha256=text_sha256(repo),
+                           workflow_sha=sha,query_sha256=t["query_sha256"],upstream_run_id=run)
+            if not isinstance(permit,dict) or set(permit)!={"claimed"} or type(permit["claimed"]) is not bool:
+                raise RunnerProblem(502,"Không xác minh được quyền hủy runner")
+            if not permit["claimed"]:
+                return {"status":"cancel_unknown","run_id":run}
         # Normal cancellation only. An accepted request is not a terminal job
         # state. Any ambiguous response must be reconciled by a read, never POSTed again.
         try:
