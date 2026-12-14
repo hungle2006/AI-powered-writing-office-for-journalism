@@ -9,6 +9,8 @@ from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROL
     public_tools,parameters,plan,require,identifier,encoded,digest,approval_batch,fingerprint_valid)
 from scientific_runtime import run as scientific_run,EngineProblem
 import harness_native
+from search_gateway import Problem as SearchProblem, ncbi_lease
+from ncbi_pmc_oai import FLAG as NCBI_FLAG
 import harness_assisted
 import harness_citations
 import harness_context
@@ -31,6 +33,7 @@ def catalogue(env,owner=None):
                    'tools':[t['tool_id'] for t in public_tools() if r in t['roles']],
                    'input_contract':SCHEMA,'output_contract':'office.harness-result.v1','token_budget':'existing token_policy at exact dispatch'} for r in ROLE_IDS],
          'tools':[{**t,'available':harness_native.configured(owner,env) if t['tool_id']=='native_search' else env.get('OFFICE_SCIENTIFIC_ENABLED')=='1'} for t in public_tools()],
+         'ncbi_evidence':env.get('OFFICE_SCIENTIFIC_ENABLED')=='1' and env.get(NCBI_FLAG)=='1',
          'assisted':env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1',
          'recovery':env.get('OFFICE_HARNESS_RECOVERY_ENABLED')=='1',
          'tool_advice':advice.enabled(env),
@@ -245,6 +248,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   nodes={n['task_id']:n for n in wf['nodes']}
   require(wf['control']=='queued' and all(x['task_id'] in nodes
           and nodes[x['task_id']]['tool'] in harness_assisted.OFFLINE_TOOLS
+          and (nodes[x['task_id']]['tool']!='evidence'
+               or set(nodes[x['task_id']]['input']['parameters'])=={'query'})
           and not nodes[x['task_id']]['input']['deps']
           and nodes[x['task_id']]['attempts']==0
           and nodes[x['task_id']]['state']=='waiting_approval'
@@ -295,6 +300,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  require(node['state'] in ('queued','waiting_dependency','waiting_approval'),'Task already dispatched or held; read existing outcome',409)
  require(node['version']==d.get('version'),'Task version changed',409)
  spec=node['input']
+ ncbi=node['tool']=='evidence' and spec['parameters'].get('pmc_provider')=='ncbi'
  background_model=(env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
                    and background_models.eligible(node,spec,spec['id']==advice.TASK))
  background_eligible=background_model or (node['kind']=='tool' and node['tool']=='statistics'
@@ -376,10 +382,18 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  if single and node['kind']=='model':
   preview['budget']={'max_calls':1,'max_input_utf8_bytes':ASSISTED_INPUT_BYTES,'max_output_tokens':ASSISTED_OUTPUT_TOKENS}
  if node['tool']=='evidence' and 'pmcid' in spec['parameters']:
-  from scientific_fulltext import enabled, selection, fulltext_url
-  require(enabled(env),'Open-access full-text retrieval is not enabled',503)
-  pmcid,_,_,_=selection(spec['parameters'])
-  preview['external_request']={'destination':fulltext_url(pmcid),'action':'evidence',
+  if ncbi:
+   from ncbi_pmc_oai import section_selection, url_for
+   require(env.get(NCBI_FLAG)=='1','Chưa bật nguồn toàn văn NCBI PMC',503)
+   require(token is not None and not background and not background_approval,'NCBI yêu cầu xác nhận riêng khi đang đăng nhập',409)
+   pmcid,_,_,_=section_selection(spec['parameters'])
+   destination=url_for(pmcid)
+  else:
+   from scientific_fulltext import enabled, selection, fulltext_url
+   require(enabled(env),'Open-access full-text retrieval is not enabled',503)
+   pmcid,_,_,_=selection(spec['parameters'])
+   destination=fulltext_url(pmcid)
+  preview['external_request']={'destination':destination,'action':'evidence',
                                'public_value':pmcid,'data_sent':'public_identifier_only'}
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
  elif node['tool'] in ('search','citation'):
@@ -425,7 +439,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    else:
     request={'operation':node['tool'],'parameters':spec['parameters']}
     with perf.span('algorithm'):
-     scientific=(perf.STATISTICS_CACHE.run(owner,wf['project_sha256'],effective,request,scientific_run)
+     if ncbi:
+      scientific=scientific_run(effective,request,env=env,ncbi_permit=lambda:ncbi_lease(bridge,token,owner))
+     else:
+      scientific=(perf.STATISTICS_CACHE.run(owner,wf['project_sha256'],effective,request,scientific_run)
                  if env.get('OFFICE_HARNESS_STAT_CACHE_ENABLED')=='1' and node['tool']=='statistics'
                  else scientific_run(effective,request,env=env))
    if review_citations:
@@ -441,7 +458,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    with perf.span('model_roundtrip'):
     response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,**({'single_attempt':True,'harness_assisted':True} if single else {})},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
    state,error=model_checkpoint(response,result,approved_citations,projected_citations)
- except (EngineProblem,account.Problem) as e:
+ except (EngineProblem,account.Problem,SearchProblem) as e:
   state='failed' if e.status in (400,403,404,413,422) else 'retryable_error';error='http_'+str(e.status);result['error']=error
  except Exception:
   error='outcome_unknown';result['error']=error
