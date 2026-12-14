@@ -167,7 +167,12 @@ def dispatch(h,d):
    return result
   except EngineProblem as e:raise Problem(e.status,str(e)) from None
  if action in search_gateway.ACTIONS:
-  try:return search_gateway.dispatch(d,t,bridge,owner_for)
+  def search_bridge(name,**fields):
+   if not name.startswith("research_runner_checkpoint_"):return bridge(name,**fields)
+   try:return bridge(name,**fields)
+   except Problem as exc:raise search_gateway.Problem(exc.status,"Không xác minh được checkpoint runner") from None
+   except (ValueError,RecursionError):raise search_gateway.Problem(502,"Biên nhận checkpoint không hợp lệ") from None
+  try:return search_gateway.dispatch(d,t,search_bridge,owner_for)
   except (search_gateway.Problem,AccountProblem) as e:raise Problem(e.status,str(e)) from None
  if action=="downloads_list":
   try:return dispatch_downloads(d,t,bridge)
