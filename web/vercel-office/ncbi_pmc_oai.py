@@ -11,6 +11,7 @@ from scientific_fulltext import MAX_BYTES, evidence_blocks, extract_document, id
 from scientific_runtime import EngineProblem, NoRedirect
 
 FLAG = "OFFICE_NCBI_PMC_FULLTEXT_ENABLED"
+DESTINATION = "pmc.ncbi.nlm.nih.gov"
 OAI_NS = "{http://www.openarchives.org/OAI/2.0/}"
 
 
@@ -130,12 +131,16 @@ def read(pmcid, env, permit, transport=None):
             "verification":"retrieved_not_fact_verified"}
 
 
-def retrieve_sections(parameters, env, permit, transport=None):
+def section_selection(parameters):
     # Explicit destination consent is separate from Europe PMC and from Search.
     local = dict(parameters)
-    if local.pop("pmc_provider", None)!="ncbi" or local.pop("approved_destination", None)!="pmc.ncbi.nlm.nih.gov":
+    if local.pop("pmc_provider", None)!="ncbi" or local.pop("approved_destination", None)!=DESTINATION:
         raise EngineProblem(400, "Cần duyệt đúng đích NCBI PubMed Central")
-    pmcid, first, count, expected = selection(local)
+    return selection(local)
+
+
+def retrieve_sections(parameters, env, permit, transport=None):
+    pmcid, first, count, expected = section_selection(parameters)
     try:
         raw,extracted=leased_record(pmcid,env,permit,transport)
     except ValueError:

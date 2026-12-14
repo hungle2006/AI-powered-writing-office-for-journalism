@@ -36,4 +36,67 @@ class FullTextHarness(unittest.TestCase):
    self.assertIn(receipt['document']['document_sha256'],draft)
    network.assert_called_once()
 
+ def test_ncbi_exact_preview_and_checkpoint_require_one_shared_lease(self):
+  from contextlib import contextmanager
+  import account_ai
+  from ncbi_pmc_oai import FLAG as NCBI_FLAG,url_for,oai_id
+  from search_gateway import Problem as SearchProblem
+  params={"pmcid":PMCID,"pmc_provider":"ncbi","approved_destination":"pmc.ncbi.nlm.nih.gov",
+          "approved_public_value":PMCID}
+  raw=(f'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><GetRecord><record>'
+       f'<header><identifier>{oai_id(PMCID)}</identifier></header><metadata>').encode()+xml().split(
+        b"?>",1)[1].replace(b"<article xmlns:",b'<article xmlns="" xmlns:',1)+b"</metadata></record></GetRecord></OAI-PMH>"
+  trace=[]
+  allow=False
+  @contextmanager
+  def lease(bridge,token,owner):
+   self.assertEqual((bridge,token,owner),(self.bridge,"fixture",fixture.OWNER))
+   trace.append("claim")
+   if not allow:raise SearchProblem(429,"fixture held")
+   try:yield
+   finally:trace.append("finish")
+  with patch.dict(fixture.ENV,{NCBI_FLAG:'1','OFFICE_HARNESS_ASSISTED_ENABLED':'1'}),patch(
+    'harness_runtime.ncbi_lease',side_effect=lease),patch('ncbi_pmc_oai.fetch_record',return_value=raw) as network,patch(
+    'scientific_fulltext.fetch_xml') as ebi:
+   def create(p):
+    return self.create([{'id':'oa','role':'sofia','kind':'tool','tool':'evidence','parameters':p},
+                        {'id':'draft','role':'mia','kind':'model','deps':['oa']}])
+   with self.assertRaises(account_ai.Problem):
+    create({**params,'approved_destination':'europepmc.org'})
+   create(params)
+   prepared=self.preview('oa')
+   self.assertEqual(prepared['preview']['external_request'],{
+    'destination':url_for(PMCID),'action':'evidence','public_value':PMCID,'data_sent':'public_identifier_only'})
+   with self.assertRaises(account_ai.Problem) as offline:
+    self.api('run_bounded',workflow_id=self.wid,approvals=[{'task_id':'oa','version':prepared['version'],'input_sha256':prepared['input_sha256']}])
+   self.assertEqual(offline.exception.status,409)
+   with self.assertRaises(account_ai.Problem) as stale:
+    self.step('oa',{**prepared,'input_sha256':'0'*64})
+   self.assertEqual(stale.exception.status,409)
+   self.assertEqual(trace,[]);network.assert_not_called()
+   held=self.step('oa',prepared)
+   self.assertEqual(held['status'],'retryable_error')
+   self.assertEqual(trace,['claim']);network.assert_not_called()
+   allow=True;create(params);prepared=self.preview('oa')
+   completed=self.step('oa',prepared)['workflow']
+   network.assert_called_once_with(PMCID);ebi.assert_not_called()
+   self.assertEqual(trace,['claim','claim','finish'])
+   receipt=next(node for node in completed['nodes'] if node['task_id']=='oa')['result']['scientific']
+   self.assertEqual(receipt['document']['retrieval_url'],url_for(PMCID))
+   self.assertEqual(receipt['document']['verification'],'retrieved_not_fact_verified')
+   draft=self.preview('draft')['preview']['payload']['task']
+   self.assertIn(receipt['document']['document_sha256'],draft)
+   self.assertIn(receipt['matches'][0]['text'].splitlines()[0],draft)
+   self.assertEqual(self.invocations,[])
+
+ def test_legacy_pmc_is_not_an_offline_batch_tool(self):
+  import account_ai
+  with patch.dict(fixture.ENV,{FLAG:'1','OFFICE_HARNESS_ASSISTED_ENABLED':'1'}),patch('scientific_fulltext.fetch_xml') as network:
+   self.create([{'id':'oa','role':'sofia','kind':'tool','tool':'evidence','parameters':{'pmcid':PMCID,'approved_public_value':PMCID}}])
+   prepared=self.preview('oa')
+   with self.assertRaises(account_ai.Problem) as offline:
+    self.api('run_bounded',workflow_id=self.wid,approvals=[{'task_id':'oa','version':prepared['version'],'input_sha256':prepared['input_sha256']}])
+   self.assertEqual(offline.exception.status,409)
+   network.assert_not_called()
+
 if __name__=='__main__':unittest.main()
