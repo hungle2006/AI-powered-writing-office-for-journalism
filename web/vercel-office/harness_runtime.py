@@ -9,6 +9,7 @@ from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROL
     public_tools,parameters,plan,require,identifier,encoded,digest,approval_batch,fingerprint_valid)
 from scientific_runtime import run as scientific_run,EngineProblem
 import harness_native
+import harness_render
 from search_gateway import Problem as SearchProblem, ncbi_lease
 from ncbi_pmc_oai import FLAG as NCBI_FLAG
 import harness_assisted
@@ -33,6 +34,7 @@ def catalogue(env,owner=None):
                    'tools':[t['tool_id'] for t in public_tools() if r in t['roles']],
                    'input_contract':SCHEMA,'output_contract':'office.harness-result.v1','token_budget':'existing token_policy at exact dispatch'} for r in ROLE_IDS],
          'tools':[{**t,'available':harness_native.configured(owner,env) if t['tool_id']=='native_search' else env.get('OFFICE_SCIENTIFIC_ENABLED')=='1'} for t in public_tools()],
+         'render_arxiv':harness_render.available(owner,env),
          'ncbi_evidence':env.get('OFFICE_SCIENTIFIC_ENABLED')=='1' and env.get(NCBI_FLAG)=='1',
          'assisted':env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1',
          'recovery':env.get('OFFICE_HARNESS_RECOVERY_ENABLED')=='1',
@@ -186,6 +188,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   goal=d.get('goal');require(isinstance(goal,str) and 1<=len(goal.strip())<=1500,'Invalid goal')
   nodes=plan(d.get('nodes'),wid,owner)
   if any(n['tool']=='native_search' for n in nodes):harness_native.destination(owner,env)
+  for n in nodes:
+   if harness_render.selected(n['tool'],n['parameters']):harness_render.disclose(owner,n['parameters'],env)
   model_nodes=[n for n in nodes if n['kind']=='model']
   mode=d.get('execution_mode')
   require(mode in (None,'assisted'),'Invalid execution mode')
@@ -303,6 +307,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  require(node['version']==d.get('version'),'Task version changed',409)
  spec=node['input']
  ncbi=node['tool']=='evidence' and spec['parameters'].get('pmc_provider')=='ncbi'
+ render_search=harness_render.selected(node['tool'],spec['parameters'])
  background_model=(env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
                    and background_models.eligible(node,spec,spec['id']==advice.TASK))
  background_eligible=background_model or (node['kind']=='tool' and node['tool']=='statistics'
@@ -398,6 +403,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   preview['external_request']={'destination':destination,'action':'evidence',
                                'public_value':pmcid,'data_sent':'public_identifier_only'}
  if node['tool']=='native_search':preview['external_request']=harness_native.disclosure(owner,spec['parameters'],env)
+ elif render_search:preview['external_request']=harness_render.disclose(owner,spec['parameters'],env)
  elif node['tool'] in ('search','citation'):
   tool=node['tool'];args=spec['parameters'];provider=args.get('registry','crossref') if tool=='search' else 'crossref'
   from scientific_runtime import REGISTRY_ENDPOINTS, doaj_enabled, doaj_title_path
@@ -441,7 +447,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    else:
     request={'operation':node['tool'],'parameters':spec['parameters']}
     with perf.span('algorithm'):
-     if ncbi:
+     if render_search:
+      scientific=harness_render.execute(owner,spec['parameters'],env,p['revision'])
+     elif ncbi:
       scientific=scientific_run(effective,request,env=env,ncbi_permit=lambda:ncbi_lease(bridge,token,owner))
      else:
       scientific=(perf.STATISTICS_CACHE.run(owner,wf['project_sha256'],effective,request,scientific_run)
@@ -451,9 +459,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
     audit,trace=harness_citations.review_draft(effective.get('draft',''),review_citations,review_excerpts)
     scientific={**scientific,'citation_audit':audit,'numeric_trace':trace,
                 'checks':{**scientific['checks'],'source_reference_present':audit['has_matching_reference']}}
-   if node['tool'] in ('search','evidence'):
+   if node['tool'] in ('search','evidence') and not render_search:
     scientific={**scientific,'evidence_packet':{'schema':'office.evidence-packet.v1','project_id':wf['project_id'],'project_revision':p['revision'],'result_sha256':digest(scientific),'source_ids':[x.get('source_id') for x in scientific.get('matches',[])],'verification':'registry_metadata_only' if node['tool']=='search' else 'unverified_exact_source_excerpts'}}
-   if node['tool']!='native_search':result.update(scientific=scientific,llm_calls=0,ai_tokens=0,verification='algorithm_result_requires_review',provider_outcome='completed')
+   if node['tool']!='native_search':result.update(scientific=scientific,llm_calls=0,ai_tokens=0,verification='discovery_only_not_evidence' if render_search else 'algorithm_result_requires_review',provider_outcome='completed')
    require(len(encoded(result).encode())<=64000,'Result exceeds durable checkpoint budget; choose a smaller export',413)
    state='completed'
   else:

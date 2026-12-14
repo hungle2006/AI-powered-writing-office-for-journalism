@@ -41,6 +41,67 @@ class Harness(unittest.TestCase):
  def step(self,task,prepared=None):
   p=prepared or self.preview(task)
   return self.api('step',workflow_id=self.wid,task_id=task,version=p['version'],input_sha256=p['input_sha256'])
+ def test_render_and_crossref_run_from_one_approved_batch_without_model(self):
+  import harness_render
+  env={**ENV,'OFFICE_LIVE_SEARCH_ENABLED':'1','OFFICE_LIVE_RENDER_SEARCH_ENABLED':'1',
+       'OFFICE_LIVE_RENDER_SEARCH_TOKEN':'a'*64,'OFFICE_SEARCH_OWNERS':OWNER}
+  def api(action,**kwargs):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+       'consent':True,'free':True,**kwargs},'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  self.assertFalse(self.api('catalog')['render_arxiv'])
+  self.assertTrue(api('catalog')['render_arxiv'])
+  args={'query':'public retrieval','approved_public_value':'public retrieval','limit':3}
+  nodes=[{'id':registry,'role':'sofia','kind':'tool','tool':'search',
+         'parameters':{**args,'registry':registry}} for registry in ('render_arxiv','crossref')]
+  wid=str(uuid.uuid4())
+  receipt={'schema':'office.render-searxng-pilot.v1','engine':'arxiv',
+           'verification':'discovery_only_not_evidence',
+           'results':[{'title':'An article','url':'https://arxiv.org/abs/2210.13202v1'}]}
+  with patch('live_search.get_render_results',return_value=receipt) as arxiv, \
+       patch('scientific_runtime.registry',return_value=({'items':[{'DOI':'10.1234/example','title':['A paper']}]},'b'*64)) as crossref:
+   api('create',workflow_id=wid,project_id=PID,project_revision=1,goal='Find research',nodes=nodes)
+   approvals=[]
+   for node in nodes:
+    r=api('preview',workflow_id=wid,task_id=node['id'],version=1)
+    d=r['preview']['external_request']
+    self.assertEqual(d['public_value'],args['query'])
+    if node['id']=='render_arxiv':
+     self.assertEqual(d['destination'],harness_render.live_search.RENDER_DISCOVERY)
+     self.assertEqual(d['upstream'],'https://arxiv.org')
+     self.assertNotIn('background',r)
+    approvals.append({'task_id':node['id'],'version':r['version'],'input_sha256':r['input_sha256']})
+   arxiv.assert_not_called()
+   crossref.assert_not_called()
+   bad=[{**approvals[0],'input_sha256':'0'*64}]
+   self.assertEqual(api('run_ready',workflow_id=wid,approvals=bad)['results'][0]['status'],'held')
+   arxiv.assert_not_called()
+   out=api('run_ready',workflow_id=wid,approvals=approvals)
+   self.assertEqual([r['status'] for r in out['results']],['completed','completed'])
+   arxiv.assert_called_once_with('public retrieval',env)
+   crossref.assert_called_once()
+   result=next(n for n in out['workflow']['nodes'] if n['task_id']=='render_arxiv')['result']
+   self.assertEqual(result['scientific']['records'],[
+       {**receipt['results'][0],'verification':'discovery_only_not_evidence'}])
+   self.assertNotIn('evidence_packet',result['scientific'])
+   self.assertEqual(result['llm_calls'],0)
+   replay=api('run_ready',workflow_id=wid,approvals=approvals)
+   self.assertEqual([r['status'] for r in replay['results']],['held','held'])
+   arxiv.assert_called_once()
+   crossref.assert_called_once()
+  self.assertEqual(self.invocations,[])
+
+ def test_render_rejects_unapproved_owner_and_reports_ambiguous_timeout(self):
+  import harness_render
+  args={'query':'public retrieval','approved_public_value':'public retrieval','limit':2,'registry':'render_arxiv'}
+  env={**ENV,'OFFICE_LIVE_SEARCH_ENABLED':'1','OFFICE_LIVE_RENDER_SEARCH_ENABLED':'1',
+       'OFFICE_LIVE_RENDER_SEARCH_TOKEN':'a'*64,'OFFICE_SEARCH_OWNERS':OWNER}
+  with patch('live_search.get_render_results',side_effect=TimeoutError) as get:
+   with self.assertRaises(EngineProblem):harness_render.execute('other-owner',args,env,1)
+   with self.assertRaises(EngineProblem):harness_render.execute(OWNER,{**args,'query':'unapproved'},env,1)
+   get.assert_not_called()
+   with self.assertRaises(TimeoutError):harness_render.execute(OWNER,args,env,1)
+   get.assert_called_once()
+
  def test_registry_and_statistical_execution_never_call_model(self):
   catalog=self.api('catalog');self.assertEqual(len(catalog['roles']),12)
   self.assertEqual({r['agent_id'] for r in catalog['roles']},set(ROLE_IDS))

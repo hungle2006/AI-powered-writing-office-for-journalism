@@ -16,6 +16,16 @@ from urllib.parse import urlencode, urlsplit, quote
 from datetime import datetime, timezone
 
 MAX_BYTES=512_000
+RENDER_PROVIDER="searxng_render"
+RENDER_DISCOVERY="https://ai-writing-office-searxng-pilot.onrender.com/v1/discovery"
+RENDER_TOKEN=re.compile(r"[0-9a-f]{64}")
+RENDER_ARTICLE=re.compile(r"https://arxiv\.org/abs/(?:[0-9]{4}\.[0-9]{4,5}|[a-z-]+(?:\.[A-Za-z]{2})?/[0-9]{7})(?:v[1-9][0-9]*)?")
+
+
+def render_enabled(env):
+    token=env.get("OFFICE_LIVE_RENDER_SEARCH_TOKEN","")
+    return (env.get("OFFICE_LIVE_RENDER_SEARCH_ENABLED")=="1"
+            and isinstance(token,str) and bool(RENDER_TOKEN.fullmatch(token)))
 
 def origin(value):
     if not isinstance(value,str) or not re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+",value):
@@ -39,6 +49,7 @@ def configured(env):
         try: origin(env.get("OFFICE_LIVE_SEARXNG_ORIGIN",""))
         except ValueError: pass
         else: result.append("searxng")
+    if render_enabled(env):result.append(RENDER_PROVIDER)
     return result
 
 def request_for(provider,query,limit,env):
@@ -88,9 +99,12 @@ def doaj_idle_timeout(env=None):
         return 45
     return max(15,min(60,int(value)))
 
-def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),archive_range=None):
+def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),archive_range=None,render_body=None):
     if not safe_url(url):raise ValueError("Invalid public HTTPS URL")
     p=urlsplit(url)
+    if render_body is not None and (url!=RENDER_DISCOVERY or archive_range is not None
+                                    or not isinstance(render_body,bytes) or not 1<=len(render_body)<=1024):
+        raise ValueError("Invalid Render request contract")
     if any(key.lower()=="range" for key in headers):
         raise ValueError("Range must be set through the archive contract")
     if archive_range is not None:
@@ -134,11 +148,15 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
                 raise Unavailable("network_timeout","tls_handshake") from None
             except BaseException:sock.close();raise
     timeout=(doaj_idle_timeout() if doaj_discovery else
-             EUROPE_PMC_SEARCH_IDLE_SECONDS if europe_pmc_discovery else 5)
+             EUROPE_PMC_SEARCH_IDLE_SECONDS if europe_pmc_discovery else
+             75 if render_body is not None else 5)
     conn=Pinned(p.hostname,443,timeout=timeout,context=ssl.create_default_context())
     try:
         try:
-            conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
+            if render_body is None:
+                conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
+            else:
+                conn.request("POST",p.path,body=render_body,headers=headers)
         except TimeoutError:
             if not report_phase:raise
             raise Unavailable("network_timeout","request_write") from None
@@ -171,6 +189,16 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
 def get_json(url,headers):
     return json.loads(get_raw(url,headers)[0])
 
+def get_render_results(query,env):
+    if not render_enabled(env):
+        raise ValueError("Render search is not configured")
+    body=json.dumps({"query":query.strip()},ensure_ascii=False,separators=(",",":")).encode("utf-8")
+    headers={"Authorization":"Bearer "+env["OFFICE_LIVE_RENDER_SEARCH_TOKEN"],
+             "Content-Type":"application/json","Accept":"application/json","Accept-Encoding":"identity"}
+    raw=get_raw(RENDER_DISCOVERY,headers,limit=12_000,render_body=body)[0]
+    return json.loads(raw)
+
+
 def title(value):
     if not isinstance(value,str):return ""
     return " ".join(value.split())[:300]
@@ -195,11 +223,17 @@ def doi_url(value):
 
 def candidates(provider,data,limit):
     if not isinstance(data,dict) or "error" in data or "errMsg" in data:raise ValueError("invalid response")
+    if provider==RENDER_PROVIDER and (
+        set(data)!={"schema","engine","verification","results"} or
+        data["schema"]!="office.render-searxng-pilot.v1" or data["engine"]!="arxiv" or
+        data["verification"]!="discovery_only_not_evidence"):
+        raise ValueError("Invalid Render discovery receipt")
     if provider=="crossref":rows=data["message"]["items"]
     elif provider=="europepmc":rows=data["resultList"]["result"]
     elif provider=="wikipedia":rows=data["query"]["search"]
     else:rows=data["results"]
-    if not isinstance(rows,list):raise ValueError("invalid rows")
+    if not isinstance(rows,list) or (provider==RENDER_PROVIDER and len(rows)>5):
+        raise ValueError("invalid rows")
     out=[]
     for row in rows[:limit]:
         if not isinstance(row,dict):continue
@@ -221,6 +255,9 @@ def candidates(provider,data,limit):
             if item is None:continue
             name=item["title"][0]
             url=doi_url(item["DOI"])
+        elif provider==RENDER_PROVIDER:
+            value=row.get("url")
+            url=value if isinstance(value,str) and RENDER_ARTICLE.fullmatch(value) else None
         elif provider=="openalex":
             name=row.get("display_name")
             value=row.get("doi")
@@ -247,15 +284,21 @@ def candidates(provider,data,limit):
     return out
 
 def search(query,providers,limit,env,transport=get_json):
+    enabled=configured(env)
+    default=[provider for provider in enabled if provider!=RENDER_PROVIDER]
     if (not isinstance(query,str) or not 1<=len(query.strip())<=180
         or any(ord(c)<32 or ord(c)==127 or 0xd800<=ord(c)<=0xdfff for c in query)
         or type(limit)is not int or not 1<=limit<=5
-        or not isinstance(providers,list) or not providers or providers!=configured(env)):
+        or not isinstance(providers,list) or not providers or providers not in (enabled,default)):
         raise ValueError("Approve the exact enabled providers and public query")
     def one(provider):
         try:
-            url,headers=request_for(provider,query,limit,env)
-            rows=candidates(provider,transport(url,headers),limit)
+            if provider==RENDER_PROVIDER:
+                data=get_render_results(query,env)
+            else:
+                url,headers=request_for(provider,query,limit,env)
+                data=transport(url,headers)
+            rows=candidates(provider,data,limit)
             return {"provider":provider,"status":"ok","count":len(rows)},rows
         except Unavailable as exc:
             failure={"provider":provider,"status":exc.code,"count":0}

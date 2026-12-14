@@ -27,7 +27,7 @@ const deskElement=(tag,cls,value)=>{
  if(value!==undefined)node.textContent=value;
  return node;
 };
-const deskAction=(spec,key)=>toolNames[spec.tool]||(key===adviceTask?'Tư vấn chọn công cụ':spec.kind==='model'?'Xử lý bằng AI':key);
+const deskAction=(spec,key)=>((spec.parameters??spec.input?.parameters)?.registry==='render_arxiv'?'Tìm bài arXiv qua Render Free':toolNames[spec.tool])||(key===adviceTask?'Tư vấn chọn công cụ':spec.kind==='model'?'Xử lý bằng AI':key);
 const deskStep=(index)=>'Bước '+String(index+1).padStart(2,'0');
 const deskPosition=(index)=>String(index+1).padStart(2,'0');
 function deskDependencies(spec,positions,peers){
@@ -68,8 +68,9 @@ function deskPreview(batch){
   const route=preview.payload?.primary;
   const row=deskElement('li','hr-preview-row');
   row.append(deskElement('strong','',roleName(preview.agent_id)+' · '+deskAction(preview,preview.task_id)),
-   deskElement('small','',external?.destination?'Đích gửi: '+external.destination:route?.provider
+   deskElement('small','',external?.destination?'Đích gửi: '+external.destination+(external.upstream?' → '+external.upstream:''):route?.provider
     ?'Kết nối đã hiển thị: '+[route.provider,route.model].filter(Boolean).join(' / '):preview.kind==='model'?'Xem kết nối trong dữ liệu chính xác':preview.kind==='tool'&&!['search','citation','native_search'].includes(preview.tool)?'Xử lý ngoại tuyến trong Harness':'Xem đích gửi trong dữ liệu chính xác'));
+  if(typeof external?.public_value==='string')row.append(deskElement('small','','Dữ liệu gửi: '+external.public_value));
   summary.append(row);
  }
 }
@@ -99,7 +100,7 @@ function setPlan(nodes){$('plan').value=JSON.stringify(nodes,null,2);planValid=r
 function renderTemplate(){
  const value=$('template').value,label=document.querySelector('label[for=hr-query]');
  const internal=['evidence','knowledge','research'].includes(value);
- $('query-field').hidden=!internal&&!['assisted','native_search','search','citation','ncbi_evidence'].includes(value);
+ $('query-field').hidden=!internal&&!['assisted','native_search','search','citation','ncbi_evidence','render_research'].includes(value);
  label.textContent=internal?'Truy vấn nội bộ dự án':value==='ncbi_evidence'?'PMCID công khai (NCBI)':value==='citation'?'DOI công khai':value==='assisted'?'Truy vấn công khai (nếu cần)':'Truy vấn công khai';
  $('query').placeholder=value==='assisted'&&catalog?.ncbi_evidence===true?'Từ khóa, DOI hoặc pmc-ncbi:PMC9992853':internal?'Chỉ tìm trong dự án đã chọn':'Chỉ gửi ra ngoài sau khi bạn xác nhận';
  $('values-field').hidden=value!=='statistics';$('format-field').hidden=value!=='publication';$('engine-field').hidden=value!=='model';
@@ -238,6 +239,9 @@ function clearResult(){ assistStatus(''); $('result-summary').hidden=true; $('re
 function summarizeResult(node,result){
  if(!result)return '';
  const scientific=result.scientific;
+ if(scientific?.registry==='render_arxiv'&&Array.isArray(scientific.records)){
+  return 'arXiv qua Render Free: '+scientific.records.length+' ứng viên · chỉ có tiêu đề và liên kết, chưa đọc hoặc kiểm chứng.';
+ }
  if(node.tool==='statistics'&&scientific){
   return [['Số quan sát','n'],['Trung bình','mean'],['Trung vị','median']]
    .filter(([,key])=>Number.isFinite(scientific[key]))
@@ -359,6 +363,11 @@ async function prepare(nodes,offline=false){
 }
 function template(){
  const value=$('template').value,query=$('query').value.trim(),params={};let role,tool=value;
+ if(value==='render_research'){
+  if(catalog?.render_arxiv!==true||!query||query.length>180||/[\u0000-\u001f\u007f]/.test(query))throw Error('Nhập từ khóa công khai dài 1 đến 180 ký tự.');
+  return ['render_arxiv','crossref'].map(registry=>({id:registry,role:'sofia',kind:'tool',tool:'search',
+    parameters:{query,approved_public_value:query,registry,limit:3}}));
+ }
  if(value==='ncbi_evidence'){
   if(catalog?.ncbi_evidence!==true||!/^PMC[1-9][0-9]{0,9}$/.test(query))throw Error('Nhập đúng mã PMCID công khai, ví dụ PMC9992853.');
   return [{id:'evidence',role:'sofia',kind:'tool',tool:'evidence',parameters:{pmcid:query,
@@ -385,7 +394,16 @@ $('suggest').onclick=()=>locked(async()=>{clearPrepared();assistStatus('');if($(
  setPlan(r.nodes);$('store-consent').checked=false;$('decision-consent').checked=false;
  message(r.missing.length?r.missing.map(x=>assistMessages[x]||'Công cụ hiện không khả dụng.').join(' '):'Đã đề xuất '+r.nodes.length+' bước; chưa chạy công cụ hay gọi AI.');return;
  }let nodes=template();if(!nodes){const engine=$('engine').value;if(engine!=='local'&&!$('decision-consent').checked)throw Error('Xác nhận gửi mục tiêu đến engine đã chọn trước.');const r=await runtime('plan',{goal:$('goal').value,engine,request_id:uuid(),free:engine!=='modal',clef_consent:$('decision-consent').checked,reasoning_consent:$('decision-consent').checked,modal_consent:$('decision-consent').checked});nodes=r.nodes;message(r.decision.intelligence?.needsReview?'Đề xuất còn điểm chưa chắc chắn; chỉnh các bước và xác nhận lưu trước khi thực thi.':'Đã đề xuất nhân sự; chưa thực thi.')}else message('Đã tạo đề xuất dùng thuật toán hoặc gateway hiện có; chưa thực thi.');setPlan(nodes);$('store-consent').checked=false;$('decision-consent').checked=false});
-$('create').onclick=()=>locked(async()=>{clearPrepared();const nodes=JSON.parse($('plan').value);clearResult();clearRevision();const lineage=recoveryDraft&&recoveryDraft.project===project.id&&recoveryDraft.revision===project.revision&&recoveryDraft.goal===$('goal').value.trim()&&$('template').value==='assisted'&&nodes[0]?.tool==='native_search'?{recovery_from:recoveryDraft.id}:{};current=(await runtime('create',{workflow_id:uuid(),project_id:project.id,project_revision:project.revision,goal:$('goal').value,nodes,priority:Number($('priority').value),free:true,consent:true,...(['assisted',adviceTask].includes($('template').value)?{execution_mode:'assisted'}:{}),...lineage})).workflow;recoveryDraft=null;render();showPane('run',true);await loadList();message('Kế hoạch đã lưu. Chọn bước để xem dữ liệu; chưa gọi AI.');$('store-consent').checked=false});
+$('create').onclick=()=>locked(async()=>{clearPrepared();const nodes=JSON.parse($('plan').value);clearResult();clearRevision();const lineage=recoveryDraft&&recoveryDraft.project===project.id&&recoveryDraft.revision===project.revision&&recoveryDraft.goal===$('goal').value.trim()&&$('template').value==='assisted'&&nodes[0]?.tool==='native_search'?{recovery_from:recoveryDraft.id}:{};current=(await runtime('create',{workflow_id:uuid(),project_id:project.id,project_revision:project.revision,goal:$('goal').value,nodes,priority:Number($('priority').value),free:true,consent:true,...(['assisted',adviceTask].includes($('template').value)?{execution_mode:'assisted'}:{}),...lineage})).workflow;recoveryDraft=null;render();showPane('run',true);await loadList();message('Kế hoạch đã lưu. Chọn bước để xem dữ liệu; chưa gọi AI.');$('store-consent').checked=false;
+ if($('template').value==='render_research'){
+  const ready=readyNodes(current);
+  if(ready.length===2&&ready.every(n=>n.tool==='search')&&
+     ready.map(n=>n.input.parameters.registry).sort().join(',')==='crossref,render_arxiv'){
+   await prepare(ready);
+   message('Hai đích gửi đã hiển thị. Xác nhận một lần để chạy hai nguồn; chưa gửi truy vấn.');
+  }
+ }
+});
 $('list').onchange=()=>locked(async()=>{clearPrepared();clearResult();clearRevision();const workflow_id=$('list').value;if(!workflow_id){current=null;render();return}current=(await runtime('get',{workflow_id})).workflow;$('project').value=current.project_id;await chooseProject();render();message('Đã mở workflow đã lưu; không tự chạy lại bước cũ.')});
 function clearRevision(){
  for(const key of ['reason','public','private','values'])$('revision-'+key).value='';
@@ -450,6 +468,8 @@ async function start(){
  $('offline-batch').hidden=!catalog.assisted;$('assist-review').hidden=!catalog.assisted;
  const ncbi=$('template').querySelector('option[value=ncbi_evidence]');
  ncbi.disabled=ncbi.hidden=catalog.ncbi_evidence!==true;
+ const renderResearch=$('template').querySelector('option[value=render_research]');
+ renderResearch.disabled=renderResearch.hidden=catalog.render_arxiv!==true;
  const native=catalog.tools?.find(t=>t.tool_id==='native_search');
  $('template').querySelector('option[value=native_search]').disabled=!native?.available;
  if(!native?.available&&$('template').value==='native_search')$('template').value='statistics';
