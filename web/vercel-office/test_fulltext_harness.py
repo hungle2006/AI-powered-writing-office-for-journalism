@@ -103,6 +103,37 @@ class FullTextHarness(unittest.TestCase):
    self.assertEqual(self.invocations,[])
    network.assert_called_once_with(PMCID)
 
+ def test_assisted_explicit_ncbi_plan_is_read_only_until_exact_preview_approval(self):
+  import account_ai
+  from ncbi_pmc_oai import FLAG as NCBI_FLAG, url_for
+  with patch.dict(fixture.ENV,{'OFFICE_HARNESS_ASSISTED_ENABLED':'1',NCBI_FLAG:'0'}),patch(
+       'ncbi_pmc_oai.fetch_record') as network,patch('scientific_fulltext.fetch_xml') as ebi:
+   def advise(value,**options):
+    return self.api('assisted_plan',goal='Tìm và đọc tài liệu khoa học',
+                    inputs={'public_value':value,**options})
+   disabled=advise('pmc-ncbi:'+PMCID)
+   self.assertEqual(disabled['nodes'],[])
+   self.assertIn('ncbi_evidence_unavailable',disabled['missing'])
+   fixture.ENV[NCBI_FLAG]='1'
+   for value in ('pmc-ncbi:PMC0','pmc-ncbi:'+PMCID+' more','pmc-ncbi:https://example.org'):
+    bad=advise(value)
+    self.assertEqual(bad['nodes'],[])
+    self.assertIn('invalid_ncbi_identifier',bad['missing'])
+   plan=advise('pmc-ncbi:'+PMCID,write_draft=True,export_draft=True)
+   self.assertEqual(len(plan['nodes']),1)
+   self.assertFalse(plan['execution'])
+   self.assertIn('review_ncbi_excerpts_before_draft',plan['missing'])
+   self.assertEqual(plan['nodes'][0]['parameters'],{'pmcid':PMCID,'approved_public_value':PMCID,
+       'pmc_provider':'ncbi','approved_destination':'pmc.ncbi.nlm.nih.gov'})
+   self.create(plan['nodes'])
+   preview=self.preview('evidence')
+   self.assertEqual(preview['preview']['external_request']['destination'],url_for(PMCID))
+   self.assertEqual(preview['preview']['external_request']['public_value'],PMCID)
+   with self.assertRaises(account_ai.Problem):
+    self.step('evidence',{**preview,'input_sha256':'0'*64})
+   network.assert_not_called();ebi.assert_not_called()
+   self.assertEqual(self.invocations,[])
+
  def test_legacy_pmc_is_not_an_offline_batch_tool(self):
   import account_ai
   with patch.dict(fixture.ENV,{FLAG:'1','OFFICE_HARNESS_ASSISTED_ENABLED':'1'}),patch('scientific_fulltext.fetch_xml') as network:
