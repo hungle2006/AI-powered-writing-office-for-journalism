@@ -164,6 +164,8 @@ class LiveSearchTest(unittest.TestCase):
             ("/doc-extra","robots_requires_review"),
             ("/private/article","robots_denied"),
             ("/%73earch?q=x","robots_requires_review"),
+            ("//search?q=x","robots_requires_review"),
+            ("/search;route=x?q=x","robots_requires_review"),
         ):
             with self.subTest(path=path),self.assertRaises(live_search.Unavailable) as exc:
                 delay(rules,path)

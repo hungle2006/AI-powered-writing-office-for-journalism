@@ -115,7 +115,9 @@ def literal_robots_delay(raw,path):
                 # the literal prefix. Do not try to rank applicable globs.
                 prefix=re.split(r"[*$]",value,maxsplit=1)[0]
                 if prefix!=value:
-                    if not path.startswith(prefix):
+                    plain_path=path.partition("?")[0]
+                    if (re.fullmatch(r"[A-Za-z0-9._~/-]+",plain_path)
+                        and "//" not in plain_path and not path.startswith(prefix)):
                         continue
                     raise Unavailable("robots_requires_review")
                 if path.startswith(value):
