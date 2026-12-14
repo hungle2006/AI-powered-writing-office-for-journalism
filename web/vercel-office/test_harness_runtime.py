@@ -377,8 +377,8 @@ class Harness(unittest.TestCase):
   self.assertEqual(final['stats']['attempts'],1);self.assertEqual(final['stats']['result']['scientific']['mean'],4)
   self.assertEqual(self.invocations,[])
 
- def test_signed_wake_continues_batch_when_finish_acknowledgment_is_missing(self):
-  from harness_wake import PROTOCOL,run
+ def approved_statistics_batch(self):
+  from harness_wake import PROTOCOL
   self.create([{'id':key,'role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}}
                for key in ('a','b')])
   env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1'}
@@ -393,12 +393,34 @@ class Harness(unittest.TestCase):
        job_version=preview['background']['job_version'])
    candidates.append({'workflow_id':self.wid,'task_id':key,
                       **{k:preview[k] for k in ('version','input_sha256')}})
+  return env,{'action':PROTOCOL,'owner_id':OWNER,'candidates':candidates}
+
+ def test_signed_wake_continues_batch_when_claim_acknowledgment_is_missing(self):
+  from harness_wake import run
+  env,message=self.approved_statistics_batch()
+  def distorted(action,**data):
+   result=self.bridge(action,**data)
+   if data['candidate']['task_id']=='a' and data['operation']=='ai_workflow_runtime_background_claim':
+    self.assertIs(result['granted'],True)
+    return None
+   return result
+  self.assertEqual(run(message,distorted,env,lambda:NOW,account),{'results':[
+      {'status':'held','dispatched':False},{'status':'completed','dispatched':True}]})
+  self.assertEqual(run(message,self.bridge,env,lambda:NOW,account),
+                   {'results':[{'status':'held','dispatched':False}]*2})
+  nodes=self.api('get',workflow_id=self.wid)['workflow']['nodes']
+  self.assertEqual([(n['state'],n['attempts']) for n in nodes],[('computing',1),('completed',1)])
+  self.assertIsNone(nodes[0]['result'])
+  self.assertEqual(self.invocations,[])
+
+ def test_signed_wake_continues_batch_when_finish_acknowledgment_is_missing(self):
+  from harness_wake import run
+  env,message=self.approved_statistics_batch()
   def distorted(action,**data):
    result=self.bridge(action,**data)
    if data['candidate']['task_id']=='a' and data['operation']=='ai_workflow_runtime_finish':
     return {}
    return result
-  message={'action':PROTOCOL,'owner_id':OWNER,'candidates':candidates}
   self.assertEqual(run(message,distorted,env,lambda:NOW,account),{'results':[
       {'status':'held','dispatched':True},{'status':'completed','dispatched':True}]})
   self.assertEqual(run(message,self.bridge,env,lambda:NOW,account),

@@ -94,7 +94,7 @@ def execute_background_model(owner,candidate,preview,scoped,env,clock,account,ad
  lease=secrets.token_hex(32);phase=ROLE_PHASE[node['role']]
  phase='analyzing' if phase=='planning' else phase
  claim=scoped('ai_workflow_runtime_background_claim',token_hash=None,**candidate,lease=lease,phase=phase)
- if claim.get('granted') is not True:return {'status':'held','dispatched':False}
+ if not isinstance(claim,dict) or claim.get('granted') is not True:return {'status':'held','dispatched':False}
  state='retryable_error';error=None
  result={'schema':'office.harness-result.v1','context_sha256':digest(preview['context']),'verification':'unverified'}
  try:
@@ -476,7 +476,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  lease=secrets.token_hex(32);phase=PHASE[node['tool']] if node['kind']=='tool' else ROLE_PHASE[node['role']]
  phase='analyzing' if phase=='planning' else phase
  claim=call('ai_workflow_runtime_background_claim' if background else 'ai_workflow_runtime_claim',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint,lease=lease,phase=phase)
- if claim.get('granted') is not True:
+ if not isinstance(claim,dict) or claim.get('granted') is not True:
   return {'status':'held','dispatched':False,**({} if background else call('ai_workflow_runtime_get',workflow_id=wid))}
  state='retryable_error';error=None;result={'schema':'office.harness-result.v1','context_sha256':digest(context),'verification':'unverified'}
  try:
