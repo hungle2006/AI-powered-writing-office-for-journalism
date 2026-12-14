@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10182a">
   <title>Graphify · Bản đồ mã nguồn · AI Writing Office</title>
-  <link rel="stylesheet" href="./graphify.css?v=relationship-map-2">
+  <link rel="stylesheet" href="./graphify.css?v=graphify-pages-1">
 </head>
 <body>
 <a class="skip-link" href="#main">Đến nội dung chính</a>
@@ -56,7 +56,11 @@
         </details>
         <div class="result-heading"><p id="count" class="muted" aria-live="polite"></p><button id="reset-search" class="text-button" type="button" hidden>Xóa lọc</button></div>
         <div id="results" class="results" aria-label="Kết quả tìm kiếm"></div>
-        <button id="more-results" type="button" hidden>Xem thêm kết quả</button>
+        <nav id="result-pages" class="result-pages" aria-label="Phân trang kết quả" hidden>
+          <button id="prev-results" type="button" aria-label="Trang trước" aria-controls="results"><span aria-hidden="true">‹</span> Trước</button>
+          <span id="result-page" class="muted"></span>
+          <button id="next-results" type="button" aria-label="Trang sau" aria-controls="results">Sau <span aria-hidden="true">›</span></button>
+        </nav>
       </section>
 
       <section class="panel inspection" aria-labelledby="inspect-title" id="inspect">
@@ -104,6 +108,6 @@
     </details>
   </div>
 </main>
-<script type="module" src="./graphify.mjs?v=relationship-map-2"></script>
+<script type="module" src="./graphify.mjs?v=graphify-pages-1"></script>
 </body>
 </html>
