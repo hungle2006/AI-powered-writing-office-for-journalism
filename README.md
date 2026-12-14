@@ -40,3 +40,7 @@ Không commit API key, token, dữ liệu cá nhân, kết quả nghiên cứu r
 Xem [bản đồ mã nguồn và quy tắc build](docs/hybrid/MAINTENANCE.md). `npm run build:3d` chỉ tạo bản authoring trong `build/authoring/`, không tự ghi đè bundle Production đã pin.
 
 Xem thêm [Clean Architecture — 2026-12-07](docs/hybrid/CLEAN_ARCHITECTURE.md) để phân biệt mã vận hành, công cụ authoring, tài liệu lịch sử và các điều kiện loại bỏ phụ thuộc.
+
+## Bản đồ mã nguồn tự cập nhật cho Agent
+
+Đọc [AGENTS.md](AGENTS.md) và [Graphify agent workflow](docs/hybrid/GRAPHIFY.md) trước khi thêm tính năng hoặc sửa lỗi. [GitHub Actions](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/workflows/graphify-context.yml) tự tạo đồ thị code-only cho commit/PR mới, không gọi AI hay thay đổi Production.

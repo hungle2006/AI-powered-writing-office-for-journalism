@@ -1,0 +1,18 @@
+# Graphify-only exclusions; never index credentials or generated/private data.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite-*
+*.db
+.venv/
+.venv-graphify/
+node_modules/
+build/
+dist/
+graphify-out/
+.graphify/
+__pycache__/
