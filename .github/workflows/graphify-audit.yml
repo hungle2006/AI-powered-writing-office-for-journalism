@@ -22,12 +22,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install pinned official Graphify
-        run: python -m pip install "git+https://github.com/Graphify-Labs/graphify.git@8eb5e25e13da200fd8bef51aa07a45626f690acc"
+        run: python -m pip install "graphifyy[sql] @ git+https://github.com/Graphify-Labs/graphify.git@8eb5e25e13da200fd8bef51aa07a45626f690acc"
       - name: Extract graph without AI
         run: |
           git rev-parse HEAD
           graphify --version
           graphify extract . --code-only
+          graphify cluster-only .
       - name: Print architecture report
         run: |
           test -s graphify-out/graph.json
