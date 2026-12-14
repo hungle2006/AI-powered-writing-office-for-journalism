@@ -79,6 +79,24 @@ function readSourceLabel(target, receipt) {
   return null;
 }
 
+async function ncbiProvenance(target, receipt) {
+  const pmcid=target.slice('pmc-ncbi:'.length);
+  const api='https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&identifier=oai%3Apubmedcentral.nih.gov%3A'+pmcid.slice(3)+'&metadataPrefix=pmc';
+  const {excerpt,offset,end,license_url,retrieval_url,excerpt_sha256}=receipt;
+  const sha=/^[a-f0-9]{64}$/;
+  const license=typeof license_url==='string'&&/^https:\/\/creativecommons\.org\/(?:licenses\/by\/(2\.0|2\.5|3\.0|4\.0)|publicdomain\/zero\/1\.0)\/$/.exec(license_url);
+  if(!license||retrieval_url!==api||offset!==0||!Number.isSafeInteger(end)||end<1||end>1200||
+     excerpt.length>2400||Array.from(excerpt).length!==end||
+     ['excerpt_sha256','document_sha256','raw_sha256'].some(key=>typeof receipt[key]!=='string'||!sha.test(receipt[key]))) return null;
+  // The browser can check the excerpt bytes, not the scientific claim or the remote XML.
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(excerpt));
+  const hex=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  if(hex!==excerpt_sha256)return null;
+  return ['Mã bài: '+pmcid+' · Giấy phép: '+(license[1]?'CC BY '+license[1]:'CC0 1.0'),
+    'Vị trí đoạn trích: '+end+' ký tự đầu của văn bản chuẩn hóa',
+    'SHA-256 đoạn trích: '+excerpt_sha256].join('\n');
+}
+
 export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStorage, now=()=>Math.floor(Date.now()/1000)) {
   const check = $('native-search-check'), run = $('native-search-run');
   const input = $('native-search-query'), consent = $('native-search-consent');
@@ -349,6 +367,15 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
           lines.push('Ngày xuất bản: '+meta.published_date);
         }
         if(lines.length)blocks.push(['Thông tin do trang khai báo, chưa xác minh',...lines].join('\n'));
+      }
+      if(ncbiCode.test(target)){
+        const provenance=await ncbiProvenance(target,r.receipt);
+        if(epoch!==sessionEpoch)return;
+        if(!provenance){
+          status.textContent='NCBI trả đoạn trích không khớp thông tin nguồn. Không tự thử lại.';
+          return;
+        }
+        blocks.push(provenance);
       }
       result.textContent=[...blocks,r.receipt.excerpt].join('\n\n');
       status.textContent=r.receipt.verification==='archived_excerpt_not_fact_verified'

@@ -1,7 +1,15 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {createNativeSearchPanel} from './public/native-search-panel.mjs';
 
+function ncbiReceipt(excerpt,fields={}){
+ return {method:'ncbi_pmc_oai_getrecord',title:'Education',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9992853/',
+   retrieval_url:'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&identifier=oai%3Apubmedcentral.nih.gov%3A9992853&metadataPrefix=pmc',
+   verification:'retrieved_not_fact_verified',license_url:'https://creativecommons.org/licenses/by/4.0/',
+   excerpt,offset:0,end:Array.from(excerpt).length,raw_sha256:'a'.repeat(64),document_sha256:'b'.repeat(64),
+   excerpt_sha256:createHash('sha256').update(excerpt).digest('hex'),...fields};
+}
 const owner = '11111111-1111-1111-1111-111111111111';
 function memoryStorage(){
  const data=new Map();
@@ -369,9 +377,7 @@ test('official NCBI read is opt-in and never substitutes for a Europe PMC read',
   const {panel,n}=fixture(async(name,data)=>{
    calls.push([name,data]);
    if(name==='search_live_status')return {enabled:true,providers:['europepmc'],storage:'none',ncbi_pmc_read};
-   return {schema:'office.live-read.v1',target,storage:'none',receipt:{
-    method:'ncbi_pmc_oai_getrecord',title:'Education',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9992853/',
-    excerpt:'Fixture',verification:'retrieved_not_fact_verified'}};
+   return {schema:'office.live-read.v1',target,storage:'none',receipt:ncbiReceipt('Fixture')};
   });
   panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
   n('read-target').value=target;n('read-target').oninput();await n('read-run').onclick();
@@ -396,9 +402,7 @@ test('Europe PMC results offer an NCBI read choice with fresh destination-specif
     {title:'Title only',url:'https://example.org/title',providers:['europepmc']}
    ]};
   assert.equal(name,'search_live_read');
-  return {schema:'office.live-read.v1',target:data.target,storage:'none',receipt:{
-   method:'ncbi_pmc_oai_getrecord',title:'Education',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9992853/',
-   excerpt:'Article excerpt',verification:'retrieved_not_fact_verified'}};
+  return {schema:'office.live-read.v1',target:data.target,storage:'none',receipt:ncbiReceipt('Article excerpt')};
  });
  panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
  n('query').value='education';n('query').oninput();n('consent').checked=true;n('consent').onchange();await n('run').onclick();
@@ -419,4 +423,31 @@ test('Europe PMC results offer an NCBI read choice with fresh destination-specif
  assert.deepEqual(calls[2],['search_live_read',{expected_owner:owner,consent:true,target}]);
  assert.match(n('result').textContent,/qua NCBI PubMed Central/);
  panel.setUser(null);assert.equal(n('ncbi-picker').hidden,true);
+});
+
+test('NCBI receipt shows provenance and rejects mismatched license, offset and excerpt digest',async()=>{
+ const target='pmc-ncbi:PMC9992853',calls=[];
+ const excerpt='Tóm tắt 𠮷';
+ let receipt=ncbiReceipt(excerpt);
+ const {panel,n}=fixture(async(name,payload)=>{
+   calls.push([name,payload]);
+   if(name==='search_live_status')return {enabled:true,providers:['europepmc'],storage:'none',ncbi_pmc_read:true};
+   return {schema:'office.live-read.v1',target,storage:'none',receipt};
+ });
+ panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
+ n('read-target').value=target;n('read-target').oninput();
+ async function read(){n('read-consent').checked=true;n('read-consent').onchange();await n('read-run').onclick()}
+ await read();
+ assert.match(n('result').textContent,/Mã bài: PMC9992853 · Giấy phép: CC BY 4.0/);
+ assert.match(n('result').textContent,/Vị trí đoạn trích: 9 ký tự/);
+ assert.match(n('result').textContent,new RegExp(receipt.excerpt_sha256));
+ assert.match(n('status').textContent,/chưa kiểm chứng, chưa lưu/);
+ for(const fields of [{license_url:'https://example.org/license'},{offset:1},{end:excerpt.length},
+   {retrieval_url:'https://example.org/'},{excerpt_sha256:'c'.repeat(64)}]){
+   receipt=ncbiReceipt(excerpt,fields);
+   await read();
+   assert.equal(n('result').textContent,'');
+   assert.match(n('status').textContent,/không khớp thông tin nguồn/);
+ }
+ assert.equal(calls.length,7);
 });
