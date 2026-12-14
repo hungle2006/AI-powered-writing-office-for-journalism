@@ -1,8 +1,8 @@
 const REPO = "https://github.com/hungle2006/AI-powered-writing-office-for-journalism";
-const PAGE = 12, MAP_LIMIT_PER_SIDE = 4;
+const PAGE = 12, RESULTS_PER_PAGE = 8, MAP_LIMIT_PER_SIDE = 4;
 const $ = id => document.getElementById(id);
 let snapshot = null, selected = -1, adj = [], loading = false;
-let resultLimit = PAGE, neighborLimit = PAGE, activeView = "list";
+let resultPage = 1, neighborLimit = PAGE, activeView = "list";
 const viNumber = new Intl.NumberFormat("vi-VN");
 const number = n => viNumber.format(n);
 
@@ -54,19 +54,28 @@ function resultButton(n, i) {
   button.onclick = () => select(i, true);
   return button;
 }
-function renderList(focusIndex = -1) {
+function renderList(focusFirst = false) {
   if (!snapshot) return;
   const query = $("search").value, group = $("group").value;
-  const matches = filterGraph(snapshot, query, group), visible = matches.slice(0,resultLimit);
-  $("count").textContent = number(matches.length) + " kết quả" + (matches.length > visible.length ? " · đang hiện " + number(visible.length) : "");
+  const matches = filterGraph(snapshot, query, group);
+  const pageCount = Math.max(1, Math.ceil(matches.length / RESULTS_PER_PAGE));
+  resultPage = Math.min(pageCount, Math.max(1, resultPage));
+  const offset = (resultPage - 1) * RESULTS_PER_PAGE;
+  const visible = matches.slice(offset, offset + RESULTS_PER_PAGE);
+  $("count").textContent = pageCount > 1
+    ? number(offset + 1) + "–" + number(offset + visible.length) + " / " + number(matches.length) + " kết quả"
+    : number(matches.length) + " kết quả";
+  $("result-pages").hidden = pageCount === 1;
+  $("prev-results").disabled = resultPage === 1;
+  $("next-results").disabled = resultPage === pageCount;
+  $("result-page").textContent = "Trang " + number(resultPage) + "/" + number(pageCount);
   $("reset-search").hidden = !query && !group;
   const rows = visible.map(i => resultButton(snapshot.nodes[i], i));
   $("results").replaceChildren(...(rows.length ? rows : [element("p", "Không tìm thấy. Thử tên ngắn hơn hoặc xóa lọc.", "muted")]));
-  $("more-results").hidden = matches.length <= resultLimit;
-  if (focusIndex >= 0) rows[focusIndex]?.focus();
+  if (focusFirst) rows[0]?.focus();
 }
 function resetList() {
-  resultLimit = PAGE;
+  resultPage = 1;
   renderList();
 }
 function openLink(text, href, cls) {
@@ -189,7 +198,7 @@ function select(i, focus = false) {
 }
 function clear() {
   snapshot = null; selected = -1; adj = [];
-  activeView = "list"; resultLimit = PAGE; neighborLimit = PAGE;
+  activeView = "list"; resultPage = 1; neighborLimit = PAGE;
   $("workspace").hidden = true;
   $("selection").hidden = true;
   $("selection-empty").hidden = false;
@@ -247,7 +256,8 @@ if (typeof document !== "undefined") {
     button.onclick = () => {$("group").value = ""; $("search").value = button.dataset.example; resetList(); $("search").focus();};
   }
   $("reset-search").onclick = () => {$("search").value = ""; $("group").value = ""; resetList(); $("search").focus();};
-  $("more-results").onclick = () => {const old = resultLimit; resultLimit += PAGE; renderList(old);};
+  $("prev-results").onclick = () => {resultPage--; renderList(true);};
+  $("next-results").onclick = () => {resultPage++; renderList(true);};
   $("more-neighbors").onclick = () => {neighborLimit += PAGE; renderNeighbors(adj[selected],true);};
   $("show-list").onclick = () => setView("list");
   $("show-map").onclick = () => setView("map");
