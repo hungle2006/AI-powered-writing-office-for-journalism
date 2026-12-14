@@ -6,6 +6,7 @@ fixed provider endpoints below can receive approved public search terms.
 """
 import http.client
 import ipaddress
+import os
 import json
 import re
 import socket
@@ -71,8 +72,19 @@ def request_for(provider,query,limit,env):
     else: raise ValueError("Unknown provider")
     return endpoint+"?"+urlencode(args),headers
 
+TIMEOUT_PHASES=frozenset(("dns","tcp_connect","tls_handshake","request_write","response_headers","response_body"))
+
 class Unavailable(Exception):
-    def __init__(self,code):self.code=code
+    def __init__(self,code,timeout_phase=None):
+        self.code=code
+        self.timeout_phase=timeout_phase if code=="network_timeout" and timeout_phase in TIMEOUT_PHASES else None
+
+def doaj_idle_timeout(env=None):
+    """Bound socket inactivity for DOAJ without changing other providers."""
+    value=(os.environ if env is None else env).get("OFFICE_DOAJ_READ_IDLE_SECONDS","45")
+    if not isinstance(value,str) or not re.fullmatch(r"[0-9]{1,3}",value):
+        return 45
+    return max(15,min(60,int(value)))
 
 def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),archive_range=None):
     if not safe_url(url):raise ValueError("Invalid public HTTPS URL")
@@ -90,7 +102,13 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             raise ValueError("Invalid archive byte range")
         end=offset+size-1
         headers={**headers,"Range":f"bytes={offset}-{end}"}
-    addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)))
+    doaj_discovery=(p.netloc=="doaj.org" and p.path.startswith("/api/v4/search/articles/")
+                    and media_types==("application/json",) and archive_range is None)
+    try:
+        addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)))
+    except TimeoutError:
+        if not doaj_discovery:raise
+        raise Unavailable("network_timeout","dns") from None
     if not addresses or len(addresses)>32:
         raise Unavailable("dns_denied")
     for a in addresses:
@@ -99,13 +117,30 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             raise Unavailable("dns_denied")
     class Pinned(http.client.HTTPSConnection):
         def connect(self):
-            sock=socket.create_connection((addresses[0],443),timeout=self.timeout)
+            try:
+                sock=socket.create_connection((addresses[0],443),timeout=self.timeout)
+            except TimeoutError:
+                if not doaj_discovery:raise
+                raise Unavailable("network_timeout","tcp_connect") from None
             try:self.sock=self._context.wrap_socket(sock,server_hostname=self.host)
+            except TimeoutError:
+                sock.close()
+                if not doaj_discovery:raise
+                raise Unavailable("network_timeout","tls_handshake") from None
             except BaseException:sock.close();raise
-    conn=Pinned(p.hostname,443,timeout=5,context=ssl.create_default_context())
+    timeout=doaj_idle_timeout() if doaj_discovery else 5
+    conn=Pinned(p.hostname,443,timeout=timeout,context=ssl.create_default_context())
     try:
-        conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
-        res=conn.getresponse()
+        try:
+            conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
+        except TimeoutError:
+            if not doaj_discovery:raise
+            raise Unavailable("network_timeout","request_write") from None
+        try:
+            res=conn.getresponse()
+        except TimeoutError:
+            if not doaj_discovery:raise
+            raise Unavailable("network_timeout","response_headers") from None
         if res.status!=(206 if archive_range is not None else 200):
             raise Unavailable("http_"+str(res.status))
         if archive_range is not None:
@@ -117,7 +152,11 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
         media=res.headers.get_content_type()
         if media not in media_types or res.getheader("Content-Encoding","identity").lower()!="identity":
             raise Unavailable("invalid_media")
-        raw=res.read(limit+1)
+        try:
+            raw=res.read(limit+1)
+        except TimeoutError:
+            if not doaj_discovery:raise
+            raise Unavailable("network_timeout","response_body") from None
         if len(raw)>limit:raise Unavailable("response_limit")
         if archive_range is not None and len(raw)!=size:raise Unavailable("truncated_archive_range")
         return raw,media,res.getheader("X-Robots-Tag",""),res.headers.get_content_charset()
@@ -212,7 +251,11 @@ def search(query,providers,limit,env,transport=get_json):
             url,headers=request_for(provider,query,limit,env)
             rows=candidates(provider,transport(url,headers),limit)
             return {"provider":provider,"status":"ok","count":len(rows)},rows
-        except Unavailable as exc:return {"provider":provider,"status":exc.code,"count":0},[]
+        except Unavailable as exc:
+            failure={"provider":provider,"status":exc.code,"count":0}
+            if provider=="doaj" and exc.code=="network_timeout" and exc.timeout_phase in TIMEOUT_PHASES:
+                failure["timeout_phase"]=exc.timeout_phase
+            return failure,[]
         except socket.gaierror:
             status="dns_unavailable"
         except TimeoutError:
