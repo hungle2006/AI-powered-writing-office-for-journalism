@@ -193,8 +193,8 @@
     },
     {
       "path": "cloud-google.mjs",
-      "size": 22599,
-      "sha1": "aa54268919e5624dd2e3d2d1ddac0e1b49d7db05"
+      "size": 23636,
+      "sha1": "7d63adc4914fde44a2e6987b670341febf2c99da"
     },
     {
       "path": "cloud-workspace-polish.css",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 25801,
-      "sha1": "58bf0e462a92b8660221dc2e60565c3c1a4578eb"
+      "size": 25962,
+      "sha1": "0bf5ff72a3878a533fa93831871857561307cccb"
     },
     {
       "path": "cloud.mjs",
@@ -573,8 +573,8 @@
     },
     {
       "path": "scientific-oa-import.mjs",
-      "size": 2327,
-      "sha1": "d29c959aa615df5235c4d923f0208fe317cf2265"
+      "size": 2395,
+      "sha1": "945b1d9248d18029f11b154928c3e5aa5367c4a0"
     },
     {
       "path": "scientific-page-import.mjs",

@@ -122,8 +122,9 @@ def dispatch(h,d):
   try:
    from scientific_runtime import doaj_enabled
    from scientific_fulltext import enabled as fulltext_enabled
+   from ncbi_pmc_oai import FLAG as ncbi_flag
    state=bridge("status",token_hash=t)
-   return {**health,**state,"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled()}
+   return {**health,**state,"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
   except Problem as e:
    if e.status==401:h.clear_session();return {**health,"user":None}
    raise
@@ -159,13 +160,18 @@ def dispatch(h,d):
     saved=bridge("save",token_hash=t,id=pid,revision=ver,project=records.payload(p,records.remove(p,d.get("record_id"))))
     return {"project":saved["project"]}
    records.before_run(p,d)
-   result=scientific_run(p,d)
+   if d.get("operation")=="evidence" and isinstance(params,dict) and params.get("pmc_provider")=="ncbi":
+    owner=owner_for(bridge,t)
+    if d.get("expected_owner")!=owner:raise Problem(409,"Cần xác nhận đúng tài khoản cho NCBI")
+    result=scientific_run(p,d,ncbi_permit=lambda:search_gateway.ncbi_lease(bridge,t,owner))
+   else:
+    result=scientific_run(p,d)
    if d.get("retain") is True:
     rows,record=records.append(p,d,result)
     saved=bridge("save",token_hash=t,id=pid,revision=ver,project=records.payload(p,rows))
     return {**result,"retained":True,"record_id":record["record_id"],"saved_project_revision":saved["project"]["revision"]}
    return result
-  except EngineProblem as e:raise Problem(e.status,str(e)) from None
+  except (EngineProblem,AccountProblem,search_gateway.Problem) as e:raise Problem(e.status,str(e)) from None
  if action in search_gateway.ACTIONS:
   def search_bridge(name,**fields):
    if not name.startswith("research_runner_checkpoint_"):return bridge(name,**fields)

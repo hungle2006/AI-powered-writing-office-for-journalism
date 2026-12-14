@@ -15,3 +15,12 @@ test('OA import rejects mismatched provenance, missing license and overflowing p
  const rows=Array.from({length:12},(_,i)=>({title:String(i),url:'',text:'existing'}));assert.throws(()=>importOaBlocks(rows,result),/12 nguồn/);assert.equal(rows.length,12);
  assert.throws(()=>importOaBlocks([],{...result,document:{...result.document,authors:['Long attribution '.repeat(1000)]}}),/10.000/);
 });
+test('NCBI imports keep the exact public article URL without accepting alternate hosts or IDs',()=>{
+ const doc={...result.document,url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9992853/'};
+ const rows=importOaBlocks([],{...result,document:doc}).rows;
+ assert.equal(rows[0].url,doc.url);
+ assert.ok(rows[0].text.includes(doc.url));
+ for(const url of ['https://pmc.ncbi.nlm.nih.gov/articles/PMC1/','https://pmc.ncbi.nlm.nih.gov.invalid/articles/PMC9992853/']){
+  assert.throws(()=>importOaBlocks([],{...result,document:{...doc,url}}),/không hợp lệ/);
+ }
+});
