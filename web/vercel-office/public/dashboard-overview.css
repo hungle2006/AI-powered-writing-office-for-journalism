@@ -152,7 +152,18 @@
 }
 
 /* Graphify is a dedicated dashboard shortcut, not another mobile nav tab. */
-.dashboard-heading-tools { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.dashboard-overview .dashboard-graphify {
+  display: inline-flex; align-items: center; gap: .65rem; min-height: 48px; min-width: 0; padding: .4rem .55rem; border: 1px solid #74688e;
+  border-radius: .9rem; color: #f1edff; background: linear-gradient(110deg,#322749,#21334a); text-decoration: none;
+  box-shadow: inset 0 1px 0 #e2d4ff2b, 0 4px 14px #0a102f42;
+}
+.dashboard-overview .dashboard-graphify:hover { border-color: #d0baff; background: linear-gradient(110deg,#46365f,#273e55); }
+.dashboard-overview .dashboard-graphify:focus-visible { outline: 2px solid #9be6d7; outline-offset: 3px; }
+.dashboard-graphify svg { flex: 0 0 2rem; width: 2rem; height: 2rem; padding: .3rem; border-radius: .6rem; fill: none; stroke: #e0d0ff; stroke-width: 1.55; background: #5a4780; }
+.dashboard-graphify strong, .dashboard-graphify small { display: block; }
+.dashboard-graphify strong { font-size: .86rem; line-height: 1.2; }
+.dashboard-graphify small { color: #ddd4f1; font-size: .73rem; }
+.dashboard-graphify .graphify-arrow { margin-inline: .2rem; color: #a6e4d9; }
 @media (max-width: 800px) { .dashboard-heading-tools { margin-top: .4rem; } }
 .dashboard-overview .dashboard-graphify {
   display: inline-flex;

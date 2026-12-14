@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10182a">
   <title>Graphify · Bản đồ mã nguồn · AI Writing Office</title>
-  <link rel="stylesheet" href="./graphify.css?v=workspace-20261214">
+  <link rel="stylesheet" href="./graphify.css?v=relationship-map-2">
 </head>
 <body>
 <a class="skip-link" href="#main">Đến nội dung chính</a>
@@ -20,8 +20,8 @@
 </header>
 <main id="main">
   <section class="hero" aria-labelledby="page-title">
-    <div><p class="eyebrow">GRAPHIFY</p><h1 id="page-title">Bản đồ mã nguồn</h1>
-      <p>Tìm một tệp hoặc chức năng, xem nó liên kết với phần nào, rồi sao chép ngữ cảnh nếu cần giao việc cho Agent.</p>
+    <div><p class="eyebrow"><span aria-hidden="true"></span> GRAPHIFY / AI WRITING OFFICE</p><h1 id="page-title">Bản đồ mã nguồn</h1>
+      <p>Tìm một tệp hoặc hàm để xem phần nào dẫn tới nó và từ đó mã đi tiếp đến đâu.</p>
     </div>
     <div class="hero-mark" aria-hidden="true">
       <svg viewBox="0 0 168 104"><path d="M27 23l53 30 58-33m-58 33 57 29M27 83l53-30"/><rect x="65" y="38" width="30" height="30" rx="9"/><circle cx="26" cy="22" r="7"/><circle cx="26" cy="84" r="7"/><circle cx="139" cy="20" r="7"/><circle cx="138" cy="83" r="7"/></svg>
@@ -60,7 +60,7 @@
       </section>
 
       <section class="panel inspection" aria-labelledby="inspect-title" id="inspect">
-        <div class="section-heading"><span class="step" aria-hidden="true">02</span><div><h2 id="inspect-title" tabindex="-1">Xem liên kết</h2><p>Chỉ hiển thị quan hệ trực tiếp của mục được chọn.</p></div></div>
+        <div class="section-heading"><span class="step" aria-hidden="true">02</span><div><h2 id="inspect-title" tabindex="-1">Xem liên kết</h2><p>Chọn một kết quả để khám phá các liên kết trực tiếp.</p></div></div>
         <div id="selection-empty" class="empty">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 6-12 6m0-12v12"/><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/></svg>
           <strong>Chưa chọn thành phần nào</strong>
@@ -78,8 +78,9 @@
             <button id="more-neighbors" type="button" hidden>Xem thêm liên kết</button>
           </div>
           <div id="map-view" hidden>
-            <svg id="map" viewBox="0 0 760 440" role="group" aria-label="Sơ đồ liên kết trực tiếp"></svg>
-            <div class="legend"><span><i></i>Trích xuất trực tiếp</span><span><i></i>Suy ra từ mã nguồn</span></div>
+            <div class="map-intro"><div><p class="eyebrow">QUAN HỆ TRỰC TIẾP</p><h3>Bản đồ liên kết</h3></div><p>Chọn một thẻ để lần theo liên kết.</p></div>
+            <div id="map" role="group" aria-label="Sơ đồ liên kết trực tiếp"></div>
+            <div class="legend"><span><i></i>Trích xuất từ mã</span><span><i></i>Suy ra, cần đối chiếu</span></div>
             <p id="map-limit" class="muted"></p>
           </div>
           <details id="context-panel" class="disclosure">
@@ -103,6 +104,6 @@
     </details>
   </div>
 </main>
-<script type="module" src="./graphify.mjs?v=workspace-20261214"></script>
+<script type="module" src="./graphify.mjs?v=relationship-map-2"></script>
 </body>
 </html>
