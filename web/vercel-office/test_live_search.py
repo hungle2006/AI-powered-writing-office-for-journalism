@@ -59,7 +59,9 @@ class LiveSearchTest(unittest.TestCase):
             self.assertEqual(requests.call_count,4)
         self.assertEqual(result["providers"][-1],{"provider":"doaj","status":"network_timeout","count":0,"timeout_phase":"response_headers"})
         self.assertIsNone(live_search.Unavailable("network_timeout","private detail").timeout_phase)
-        for url,timeout in (("https://doaj.org/api/v4/search/articles/public",8),
+        from research_wait import research_wait
+        for url,timeout in (("https://doaj.org/api/v4/search/articles/public",research_wait()),
+                            ("https://www.ebi.ac.uk/europepmc/webservices/rest/search",research_wait()),
                             ("https://doaj.org/other",5),("https://example.org/api/v4/search/articles/public",5)):
             with self.subTest(url=url),patch("live_search.socket.getaddrinfo",return_value=[(0,0,0,"",("8.8.8.8",443))]), \
                  patch.object(http.client.HTTPSConnection,"request",autospec=True,side_effect=TimeoutError("private")) as send:
@@ -69,6 +71,12 @@ class LiveSearchTest(unittest.TestCase):
                 self.assertEqual(err.exception.timeout_phase,"request_write")
                 self.assertEqual(send.call_args.args[0].timeout,timeout)
                 self.assertEqual(send.call_count,1)
+
+    def test_scientific_wait_policy_is_configurable_and_bounded(self):
+        from research_wait import research_wait, WAIT_FLAG
+        for value,expected in (("15",15),("55",55),("999",60),("0",15),("forever",45),("-1",45)):
+            self.assertEqual(research_wait({WAIT_FLAG:value}),expected)
+        self.assertEqual(research_wait({}),45)
 
     def test_disabled_owner_and_consent_do_not_dispatch(self):
         with patch("live_search.search") as run:

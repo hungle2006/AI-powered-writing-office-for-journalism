@@ -194,6 +194,32 @@ class CloudRoutes(unittest.TestCase):
   self.assertEqual(status,200);self.assertFalse(body["enabled"])
   status,_,_=self.post({"action":"search_query","query":"public"})
   self.assertEqual(status,503)
+ def test_runner_recovery_http_is_owner_bound_no_store_and_never_sends(self):
+  from private_runner import JOURNAL_FLAG
+  os.environ.update(OFFICE_RUNNER_ENABLED="1",OFFICE_RUNNER_OWNED_COMPUTE_CONFIRMED="1",
+                    OFFICE_RUNNER_PRIVATE_REPO="owner/private",OFFICE_RUNNER_GITHUB_TOKEN="x"*40,
+                    OFFICE_RUNNER_TICKET_KEY="a"*64,OFFICE_RUNNER_REF_SHA="b"*40,OFFICE_SEARCH_OWNERS=OWNER)
+  d={"action":"search_runner_recover","expected_owner":OWNER,"consent":True}
+  status,_,headers=self.post(d,cookie=False)
+  self.assertEqual(status,401);self.assertEqual(headers["Cache-Control"],"no-store")
+  self.assertEqual(self.calls,[])
+  status,_,_=self.post(d)
+  self.assertEqual(status,503)
+  self.assertEqual([action for action,_ in self.calls],["status"])
+  os.environ[JOURNAL_FLAG]="1"
+  with patch.object(cloud,"bridge",side_effect=[{"user":{"id":OWNER}},{"checkpoint":None}]) as upstream:
+   status,body,headers=self.post(d)
+   self.assertEqual((status,body),(200,{"status":"no_active_checkpoint"}))
+   self.assertEqual(headers["Cache-Control"],"no-store")
+   self.assertEqual(upstream.call_count,2)
+   self.assertEqual(upstream.call_args.args,("research_runner_checkpoint_recover",))
+   self.assertEqual(upstream.call_args.kwargs,{"token_hash":HASH,"expected_owner":OWNER,
+    "destination_sha256":hashlib.sha256(b"owner/private").hexdigest(),"workflow_sha":"b"*40})
+  with patch.object(cloud,"bridge",side_effect=[{"user":{"id":OWNER}},cloud.Problem(503,"upstream")]) as upstream:
+   status,body,_=self.post(d)
+   self.assertEqual(status,503)
+   self.assertEqual(body,{"error":"Không xác minh được checkpoint runner"})
+   self.assertEqual(upstream.call_count,2)
  def test_enabled_search_route_uses_verified_owner(self):
   os.environ.update({"OFFICE_SEARCH_ENABLED":"1","OFFICE_SEARCH_OWNERS":OWNER,
    "OFFICE_SEARCH_URL":"https://search.example.org","OFFICE_SEARCH_TOKEN":"a"*64,

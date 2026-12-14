@@ -16,6 +16,7 @@ from xml.etree import ElementTree as ET
 
 from scientific_runtime import EngineProblem, NoRedirect
 import scientific_search
+from research_wait import research_wait
 
 FLAG = "OFFICE_SCIENTIFIC_OA_FULLTEXT_ENABLED"
 MAX_BYTES = 2_000_000
@@ -66,7 +67,7 @@ def fetch_xml(pmcid):
     request = Request(fulltext_url(pmcid), headers={"Accept": "application/xml", "Accept-Encoding": "identity",
                       "User-Agent": "AIWritingOffice/1.0 (explicit single-article OA retrieval)"})
     try:
-        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=8) as response:
+        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=research_wait()) as response:
             media = response.headers.get_content_type()
             require(media in ("application/xml", "text/xml", "application/jats+xml"), "Full-text API did not return XML")
             require(response.headers.get("Content-Encoding", "identity").lower() == "identity", "Unsupported full-text encoding")
@@ -74,7 +75,10 @@ def fetch_xml(pmcid):
     except HTTPError as error:
         status = error.code if error.code in (404, 429) else 502
         raise EngineProblem(status, "Open-access full text unavailable; no retry or publisher fallback") from None
-    except (URLError, TimeoutError, OSError):
+    except (URLError, TimeoutError, OSError) as error:
+        reason = error.reason if isinstance(error, URLError) else error
+        if isinstance(reason, TimeoutError):
+            raise EngineProblem(503, "Full-text API exceeded the configured wait budget; no retry") from None
         raise EngineProblem(503, "Full-text API unavailable; no retry") from None
     require(0 < len(raw) <= MAX_BYTES, "Full-text XML exceeds the 2 MB retrieval limit")
     return raw

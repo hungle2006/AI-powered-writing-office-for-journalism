@@ -146,12 +146,15 @@ try{
  assert.deepEqual(Object.keys(reopenedUnknown).sort(),['attempt_id','created_at','dispatch_state','expires_at','upstream_run_id']);
  const journalFinish=(row,upstream_run_id)=>journalCall('finish',ownerToken,{attempt_id:row.attempt_id,upstream_run_id});
  assert.deepEqual(await journalFinish(loser,17),{recorded:false});
+ const scope={destination_sha256:winner.destination_sha256,workflow_sha:winner.workflow_sha};
+ const recoverRunner=(scopeOverride={})=>journalCall('recover',secondToken,{...scope,...scopeOverride});
+ assert.deepEqual(await recoverRunner(),{checkpoint:{dispatch_state:'unknown',upstream_run_id:null,expires_at:reopenedUnknown.expires_at,query_sha256:null}});
  const cancellation={destination_sha256:winner.destination_sha256,workflow_sha:winner.workflow_sha,
   query_sha256:winner.query_sha256,upstream_run_id:42};
  const cancelRunner=(token_hash=ownerToken,extra={},status=200)=>
   journalCall('cancel_claim',token_hash,{...cancellation,...extra},status);
  assert.deepEqual(await cancelRunner(),{claimed:false},'An unknown dispatch cannot obtain a cancel permit');
- assert.deepEqual(await journalFinish(winner,42),{recorded:true});
+ assert.deepEqual(await journalFinish(winner,42),{recorded:true,expires_at:reopenedUnknown.expires_at});
  await cancelRunner(ownerToken,{expected_owner:other},409);
  await cancelRunner('8'.repeat(64),{},401);
  await cancelRunner(ownerToken,{upstream_run_id:Number.MAX_SAFE_INTEGER+1},400);
@@ -246,17 +249,23 @@ try{
  db=await mf.getD1Database('DB');
  assert.deepEqual(await runnerClaim(secondToken),{claimed:false},'Worker restart must not lose the dispatch guard');
  assert.deepEqual((await journalCall('get',secondToken)).checkpoint,{...reopenedUnknown,dispatch_state:'run_known',upstream_run_id:42});
+ assert.deepEqual(await recoverRunner(),{checkpoint:{dispatch_state:'run_known',upstream_run_id:42,
+  expires_at:reopenedUnknown.expires_at,query_sha256:winner.query_sha256}});
+ assert.deepEqual(await recoverRunner({destination_sha256:'f'.repeat(64)}),{checkpoint:null});
+ assert.deepEqual(await recoverRunner({workflow_sha:'f'.repeat(40)}),{checkpoint:null});
  assert.deepEqual(await cancelRunner(secondToken),{claimed:false},'Restart and lost response must not reopen cancel permit');
  await q('UPDATE research_runner_checkpoints SET created_at=?, expires_at=? WHERE owner_id=?',now-1801,now-1,owner);
  await q('UPDATE research_runner_claims SET expires_at=? WHERE owner_id=?',now-1,owner);
  assert.deepEqual(await journalCall('get',secondToken),{checkpoint:null});
+ assert.deepEqual(await recoverRunner(),{checkpoint:null});
  assert.deepEqual(await journalFinish(winner,44),{recorded:false});
  assert.deepEqual(await cancelRunner(),{claimed:false});
  assert.deepEqual(await journalCall('claim',secondToken,winner),{claimed:false},'Expired attempt ID cannot claim its own replacement');
  assert.deepEqual(await journalCall('claim',secondToken,nextAttempt),{claimed:true});
  assert.deepEqual(await journalFinish(winner,45),{recorded:false},'Stale receipt cannot change a replacement attempt');
  assert.equal((await journalCall('get',ownerToken)).checkpoint.attempt_id,nextAttempt.attempt_id);
- assert.deepEqual(await journalFinish(nextAttempt,50),{recorded:true});
+ const nextCheckpoint=(await journalCall('get',ownerToken)).checkpoint;
+ assert.deepEqual(await journalFinish(nextAttempt,50),{recorded:true,expires_at:nextCheckpoint.expires_at});
  assert.deepEqual(await cancelRunner(),{claimed:false},'Old run cannot acquire a permit for the new attempt');
  assert.deepEqual(await cancelRunner(secondToken,{upstream_run_id:50}),{claimed:true});
  assert.deepEqual(await cancelRunner(ownerToken,{upstream_run_id:50}),{claimed:false});

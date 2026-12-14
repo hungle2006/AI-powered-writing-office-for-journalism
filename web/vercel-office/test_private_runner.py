@@ -81,13 +81,110 @@ class RunnerTest(unittest.TestCase):
                 self.assertEqual(action,"research_runner_claim")
                 self.assertEqual(kw,{"token_hash":"session-hash","expected_owner":OWNER})
                 return receipt
-            def adapter(action,data,owner,env,claim):
+            def adapter(action,data,owner,env,claim,journal):
                 return real_dispatch(action,data,owner,env,
                                   lambda repo,token,path:start_preflight(repo,path),claim=claim)
             with patch("private_runner.dispatch",side_effect=adapter):
                 with self.assertRaises(Problem) as err:
                     dispatch(d,"session-hash",bridge,lambda *_:OWNER,ENV)
                 self.assertEqual(err.exception.status,expected)
+
+    def test_durable_start_and_cross_session_recovery(self):
+        env={**ENV,r.JOURNAL_FLAG:"1"}
+        query="public topic"
+        query_hash=r.text_sha256(query)
+        common={"expected_owner":OWNER,"consent":True}
+        request={"action":"search_runner_start",**common,"query":query,"destination":"owner/private"}
+        recover={"action":"search_runner_recover",**common}
+        operations=[]
+        state={}
+        def transport(repo,token,path,*args):
+            if path.endswith("dispatches"):
+                self.assertEqual(operations[-1],"research_runner_checkpoint_claim")
+                self.assertEqual(args,("POST",{"ref":r.TAG,"inputs":{"query":query}}))
+                operations.append("upstream POST")
+                return {"workflow_run_id":42}
+            return start_preflight(repo,path)
+        def bridge(action,**data):
+            operations.append(action)
+            self.assertEqual(data.pop("expected_owner"),OWNER)
+            session=data.pop("token_hash")
+            self.assertNotIn("query",data)
+            if action=="research_runner_checkpoint_recover":
+                self.assertEqual(session,"second-session")
+                self.assertEqual(data,{"destination_sha256":r.text_sha256("owner/private"),"workflow_sha":"b"*40})
+                return {"checkpoint":state["checkpoint"]}
+            self.assertEqual(session,"first-session")
+            if action=="research_runner_checkpoint_claim":
+                self.assertEqual(data.pop("attempt_id"),"1"*64)
+                self.assertEqual(data,{"destination_sha256":r.text_sha256("owner/private"),
+                                       "workflow_sha":"b"*40,"query_sha256":query_hash})
+                return {"claimed":True}
+            self.assertEqual(action,"research_runner_checkpoint_finish")
+            self.assertEqual(data,{"attempt_id":"1"*64,"upstream_run_id":42})
+            state["checkpoint"]={"dispatch_state":"run_known","upstream_run_id":42,
+                                  "expires_at":1750,"query_sha256":query_hash}
+            return {"recorded":True,"expires_at":1750}
+        real=r.dispatch
+        def adapter(action,data,owner,env,claim,journal):
+            upstream=transport if action=="search_runner_start" else lambda *a:self.fail("Recovery called GitHub")
+            return real(action,data,owner,env,upstream,clock=lambda:100,claim=claim,journal=journal)
+        with patch("private_runner.dispatch",side_effect=adapter),patch("private_runner.secrets.token_hex",return_value="1"*64):
+            started=dispatch(request,"first-session",bridge,lambda *_:OWNER,env)
+            self.assertEqual(started["status"],"queued")
+            restored=dispatch(recover,"second-session",bridge,lambda *_:OWNER,env)
+            self.assertEqual(restored,{**started,"status":"run_known"})
+            self.assertEqual(restored["expires_at"],1750)
+            self.assertEqual(r.unseal(restored["ticket"],bytes.fromhex("a"*64),OWNER,
+                                      "owner/private","b"*40,100)["query_sha256"],query_hash)
+            self.assertEqual(operations,["research_runner_checkpoint_claim","upstream POST",
+                                        "research_runner_checkpoint_finish","research_runner_checkpoint_recover"])
+            with self.assertRaises(Problem) as err:
+                dispatch({**recover,"expected_owner":"foreign"},"second-session",bridge,lambda *_:OWNER,env)
+            self.assertEqual(err.exception.status,409)
+            self.assertEqual(len(operations),4)
+
+    def test_durable_failures_never_fall_back_or_resend(self):
+        env={**ENV,r.JOURNAL_FLAG:"1"}
+        d={"action":"search_runner_start","expected_owner":OWNER,"consent":True,
+           "query":"public topic","destination":"owner/private"}
+        for claim_reply,post,finish,expected,post_calls in (
+            ({"claimed":False},42,None,409,0),({"claimed":1},42,None,502,0),
+            ({"claimed":True},None,None,503,1),({"claimed":True},42,{"recorded":False},503,1),
+            ({"claimed":True},42,r.RunnerProblem(502,"unexpected"),503,1),
+            ({"claimed":True},42,{"recorded":True,"expires_at":99},503,1),
+        ):
+            calls=[]
+            def t(repo,token,path,*args):
+                if not path.endswith("dispatches"):return start_preflight(repo,path)
+                calls.append("post")
+                if post is None:raise r.RunnerProblem(503,"Unknown dispatch")
+                return {"workflow_run_id":post}
+            def journal(verb,**fields):
+                calls.append(verb)
+                if verb=="claim":return claim_reply
+                if isinstance(finish,Exception):raise finish
+                return finish
+            with self.subTest(expected=expected,finish=finish),self.assertRaises(r.RunnerProblem) as err:
+                r.dispatch(d["action"],d,OWNER,env,t,clock=lambda:100,
+                           claim=lambda:self.fail("legacy fallback"),journal=journal)
+            self.assertEqual(err.exception.status,expected)
+            self.assertEqual(calls.count("post"),post_calls)
+            self.assertEqual(calls.count("finish"),int(post_calls>0 and post is not None))
+
+    def test_recover_never_labels_unknown_or_expired_as_a_live_run(self):
+        d={"action":"search_runner_recover","expected_owner":OWNER,"consent":True}
+        env={**ENV,r.JOURNAL_FLAG:"1"}
+        unknown={"dispatch_state":"unknown","upstream_run_id":None,"expires_at":101,"query_sha256":None}
+        for row,expected in ((None,{"status":"no_active_checkpoint"}),(unknown,{"status":"unknown","expires_at":101})):
+            actual=r.dispatch(d["action"],d,OWNER,env,lambda *a:self.fail("external"),
+                              clock=lambda:100,journal=lambda *a,**kw:{"checkpoint":row})
+            self.assertEqual(actual,expected)
+        for row in ({**unknown,"upstream_run_id":42},{**unknown,"expires_at":100},{**unknown,"query_sha256":"f"*64}):
+            with self.assertRaises(r.RunnerProblem) as err:
+                r.dispatch(d["action"],d,OWNER,env,lambda *a:self.fail("external"),
+                           clock=lambda:100,journal=lambda *a,**kw:{"checkpoint":row})
+            self.assertEqual(err.exception.status,502)
 
     def test_job_status_preserves_uncertainty_and_terminal_states(self):
         d={"action":"search_runner_result","expected_owner":OWNER,"consent":True,
@@ -225,3 +322,37 @@ class RunnerTest(unittest.TestCase):
             for invalid in ("/actions/runs/42/force-cancel","/actions/workflows/office-research.yml/dispatches"):
                 with self.assertRaises(r.RunnerProblem):
                     r.api("owner/private","token",invalid,"POST")
+
+    def test_durable_cancel_consumes_permit_once_and_never_falls_back(self):
+        env={**ENV,r.JOURNAL_FLAG:"1"}
+        qhash="c"*64
+        ticket=r.tracking_ticket(OWNER,"owner/private","b"*40,42,qhash,1750,bytes.fromhex("a"*64))
+        data={"action":"search_runner_cancel","expected_owner":OWNER,"consent":True,"ticket":ticket}
+        calls=[]
+        def transport(repo,token,path,*args,**kw):
+            if path=="/actions/runs/42":
+                return {"id":42,"head_sha":"b"*40,"workflow_id":9,"event":"workflow_dispatch","run_attempt":1,"status":"in_progress"}
+            if path=="/actions/runs/42/cancel":
+                calls.append("post")
+                return {"accepted":True}
+            return start_preflight(repo,path)
+        # Derive workflow id from the existing helper, not a fabricated run.
+        original=transport
+        def transport(repo,token,path,*args,**kw):
+            if path=="/actions/runs/42":
+                info=start_preflight(repo,"/actions/workflows/"+r.WORKFLOW)
+                return {"id":42,"head_sha":"b"*40,"workflow_id":info["id"],"event":"workflow_dispatch","run_attempt":1,"status":"in_progress"}
+            return original(repo,token,path,*args,**kw)
+        def journal(operation,**fields):
+            self.assertEqual(operation,"cancel_claim")
+            self.assertEqual(fields,{"destination_sha256":r.text_sha256("owner/private"),"workflow_sha":"b"*40,"query_sha256":qhash,"upstream_run_id":42})
+            calls.append("permit")
+            return {"claimed":calls.count("permit")==1}
+        first=r.dispatch(data["action"],data,OWNER,env,transport,clock=lambda:100,journal=journal)
+        second=r.dispatch(data["action"],data,OWNER,env,transport,clock=lambda:100,journal=journal)
+        self.assertEqual(first["status"],"cancel_requested")
+        self.assertEqual(second["status"],"cancel_unknown")
+        self.assertEqual(calls,["permit","post","permit"])
+        with self.assertRaises(r.RunnerProblem):
+            r.dispatch(data["action"],data,OWNER,env,transport,clock=lambda:100)
+        self.assertEqual(calls,["permit","post","permit"])

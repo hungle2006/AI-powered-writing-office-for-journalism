@@ -14,6 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode, urlsplit, quote
 from datetime import datetime, timezone
 
+from research_wait import research_wait
+
 MAX_BYTES=512_000
 
 def origin(value):
@@ -115,9 +117,10 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
                 sock.close()
                 raise Unavailable("network_timeout","tls_handshake") from None
             except BaseException:sock.close();raise
-    # Match the existing Scientific Registry's eight-second socket budget for
-    # the fixed DOAJ metadata endpoint only. No retry or broader URL allowance.
-    timeout=8 if p.hostname=="doaj.org" and p.path.startswith("/api/v4/search/articles/") and media_types==("application/json",) and archive_range is None else 5
+    # Extend waiting only for reviewed fixed scientific registry routes.
+    scientific_route = ((p.hostname=="doaj.org" and p.path.startswith("/api/v4/search/articles/"))
+                        or (p.hostname=="www.ebi.ac.uk" and p.path=="/europepmc/webservices/rest/search"))
+    timeout=research_wait() if scientific_route and media_types==("application/json",) and archive_range is None else 5
     conn=Pinned(p.hostname,443,timeout=timeout,context=ssl.create_default_context())
     try:
         try:

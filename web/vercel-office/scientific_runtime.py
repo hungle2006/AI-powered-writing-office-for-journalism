@@ -15,6 +15,7 @@ from urllib.parse import urlencode, quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
 from scientific_search import EUROPEPMC_ENDPOINT, europepmc_path, europepmc_items
+from research_wait import research_wait
 
 REGISTRY_ENDPOINTS = {
     "crossref": "https://api.crossref.org/works",
@@ -62,7 +63,7 @@ def registry(path, *, service="crossref", key=None):
     if key:headers["Authorization"]="Bearer "+key
     request = Request(REGISTRY_ENDPOINTS[service] + path, headers=headers)
     try:
-        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=8) as response:
+        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=research_wait() if service in ('doaj','europepmc') else 8) as response:
             raw = response.read(1_000_001)
     except HTTPError as e:
         # Log only the fixed registry name and status. URLs, approved query text,
