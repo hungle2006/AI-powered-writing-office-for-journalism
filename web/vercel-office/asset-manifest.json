@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 25801,
-      "sha1": "58bf0e462a92b8660221dc2e60565c3c1a4578eb"
+      "size": 25909,
+      "sha1": "539f1949d1e0e970e341194444c1dc60b4c48658"
     },
     {
       "path": "cloud.mjs",
@@ -508,8 +508,8 @@
     },
     {
       "path": "native-search-panel.mjs",
-      "size": 22789,
-      "sha1": "220119e59d94ca8d392432d0aec9c357c2437a57"
+      "size": 24836,
+      "sha1": "72f3e75e73d015a65605062624a49166a21d1629"
     },
     {
       "path": "office-bootstrap.mjs",
