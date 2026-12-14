@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,13 @@ const mime = { '.html':'text/html', '.css':'text/css', '.mjs':'text/javascript',
 const owner = '11111111-1111-1111-1111-111111111111';
 const query = 'tuổi thọ Việt Nam 2024';
 const evidence = 'Đoạn nguồn mẫu dùng riêng cho kiểm thử giao diện.';
+const ncbiExcerpt='Đoạn trích NCBI kiểm thử';
+const ncbiReceipt={title:'Bài nghiên cứu giáo dục mẫu',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9992853/',excerpt:ncbiExcerpt,
+ method:'ncbi_pmc_oai_getrecord',verification:'retrieved_not_fact_verified',
+ retrieval_url:'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&identifier=oai%3Apubmedcentral.nih.gov%3A9992853&metadataPrefix=pmc',
+ license_url:'https://creativecommons.org/licenses/by/4.0/',offset:0,end:Array.from(ncbiExcerpt).length,
+ raw_sha256:'a'.repeat(64),document_sha256:'b'.repeat(64),excerpt_sha256:createHash('sha256').update(ncbiExcerpt).digest('hex')};
+
 const server = createServer(async (req, res) => {
   try {
     const name = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
@@ -47,7 +55,7 @@ try {
       else if (action === 'search_status') response = {enabled:true,pages:1};
       else if (action === 'search_live_status') response = {enabled:true,storage:'none',ncbi_pmc_read:true,providers:['crossref','europepmc','wikipedia']};
       else if (action === 'search_live') response = {schema:'office.live-discovery.v1',query:body.query,storage:'none',providers:[{provider:'wikipedia',status:'ok'}],results:[{title:'Ứng viên kiểm thử',url:'https://vi.wikipedia.org/?curid=123',providers:['wikipedia'],read_target:'wiki:123'},{title:'Bài nghiên cứu giáo dục mẫu',url:'https://europepmc.org/articles/PMC9992853',providers:['europepmc'],read_target:'pmc:PMC9992853'}]};
-      else if (action === 'search_live_read' && body.target === 'pmc-ncbi:PMC9992853') response = {schema:'office.live-read.v1',target:body.target,storage:'none',receipt:{title:'Bài nghiên cứu giáo dục mẫu',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9992853/',excerpt:'Đoạn trích NCBI kiểm thử',method:'ncbi_pmc_oai_getrecord',verification:'retrieved_not_fact_verified'}};
+      else if (action === 'search_live_read' && body.target === 'pmc-ncbi:PMC9992853') response = {schema:'office.live-read.v1',target:body.target,storage:'none',receipt:ncbiReceipt};
       else if (action === 'search_live_read') response = {schema:'office.live-read.v1',target:body.target,storage:'none',receipt:{title:'Nguồn trực tuyến',url:'https://vi.wikipedia.org/?curid=123',excerpt:'Đoạn đọc trực tuyến kiểm thử',verification:'retrieved_not_fact_verified'}};
       else if (action === 'search_research') response = {packet:{schema:'office.web-evidence.v1',query:body.query,sources:[{
         evidence_id:'web-test-0',title:'Nguồn kiểm thử',url:'https://example.org/' + 'long'.repeat(100),excerpt:evidence,
@@ -142,7 +150,7 @@ try {
     assert.equal(calls.filter(x=>x.action==='search_live_read').length,1);
     await page.locator('#native-search-read-consent').check();
     await page.getByRole('button',{name:'Đọc qua NCBI'}).click();
-    await page.locator('#native-search-result').filter({hasText:'Đoạn trích NCBI kiểm thử'}).waitFor();
+    await page.locator('#native-search-result').filter({hasText:ncbiExcerpt}).filter({hasText:'Giấy phép: CC BY 4.0'}).waitFor();
     assert.deepEqual(calls.filter(x=>x.action==='search_live_read').at(-1),{
       action:'search_live_read',expected_owner:owner,consent:true,target:'pmc-ncbi:PMC9992853',
     });

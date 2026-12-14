@@ -508,8 +508,8 @@
     },
     {
       "path": "native-search-panel.mjs",
-      "size": 22789,
-      "sha1": "220119e59d94ca8d392432d0aec9c357c2437a57"
+      "size": 24525,
+      "sha1": "249b74b149157174a60b9e665425f8f89089a614"
     },
     {
       "path": "office-bootstrap.mjs",
