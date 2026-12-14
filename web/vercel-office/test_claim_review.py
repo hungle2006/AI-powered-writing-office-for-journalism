@@ -93,6 +93,38 @@ class ClaimReviewTests(unittest.TestCase):
         self.assertEqual(claim["verification_status"], "unverifiable")
         self.assertIn("conflicting_source_identity", claim["reasons"])
 
+    def test_conflicting_source_cannot_supply_numeric_witness_in_either_order(self):
+        versions = [
+            ("S1", "One", "Measured 20 kg."),
+            ("S1", "Other", "Measured 20 people."),
+        ]
+        for pair in (versions, versions[::-1]):
+            with self.subTest(first=pair[0][1]):
+                audit, trace = review_with_claims("Measured 20 kg [S1].", pair)
+                claim, = audit["claim_audit"]["claims"]
+                self.assertEqual(claim["verification_status"], "unverifiable")
+                self.assertIn("conflicting_source_identity", claim["reasons"])
+                self.assertEqual(claim["exact_excerpts"], [])
+                self.assertEqual(claim["evidence_ids"], [])
+                row, = trace["items"]
+                self.assertEqual(row["status"], "no_cited_excerpt")
+                self.assertEqual(row["matches"], [])
+
+    def test_conflicting_source_does_not_hide_an_unambiguous_numeric_witness(self):
+        sources = [
+            ("S1", "One", "Measured 20 kg."),
+            ("S1", "Other", "Measured 20 people."),
+            ("S2", "Third", "Measured 20 kg."),
+            ("S2", "Copy", "Measured 20 kg."),
+        ]
+        audit, trace = review_with_claims("Measured 20 kg [S1] [S2].", sources)
+        claim, = audit["claim_audit"]["claims"]
+        self.assertEqual(claim["verification_status"], "unverifiable")
+        self.assertEqual([w["source_id"] for w in claim["exact_excerpts"]], ["S2"])
+        row, = trace["items"]
+        self.assertEqual(row["status"], "literal_match")
+        self.assertEqual([w["source_id"] for w in row["matches"]], ["S2"])
+
     def test_one_matching_citation_does_not_clear_the_other_cited_source(self):
         positive = "Visits increased during the trial."
         candidates = [

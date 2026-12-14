@@ -216,10 +216,23 @@ def qualifier_data(qualifier):
     return {"quantity": qualifier[0], "comparator": qualifier[1]} if qualifier else None
 
 
+def source_text_index(sources):
+    """Separate an ambiguous source ID from identical duplicate excerpts."""
+    index, conflicts = {}, set()
+    for ident, _, text in sources:
+        if ident in index and index[ident] != text:
+            conflicts.add(ident)
+        index[ident] = text
+    return index, conflicts
+
+
 def numeric_trace(draft, sources, *, references=SOURCE_REF):
     """Locate numeric tokens in cited excerpts and flag explicit context mismatches."""
+    texts, conflicts = source_text_index(sources)
     source_index = {}
-    for ident, _, text in sources:
+    for ident, text in texts.items():
+        if ident in conflicts:
+            continue
         entries = {}
         for value, anchor in number_anchors(text):
             entries.setdefault(magnitude_key(value), []).append(anchor)
