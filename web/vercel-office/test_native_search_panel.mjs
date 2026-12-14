@@ -16,7 +16,11 @@ async function sendRunner(panel,n){
 }
 function fixture(api, storage=memoryStorage(), now=()=>1000) {
   const nodes = new Map();
-  const get = name => nodes.get(name) ?? nodes.set(name,{value:'',disabled:false,checked:false}).get(name);
+  const get = name => {
+    if(!nodes.has(name))nodes.set(name,{value:'',disabled:false,checked:false,children:[],
+      ownerDocument:{createElement:()=>({})},replaceChildren(...rows){this.children=rows;this.value=''}});
+    return nodes.get(name);
+  };
   const panel = createNativeSearchPanel(get, api, () => false, storage, now);
   const n = id => get('native-search-'+id);
   return {panel,n};
@@ -379,4 +383,40 @@ test('official NCBI read is opt-in and never substitutes for a Europe PMC read',
    assert.match(n('result').textContent,/qua NCBI PubMed Central/);
   }else assert.equal(calls.length,1);
  }
+});
+
+test('Europe PMC results offer an NCBI read choice with fresh destination-specific consent',async()=>{
+ const calls=[];
+ const {panel,n}=fixture(async(name,data)=>{
+  calls.push([name,data]);
+  if(name==='search_live_status')return {enabled:true,providers:['europepmc'],storage:'none',ncbi_pmc_read:true};
+  if(name==='search_live')return {schema:'office.live-discovery.v1',query:data.query,storage:'none',
+   providers:[{provider:'europepmc',status:'ok'}],results:[
+    {title:'Education',url:'https://europepmc.org/articles/PMC9992853',providers:['europepmc'],read_target:'pmc:PMC9992853'},
+    {title:'Title only',url:'https://example.org/title',providers:['europepmc']}
+   ]};
+  assert.equal(name,'search_live_read');
+  return {schema:'office.live-read.v1',target:data.target,storage:'none',receipt:{
+   method:'ncbi_pmc_oai_getrecord',title:'Education',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9992853/',
+   excerpt:'Article excerpt',verification:'retrieved_not_fact_verified'}};
+ });
+ panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
+ n('query').value='education';n('query').oninput();n('consent').checked=true;n('consent').onchange();await n('run').onclick();
+ const select=n('ncbi-choice'),target='pmc-ncbi:PMC9992853';
+ assert.equal(n('ncbi-picker').hidden,false);
+ assert.deepEqual(select.children.map(c=>[c.value,c.textContent]),[['','Chọn tên bài'],[target,'Education']]);
+ assert.match(n('result').textContent,/Title only/);
+ assert.doesNotMatch(n('result').textContent,/pmc:PMC9992853/);
+ n('read-target').value='pmc:PMC9992853';n('read-target').oninput();
+ n('read-consent').checked=true;n('read-consent').onchange();await n('read-run').onclick();
+ assert.equal(calls.length,2);
+ select.value=target;select.onchange();
+ assert.equal(n('read-target').value,target);
+ assert.equal(n('read-consent').checked,false);
+ assert.match(n('read-consent-text').textContent,/pmc.ncbi.nlm.nih.gov/);
+ await n('read-run').onclick();assert.equal(calls.length,2);
+ n('read-consent').checked=true;n('read-consent').onchange();await n('read-run').onclick();
+ assert.deepEqual(calls[2],['search_live_read',{expected_owner:owner,consent:true,target}]);
+ assert.match(n('result').textContent,/qua NCBI PubMed Central/);
+ panel.setUser(null);assert.equal(n('ncbi-picker').hidden,true);
 });
