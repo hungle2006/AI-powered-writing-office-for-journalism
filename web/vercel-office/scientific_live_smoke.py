@@ -1,8 +1,14 @@
 """Fixed, public-only live registry smoke test. No AI or private project data."""
 import argparse
 import hashlib
+import http.client
 import json
 import re
+import socket
+import ssl
+from contextlib import ExitStack, contextmanager
+from time import monotonic
+from unittest.mock import patch
 from scientific_runtime import EngineProblem, run
 from scientific_fulltext import FLAG
 
@@ -48,16 +54,58 @@ def europepmc():
                       "search_records":len(records),"response_sha256":result["response_sha256"],
                       "metadata_only":True,"llm_calls":0}))
 
+@contextmanager
+def fulltext_timing():
+    """Trace the existing single-request public CI fixture; no production hooks."""
+    rows = []
+    observed = (
+        (socket, "getaddrinfo", "dns"),
+        (socket.socket, "connect", "tcp_connect"),
+        (ssl.SSLContext, "wrap_socket", "tls_handshake"),
+        (http.client.HTTPConnection, "getresponse", "response_headers"),
+        (http.client.HTTPResponse, "read", "response_body"),
+    )
+
+    def timed(fn, phase):
+        def wrapped(*args, **kwargs):
+            start = monotonic()
+            status = "ok"
+            try:
+                return fn(*args, **kwargs)
+            except TimeoutError:
+                status = "timeout"
+                raise
+            except Exception:
+                status = "error"
+                raise
+            finally:
+                if len(rows) < 32:
+                    rows.append({"phase": phase, "ms": round((monotonic() - start) * 1000), "status": status})
+        return wrapped
+
+    start = monotonic()
+    try:
+        with ExitStack() as stack:
+            for owner, name, phase in observed:
+                stack.enter_context(patch.object(owner, name, timed(getattr(owner, name), phase)))
+            yield
+    finally:
+        # Intentionally omit provider response content, raw errors, IPs and hostnames.
+        print(json.dumps({"schema": "office.scientific.fulltext_timing.v1",
+                          "total_ms": round((monotonic() - start) * 1000), "phases": rows}), flush=True)
+
+
 def europepmc_fulltext():
     # Public CC BY education article, fixed engineering fixture. No user inputs.
     pmcid = "PMC9992853"
     expected_license = "https://creativecommons.org/licenses/by/4.0/"
     try:
-        result = run({"revision": 1, "sources": [], "draft": ""}, {
-            "operation": "evidence",
-            "parameters": {"pmcid": pmcid, "approved_public_value": pmcid,
-                           "section_start": 1, "section_count": 1},
-        }, env={FLAG: "1"})
+        with fulltext_timing():
+            result = run({"revision": 1, "sources": [], "draft": ""}, {
+                "operation": "evidence",
+                "parameters": {"pmcid": pmcid, "approved_public_value": pmcid,
+                               "section_start": 1, "section_count": 1},
+            }, env={FLAG: "1"})
     except EngineProblem as exc:
         raise SystemExit(f"Europe PMC OA smoke failed (HTTP {exc.status}): {exc}") from None
     assert result["network_used"] is True and result["llm_calls"] == result["ai_tokens"] == 0
