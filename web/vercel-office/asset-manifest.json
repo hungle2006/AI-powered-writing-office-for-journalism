@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 26070,
-      "sha1": "9d01943707eef3dc04111467b5f29d162f3eb261"
+      "size": 26359,
+      "sha1": "b4ad532001e9263a50eaabd559241ae16b52f223"
     },
     {
       "path": "cloud.mjs",
@@ -390,6 +390,21 @@
       "path": "glassy-ui.mjs",
       "size": 8944,
       "sha1": "80eec9abdaff02e082af28d765ec66c457b90414"
+    },
+    {
+      "path": "graphify.css",
+      "size": 3119,
+      "sha1": "9acfc28d0681079f2ba72f3c38ccca343552704b"
+    },
+    {
+      "path": "graphify.html",
+      "size": 3328,
+      "sha1": "2093a9eb8985cc2e31c749c155c47bfc24bb7555"
+    },
+    {
+      "path": "graphify.mjs",
+      "size": 6808,
+      "sha1": "1dddaef5ef8935b31091636570f716a8cf0f403f"
     },
     {
       "path": "harness-citation-review.mjs",

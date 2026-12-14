@@ -38,3 +38,7 @@ The root AGENTS.md and .agents/skills/office-graphify/SKILL.md guide compatible 
 ## Limitations
 
 Static AST links are not live execution, full semantic understanding, or proof of unused code. Tests and bundled code can dominate hubs. SQL parser is included; unsupported file formats and files without symbols can be skipped. Use exact source, tests, deployment receipts and the existing release gates. The wrapper never enables a provider, modifies runtime code or applies migrations.
+
+## Owner website explorer
+
+Open `/graphify.html` from the authenticated Cloud workspace. The graph workflow publishes only bounded tracked public symbol/path/edge metadata (`website.json`) to the separate `graphify-data` branch after successful main builds. The existing Cloud gateway checks the owner session before reading a single fixed raw GitHub URL. The website shows graph SHA versus deployment SHA, search, neighborhood links, changed paths, context copy and JSON download. Reload reads the published snapshot; the GitHub Actions link lets an authorized operator start a new run. No GitHub token is installed in the website and no automatic AI prompt is sent. The graph branch is public metadata from public code, not private research; it is not a deployment source. Do not merge it into main.
