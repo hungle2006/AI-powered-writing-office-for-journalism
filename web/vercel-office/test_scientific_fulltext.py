@@ -90,6 +90,8 @@ class FullTextTests(unittest.TestCase):
     with self.assertRaises(EngineProblem) as error:fetch_xml(PMCID)
     self.assertEqual(error.exception.status,code if code in (404,429) else 502)
     opener.return_value.open.assert_called_once();request=opener.return_value.open.call_args.args[0]
+    from research_wait import research_wait
+    self.assertEqual(opener.return_value.open.call_args.kwargs['timeout'],research_wait())
     self.assertEqual(request.full_url,fulltext_url(PMCID));self.assertNotIn('Authorization',request.headers)
  def test_common_harness_tool_checks_fulltext_variant(self):
   self.assertEqual(parameters('sofia','evidence',self.params()),self.params())

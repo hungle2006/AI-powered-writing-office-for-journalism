@@ -70,6 +70,8 @@ class EuropePmcDiscoveryTests(unittest.TestCase):
                 self.assertIn(f"HTTP {upstream}", str(error.exception))
                 self.assertNotIn("private", str(error.exception) + str(logs.output))
                 opener.return_value.open.assert_called_once()
+                from research_wait import research_wait
+                self.assertEqual(opener.return_value.open.call_args.kwargs['timeout'],research_wait())
 
     def test_malformed_or_oversized_result_is_not_a_successful_empty_search(self):
         for response in ({}, {"error":"bad query"}, {"hitCount":0,"resultList":{"result":[{}]}},
