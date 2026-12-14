@@ -50,6 +50,48 @@ class Harness(unittest.TestCase):
   p=self.preview('statistics');self.assertFalse(p['dispatched']);self.assertEqual(self.invocations,[])
   out=self.step('statistics',p)['workflow'];self.assertEqual(out['state'],'completed');s=out['nodes'][0]['result'];self.assertEqual(s['scientific']['mean'],2.5);self.assertEqual(s['ai_tokens'],0);self.assertEqual(self.invocations,[])
   with self.assertRaises(account.Problem):self.step('statistics',p)
+ def test_runner_submission_requires_exact_consent_and_returns_only_queue_receipt(self):
+  from harness_runner import FLAG, PROTOCOL
+  from private_runner import JOURNAL_FLAG
+  params={'query':'public fixture topic','approved_public_value':'public fixture topic'}
+  node={'id':'submit','role':'sofia','kind':'tool','tool':'runner_submit','parameters':params}
+  settings={FLAG:'1',JOURNAL_FLAG:'1','OFFICE_RUNNER_ENABLED':'1',
+            'OFFICE_RUNNER_OWNED_COMPUTE_CONFIRMED':'1','OFFICE_SEARCH_OWNERS':OWNER,
+            'OFFICE_RUNNER_PRIVATE_REPO':'fixture/private-research',
+            'OFFICE_RUNNER_GITHUB_TOKEN':'fixture-token-never-used','OFFICE_RUNNER_TICKET_KEY':'a'*64,
+            'OFFICE_RUNNER_REF_SHA':'b'*40}
+  with patch.dict(ENV,settings), patch('search_gateway.dispatch',return_value={
+         'status':'queued','run_id':12345,'expires_at':2000000000,'ticket':'do-not-save'}) as gateway:
+   # Worker and Vercel independently deny the feature before worker activation.
+   with self.assertRaises(account.Problem):self.create([node])
+   gateway.assert_not_called()
+   self.bridge('fixture_runner_enable')
+   with self.assertRaises(account.Problem):
+    self.create([node,{'id':'draft','role':'mia','kind':'model','deps':['submit']}])
+   self.create([node])
+   p=self.preview('submit')
+   self.assertEqual(p['preview']['external_request']['destination'],'fixture/private-research')
+   self.assertEqual(p['preview']['external_request']['public_value'],params['query'])
+   self.assertNotIn('background',p)
+   with self.assertRaises(account.Problem):
+    self.step('submit',{**p,'input_sha256':'0'*64})
+   gateway.assert_not_called()
+   reply=self.step('submit',p)
+   gateway.assert_called_once()
+   self.assertEqual(gateway.call_args.args[0],{'action':'search_runner_start','expected_owner':OWNER,
+        'consent':True,'destination':'fixture/private-research','query':params['query']})
+   receipt=reply['workflow']['nodes'][0]['result']
+   self.assertEqual(receipt['research_runner'],{
+        'schema':PROTOCOL,'status':'queued','run_id':12345,'expires_at':2000000000,
+        'verification':'submission_only_not_research'})
+   self.assertNotIn('do-not-save',json.dumps(receipt))
+   self.assertEqual(receipt['llm_calls'],0)
+   again=self.api('get',workflow_id=self.wid)['workflow']
+   self.assertEqual(again['nodes'][0]['result'],receipt)
+   self.assertEqual(again['nodes'][0]['attempts'],1)
+   gateway.assert_called_once()
+   self.assertEqual(self.invocations,[])
+
  def test_background_statistics_reuses_exact_executor_without_browser_session(self):
   from harness_runtime import execute_background,BACKGROUND_FLAG
   env={**ENV,BACKGROUND_FLAG:'1'}

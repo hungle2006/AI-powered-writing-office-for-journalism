@@ -19,7 +19,7 @@ function showPane(name,focus=false){
  schedulePoll();
 }
 for(const button of paneButtons)button.onclick=()=>showPane(button.dataset.hrPane);
-const toolNames={native_search:'Tìm nguồn trong chỉ mục',statistics:'Tính thống kê',citation:'Kiểm tra DOI',search:'Tìm tài liệu Crossref',evidence:'Trích bằng chứng',knowledge:'Tra cứu kiến thức',review:'Rà soát bản nháp',publication:'Xuất bản nháp'};
+const toolNames={runner_submit:'Gửi job tìm nguồn đến runner riêng',native_search:'Tìm nguồn trong chỉ mục',statistics:'Tính thống kê',citation:'Kiểm tra DOI',search:'Tìm tài liệu Crossref',evidence:'Trích bằng chứng',knowledge:'Tra cứu kiến thức',review:'Rà soát bản nháp',publication:'Xuất bản nháp'};
 const adviceTask='assisted_tool_advice',adviceTools=new Set(['native_search','evidence','knowledge','statistics','review','citation']);
 const roleName=value=>typeof value==='string'?value.charAt(0).toUpperCase()+value.slice(1):'';
 const deskElement=(tag,cls,value)=>{
@@ -99,7 +99,7 @@ function setPlan(nodes){$('plan').value=JSON.stringify(nodes,null,2);planValid=r
 function renderTemplate(){
  const value=$('template').value,label=document.querySelector('label[for=hr-query]');
  const internal=['evidence','knowledge','research'].includes(value);
- $('query-field').hidden=!internal&&!['assisted','native_search','search','citation','ncbi_evidence'].includes(value);
+ $('query-field').hidden=!internal&&!['assisted','native_search','search','citation','ncbi_evidence','runner_submit'].includes(value);
  label.textContent=internal?'Truy vấn nội bộ dự án':value==='ncbi_evidence'?'PMCID công khai (NCBI)':value==='citation'?'DOI công khai':value==='assisted'?'Truy vấn công khai (nếu cần)':'Truy vấn công khai';
  $('query').placeholder=value==='assisted'&&catalog?.ncbi_evidence===true?'Từ khóa, DOI hoặc pmc-ncbi:PMC9992853':internal?'Chỉ tìm trong dự án đã chọn':'Chỉ gửi ra ngoài sau khi bạn xác nhận';
  $('values-field').hidden=value!=='statistics';$('format-field').hidden=value!=='publication';$('engine-field').hidden=value!=='model';
@@ -237,6 +237,7 @@ async function loadList(){putList(await runtime('list'))}
 function clearResult(){ assistStatus(''); $('result-summary').hidden=true; $('result-summary').textContent=''; $('result').classList.remove('harness-prose'); $('citation-review').hidden=true; $('citation-review-content').replaceChildren(); $('result').textContent='Chọn một bước để xem checkpoint.'; $('task-link').hidden=true; download=null; $('download').hidden=true; }
 function summarizeResult(node,result){
  if(!result)return '';
+ if(node.tool==='runner_submit'&&result.research_runner?.status==='queued')return 'Đã giao job '+result.research_runner.run_id+' vào hàng đợi GitHub. Chưa có kết quả nghiên cứu. Mở Cloud → Tìm nguồn công khai → Runner riêng để khôi phục mã job.';
  const scientific=result.scientific;
  if(node.tool==='statistics'&&scientific){
   return [['Số quan sát','n'],['Trung bình','mean'],['Trung vị','median']]
@@ -359,6 +360,10 @@ async function prepare(nodes,offline=false){
 }
 function template(){
  const value=$('template').value,query=$('query').value.trim(),params={};let role,tool=value;
+ if(value==='runner_submit'){
+  if(!catalog?.tools?.some(t=>t.tool_id==='runner_submit'&&t.available)||![...query].length||[...query].length>180)throw Error('Runner chưa sẵn sàng hoặc từ khóa công khai quá dài.');
+  return [{id:'runner_submit',role:'sofia',kind:'tool',tool:'runner_submit',parameters:{query,approved_public_value:query}}];
+ }
  if(value==='ncbi_evidence'){
   if(catalog?.ncbi_evidence!==true||!/^PMC[1-9][0-9]{0,9}$/.test(query))throw Error('Nhập đúng mã PMCID công khai, ví dụ PMC9992853.');
   return [{id:'evidence',role:'sofia',kind:'tool',tool:'evidence',parameters:{pmcid:query,
@@ -450,6 +455,9 @@ async function start(){
  $('offline-batch').hidden=!catalog.assisted;$('assist-review').hidden=!catalog.assisted;
  const ncbi=$('template').querySelector('option[value=ncbi_evidence]');
  ncbi.disabled=ncbi.hidden=catalog.ncbi_evidence!==true;
+ const runner=$('template').querySelector('option[value=runner_submit]');
+ runner.hidden=runner.disabled=!catalog.tools?.some(t=>t.tool_id==='runner_submit'&&t.available);
+ if(runner.disabled&&$('template').value==='runner_submit')$('template').value='statistics';
  const native=catalog.tools?.find(t=>t.tool_id==='native_search');
  $('template').querySelector('option[value=native_search]').disabled=!native?.available;
  if(!native?.available&&$('template').value==='native_search')$('template').value='statistics';

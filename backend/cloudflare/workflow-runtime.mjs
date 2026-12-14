@@ -3,7 +3,7 @@ import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
 import {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim} from './workflow-background.mjs';
 import {backgroundModelFlag,modelReceiptPredicate} from './workflow-background-model.mjs';
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
-const permissions={native_search:['sofia'],search:['sofia'],evidence:['sofia','leo','noah','oliver','kai','mia','eva','hugo'],citation:['oliver','kai','hugo','iris'],statistics:['leo','noah','hugo'],knowledge:roles,review:['atlas','kai','eva','emma','luna','hugo','iris'],publication:['luna','iris']};
+const permissions={runner_submit:['sofia'],native_search:['sofia'],search:['sofia'],evidence:['sofia','leo','noah','oliver','kai','mia','eva','hugo'],citation:['oliver','kai','hugo','iris'],statistics:['leo','noah','hugo'],knowledge:roles,review:['atlas','kai','eva','emma','luna','hugo','iris'],publication:['luna','iris']};
 const active=['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing'];
 // Scoped to the existing one-shot offline pilot; never includes model leases.
 const startedBackgroundStatistics=(alias='ai_workflow_runtime_nodes')=>`${alias}.kind='tool'
@@ -16,6 +16,8 @@ const need=(ok,message,status=400)=>{if(!ok)fail(status,message)};
 const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
 const json=x=>JSON.stringify(x),bounded=(x,n)=>new TextEncoder().encode(json(x)).length<=n;
 const lineageProtocol='office.harness-recovery.v1';
+const runnerProtocol='office.harness-runner-submit.v1';
+const runnerEnabled=env=>env.OFFICE_HARNESS_RUNNER_ENABLED==='1'&&env.OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED==='1';
 const nodeIs=(n,name,role,kind,tool,deps)=>n?.id===name&&n.role===role&&n.kind===kind&&n.tool===tool&&json(n.deps)===json(deps);
 const changes=r=>r.meta?.changes??r.changes??0;
 const cleanSlot=(x,role,name)=>x&&Object.keys(x).length===3&&validProviderModel(x.provider,x.model)&&x.connection==='vault-'+role+'-'+name;
@@ -27,6 +29,15 @@ function validate(nodes,env,now){
   need(Array.isArray(n.deps)&&n.deps.every(x=>typeof x==='string')&&new Set(n.deps).size===n.deps.length&&typeof n.instruction==='string'&&n.instruction.length<=2000&&Array.isArray(n.memory_ids)&&n.memory_ids.length<=8&&n.memory_ids.every(id)&&Number.isSafeInteger(n.priority)&&n.priority>=0&&n.priority<=9,'Invalid task contract');
   if(n.kind==='tool')need(permissions[n.tool]?.includes(n.role)&&n.parameters&&typeof n.parameters==='object'&&!Array.isArray(n.parameters)&&bounded(n.parameters,20000),'Tool permission denied',403);
   else need(n.tool===null&&Number.isSafeInteger(n.route?.revision)&&n.route.revision>0&&typeof n.route.auto==='boolean'&&cleanSlot(n.route.primary,n.role,'primary')&&(!n.route.auto||cleanSlot(n.route.fallback,n.role,'fallback'))&&taskModelAllowed(n.route.primary.provider,n.route.primary.model,env,now,{role:n.role,revision:n.route.revision,slot:'primary'})&&(!n.route.auto||taskModelAllowed(n.route.fallback.provider,n.route.fallback.model,env,now,{role:n.role,revision:n.route.revision,slot:'fallback'})),'Model route not authorized',409);
+ }
+ const runner=nodes.find(n=>n.tool==='runner_submit');
+ if(runner){
+  const args=runner.parameters;
+  need(runnerEnabled(env),'Private runner submission is disabled',503);
+  need(nodes.length===1&&runner.deps.length===0&&runner.memory_ids.length===0&&!runner.instruction
+       &&Object.keys(args).length===2&&typeof args.query==='string'&&args.query.trim()===args.query
+       &&[...args.query].length>=1&&[...args.query].length<=180&&!/[\x00-\x1f\x7f\p{Cs}]/u.test(args.query)
+       &&args.approved_public_value===args.query,'Invalid standalone runner submission',409);
  }
  need(nodes.every(n=>n.deps.every(x=>ids.has(x)&&x!==n.id)),'Unknown dependency');
  const done=new Set();while(done.size<nodes.length){const ready=nodes.filter(n=>!done.has(n.id)&&n.deps.every(x=>done.has(x)));need(ready.length,'Cyclic graph');ready.forEach(n=>done.add(n.id))}
@@ -66,7 +77,7 @@ export async function runtimeAction(db,env,owner,d,now){
   }
   return {saved:true,memory_id:d.memory_id,version:d.version+1};
  }
- if(d.action==='ai_workflow_runtime_capabilities')return {assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null,recovery_protocol:env.OFFICE_HARNESS_RECOVERY_ENABLED==='1'&&env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?lineageProtocol:null};
+ if(d.action==='ai_workflow_runtime_capabilities')return {...(runnerEnabled(env)?{runner_protocol:runnerProtocol}:{}),assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null,recovery_protocol:env.OFFICE_HARNESS_RECOVERY_ENABLED==='1'&&env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?lineageProtocol:null};
  if(d.action==='ai_workflow_runtime_list'){
   const r=await q('SELECT w.workflow_id,w.goal,j.project_id,j.project_revision,j.control,j.priority,j.updated_at FROM ai_workflows w JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id) WHERE w.owner_id=? ORDER BY j.priority DESC,j.updated_at DESC LIMIT 100',owner).all();return {workflows:r.results};
  }
@@ -151,7 +162,8 @@ export async function runtimeAction(db,env,owner,d,now){
        &&prior.nodes.filter(n=>n.kind==='model').length<=3&&!revisions.some(r=>r.id===d.revision_id),'Assisted revision budget exhausted',409);
   const [addition]=validate([d.node],env,now);
   const sameAction=n=>n.kind===addition.kind&&n.role===addition.role&&n.tool===addition.tool&&json(canonical(n.parameters))===json(canonical(addition.parameters));
-  need(addition.kind==='tool'&&addition.deps.length===0&&!prior.nodes.some(n=>n.id===addition.id||n.request_id===addition.request_id||sameAction(n)),'Only a new independent tool may be added',409);
+  need(addition.tool!=='runner_submit'&&!prior.nodes.some(n=>n.tool==='runner_submit')
+       &&addition.kind==='tool'&&addition.deps.length===0&&!prior.nodes.some(n=>n.id===addition.id||n.request_id===addition.request_id||sameAction(n)),'Only a new independent tool may be added',409);
   const receipt={id:d.revision_id,task_id:addition.id,reason:d.reason,version:revisions.length+1,timestamp:now};
   const next=json({...prior,nodes:[...prior.nodes,addition],revisions:[...revisions,receipt]});
   need(bounded(JSON.parse(next),18000),'Plan limit');
@@ -292,7 +304,16 @@ export async function runtimeAction(db,env,owner,d,now){
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');
-  const keys=['schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
+  const keys=['schema','text','provider','model','diagnostic','scientific','native_search','research_runner','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
+  if(node.tool==='runner_submit'&&d.state==='completed'){
+   const r=d.result.research_runner;
+   need(r&&Object.keys(r).length===5&&r.schema===runnerProtocol&&r.status==='queued'
+        &&Number.isSafeInteger(r.run_id)&&r.run_id>0&&Number.isSafeInteger(r.expires_at)
+        &&r.verification==='submission_only_not_research'&&d.result.verification===r.verification
+        &&d.result.llm_calls===0&&d.result.ai_tokens===0&&!('text' in d.result)
+        &&!('scientific' in d.result)&&!('native_search' in d.result),'Invalid runner submission receipt',409);
+  }else need(!('research_runner' in d.result),'Unexpected runner receipt',409);
+
   const state="CASE (SELECT control FROM ai_workflow_runtime_jobs WHERE owner_id=ai_workflow_runtime_nodes.owner_id AND workflow_id=ai_workflow_runtime_nodes.workflow_id) WHEN 'cancelled' THEN 'cancelled' WHEN 'paused' THEN 'paused' ELSE ? END";
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=${state},result_json=?,error_code=?,version=version+1,updated_at=?,events_json=json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json_set(json(?),'$.checkpoint_state',?,'$.state',${state})) WHERE owner_id=? AND workflow_id=? AND task_id=? AND lease=? AND result_json IS NULL RETURNING state`,d.state,json(d.result),d.error_code||null,now,event(d.state,node.task_id,node.tool,d.error_code||null),d.state,d.state,owner,d.workflow_id,node.task_id,d.lease).first();need(r,'Stale or duplicate completion',409);return {recorded:true,state:r.state};
  }
