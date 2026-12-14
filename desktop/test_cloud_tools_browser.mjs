@@ -47,7 +47,7 @@ try {
       else if (action === 'search_status') response = {enabled:true,pages:1};
       else if (action === 'search_live_status') response = {enabled:true,storage:'none',providers:['crossref','wikipedia']};
       else if (action === 'search_live') response = {schema:'office.live-discovery.v1',query:body.query,storage:'none',providers:[{provider:'wikipedia',status:'ok'}],results:[{title:'Ứng viên kiểm thử',url:'https://vi.wikipedia.org/?curid=123',providers:['wikipedia'],read_target:'wiki:123'}]};
-      else if (action === 'search_live_read') response = {schema:'office.live-read.v1',target:body.target,storage:'none',receipt:{title:'Nguồn trực tuyến',url:'https://vi.wikipedia.org/?curid=123',excerpt:'Đoạn đọc trực tuyến kiểm thử'}};
+      else if (action === 'search_live_read') response = {schema:'office.live-read.v1',target:body.target,storage:'none',receipt:{title:'Nguồn trực tuyến',url:'https://vi.wikipedia.org/?curid=123',excerpt:'Đoạn đọc trực tuyến kiểm thử',verification:'retrieved_not_fact_verified'}};
       else if (action === 'search_research') response = {packet:{schema:'office.web-evidence.v1',query:body.query,sources:[{
         evidence_id:'web-test-0',title:'Nguồn kiểm thử',url:'https://example.org/' + 'long'.repeat(100),excerpt:evidence,
       }]}};
@@ -131,7 +131,7 @@ try {
     await page.locator('#native-search-read-target').fill('wiki:123');
     await page.locator('#native-search-read-consent').check();
     await page.locator('#native-search-read-run').click();
-    await page.locator('#native-search-result').filter({hasText:'Đoạn đọc trực tuyến kiểm thử'}).waitFor();
+    await page.locator('#native-search-result').filter({hasText:'Đoạn đọc trực tuyến kiểm thử'}).filter({hasText:'Đoạn giới thiệu Wikipedia'}).waitFor();
     assert.deepEqual(calls.filter(x=>x.action==='search_live_read'),[{action:'search_live_read',expected_owner:owner,consent:true,target:'wiki:123'}]);
     await page.locator('#native-search-mode').selectOption('index');
     await check.click();

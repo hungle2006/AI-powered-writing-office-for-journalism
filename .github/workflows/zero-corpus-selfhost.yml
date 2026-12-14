@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify offline renderer on synthetic HTML
+      - name: Verify bounded offline rendering on synthetic HTML
         working-directory: services/search_engine/selfhost
         env:
           PLAYWRIGHT_IMAGE: ${{ github.event_name != 'workflow_dispatch' && 'mcr.microsoft.com/playwright/python@sha256:3bf4f79ee1a783259b966e0b6f5ec2275c50090afdcb08b12bb4cc03d53396d0' || inputs.playwright_image }}
@@ -66,3 +66,14 @@ jobs:
           printf '%s' '<html><head><title>Fixture</title></head><body><p id="text">Before</p><script>document.getElementById("text").textContent="Rendered synthetic fixture"</script></body></html>' |
             timeout 30s docker run --rm -i --network none --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 1 --pids-limit 128 --user 1000:1000 -e HOME=/tmp office-render-acceptance |
             python -c 'import json,sys; r=json.load(sys.stdin); assert "Rendered synthetic fixture" in r["excerpt"]; assert r["storage"]=="none"; print("OFFLINE_RENDER_ACCEPTANCE PASS")'
+
+          printf '%s' '<html><body><p>Waiting</p><script>setTimeout(() => { const marker=document.createElement("p"); marker.id="fixture-ready"; marker.textContent="Rendered delayed JavaScript fixture"; document.body.replaceChildren(marker); }, 180);</script></body></html>' |
+            timeout 30s docker run --rm -i --network none --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 1 --pids-limit 128 --user 1000:1000 -e HOME=/tmp office-render-acceptance --ready-id fixture-ready |
+            python -c 'import json,sys; r=json.load(sys.stdin); assert "Rendered delayed JavaScript fixture" in r["excerpt"]; assert "Waiting" not in r["excerpt"]; assert r["verification"]=="rendered_local_html_not_fact_verified"; print("DELAYED_OFFLINE_RENDER_ACCEPTANCE PASS")'
+          set +e
+          absent_result="$(printf '%s' '<html><body><p>Not ready</p></body></html>' |
+            timeout 30s docker run --rm -i --network none --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 1 --pids-limit 128 --user 1000:1000 -e HOME=/tmp office-render-acceptance --ready-id fixture-ready 2>&1)"
+          absent_status=$?
+          set -e
+          [[ "$absent_status" == 1 && "$absent_result" == "Readiness marker did not appear; no excerpt returned" ]]
+          echo "UNREADY_OFFLINE_RENDER_ACCEPTANCE PASS"

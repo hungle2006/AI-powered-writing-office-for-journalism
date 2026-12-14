@@ -19,6 +19,19 @@ def require(ok,message,status=400):
 def identifier(value):
  try:require(isinstance(value,str) and str(uuid.UUID(value))==value,'Invalid UUID');return value
  except (ValueError,TypeError,AttributeError):raise EngineProblem(400,'Invalid UUID') from None
+def task_identifier(value):
+ return isinstance(value,str) and re.fullmatch(r'[a-zA-Z0-9_-]{1,40}',value) is not None
+
+def fingerprint_valid(value):
+ return isinstance(value,str) and re.fullmatch(r'[0-9a-f]{64}',value) is not None
+
+def approval_batch(batch,limit,message):
+ require(isinstance(batch,list) and 1<=len(batch)<=limit,message)
+ require(all(isinstance(row,dict) and set(row)=={'task_id','version','input_sha256'}
+             and task_identifier(row['task_id']) and type(row['version']) is int and row['version']>0
+             and fingerprint_valid(row['input_sha256']) for row in batch),'Invalid approval batch')
+ require(len({row['task_id'] for row in batch})==len(batch),'Duplicate approval')
+
 def public_tools():
  out=[]
  for name,roles in TOOL_ROLES.items():
@@ -49,7 +62,7 @@ def plan(nodes,wid,owner):
  out=[];ids=set()
  for n in nodes:
   require(isinstance(n,dict) and set(n)<={'id','role','kind','tool','parameters','instruction','deps','memory_ids','priority'},'Unknown task fields')
-  key=n.get('id');require(isinstance(key,str) and re.fullmatch(r'[a-zA-Z0-9_-]{1,40}',key) and key not in ids,'Invalid or duplicate task ID');ids.add(key)
+  key=n.get('id');require(task_identifier(key) and key not in ids,'Invalid or duplicate task ID');ids.add(key)
   role=n.get('role');kind=n.get('kind');deps=n.get('deps',[])
   require(role in ROLE_IDS and kind in ('tool','model'),'Invalid Agent or execution kind')
   require(isinstance(deps,list) and all(isinstance(x,str) for x in deps) and len(deps)==len(set(deps)),'Invalid dependencies')

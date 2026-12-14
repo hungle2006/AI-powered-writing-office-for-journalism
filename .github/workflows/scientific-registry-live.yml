@@ -7,6 +7,11 @@ on:
       - 'web/vercel-office/scientific_fulltext.py'
       - 'web/vercel-office/scientific_live_smoke.py'
       - '.github/workflows/scientific-registry-live.yml'
+  pull_request:
+    paths:
+      - 'web/vercel-office/scientific_fulltext.py'
+      - 'web/vercel-office/scientific_live_smoke.py'
+      - '.github/workflows/scientific-registry-live.yml'
   workflow_dispatch:
     inputs:
       registry:
@@ -18,7 +23,7 @@ permissions:
   contents: read
 jobs:
   crossref:
-    if: github.ref != 'refs/heads/work/p2-doaj-public-metadata' && github.ref != 'refs/heads/work/p6-europe-pmc-fulltext-smoke' && (github.event_name != 'workflow_dispatch' || inputs.registry == 'crossref')
+    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/work/p2-doaj-public-metadata' && github.ref != 'refs/heads/work/p6-europe-pmc-fulltext-smoke' && (github.event_name != 'workflow_dispatch' || inputs.registry == 'crossref')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -54,7 +59,7 @@ jobs:
           python-version: '3.12'
       - run: python web/vercel-office/scientific_live_smoke.py --registry europepmc
   europepmc-fulltext:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/work/p6-europe-pmc-fulltext-smoke') || (github.event_name == 'workflow_dispatch' && inputs.registry == 'europepmc-fulltext')
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/work/p6-europe-pmc-fulltext-smoke') || (github.event_name == 'workflow_dispatch' && inputs.registry == 'europepmc-fulltext')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
