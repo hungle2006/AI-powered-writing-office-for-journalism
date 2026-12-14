@@ -10,9 +10,9 @@ const profiles=JSON.parse(execFileSync('python',['-c','import json; from agent_w
 const tasks=[{agent_id:'leo',workflow_id:'fixture-only',task_id:'stats',state:'completed',version:2,goal:'<img src=x onerror=alert(1)>',usage:{prompt_tokens:0,completion_tokens:0,total_tokens:0}}, {agent_id:'sofia',workflow_id:'fixture-only',task_id:'search',state:'retryable_error',version:3,goal:'Search fixture',error_code:'outcome_unknown'}];
 for(let i=1;i<=8;i++) tasks.push({agent_id:'atlas',workflow_id:'fixture-only',task_id:'atlas-'+i,state:i%2?'queued':'waiting_approval',kind:'tool',tool:'native-search',version:i,timestamp:1797264000,goal:'Công việc Atlas '+i});
 const snapshot={owner_id:'11111111-1111-1111-1111-111111111111',schema:'office.agent-intelligence.v1',as_of:1797264000,profiles,tasks,tools:profiles.flatMap(p=>p.tool_permissions.map(tool_id=>({tool_id,available:true})))};
-let mode='anonymous';const calls=[],errors=[],external=[];
+let mode='anonymous',releaseOverview;const calls=[],errors=[],external=[];
 const server=createServer(async(req,res)=>{try{
- if(req.url==='/api/cloud'){let body='';for await(const c of req)body+=c;calls.push(JSON.parse(body));res.setHeader('Content-Type','application/json');if(mode==='anonymous'){res.writeHead(401);return res.end('{"error":"Cần đăng nhập"}')}if(mode==='error'){res.writeHead(503);return res.end('{"error":"D1 unavailable"}')}const action=calls.at(-1).action;if(action==='ai_account_harness_experience_preview')return res.end(JSON.stringify({record:{schema:'office.experience.v1',status:'replay_validated'},record_sha256:'a'.repeat(64),memory_id:'fixture'}));if(action==='ai_account_harness_experience_save')return res.end(JSON.stringify({saved:true,memory_id:'fixture'}));return res.end(JSON.stringify(snapshot))}
+ if(req.url==='/api/cloud'){let body='';for await(const c of req)body+=c;calls.push(JSON.parse(body));res.setHeader('Content-Type','application/json');if(mode==='anonymous'){res.writeHead(401);return res.end('{"error":"Cần đăng nhập"}')}if(mode==='error'){res.writeHead(503);return res.end('{"error":"D1 unavailable"}')}const action=calls.at(-1).action;if(mode==='delayed')await new Promise(resolve=>{releaseOverview=resolve});if(action==='ai_account_harness_experience_preview')return res.end(JSON.stringify({record:{schema:'office.experience.v1',status:'replay_validated'},record_sha256:'a'.repeat(64),memory_id:'fixture'}));if(action==='ai_account_harness_experience_save')return res.end(JSON.stringify({saved:true,memory_id:'fixture'}));return res.end(JSON.stringify(snapshot))}
  const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(root+sep))throw Error('path');res.setHeader('Content-Type',{'.html':'text/html','.css':'text/css','.mjs':'text/javascript'}[extname(path)]||'application/octet-stream');res.end(await readFile(path));
  }catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
@@ -26,6 +26,7 @@ let browser;try{
  assert.equal(await page.locator('#tasks article').count(),6);
  await page.locator('#next-task').click(); assert.equal(await page.locator('#tasks article').count(),2);
  assert.match(await page.locator('#tasks summary').first().innerText(),/Công việc Atlas 7/);
+ assert.match(await page.locator('#tasks summary').first().innerText(),/Bước atlas-7/);
  assert.equal(await page.locator('#next-task').isDisabled(),true);
  await page.locator('#task-search').fill('cong viec atlas 2');
  assert.equal(await page.locator('#tasks article').count(),1);
@@ -64,5 +65,17 @@ let browser;try{
  }
  mode='error';await page.locator('#refresh').click();await page.locator('#status').filter({hasText:'D1 unavailable'}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);
  mode='anonymous';await page.locator('#refresh').click();await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.locator('#tasks article').count(),0);
+ mode='delayed';
+ await page.locator('#refresh').click();
+ await page.waitForFunction(()=>document.getElementById('refresh').disabled);
+ await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
+ const staleResponse=page.waitForResponse(r=>r.url().endsWith('/api/cloud'));
+ for(let i=0;i<40&&!releaseOverview;i++) await new Promise(r=>setTimeout(r,25));
+ assert.equal(typeof releaseOverview,'function');
+ mode='ok';releaseOverview();await (await staleResponse).finished();
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await page.locator('#workspace').isVisible(),false);
+ await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+ await page.locator('#workspace').waitFor({state:'visible'});
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert(calls.every(c=>['ai_account_harness_intelligence','ai_account_harness_experience_preview','ai_account_harness_experience_save'].includes(c.action)));console.log('Agent workspace browser fixture passed: auth, 12 profiles, scoped tasks, pagination, keyboard detail, literal text, zero vs unknown usage, responsive filters, consent, failure clearing; no live acceptance.');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

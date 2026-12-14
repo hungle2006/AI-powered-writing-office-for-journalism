@@ -22,7 +22,7 @@ const fold = s => String(s??'').toLocaleLowerCase('vi-VN').normalize('NFD').repl
 const display = (value, empty = 'Chưa ghi nhận') =>
   typeof value === 'string' && value.trim() ? value : (Number.isFinite(value) ? digits.format(value) : empty);
 const experiencePanel = $('experience');
-let snapshot = null, selected = 'atlas', page = 1, loading = false, experience = null, experienceEpoch = 0;
+let snapshot = null, selected = 'atlas', page = 1, loading = false, loadGeneration = 0, experience = null, experienceEpoch = 0;
 
 function clearExperience() {
   experience = null;
@@ -36,7 +36,7 @@ function clearExperience() {
   $('experience-consent').disabled = true;
   $('experience-save').disabled = true;
 }
-async function api(body){const r=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok){if([401,403].includes(r.status)){clear();$('auth').hidden=false;$('status').textContent=d.error||'Cần đăng nhập';}throw Error(d.error||'Không đọc được dữ liệu');}return d;}
+async function api(body,current = () => true){const r=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!current())return null;if(!r.ok){if([401,403].includes(r.status)){clear();$('auth').hidden=false;$('status').textContent=d.error||'Cần đăng nhập';}throw Error(d.error||'Không đọc được dữ liệu');}return d;}
 
 async function prepareExperience(t, host) {
   clearExperience();
@@ -46,8 +46,8 @@ async function prepareExperience(t, host) {
   $('experience-title').focus();
   $('experience-status').textContent = 'Đang xác minh checkpoint; chưa lưu.';
   try {
-    const receipt = await api({action:'ai_account_harness_experience_preview',workflow_id:t.workflow_id,task_id:t.task_id});
-    if (epoch !== experienceEpoch || snapshot?.owner_id !== owner) return;
+    const receipt = await api({action:'ai_account_harness_experience_preview',workflow_id:t.workflow_id,task_id:t.task_id},()=>epoch === experienceEpoch);
+    if (!receipt || epoch !== experienceEpoch || snapshot?.owner_id !== owner) return;
     experience = {receipt,owner,workflow_id:t.workflow_id,task_id:t.task_id};
     $('experience-preview').textContent = JSON.stringify(receipt,null,2);
     $('experience-preview').hidden = false;
@@ -67,8 +67,8 @@ $('experience-save').onclick = async () => {
   $('experience-consent').disabled = true;
   $('experience-consent').checked = false;
   try {
-    const saved = await api({action:'ai_account_harness_experience_save',workflow_id:chosen.workflow_id,task_id:chosen.task_id,record_sha256:chosen.receipt.record_sha256,expected_owner:chosen.owner,consent:true});
-    if (epoch !== experienceEpoch) return;
+    const saved = await api({action:'ai_account_harness_experience_save',workflow_id:chosen.workflow_id,task_id:chosen.task_id,record_sha256:chosen.receipt.record_sha256,expected_owner:chosen.owner,consent:true},()=>epoch === experienceEpoch);
+    if (!saved || epoch !== experienceEpoch) return;
     $('experience-status').textContent = (saved.deduplicated ? 'Đã có bản ghi này; không tạo trùng.' : 'Đã lưu đúng nhân sự và dự án nguồn.')+' Mã bộ nhớ: '+saved.memory_id+' · Chọn mã này trong mục Ghi nhớ của Harness để dùng lại.';
     experience = null;
   } catch (e) {
@@ -158,6 +158,7 @@ function renderTask(t) {
   const summary = el('summary',undefined,'task-summary');
   const primary = el('span',undefined,'task-primary');
   const meta = [];
+  if (typeof t.task_id === 'string' && t.task_id) meta.push('Bước '+t.task_id);
   const total = t.usage?.total_tokens;
   if (Number.isFinite(total)) meta.push(digits.format(total)+' token');
   if (showDate(t.timestamp)) meta.push(showDate(t.timestamp));
@@ -225,12 +226,14 @@ function render() {
 async function load() {
   if (loading) return;
   loading = true;
+  const generation = ++loadGeneration;
   $('refresh').disabled = true;
   $('auth').hidden = true;
   clear();
   $('status').textContent = 'Đang đọc hồ sơ và checkpoint từ máy chủ…';
   try {
-    const data = await api({action:'ai_account_harness_intelligence'});
+    const data = await api({action:'ai_account_harness_intelligence'},()=>generation === loadGeneration);
+    if (!data || generation !== loadGeneration) return;
     if (data.schema !== 'office.agent-intelligence.v1' || data.profiles?.length !== 12 || !Array.isArray(data.tasks)) throw Error('Dữ liệu không gian nhân sự không hợp lệ.');
     snapshot = data;
     const metrics = [
@@ -248,11 +251,11 @@ async function load() {
     const updated = showDate(data.as_of);
     $('status').textContent = updated ? 'Dữ liệu đã đọc lúc '+updated+' · Không gọi AI' : 'Đã đọc dữ liệu · Không gọi AI';
   } catch (e) {
+    if (generation !== loadGeneration) return;
     clear();
     $('status').textContent = e.message || 'Không kết nối được.';
   } finally {
-    loading = false;
-    $('refresh').disabled = false;
+    if (generation === loadGeneration) { loading = false; $('refresh').disabled = false; }
   }
 }
 $('filter').oninput = () => { if (snapshot) renderRoster(); };
@@ -263,6 +266,6 @@ $('prev-task').onclick = () => { page--; renderTasks(true); };
 $('next-task').onclick = () => { page++; renderTasks(true); };
 $('refresh').onclick = load;
 // No polling, background jobs, local copies of private data or automatic execution.
-window.addEventListener('pagehide',clear);
+window.addEventListener('pagehide',()=>{loadGeneration++;loading=false;clear();});
 window.addEventListener('pageshow',event=>{ if (event.persisted) load(); });
 load();
