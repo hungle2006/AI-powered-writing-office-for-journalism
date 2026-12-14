@@ -29,13 +29,9 @@ def _witness(ident, text, start, end):
 
 def claim_audit(draft, sources, *, references, trace):
     # Import here to avoid a cycle when the structural audit calls this function.
-    from scientific_review import citation_clauses, review_lines, LIST_PREFIX, VALUE
+    from scientific_review import citation_clauses, review_lines, LIST_PREFIX, VALUE, source_text_index
 
-    source_index, conflicts = {}, set()
-    for ident, _, text in sources:
-        if ident in source_index and source_index[ident] != text:
-            conflicts.add(ident)
-        source_index[ident] = text
+    source_index, conflicts = source_text_index(sources)
     clauses = {}
     for ident, text in source_index.items():
         prefix = LIST_PREFIX.match(text)
@@ -104,8 +100,8 @@ def claim_audit(draft, sources, *, references, trace):
                 reasons.append("causal_inference_requires_review")
             for row in rows:
                 for match in row["matches"]:
-                    if len(excerpts) < 4 and not any(hit["source_id"] == match["source_id"] for hit in excerpts):
-                        ident = match["source_id"]
+                    ident = match["source_id"]
+                    if ident in usable and len(excerpts) < 4 and not any(hit["source_id"] == ident for hit in excerpts):
                         excerpts.append(_witness(ident, source_index[ident], match["start"], match["end"]))
             ident = "claim-" + _digest(f"{draft_hash}:{start}:{end}")
             claim = {"claim_id": ident, "claim_text": clause, "line": line_number,
