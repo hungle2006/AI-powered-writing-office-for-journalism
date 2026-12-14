@@ -80,11 +80,14 @@
         <button type="button" id="native-search-runner-cancel" disabled>Yêu cầu hủy job</button>
       </div>
       <div id="native-search-read-form" hidden>
-        <label class="native-search-field" for="native-search-read-target">Mã đọc: wiki:ID, pmc:PMC…, web:URL, archive:URL, oa:DOI</label>
-        <p id="native-search-ncbi-note" hidden>Nguồn riêng: NCBI PubMed Central. Nhập <code>pmc-ncbi:PMC…</code> để gửi đúng mã bài đã duyệt đến <code>pmc.ncbi.nlm.nih.gov</code>. Không tự chuyển từ Europe PMC.</p>
+        <label id="native-search-ncbi-picker" class="native-search-field" hidden>Chọn bài để đọc qua NCBI
+          <select id="native-search-ncbi-choice" disabled></select>
+        </label>
+        <label class="native-search-field" for="native-search-read-target">Mã đọc nguồn</label>
+        <p id="native-search-ncbi-note" class="native-search-note" hidden>Europe PMC tìm tên bài. NCBI PubMed Central đọc toàn văn sau khi bạn duyệt mã <code>pmc-ncbi:PMC…</code>. Có mã PMC không đồng nghĩa bài có toàn văn mở.</p>
         <p id="native-search-warc-note" hidden>Mã warc đọc đúng bản lưu tại Common Crawl sau khi kiểm tra quyền truy cập URL gốc hiện tại. Không dùng bản lưu để vượt hạn chế.</p>
         <input id="native-search-read-target" type="text" maxlength="2060" autocomplete="off">
-        <label class="native-search-consent"><input type="checkbox" id="native-search-read-consent"> Tôi đồng ý đọc đúng nguồn công khai này.</label>
+        <label class="native-search-consent"><input type="checkbox" id="native-search-read-consent"> <span id="native-search-read-consent-text">Tôi đồng ý đọc đúng nguồn công khai này.</span></label>
         <button type="button" id="native-search-read-run" disabled>Đọc nguồn trực tuyến</button>
       </div>
       <pre id="native-search-result" aria-label="Đoạn nguồn được truy xuất"></pre>

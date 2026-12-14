@@ -87,6 +87,10 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
   const mode = $('native-search-mode');
   const readForm=$('native-search-read-form'), readInput=$('native-search-read-target'), readConsent=$('native-search-read-consent'), readRun=$('native-search-read-run');
   const warcNote=$('native-search-warc-note'),ncbiNote=$('native-search-ncbi-note');
+  const ncbiPicker=$('native-search-ncbi-picker'),ncbiChoice=$('native-search-ncbi-choice');
+  const readConsentText=$('native-search-read-consent-text');
+  const ncbiCode=/^pmc-ncbi:PMC[1-9][0-9]{0,9}$/;
+  let ncbiTargets=new Set();
   let readApproved=null,archiveReady=false,ncbiReady=false;
   let owner = '', busy = false, ready = false, approved = null, providers = [];
   const live = () => mode.value === 'live';
@@ -148,6 +152,13 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     warcNote.hidden=!archiveReady||readForm.hidden;
     ncbiNote.hidden=!ncbiReady||readForm.hidden;
     readInput.disabled=readConsent.disabled=!ready||!live()||busy||sharedBusy();
+    ncbiPicker.hidden=ncbiNote.hidden||!ncbiTargets.size;
+    ncbiChoice.disabled=ncbiPicker.hidden||readInput.disabled;
+    const readingNcbi=ncbiReady&&ncbiCode.test(readInput.value.trim());
+    readConsentText.textContent=readingNcbi
+      ?'Tôi đồng ý gửi đúng mã PMC này đến NCBI PubMed Central (pmc.ncbi.nlm.nih.gov).'
+      :'Tôi đồng ý đọc đúng nguồn công khai này.';
+    readRun.textContent=readingNcbi?'Đọc qua NCBI':'Đọc nguồn trực tuyến';
     readRun.disabled=readInput.disabled||!readApproved||readApproved!==readInput.value.trim();
   }
 
@@ -155,6 +166,10 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     approved = null;
     consent.checked = false;
     result.textContent = '';
+    if(ncbiTargets.has(readInput.value.trim()))readInput.value='';
+    readApproved=null;readConsent.checked=false;
+    ncbiTargets.clear();
+    ncbiChoice.replaceChildren();
     controls();
   }
 
@@ -251,7 +266,22 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
       if (epoch !== sessionEpoch) return;
       if(isLive){
         if(response?.schema!=='office.live-discovery.v1'||response.query!==query||response.storage!=='none'||!Array.isArray(response.results)||response.results.length>15||!Array.isArray(response.providers))throw new Error('Invalid discovery');
-        result.textContent=response.results.map(x=>x.title+'\n'+x.url+'\n'+x.providers.join(', ')+(x.read_target?'\nMã đọc: '+x.read_target:'')).join('\n\n');
+        const choices=new Map();
+        result.textContent=response.results.map(row=>{
+          const pmc=/^pmc:(PMC[1-9][0-9]{0,9})$/.exec(row.read_target);
+          if(pmc&&ncbiReady)choices.set('pmc-ncbi:'+pmc[1],row.title);
+          const hint=pmc?(ncbiReady?'\nChọn bài này ở mục đọc qua NCBI.':'')
+            :row.read_target?'\nMã đọc: '+row.read_target:'';
+          return row.title+'\n'+row.url+'\n'+row.providers.join(', ')+hint;
+        }).join('\n\n');
+        ncbiTargets=new Set(choices.keys());
+        if(choices.size){
+          const option=(value,label)=>{
+            const el=ncbiChoice.ownerDocument.createElement('option');
+            el.value=value;el.textContent=label;return el;
+          };
+          ncbiChoice.replaceChildren(option('','Chọn tên bài'),...[...choices].map(([v,t])=>option(v,t)));
+        }
         status.textContent=liveDiscoveryStatus(providers,response.providers,response.results.length);
         return;
       }
@@ -279,12 +309,18 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     }
   };
 
-  readInput.oninput=()=>{readApproved=null;readConsent.checked=false;controls()};
+  function revokeRead(){readApproved=null;readConsent.checked=false;controls()}
+  readInput.oninput=()=>{ncbiChoice.value='';revokeRead()};
+  ncbiChoice.onchange=()=>{
+    if(ncbiChoice.disabled||!ncbiTargets.has(ncbiChoice.value))return;
+    readInput.value=ncbiChoice.value;
+    revokeRead();
+  };
   readConsent.onchange=()=>{
     const value=readInput.value.trim();
-    const normal=/^(wiki:[1-9][0-9]{0,11}|pmc:PMC[1-9][0-9]{0,9}|(?:web|archive):https:\/\/\S+|oa:10\.\d{4,9}\/\S+)$/.test(value);
+    const normal=/^(wiki:[1-9][0-9]{0,11}|(?:web|archive):https:\/\/\S+|oa:10\.\d{4,9}\/\S+)$/.test(value);
     const archive=archiveReady&&/^warc:CC-MAIN-20[0-9]{2}-[0-9]{2}:[0-9]{14}:https:\/\/[^?*#\s]+$/.test(value);
-    const ncbi=ncbiReady&&/^pmc-ncbi:PMC[1-9][0-9]{0,9}$/.test(value);
+    const ncbi=ncbiReady&&ncbiCode.test(value);
     readApproved=readConsent.checked&&value.length<=2060&&(normal||archive||ncbi)?value:null;
     controls();
   };
