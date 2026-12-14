@@ -163,7 +163,7 @@ def main():
         raise SystemExit("Missing or invalid OFFICE_PILOT_TOKEN")
     env = dict(os.environ, SEARXNG_SECRET=secrets.token_hex(32),
                SEARXNG_BIND_ADDRESS="127.0.0.1", SEARXNG_PORT="8888",
-               GRANIAN_ADDRESS="127.0.0.1", GRANIAN_PORT="8888", GRANIAN_WORKERS="1")
+               GRANIAN_HOST="127.0.0.1", GRANIAN_PORT="8888", GRANIAN_WORKERS="1")
     core = subprocess.Popen(["/usr/local/searxng/entrypoint.sh"], env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     def ready():
