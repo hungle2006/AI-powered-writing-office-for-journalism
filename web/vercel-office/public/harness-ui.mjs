@@ -4,7 +4,8 @@ import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollV
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
-const offlineReady=w=>readyNodes(w).filter(n=>offlineTools.has(n.tool)&&n.attempts===0&&!n.input.deps.length);
+const offlineReady=w=>readyNodes(w).filter(n=>offlineTools.has(n.tool)&&n.attempts===0&&!n.input.deps.length&&
+ (n.tool!=='evidence'||Object.keys(n.input.parameters??{}).join(',')==='query'));
 let offlinePreview=false,recoveryDraft=null,preparedRoleContext=false;
 let owner=null,projects=[],project=null,current=null,prepared=[],busy=false,memories=[],memory=null,download=null,clock=null,catalog=null,decisionStatus=null,controlBusy=false;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('office-harness'):null;
@@ -98,8 +99,8 @@ function setPlan(nodes){$('plan').value=JSON.stringify(nodes,null,2);planValid=r
 function renderTemplate(){
  const value=$('template').value,label=document.querySelector('label[for=hr-query]');
  const internal=['evidence','knowledge','research'].includes(value);
- $('query-field').hidden=!internal&&!['assisted','native_search','search','citation'].includes(value);
- label.textContent=internal?'Truy vấn nội bộ dự án':value==='citation'?'DOI công khai':value==='assisted'?'Truy vấn công khai (nếu cần)':'Truy vấn công khai';
+ $('query-field').hidden=!internal&&!['assisted','native_search','search','citation','ncbi_evidence'].includes(value);
+ label.textContent=internal?'Truy vấn nội bộ dự án':value==='ncbi_evidence'?'PMCID công khai (NCBI)':value==='citation'?'DOI công khai':value==='assisted'?'Truy vấn công khai (nếu cần)':'Truy vấn công khai';
  $('query').placeholder=internal?'Chỉ tìm trong dự án đã chọn':'Chỉ gửi ra ngoài sau khi bạn xác nhận';
  $('values-field').hidden=value!=='statistics';$('format-field').hidden=value!=='publication';$('engine-field').hidden=value!=='model';
 }
@@ -355,6 +356,11 @@ async function prepare(nodes,offline=false){
 }
 function template(){
  const value=$('template').value,query=$('query').value.trim(),params={};let role,tool=value;
+ if(value==='ncbi_evidence'){
+  if(catalog?.ncbi_evidence!==true||!/^PMC[1-9][0-9]{0,9}$/.test(query))throw Error('Nhập đúng mã PMCID công khai, ví dụ PMC9992853.');
+  return [{id:'evidence',role:'sofia',kind:'tool',tool:'evidence',parameters:{pmcid:query,
+    approved_public_value:query,pmc_provider:'ncbi',approved_destination:'pmc.ncbi.nlm.nih.gov'}}];
+ }
  const mapping={native_search:'sofia',statistics:'leo',citation:'oliver',search:'sofia',evidence:'sofia',knowledge:'atlas',review:'eva',publication:'iris'};
  if(value==='statistics'){params.values=$('values').value.split(/[,;\n]/).filter(x=>x.trim()).map(x=>Number(x.trim()));if(!params.values.length||!params.values.every(Number.isFinite))throw Error('Nhập số liệu hữu hạn, phân cách bằng dấu phẩy.');}
  if(['native_search','search','evidence','knowledge','research'].includes(value))params.query=query;
@@ -439,6 +445,8 @@ async function start(){
  const adviceOption=$('template').querySelector('option[value='+adviceTask+']');
  adviceOption.disabled=adviceOption.hidden=!catalog.tool_advice;
  $('offline-batch').hidden=!catalog.assisted;$('assist-review').hidden=!catalog.assisted;
+ const ncbi=$('template').querySelector('option[value=ncbi_evidence]');
+ ncbi.disabled=ncbi.hidden=catalog.ncbi_evidence!==true;
  const native=catalog.tools?.find(t=>t.tool_id==='native_search');
  $('template').querySelector('option[value=native_search]').disabled=!native?.available;
  if(!native?.available&&$('template').value==='native_search')$('template').value='statistics';

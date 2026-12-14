@@ -7,10 +7,11 @@ from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 from xml.etree import ElementTree as ET
 
-from scientific_fulltext import MAX_BYTES, extract_document, identifier
+from scientific_fulltext import MAX_BYTES, evidence_blocks, extract_document, identifier, selection
 from scientific_runtime import EngineProblem, NoRedirect
 
 FLAG = "OFFICE_NCBI_PMC_FULLTEXT_ENABLED"
+DESTINATION = "pmc.ncbi.nlm.nih.gov"
 OAI_NS = "{http://www.openarchives.org/OAI/2.0/}"
 
 
@@ -105,14 +106,18 @@ def extract_record(raw, pmcid):
     return extract_document(extract_article(raw, pmcid), pmcid)
 
 
-def read(pmcid, env, permit, transport=None):
+def leased_record(pmcid, env, permit, transport):
     identifier(pmcid)
     if env.get(FLAG)!="1" or permit is None:
         raise EngineProblem(503, "Chưa bật nguồn toàn văn NCBI PMC")
     # A failed or uncertain lease must prevent any outbound request.
     with permit():
         raw=(transport or fetch_record)(pmcid)
-    title, license_uri, document, chunks, _=extract_record(raw,pmcid)
+    return raw,extract_record(raw,pmcid)
+
+
+def read(pmcid, env, permit, transport=None):
+    raw,(title,license_uri,document,chunks,_)=leased_record(pmcid,env,permit,transport)
     block=chunks[0]
     excerpt=block["text"][:1200]
     if not excerpt or block["start"]!=0 or excerpt!=document[:len(excerpt)]:
@@ -124,3 +129,21 @@ def read(pmcid, env, permit, transport=None):
             "document_sha256":hashlib.sha256(document.encode()).hexdigest(),
             "excerpt_sha256":hashlib.sha256(excerpt.encode()).hexdigest(),
             "verification":"retrieved_not_fact_verified"}
+
+
+def section_selection(parameters):
+    # Explicit destination consent is separate from Europe PMC and from Search.
+    local = dict(parameters)
+    if local.pop("pmc_provider", None)!="ncbi" or local.pop("approved_destination", None)!=DESTINATION:
+        raise EngineProblem(400, "Cần duyệt đúng đích NCBI PubMed Central")
+    return selection(local)
+
+
+def retrieve_sections(parameters, env, permit, transport=None):
+    pmcid, first, count, expected = section_selection(parameters)
+    try:
+        raw,extracted=leased_record(pmcid,env,permit,transport)
+    except ValueError:
+        raise EngineProblem(502,"Biên nhận toàn văn NCBI không hợp lệ; không tự thử lại") from None
+    return evidence_blocks(raw,pmcid,first,count,expected,extracted,
+        source_url="https://pmc.ncbi.nlm.nih.gov/articles/"+pmcid+"/",retrieval_url=url_for(pmcid))

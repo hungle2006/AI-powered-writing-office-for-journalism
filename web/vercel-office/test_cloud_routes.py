@@ -52,6 +52,43 @@ class CloudRoutes(unittest.TestCase):
    response=conn.getresponse();body=json.loads(response.read())
    return response.status,body,dict(response.getheaders())
   finally:conn.close()
+ def test_scientific_ncbi_gates_owner_revision_destination_and_shared_lease(self):
+  from ncbi_pmc_oai import FLAG
+  os.environ.update({"OFFICE_SCIENTIFIC_ENABLED":"1",FLAG:"1"})
+  data={"action":"scientific_run","id":OWNER,"revision":2,"operation":"evidence","expected_owner":OWNER,
+        "parameters":{"pmcid":"PMC9992853","pmc_provider":"ncbi","approved_destination":"pmc.ncbi.nlm.nih.gov",
+                      "approved_public_value":"PMC9992853"}}
+  allow=True
+  def upstream(action,**fields):
+   self.calls.append((action,fields))
+   self.assertEqual(fields["token_hash"],HASH)
+   if action=="get":return {"project":{"revision":2,"draft":"private text","sources":[]}}
+   if action=="status":return {"user":{"id":OWNER}}
+   self.assertEqual(fields["expected_owner"],OWNER)
+   self.assertEqual(set(fields),{"token_hash","expected_owner","nonce"})
+   if action=="ncbi_pmc_lease_claim":return {"claimed":allow}
+   if action=="ncbi_pmc_lease_finish":return {"released":True}
+   self.fail(action)
+  with patch.object(cloud,"bridge",side_effect=upstream),patch("ncbi_pmc_oai.fetch_record",return_value=b"fixture") as fetch,patch(
+    "ncbi_pmc_oai.extract_record",return_value=("Education","https://creativecommons.org/licenses/by/4.0/","Data",
+    [{"start":0,"end":4,"section_title":"Results","text":"Data"}],["Fixture Author"])),patch("scientific_fulltext.fetch_xml") as ebi:
+   for request,status,kwargs in [(data,401,{"cookie":False}),({**data,"revision":1},409,{}),
+                                 ({**data,"expected_owner":"stale"},409,{}),
+                                 ({**data,"parameters":{**data["parameters"],"approved_destination":"europepmc.org"}},400,{})]:
+    self.assertEqual(self.post(request,**kwargs)[0],status)
+   self.assertFalse(any(action.startswith("ncbi_pmc_lease_") for action,_ in self.calls))
+   allow=False
+   status,_,_=self.post(data)
+   self.assertEqual(status,429);fetch.assert_not_called()
+   allow=True
+   status,result,headers=self.post(data)
+   self.assertEqual(status,200);self.assertEqual(headers["Cache-Control"],"no-store")
+   self.assertEqual(result["document"]["url"],"https://pmc.ncbi.nlm.nih.gov/articles/PMC9992853/")
+   self.assertEqual(result["matches"][0]["text"],"Data");self.assertEqual(result["ai_tokens"],0)
+   fetch.assert_called_once_with("PMC9992853")
+   self.assertEqual([x[0] for x in self.calls[-3:]],["status","ncbi_pmc_lease_claim","ncbi_pmc_lease_finish"])
+   self.assertEqual(self.calls[-2][1]["nonce"],self.calls[-1][1]["nonce"])
+   ebi.assert_not_called()
  def test_scientific_route_auth_revision_and_zero_llm(self):
   project={"revision":2,"sources":[],"draft":"# Methods"}
   data={"action":"scientific_run","id":OWNER,"revision":2,"operation":"statistics","parameters":{"values":[1,2,3]}}

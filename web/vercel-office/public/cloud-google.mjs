@@ -1,7 +1,7 @@
 import {createNativeSearchPanel} from './native-search-panel.mjs?v=approved-warc-1';
 import {availablePdfPages,importPdfPages,defaultPdfPages} from './scientific-page-import.mjs';
 import {importOaBlocks} from './scientific-oa-import.mjs';
-const $=id=>document.getElementById(id);let current=null,busy=false,dirty=false,scientificResult=null,oaDocument=null;
+const $=id=>document.getElementById(id);let sessionOwner=null,current=null,busy=false,dirty=false,scientificResult=null,oaDocument=null;
 const status=s=>{$('cloud-status').textContent=s;};
 async function api(action,data={}){const r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...data})});let d;try{d=await r.json()}catch{throw Error('Chưa kết nối được Cloud. Vui lòng thử lại sau hoặc quay về bàn biên tập.')}if(!r.ok)throw Error(d.error||'Cloud lỗi');return d}
 const nativeSearch=createNativeSearchPanel($,api,()=>busy);
@@ -41,7 +41,7 @@ function guard(){return !dirty||confirm('Bỏ thay đổi chưa lưu?')}
 function show(p){resetScientific();clearSourceEntry();current=p;renderKnowledgeSources();renderScientificRecords();dirty=false;$('project').hidden=!p;$('cloud-empty').hidden=!!p;for(const b of $('cloud-projects').children)b.setAttribute('aria-current',String(b.dataset.id===p?.id));if(!p){$('events').textContent='';controls();return}for(const k of ['topic','kind','draft'])$(k).value=p[k]||'';$('sources').value=JSON.stringify(p.sources,null,2);$('revision').textContent='Phiên bản '+p.revision+' · '+(projectStatus[p.status]||p.status);$('events').textContent=(p.notes||[]).map(x=>x.agent+' · '+x.message).join('\n');controls()}
 async function list(){const {projects}=await api('list');$('cloud-projects').replaceChildren();$('project-count').textContent=projects.length;$('library-empty').hidden=projects.length>0;$('empty-title').textContent=projects.length?'Chọn một bản thảo':'Bắt đầu bản thảo mới';$('empty-description').textContent=projects.length?'Mở dự án trong thư viện hoặc tạo một bài viết mới.':'Tạo dự án mới hoặc nhập bản nháp từ thiết bị để tiếp tục công việc.';for(const p of projects){const b=document.createElement('button'),name=document.createElement('strong'),meta=document.createElement('small');b.type='button';b.dataset.id=p.id;b.setAttribute('aria-current',String(current?.id===p.id));name.textContent=p.topic||'Chưa đặt tên';b.dataset.projectLabel=name.textContent;meta.textContent=(projectStatus[p.status]||'Bản nháp')+' · v'+p.revision;b.append(name,meta);b.onclick=()=>act(async()=>{if(!guard())return;show((await api('get',{id:p.id})).project);await history();status('Đã tải dự án')});$('cloud-projects').append(b)}filterProjects()}
 async function history(){const box=$('history');box.replaceChildren();if(!current)return;const {revisions}=await api('history',{id:current.id});for(const v of revisions){const b=document.createElement('button');b.textContent='v'+v.revision+' · '+new Date(v.created_at).toLocaleString('vi-VN');b.onclick=()=>act(async()=>{if(!guard())return;clearSourceEntry();const {snapshot}=await api('version',{id:current.id,revision:v.revision});for(const k of ['topic','kind','draft'])$(k).value=snapshot[k]||'';$('sources').value=JSON.stringify(snapshot.sources,null,2);dirty=true;status('Đang xem phiên bản cũ; lưu sẽ tạo phiên bản mới');controls()});box.append(b)}}
-async function auth(user){nativeSearch.setUser(user);$('cloud-downloads').hidden=!user;$('auth').hidden=!!user;$('workspace').hidden=!user;$('logout').hidden=!user;document.querySelector('.connection-bar').dataset.connected=String(!!user);$('account').textContent=user?.email||'';if(user){await list();status('Đã kết nối cloud')}else{$('project-filter').value='';$('cloud-projects').replaceChildren();filterProjects();show(null);status('Đăng nhập để quản lý dự án cloud')}}
+async function auth(user){sessionOwner=user?.id??null;nativeSearch.setUser(user);$('cloud-downloads').hidden=!user;$('auth').hidden=!!user;$('workspace').hidden=!user;$('logout').hidden=!user;document.querySelector('.connection-bar').dataset.connected=String(!!user);$('account').textContent=user?.email||'';if(user){await list();status('Đã kết nối cloud')}else{$('project-filter').value='';$('cloud-projects').replaceChildren();filterProjects();show(null);status('Đăng nhập để quản lý dự án cloud')}}
 $('logout').onclick=()=>act(async()=>{if(!guard())return;await api('logout');await auth(null)});
 $('create').onclick=()=>act(async()=>{if(!guard())return;show((await api('create',{project:{sources:[{title:'',url:'',text:''}]}})).project);await list();await history()});
 $('import').onclick=()=>act(async()=>{if(!guard())return;const p=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');if(!p.length){status('Không có bản nháp trên thiết bị');return}const i=prompt(p.map((x,i)=>(i+1)+'. '+(x.topic||'Chưa đặt tên')).join('\n')+'\nNhập số dự án muốn sao chép');if(i===null)return;const x=p[Number(i)-1];if(!x||!confirm('Sao chép dự án và nguồn tài liệu lên tài khoản cloud hiện tại?'))return;show((await api('create',{project:x})).project);await list();await history();status('Đã sao chép; bản cục bộ không bị xóa')});
@@ -76,7 +76,7 @@ for(const card of scienceCards)card.onclick=()=>{
  operation.dispatchEvent(new Event('input',{bubbles:true}));
 };
 function scientificControls(){
- const op=$('scientific-operation').value,oa=op==='evidence'&&$('scientific-evidence-mode').value==='europepmc',network=['search','citation'].includes(op)||oa,record=!!$('scientific-record-list').value;
+ const op=$('scientific-operation').value,provider=$('scientific-evidence-mode').value,oa=op==='evidence'&&['europepmc','ncbi'].includes(provider),network=['search','citation'].includes(op)||oa,record=!!$('scientific-record-list').value;
  for(const card of scienceCards){
   const selected=card.dataset.scienceTool===op;
   card.setAttribute('aria-pressed',String(selected));card.disabled=busy;
@@ -93,6 +93,9 @@ function scientificControls(){
  $('scientific-knowledge-source-label').hidden=op!=='knowledge';
  $('scientific-knowledge-source').disabled=busy||dirty||op!=='knowledge'||!current?.sources?.length;
  $('scientific-registry-label').hidden=op!=='search';$('scientific-approve-label').hidden=!network;
+ $('scientific-approve-text').textContent=oa&&provider==='ncbi'
+  ?' Tôi đồng ý gửi đúng PMCID này đến NCBI PubMed Central (pmc.ncbi.nlm.nih.gov), không gửi nội dung riêng tư.'
+  :' Tôi đồng ý gửi đúng từ khóa, DOI hoặc PMCID này tới nguồn công khai đã chọn, không chứa nội dung riêng tư.';
  $('scientific-evidence-mode-label').hidden=op!=='evidence';for(const id of ['scientific-oa-start-label','scientific-oa-count-label','scientific-oa-note'])$(id).hidden=!oa;
  $('scientific-oa-add').hidden=!scientificResult?.document;$('scientific-oa-add').disabled=busy||dirty||!scientificResult?.document;
  $('scientific-pdf-label').hidden=op!=='evidence'||oa;$('scientific-ocr-label').hidden=op!=='evidence'||oa;$('scientific-ocr-start-label').hidden=!scan;$('scientific-stats-label').hidden=op!=='statistics';$('scientific-format-label').hidden=op!=='publication';
@@ -111,11 +114,16 @@ $('scientific-run').onclick=()=>act(async()=>{
  if(!current||dirty)throw Error('Lưu dự án trước khi dùng công cụ');
  const operation=$('scientific-operation').value,query=$('scientific-query').value.trim(),p={},expectedId=current.id,expectedRev=current.revision;
  const retain=$('scientific-retain').checked&&!$('scientific-retain-label').hidden;
+ const provider=operation==='evidence'?$('scientific-evidence-mode').value:null;
  setScientificResult(null);$('scientific-result').textContent='';$('scientific-status').textContent='Đang xử lý…';
  try{
-  if(operation==='evidence'&&$('scientific-evidence-mode').value==='europepmc'){
+  if(['europepmc','ncbi'].includes(provider)){
    if(!$('scientific-public').checked)throw Error('Cần xác nhận PMCID công khai');
    p.pmcid=query;p.approved_public_value=query;p.section_start=$('scientific-oa-start').valueAsNumber;p.section_count=$('scientific-oa-count').valueAsNumber;
+   if(provider==='ncbi'){
+    if($('scientific-ncbi-option').disabled||!sessionOwner)throw Error('NCBI chưa khả dụng');
+    p.pmc_provider='ncbi';p.approved_destination='pmc.ncbi.nlm.nih.gov';
+   }
    if(oaDocument?.pmcid===query&&p.section_start>1)p.expected_document_sha256=oaDocument.document_sha256;
    $('scientific-public').checked=false;
   }else if(operation==='search'||operation==='citation'){
@@ -144,8 +152,9 @@ $('scientific-run').onclick=()=>act(async()=>{
    }
   }else if(operation==='statistics'){p.method=$('scientific-method').value;if(['anova','chi_square'].includes(p.method))p.groups=JSON.parse($('scientific-groups').value);else{p.values=JSON.parse($('scientific-values').value);if(p.method!=='descriptive')p.paired_values=JSON.parse($('scientific-paired').value)}}
   else if(operation==='publication')p.format=$('scientific-format').value;
-  const result=await api('scientific_run',{id:expectedId,revision:expectedRev,operation,parameters:p,retain});
+  const result=await api('scientific_run',{id:expectedId,revision:expectedRev,operation,parameters:p,retain,...(provider==='ncbi'?{expected_owner:sessionOwner}:{})});
   if(current?.id!==expectedId||current?.revision!==expectedRev||dirty||result.schema!=='office.scientific.v1'||result.project_revision!==expectedRev||result.operation!==operation)throw Error('Kết quả không khớp dự án; tải lại trước khi tiếp tục');
+  if(provider==='ncbi'&&(result.document?.pmcid!==query||result.document?.url!=='https://pmc.ncbi.nlm.nih.gov/articles/'+query+'/'))throw Error('Kết quả không khớp PMCID đã duyệt');
   if(p.source_ids&&(result.source_scope?.length!==1||result.source_scope[0]!==p.source_ids[0]))throw Error('Kết quả không khớp phạm vi nguồn đã chọn');
   if(retain){if(!result.retained||!Number.isSafeInteger(result.saved_project_revision))throw Error('Chưa xác minh lưu kết quả; tải lại dự án');const saved=(await api('get',{id:expectedId})).project;if(saved?.id!==expectedId||saved.revision<result.saved_project_revision||!saved.scientific_records?.some(r=>r.record_id===result.record_id))throw Error('Chưa xác minh kết quả đã lưu; tải lại dự án');show(saved);await list();await history()}
   setScientificResult(result);if(result.document)oaDocument=result.document;const {content_base64,...view}=result;$('scientific-result').textContent=JSON.stringify(view,null,2);
@@ -193,4 +202,4 @@ $('scientific-add-page').onclick=()=>{
 
 $('empty-create').onclick=()=>$('create').click();$('empty-import').onclick=()=>$('import').click();
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-act(async()=>{const r=await api('status');const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);const oa=$('scientific-oa-option');oa.hidden=oa.disabled=!(r.user&&r.scientificOaFulltextEnabled===true);await auth(r.user);if(!r.user){$('google-config-note').hidden=!!r.configured;const link=$('google-login');if(!r.configured){link.removeAttribute('href');link.setAttribute('aria-disabled','true');status('Đăng nhập Google chưa được cấu hình')}const err=new URLSearchParams(location.search).get('auth_error');if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}}});
+act(async()=>{const r=await api('status');const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);const oa=$('scientific-oa-option');oa.hidden=oa.disabled=!(r.user&&r.scientificOaFulltextEnabled===true);const ncbi=$('scientific-ncbi-option');ncbi.hidden=ncbi.disabled=!(r.user&&r.scientificNcbiFulltextEnabled===true);await auth(r.user);if(!r.user){$('google-config-note').hidden=!!r.configured;const link=$('google-login');if(!r.configured){link.removeAttribute('href');link.setAttribute('aria-disabled','true');status('Đăng nhập Google chưa được cấu hình')}const err=new URLSearchParams(location.search).get('auth_error');if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}}});
