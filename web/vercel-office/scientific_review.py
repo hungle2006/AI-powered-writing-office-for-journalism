@@ -76,14 +76,16 @@ def review_lines(draft):
             yield line_number, line
 
 def citation_audit(draft, sources, *, references=SOURCE_REF):
-    known = {ident: bool(text.strip()) for ident, _, text in sources}
+    known, conflicts = source_text_index(sources)
     warnings, count = [], 0
     for line_number, line in review_lines(draft):
         refs = set(references.findall(line))
         reasons = []
         if refs - known.keys():
             reasons.append("unknown_source_id")
-        if any(ref in known and not known[ref] for ref in refs):
+        if refs & conflicts:
+            reasons.append("conflicting_source_identity")
+        if any(not known[ref].strip() for ref in (refs & known.keys()) - conflicts):
             reasons.append("source_missing_excerpt")
         if not refs:
             if NUMBER.search(LIST_PREFIX.sub("", line)):
