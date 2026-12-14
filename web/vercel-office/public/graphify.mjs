@@ -1,5 +1,5 @@
 const REPO = "https://github.com/hungle2006/AI-powered-writing-office-for-journalism";
-const PAGE = 12, MAP_LIMIT = 8;
+const PAGE = 12, MAP_LIMIT_PER_SIDE = 4;
 const $ = id => document.getElementById(id);
 let snapshot = null, selected = -1, adj = [], loading = false;
 let resultLimit = PAGE, neighborLimit = PAGE, activeView = "list";
@@ -102,33 +102,66 @@ function renderNeighbors(edges, focusNew = false) {
   $("more-neighbors").hidden = edges.length <= neighborLimit;
   if (focusTarget) focusTarget.focus();
 }
-function sv(tag, attrs, text) {
-  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [k,v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  if (text !== undefined) e.textContent = text;
-  return e;
+// Keep both directions when the same symbol connects in both ways.
+function mapEdges(edges, direction) {
+  const unique = new Map();
+  for (const edge of edges) {
+    if (edge.direction !== direction) continue;
+    const previous = unique.get(edge.id);
+    if (!previous || (previous.confidence === "INFERRED" && edge.confidence !== "INFERRED")) {
+      unique.set(edge.id, edge);
+    }
+  }
+  return [...unique.values()].sort((a,b) => (a.confidence === "INFERRED") - (b.confidence === "INFERRED"));
 }
+
+function mapLane(edges, incoming) {
+  const lane = element("section", undefined, "map-lane " + (incoming ? "incoming" : "outgoing"));
+  const heading = element("h4");
+  heading.append(element("span", incoming ? "Dẫn tới mục này" : "Đi từ mục này"), element("span", number(edges.length), "lane-count"));
+  lane.append(heading);
+  const stack = element("div", undefined, "map-stack");
+  for (const edge of edges.slice(0, MAP_LIMIT_PER_SIDE)) {
+    const [name, path] = snapshot.nodes[edge.id];
+    const inferred = edge.confidence === "INFERRED";
+    const button = element("button", undefined, "map-node" + (inferred ? " inferred" : ""));
+    button.type = "button";
+    button.title = path;
+    button.append(element("strong", name), element("small", path.split("/").pop()),
+      element("span", inferred ? "Suy ra" : "Trích xuất", "node-kind"));
+    button.onclick = () => select(edge.id, true);
+    stack.append(button);
+  }
+  lane.append(edges.length ? stack : element("p", "Không có liên kết", "lane-empty"));
+  if (edges.length > MAP_LIMIT_PER_SIDE) {
+    const more = element("button", "+" + number(edges.length - MAP_LIMIT_PER_SIDE) + " trong danh sách", "map-more");
+    more.type = "button";
+    more.onclick = () => {
+      setView("list");
+      $("show-list").focus();
+    };
+    lane.append(more);
+  }
+  return lane;
+}
+
 function renderMap() {
-  const map = $("map");
   if (selected < 0) return;
-  const direct = adj[selected], unique = [...new Map(direct.map(e => [e.id,e])).values()];
-  const cx = 380, cy = 218, links = [], points = [];
-  unique.slice(0,MAP_LIMIT).forEach((edge, i, shown) => {
-    const angle = 2 * Math.PI * i / shown.length - Math.PI/2;
-    const x = cx + 235 * Math.cos(angle), y = cy + 145 * Math.sin(angle);
-    const inferred = edge.confidence === "INFERRED", color = inferred ? "#eaba79" : "#9fc6ff";
-    const name = snapshot.nodes[edge.id][0], node = sv("g", {tabindex:0,role:"button","aria-label":name});
-    links.push(sv("line",{x1:cx,y1:cy,x2:x,y2:y,stroke:color,"stroke-width":1.6,"stroke-dasharray":inferred?"5 5":"none"}));
-    node.append(sv("circle",{cx:x,cy:y,r:12,fill:color}),
-      sv("text",{x,y:y+29,"text-anchor":"middle",fill:"#e7eefe","font-size":13},name.length>21?name.slice(0,21)+"…":name));
-    node.addEventListener("click", () => select(edge.id, true));
-    node.addEventListener("keydown", e => {if (e.key === "Enter" || e.key === " ") {e.preventDefault(); select(edge.id, true);}});
-    points.push(node);
+  const direct = adj[selected], current = snapshot.nodes[selected];
+  const incoming = mapEdges(direct, "←"), outgoing = mapEdges(direct, "→");
+  const focus = element("div", undefined, "map-focus");
+  const arrows = [incoming, outgoing].map(edges => {
+    const arrow = element("span", "→", "map-arrow");
+    arrow.setAttribute("aria-hidden", "true");
+    if (!edges.length) arrow.classList.add("inactive");
+    return arrow;
   });
-  const center = snapshot.nodes[selected][0];
-  map.replaceChildren(...links,...points,sv("circle",{cx,cy,r:29,fill:"#5b4983",stroke:"#d8c6ff","stroke-width":2}),
-    sv("text",{x:cx,y:cy+50,"text-anchor":"middle",fill:"#fff","font-size":15},center.length>34?center.slice(0,34)+"…":center));
-  $("map-limit").textContent = unique.length ? "Sơ đồ hiện " + Math.min(MAP_LIMIT,unique.length) + "/" + unique.length + " mục liên quan. Xem danh sách để đọc đầy đủ." : "Mục này chưa có liên kết trên bản đồ.";
+  focus.append(element("span", "ĐANG XEM", "eyebrow"), element("strong", current[0]),
+    element("small", current[1].split("/").pop()));
+  $("map").replaceChildren(mapLane(incoming, true), arrows[0], focus, arrows[1], mapLane(outgoing, false));
+  $("map-limit").textContent = direct.length
+    ? "Đây là liên kết trong mã, không phải thứ tự chạy của chương trình."
+    : "Mục này chưa có liên kết trên bản đồ.";
 }
 function setView(view) {
   activeView = view;

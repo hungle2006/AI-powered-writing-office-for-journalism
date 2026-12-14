@@ -9,6 +9,9 @@ const snapshot={schema:'office.graphify.web.v1',commit:'a'.repeat(40),created_at
 for(let i=0;i<14;i++)snapshot.nodes.push(['Fixture '+i,'web/vercel-office/fixture'+i+'.py',1,2]);
 snapshot.nodes.push(['Harness Runtime','web/vercel-office/harness_runtime.py',2,0]);
 snapshot.total_nodes=snapshot.nodes.length;
+for(let i=3;i<=9;i++) snapshot.edges.push([i,2,'EXTRACTED','calls'],[2,i,'INFERRED','references']);
+snapshot.edges.push([2,3,'EXTRACTED','calls']); // Prefer extracted when a direction has multiple relations.
+snapshot.total_edges=snapshot.edges.length;
 let mode='anonymous';const calls=[],errors=[],external=[];
 const server=createServer(async(req,res)=>{try{
  if(req.url==='/api/cloud'){let body='';for await(const c of req)body+=c;calls.push(JSON.parse(body));res.setHeader('Content-Type','application/json');if(mode==='anonymous'){res.writeHead(401);return res.end('{"error":"Cần đăng nhập"}')}if(mode==='error'){res.writeHead(503);return res.end('{"error":"GitHub chưa sẵn sàng"}')}return res.end(JSON.stringify({snapshot,freshness:'match',deployment_commit:snapshot.commit}))}
@@ -40,7 +43,9 @@ let browser;try{
  await page.locator('#show-map').click();
  assert.equal(await page.locator('#map-view').isVisible(),true);
  assert.equal(await page.locator('#list-view').isVisible(),false);
- await page.locator('#map [role=button]').focus();
+ assert.equal(await page.locator('.map-focus strong').innerText(),'Evidence');
+ assert.equal(await page.locator('.map-lane.outgoing .map-node').count(),0);
+ await page.locator('#map .map-node').focus();
  await page.keyboard.press('Enter');
  assert.equal(await page.locator('#selected-name').innerText(),'Harness');
  await page.locator('#reset-search').click();
@@ -50,9 +55,31 @@ let browser;try{
  assert.match(await page.locator('#context').inputValue(),/INFERRED/);
  assert.match(await page.locator('#context').inputValue(),/Harness/);
  assert.match(await page.locator('#selected a').getAttribute('href'),/evidence.py#L2$/);
+ await page.locator('#search').fill('fixture0.py');
+ await page.locator('.result').click();
+ assert.equal(await page.locator('.map-focus strong').innerText(),'Fixture 0');
+ assert.equal(await page.locator('.incoming .map-node').count(),4);
+ assert.equal(await page.locator('.outgoing .map-node').count(),4);
+ assert.equal(await page.locator('.outgoing .map-node').first().locator('.node-kind').innerText(),'Trích xuất');
+ for(const width of [320,390,768,1024,1366]){
+   await page.setViewportSize({width,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Graphify diagram overflow at '+width);
+   if(width===390){const focus=await page.locator('.map-focus').boundingBox(), incoming=await page.locator('.incoming').boundingBox();assert.ok(focus.y+focus.height<=incoming.y,'Selected item comes first on mobile')}
+ }
+ await page.locator('.outgoing .map-more').click();
+ assert.equal(await page.locator('#list-view').isVisible(),true);
  await page.locator('.snapshot summary').click();
  assert.match(await page.locator('#freshness').innerText(),/Khớp/);
- for(const width of [320,390,768,1366]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Graphify overflow at '+width)}
+ for(const width of [320,390,768,1366]){
+   await page.setViewportSize({width,height:844});
+   const layout=await page.evaluate(()=>({
+     viewport:innerWidth,
+     full:document.documentElement.scrollWidth,
+     overflowing:[...document.querySelectorAll('main *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1)
+       .slice(0,8).map(el=>[el.tagName,el.id,el.className,Math.round(el.getBoundingClientRect().right)])
+   }));
+   assert.ok(layout.full<=layout.viewport+1,'Graphify overflow at '+width+': '+JSON.stringify(layout));
+ }
  mode='error';await page.locator('#reload').click();await page.locator('#status').filter({hasText:'GitHub chưa sẵn sàng'}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);mode='anonymous';await page.locator('#reload').click();await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.locator('#workspace').isVisible(),false);
  const home = await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
  try{
