@@ -102,9 +102,12 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             raise ValueError("Invalid archive byte range")
         end=offset+size-1
         headers={**headers,"Range":f"bytes={offset}-{end}"}
+    doaj_discovery=(p.netloc=="doaj.org" and p.path.startswith("/api/v4/search/articles/")
+                    and media_types==("application/json",) and archive_range is None)
     try:
         addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)))
     except TimeoutError:
+        if not doaj_discovery:raise
         raise Unavailable("network_timeout","dns") from None
     if not addresses or len(addresses)>32:
         raise Unavailable("dns_denied")
@@ -117,24 +120,26 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             try:
                 sock=socket.create_connection((addresses[0],443),timeout=self.timeout)
             except TimeoutError:
+                if not doaj_discovery:raise
                 raise Unavailable("network_timeout","tcp_connect") from None
             try:self.sock=self._context.wrap_socket(sock,server_hostname=self.host)
             except TimeoutError:
                 sock.close()
+                if not doaj_discovery:raise
                 raise Unavailable("network_timeout","tls_handshake") from None
             except BaseException:sock.close();raise
-    doaj_discovery=(p.netloc=="doaj.org" and p.path.startswith("/api/v4/search/articles/")
-                    and media_types==("application/json",) and archive_range is None)
     timeout=doaj_idle_timeout() if doaj_discovery else 5
     conn=Pinned(p.hostname,443,timeout=timeout,context=ssl.create_default_context())
     try:
         try:
             conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
         except TimeoutError:
+            if not doaj_discovery:raise
             raise Unavailable("network_timeout","request_write") from None
         try:
             res=conn.getresponse()
         except TimeoutError:
+            if not doaj_discovery:raise
             raise Unavailable("network_timeout","response_headers") from None
         if res.status!=(206 if archive_range is not None else 200):
             raise Unavailable("http_"+str(res.status))
@@ -150,6 +155,7 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
         try:
             raw=res.read(limit+1)
         except TimeoutError:
+            if not doaj_discovery:raise
             raise Unavailable("network_timeout","response_body") from None
         if len(raw)>limit:raise Unavailable("response_limit")
         if archive_range is not None and len(raw)!=size:raise Unavailable("truncated_archive_range")
