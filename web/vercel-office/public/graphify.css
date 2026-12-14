@@ -137,13 +137,12 @@ summary { cursor: pointer; color: #e1d6ff; font-weight: 650; min-height: 44px; a
 .map-more { width: 100%; margin-top: .3rem; }
 .map-arrow { color: #d0d8ef; font-size: 1.25rem; font-weight: 760; }
 .map-arrow.inactive { visibility: hidden; }
-.inspection { container-type: inline-size; }
-@container (max-width: 36rem) {
+@media (max-width: 980px) {
   #map { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: .55rem; }
   .map-focus { grid-area: 1 / 1 / 2 / 3; min-height: 4.75rem; }
   .map-arrow { display: none; }
 }
-@container (max-width: 25rem) {
+@media (max-width: 560px) {
   #map { grid-template-columns: minmax(0,1fr); }
   .map-focus { grid-area: 1 / 1 / 2 / 2; }
   .map-lane h4::before { content: ""; flex: 0 0 .38rem; height: .38rem; border-radius: 50%; background: var(--lane); }
@@ -155,7 +154,7 @@ summary { cursor: pointer; color: #e1d6ff; font-weight: 650; min-height: 44px; a
 .legend span + span i { border-top: 2px dashed #eaba79; }
 .disclosure { margin-top: .85rem; }
 .disclosure > :not(summary) { margin-top: .65rem; }
-#context { display: block; min-width: 0; max-width: 100%; resize: vertical; font: .82rem/1.55 ui-monospace, monospace; }
+#context { display: block; min-width: 0; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; resize: vertical; font: .82rem/1.55 ui-monospace, monospace; }
 .primary {
   display: inline-flex; gap: .5rem; align-items: center; min-height: 44px; padding: .55rem .85rem;
   font-weight: 720; text-decoration: none; border-radius: .7rem; background: var(--coral); color: #261a24; border-color: transparent;
