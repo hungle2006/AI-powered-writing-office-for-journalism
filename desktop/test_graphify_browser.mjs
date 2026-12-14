@@ -24,16 +24,42 @@ let browser;try{
  mode='authenticated';await page.locator('#reload').click();await page.locator('#workspace').waitFor({state:'visible'});
  assert.equal(await page.locator('#selection-empty').isVisible(),true);
  assert.equal(await page.locator('#selection').isVisible(),false);
- assert.equal(await page.locator('.result').count(),12);
- await page.locator('#more-results').click();
- assert.equal(await page.locator('.result').count(),17);
+ const firstPage = await page.locator('.result strong').allTextContents();
+ assert.equal(firstPage.length,8);
+ const resultsBefore = await page.locator('#results').boundingBox();
+ assert.equal(await page.locator('#prev-results').isDisabled(),true);
+ await page.locator('#next-results').click();
+ const secondPage = await page.locator('.result strong').allTextContents();
+ assert.equal(secondPage.length,8);
+ assert.equal(secondPage.some(x=>firstPage.includes(x)),false);
+ assert.match(await page.locator('#count').innerText(),/9–16 \/ 17/);
+ assert.equal(await page.locator('.result').first().evaluate(e=>document.activeElement===e),true);
+ assert.ok((await page.locator('#results').boundingBox()).height<=resultsBefore.height+1);
+ await page.locator('#next-results').click();
+ assert.equal(await page.locator('.result').count(),1);
+ assert.equal(await page.locator('#next-results').isDisabled(),true);
+ assert.equal(await page.locator('#result-page').innerText(),'Trang 3/3');
+ await page.locator('#prev-results').click();
+ assert.deepEqual(await page.locator('.result strong').allTextContents(),secondPage);
+ await page.locator('.filters summary').click();
+ await page.locator('#group').selectOption('2');
+ assert.equal(await page.locator('#result-page').innerText(),'Trang 1/2');
+ await page.locator('#next-results').click();
+ assert.equal(await page.locator('.result').count(),6);
+ for(const width of [320,390,768,1366]){
+   await page.setViewportSize({width,height:844});
+   const pager=await page.locator('#result-pages').boundingBox();
+   assert.ok(pager.x>=0&&pager.x+pager.width<=width+1,'Pager overflow at '+width);
+ }
+ await page.locator('.filters summary').click();
  await page.getByRole('button',{name:'Điều phối',exact:true}).click();
  assert.equal(await page.locator('#search').inputValue(),'harness_runtime.py');
+ assert.equal(await page.locator('#result-pages').isVisible(),false);
  assert.equal(await page.locator('.result').count(),1);
  await page.locator('#search').fill('no-match-fixture');
  assert.match(await page.locator('#results').innerText(),/Không tìm thấy/);
  await page.locator('#reset-search').click();
- assert.equal(await page.locator('.result').count(),12);
+ assert.equal(await page.locator('.result').count(),8);
  await page.locator('#search').fill('Evidence');
  assert.equal(await page.locator('.result').count(),1);
  await page.locator('.result').click();
@@ -88,9 +114,25 @@ let browser;try{
    const shortcut=homePage.getByRole('link',{name:'Graphify Bản đồ mã nguồn'});
    assert.equal(await shortcut.count(),1);
    assert.equal(await shortcut.getAttribute('href'),'./graphify.html');
+   const team=homePage.getByRole('link',{name:'12 nhân sự Agent Intelligence Center'});
+   assert.equal(await team.count(),1);
+   assert.equal(await team.getAttribute('href'),'./intelligence.html');
+   for(const width of [320,390,768,1366]){
+     await homePage.setViewportSize({width,height:844});
+     const sizes=await homePage.locator('.dashboard-quick-links .dashboard-shortcut').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,h:r.height,w:r.width,left:r.left,right:r.right}}));
+     assert.equal(sizes.length,2);
+     assert.ok(sizes.every(s=>s.h>=44&&s.w>0&&s.left>=-1&&s.right<=width+1),'quick links outside viewport '+JSON.stringify(sizes));
+     assert.ok(Math.abs(sizes[0].top-sizes[1].top)<=1&&Math.abs(sizes[0].h-sizes[1].h)<=1&&Math.abs(sizes[0].w-sizes[1].w)<=1,'unaligned shortcuts '+JSON.stringify(sizes));
+   }
+   await homePage.setViewportSize({width:390,height:844});
    await shortcut.click();
    await homePage.waitForURL('**/graphify.html');
    await homePage.getByRole('heading',{name:'Bản đồ mã nguồn',exact:true}).waitFor();
+   await homePage.goto(origin+'/cloud.html');
+   const cloudCard=homePage.locator('.cloud-graphify-card');
+   assert.equal(await cloudCard.count(),1);
+   assert.equal(await cloudCard.getAttribute('href'),'./graphify.html');
+   assert.equal(await homePage.locator('.cloud-graphify-entry.desktop-download-banner').count(),0);
  }finally{await home.close()}
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.ok(calls.every(x=>JSON.stringify(x)==='{"action":"graphify_snapshot"}'));console.log('Graphify browser PASS: owner gate, graph search, dependency context, source link, mobile widths, error and revoked session')
 }finally{await browser?.close();await new Promise(r=>server.close(r))}

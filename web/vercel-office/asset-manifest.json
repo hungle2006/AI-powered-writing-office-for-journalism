@@ -198,8 +198,8 @@
     },
     {
       "path": "cloud-workspace-polish.css",
-      "size": 23496,
-      "sha1": "bc4e2c1ee7ba6a33f0ab3a2fa0bef7ddcfb0041b"
+      "size": 26710,
+      "sha1": "71963247d802907520696fe713df9a22eba12772"
     },
     {
       "path": "cloud-workspace.css",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 26741,
-      "sha1": "902b56f1953d41a91e8c207202360246ceb6fb6a"
+      "size": 27400,
+      "sha1": "23422c8754c5bdca12321cecbd053d9dbe175410"
     },
     {
       "path": "cloud.mjs",
@@ -223,8 +223,8 @@
     },
     {
       "path": "dashboard-overview.css",
-      "size": 8030,
-      "sha1": "313e12ea3e696c0fe37f57c372b39391bce76998"
+      "size": 9824,
+      "sha1": "6f3e995dcd9476f873e1292e3c65d6ba338cdf2b"
     },
     {
       "path": "details/atlas.glb",
@@ -393,18 +393,18 @@
     },
     {
       "path": "graphify.css",
-      "size": 11298,
-      "sha1": "c337dddb1d3e4758c5c27ec5044bbda9e167eaf3"
+      "size": 11659,
+      "sha1": "6cba65faa1f4ad037ec0118cbb7a2e25c56b908c"
     },
     {
       "path": "graphify.html",
-      "size": 7505,
-      "sha1": "364f64985f3262087aab8dcdefe77452de9e02a2"
+      "size": 7884,
+      "sha1": "0d09c86163b267c9b69dfe6c3892f8586f0d5963"
     },
     {
       "path": "graphify.mjs",
-      "size": 12522,
-      "sha1": "fe9ad8a1df80de280c024ccaec5dce668456150a"
+      "size": 13014,
+      "sha1": "d9a19b2538124d3990fb5ff905b0785493c6589d"
     },
     {
       "path": "harness-citation-review.mjs",
@@ -498,8 +498,8 @@
     },
     {
       "path": "index.html",
-      "size": 24970,
-      "sha1": "534327a8f2be057897781e67657779fbec823ef7"
+      "size": 26020,
+      "sha1": "6b64d1160b19dc7e7eb322e4a0fa47f827c91821"
     },
     {
       "path": "intelligence.css",
