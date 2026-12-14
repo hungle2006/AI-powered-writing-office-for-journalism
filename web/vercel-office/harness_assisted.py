@@ -19,6 +19,67 @@ OFFLINE_TOOLS = ('statistics', 'evidence', 'knowledge', 'review')
 RESEARCH = {'science', 'research', 'journalism', 'verification'}
 
 
+def checkpoint_experience(workflow, task_id, project, now):
+    """Distill a bounded operational observation; never infer a scientific truth.
+
+    A successful descriptive calculation must reproduce its entire saved result.
+    Other outcomes are candidates with unknown cause, not verified lessons.
+    No external calls, source retention, model summaries or automatic retries.
+    """
+    node = next((n for n in workflow['nodes'] if n['task_id'] == task_id), None)
+    require(node is not None, 'Checkpoint unavailable', 404)
+    result = node.get('result')
+    require(node['state'] in ('completed', 'failed', 'retryable_error') and isinstance(result, dict),
+            'Only a settled checkpoint can propose experience', 409)
+    require(workflow['project_id'] == project['id'], 'Checkpoint project mismatch', 403)
+    spec = node['input']
+    status = 'candidate'
+    cause = None
+    validation = {'method': 'recorded_outcome_only', 'scientific_truth': False}
+    strategy = 'Review the saved checkpoint and its evidence before choosing another action.'
+    category = 'unclassified'
+    error = node.get('error_code') or result.get('error')
+    if node['state'] == 'completed':
+        category = 'recorded_completion'
+        if node['kind'] == 'tool' and node['tool'] == 'statistics' and spec['parameters'].get('method', 'descriptive') == 'descriptive':
+            from scientific_runtime import run
+            from harness_contract import parameters
+            parameters(node['role'], 'statistics', spec['parameters'])
+            # Replay only the offline algorithm; no model/network dispatch.
+            replay = run({'revision': workflow['project_revision']},
+                         {'operation': 'statistics', 'parameters': spec['parameters']})
+            saved = result.get('scientific')
+            # JS/D1 JSON normalizes 4.0 to 4. Compare numeric values exactly,
+            # while rejecting boolean substitutions and missing/extra fields.
+            require(isinstance(saved, dict) and saved == replay and all(
+                type(saved[key]) is not bool for key, value in replay.items()
+                if type(value) in (int, float)), 'Calculation checkpoint failed replay', 409)
+            status = 'replay_validated'
+            validation = {'method': 'descriptive_statistics_replay', 'result_sha256': digest(saved),
+                          'scientific_truth': False, 'ai_calls': 0, 'network_calls': 0}
+            strategy = 'Use the bounded statistics tool on explicitly supplied numeric data; preserve units and report its limitations.'
+            category = 'reproducible_calculation'
+    elif error == 'outcome_unknown':
+        category = 'unknown_outcome'
+        strategy = 'Hold this request; reconcile its existing ledger. Do not automatically resend it.'
+    else:
+        diagnostic = result.get('diagnostic') or {}
+        code = diagnostic.get('code') if isinstance(diagnostic, dict) else None
+        # Observed codes classify symptoms; they do not establish root causes.
+        category = {'rate_limit': 'provider_rate_limit', 'quota_exhausted': 'quota',
+                    'provider_unavailable': 'provider_unavailable', 'token_limit': 'output_limit'}.get(code, 'unclassified_failure')
+    source = {'workflow_id': workflow['workflow_id'], 'task_id': task_id,
+              'task_version': node['version'], 'checkpoint_sha256': digest(result)}
+    return {'schema': 'office.experience.v1', 'version': 1, 'agent_id': node['role'],
+            'project_id': workflow['project_id'], 'task_type': node.get('tool') or 'model',
+            'outcome': node['state'], 'failure_category': category, 'verified_cause': cause,
+            'problem': 'Recorded workflow outcome; no root cause inferred.', 'strategy': strategy,
+            'preconditions': ['Same task type and existing tool permissions', 'Explicit approved inputs'],
+            'validation_evidence': validation, 'source': source, 'status': status,
+            'retention_seconds': 7 * 86400,
+            'limitation': 'Operational observation only; not an approved skill or independently verified scientific evidence.'}
+
+
 def _native_query_terms(value):
     """Reject obvious no-op follow-ups, including Vietnamese accent variants."""
     folded = unicodedata.normalize('NFD', value.lower().replace('đ', 'd'))

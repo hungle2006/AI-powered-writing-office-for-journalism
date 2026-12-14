@@ -67,5 +67,6 @@ def snapshot(role, catalogue, overview):
         'capabilities': {key: catalogue[key] for key in
                          ('enabled', 'assisted', 'recovery', 'role_context', 'tool_advice')},
         'tools': catalogue['tools'],
-        'learning': {'experience_engine': 'not_implemented',
+        'learning': {'experience_engine': ('explicit_checkpoint_preview_and_scoped_memory'
+                                          if catalogue['experience_learning'] else 'disabled'),
                      'skill_lifecycle': 'not_implemented', 'controlled_comparison': 'not_measured'}}

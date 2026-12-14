@@ -58,6 +58,42 @@ class Harness(unittest.TestCase):
   with self.assertRaises(account.Problem):
    account.dispatch_account({'action':'ai_account_harness_intelligence'},None,lambda *a,**k:{},ENV,lambda:NOW,self.adapter)
   self.assertEqual(self.invocations,[])
+ def test_experience_exact_approval_dedupe_and_real_context_reuse(self):
+  self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}}])
+  self.step('stats')
+  prepared=self.api('experience_preview',workflow_id=self.wid,task_id='stats')
+  self.assertEqual(prepared['record']['status'],'replay_validated')
+  self.assertEqual(prepared['record']['validation_evidence']['ai_calls'],0)
+  self.assertIsNone(prepared['record']['verified_cause'])
+  self.assertEqual(self.api('memory_list',project_id=PID)['memories'],[])
+  with self.assertRaises(account.Problem):self.api('experience_save',workflow_id=self.wid,task_id='stats',record_sha256='0'*64)
+  saved=self.api('experience_save',workflow_id=self.wid,task_id='stats',record_sha256=prepared['record_sha256'])
+  self.assertTrue(saved['saved'])
+  self.assertTrue(self.api('experience_save',workflow_id=self.wid,task_id='stats',record_sha256=prepared['record_sha256'])['deduplicated'])
+  key=saved['memory_id']
+  self.assertEqual(len(self.api('memory_list',project_id=PID)['memories']),1)
+  self.create([{'id':'reuse','role':'leo','kind':'model','memory_ids':[key],'instruction':'Review the selected operational experience.'}])
+  preview=self.preview('reuse')['preview']
+  self.assertEqual(preview['context']['selected_memory'][0]['memory_id'],key)
+  self.assertIn('office.experience.v1',preview['payload']['task'])
+  self.create([{'id':'wrong','role':'mia','kind':'model','memory_ids':[key]}])
+  with self.assertRaises(account.Problem):self.preview('wrong')
+  self.assertEqual(self.invocations,[])
+  self.api('memory_put',project_id=PID,memory_id=key,version=1,scope='agent',agent_id='leo',title='Edited',content='Owner edited note',ttl=60)
+  # Retention never silently overwrites an edited note with the same ID.
+  with self.assertRaises(account.Problem):
+   self.api('experience_save',workflow_id=prepared['record']['source']['workflow_id'],task_id='stats',record_sha256=prepared['record_sha256'])
+ def test_experience_rejects_unsettled_and_cross_owner_checkpoints(self):
+  self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}}])
+  with self.assertRaises(account.Problem):self.api('experience_preview',workflow_id=self.wid,task_id='stats')
+  self.step('stats')
+  with self.assertRaises(account.Problem):
+   account.dispatch_account({'action':'ai_account_harness_experience_preview','workflow_id':self.wid,'task_id':'stats'},'other',self.bridge,ENV,lambda:NOW,self.adapter)
+  wf=self.api('get',workflow_id=self.wid)['workflow'];wf['nodes'][0]['result']['scientific']['mean']=999
+  from harness_assisted import checkpoint_experience
+  with self.assertRaises(EngineProblem):checkpoint_experience(wf,'stats',{'id':PID},NOW)
+  with self.assertRaises(account.Problem):
+   account.dispatch_account({'action':'ai_account_harness_experience_preview','workflow_id':self.wid,'task_id':'stats'},'fixture',self.bridge,{**ENV,'OFFICE_HARNESS_EXPERIENCE_DISABLED':'1'},lambda:NOW,self.adapter)
  def test_render_and_crossref_run_from_one_approved_batch_without_model(self):
   import harness_render
   env={**ENV,'OFFICE_LIVE_SEARCH_ENABLED':'1','OFFICE_LIVE_RENDER_SEARCH_ENABLED':'1',
