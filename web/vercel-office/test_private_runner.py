@@ -108,8 +108,19 @@ class RunnerTest(unittest.TestCase):
                     self.fail("Unexpected upstream call")
                 self.assertEqual(r.dispatch("search_runner_result",d,OWNER,ENV,transport,clock=lambda:9),
                                  {"status":expected,"run_id":42})
-        with self.assertRaises(r.RunnerProblem):
-            r.dispatch("search_runner_result",d,OWNER,ENV,lambda *a:self.fail("Expired approval must not call GitHub"),clock=lambda:10)
+
+    def test_expired_approval_is_not_a_terminal_job_state(self):
+        bound={"owner":OWNER,"repo":"owner/private","sha":"b"*40,"run":42,
+               "query_sha256":"c"*64,"expires":10}
+        key=bytes.fromhex("a"*64)
+        for action in ("search_runner_result","search_runner_cancel"):
+            for changes,code in (({},410),({"owner":"other"},403),({"sha":"d"*40},403),({"repo":"owner/other"},403)):
+                with self.subTest(action=action,changes=changes),self.assertRaises(r.RunnerProblem) as err:
+                    ticket=r.seal({**bound,**changes},key)
+                    d={"action":action,"expected_owner":OWNER,"consent":True,"ticket":ticket}
+                    r.dispatch(action,d,OWNER,ENV,lambda *a:self.fail("Invalid or expired approval must not call GitHub"),clock=lambda:10)
+                self.assertEqual(err.exception.status,code)
+                if code==410:self.assertIn("chưa xác định trạng thái job",str(err.exception))
 
     def test_runner_artifact_must_be_for_this_run_and_match_reported_digest(self):
         query_hash="c"*64
