@@ -36,14 +36,23 @@ export async function researchRunnerJournal(db,env,owner,d,now){
    RETURNING attempt_id`,owner,destination_sha256,workflow_sha,query_sha256,upstream_run_id,now).first();
   return {claimed:!!row};
  }
+ if(d.action==='research_runner_checkpoint_recover'){
+  exact('destination_sha256','workflow_sha');
+  if(!sha256(d.destination_sha256)||!gitSha(d.workflow_sha))fail(400,'Checkpoint không hợp lệ');
+  const checkpoint=await q(`SELECT dispatch_state,upstream_run_id,expires_at,
+    CASE WHEN dispatch_state='run_known' THEN query_sha256 ELSE NULL END AS query_sha256
+   FROM research_runner_checkpoints WHERE owner_id=? AND destination_sha256=?
+    AND workflow_sha=? AND expires_at>?`,owner,d.destination_sha256,d.workflow_sha,now).first();
+  return {checkpoint};
+ }
  if(d.action==='research_runner_checkpoint_finish'){
   exact('attempt_id','upstream_run_id');
   if(!sha256(d.attempt_id)||!Number.isSafeInteger(d.upstream_run_id)||d.upstream_run_id<=0)fail(400,'Biên nhận runner không hợp lệ');
   const row=await q(`UPDATE research_runner_checkpoints
    SET dispatch_state='run_known',upstream_run_id=?
    WHERE owner_id=? AND attempt_id=? AND dispatch_state='unknown' AND expires_at>?
-   RETURNING upstream_run_id`,d.upstream_run_id,owner,d.attempt_id,now).first();
-  return {recorded:!!row};
+   RETURNING expires_at`,d.upstream_run_id,owner,d.attempt_id,now).first();
+  return row?{recorded:true,expires_at:row.expires_at}:{recorded:false};
  }
  if(d.action!=='research_runner_checkpoint_claim')fail(400,'Thao tác checkpoint không hợp lệ');
  exact('attempt_id','destination_sha256','workflow_sha','query_sha256');
