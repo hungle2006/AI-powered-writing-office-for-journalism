@@ -48,6 +48,22 @@ class FullTextTests(unittest.TestCase):
   for raw in (xml(license_url='https://creativecommons.org/licenses/by-nc/4.0/'),xml(license_url='https://example.org/claims-open'),xml(ident='PMC123'),xml().replace(b'license xlink:href=',b'license-copy xlink:href=').replace(b'</license>',b'</license-copy>')):
    with self.assertRaises(EngineProblem):parse_xml(raw,PMCID)
   self.assertIn('publicdomain/zero/1.0',parse_xml(xml(license_url='https://creativecommons.org/publicdomain/zero/1.0/'),PMCID)[2])
+ def test_license_receipt_rejects_conflicts_and_keeps_equivalent_declarations(self):
+  for alternate in (
+    b'https://creativecommons.org/publicdomain/zero/1.0/',
+    b'https://creativecommons.org/licenses/by/3.0/',
+    b'https://creativecommons.org/licenses/by-nc/4.0/',
+  ):
+   for edited in (
+     xml().replace(b'<license-p>',b'<license-p><ext-link xlink:href="'+alternate+b'"/>'),
+     xml().replace(b'<license xlink:href=',b'<license href="'+alternate+b'" xlink:href='),
+   ):
+    with self.subTest(alternate=alternate):
+     with self.assertRaises(EngineProblem) as error:
+      parse_xml(edited,PMCID)
+     self.assertEqual(error.exception.status,422)
+  duplicate=xml().replace(b'<license-p>',b'<license-p><ext-link href="https://creativecommons.org/licenses/by/4.0"/>')
+  self.assertEqual(parse_xml(duplicate,PMCID)[2],'https://creativecommons.org/licenses/by/4.0/')
  def test_external_dtd_never_loaded_and_entity_subsets_rejected(self):
   raw=xml().replace(b'<article xmlns',b'<!DOCTYPE article PUBLIC "JATS article" "https://example.org/never-fetched.dtd"><article xmlns')
   with patch('scientific_fulltext.build_opener',side_effect=AssertionError('DTD fetch')):self.assertEqual(parse_xml(raw,PMCID)[1],'Computational education methods')
