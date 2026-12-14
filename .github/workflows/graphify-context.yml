@@ -37,7 +37,9 @@ jobs:
           node web/vercel-office/test_graphify_web.mjs
           python web/vercel-office/build_ui.py
       - name: Export website graph
-        run: python scripts/graphify_web_export.py
+        run: |
+          python scripts/graphify_web_export.py
+          PYTHONPATH=web/vercel-office python -c 'import json; from graphify_gateway import validate; validate(json.load(open("graphify-out/website.json")))'
       - name: Agent context
         run: |
           cat graphify-out/AGENT_CONTEXT.md
