@@ -1,0 +1,28 @@
+name: NCBI PMC open-access XML fixture
+on:
+  pull_request:
+    paths:
+      - 'scripts/smoke_pmc_oai.py'
+      - 'web/vercel-office/ncbi_pmc_oai.py'
+      - '.github/workflows/pmc-oai-public-fixture.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ncbi-pmc-oai-public-fixture
+  cancel-in-progress: false
+jobs:
+  one-open-access-record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      PYTHONPATH: web/vercel-office
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/smoke_pmc_oai.py --self-test
+      - run: python scripts/smoke_pmc_oai.py

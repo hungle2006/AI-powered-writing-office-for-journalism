@@ -53,6 +53,62 @@ class GatewayTests(unittest.TestCase):
                          {"OFFICE_SEARCH_TOKEN":"short"}):
             with self.assertRaises(g.Problem):g.configuration({**env,**override})
 
+    def test_ncbi_explicit_destination_and_lease_before_any_fetch(self):
+        from unittest.mock import patch
+        from ncbi_pmc_oai import FLAG
+        env={**ENV,"OFFICE_LIVE_SEARCH_ENABLED":"1"}
+        target="pmc-ncbi:PMC9992853"
+        request=self.request("search_live_read",target=target)
+        bridge=Mock()
+        with patch("ncbi_pmc_oai.fetch_record") as fetch,patch("ncbi_pmc_oai.extract_record") as extract:
+            for data,settings,status in (
+                (request,env,503),({**request,"consent":False},{**env,FLAG:"1"},409),
+                ({**request,"expected_owner":"wrong"},{**env,FLAG:"1"},409),
+                ({**request,"target":"pmc-ncbi:PMC0"},{**env,FLAG:"1"},400),
+            ):
+                with self.subTest(status=status),self.assertRaises(g.Problem) as err:
+                    g.dispatch(data,"session",bridge,auth,settings)
+                self.assertEqual(err.exception.status,status)
+            bridge.assert_not_called()
+            fetch.assert_not_called()
+            bridge.return_value={"claimed":False}
+            with self.assertRaises(g.Problem) as err:
+                g.dispatch(request,"session",bridge,auth,{**env,FLAG:"1"})
+            self.assertEqual(err.exception.status,429)
+            fetch.assert_not_called()
+            self.assertEqual(bridge.call_args.args,("ncbi_pmc_lease_claim",))
+            bridge.reset_mock()
+            bridge.side_effect=[{"claimed":True},{"released":True}]
+            fetch.return_value=b"approved public XML fixture"
+            extract.return_value=("Education","https://creativecommons.org/licenses/by/4.0/",
+                "Education excerpt",[{"start":0,"text":"Education excerpt"}],[])
+            result=g.dispatch(request,"session",bridge,auth,{**env,FLAG:"1"})
+            fetch.assert_called_once_with("PMC9992853")
+            self.assertEqual([c.args[0] for c in bridge.call_args_list],["ncbi_pmc_lease_claim","ncbi_pmc_lease_finish"])
+            self.assertEqual(bridge.call_args_list[0].kwargs,bridge.call_args_list[1].kwargs)
+            self.assertEqual(result["storage"],"none")
+            self.assertEqual(result["receipt"]["method"],"ncbi_pmc_oai_getrecord")
+
+    def test_ncbi_sql_lease_keeps_global_slot_and_stale_release_cannot_unlock(self):
+        import re
+        import sqlite3
+        from pathlib import Path
+        worker=Path(__file__).resolve().parents[2]/"backend/cloudflare"
+        source=(worker/"worker-google.mjs").read_text()
+        claim=re.search(r"`(INSERT INTO office_ncbi_pmc_lease[^`]+)`",source)[1]
+        finish=re.search(r"`(UPDATE office_ncbi_pmc_lease[^`]+)`",source)[1]
+        with sqlite3.connect(":memory:") as db:
+            db.executescript((worker/"migration-ncbi-pmc-lease.sql").read_text())
+            self.assertEqual(db.execute(claim,("one","a",290,100)).fetchone(),(1,))
+            self.assertIsNone(db.execute(claim,("two","b",291,101)).fetchone())
+            self.assertIsNone(db.execute(finish,(102,"two","a",101)).fetchone())
+            self.assertEqual(db.execute(finish,(102,"one","a",101)).fetchone(),(1,))
+            self.assertIsNone(db.execute(claim,("two","b",291,101)).fetchone())
+            self.assertEqual(db.execute(claim,("two","b",292,102)).fetchone(),(1,))
+            self.assertIsNone(db.execute(finish,(104,"one","a",103)).fetchone())
+            self.assertIsNone(db.execute(claim,("one","c",480,290)).fetchone())
+            self.assertEqual(db.execute(claim,("one","c",482,292)).fetchone(),(1,))
+
     def test_fixed_https_origin(self):
         for url in ("http://search.example.org","https://search.example.org/path","https://user@search.example.org","https://127.0.0.1","https://search.example.org:8443","https://search.internal"):
             with self.assertRaises(g.Problem):g.configuration({**ENV,"OFFICE_SEARCH_URL":url})
