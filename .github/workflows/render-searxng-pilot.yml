@@ -1,0 +1,35 @@
+name: Render SearXNG pilot
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/render-searxng-pilot.yml'
+      - 'services/search_engine/render_pilot/**'
+permissions:
+  contents: read
+jobs:
+  offline-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Contract tests without Internet search
+        working-directory: services/search_engine/render_pilot
+        run: python3 -m unittest -v
+      - name: Boot protected image and verify the search port is not externally bound
+        run: |
+          set -euo pipefail
+          docker build -t office-render-pilot -f services/search_engine/render_pilot/Dockerfile services/search_engine
+          token="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$token"
+          docker run -d --name office-render-pilot --memory 512m --cpus 1 \
+            --security-opt no-new-privileges -p 127.0.0.1:18081:10000 -p 127.0.0.1:18082:8888 \
+            -e OFFICE_PILOT_TOKEN="$token" office-render-pilot
+          trap 'docker rm -f office-render-pilot >/dev/null 2>&1 || true' EXIT
+          curl --fail --retry 16 --retry-all-errors --retry-delay 2 --max-time 4 http://127.0.0.1:18081/healthz
+          test "$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"query":"never sent"}' http://127.0.0.1:18081/v1/discovery)" = 401
+          test "$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:18081/v1/discovery)" = 400
+          if curl -fsS --max-time 3 http://127.0.0.1:18082/ >/dev/null; then
+            echo 'Internal server was publicly bound'; exit 1
+          fi
