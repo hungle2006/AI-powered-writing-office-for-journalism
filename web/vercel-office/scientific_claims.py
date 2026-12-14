@@ -93,7 +93,9 @@ def claim_audit(draft, sources, *, references, trace):
                 status = "needs_human_review"
                 reasons.append("semantic_support_not_established")
             if any(row["status"] == "numeric_context_requires_review" for row in rows):
-                status = "needs_human_review"
+                # Report the mismatch without obscuring an unresolved source.
+                if status == "supported":
+                    status = "needs_human_review"
                 reasons.append("explicit_numeric_context_mismatch")
             if (CAUSAL.search(clean) and any(ASSOCIATION.search(source_index[ident]) for ident in usable)
                     and len(exact) != len(usable)):
