@@ -52,7 +52,7 @@ test('Eva checkpoint shows warnings first, exact excerpts as text, and no approv
  const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}})};
  const root=doc.createElement('div');
  const report={
-  citation_audit:{warning_lines:1,warnings:[{line:3,reasons:['numeric_clause_without_source_id']}]},
+  citation_audit:{warning_lines:1,warnings:[{line:3,reasons:['numeric_clause_without_source_id','conflicting_source_identity']}]},
   numeric_trace:{truncated:true,items:[
    {line:2,value:'25',status:'literal_match',matches:[]},
    {line:4,value:'25',status:'numeric_context_requires_review',context_warnings:['different_explicit_unit','missing_explicit_percent_unit','different_explicit_as_of_date','different_explicit_population','different_explicit_sample_size','different_explicit_denominator'],
@@ -64,7 +64,7 @@ test('Eva checkpoint shows warnings first, exact excerpts as text, and no approv
  const content=el=>[el.textContent,...el.children.flatMap(content)];
  const text=content(root).join('|');
  assert.match(text,/Bản nháp vẫn cần người duyệt/);
- assert.match(text,/Dòng 3.*thiếu mã trích dẫn/);
+ assert.match(text,/Dòng 3.*thiếu mã trích dẫn.*Cùng mã trích dẫn có nhiều đoạn nguồn khác nhau/);
  assert.match(text,/Dòng 4.*khác đơn vị.*thiếu đơn vị phần trăm.*khác ngày chốt số liệu.*<em>25 years<\/em>.*Dòng 5.*Không thấy.*Dòng 2.*chưa xác minh/);
  assert.match(text,/đã được giới hạn/);
  assert.match(text,/khác đối tượng được ghi rõ.*khác cỡ mẫu được ghi rõ.*khác mẫu số được ghi rõ/);

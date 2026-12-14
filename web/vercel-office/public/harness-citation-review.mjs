@@ -51,6 +51,7 @@ export function renderDraftCitations(container,refs){
 
 const citationReasons=new Map([
  ['unknown_source_id','Mã trích dẫn không có trong nguồn đã lưu'],
+ ['conflicting_source_identity','Cùng mã trích dẫn có nhiều đoạn nguồn khác nhau'],
  ['source_missing_excerpt','Nguồn không có đoạn trích'],
  ['numeric_line_without_source_id','Dòng có số liệu nhưng thiếu mã trích dẫn'],
  ['numeric_clause_without_source_id','Mệnh đề có số liệu nhưng thiếu mã trích dẫn'],

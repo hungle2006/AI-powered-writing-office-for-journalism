@@ -93,6 +93,18 @@ class ClaimReviewTests(unittest.TestCase):
         self.assertEqual(claim["verification_status"], "unverifiable")
         self.assertIn("conflicting_source_identity", claim["reasons"])
 
+    def test_structural_warning_is_independent_of_duplicate_source_order(self):
+        draft = "Measured 20 kg [S1]."
+        versions = [("S1", "One", "Measured 20 kg."), ("S1", "Other", "")]
+        for pair in (versions, versions[::-1]):
+            with self.subTest(first=pair[0][1]):
+                audit, _ = review_with_claims(draft, pair)
+                self.assertEqual(audit["warning_lines"], 1)
+                self.assertEqual(audit["warnings"], [
+                    {"line": 1, "reasons": ["conflicting_source_identity"]}])
+        audit, _ = review_with_claims(draft, [versions[0], versions[0]])
+        self.assertEqual(audit["warning_lines"], 0)
+
     def test_conflicting_source_cannot_supply_numeric_witness_in_either_order(self):
         versions = [
             ("S1", "One", "Measured 20 kg."),
