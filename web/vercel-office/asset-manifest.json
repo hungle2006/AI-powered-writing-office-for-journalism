@@ -503,18 +503,18 @@
     },
     {
       "path": "intelligence.css",
-      "size": 2938,
-      "sha1": "d59fd2519d19dcbe7fb8bf930fdecd96dea7fb04"
+      "size": 13128,
+      "sha1": "50d717b514a31d020408b0342038001d64260e3d"
     },
     {
       "path": "intelligence.html",
-      "size": 2693,
-      "sha1": "1afd2edabe039d501cdeaea3b456719c26aca51e"
+      "size": 5399,
+      "sha1": "42a90acee0d53de3c4c4aa0cd140332a1a5db66c"
     },
     {
       "path": "intelligence.mjs",
-      "size": 5499,
-      "sha1": "a440a9a558f11771f4215798ad9a45168afd1cf3"
+      "size": 10121,
+      "sha1": "b2bbdc54bf7c3efef439eabf1fa33a2c96a4c1dd"
     },
     {
       "path": "live-ai.css",

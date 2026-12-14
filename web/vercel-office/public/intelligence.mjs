@@ -1,55 +1,44 @@
 import {stateLabel} from './harness-state.mjs?v=background-pilot-1';
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-let snapshot=null,selected='atlas',loading=false;
-const date=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short'});
-function clear(){snapshot=null;$('workspace').hidden=true;$('roster').replaceChildren();$('profile').replaceChildren();$('tasks').replaceChildren();$('metrics').replaceChildren();}
+let snapshot=null,selected='atlas',loading=false,view='overview',page=0,generation=0;
+const PAGE_SIZE=6,views=['overview','work','tools','learning'];
+const date=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'});
+const nf=new Intl.NumberFormat('vi-VN');
+const tones={atlas:'teal',sofia:'teal',leo:'violet',noah:'violet',oliver:'teal',kai:'teal',mia:'peach',eva:'violet',emma:'peach',luna:'peach',hugo:'violet',iris:'peach'};
+function status(text,state){$('status').textContent=text;$('status').parentElement.dataset.state=state;}
+function clear(){generation++;snapshot=null;$('workspace').hidden=true;for(const id of ['roster','profile','tasks','metrics','tools','policies','agent-stats'])$(id).replaceChildren();for(const id of ['agent-name','agent-role','agent-avatar','roster-count','work-count','task-count','page-number','learning-status'])$(id).textContent='';$('pagination').hidden=true;}
 function fact(list,label,value){list.append(el('dt',label),el('dd',value));}
+const agentRows=()=>snapshot.tasks.filter(t=>t.agent_id===selected);
+const fold=s=>String(s).toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d');
+function avatar(p,cls='avatar'){const a=el('span',p.name.slice(0,1),cls);a.dataset.tone=tones[p.agent_id]||'teal';a.setAttribute('aria-hidden','true');return a}
 function renderRoster(){
- const query=$('filter').value.trim().toLocaleLowerCase();$('roster').replaceChildren();
- for(const p of snapshot.profiles.filter(p=>(p.name+' '+p.role).toLocaleLowerCase().includes(query))){
-  const b=el('button');b.type='button';b.setAttribute('aria-pressed',String(selected===p.agent_id));
-  b.append(el('strong',p.name),el('small',p.role));b.onclick=()=>{selected=p.agent_id;render();$('agent-name').focus();};$('roster').append(b);
- }
- if(!$('roster').children.length)$('roster').append(el('p','Không có nhân sự phù hợp.'));
+ const q=fold($('filter').value.trim()),profiles=snapshot.profiles.filter(p=>fold(p.name+' '+p.role).includes(q));$('roster').replaceChildren();$('roster-count').textContent=profiles.length+'/'+snapshot.profiles.length;
+ for(const p of profiles){const b=el('button');b.type='button';b.setAttribute('aria-pressed',String(selected===p.agent_id));const copy=el('span',undefined,'roster-copy');copy.append(el('strong',p.name),el('small',p.role));b.append(avatar(p),copy);b.onclick=()=>{selected=p.agent_id;page=0;render();$('agent-name').focus();};$('roster').append(b);}
+ if(!profiles.length)$('roster').append(el('p','Không có nhân sự phù hợp.','roster-empty'));
+}
+function setView(next){if(!views.includes(next))return;view=next;for(const v of views){$('view-'+v).hidden=v!==view;document.querySelector('[data-view="'+v+'"]').setAttribute('aria-pressed',String(v===view));}if(snapshot&&view==='work')renderTasks();}
+function usageText(usage){const parts=[];if(usage)for(const key of ['prompt_tokens','completion_tokens','total_tokens','input_tokens','output_tokens'])if(Number.isFinite(usage[key])&&usage[key]>=0)parts.push(key+': '+usage[key]);return parts.length?parts.join(' · '):'Chưa có số token được ghi nhận.'}
+function renderTasks(){
+ const rows=agentRows().filter(t=>!$('state').value||t.state===$('state').value);const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));page=Math.max(0,Math.min(page,pages-1));const start=page*PAGE_SIZE;$('task-count').textContent=rows.length?nf.format(start+1)+'–'+nf.format(Math.min(start+PAGE_SIZE,rows.length))+' / '+nf.format(rows.length)+' bước':'0 bước';$('tasks').replaceChildren();
+ for(const t of rows.slice(start,start+PAGE_SIZE)){const row=el('article',undefined,'task'),top=el('div',undefined,'task-top'),state=el('span',stateLabel(t.state),'task-state');if(['completed','failed','retryable_error','waiting_approval'].includes(t.state))state.classList.add(t.state);top.append(el('h4',t.goal||'Công việc chưa có tiêu đề'),state);row.append(top);row.append(el('p',[t.tool||t.kind||'Bước công việc',Number.isFinite(t.timestamp)&&t.timestamp>0?date.format(new Date(t.timestamp*1000)):null].filter(Boolean).join(' · '),'task-meta'));if(t.error_code)row.append(el('p','Chẩn đoán: '+t.error_code,'error'));const details=el('details');details.append(el('summary','Chi tiết checkpoint & token'),el('p','Task: '+t.task_id),el('p','Workflow '+t.workflow_id+' · phiên bản '+t.version),el('p',usageText(t.usage)));row.append(details);$('tasks').append(row)}
+ if(!rows.length)$('tasks').append(el('p','Chưa có công việc phù hợp trong phạm vi lịch sử này.','empty'));
+ $('pagination').hidden=pages===1;$('prev').disabled=page===0;$('next').disabled=page>=pages-1;$('page-number').textContent='Trang '+(page+1)+' / '+pages;
 }
 function render(){
  const p=snapshot.profiles.find(p=>p.agent_id===selected);if(!p)return;
- renderRoster();$('agent-name').textContent=p.name;$('agent-role').textContent=p.role;$('profile').replaceChildren();
- const instructions=el('section',undefined,'panel');instructions.append(el('h3','Trách nhiệm và hướng dẫn'));
- instructions.append(el('p',p.responsibility));
- const policy=el('dl',undefined,'facts');
- fact(policy,'Bộ nhớ','Chỉ dự án hiện tại, đúng nhân sự và phiên; chọn rõ memory_ids trước khi gửi.');
- fact(policy,'Ngữ cảnh',p.context_policy.focus);
- fact(policy,'Ngân sách',p.resource_budget.workflow_tasks_max+' bước / workflow · tối đa '+p.resource_budget.parallel_max+' bước song song · checkpoint '+p.resource_budget.checkpoint_bytes_max+' byte.');
- fact(policy,'Model','Hạn mức từ token_policy và kết nối Free Only được duyệt trên máy chủ.');
- fact(policy,'Thực thi mã','Terminal và mã tùy ý bị khóa.');
- fact(policy,'Đánh giá','Checkpoint hoàn thành chưa chứng minh dữ liệu đúng; bản nháp cần duyệt.');
- instructions.append(policy);$('profile').append(instructions);
- const tools=el('section',undefined,'panel');tools.append(el('h3','Quyền công cụ do máy chủ xác minh'));
- for(const id of p.tool_permissions){const t=snapshot.tools.find(t=>t.tool_id===id);tools.append(el('span',id+' · '+(t?.available?'đã cấu hình':'chưa bật'),'tool'));}
- tools.append(el('p','Đã cấu hình không đồng nghĩa gọi nguồn thành công. Mỗi lần thực thi vẫn kiểm tra quyền, phê duyệt và hạn mức.'));$('profile').append(tools);
- const rows=snapshot.tasks.filter(t=>t.agent_id===selected&&(!$('state').value||t.state===$('state').value));$('tasks').replaceChildren();
- for(const t of rows){
-  const row=el('article',undefined,'task');row.append(el('h4',t.goal),el('p',t.task_id+' · '+stateLabel(t.state)),el('small','Workflow '+t.workflow_id+' · phiên bản '+t.version));
-  if(t.error_code)row.append(el('p','Chẩn đoán: '+t.error_code));
-  const usage=t.usage;if(usage){const parts=[];for(const key of ['prompt_tokens','completion_tokens','total_tokens'])if(Number.isFinite(usage[key]))parts.push(key+': '+usage[key]);row.append(el('p',parts.length?parts.join(' · '):'Chưa có số token được ghi nhận.'));}else row.append(el('p','Chưa có số token được ghi nhận.'));
-  $('tasks').append(row);
- }
- if(!rows.length)$('tasks').append(el('p','Chưa có công việc phù hợp trong phạm vi lịch sử này.'));
+ renderRoster();$('agent-name').textContent=p.name;$('agent-role').textContent=p.role;$('agent-avatar').textContent=p.name.slice(0,1);$('agent-avatar').dataset.tone=tones[p.agent_id]||'teal';$('profile').replaceChildren();$('tools').replaceChildren();$('policies').replaceChildren();
+ const instructions=el('section',undefined,'panel');instructions.append(el('h3','Nhiệm vụ chính'),el('p',p.responsibility,'responsibility'));const info=el('dl',undefined,'facts');fact(info,'Trọng tâm ngữ cảnh',p.context_policy.focus);fact(info,'Bộ nhớ','Dự án hiện tại, đúng phạm vi nhân sự và phiên; chọn ghi nhớ trước khi gửi.');instructions.append(info);$('profile').append(instructions);
+ const rows=agentRows(),counts=[['Bước đã lưu',rows.length],['Đã ghi nhận kết quả',rows.filter(t=>t.state==='completed').length],['Lỗi / cần kiểm tra',rows.filter(t=>['failed','retryable_error'].includes(t.state)).length]];$('work-count').textContent=nf.format(rows.length);$('agent-stats').replaceChildren(...counts.map(([label,n])=>{const b=el('div',undefined,'agent-stat');b.append(el('strong',nf.format(n)),el('span',label));return b}));
+ const tools=el('section',undefined,'panel');tools.append(el('h3','Công cụ được phép'),el('p','Quyền được máy chủ kiểm tra ở mỗi lần thực thi. Đã cấu hình không có nghĩa đã gọi thành công.'));const list=el('div',undefined,'tool-list');for(const id of p.tool_permissions){const t=snapshot.tools.find(t=>t.tool_id===id),row=el('div',undefined,'tool');row.append(el('span',t?.title||id,'tool-name'),el('span',t?.available?'Đã cấu hình':'Chưa bật','tool-state'+(t?.available?' ready':'')));if(t?.title&&t.title!==id)row.title=id;list.append(row)}if(!p.tool_permissions.length)list.append(el('p','Không có công cụ được cấp quyền trong danh mục hiện tại.','empty'));tools.append(list);$('tools').append(tools);
+ const policy=el('section',undefined,'panel');policy.append(el('h3','Giới hạn và chính sách thực thi'));const facts=el('dl',undefined,'facts');fact(facts,'Ngân sách',p.resource_budget.workflow_tasks_max+' bước / workflow · tối đa '+p.resource_budget.parallel_max+' bước song song · checkpoint '+nf.format(p.resource_budget.checkpoint_bytes_max)+' byte.');fact(facts,'Model','Hạn mức từ token_policy và kết nối Free Only được duyệt trên máy chủ.');fact(facts,'Thực thi mã','Terminal và mã tùy ý bị khóa.');fact(facts,'Bộ nhớ','Chọn rõ memory_ids trước khi gửi.');fact(facts,'Đánh giá','Checkpoint hoàn thành chưa chứng minh dữ liệu đúng; bản nháp cần duyệt.');policy.append(facts);$('policies').append(policy);
+ const learning=snapshot.learning;const registry=p.skill_registry;if(registry?.status==='not_implemented'||learning?.skill_lifecycle==='not_implemented')$('learning-status').textContent='Chưa triển khai kho kỹ năng, cơ chế học từ kinh nghiệm và quy trình phê duyệt kỹ năng. Chưa đo hiệu quả có / không có kỹ năng.';else $('learning-status').textContent='Trang này chưa có dữ liệu chi tiết về vòng đời kỹ năng và kết quả kiểm định.';renderTasks();setView(view);
 }
+function metric(label,value,symbol){const m=el('div',undefined,'metric'),icon=el('span',symbol,'metric-icon'),copy=el('div',undefined,'metric-copy');icon.setAttribute('aria-hidden','true');copy.append(el('span',label),el('strong',String(value),typeof value==='string'?'compact':undefined));m.append(icon,copy);return m;}
 async function load(){
- if(loading)return;loading=true;$('refresh').disabled=true;$('auth').hidden=true;clear();$('status').textContent='Đang đọc hồ sơ và checkpoint từ máy chủ…';
- try{
-  const res=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ai_account_harness_intelligence'})});
-  const data=await res.json();if(!res.ok){if([401,403].includes(res.status))$('auth').hidden=false;throw Error(data.error||'Không đọc được dữ liệu.');}
-  if(data.schema!=='office.agent-intelligence.v1'||data.profiles?.length!==12||!Array.isArray(data.tasks))throw Error('Dữ liệu workspace không hợp lệ.');
-  snapshot=data;for(const [label,value] of [['Nhân sự',data.profiles.length],['Bước đã lưu trong phạm vi',data.tasks.length],['Kỹ năng đang hoạt động','Chưa triển khai']]){const m=el('div',undefined,'metric');m.append(el('span',label),el('strong',String(value)));$('metrics').append(m);}
-  render();$('workspace').hidden=false;$('status').textContent='Đã đọc D1 · '+date.format(new Date(data.as_of*1000))+' · tối đa 100 bước gần nhất · không gọi AI';
- }catch(e){clear();$('status').textContent=e.message||'Không kết nối được.';}finally{loading=false;$('refresh').disabled=false;}
+ if(loading)return;loading=true;$('refresh').disabled=true;$('auth').hidden=true;clear();const request=generation;status('Đang đọc hồ sơ và checkpoint từ máy chủ…','loading');
+ try{const res=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ai_account_harness_intelligence'})});const data=await res.json();if(request!==generation)return;if(!res.ok){if([401,403].includes(res.status))$('auth').hidden=false;throw Error(data.error||'Không đọc được dữ liệu.');}if(data.schema!=='office.agent-intelligence.v1'||data.profiles?.length!==12||!Array.isArray(data.tasks)||!Array.isArray(data.tools))throw Error('Dữ liệu workspace không hợp lệ.');snapshot=data;page=0;$('metrics').replaceChildren(metric('Nhân sự',data.profiles.length,'12'),metric('Bước đã lưu trong phạm vi',data.tasks.length,'↳'),metric('Kỹ năng đang hoạt động',data.learning?.skill_lifecycle==='not_implemented'?'Chưa triển khai':'Chưa có số liệu','◇'));render();$('workspace').hidden=false;status('Dữ liệu D1 · '+date.format(new Date(data.as_of*1000))+' (VN) · tối đa 100 bước gần nhất · không gọi AI','ready');
+ }catch(e){if(request!==generation)return;clear();status(e.message||'Không kết nối được.','error');}finally{loading=false;$('refresh').disabled=false;}
 }
-$('filter').oninput=()=>{if(snapshot)renderRoster();};$('state').onchange=()=>{if(snapshot)render();};$('refresh').onclick=load;
-// No polling, background jobs, local copies of private data or automatic execution.
-window.addEventListener('pagehide',clear);
-window.addEventListener('pageshow',event=>{if(event.persisted)load();});
-load();
+$('filter').oninput=()=>{if(snapshot)renderRoster();};$('state').onchange=()=>{if(snapshot){page=0;renderTasks();}};$('refresh').onclick=load;$('go-work').onclick=()=>setView('work');for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>setView(b.dataset.view);$('prev').onclick=()=>{if(snapshot){page--;renderTasks()}};$('next').onclick=()=>{if(snapshot){page++;renderTasks()}};
+window.addEventListener('pagehide',clear);window.addEventListener('pageshow',event=>{if(event.persisted)load();});load();
