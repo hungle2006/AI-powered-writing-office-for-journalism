@@ -1128,6 +1128,45 @@ class RoleContextProjection(unittest.TestCase):
   self.assertEqual(projected['inputs'][0]['data']['citation_audit'],{'warning_lines':1})
   self.assertIn('claim_audit',context['dependencies'][0]['result']['scientific']['citation_audit'])
 
+ def test_role_context_preserves_real_numeric_review_witness_and_mismatches(self):
+  from copy import deepcopy
+  from harness_profiles import compile_context
+  from scientific_review import review_with_claims
+  node={'task_id':'review','role':'eva','kind':'tool','tool':'review'}
+  draft=('Population: adults, n=40, denominator: 100, 20% in 2024 [S1]. '
+         'p > 0.05 [S2]. As of 2024-04-01: 80 people [S3].')
+  sources=[
+      ('S1','First','Population: children, n=30, denominator: 200, 20 percentage points in 2023.'),
+      ('S2','Second','p <= 0.05.'),
+      ('S3','Third','As of 2024-03-01: 80 people.'),
+  ]
+  audit,trace=review_with_claims(draft,sources)
+  result=self.result('review',scientific={'schema':'office.scientific.v1','operation':'review',
+      'checks':{},'citation_audit':audit,'numeric_trace':trace,'requires_human_review':True,
+      'limitation':'Deterministic checks require human review.'})
+  context=self.context('hugo',[(node,result)])
+  baseline=deepcopy(context)
+  projected,_=compile_context(context,[node])
+  data=projected['inputs'][0]['data']
+  expected=deepcopy(trace)
+  for row in expected['items']:
+   for witness in row['matches']:
+    witness.pop('source_sha256')
+  self.assertEqual(data['numeric_trace'],expected)
+  self.assertEqual(projected['citation_ids'],['S1','S2','S3'])
+  self.assertNotIn('claim_audit',data['citation_audit'])
+  self.assertEqual(context,baseline)
+  mismatch=[v for v in data['numeric_trace']['items'] if v.get('context_warnings')]
+  self.assertTrue(any('different_explicit_as_of_date' in v['context_warnings'] for v in mismatch))
+
+  for target in ('row','witness'):
+   altered=deepcopy(context)
+   rows=altered['dependencies'][0]['result']['scientific']['numeric_trace']['items']
+   hit=next(row for row in rows if row['matches'])
+   (hit if target=='row' else hit['matches'][0])['unreviewed_metadata']='not consented'
+   with self.subTest(target=target), self.assertRaises(EngineProblem):
+    compile_context(altered,[node])
+
 class ToolAdviceParser(unittest.TestCase):
  def test_strict_structure_and_no_parameters(self):
   from harness_tool_advice import interpret
