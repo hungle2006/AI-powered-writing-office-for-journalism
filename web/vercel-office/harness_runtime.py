@@ -79,6 +79,14 @@ def model_checkpoint(response,result,approved_citations=None,projected_citations
  else:error=(diagnostic or {}).get('code','model_outcome_held');result['error']=error
  return state,error
 
+def recorded_checkpoint_state(receipt,expected_state):
+ """A missing or inconsistent Worker acknowledgment is not a completion."""
+ if isinstance(receipt,dict) and receipt.get('recorded') is True:
+  state=receipt.get('state')
+  if state in (expected_state,'paused','cancelled'):
+   return state
+ return None
+
 def execute_background_model(owner,candidate,preview,scoped,env,clock,account,adapter):
  """Execute only the immutable payload under the Worker's exact scoped grant."""
  wf=scoped('ai_workflow_runtime_get',token_hash=None,workflow_id=candidate['workflow_id'])['workflow']
@@ -106,8 +114,8 @@ def execute_background_model(owner,candidate,preview,scoped,env,clock,account,ad
  try:
   finished=scoped('ai_workflow_runtime_finish',token_hash=None,workflow_id=candidate['workflow_id'],
                   task_id=candidate['task_id'],lease=lease,state=state,result=result,error_code=error)
- except Exception:return {'status':'held','dispatched':True}
- return {'status':finished['state'],'dispatched':True}
+ except Exception:finished=None
+ return {'status':recorded_checkpoint_state(finished,state) or 'held','dispatched':True}
 
 def execute_background(owner,candidate,scoped_bridge,env,clock,account,adapter=None):
  """Run one candidate using a trusted owner-scoped capability, never a session."""
@@ -512,6 +520,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   result['diagnostic']={**(result.get('diagnostic') or {}),'context_metrics':context_metrics}
  try:
   finished=call('ai_workflow_runtime_finish',workflow_id=wid,task_id=task_id,lease=lease,state=state,result=result,error_code=error)
- except Exception:
+ except Exception:finished=None
+ checkpoint_state=recorded_checkpoint_state(finished,state)
+ if checkpoint_state is None:
   return {'status':'held','dispatched':True,'message':'Checkpoint chưa xác minh. Đọc lại nhiệm vụ; không tự gửi lại.'}
- return {'status':finished['state'],'dispatched':True,**({} if background else call('ai_workflow_runtime_get',workflow_id=wid))}
+ return {'status':checkpoint_state,'dispatched':True,**({} if background else call('ai_workflow_runtime_get',workflow_id=wid))}
