@@ -47,6 +47,55 @@ class LiveSearchTest(unittest.TestCase):
                 self.assertEqual([p["status"] for p in result["providers"][::2]], ["ok", "ok"])
                 self.assertNotIn("private diagnostic", repr(result))
 
+    def test_transport_timeout_separates_network_phases_without_retries(self):
+        from email.message import Message
+        from unittest.mock import Mock
+        phases=("dns","tcp_connect","tls_handshake","request_write","response_headers","response_body")
+        for phase in phases:
+            with (self.subTest(phase=phase),
+                patch("live_search.socket.getaddrinfo",return_value=[(socket.AF_INET,socket.SOCK_STREAM,6,"",("8.8.8.8",443))]) as dns,
+                patch("live_search.socket.create_connection") as connect,
+                patch("live_search.ssl.create_default_context") as context,
+                patch("http.client.HTTPSConnection.request",autospec=True) as request,
+                patch("http.client.HTTPSConnection.getresponse",autospec=True) as response,
+            ):
+                request.side_effect=lambda conn,*args,**kw:conn.connect()
+                raw=Mock(status=200,headers=Message())
+                raw.headers["Content-Type"]="application/json"
+                raw.getheader.return_value="identity"
+                response.return_value=raw
+                tls=context.return_value.wrap_socket
+                if phase=="request_write":
+                    def write(conn,*args,**kw):
+                        conn.connect()
+                        raise TimeoutError("do not disclose /private")
+                    request.side_effect=write
+                else:
+                    error_at={"dns":dns,"tcp_connect":connect,"tls_handshake":tls,
+                              "response_headers":response,"response_body":raw.read}[phase]
+                    error_at.side_effect=TimeoutError("do not disclose /private")
+                with self.assertRaises(live_search.NetworkTimeout) as exc:
+                    live_search.get_raw("https://example.org/private",{})
+                self.assertEqual((exc.exception.phase,str(exc.exception)),(phase,"network_timeout"))
+                self.assertEqual(dns.call_count,1)
+                self.assertEqual(connect.call_count,int(phase!="dns"))
+                self.assertEqual(request.call_count,int(phase!="dns"))
+                self.assertEqual(response.call_count,int(phase in ("response_headers","response_body")))
+                if phase=="tls_handshake":connect.return_value.close.assert_called_once()
+                if phase in ("request_write","response_headers","response_body"):tls.return_value.close.assert_called_once()
+
+    def test_federation_preserves_other_sources_on_classified_provider_timeout(self):
+        def transport(url,headers):
+            if "ebi.ac.uk" in url:raise live_search.NetworkTimeout("response_headers")
+            if "crossref" in url:return {"message":{"items":[{"DOI":"10.1234/Example","title":["Article"]}]}}
+            return {"query":{"search":[]}}
+        result=live_search.search("neutral topic",live_search.configured(ENV),3,ENV,transport)
+        self.assertEqual(result["providers"][1],{"provider":"europepmc","status":"network_timeout",
+                                                 "timeout_phase":"response_headers","count":0})
+        self.assertEqual(len(result["results"]),1)
+        self.assertEqual(result["storage"],"none")
+        self.assertEqual(result["ai_calls"],0)
+
     def test_disabled_owner_and_consent_do_not_dispatch(self):
         with patch("live_search.search") as run:
             self.assertEqual(search_gateway.dispatch_live("search_live_status",{"action":"search_live_status"},OWNER,{}),{"enabled":False})

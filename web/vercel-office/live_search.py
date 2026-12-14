@@ -4,6 +4,7 @@ No database, cache, model, arbitrary URL fetch, redirect or automatic retry.
 The operator configures the exact optional SearXNG HTTPS endpoint; only the
 fixed provider endpoints below can receive approved public search terms.
 """
+from contextlib import contextmanager
 import http.client
 import ipaddress
 import json
@@ -74,6 +75,23 @@ def request_for(provider,query,limit,env):
 class Unavailable(Exception):
     def __init__(self,code):self.code=code
 
+class NetworkTimeout(TimeoutError):
+    """A timeout on the approved transport; no destination or raw error text."""
+    PHASES=frozenset(("dns","tcp_connect","tls_handshake","request_write","response_headers","response_body"))
+
+    def __init__(self,phase):
+        self.phase=phase if phase in self.PHASES else "unknown"
+        super().__init__("network_timeout")
+
+@contextmanager
+def tag_network_timeout(phase):
+    try:
+        yield
+    except NetworkTimeout:
+        raise
+    except TimeoutError:
+        raise NetworkTimeout(phase) from None
+
 def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),archive_range=None):
     if not safe_url(url):raise ValueError("Invalid public HTTPS URL")
     p=urlsplit(url)
@@ -90,7 +108,8 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             raise ValueError("Invalid archive byte range")
         end=offset+size-1
         headers={**headers,"Range":f"bytes={offset}-{end}"}
-    addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)))
+    with tag_network_timeout("dns"):
+        addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(p.hostname,443,type=socket.SOCK_STREAM)))
     if not addresses or len(addresses)>32:
         raise Unavailable("dns_denied")
     for a in addresses:
@@ -99,13 +118,18 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             raise Unavailable("dns_denied")
     class Pinned(http.client.HTTPSConnection):
         def connect(self):
-            sock=socket.create_connection((addresses[0],443),timeout=self.timeout)
-            try:self.sock=self._context.wrap_socket(sock,server_hostname=self.host)
+            with tag_network_timeout("tcp_connect"):
+                sock=socket.create_connection((addresses[0],443),timeout=self.timeout)
+            try:
+                with tag_network_timeout("tls_handshake"):
+                    self.sock=self._context.wrap_socket(sock,server_hostname=self.host)
             except BaseException:sock.close();raise
     conn=Pinned(p.hostname,443,timeout=5,context=ssl.create_default_context())
     try:
-        conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
-        res=conn.getresponse()
+        with tag_network_timeout("request_write"):
+            conn.request("GET",(p.path or "/")+("?" + p.query if p.query else ""),headers=headers)
+        with tag_network_timeout("response_headers"):
+            res=conn.getresponse()
         if res.status!=(206 if archive_range is not None else 200):
             raise Unavailable("http_"+str(res.status))
         if archive_range is not None:
@@ -117,7 +141,8 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
         media=res.headers.get_content_type()
         if media not in media_types or res.getheader("Content-Encoding","identity").lower()!="identity":
             raise Unavailable("invalid_media")
-        raw=res.read(limit+1)
+        with tag_network_timeout("response_body"):
+            raw=res.read(limit+1)
         if len(raw)>limit:raise Unavailable("response_limit")
         if archive_range is not None and len(raw)!=size:raise Unavailable("truncated_archive_range")
         return raw,media,res.getheader("X-Robots-Tag",""),res.headers.get_content_charset()
@@ -215,6 +240,8 @@ def search(query,providers,limit,env,transport=get_json):
         except Unavailable as exc:return {"provider":provider,"status":exc.code,"count":0},[]
         except socket.gaierror:
             status="dns_unavailable"
+        except NetworkTimeout as exc:
+            return {"provider":provider,"status":"network_timeout","timeout_phase":exc.phase,"count":0},[]
         except TimeoutError:
             status="network_timeout"
         except ssl.SSLError:
