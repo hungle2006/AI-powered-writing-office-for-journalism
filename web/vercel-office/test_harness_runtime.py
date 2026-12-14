@@ -268,6 +268,45 @@ class Harness(unittest.TestCase):
    execute_background(OWNER,candidate,scoped,env,lambda:NOW,account,self.adapter)
   self.assertEqual(len(self.invocations),1)
 
+ def test_malformed_capsule_context_holds_only_its_signed_wake_candidate(self):
+  from harness_contract import digest
+  from harness_wake import PROTOCOL,run
+  self.create([
+    {'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}},
+    {'id':'draft','role':'mia','kind':'model','deps':['stats']},
+    {'id':'peer','role':'emma','kind':'model'}])
+  self.step('stats')
+  env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1','OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED':'1'}
+  p=account.dispatch_account({'action':'ai_account_harness_preview','expected_owner':OWNER,
+      'consent':True,'free':True,'workflow_id':self.wid,'task_id':'draft','version':1},
+      'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  workflow=self.api('get',workflow_id=self.wid)['workflow']
+  draft=next(n for n in workflow['nodes'] if n['task_id']=='draft')
+  valid=p['preview']['context']
+  for malformed in ([1],{**valid,'project':None},
+                    {**valid,'dependencies':[None]},{**valid,'dependencies':[{'task_id':[]}]}):
+   preview={**p['preview'],'context':malformed}
+   bad={'workflow_id':self.wid,'task_id':'draft','version':p['version'],'input_sha256':digest([OWNER,preview])}
+   peer={**bad,'task_id':'peer'}
+   scoped_workflow={**workflow,'nodes':[{**n,'input_sha256':bad['input_sha256']} if n is draft else n
+                                        for n in workflow['nodes']]}
+   visited=[]
+   def scoped(action,*,owner_id,candidate,operation,data):
+    self.assertEqual(action,'harness_background_scope')
+    self.assertEqual(owner_id,OWNER)
+    visited.append((candidate['task_id'],operation))
+    if candidate is peer:raise EngineProblem(404,'Fixture missing peer grant')
+    if operation=='ai_workflow_runtime_background_payload':return {'model':True,'preview':preview}
+    if operation=='ai_workflow_runtime_get':return {'workflow':scoped_workflow}
+    self.fail('Malformed context must not claim or dispatch')
+   with self.subTest(context=type(malformed).__name__):
+    self.assertEqual(run({'action':PROTOCOL,'owner_id':OWNER,'candidates':[bad,peer]},
+                         scoped,env,lambda:NOW,account),
+                     {'results':[{'status':'held','dispatched':False}]*2})
+    self.assertEqual(visited,[('draft','ai_workflow_runtime_background_payload'),
+        ('draft','ai_workflow_runtime_get'),('peer','ai_workflow_runtime_background_payload')])
+  self.assertEqual(self.invocations,[])
+
  def test_background_unknown_model_outcome_is_retained_without_replay(self):
   from harness_runtime import execute_background
   self.bridge('fixture_model_enable')
