@@ -20,3 +20,21 @@ A direct pilot smoke produced five arXiv results on the reviewed public query;
 that test was not a Vercel or Harness end-to-end acceptance. For live acceptance,
 check the protected Cloud UI and run one newly approved public query with
 the option checked. Verify its provider receipt separately from other sources.
+
+## Harness: one approval, two discovery steps
+
+In Harness choose **Sofia · Tìm arXiv và Crossref (duyệt một lượt)**, select an
+owned project, enter a public keyword and save the proposal. The two
+independent search steps are prepared for review without issuing any search.
+The existing `run_ready` action runs both shown payloads after one approval,
+with the existing limit of two concurrent tasks and D1 version/lease checks.
+Only the approved keyword is sent to the corresponding destinations displayed
+in preview. The two checkpoints are independent; one provider failure does
+not resend either query. Render stores the bounded title/URL candidates in the
+owner's workflow checkpoint, not in an Internet corpus or evidence packet.
+
+This is a foreground batch running in the existing Vercel function. It is not
+durable background execution and does not follow any document URL, call an AI
+model, or start a writing task. Those actions require their own exact inputs
+and review; a discovery record is not full text or proof. Disabling the existing
+Render flag also removes the Harness template and blocks new Render steps.
