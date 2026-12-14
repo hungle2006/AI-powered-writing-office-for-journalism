@@ -10,7 +10,7 @@ from pathlib import Path
 
 import token_policy
 from harness_tool_advice import TASK as ADVICE_TASK
-from harness_contract import digest, encoded, require
+from harness_contract import digest, encoded, require, task_identifier
 
 FLAG = "OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED"
 SCHEMA = "office.harness-background-model.v1"
@@ -84,15 +84,19 @@ def validate(owner, candidate, preview, workflow, account):
             and payload.get("free") is True, "Background payload identity changed", 409)
     require(preview.get("background_model_account_fingerprint") == account_fingerprint(payload),
             "Background ledger payload changed", 409)
-    context = preview.get("context") or {}
+    context = preview.get("context")
+    require(isinstance(context, dict) and isinstance(context.get("project"), dict),
+            "Invalid background context", 409)
     require(context.get("selected_memory") == [] and context.get("agent_id") == node["role"]
             and context.get("goal") == workflow["goal"]
             and context.get("project", {}).get("id") == workflow["project_id"]
             and context.get("project", {}).get("revision") == workflow["project_revision"],
             "Background context scope changed", 409)
     deps = context.get("dependencies")
-    require(isinstance(deps, list) and {d.get("task_id") for d in deps} == set(spec["deps"])
-            and len(deps) == len(spec["deps"]), "Background dependencies changed", 409)
+    require(isinstance(deps, list) and len(deps) == len(spec["deps"])
+            and all(isinstance(d, dict) and task_identifier(d.get("task_id")) for d in deps)
+            and {d["task_id"] for d in deps} == set(spec["deps"]),
+            "Background dependencies changed", 409)
     nodes = {n["task_id"]: n for n in workflow["nodes"]}
     for dep in deps:
         current = nodes.get(dep["task_id"])
