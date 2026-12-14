@@ -254,12 +254,16 @@ def read_target(value):
     if kind=="pmc" and re.fullmatch(r"PMC[1-9][0-9]{0,9}",ident):return kind,ident
     if kind in ("web","archive") and safe_url(ident)==ident and "*" not in ident:return kind,ident
     if kind=="oa" and doi_url(ident):return kind,ident
+    if kind=="warc":
+        from live_retrieval import parse_archive_ident
+        parse_archive_ident(ident)
+        return kind,ident
     raise ValueError("Invalid public read target")
 
 def read_public(target,env,transport=get_json,oa_retrieve=None):
     """A separately approved read; no general URL fetch or document store."""
     kind,ident=read_target(target)
-    if kind in ("web","archive","oa"):
+    if kind in ("web","archive","oa","warc"):
         from live_retrieval import retrieve
         receipt=retrieve(kind,ident,env)
         return {"schema":"office.live-read.v1","target":target,"receipt":receipt,"retrieved_at":datetime.now(timezone.utc).isoformat(),"storage":"none","ai_calls":0}

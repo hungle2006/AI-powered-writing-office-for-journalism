@@ -136,10 +136,13 @@ def checked_robots(url,raw_transport,sleep=time.sleep):
     path=(parsed.path or "/")+("?" + parsed.query if parsed.query else "")
     sleep(literal_robots_delay(raw,path))
 
-def web_read(url,raw_transport=get_raw,sleep=time.sleep):
+def web_read(url,raw_transport=get_raw,sleep=time.sleep,*,archive_access_check=False):
     if safe_url(url)!=url:raise ValueError("Invalid URL")
     checked_robots(url,raw_transport,sleep)
     raw,media,directive,charset=raw_transport(url,{**HEADERS,"Accept":"text/html,text/plain,application/xhtml+xml"},limit=512_000,media_types=("text/html","text/plain","application/xhtml+xml"))
+    return static_excerpt(url,raw,media,directive,charset,archive_access_check=archive_access_check)
+
+def static_excerpt(url,raw,media,directive,charset,*,archive_access_check=False):
     if set(re.findall(r"[a-z]+",directive.lower())) & {"noindex","noarchive","none","nosnippet"}:
         raise Unavailable("robots_directive_denied")
     charset=(charset or "utf-8").lower()
@@ -157,6 +160,9 @@ def web_read(url,raw_transport=get_raw,sleep=time.sleep):
         body="\n".join(" ".join(line.split()) for line in "".join(parser.parts).splitlines() if line.strip())
     if re.search(r"verify (?:that )?you are human|checking your browser|access denied|just a moment|captcha|subscribe to continue|sign in to continue",title+" "+body[:500],re.I):
         raise Unavailable("access_requires_review")
+    if archive_access_check and (re.search(r'"isAccessibleForFree"\s*:\s*(?:false|"false")',decoded,re.I)
+        or re.search(r"verify (?:that )?you are human|checking your browser|access denied|subscribe to continue|sign in to continue|subscriber.only|đăng nhập để đọc|chỉ dành cho thuê bao",body,re.I)):
+        raise Unavailable("access_requires_review")
     if len(body.strip())<80:raise Unavailable("dynamic_or_empty_page")
     excerpt=body[:1200]
     return {"title":title,"url":url,"excerpt":excerpt,"raw_sha256":hashlib.sha256(raw).hexdigest(),
@@ -165,6 +171,7 @@ def web_read(url,raw_transport=get_raw,sleep=time.sleep):
             **({"publication_metadata":metadata} if metadata else {}),
             "license_note":"Public accessibility is not a reuse license; review rights before retaining or publishing."}
 
+ARCHIVE_COLLECTION=r"CC-MAIN-20[0-9]{2}-(?:0[1-9]|[1-4][0-9]|5[0-3])"
 ARCHIVE_ROWS=20
 ARCHIVE_COMPRESSED_LIMIT=512_000
 ARCHIVE_HTML_TYPES=("text/html","application/xhtml+xml","text/plain")
@@ -195,23 +202,42 @@ def capture_pointer(row,index):
     if size>ARCHIVE_COMPRESSED_LIMIT:return None
     return path,int(offset),size,digest
 
-def archive_lookup(url,json_transport=get_json,raw_transport=get_raw):
-    if safe_url(url)!=url or "*" in url:raise ValueError("Exact URL required")
-    collections=json_transport("https://index.commoncrawl.org/collinfo.json",{**HEADERS,"Accept":"application/json"})
-    if not isinstance(collections,list) or not collections or not isinstance(collections[0],dict):
-        raise ValueError("No valid collection")
-    # Only a validated collection identifier is used, never an upstream-supplied URL.
-    index=collections[0].get("id")
-    if not isinstance(index,str) or not re.fullmatch(r"CC-MAIN-20[0-9]{2}-(?:0[1-9]|[1-4][0-9]|5[0-3])",index):
-        raise ValueError("Invalid index")
-    endpoint="https://index.commoncrawl.org/"+index+"-index?"+urlencode({"url":url,"matchType":"exact","output":"json","filter":"status:200","pageSize":1})
+def archive_configured(env):
+    """Only explicitly reviewed complete public paths qualify, never origin wildcards."""
+    raw=env.get("OFFICE_LIVE_WARC_REVIEWED_URLS","")
+    if (env.get("OFFICE_LIVE_WEB_READ_ENABLED")!="1" or env.get("OFFICE_LIVE_WARC_ENABLED")!="1"
+        or not isinstance(raw,str) or len(raw)>12_000):
+        return frozenset()
+    urls=raw.splitlines()
+    if not 1<=len(urls)<=10:return frozenset()
+    if any(not value or safe_url(value)!=value or "*" in value or "?" in value or len(value)>1990 for value in urls):
+        return frozenset()
+    return frozenset(urls)
+
+def parse_archive_ident(ident):
+    index,sep,remainder=ident.partition(":")
+    stamp,sep2,url=remainder.partition(":")
+    if (not sep or not sep2 or not re.fullmatch(ARCHIVE_COLLECTION,index)
+        or not capture_timestamp(stamp) or not url or safe_url(url)!=url or "?" in url or "*" in url):
+        raise ValueError("Choose the exact archive collection, UTC timestamp and source")
+    return index,stamp,url
+
+def archive_index_captures(url,index,raw_transport,stamp=None):
+    if not isinstance(index,str) or not re.fullmatch(ARCHIVE_COLLECTION,index):raise ValueError("Invalid index")
+    if not isinstance(url,str) or safe_url(url)!=url or "*" in url:raise ValueError("Exact URL required")
+    args={"url":url,"matchType":"exact","output":"json","filter":"status:200","pageSize":1}
+    if stamp is not None:args.update({"from":stamp,"to":stamp})
+    endpoint="https://index.commoncrawl.org/"+index+"-index?"+urlencode(args)
     try:
         raw,_,_,_=raw_transport(endpoint,{**HEADERS,"Accept":"application/json,application/x-ndjson,text/plain"},limit=256_000,media_types=("application/json","application/x-ndjson","text/plain"))
     except Unavailable as exc:
         if exc.code=="http_404":raw=b""
         else:raise
     captures={}
-    for line in raw.splitlines()[:ARCHIVE_ROWS]:
+    lines=raw.splitlines()
+    if stamp is not None and len(lines)>ARCHIVE_ROWS:
+        raise Unavailable("warc_capture_not_confirmed")
+    for line in lines[:ARCHIVE_ROWS]:
         if not line.strip():continue
         try:
             row=json.loads(line)
@@ -219,19 +245,54 @@ def archive_lookup(url,json_transport=get_json,raw_transport=get_raw):
             raise ValueError("Invalid capture record") from None
         if not isinstance(row,dict):raise ValueError("Invalid capture record")
         if row.get("url")!=url or row.get("status")!="200":continue
-        stamp=capture_timestamp(row.get("timestamp"))
-        if stamp:
+        row_stamp=capture_timestamp(row.get("timestamp"))
+        if row_stamp and (stamp is None or stamp==row_stamp):
             # More than one distinct pointer at the same time is ambiguous.
-            captures.setdefault(stamp,set()).add(capture_pointer(row,index))
+            captures.setdefault(row_stamp,set()).add(capture_pointer(row,index))
+    return captures
+
+def archive_lookup(url,json_transport=get_json,raw_transport=get_raw,env=None):
+    if not isinstance(url,str) or safe_url(url)!=url or "*" in url:raise ValueError("Exact URL required")
+    collections=json_transport("https://index.commoncrawl.org/collinfo.json",{**HEADERS,"Accept":"application/json"})
+    if not isinstance(collections,list) or not collections or not isinstance(collections[0],dict):
+        raise ValueError("No valid collection")
+    index=collections[0].get("id")
+    captures=archive_index_captures(url,index,raw_transport)
     dates=sorted(captures,reverse=True)
     selected=next((stamp for stamp in dates if len(captures[stamp])==1 and None not in captures[stamp]),None)
     note=f"{index}: {len(dates)} mốc chụp khớp URL trong phần chỉ mục đã kiểm tra."
     if selected:
         note+=f" Mốc HTML/văn bản phù hợp nhất trong phần đã kiểm tra: {selected} (UTC)."
+    if selected and url in archive_configured(env or {}):
+        note+=f" Mã để duyệt đọc riêng: warc:{index}:{selected}:{url}"
     note+=" Chỉ mới tra cứu chỉ mục; chưa tải hoặc đọc bản lưu."
     return {"title":"Tra cứu bản lưu Common Crawl","url":url,"excerpt":note,
             "verification":"lookup_only_not_evidence","method":"common_crawl_index",
             "archive":{"collection":index,"exact_capture_count":len(dates),"latest_candidate_utc":selected}}
+
+def archive_read(ident,env,raw_transport=get_raw,sleep=time.sleep):
+    from archive_record import ArchiveRecordError, decode_response
+    allowed=archive_configured(env)
+    if not allowed:raise Unavailable("warc_read_disabled")
+    index,stamp,url=parse_archive_ident(ident)
+    if url not in allowed:raise Unavailable("warc_source_not_reviewed")
+    # Never use an archive to get around access restrictions on the current source.
+    web_read(url,raw_transport,sleep,archive_access_check=True)
+    pointers=archive_index_captures(url,index,raw_transport,stamp).get(stamp,set())
+    if len(pointers)!=1 or None in pointers:raise Unavailable("warc_capture_not_confirmed")
+    name,offset,size,digest=next(iter(pointers))
+    media=("application/gzip","application/x-gzip","application/octet-stream")
+    compressed,_,_,_=raw_transport("https://data.commoncrawl.org/"+name,
+                                {**HEADERS,"Accept":", ".join(media)},limit=size,media_types=media,archive_range=(offset,size))
+    try:
+        record=decode_response(compressed,target=url,timestamp=stamp,cdx_digest=digest)
+    except ArchiveRecordError:
+        raise Unavailable("warc_record_not_confirmed") from None
+    receipt=static_excerpt(url,record.body,record.media_type,"",record.charset,archive_access_check=True)
+    return {**receipt,"method":"common_crawl_warc","verification":"archived_excerpt_not_fact_verified",
+            "archive":{"collection":index,"capture_utc":record.timestamp,"record_id":record.record_id},
+            "license_note":"Đoạn trích từ bản lưu; chưa xác minh nội dung hoặc quyền tái sử dụng."}
+
 
 def unpaywall(doi,env,json_transport=get_json):
     from scientific_runtime import doi as canonical_doi, EngineProblem
@@ -280,6 +341,7 @@ def retrieve(kind,ident,env):
     if kind=="web":
         if env.get("OFFICE_LIVE_WEB_READ_ENABLED")!="1":raise Unavailable("web_read_disabled")
         return web_read(ident)
-    if kind=="archive":return archive_lookup(ident)
+    if kind=="archive":return archive_lookup(ident,env=env)
+    if kind=="warc":return archive_read(ident,env)
     if kind=="oa":return unpaywall(ident,env)
     raise ValueError("Unknown source")
