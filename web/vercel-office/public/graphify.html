@@ -1,10 +1,108 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Graphify · AI Writing Office</title><link rel="stylesheet" href="./graphify.css"></head>
-<body><header><a href="./cloud.html">← Cloud</a><div><strong>AI Writing Office</strong><span>GRAPHIFY / CODE INTELLIGENCE</span></div><a href="./harness.html">Harness</a></header>
-<main><section class="hero"><div><p class="eyebrow">BẢN ĐỒ HỆ THỐNG</p><h1>Graphify</h1><p>Khám phá cấu trúc, lần theo phụ thuộc và chuẩn bị ngữ cảnh cho Agent lập trình.</p></div><div class="actions"><button id="reload" type="button">Tải bản đồ mới nhất</button><a href="https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/workflows/graphify-context.yml" target="_blank" rel="noopener noreferrer">Chạy cập nhật trên GitHub ↗</a></div></section>
-<p id="status" role="status" aria-live="polite">Đang xác thực phiên Cloud…</p><section id="auth" hidden><p>Đăng nhập bằng tài khoản chủ sở hữu để xem bản đồ.</p><a href="./cloud.html">Đăng nhập Cloud</a></section>
-<div id="workspace" hidden><section class="metrics" id="metrics"></section><section class="revision"><strong id="revision"></strong><span id="freshness"></span><a id="source" target="_blank" rel="noopener noreferrer">Xem commit ↗</a></section>
-<div class="layout"><section class="panel explorer"><h2>Tìm mã nguồn</h2><label for="search">Tên file, hàm, class hoặc module</label><input type="search" id="search" placeholder="Ví dụ: search_gateway.py, Harness" autocomplete="off" maxlength="180"><label for="group">Cụm mã nguồn</label><select id="group"><option value="">Tất cả</option></select><p id="count" class="muted"></p><div id="results" class="results" aria-label="Kết quả tìm kiếm"></div></section>
-<section class="panel graph"><h2>Quan hệ trực tiếp</h2><p id="selected" class="muted">Chọn một thành phần để xem liên kết.</p><svg id="map" viewBox="0 0 760 440" role="img" aria-label="Sơ đồ phụ thuộc của thành phần đang chọn"></svg><div class="legend"><span>● Trích xuất trực tiếp</span><span>◌ Suy ra từ mã nguồn</span></div><div id="neighbors" class="neighbors"></div></section></div>
-<div class="layout bottom"><section class="panel"><h2>Ngữ cảnh cho Agent</h2><p class="muted">Tạo đoạn mô tả có SHA, file, symbol và các quan hệ liên quan. Không tự gửi sang AI.</p><textarea id="context" readonly rows="12" aria-label="Ngữ cảnh mã nguồn"></textarea><div class="actions"><button id="copy" type="button">Sao chép ngữ cảnh</button><button id="save" type="button">Tải JSON đồ thị</button></div></section><section class="panel"><h2>Thay đổi gần nhất</h2><p class="muted">File khác biệt so với commit cha đầu tiên, không phải toàn bộ lịch sử.</p><div id="changed"></div><p class="muted">Graphify phân tích tĩnh, không chứng minh mã đang chạy hoặc một file không còn được sử dụng. Đồ thị website chỉ gồm metadata của file nguồn công khai được Git theo dõi.</p></section></div></div></main>
-<script type="module" src="./graphify.mjs"></script></body></html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10182a">
+  <title>Graphify · Bản đồ mã nguồn · AI Writing Office</title>
+  <link rel="stylesheet" href="./graphify.css?v=workspace-20261214">
+</head>
+<body>
+<a class="skip-link" href="#main">Đến nội dung chính</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./index.html#dashboard">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 7l10 5-10 5m0-10v10"/><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/></svg>
+      <span>AI Writing Office<small>CÔNG CỤ PHÁT TRIỂN</small></span>
+    </a>
+    <nav aria-label="Lối tắt"><a href="./index.html#dashboard">Trang chính</a><a href="./cloud.html">Cloud</a><a href="./harness.html">Harness</a></nav>
+  </div>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="page-title">
+    <div><p class="eyebrow">GRAPHIFY</p><h1 id="page-title">Bản đồ mã nguồn</h1>
+      <p>Tìm một tệp hoặc chức năng, xem nó liên kết với phần nào, rồi sao chép ngữ cảnh nếu cần giao việc cho Agent.</p>
+    </div>
+    <div class="hero-mark" aria-hidden="true">
+      <svg viewBox="0 0 168 104"><path d="M27 23l53 30 58-33m-58 33 57 29M27 83l53-30"/><rect x="65" y="38" width="30" height="30" rx="9"/><circle cx="26" cy="22" r="7"/><circle cx="26" cy="84" r="7"/><circle cx="139" cy="20" r="7"/><circle cx="138" cy="83" r="7"/></svg>
+    </div>
+  </section>
+
+  <div class="status-bar">
+    <p id="status" role="status" aria-live="polite">Đang kiểm tra phiên Cloud…</p>
+    <button id="reload" type="button" class="quiet">Tải lại bản đồ</button>
+  </div>
+  <section id="auth" class="panel auth" hidden>
+    <p class="eyebrow">KHÔNG GIAN RIÊNG</p>
+    <h2>Đăng nhập để mở bản đồ</h2>
+    <p class="muted">Chỉ tài khoản chủ sở hữu có thể xem dữ liệu Graphify.</p>
+    <a class="primary" href="./cloud.html">Đăng nhập Cloud <span aria-hidden="true">→</span></a>
+  </section>
+
+  <div id="workspace" hidden>
+    <div class="layout">
+      <section class="panel explorer" aria-labelledby="search-title">
+        <div class="section-heading"><span class="step" aria-hidden="true">01</span><div><h2 id="search-title">Tìm thành phần</h2><p>Gõ tên tệp, hàm hoặc mô-đun.</p></div></div>
+        <label for="search" class="visually-hidden">Tìm tên tệp, hàm hoặc mô-đun</label>
+        <input type="search" id="search" placeholder="Ví dụ: harness_runtime.py" autocomplete="off" maxlength="180">
+        <div class="examples" aria-label="Ví dụ tìm nhanh">
+          <button type="button" data-example="harness_runtime.py">Điều phối</button>
+          <button type="button" data-example="search_gateway.py">Tìm kiếm</button>
+          <button type="button" data-example="scientific_runtime.py">Công cụ khoa học</button>
+        </div>
+        <details class="filters"><summary>Lọc theo nhóm mã</summary>
+          <label for="group">Nhóm Graphify</label><select id="group"><option value="">Tất cả</option></select>
+          <p class="muted">Nhóm được tạo theo quan hệ trong mã, không phải tên chức năng.</p>
+        </details>
+        <div class="result-heading"><p id="count" class="muted" aria-live="polite"></p><button id="reset-search" class="text-button" type="button" hidden>Xóa lọc</button></div>
+        <div id="results" class="results" aria-label="Kết quả tìm kiếm"></div>
+        <button id="more-results" type="button" hidden>Xem thêm kết quả</button>
+      </section>
+
+      <section class="panel inspection" aria-labelledby="inspect-title" id="inspect">
+        <div class="section-heading"><span class="step" aria-hidden="true">02</span><div><h2 id="inspect-title" tabindex="-1">Xem liên kết</h2><p>Chỉ hiển thị quan hệ trực tiếp của mục được chọn.</p></div></div>
+        <div id="selection-empty" class="empty">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 6-12 6m0-12v12"/><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/></svg>
+          <strong>Chưa chọn thành phần nào</strong>
+          <p class="muted">Bấm một mục trong danh sách để mở các liên kết. Bạn có thể bấm tiếp vào một liên kết để lần theo mã.</p>
+          <a href="#search">Đến ô tìm kiếm <span aria-hidden="true">→</span></a>
+        </div>
+        <div id="selection" hidden>
+          <div class="selected-card"><p class="eyebrow">ĐANG XEM</p><h3 id="selected-name"></h3><div id="selected"></div><a class="return-search" href="#search">↑ Về ô tìm kiếm</a></div>
+          <div class="view-switch" role="group" aria-label="Cách xem liên kết">
+            <button id="show-list" type="button" aria-pressed="true" aria-controls="list-view">Danh sách</button>
+            <button id="show-map" type="button" aria-pressed="false" aria-controls="map-view">Sơ đồ</button>
+          </div>
+          <div id="list-view">
+            <div id="neighbors" aria-label="Liên kết trực tiếp"></div>
+            <button id="more-neighbors" type="button" hidden>Xem thêm liên kết</button>
+          </div>
+          <div id="map-view" hidden>
+            <svg id="map" viewBox="0 0 760 440" role="group" aria-label="Sơ đồ liên kết trực tiếp"></svg>
+            <div class="legend"><span><i></i>Trích xuất trực tiếp</span><span><i></i>Suy ra từ mã nguồn</span></div>
+            <p id="map-limit" class="muted"></p>
+          </div>
+          <details id="context-panel" class="disclosure">
+            <summary>03 · Sao chép ngữ cảnh cho Agent</summary>
+            <p class="muted">Bao gồm commit, tệp và tối đa 40 quan hệ. Không tự gửi sang AI.</p>
+            <textarea id="context" readonly rows="8" aria-label="Ngữ cảnh mã nguồn"></textarea>
+            <button id="copy" type="button" class="primary">Sao chép ngữ cảnh</button>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <details class="panel disclosure snapshot">
+      <summary>Thông tin bản đồ và tệp thay đổi</summary>
+      <div class="revision"><strong id="revision"></strong><span id="freshness"></span><a id="source" target="_blank" rel="noopener noreferrer">Xem commit ↗</a></div>
+      <div class="metrics" id="metrics"></div>
+      <h3>Tệp đổi so với commit cha</h3>
+      <div id="changed"></div>
+      <div class="actions"><button id="save" type="button">Tải JSON đồ thị</button><a href="https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/workflows/graphify-context.yml" target="_blank" rel="noopener noreferrer">Tạo bản đồ mới trên GitHub ↗</a></div>
+      <p class="muted">Đây là bản phân tích mã tĩnh, không phải trạng thái đang chạy. Một tệp không có liên kết ở đây chưa chắc là tệp thừa.</p>
+    </details>
+  </div>
+</main>
+<script type="module" src="./graphify.mjs?v=workspace-20261214"></script>
+</body>
+</html>

@@ -150,3 +150,26 @@
   }
   #office-panel .overview-rev .today-card { padding: 14px !important; }
 }
+
+/* Graphify is a dedicated dashboard shortcut, not another mobile nav tab. */
+.dashboard-heading-tools { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+@media (max-width: 800px) { .dashboard-heading-tools { margin-top: .4rem; } }
+.dashboard-overview .dashboard-graphify {
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  max-width: 100%;
+  min-height: 44px;
+  padding: .45rem .68rem;
+  border: 1px solid #80739c;
+  border-radius: .75rem;
+  background: #282941;
+  color: #eee6ff;
+  text-decoration: none;
+}
+.dashboard-overview .dashboard-graphify:hover { border-color: #d0baff; background: #393354; }
+.dashboard-overview .dashboard-graphify:focus-visible { outline: 2px solid #9be6d7; outline-offset: 3px; }
+.dashboard-graphify svg { flex: 0 0 1.3rem; width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.55; }
+.dashboard-graphify strong, .dashboard-graphify small { display: block; }
+.dashboard-graphify small { color: #cac6e2; font-size: .76rem; }
+.dashboard-graphify > span:last-child { margin-inline-start: .25rem; color: #a6e4d9; }

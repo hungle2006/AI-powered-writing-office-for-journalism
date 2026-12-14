@@ -223,8 +223,8 @@
     },
     {
       "path": "dashboard-overview.css",
-      "size": 5967,
-      "sha1": "24a464c86e7fd0d8ae3866ded33e1dae8795eab7"
+      "size": 7067,
+      "sha1": "16d2dc92147f3ad7d41418f6e9a3dc4df9684df9"
     },
     {
       "path": "details/atlas.glb",
@@ -393,18 +393,18 @@
     },
     {
       "path": "graphify.css",
-      "size": 3119,
-      "sha1": "9acfc28d0681079f2ba72f3c38ccca343552704b"
+      "size": 8320,
+      "sha1": "a3e3a76792bdc4007239d0b54dd5384bc729303a"
     },
     {
       "path": "graphify.html",
-      "size": 3328,
-      "sha1": "2093a9eb8985cc2e31c749c155c47bfc24bb7555"
+      "size": 7317,
+      "sha1": "35613ec405e42293c20791792b2f411db8851a5b"
     },
     {
       "path": "graphify.mjs",
-      "size": 6808,
-      "sha1": "1dddaef5ef8935b31091636570f716a8cf0f403f"
+      "size": 11647,
+      "sha1": "2482359d3d238fc58e9acd983e2e9b81c2585873"
     },
     {
       "path": "harness-citation-review.mjs",
@@ -498,8 +498,8 @@
     },
     {
       "path": "index.html",
-      "size": 24332,
-      "sha1": "7b3c4f8d9f9d2103d05fd6b12cc868230bd145c0"
+      "size": 24768,
+      "sha1": "27f329d2a662857d1674a6d8ee5010b25501dd7e"
     },
     {
       "path": "live-ai.css",
