@@ -71,8 +71,9 @@ class TextPage(HTMLParser):
 def literal_robots_delay(raw,path):
     """RFC 9309 group and precedence handling for the supported literal subset.
 
-    Return a bounded pause. Patterns/encodings not understood by this reader
-    deliberately stop the read; they never fall back to a permissive match.
+    Return a bounded pause. A pattern can be ignored only if its literal
+    prefix cannot match. Potentially applicable patterns and unknown encodings
+    still stop the read; they never fall back to a permissive match.
     """
     try:
         lines=raw.decode("utf-8-sig").splitlines()
@@ -108,7 +109,18 @@ def literal_robots_delay(raw,path):
         for key,value in group:
             if not value:continue
             if key in ("allow","disallow"):
-                if not value.startswith("/") or re.search(r"[^!-~]|[*$%\\]",value):
+                if not value.startswith("/") or re.search(r"[^!-~]|[%\\]",value):
+                    raise Unavailable("robots_requires_review")
+                # RFC 9309 §2.2.3: neither wildcard nor end anchor changes
+                # the literal prefix. Do not try to rank applicable globs.
+                prefix=re.split(r"[*$]",value,maxsplit=1)[0]
+                if prefix!=value:
+                    plain_path,query_separator,_=path.partition("?")
+                    if (re.fullmatch(r"[A-Za-z0-9._~/-]+",plain_path)
+                        and not query_separator and "//" not in plain_path
+                        and not {".",".."} & set(plain_path.split("/"))
+                        and not plain_path.startswith(prefix)):
+                        continue
                     raise Unavailable("robots_requires_review")
                 if path.startswith(value):
                     rank=(len(value),key=="allow")

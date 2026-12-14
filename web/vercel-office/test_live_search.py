@@ -154,6 +154,25 @@ class LiveSearchTest(unittest.TestCase):
                 delay(policy,path)
             self.assertEqual(exc.exception.code,status)
 
+    def test_robots_skips_only_provably_unrelated_patterns(self):
+        from live_retrieval import literal_robots_delay as delay
+        rules=b"User-agent: *\nDisallow: /search?*\nDisallow: /private\nAllow: /doc$\nCrawl-delay: 2"
+        self.assertEqual(delay(rules,"/get-started"),2)
+        for path,status in (
+            ("/search?q=x","robots_requires_review"),
+            ("/doc","robots_requires_review"),
+            ("/doc-extra","robots_requires_review"),
+            ("/private/article","robots_denied"),
+            ("/%73earch?q=x","robots_requires_review"),
+            ("//search?q=x","robots_requires_review"),
+            ("/search;route=x?q=x","robots_requires_review"),
+            ("/public/../search","robots_requires_review"),
+            ("/public?x=%2Fsearch","robots_requires_review"),
+        ):
+            with self.subTest(path=path),self.assertRaises(live_search.Unavailable) as exc:
+                delay(rules,path)
+            self.assertEqual(exc.exception.code,status)
+
     def test_robots_unavailable_or_rate_limited_never_fetches_document(self):
         from live_retrieval import web_read
         for code in ("http_401","http_403","http_429","http_503","http_301"):
