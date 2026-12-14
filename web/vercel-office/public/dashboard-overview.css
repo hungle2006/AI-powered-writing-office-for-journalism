@@ -151,36 +151,61 @@
   #office-panel .overview-rev .today-card { padding: 14px !important; }
 }
 
-/* Graphify is a dedicated dashboard shortcut, not another mobile nav tab. */
-.dashboard-overview .dashboard-graphify {
-  display: inline-flex; align-items: center; gap: .65rem; min-height: 48px; min-width: 0; padding: .4rem .55rem; border: 1px solid #74688e;
-  border-radius: .9rem; color: #f1edff; background: linear-gradient(110deg,#322749,#21334a); text-decoration: none;
-  box-shadow: inset 0 1px 0 #e2d4ff2b, 0 4px 14px #0a102f42;
+/* A compact, aligned quick-access group; never changes the global navigation. */
+#office-panel .overview-rev .dashboard-heading-tools {
+  display:grid !important; grid-template-columns:minmax(0,1fr); gap:9px;
+  width:min(100%,460px); max-width:100%; min-width:0; flex:0 1 460px;
 }
-.dashboard-overview .dashboard-graphify:hover { border-color: #d0baff; background: linear-gradient(110deg,#46365f,#273e55); }
-.dashboard-overview .dashboard-graphify:focus-visible { outline: 2px solid #9be6d7; outline-offset: 3px; }
-.dashboard-graphify svg { flex: 0 0 2rem; width: 2rem; height: 2rem; padding: .3rem; border-radius: .6rem; fill: none; stroke: #e0d0ff; stroke-width: 1.55; background: #5a4780; }
-.dashboard-graphify strong, .dashboard-graphify small { display: block; }
-.dashboard-graphify strong { font-size: .86rem; line-height: 1.2; }
-.dashboard-graphify small { color: #ddd4f1; font-size: .73rem; }
-.dashboard-graphify .graphify-arrow { margin-inline: .2rem; color: #a6e4d9; }
-@media (max-width: 800px) { .dashboard-heading-tools { margin-top: .4rem; } }
-.dashboard-overview .dashboard-graphify {
-  display: inline-flex;
-  align-items: center;
-  gap: .7rem;
-  max-width: 100%;
-  min-height: 44px;
-  padding: .45rem .68rem;
-  border: 1px solid #80739c;
-  border-radius: .75rem;
-  background: #282941;
-  color: #eee6ff;
-  text-decoration: none;
+#office-panel .overview-rev .dashboard-heading-tools .dashboard-date {
+  justify-self:end; width:auto; max-width:100%; margin:0 !important;
+  padding:6px 13px !important; line-height:1.3; font-size:12px !important;
 }
-.dashboard-overview .dashboard-graphify:hover { border-color: #d0baff; background: #393354; }
-.dashboard-overview .dashboard-graphify:focus-visible { outline: 2px solid #9be6d7; outline-offset: 3px; }
-.dashboard-graphify svg { flex: 0 0 1.3rem; width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.55; }
-.dashboard-graphify strong, .dashboard-graphify small { display: block; }
-.dashboard-graphify small { color: #cac6e2; font-size: .76rem; }
-.dashboard-graphify > span:last-child { margin-inline-start: .25rem; color: #a6e4d9; }
+#office-panel .overview-rev .dashboard-quick-links {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; min-width:0;
+}
+#office-panel .overview-rev .dashboard-shortcut {
+  --quick-accent:#a6e6da; --quick-edge:#507982; --quick-fill:#223f48;
+  display:grid !important; grid-template-columns:36px minmax(0,1fr) 18px;
+  align-items:center !important; gap:9px; min-height:66px; min-width:0;
+  max-width:100%; margin:0 !important; padding:10px 11px !important;
+  background:linear-gradient(115deg,#1d3445,#20283d) !important;
+  border:1px solid var(--quick-edge) !important; border-radius:13px !important;
+  color:#f0f5ff !important; text-decoration:none !important; text-align:left;
+  box-shadow:inset 0 1px #d1f3ff12,0 3px 12px #050a1826 !important;
+}
+#office-panel .overview-rev .shortcut-graph {
+  --quick-accent:#d0c3ff; --quick-edge:#776b9b; --quick-fill:#3d345a;
+  background:linear-gradient(115deg,#332c49,#232c43) !important;
+}
+#office-panel .overview-rev .dashboard-shortcut .shortcut-icon {
+  display:grid; place-items:center; width:36px; height:36px;
+  border:1px solid var(--quick-edge); border-radius:11px;
+  background:var(--quick-fill); color:var(--quick-accent);
+}
+#office-panel .overview-rev .dashboard-shortcut .shortcut-icon svg { width:21px; height:21px; }
+#office-panel .overview-rev .dashboard-shortcut .shortcut-copy { display:block; min-width:0; }
+#office-panel .overview-rev .dashboard-shortcut strong {
+  display:block; color:#f3f5ff !important; font-weight:700; font-size:14px !important; line-height:1.25;
+}
+#office-panel .overview-rev .dashboard-shortcut small {
+  display:block; color:#c4cfe3 !important; font-size:11px !important; line-height:1.3;
+  margin-top:4px; white-space:normal; overflow-wrap:anywhere;
+}
+#office-panel .overview-rev .dashboard-shortcut .shortcut-arrow { display:grid; place-items:center; color:var(--quick-accent); }
+#office-panel .overview-rev .dashboard-shortcut .shortcut-arrow svg { width:17px; height:17px; }
+#office-panel .overview-rev .dashboard-shortcut:hover { border-color:var(--quick-accent) !important; filter:brightness(1.12); }
+#office-panel .overview-rev .dashboard-shortcut:focus-visible { outline:2px solid var(--overview-mint) !important; outline-offset:3px !important; }
+@media(max-width:800px) {
+  #office-panel .overview-rev .dashboard-heading-tools { width:100%; max-width:100%; flex:auto; margin:8px 0 0 !important; }
+  #office-panel .overview-rev .dashboard-heading-tools .dashboard-date { display:none !important; }
+  #office-panel .overview-rev .dashboard-shortcut { grid-template-columns:30px minmax(0,1fr) 14px; min-height:60px; gap:7px; padding:8px !important; }
+  #office-panel .overview-rev .dashboard-shortcut .shortcut-icon { width:30px; height:30px; border-radius:8px; }
+  #office-panel .overview-rev .dashboard-shortcut .shortcut-icon svg { width:18px; height:18px; }
+  #office-panel .overview-rev .dashboard-shortcut strong { font-size:13px !important; }
+  #office-panel .overview-rev .dashboard-shortcut small { font-size:10px !important; }
+  #office-panel .overview-rev .dashboard-shortcut .shortcut-arrow svg { width:14px; height:14px; }
+}
+@media(max-width:350px) {
+  #office-panel .overview-rev .dashboard-shortcut { grid-template-columns:28px minmax(0,1fr); }
+  #office-panel .overview-rev .dashboard-shortcut .shortcut-arrow { display:none; }
+}
