@@ -40,6 +40,13 @@ HIT = {"source_id", "evidence_id", "title", "start", "end", "source_sha256", "te
        "matched_terms", "relevance"}
 RECORD = {"doi", "title", "url", "authors", "year", "journal", "verification", "openalex_id",
           "is_retracted"}
+NUMERIC_CONTEXT = {"context_warnings", "explicit_unit", "nearby_explicit_year",
+                   "explicit_as_of_date", "statistical_qualifier", "explicit_population",
+                   "nearby_sample_size", "nearby_denominator"}
+TRACE_ITEM = {"line", "column_start", "column_end", "value", "status", "matches"} | NUMERIC_CONTEXT
+TRACE_WITNESS = {"source_id", "source_sha256", "start", "end", "text", "value_start",
+                 "value_end"} | NUMERIC_CONTEXT
+STAT_QUALIFIER = {"quantity", "comparator"}
 
 
 def _fields(value, allowed, needed=frozenset()):
@@ -99,11 +106,13 @@ def _science(result, tool):
             project["citation_audit"] = {key: value for key, value in project["citation_audit"].items()
                                          if key != "claim_audit"}
         trace = _fields(data["numeric_trace"], {"status", "items", "truncated", "limitation"}, {"items"})
-        items = _rows(trace["items"], {"line", "value", "status", "matches"}, {"value", "status", "matches"})
+        items = _rows(trace["items"], TRACE_ITEM, {"value", "status", "matches"})
         for item in items:
-            item["matches"] = _rows(
-                item["matches"], {"source_id", "source_sha256", "start", "end", "text", "value_start", "value_end"},
-                {"source_id", "text"}, {"source_sha256"})
+            item["matches"] = _rows(item["matches"], TRACE_WITNESS, {"source_id", "text"},
+                                    {"source_sha256"})
+            for row in (item, *item["matches"]):
+                if "statistical_qualifier" in row:
+                    _fields(row["statistical_qualifier"], STAT_QUALIFIER, STAT_QUALIFIER)
         project["numeric_trace"] = {**trace, "items": items}
     elif tool == "publication":
         require(data["format"] == "markdown" and isinstance(data["content"], str),
