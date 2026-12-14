@@ -261,3 +261,54 @@ html body.mirror-cloud.cloud-refined .cloud .connection-bar .connection-caption{
 @media(max-width:800px){
  html body.mirror-cloud.cloud-refined .cloud.cloud-shell{padding-block-start:var(--page-top-offset,16px)!important}
 }
+
+/* Graphify has its own dark quick-access card; never inherit Desktop download styles. */
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-entry {
+  display:block; min-width:0; margin:0 0 12px !important; padding:0 !important;
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+}
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-card {
+  display:grid !important; grid-template-columns:44px minmax(0,1fr) auto;
+  align-items:center; gap:13px; min-height:84px; min-width:0; width:100%;
+  margin:0 !important; padding:14px 16px !important; text-align:left !important;
+  border:1px solid #6b749a !important; border-radius:14px !important;
+  background:linear-gradient(110deg,#2d2945,#1c2c40 70%,#203445) !important;
+  color:#f2f5ff !important; text-decoration:none !important; box-shadow:none !important;
+}
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-card:hover {
+  border-color:#b9acee !important; background:linear-gradient(110deg,#373152,#243b4f) !important;
+}
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-card:focus-visible {
+  outline:2px solid #a6e6da !important; outline-offset:3px !important;
+}
+.cloud-graphify-card .cloud-graphify-icon {
+  display:grid; place-items:center; width:44px; height:44px; border-radius:12px;
+  background:#413958; border:1px solid #8577af; color:#d9cdff;
+}
+.cloud-graphify-card .cloud-graphify-icon svg { width:25px; height:25px; }
+.cloud-graphify-card .cloud-graphify-copy { display:grid; gap:3px; min-width:0; }
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy small {
+  color:#c8baf4 !important; font-size:10px !important; font-weight:700; letter-spacing:.08em;
+}
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy strong {
+  color:#f0f4ff !important; font-size:15px !important; line-height:1.3;
+}
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy > span {
+  color:#c0cee3 !important; font-size:12px !important; line-height:1.4; overflow-wrap:anywhere;
+}
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-action {
+  display:inline-flex; justify-content:center; align-items:center; gap:8px;
+  min-height:44px; padding:9px 15px; border:1px solid #92bdbb; border-radius:10px;
+  background:#294a50 !important; color:#e0fffa !important; font-size:13px; font-weight:700;
+  white-space:nowrap;
+}
+.cloud-graphify-action svg { width:18px; height:18px; }
+@media(max-width:600px) {
+  html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-card { grid-template-columns:36px minmax(0,1fr) 36px; min-height:82px; gap:10px; padding:12px !important; }
+  .cloud-graphify-card .cloud-graphify-icon { width:36px; height:36px; border-radius:9px; }
+  .cloud-graphify-card .cloud-graphify-icon svg { width:22px; height:22px; }
+  html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy strong { font-size:13px !important; }
+  html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy > span { font-size:11px !important; }
+  html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-action { min-height:36px; width:36px; padding:7px; }
+  .cloud-graphify-action > span { display:none; }
+}

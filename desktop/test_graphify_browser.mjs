@@ -114,9 +114,25 @@ let browser;try{
    const shortcut=homePage.getByRole('link',{name:'Graphify Bản đồ mã nguồn'});
    assert.equal(await shortcut.count(),1);
    assert.equal(await shortcut.getAttribute('href'),'./graphify.html');
+   const team=homePage.getByRole('link',{name:'12 nhân sự Agent Intelligence Center'});
+   assert.equal(await team.count(),1);
+   assert.equal(await team.getAttribute('href'),'./intelligence.html');
+   for(const width of [320,390,768,1366]){
+     await homePage.setViewportSize({width,height:844});
+     const sizes=await homePage.locator('.dashboard-quick-links .dashboard-shortcut').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,h:r.height,w:r.width,left:r.left,right:r.right}}));
+     assert.equal(sizes.length,2);
+     assert.ok(sizes.every(s=>s.h>=44&&s.w>0&&s.left>=-1&&s.right<=width+1),'quick links outside viewport '+JSON.stringify(sizes));
+     assert.ok(Math.abs(sizes[0].top-sizes[1].top)<=1&&Math.abs(sizes[0].h-sizes[1].h)<=1&&Math.abs(sizes[0].w-sizes[1].w)<=1,'unaligned shortcuts '+JSON.stringify(sizes));
+   }
+   await homePage.setViewportSize({width:390,height:844});
    await shortcut.click();
    await homePage.waitForURL('**/graphify.html');
    await homePage.getByRole('heading',{name:'Bản đồ mã nguồn',exact:true}).waitFor();
+   await homePage.goto(origin+'/cloud.html');
+   const cloudCard=homePage.locator('.cloud-graphify-card');
+   assert.equal(await cloudCard.count(),1);
+   assert.equal(await cloudCard.getAttribute('href'),'./graphify.html');
+   assert.equal(await homePage.locator('.cloud-graphify-entry.desktop-download-banner').count(),0);
  }finally{await home.close()}
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.ok(calls.every(x=>JSON.stringify(x)==='{"action":"graphify_snapshot"}'));console.log('Graphify browser PASS: owner gate, graph search, dependency context, source link, mobile widths, error and revoked session')
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
