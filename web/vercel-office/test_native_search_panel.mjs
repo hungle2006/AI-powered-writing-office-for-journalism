@@ -317,7 +317,7 @@ test('archive capture approval is explicit and disabled unless backend reports a
    if(name==='search_live_status')return {enabled:true,providers:['crossref'],storage:'none',archive_read};
    return {schema:'office.live-read.v1',target,storage:'none',receipt:{
     method:'common_crawl_warc',title:'Page',url:'https://example.org/public',excerpt:'Historical fixture',
-    verification:'archived_excerpt_not_fact_verified',archive:{capture_utc:'20251016192109'}}};
+    verification:'archived_excerpt_not_fact_verified',archive:{collection:'CC-MAIN-2025-43',capture_utc:'20251016192109'}}};
   });
   panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
   assert.equal(n('warc-note').hidden,!archive_read);
@@ -331,4 +331,29 @@ test('archive capture approval is explicit and disabled unless backend reports a
    assert.match(n('status').textContent,/Đoạn trích từ bản lưu; chưa xác minh/);
   }else assert.equal(calls.length,1);
  }
+});
+
+test('lookup is not evidence; a mismatched receipt clears previous output without retry',async()=>{
+ const url='https://example.org/article',calls=[];
+ const {panel,n}=fixture(async(name,data)=>{
+  calls.push([name,data]);
+  if(name==='search_live_status')return {enabled:true,providers:['crossref'],storage:'none'};
+  const lookup=data.target.startsWith('archive:');
+  return {schema:'office.live-read.v1',target:data.target,storage:'none',receipt:{
+   title:'Fixture',url,excerpt:'Metadata only',method:'common_crawl_index',
+   verification:lookup?'lookup_only_not_evidence':'retrieved_not_fact_verified'}};
+ });
+ panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
+ for(const kind of ['archive','web']){
+  n('read-target').value=kind+':'+url;n('read-target').oninput();
+  n('read-consent').checked=true;n('read-consent').onchange();await n('read-run').onclick();
+  if(kind==='archive'){
+   assert.match(n('result').textContent,/Chỉ mục bản lưu Common Crawl/);
+   assert.match(n('status').textContent,/không phải bằng chứng/);
+  }else{
+   assert.equal(n('result').textContent,'');
+   assert.match(n('status').textContent,/Không đọc được nguồn/);
+  }
+ }
+ assert.equal(calls.length,3);
 });

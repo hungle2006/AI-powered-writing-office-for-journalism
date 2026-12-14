@@ -55,6 +55,29 @@ const defaultStorage={
   removeItem:key=>globalThis.sessionStorage.removeItem(key)
 };
 
+// Match existing gateway receipts to the approved route; metadata is never a read excerpt.
+function readSourceLabel(target, receipt) {
+  const colon=target.indexOf(':'),kind=target.slice(0,colon),ident=target.slice(colon+1);
+  const {method,verification,url}=receipt;
+  if (kind==='archive' && method==='common_crawl_index' && url===ident &&
+      verification==='lookup_only_not_evidence') return 'Chỉ mục bản lưu Common Crawl';
+  if (kind==='oa' && method==='unpaywall' &&
+      typeof url==='string' && url.startsWith('https://doi.org/') &&
+      decodeURIComponent(url.slice('https://doi.org/'.length))===ident.toLowerCase() &&
+      verification==='lookup_only_not_evidence') return 'Thông tin Open Access từ Unpaywall';
+  if (kind==='warc' && method==='common_crawl_warc' && verification==='archived_excerpt_not_fact_verified') {
+    const [collection,capture,...parts]=ident.split(':');
+    if (receipt.archive?.collection===collection && receipt.archive?.capture_utc===capture && url===parts.join(':'))
+      return 'Bản lưu Common Crawl · Mốc chụp UTC: '+capture;
+  }
+  if (verification==='retrieved_not_fact_verified') {
+    if (kind==='web' && method==='public_static_http' && url===ident) return 'Nội dung tĩnh từ website';
+    if (kind==='wiki' && method===undefined && url==='https://vi.wikipedia.org/?curid='+ident) return 'Đoạn giới thiệu Wikipedia';
+    if (kind==='pmc' && method===undefined && url==='https://europepmc.org/articles/'+ident) return 'Đoạn trích toàn văn qua Europe PMC';
+  }
+  return null;
+}
+
 export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStorage, now=()=>Math.floor(Date.now()/1000)) {
   const check = $('native-search-check'), run = $('native-search-run');
   const input = $('native-search-query'), consent = $('native-search-consent');
@@ -266,16 +289,15 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
     if(readRun.disabled||readApproved!==readInput.value.trim())return;
     const target=readApproved,epoch=sessionEpoch;
     busy=true;readApproved=null;readConsent.checked=false;controls();
+    result.textContent=''; // Do not leave an older excerpt beneath a new failure or pending read.
     status.textContent='Đang đọc nguồn đã duyệt…';
     try{
       const r=await api('search_live_read',{expected_owner:owner,consent:true,target});
       if(epoch!==sessionEpoch)return;
       if(r?.schema!=='office.live-read.v1'||r.target!==target||r.storage!=='none'||typeof r.receipt?.excerpt!=='string')throw Error('Invalid read');
-      const blocks=[r.receipt.title,r.receipt.url];
-      if(r.receipt.verification==='archived_excerpt_not_fact_verified'
-          &&typeof r.receipt.archive?.capture_utc==='string'&&/^[0-9]{14}$/.test(r.receipt.archive.capture_utc)){
-        blocks.push('Bản lưu Common Crawl · Mốc chụp UTC: '+r.receipt.archive.capture_utc);
-      }
+      const label=readSourceLabel(target,r.receipt);
+      if(!label)throw Error('Receipt does not match the approved route');
+      const blocks=[label,r.receipt.title,r.receipt.url];
       const meta=r.receipt.method==='public_static_http'?r.receipt.publication_metadata:null;
       if(meta?.verification==='page_declared_not_verified'){
         const lines=[];
