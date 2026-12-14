@@ -28,6 +28,10 @@ let browser;try{
  assert.match(await page.locator('#tasks summary').first().innerText(),/Công việc Atlas 7/);
  assert.match(await page.locator('#tasks summary').first().innerText(),/Bước atlas-7/);
  assert.equal(await page.locator('#next-task').isDisabled(),true);
+ await page.locator('#tasks summary').first().click();
+ await page.locator('#tasks summary').first().click();
+ assert.equal(await page.locator('#task-page').innerText(),'Trang 2/2');
+ assert.equal(await page.locator('#tasks article').count(),2);
  await page.locator('#task-search').fill('cong viec atlas 2');
  assert.equal(await page.locator('#tasks article').count(),1);
  assert.match(await page.locator('#tasks summary').first().innerText(),/Công việc Atlas 2/);
@@ -60,6 +64,13 @@ let browser;try{
      await page.locator('#agent-select').selectOption('sofia');
      await page.locator('#tasks summary').click();
      assert.equal(await page.locator('.task-error').isVisible(),true);
+     assert.match(await page.locator('#tasks summary').innerText(),/Cần kiểm tra trước khi chạy mới/);
+     assert.equal(await page.locator('#state').evaluate(select=>select.selectedOptions[0].text),'Cần kiểm tra');
+     if(width<=420){
+       const identity=await page.locator('.agent-heading').boundingBox();
+       const action=await page.locator('.profile-head .button').boundingBox();
+       assert(action.y>=identity.y+identity.height && action.height>=44,'Mobile Harness action must sit below the identity');
+     }
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Expanded task overflow at '+width);
    }
  }

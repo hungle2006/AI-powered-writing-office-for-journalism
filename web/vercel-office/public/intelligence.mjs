@@ -7,6 +7,8 @@ const el = (tag,text,cls) => {
   return n;
 };
 const PAGE = 6;
+// Keep the full warning on the checkpoint; the native select needs a short label.
+const filterLabel = state => state === 'retryable_error' ? 'Cần kiểm tra' : stateLabel(state);
 const REVIEW = new Set(['waiting_approval','retryable_error','failed']);
 const EXPERIENCE_STATES = new Set(['completed','failed','retryable_error']);
 const FIELD_LABELS = [['prompt_tokens','Token đầu vào'],['completion_tokens','Token đầu ra'],['total_tokens','Tổng token']];
@@ -260,7 +262,7 @@ async function load() {
 }
 $('filter').oninput = () => { if (snapshot) renderRoster(); };
 $('agent-select').onchange = e => chooseAgent(e.currentTarget.value);
-for (const s of RUNTIME_STATES) if (s !== 'idle') $('state').add(new Option(stateLabel(s),s));
+for (const s of RUNTIME_STATES) if (s !== 'idle') $('state').add(new Option(filterLabel(s),s));
 $('task-search').oninput = $('state').onchange = () => { if (snapshot) { page=1; renderTasks(); } };
 $('prev-task').onclick = () => { page--; renderTasks(true); };
 $('next-task').onclick = () => { page++; renderTasks(true); };
