@@ -41,6 +41,7 @@ let browser;try{
  assert.equal(await page.locator('#result-page').innerText(),'Trang 3/3');
  await page.locator('#prev-results').click();
  assert.deepEqual(await page.locator('.result strong').allTextContents(),secondPage);
+ await page.locator('.filters summary').click();
  await page.locator('#group').selectOption('2');
  assert.equal(await page.locator('#result-page').innerText(),'Trang 1/2');
  await page.locator('#next-results').click();
@@ -50,6 +51,7 @@ let browser;try{
    const pager=await page.locator('#result-pages').boundingBox();
    assert.ok(pager.x>=0&&pager.x+pager.width<=width+1,'Pager overflow at '+width);
  }
+ await page.locator('.filters summary').click();
  await page.getByRole('button',{name:'Điều phối',exact:true}).click();
  assert.equal(await page.locator('#search').inputValue(),'harness_runtime.py');
  assert.equal(await page.locator('#result-pages').isVisible(),false);
