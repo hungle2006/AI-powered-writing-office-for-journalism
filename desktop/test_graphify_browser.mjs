@@ -65,5 +65,5 @@ let browser;try{
    await homePage.waitForURL('**/graphify.html');
    await homePage.getByRole('heading',{name:'Bản đồ mã nguồn',exact:true}).waitFor();
  }finally{await home.close()}
- assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.ok(calls.every(x=>JSON.stringify(x)==='{"action":"graphify_snapshot"}'));console.log('Graphify WebKit PASS: owner gate, graph search, dependency context, source link, mobile widths, error and revoked session')
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.ok(calls.every(x=>JSON.stringify(x)==='{"action":"graphify_snapshot"}'));console.log('Graphify browser PASS: owner gate, graph search, dependency context, source link, mobile widths, error and revoked session')
 }finally{await browser?.close();await new Promise(r=>server.close(r))}

@@ -133,3 +133,6 @@ summary { cursor: pointer; color: #e1d6ff; font-weight: 650; min-height: 44px; a
   .topbar-inner { gap: .35rem; }
   .topbar nav a { padding-inline: .35rem; }
 }
+@media (max-width: 500px) {
+  #map text { font-size: 24px; transform: translateY(10px); }
+}
