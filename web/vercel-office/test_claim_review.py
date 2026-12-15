@@ -42,6 +42,25 @@ class ClaimReviewTests(unittest.TestCase):
                 fn += not flag and gold
         self.assertEqual((tp, fp, fn), (12, 0, 0))
 
+    def test_numeric_mismatch_does_not_hide_unverifiable_source(self):
+        for extra, reason in (
+            ([], "unknown_source_id"),
+            ([("S2", "", "")], "source_missing_excerpt"),
+            ([("S2", "", "First excerpt."), ("S2", "", "Second excerpt.")],
+             "conflicting_source_identity"),
+        ):
+            with self.subTest(reason=reason):
+                audit, trace = review_with_claims(
+                    "Measured 20 kg [S1] [S2].", [("S1", "", "Measured 20 people."), *extra])
+                row, = trace["items"]
+                claim, = audit["claim_audit"]["claims"]
+                self.assertEqual(row["status"], "numeric_context_requires_review")
+                self.assertEqual(claim["verification_status"], "unverifiable")
+                self.assertEqual(claim["reasons"], [reason, "explicit_numeric_context_mismatch"])
+                witness, = claim["exact_excerpts"]
+                self.assertEqual(witness["source_id"], "S1")
+                self.assertEqual(witness["text"], "Measured 20 people.")
+
     def test_provenance_offsets_hashes_unicode_and_no_invented_pages(self):
         source = "🙂 Nghiên cứu ghi nhận 20 kg. Kết luận khác."
         draft = "# Results\n\n1. 🙂 Nghiên cứu ghi nhận 20 kg [S1].\n"
