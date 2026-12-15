@@ -253,13 +253,15 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   require(d.get('expected_owner')==owner and d.get('free') is True,'Cần đúng tài khoản và Free Only',409)
   if action=='assisted_tool_advice_plan':
    require(advice.enabled(env),'Chưa bật tư vấn chọn công cụ',503)
-   return advice.plan_advice(d.get('goal'),advice.available(catalogue(env,owner)['tools']))
+   with perf.span('plan'):
+    return advice.plan_advice(d.get('goal'),advice.available(catalogue(env,owner)['tools']))
   if action=='assisted_plan':
    goal=d.get('goal')
    require(isinstance(goal,str) and 1<=len(goal.strip().encode('utf-16-le',errors='surrogatepass'))//2<=1500
            and not any(0xd800<=ord(c)<=0xdfff for c in goal),'Invalid goal')
-   catalog=catalogue(env,owner)
-   return harness_assisted.suggest(goal.strip(),d.get('inputs',{}),catalog['tools'],ncbi_evidence=catalog['ncbi_evidence'])
+   with perf.span('plan'):
+    catalog=catalogue(env,owner)
+    return harness_assisted.suggest(goal.strip(),d.get('inputs',{}),catalog['tools'],ncbi_evidence=catalog['ncbi_evidence'])
   wid=identifier(d.get('workflow_id'))
   workflow=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
   observed=harness_assisted.observe(workflow)
@@ -275,8 +277,11 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   goal=d.get('goal');require(isinstance(goal,str) and 1<=len(goal.strip())<=1500,'Invalid goal')
   engine=d.get('engine','local');require(engine in ('auto','local','clef','reasoning','modal'),'Unsupported decision engine')
   request={**{k:d[k] for k in ('request_id','clef_consent','reasoning_consent','modal_consent','free') if k in d},'action':'ai_account_decision','goal':goal,'engine':engine,'expected_owner':owner,'protocol':'office.p11.v2'}
-  decision=account.dispatch_account(request,token,bridge,env,clock,adapter)
-  return {'schema':SCHEMA,'decision':decision,'nodes':propose(goal,decision,d.get('tools',[])),'execution':False}
+  with perf.span('decision_roundtrip'):
+   decision=account.dispatch_account(request,token,bridge,env,clock,adapter)
+  with perf.span('plan'):
+   nodes=propose(goal,decision,d.get('tools',[]))
+  return {'schema':SCHEMA,'decision':decision,'nodes':nodes,'execution':False}
  wid=identifier(d.get('workflow_id'))
  if action in ('sessions','events'):
   capabilities=call('ai_workflow_runtime_capabilities')

@@ -12,7 +12,7 @@ import time
 
 from harness_contract import digest
 
-SPAN_NAMES = frozenset(("request", "bridge", "plan", "compile", "model_roundtrip", "provider_adapter", "quota_reserve", "provider_ledger", "algorithm", "checkpoint"))
+SPAN_NAMES = frozenset(("request", "bridge", "plan", "decision_roundtrip", "compile", "model_roundtrip", "provider_adapter", "quota_reserve", "provider_ledger", "algorithm", "checkpoint"))
 _ACTIVE = ContextVar("harness_performance_recorder", default=None)
 
 
