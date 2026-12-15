@@ -125,8 +125,15 @@
               <p>Tệp vẫn là bản nháp cần duyệt. Không tự xuất bản. Cần xác nhận từng bước.</p>
             </div>
             <div id="hr-values-field">
-              <label for="hr-values">Số liệu (cách nhau bằng dấu phẩy)</label>
-              <textarea id="hr-values" rows="2">1, 2, 3, 4, 5</textarea>
+              <label for="hr-stat-method">Phương pháp thống kê</label>
+              <select id="hr-stat-method"><option value="descriptive">Thống kê mô tả</option><option value="paired_sign">Kiểm định dấu ghép cặp</option><option value="pearson">Tương quan Pearson</option><option value="linear_regression">Hồi quy tuyến tính</option><option value="paired_t">Paired t-test</option><option value="welch_t">Welch t-test</option><option value="anova">ANOVA một yếu tố</option><option value="chi_square">Chi-square</option><option value="spearman">Tương quan Spearman</option><option value="fisher_exact">Fisher Exact (2×2)</option><option value="cohen_d">Cohen’s d (hai nhóm độc lập)</option><option value="holm">Hiệu chỉnh Holm</option><option value="benjamini_hochberg">Hiệu chỉnh Benjamini–Hochberg</option></select>
+              <p>Chọn phương pháp theo thiết kế nghiên cứu. Chỉ dùng số liệu thật; kiểm tra giả định và diễn giải kết quả trước khi viết bài.</p>
+              <div id="hr-stat-values"><label for="hr-values">Số liệu hoặc dãy p-value (dấu chấm thập phân, phân cách bằng dấu phẩy)</label>
+              <textarea id="hr-values" rows="2">1, 2, 3, 4, 5</textarea></div>
+              <div id="hr-stat-pairs" hidden><label for="hr-stat-second">Dãy thứ hai (ghép cặp hoặc nhóm độc lập tùy phương pháp)</label>
+              <textarea id="hr-stat-second" rows="2"></textarea></div>
+              <div id="hr-stat-table" hidden><label for="hr-stat-groups">Các nhóm hoặc bảng tần số dạng JSON</label>
+              <textarea id="hr-stat-groups" rows="3" placeholder="[[1,2],[3,4]]"></textarea></div>
             </div>
             <div id="hr-format-field" hidden>
               <label for="hr-format">Định dạng xuất</label>
@@ -337,6 +344,6 @@
       </section>
     </main>
     <script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script>
-    <script type="module" src="./harness-ui.mjs?v=repair-triage-2"></script>
+    <script type="module" src="./harness-ui.mjs?v=statistics-methods-1"></script>
   </body>
 </html>

@@ -282,6 +282,16 @@ class Harness(unittest.TestCase):
   p=self.preview('statistics');self.assertFalse(p['dispatched']);self.assertEqual(self.invocations,[])
   out=self.step('statistics',p)['workflow'];self.assertEqual(out['state'],'completed');s=out['nodes'][0]['result'];self.assertEqual(s['scientific']['mean'],2.5);self.assertEqual(s['ai_tokens'],0);self.assertEqual(self.invocations,[])
   with self.assertRaises(account.Problem):self.step('statistics',p)
+ def test_explicit_additional_statistics_in_existing_harness(self):
+  self.create([{'id':'rank','role':'leo','kind':'tool','tool':'statistics',
+                'parameters':{'method':'spearman','values':[1,2,2,4],'paired_values':[4,1,1,3]}}])
+  preview=self.preview('rank')
+  self.assertFalse(preview['dispatched'])
+  result=self.step('rank',preview)['workflow']['nodes'][0]['result']
+  self.assertAlmostEqual(result['scientific']['spearman_rho'],-1/3)
+  self.assertEqual(result['llm_calls'],0)
+  self.assertEqual(result['ai_tokens'],0)
+  self.assertEqual(self.invocations,[])
  def test_background_statistics_reuses_exact_executor_without_browser_session(self):
   from harness_runtime import execute_background,BACKGROUND_FLAG
   env={**ENV,BACKGROUND_FLAG:'1'}
@@ -1558,6 +1568,16 @@ class RoleContextProjection(unittest.TestCase):
   with self.assertRaises(EngineProblem):
    compile_context(self.context('noah',[(dep,result)]),[])
 
+ def test_new_statistics_fields_survive_role_context(self):
+  from harness_profiles import compile_context
+  dep={'task_id':'s','role':'leo','kind':'tool','tool':'statistics'}
+  for values in ({'method':'spearman','n':4,'spearman_rho':-0.333333333333},
+                 {'method':'cohen_d_independent_pooled','n':6,'n_x':3,'n_y':3,'cohen_d':2.,'pooled_sd':1.},
+                 {'method':'holm','n':2,'adjusted_p_values':[.02,.04]}):
+   stats={'schema':'office.scientific.v1','operation':'statistics','limitation':'Review required',**values}
+   result=self.result('statistics',scientific=stats)
+   handoff,_=compile_context(self.context('noah',[(dep,result)]),[dep])
+   self.assertEqual(handoff['inputs'][0]['data'],{k:v for k,v in stats.items() if k not in {'schema','operation'}})
  def test_full_model_draft_and_binary_publication_hold(self):
   from harness_profiles import compile_context
   dep={'task_id':'draft','role':'mia','kind':'model','tool':None}
