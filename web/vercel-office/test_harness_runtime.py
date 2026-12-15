@@ -984,6 +984,44 @@ class Harness(unittest.TestCase):
   self.assertEqual(self.api('memory_list',project_id=PID)['memories'][0]['version'],1)
   with self.assertRaises(account.Problem):self.api('memory_put',project_id=PID,memory_id=str(uuid.uuid4()),version=0,scope='agent',title='Invalid agent',content='fixture',ttl=60)
 
+ def test_exact_source_paragraph_selection_preserves_full_checkpoint_and_recovers(self):
+  from scientific_revision import text_hash
+  import harness_runtime
+  original_run=harness_runtime.scientific_run
+  full='Unselected synthetic context. '*300+'\n\nA sample contained 12 observations.'
+  def source_run(project,request,**kwargs):
+   result=original_run(project,request,**kwargs)
+   if request['operation']=='evidence':
+    result['matches'][0].update(text=full,start=0,end=len(full),source_sha256=text_hash(full))
+   return result
+  def api(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,'consent':True,'free':True,**data},'fixture',self.bridge,{**ENV,'OFFICE_HARNESS_ROLE_CONTEXT_ENABLED':'1'},lambda:NOW,self.adapter)
+  self.create([{'id':'source','role':'kai','kind':'tool','tool':'evidence','parameters':{'query':'sample'}},
+               {'id':'draft','role':'mia','kind':'model','instruction':'Write from the supplied selected paragraph','deps':['source']},
+               {'id':'review','role':'eva','kind':'tool','tool':'review','deps':['draft']}])
+  with patch('harness_runtime.scientific_run',side_effect=source_run):self.step('source')
+  wf=api('get',workflow_id=self.wid)['workflow'];draft=next(n for n in wf['nodes'] if n['task_id']=='draft')
+  with self.assertRaises(account.Problem):api('preview',workflow_id=self.wid,task_id='draft',version=draft['version'],role_context=True)
+  options=api('evidence_options',workflow_id=self.wid,task_id='draft')['options'];self.assertEqual(len(options),2)
+  selection={'draft':[options[1]['selection']]}
+  bad={'draft':[{**options[1]['selection'],'start':1}]}
+  with self.assertRaises(account.Problem):api('preview',workflow_id=self.wid,task_id='draft',version=draft['version'],role_context=True,evidence_selections=bad)
+  p=api('preview',workflow_id=self.wid,task_id='draft',version=draft['version'],role_context=True,evidence_selections=selection)
+  self.assertNotIn('Unselected synthetic',p['preview']['payload']['task'])
+  self.assertIn('A sample contained 12 observations.',p['preview']['payload']['task'])
+  ids=json.loads(p['preview']['payload']['task'].split('\n')[-1])['citation_ids']
+  def adapter(slot,key,role,task,mode):
+   self.invocations.append((role,task));return live_ai.ProviderText('A sample contained 12 observations ['+ids[0]+'].',{'provider':'Groq','http_status':200,'code':'complete'})
+  self.adapter=adapter;self.lose_finish=True
+  api('step',workflow_id=self.wid,task_id='draft',version=p['version'],input_sha256=p['input_sha256'],role_context=True,evidence_selections=selection)
+  wf=api('get',workflow_id=self.wid)['workflow'];n=next(n for n in wf['nodes'] if n['task_id']=='draft')
+  self.assertEqual(n['state'],'completed');self.assertEqual(n['result']['evidence_selection'],selection['draft'])
+  self.assertEqual(next(n for n in wf['nodes'] if n['task_id']=='source')['result']['scientific']['matches'][0]['text'],full)
+  self.step('review');quality=api('quality',workflow_id=self.wid,review_id='review')
+  self.assertEqual(quality['evidence_packet']['items'][0]['evidence_id'],ids[0])
+  self.assertEqual(quality['evidence_packet']['items'][0]['excerpt'],'A sample contained 12 observations.')
+  self.assertEqual(len(self.invocations),1)
+
  def test_scoped_revision_real_sql_and_gateway_recovery_without_replay(self):
   from scientific_revision import text_hash
   self.create([{'id':'source','role':'kai','kind':'tool','tool':'evidence','parameters':{'query':'sample'}},
@@ -993,7 +1031,7 @@ class Harness(unittest.TestCase):
   def adapter(slot,key,role,task,mode):
    self.invocations.append((role,task))
    if 'office.paragraph-patch.v1' in task:
-    data=json.loads(task[task.index('{'):]);part=data['paragraphs'][0]
+    data=json.JSONDecoder().raw_decode(task[task.index('{'):])[0];part=data['paragraphs'][0]
     text=json.dumps({'schema':'office.paragraph-patch.v1','expected_draft_sha256':data['expected_draft_sha256'],
       'patches':[{'paragraph_id':part['paragraph_id'],'expected_sha256':part['sha256'],'text':part['text'].replace('25 observations','12 observations')}]})
    else:text=original
@@ -1005,7 +1043,7 @@ class Harness(unittest.TestCase):
   original=original.replace('[S1]','['+evidence_id+']')
   self.step('draft');self.step('review')
   report=self.api('quality',workflow_id=self.wid,review_id='review')
-  issue=next(i for i in report['quality']['issues'] if i['paragraph_id']=='p0002')
+  issue=next(i for i in report['quality']['issues'] if i['paragraph_id']=='p0002' and i['severity']=='FAIL')
   evidence=report['evidence_packet']['items'][0]
   data={'workflow_id':self.wid,'review_id':'review','agent_id':'mia','issue_ids':[issue['issue_id']],
         'paragraph_ids':['p0002'],'evidence_ids':[evidence['evidence_id']]}
@@ -1035,6 +1073,28 @@ class Harness(unittest.TestCase):
   self.assertFalse(quality['quality']['publication_approved'])
   self.assertLess(len([i for i in quality['quality']['issues'] if i['paragraph_id']=='p0002']),len([i for i in report['quality']['issues'] if i['paragraph_id']=='p0002']))
   self.assertEqual(len(self.invocations),3)
+  experience=self.api('experience_preview',workflow_id=self.wid,task_id=task)
+  self.assertEqual(experience['record']['task_type'],'paragraph_revision')
+  self.assertEqual(experience['record']['status'],'replay_validated')
+  self.assertFalse(experience['record']['validation_evidence']['scientific_truth'])
+  saved_memory=self.api('experience_save',workflow_id=self.wid,task_id=task,record_sha256=experience['record_sha256'])
+  proposed=self.api('skill_from_experience',project_id=PID,memory_id=saved_memory['memory_id'])
+  self.assertEqual(proposed['body']['steps'],[{'tool':'review','method':'paragraph_patch'}])
+  skill_id=str(uuid.uuid4());skill=self.skill('create',skill_id=skill_id,version=0,agent_id='mia',body=proposed['body'])['skill']
+  for transition in ('validate','approve','activate'):
+   skill=self.skill(transition,skill_id=skill_id,version=1,body_sha256=skill['body_sha256'])['skill']
+  self.assertEqual(skill['evaluation']['evaluator'],'exact-paragraph-patch-fixtures-v1')
+  self.assertEqual(skill['evaluation']['sample_count'],4)
+  preview=self.api('repair_preview',**data)
+  saved=self.api('repair_create',**data,version=preview['workflow_version'],revision_id=str(uuid.uuid4()),scope_sha256=preview['scope_sha256'])
+  task=saved['receipt']['task_id'];wf=self.api('get',workflow_id=self.wid)['workflow'];node=next(n for n in wf['nodes'] if n['task_id']==task)
+  p=self.api('preview',workflow_id=self.wid,task_id=task,version=node['version'],use_skills=True)
+  self.assertEqual(p['preview']['skill_selection']['skills'][0]['skill_id'],skill_id)
+  out=self.api('step',workflow_id=self.wid,task_id=task,version=p['version'],input_sha256=p['input_sha256'],use_skills=True)
+  node=next(n for n in out['workflow']['nodes'] if n['task_id']==task)
+  self.assertEqual(node['state'],'completed');self.assertEqual(node['result']['skills'][0]['skill_id'],skill_id)
+  self.assertEqual(node['result']['text'],original.replace('25 observations','12 observations'))
+  self.assertEqual(len(self.invocations),4)
 
  def native_env(self):
   return {**ENV,'OFFICE_SEARCH_ENABLED':'1','OFFICE_SEARCH_OWNERS':OWNER,'OFFICE_SEARCH_TRANSPORT':'workers-dev','OFFICE_SEARCH_URL':'https://ai-writing-office-native-search.fixture.workers.dev','OFFICE_SEARCH_TOKEN':'fixture-token-only-never-expose-1234567890'}

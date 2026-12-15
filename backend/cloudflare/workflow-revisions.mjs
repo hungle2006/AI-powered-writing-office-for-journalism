@@ -16,6 +16,24 @@ export async function paragraphRows(text){
  }
  need(rows.length<=200,'Paragraph limit');return rows;
 }
+export const approvedEvidenceSelection=node=>JSON.parse(node.events_json).filter(e=>e.state==='waiting_approval').at(-1)?.evidence_selection;
+export async function validateEvidenceSelection(q,owner,wid,spec,selection){
+ need(spec.kind==='model'&&!spec.repair&&Array.isArray(selection)&&selection.length>=1&&selection.length<=4,'Invalid model excerpt authority');
+ const seen=new Set(),rows=[];
+ for(const s of selection){
+  need(keys(s,['source_task_id','parent_evidence_id','start','end','source_excerpt_sha256'])&&spec.deps.includes(s.source_task_id)
+   &&Number.isSafeInteger(s.start)&&Number.isSafeInteger(s.end)&&s.start>=0&&s.end>s.start,'Invalid source paragraph scope');
+  const n=await q('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=?',owner,wid,s.source_task_id).first();
+  need(n?.state==='completed'&&n.tool==='evidence','Excerpt dependency unavailable');
+  const result=JSON.parse(n.result_json),item=result.scientific?.matches?.find(x=>x.evidence_id===s.parent_evidence_id||!x.evidence_id&&x.source_id===s.parent_evidence_id);
+  need(item&&await sha256(item.text)===s.source_excerpt_sha256,'Excerpt source changed');
+  const parts=await paragraphRows(item.text),part=parts.find(p=>Array.from(item.text.slice(0,p.start)).length===s.start&&Array.from(item.text.slice(0,p.end)).length===s.end);
+  need(part,'Not an entire exact source paragraph');
+  const selection_id='ev-'+await revisionDigest([await revisionDigest(result),s.parent_evidence_id,s.start,s.end]);
+  need(!seen.has(selection_id),'Duplicate excerpt paragraph');seen.add(selection_id);rows.push({selection_id,excerpt:part.text});
+ }
+ return rows;
+}
 export async function revisionSources(q,env,owner,wid,spec){
  need(env.OFFICE_SCIENTIFIC_REVISIONS_ENABLED==='1','Scoped revision disabled');
  const r=spec.repair;
@@ -46,8 +64,10 @@ export async function revisionSources(q,env,owner,wid,spec){
   const n=await read(e.source_task_id);
   need(n?.kind==='tool'&&n.state==='completed'&&n.version===e.source_version&&JSON.parse(draft.deps_json).includes(n.task_id),'Evidence outside draft dependencies');
   const result=JSON.parse(n.result_json),items=n.tool==='native_search'?result.native_search?.packet?.sources:result.scientific?.matches;
-  const item=items?.find(x=>(x.evidence_id??x.source_id)===e.evidence_id);
-  need(item&&(item.excerpt??item.text)===e.excerpt&&await sha256(e.excerpt)===e.excerpt_sha256
+  const item=items?.find(x=>(x.evidence_id??x.source_id)===(e.parent_evidence_id??e.evidence_id));
+  let excerpt=item?.excerpt??item?.text;
+  if(e.selection){const selected=await validateEvidenceSelection(q,owner,wid,{kind:'model',deps:JSON.parse(draft.deps_json)},[e.selection]);need(selected[0].selection_id===e.evidence_id,'Selected evidence ID changed');excerpt=selected[0].excerpt;}
+  need(item&&excerpt===e.excerpt&&await sha256(e.excerpt)===e.excerpt_sha256
     &&await revisionDigest(result)===e.checkpoint_sha256,'Evidence provenance mismatch');
  }
  return {draft,review,text,paragraphs};

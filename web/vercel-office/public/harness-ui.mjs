@@ -1,5 +1,5 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
-import {renderQuality,renderRevisionDiff} from './harness-quality.mjs?v=1';
+import {renderQuality,renderRevisionDiff,renderExcerptChoices} from './harness-quality.mjs?v=2';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
 import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollView} from './harness-state.mjs?v=background-pilot-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
@@ -8,6 +8,7 @@ const offlineTools=new Set(['statistics','evidence','knowledge','review']);
 const offlineReady=w=>readyNodes(w).filter(n=>offlineTools.has(n.tool)&&n.attempts===0&&!n.input.deps.length&&
  (n.tool!=='evidence'||Object.keys(n.input.parameters??{}).join(',')==='query'));
 let offlinePreview=false,recoveryDraft=null,preparedRoleContext=false,preparedSkills=false,preparedHandoff=false;
+const excerptSelections=new Map();let preparedSpans={};
 let owner=null,projects=[],project=null,current=null,prepared=[],busy=false,memories=[],memory=null,download=null,clock=null,catalog=null,decisionStatus=null,controlBusy=false;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('office-harness'):null;
 const message=x=>$('status').textContent=x;
@@ -198,7 +199,7 @@ async function api(action,data={}){
  if(!r.ok){if(r.status===401){$('role-context').checked=false;owner=null;$('workspace').hidden=true;$('login').hidden=false}throw Error(value.error||'HTTP '+r.status)}return value;
 }
 const runtime=(action,data={})=>api('ai_account_harness_'+action,data);
-function clearPrepared(){offlinePreview=false;preparedRoleContext=false;preparedSkills=false;preparedHandoff=false;prepared=[];$('preview-box').hidden=true;$('preview').textContent='';$('preview-summary').replaceChildren();$('run-consent').checked=false;controls()}
+function clearPrepared(){preparedSpans={};offlinePreview=false;preparedRoleContext=false;preparedSkills=false;preparedHandoff=false;prepared=[];$('preview-box').hidden=true;$('preview').textContent='';$('preview-summary').replaceChildren();$('run-consent').checked=false;controls()}
 function controls(){
  const enabled=!!owner&&!busy&&!!catalog?.enabled,canControl=!!owner&&!!catalog?.enabled&&!controlBusy;
  $('offline-batch').disabled=!enabled||current?.control!=='queued'||current.execution_policy?.expired||!offlineReady(current).length;
@@ -317,7 +318,7 @@ function showCitationReview(node,result,isDraft){
    load.disabled=true;
    renderQuality(container,report,{valid,run:locked,
     preview:data=>runtime('repair_preview',{workflow_id:shown.workflow_id,...data}),
-    create:async data=>{clearPrepared();const r=await runtime('repair_create',{workflow_id:shown.workflow_id,revision_id:uuid(),...data,consent:true,free:true});if(!r.appended)throw Error('Chưa xác minh đã lưu; đọc lại workflow, không gửi lại.');await refreshCurrent();clearResult();message('Đã lưu bước sửa theo đoạn. Chọn bước mới để xem trước và duyệt gọi AI.');}});
+    create:async data=>{clearPrepared();const r=await runtime('repair_create',{workflow_id:shown.workflow_id,revision_id:uuid(),...data,consent:true,free:true});if(!r.appended)throw Error('Chưa xác minh đã lưu; đọc lại workflow, không gửi lại.');$('role-context').checked=false;$('use-handoff').checked=false;await refreshCurrent();clearResult();message('Đã lưu bước sửa theo đoạn. Chọn bước mới để xem trước và duyệt gọi AI.');}});
   });container.append(load);
  }
  return true;
@@ -338,7 +339,7 @@ function showResult(node){
   body.textContent=text;body.classList.toggle('harness-prose',isDraft);body.hidden=false;
  }else showTechnicalResult(result||{state:node.state,error_code:node.error_code});
  $('events').textContent=JSON.stringify(node.events,null,2);
- $('task-link').hidden=!isDraft;
+ $('task-link').hidden=!isDraft||!!node.input.repair;
  download=result?.scientific?.operation==='publication'?result.scientific:null;
  $('download').hidden=!download;
 }
@@ -400,6 +401,20 @@ function render(){
   preview.dataset.ready=String(ready.has(n.task_id)&&current.control==='queued');
   preview.onclick=()=>locked(()=>prepare([n]));
   actions.append(view,preview);
+  if(n.kind==='model'&&!n.input.repair&&n.input.deps.length){
+   const select=deskElement('button','','Chọn đoạn bằng chứng');select.type='button';select.dataset.ready=String(ready.has(n.task_id)&&current.control==='queued');
+   select.onclick=()=>locked(async()=>{
+    const shown=current,session=owner,report=await runtime('evidence_options',{workflow_id:shown.workflow_id,task_id:n.task_id});
+    clearResult();$('result-heading').textContent='Ngữ cảnh nguồn · '+roleName(n.role);$('citation-review').hidden=false;
+    renderExcerptChoices($('citation-review-content'),report,spans=>{
+     if(spans.length>4){message('Chọn tối đa 4 nguyên đoạn nguồn.');return;}
+     if(owner!==session||current.workflow_id!==shown.workflow_id||current.version!==shown.version){message('Workflow đã đổi; chọn lại nguồn.');return;}
+     clearPrepared();const key=shown.workflow_id+':'+n.task_id;if(spans.length)excerptSelections.set(key,{owner:session,spans});else excerptSelections.delete(key);
+     if(spans.length)$('role-context').checked=true;
+     message(spans.length?'Đã chọn '+spans.length+' đoạn cho bản xem trước. Nguồn gốc giữ nguyên; chưa gọi AI.':'Đã bỏ chọn đoạn; bản xem trước sẽ dùng ngữ cảnh nguồn đầy đủ.');
+    });
+   });actions.append(select);
+  }
   if(missing&&catalog?.assisted){
    const recover=deskElement('button','','Tạo kế hoạch với truy vấn khác');recover.type='button';recover.onclick=()=>freshResearchDraft(n);actions.append(recover);
   }
@@ -432,7 +447,7 @@ function schedulePoll(){
 }
 async function refreshCurrent(){if(current){setCurrent((await runtime('get',{workflow_id:current.workflow_id})).workflow);render()}await loadList()}
 async function prepare(nodes,offline=false){
- clearPrepared();const useHandoff=!offline&&$('use-handoff').checked;const useSkills=!offline&&$('use-skills').checked;const roleContext=!offline&&catalog?.role_context===true&&$('role-context').checked;const batch=[];for(const node of nodes){const r=await runtime('preview',{...(useHandoff?{use_handoff:true}:{}),...(useSkills?{use_skills:true}:{}),workflow_id:current.workflow_id,task_id:node.task_id,version:node.version,consent:true,...(roleContext?{role_context:true}:{})});batch.push({task_id:node.task_id,version:r.version,input_sha256:r.input_sha256,preview:r.preview,background:r.background})}
+ clearPrepared();const useHandoff=!offline&&$('use-handoff').checked;const useSkills=!offline&&$('use-skills').checked;const roleContext=!offline&&catalog?.role_context===true&&$('role-context').checked;const batch=[];for(const node of nodes){const selected=excerptSelections.get(current.workflow_id+':'+node.task_id);if(selected?.owner===owner)preparedSpans[node.task_id]=selected.spans;const r=await runtime('preview',{...(Object.keys(preparedSpans).length?{evidence_selections:preparedSpans}:{}),...(useHandoff?{use_handoff:true}:{}),...(useSkills?{use_skills:true}:{}),workflow_id:current.workflow_id,task_id:node.task_id,version:node.version,consent:true,...(roleContext?{role_context:true}:{})});batch.push({task_id:node.task_id,version:r.version,input_sha256:r.input_sha256,preview:r.preview,background:r.background})}
  offlinePreview=offline;preparedRoleContext=roleContext;preparedSkills=useSkills;preparedHandoff=useHandoff;prepared=batch;deskPreview(batch);$('preview').textContent=JSON.stringify(batch.map(x=>x.preview),null,2);$('preview-box').hidden=false;$('preview-box').open=true;setCurrent((await runtime('get',{workflow_id:current.workflow_id})).workflow);render();$('preview-box').querySelector('summary').focus();message('Đã chuẩn bị '+batch.length+' bước; chưa gọi công cụ hoặc model. Đọc dữ liệu rồi xác nhận.')
 }
 function template(){
@@ -514,10 +529,10 @@ $('run-background').onclick=()=>locked(async()=>{
 });
 $('use-handoff').onchange=clearPrepared;$('role-context').onchange=clearPrepared;$('use-skills').onchange=clearPrepared;
 $('run').onclick=()=>locked(async()=>{
- const roleContext=preparedRoleContext,useSkills=preparedSkills,useHandoff=preparedHandoff;
+ const roleContext=preparedRoleContext,useSkills=preparedSkills,useHandoff=preparedHandoff,spans=preparedSpans;
  const approvals=prepared.map(({task_id,version,input_sha256})=>({task_id,version,input_sha256}));
  clearPrepared();channel?.postMessage({type:'execution-requested'});
- const r=await runtime('run_ready',{...(useHandoff?{use_handoff:true}:{}),...(useSkills?{use_skills:true}:{}),workflow_id:current.workflow_id,approvals,consent:true,free:true,...(roleContext?{role_context:true}:{})});
+ const r=await runtime('run_ready',{...(Object.keys(spans).length?{evidence_selections:spans}:{}),...(useHandoff?{use_handoff:true}:{}),...(useSkills?{use_skills:true}:{}),workflow_id:current.workflow_id,approvals,consent:true,free:true,...(roleContext?{role_context:true}:{})});
  setCurrent(r.workflow);render();
  const selected=current.nodes.filter(n=>approvals.some(x=>x.task_id===n.task_id));
  const held=(r.results||[]).filter(x=>x.status==='held');

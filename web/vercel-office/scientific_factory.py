@@ -3,7 +3,7 @@ from harness_contract import require, digest, encoded
 from scientific_revision import paragraphs, text_hash, scope
 from scientific_review import quality_report
 
-def evidence_packet(workflow, draft):
+def evidence_packet(workflow, draft, *, raw=False):
     nodes = {n['task_id']: n for n in workflow['nodes']}
     ids = set(draft['input']['deps'])
     # A revision inherits explicitly selected evidence tasks, not neighbouring work.
@@ -34,9 +34,53 @@ def evidence_packet(workflow, draft):
     require(len(rows) <= 64 and len(encoded(rows).encode()) <= 55000,
             'Evidence packet exceeds budget; choose fewer recorded source blocks', 413)
     require(len({r['evidence_id'] for r in rows}) == len(rows), 'Ambiguous evidence IDs; choose one provenance per excerpt', 409)
+    if not raw and draft['input'].get('repair'):rows=draft['input']['repair']['evidence']
+    selection=(draft.get('result') or {}).get('evidence_selection') if not raw else None
+    if selection:rows=select_excerpts(rows,selection)
     return {'schema': 'office.structured-evidence.v1', 'project_id': workflow['project_id'],
             'workflow_id': workflow['workflow_id'], 'draft_id': draft['task_id'], 'items': rows,
             'corpus_stored': False, 'semantic_verification': 'NOT_CHECKED'}
+
+def select_excerpts(rows, selection):
+    require(isinstance(selection,list) and 1<=len(selection)<=4,'Select 1..4 exact source paragraphs')
+    result=[]
+    for s in selection:
+        require(isinstance(s,dict) and set(s)=={'source_task_id','parent_evidence_id','start','end','source_excerpt_sha256'},'Invalid excerpt selection')
+        source=next((e for e in rows if e['source_task_id']==s['source_task_id'] and e['evidence_id']==s['parent_evidence_id']),None)
+        require(source and source['source_type']=='recorded_scientific_excerpt' and source['excerpt_sha256']==s['source_excerpt_sha256'],'Source paragraph changed',409)
+        part=next((p for p in paragraphs(source['excerpt']) if p['start']==s['start'] and p['end']==s['end']),None)
+        require(part is not None and type(s['start']) is int and type(s['end']) is int,'Select an entire exact source paragraph',409)
+        identity='ev-'+digest([source['checkpoint_sha256'],source['evidence_id'],s['start'],s['end']])
+        require(not any(e['evidence_id']==identity for e in result),'Duplicate source paragraph')
+        result.append({**source,'evidence_id':identity,'parent_evidence_id':source['evidence_id'],
+                       'excerpt':part['text'],'excerpt_sha256':part['sha256'],'selection':s,
+                       'locator':{**source['locator'],'start':(source['locator']['start'] or 0)+part['start'],
+                                  'end':(source['locator']['start'] or 0)+part['end']}})
+    return result
+
+def excerpt_options(workflow, draft):
+    rows=evidence_packet(workflow,draft,raw=True)['items'];options=[]
+    for source in rows:
+        if source['source_type']!='recorded_scientific_excerpt':continue
+        for p in paragraphs(source['excerpt']):
+            options.append({'selection':{'source_task_id':source['source_task_id'],'parent_evidence_id':source['evidence_id'],
+                'start':p['start'],'end':p['end'],'source_excerpt_sha256':source['excerpt_sha256']},
+                'text':p['text'],'title':source['title'],'sha256':p['sha256']})
+    require(len(options)<=200,'Too many source paragraphs; choose fewer evidence dependencies',413)
+    return {'task_id':draft['task_id'],'options':options,'offset_unit':'unicode_codepoints','source_checkpoint_unchanged':True}
+
+def excerpt_context(workflow, draft, context, deps, selection):
+    rows=select_excerpts(evidence_packet(workflow,draft,raw=True)['items'],selection);projected=[]
+    require(all(n['kind']=='tool' and n['tool']=='evidence' for n in deps),'Select only evidence dependencies for this excerpt context',409)
+    for n in deps:
+        chosen=[e for e in rows if e['source_task_id']==n['task_id']]
+        require(chosen,'Explicitly select paragraphs from each declared evidence dependency',409)
+        science={**n['result']['scientific'],'matches':[{'source_id':e['source_id'],'evidence_id':e['evidence_id'],
+            'title':e['title'],'text':e['excerpt'],'start':e['locator']['start'],'end':e['locator']['end'],
+            'source_sha256':e['source_sha256']} for e in chosen]}
+        projected.append({**n,'result':{**n['result'],'scientific':science}})
+    source_hashes={n['task_id']:digest(n['result']) for n in deps}
+    return {**context,'dependencies':[{'task_id':n['task_id'],'result_sha256':source_hashes[n['task_id']],'result':n['result']} for n in projected]},projected
 
 def review_snapshot(workflow, review_id):
     review = next((n for n in workflow['nodes'] if n['task_id'] == review_id), None)
@@ -62,3 +106,33 @@ def revision_scope(workflow, data):
         review_sha256=snapshot['quality']['source_checkpoint_sha256'], issues=snapshot['quality']['issues'],
         issue_ids=data.get('issue_ids'), paragraph_ids=data.get('paragraph_ids'),
         evidence=snapshot['evidence_packet']['items'], evidence_ids=data.get('evidence_ids'), agent=data.get('agent_id'))
+
+def replay_repair(workflow, node):
+    """Verify one operational repair, never learn a paper's claim as a fact."""
+    from scientific_revision import apply, PATCH
+    from harness_citations import review_draft
+    result=node['result'];receipt=node['input'].get('repair')
+    require(isinstance(receipt,dict) and result.get('revision'), 'No recorded paragraph revision',409)
+    source=next((n for n in workflow['nodes'] if n['task_id']==receipt['draft_id']),None)
+    require(source and source['state']=='completed' and source['version']==receipt['draft_version'], 'Revision source changed',409)
+    revised={p['paragraph_id']:p for p in paragraphs(result['text'])}
+    changes=[]
+    for proof in result['revision']['patches']:
+        p=revised.get(proof['paragraph_id']);require(p and p['sha256']==proof['result_sha256'],'Patched paragraph changed',409)
+        changes.append({'paragraph_id':p['paragraph_id'],'expected_sha256':proof['expected_sha256'],'text':p['text']})
+    text,proof=apply(source['result']['text'],receipt,encoded({'schema':PATCH,'expected_draft_sha256':receipt['expected_draft_sha256'],'patches':changes}))
+    require(text==result['text'] and proof==result['revision'],'Repair scope replay failed',409)
+    labels=frozenset('['+e['evidence_id']+']' for e in receipt['evidence'])
+    excerpts=[(e['evidence_id'],e.get('title') or '',e['excerpt']) for e in receipt['evidence']]
+    audit,trace=review_draft(text,labels,excerpts)
+    require(result.get('scientific')=={'citation_audit':audit,'numeric_trace':trace},'Full recheck is missing or differs from replay',409)
+    after=quality_report(text,result['scientific'],draft_id=node['task_id'],checkpoint_id=node['task_id'],checkpoint_sha256=digest(result))
+    unresolved={(i['paragraph_id'],i['reason']) for i in after['issues']}
+    selected=receipt['issues']
+    resolved=[i['issue_id'] for i in selected if i['verification_status']=='explicit_lexical_check_only'
+              and (i['paragraph_id'],i['reason']) not in unresolved]
+    validated=bool(selected) and len(resolved)==len(selected) and not after['limited']
+    return {'method':'exact_paragraph_and_lexical_repair_replay','contract_valid':True,
+            'selected_issues':len(selected),'resolved_lexical_issue_ids':resolved,'all_selected_lexical_issues_resolved':validated,
+            'scientific_truth':False,'ai_calls':0,'network_calls':0,'recheck_sha256':digest(result['scientific']),
+            'semantic_verification':'HUMAN_REVIEW_REQUIRED'}

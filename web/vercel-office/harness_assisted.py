@@ -38,9 +38,17 @@ def checkpoint_experience(workflow, task_id, project, now):
     validation = {'method': 'recorded_outcome_only', 'scientific_truth': False}
     strategy = 'Review the saved checkpoint and its evidence before choosing another action.'
     category = 'unclassified'
+    task_type = node.get('tool') or 'model'
     error = node.get('error_code') or result.get('error')
     if node['state'] == 'completed':
         category = 'recorded_completion'
+        if node['kind']=='model' and spec.get('repair'):
+            from scientific_factory import replay_repair
+            validation = replay_repair(workflow,node)
+            task_type='paragraph_revision'
+            if validation['all_selected_lexical_issues_resolved']:
+                status='replay_validated';category='reproducible_scoped_repair'
+                strategy='Use approved paragraph hashes and recorded excerpts; reject stale or out-of-scope patches, preserve untouched text and rerun the full review. Scientific meaning remains unverified.'
         if node['kind'] == 'tool' and node['tool'] == 'statistics' and spec['parameters'].get('method', 'descriptive') == 'descriptive':
             from scientific_runtime import run
             from harness_contract import parameters
@@ -71,7 +79,7 @@ def checkpoint_experience(workflow, task_id, project, now):
     source = {'workflow_id': workflow['workflow_id'], 'task_id': task_id,
               'task_version': node['version'], 'checkpoint_sha256': digest(result)}
     return {'schema': 'office.experience.v1', 'version': 1, 'agent_id': node['role'],
-            'project_id': workflow['project_id'], 'task_type': node.get('tool') or 'model',
+            'project_id': workflow['project_id'], 'task_type': task_type,
             'outcome': node['state'], 'failure_category': category, 'verified_cause': cause,
             'problem': 'Recorded workflow outcome; no root cause inferred.', 'strategy': strategy,
             'preconditions': ['Same task type and existing tool permissions', 'Explicit approved inputs'],
