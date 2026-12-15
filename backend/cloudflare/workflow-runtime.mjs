@@ -288,10 +288,12 @@ export async function runtimeAction(db,env,owner,d,now){
       AND state IN('queued','waiting_dependency','waiting_approval')${noLiveGrant}${skillGuard} RETURNING version`,
     d.input_sha256,now,event('waiting_approval',node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version,
     ...(protectBackground?[now,now]:[]),...(skill!==undefined?[owner,skill.epoch]:[]));
-  let preparedCount;
-  if(skill!==undefined){const results=await db.batch([prepared,q(`INSERT INTO office_skill_receipts SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND prepared_sha256=?) ON CONFLICT(owner_id,workflow_id,task_id,input_sha256) DO UPDATE SET valid_until=excluded.valid_until,epoch=excluded.epoch,skills_json=excluded.skills_json`,owner,d.workflow_id,node.task_id,d.input_sha256,skill.epoch,skill.valid_until,json(skill.skills),owner,d.workflow_id,node.task_id,node.version+1,d.input_sha256)]);preparedCount=results[0].results?.length??0;}else{const r=await prepared.run();preparedCount=changes(r);}
-  need(preparedCount===1,protectBackground?'Bước đã thay đổi hoặc đang chờ chạy nền; hãy làm mới trạng thái':'Prepare conflict',409);
-  return {prepared:true,version:node.version+1};
+  let receipt;
+  if(skill!==undefined){const results=await db.batch([prepared,q(`INSERT INTO office_skill_receipts SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND prepared_sha256=?) ON CONFLICT(owner_id,workflow_id,task_id,input_sha256) DO UPDATE SET valid_until=excluded.valid_until,epoch=excluded.epoch,skills_json=excluded.skills_json`,owner,d.workflow_id,node.task_id,d.input_sha256,skill.epoch,skill.valid_until,json(skill.skills),owner,d.workflow_id,node.task_id,node.version+1,d.input_sha256)]);if(results[0].results?.length===1)receipt=results[0].results[0];}else receipt=await prepared.first();
+  // RETURNING identifies the committed preview. D1 write metadata may report
+  // zero changes even when this statement returned and persisted the new version.
+  need(receipt?.version===node.version+1,protectBackground?'Bước đã thay đổi hoặc đang chờ chạy nền; hãy làm mới trạng thái':'Prepare conflict',409);
+  return {prepared:true,version:receipt.version};
  }
  if(['ai_workflow_runtime_claim','ai_workflow_runtime_background_claim'].includes(d.action)){
   const background=d.action==='ai_workflow_runtime_background_claim';
