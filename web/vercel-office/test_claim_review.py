@@ -1,8 +1,10 @@
 """Hand-authored deterministic attribution gold cases, not a semantic benchmark."""
 import hashlib
 import unittest
+from unittest.mock import patch
 
-from scientific_review import number_anchors, review_with_claims
+from scientific_claims import _digest, claim_audit
+from scientific_review import SOURCE_REF, number_anchors, numeric_trace, review_with_claims
 
 
 class ClaimReviewTests(unittest.TestCase):
@@ -83,6 +85,27 @@ class ClaimReviewTests(unittest.TestCase):
             {"line": 1, "reasons": ["numeric_clause_without_source_id"]}])
         item, = trace["items"]
         self.assertEqual(item["status"], "no_cited_excerpt")
+
+    def test_repeated_claim_witnesses_hash_one_source_once_and_keep_first_offset(self):
+        source = "🙂 Intro. Measured 20 kg. Measured 20 kg. Measured 25 kg."
+        unused = "Other document."
+        draft = "Measured 20 kg [S1].\nMeasured 25 kg [S1].\nMeasured 20 kg [S1]."
+        sources = [("S1", "Fixture", source), ("S2", "Uncited", unused)]
+        trace = numeric_trace(draft, sources)
+        with patch("scientific_claims._digest", wraps=_digest) as digest:
+            report = claim_audit(draft, sources, references=SOURCE_REF, trace=trace)
+        inputs = [call.args[0] for call in digest.call_args_list]
+        self.assertEqual(inputs.count(source), 1)
+        self.assertNotIn(unused, inputs)
+        claims = report["claims"]
+        self.assertEqual(len(claims), 3)
+        first = claims[0]["exact_excerpts"][0]
+        self.assertEqual(first["text"].strip(), "Measured 20 kg.")
+        self.assertEqual(first["text"], source[first["start"]:first["end"]])
+        self.assertEqual(first["start"] + 1, source.index("Measured 20 kg."))
+        self.assertEqual(first["source_sha256"], hashlib.sha256(source.encode()).hexdigest())
+        self.assertEqual(first, claims[2]["exact_excerpts"][0])
+        self.assertIn("same_wording_different_integer", claims[0]["reasons"])
 
     def test_citation_markup_never_joins_word_or_numeric_fragments(self):
         cases = [
