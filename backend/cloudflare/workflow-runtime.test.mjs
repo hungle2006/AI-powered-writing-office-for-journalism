@@ -32,6 +32,28 @@ test('additive migration preserves old project and validates graph/permissions/o
  assert.equal((await call('create',create([node('a')]))).workflow.nodes.length,1);
  assert.equal(sql.prepare('PRAGMA quick_check').get().quick_check,'ok');sql.close();
 });
+test('prepared version comes from the returned D1 row, not optional write metadata',async()=>{
+ const {call,db,sql}=setup({...env,OFFICE_HARNESS_BACKGROUND_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED:'1'});
+ try{
+  await call('create',create([node('a','mia',[],'model')]));
+  const original=db.prepare;
+  db.prepare=s=>{
+   const statement=original(s);
+   if(!s.includes("SET state='waiting_approval',prepared_sha256="))return statement;
+   return {bind(...args){
+    const op=statement.bind(...args);
+    return {...op,run:async()=>{await op.run();return {success:true,meta:{changes:0}};}};
+   }};
+  };
+  const input={task_id:'a',version:1,input_sha256:'b'.repeat(64)};
+  assert.deepEqual(await call('prepare',input),{prepared:true,version:2});
+  const saved=(await call('get')).workflow.nodes[0];
+  assert.equal(saved.state,'waiting_approval');
+  assert.equal(saved.attempts,0);
+  assert.equal(saved.input_sha256,input.input_sha256);
+  await assert.rejects(call('prepare',input),{status:409});
+ }finally{sql.close();}
+});
 test('one atomic claim wins; duplicate completion and stale leases cannot overwrite checkpoint',async()=>{
  const {call,sql}=setup();await call('create',create([node('a')]));const p=await prepare(call);
  const outcomes=await Promise.all([call('claim',{task_id:'a',version:p.version,input_sha256:'b'.repeat(64),lease:'c'.repeat(64),phase:'computing'}),call('claim',{task_id:'a',version:p.version,input_sha256:'b'.repeat(64),lease:'d'.repeat(64),phase:'computing'})]);
