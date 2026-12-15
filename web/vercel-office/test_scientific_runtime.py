@@ -356,6 +356,44 @@ class ScientificRuntimeTests(unittest.TestCase):
         trace = numeric_trace("20 triệu người [S1].", [("S1", "", "20 people")])
         self.assertEqual(trace["items"][0]["context_warnings"], ["different_explicit_unit"])
 
+    def test_review_distinguishes_adjusted_from_raw_p_values_without_changing_offsets(self):
+        from hashlib import sha256
+        cases = (
+            ("Adjusted p-value ≤ 0.05.", "p-value ≤ 0.05 [S1].",
+             "different_statistical_quantity", "adjusted_p_value", "p_value"),
+            ("p = 0.05.", "P đã hiệu chỉnh = 0.05 [S1].",
+             "different_statistical_quantity", "p_value", "adjusted_p_value"),
+            ("p-value hiệu chỉnh <= 0.05.", "Adjusted p-value > 0.05 [S1].",
+             "different_statistical_comparator", "adjusted_p_value", "adjusted_p_value"),
+        )
+        for source, draft, warning, source_quantity, draft_quantity in cases:
+            with self.subTest(source=source, draft=draft):
+                self.project.update(sources=[{"title": "Fixture", "text": source}], draft=draft)
+                result = self.invoke("review")
+                self.assertTrue(result["requires_human_review"])
+                item, = result["numeric_trace"]["items"]
+                self.assertEqual(item["status"], "numeric_context_requires_review")
+                self.assertEqual(item["context_warnings"], [warning])
+                self.assertEqual(item["statistical_qualifier"]["quantity"], draft_quantity)
+                witness, = item["matches"]
+                self.assertEqual(witness["statistical_qualifier"]["quantity"], source_quantity)
+                self.assertEqual(witness["source_sha256"], sha256(source.encode()).hexdigest())
+                self.assertEqual(source[witness["value_start"]:witness["value_end"]], "0.05")
+                self.assertEqual(witness["text"], source[witness["start"]:witness["end"]])
+
+        # Equivalent explicit operators and ordinary p-values remain literal
+        # matches, never statistical validity or semantic verification.
+        for source, draft in (
+            ("Adjusted p <= 0.05.", "p-value hiệu chỉnh ≤ 0.05 [S1]."),
+            ("p = 0.05.", "Unadjusted p-value = 0.05 [S1]."),
+        ):
+            self.project.update(sources=[{"title": "Fixture", "text": source}], draft=draft)
+            result = self.invoke("review")
+            self.assertTrue(result["requires_human_review"])
+            item, = result["numeric_trace"]["items"]
+            self.assertEqual(item["status"], "literal_match")
+            self.assertNotIn("context_warnings", item)
+
     def test_review_flags_explicit_statistical_quantity_and_comparator_mismatches(self):
         from hashlib import sha256
         source = "Tham số p <= 0.05; cỡ mẫu = 25."

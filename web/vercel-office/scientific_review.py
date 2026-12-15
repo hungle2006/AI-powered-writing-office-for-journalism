@@ -52,7 +52,10 @@ CLAUSE_BREAK = re.compile(r"[;!?？。\r\n]|\.(?!\d)")
 CITATION_BREAK = re.compile(r"[;!?？。]+|\.(?=\s|$)")
 CITATION_GAP = re.compile(r"\s+")
 STAT_PREFIX = re.compile(
-    r"(?<![\w-])(?P<label>sample[ \t]+size|cỡ[ \t]+mẫu|p(?:[- \t]+value)?|n)"
+    r"(?<![\w-])(?P<label>"
+    r"(?P<adjusted>adjusted[ \t\u00a0]+p(?:[- \t]+value)?"
+    r"|p(?:[- \t]+value)?[ \t\u00a0]+(?:đã[ \t\u00a0]+)?hiệu[ \t\u00a0]+chỉnh)"
+    r"|sample[ \t]+size|cỡ[ \t]+mẫu|p(?:[- \t]+value)?|n)"
     r"[ \t\u00a0]*(?P<operator><=|>=|[=<>≤≥])[ \t\u00a0]*\Z",
     re.I,
 )
@@ -144,7 +147,8 @@ def statistical_qualifier(text, lo):
     if not match:
         return None
     label, operator = match["label"].casefold(), match["operator"]
-    kind = "p_value" if label.startswith("p") else "sample_size"
+    kind = ("adjusted_p_value" if match["adjusted"] else
+            "p_value" if label.startswith("p") else "sample_size")
     return kind, STAT_OPERATORS.get(operator, operator)
 
 
