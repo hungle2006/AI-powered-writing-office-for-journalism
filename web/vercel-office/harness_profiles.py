@@ -26,7 +26,7 @@ PROFILES = MappingProxyType({
     "hugo": "review findings, unresolved issues, human approval",
     "iris": "selected draft, publication format, approval status",
 })
-CHECKPOINT = {"handoffs", "skills", "schema", "verification", "context_sha256", "provider_outcome", "diagnostic",
+CHECKPOINT = {"revision", "handoffs", "skills", "schema", "verification", "context_sha256", "provider_outcome", "diagnostic",
               "llm_calls", "ai_tokens", "recovered"}
 SCIENCE = {"schema", "operation", "llm_calls", "ai_tokens", "network_used", "status",
            "project_revision", "evidence_packet"}
@@ -128,7 +128,7 @@ def _dependency(dep, node):
     if "verification" in result:
         label["verification"] = result["verification"]
     if node["kind"] == "model":
-        _fields(result, CHECKPOINT | {"text", "provider", "model"}, {"text"})
+        _fields(result, CHECKPOINT | {"text", "provider", "model"} | ({"scientific"} if result.get('revision') else set()), {"text"})
         require(isinstance(result["text"], str) and bool(result["text"].strip()),
                 "Bản nháp bắt buộc chưa có; không gọi AI", 409)
         return {**label, "kind": "draft", "text": result["text"]}

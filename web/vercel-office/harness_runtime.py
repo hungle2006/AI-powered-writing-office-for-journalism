@@ -19,11 +19,13 @@ import harness_profiles
 import harness_performance as perf
 import harness_tool_advice as advice
 import harness_background_model as background_models
+import scientific_factory as factory
+import scientific_revision as revisions
 from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_MODEL_LIMIT
 
 BACKGROUND_FLAG='OFFICE_HARNESS_BACKGROUND_ENABLED'
 BACKGROUND_PROTOCOL='office.harness-background.v1'
-MUTATIONS={'create','preview','step','background_approve','run_ready','run_bounded','assisted_append','delegate','retry','control','memory_put','memory_delete','experience_save'}
+MUTATIONS={'create','preview','step','background_approve','run_ready','run_bounded','assisted_append','delegate','repair_create','retry','control','memory_put','memory_delete','experience_save'}
 
 def project_snapshot(p):
  return {k:p.get(k) for k in ('id','revision','topic','kind','draft','sources','scientific_records')}
@@ -288,6 +290,35 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    nodes=propose(goal,decision,d.get('tools',[]))
   return {'schema':SCHEMA,'decision':decision,'nodes':nodes,'execution':False}
  wid=identifier(d.get('workflow_id'))
+ if action in ('quality','repair_preview','repair_create'):
+  require(not background and token is not None,'Scientific revision requires owner session',403)
+  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  if action=='quality':return factory.review_snapshot(wf,d.get('review_id'))
+  require(call('ai_workflow_runtime_capabilities').get('revision_protocol')==revisions.SCHEMA,
+          'Scoped revision is not enabled on the Worker',503)
+  receipt=factory.revision_scope(wf,d);sha=digest(receipt)
+  if action=='repair_preview':return {'scope':receipt,'scope_sha256':sha,'workflow_version':wf['version'],'dispatched':False}
+  require(d.get('free') is True and wf['version']==d.get('version') and d.get('scope_sha256')==sha,
+          'Approve this exact current revision scope',409)
+  p=call('get',id=wf['project_id'])['project']
+  require(p['revision']==wf['project_revision'] and digest(project_snapshot(p))==wf['project_sha256'],'Project changed',409)
+  rid=identifier(d.get('revision_id'));role=receipt['assigned_agent']
+  vault=account.dispatch_account({'action':'ai_account_vault_list'},token,bridge,env,clock,adapter)
+  require(vault.get('owner_id')==owner and vault.get('enabled') is True,'Vault unavailable',503)
+  row=next((r for r in vault['roles'] if r['role']==role),{})
+  require(type(row.get('revision')) is int and row['revision']>0,'Save Agent model configuration first',409)
+  route={'revision':row['revision'],'auto':row.get('auto') is True,'primary':None,'fallback':None}
+  for name in ('primary','fallback'):
+   if name=='fallback' and not route['auto']:continue
+   slot=row.get(name)
+   require(isinstance(slot,dict) and slot.get('has_key') is True and type(slot.get('approved_until')) is int
+           and int(clock())<slot['approved_until']<=int(clock())+31*86400
+           and account.task_slot_allowed(slot,env,role,row['revision'],name,int(clock())),'Agent connection unavailable',409)
+   route[name]={k:slot[k] for k in ('provider','model','connection')}
+  node=plan([{'id':'repair_'+rid.replace('-','')[:24],'role':role,'kind':'model','instruction':'Apply the exact approved paragraph patch.'}],wid,owner)[0]
+  node.update(route=route,repair=receipt,deps=list(dict.fromkeys([receipt['draft_id'],receipt['review_id']]+[e['source_task_id'] for e in receipt['evidence']])))
+  return call('ai_workflow_runtime_append',workflow_id=wid,version=wf['version'],revision_id=rid,
+              reason='Owner approved exact paragraph revision',node=node,repair=True)
  if action in ('sessions','events'):
   capabilities=call('ai_workflow_runtime_capabilities')
   require(capabilities.get('communication_protocol')=='office.agent-message.v1','Agent communication is disabled',503)
@@ -453,7 +484,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  spec=node['input']
  ncbi=node['tool']=='evidence' and spec['parameters'].get('pmc_provider')=='ncbi'
  render_search=harness_render.selected(node['tool'],spec['parameters'])
- background_model=(not use_handoff and not use_skills and env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
+ repairing=spec.get('repair')
+ background_model=(not repairing and not use_handoff and not use_skills and env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
                    and background_models.eligible(node,spec,spec['id']==advice.TASK))
  background_eligible=background_model or (node['kind']=='tool' and node['tool']=='statistics'
                       and not spec['deps'] and not spec['memory_ids'] and not role_context and not use_skills and not use_handoff)
@@ -495,8 +527,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   context['approved_skills']=skill_selection['skills']
  payload=None;effective=p;approved_citations=None;projected_citations=None;context_metrics=None
  review_citations=frozenset();review_excerpts=[]
- if single and node['tool']=='review':
-  draft=next((n for n in deps if n['kind']=='model' and n['task_id']=='assisted_draft'),None)
+ if node['tool']=='review':
+  draft=next((n for n in deps if n['kind']=='model'),None)
   if draft:
    review_citations,review_excerpts=harness_citations.evidence_for_draft(wf,draft)
  if node['kind']=='model':
@@ -511,7 +543,18 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   native_ids={n['task_id'] for n in deps if n['tool']=='native_search'}
   with perf.span('compile'):
    model_context=context;citation_instructions=''
-   if advising:
+   if repairing:
+    require(not use_handoff and not use_skills and not role_context,'Scoped repair uses only its exact approved paragraphs and evidence',409)
+    original=next(n for n in deps if n['task_id']==repairing['draft_id'])
+    require(original['version']==repairing['draft_version'] and revisions.text_hash(original['result']['text'])==repairing['expected_draft_sha256'],
+            'Original draft changed',409)
+    prompt=revisions.prompt(repairing)
+    context_metrics={'schema':revisions.SCHEMA,'unit':'utf8_bytes_not_tokens',
+                     'full_checkpoint_context_bytes':len(encoded(context).encode()),'selected_prompt_bytes':len(prompt.encode()),
+                     'selected_paragraphs':len(repairing['paragraphs']),'selected_evidence':len(repairing['evidence']),
+                     'output_allowance':'unchanged_existing_token_policy'}
+    context={'revision_scope':repairing}
+   elif advising:
     advice_choices=advice.available(catalogue(env,owner)['tools'])
     prompt=advice.model_prompt(wf['goal'],advice_choices)
    elif single and spec['id']=='assisted_draft' and native_ids and not role_context:
@@ -531,7 +574,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
     model_context={**model_context,'handoffs':[{'sender':m['sender'],'source_task_id':m['source_task_id'],
                     'checkpoint_sha256':m['provenance']['checkpoint_sha256'],
                     'authority':'untrusted_checkpoint_data'} for m in handoff]}
-   if not advising:prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
+   if not advising and not repairing:prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
   payload.pop('revision',None)
@@ -640,6 +683,20 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
        **({'single_attempt':True} if narrow else {}),**({'harness_assisted':True} if single else {})},
        token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
    state,error=model_checkpoint(response,result,approved_citations,projected_citations)
+   if repairing and state!='completed':
+    result.pop('text',None);result['verification']='incomplete_patch_not_applied'
+   if repairing and state=='completed':
+    # The provider response remains in its authoritative task record. Only a
+    # validated patched draft becomes a completed Harness checkpoint.
+    raw=result.pop('text')
+    revised,proof=revisions.apply(original['result']['text'],repairing,raw)
+    labels=frozenset('['+e['evidence_id']+']' for e in repairing['evidence'])
+    excerpts=[(e['evidence_id'],e.get('title') or '',e['excerpt']) for e in repairing['evidence']]
+    audit,trace=harness_citations.review_draft(revised,labels,excerpts)
+    result.update(text=revised,revision=proof,scientific={'citation_audit':audit,'numeric_trace':trace},verification='revised_draft_requires_full_human_review')
+    if len(encoded(result).encode())>64000:
+     result.pop('text',None);result.pop('revision',None);result.pop('scientific',None)
+     require(False,'Revision checkpoint exceeds budget; provider response retained without replay',413)
  except (EngineProblem,account.Problem,SearchProblem) as e:
   state='failed' if e.status in (400,403,404,413,422) else 'retryable_error';error='http_'+str(e.status);result['error']=error
  except Exception:

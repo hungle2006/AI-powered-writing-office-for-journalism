@@ -984,6 +984,58 @@ class Harness(unittest.TestCase):
   self.assertEqual(self.api('memory_list',project_id=PID)['memories'][0]['version'],1)
   with self.assertRaises(account.Problem):self.api('memory_put',project_id=PID,memory_id=str(uuid.uuid4()),version=0,scope='agent',title='Invalid agent',content='fixture',ttl=60)
 
+ def test_scoped_revision_real_sql_and_gateway_recovery_without_replay(self):
+  from scientific_revision import text_hash
+  self.create([{'id':'source','role':'kai','kind':'tool','tool':'evidence','parameters':{'query':'sample'}},
+               {'id':'draft','role':'mia','kind':'model','instruction':'Write a fixture draft','deps':['source']},
+               {'id':'review','role':'eva','kind':'tool','tool':'review','deps':['draft']}])
+  original='Title 🧪\r\n\r\nA sample contained 25 observations [S1].\r\n\r\nConclusion unchanged.\r\n'
+  def adapter(slot,key,role,task,mode):
+   self.invocations.append((role,task))
+   if 'office.paragraph-patch.v1' in task:
+    data=json.loads(task[task.index('{'):]);part=data['paragraphs'][0]
+    text=json.dumps({'schema':'office.paragraph-patch.v1','expected_draft_sha256':data['expected_draft_sha256'],
+      'patches':[{'paragraph_id':part['paragraph_id'],'expected_sha256':part['sha256'],'text':part['text'].replace('25 observations','12 observations')}]})
+   else:text=original
+   return live_ai.ProviderText(text,{'provider':'Groq','http_status':200,'code':'complete','usage':{'prompt_tokens':10,'completion_tokens':8}})
+  self.adapter=adapter
+  self.step('source')
+  source=self.api('get',workflow_id=self.wid)['workflow']['nodes']
+  evidence_id=next(n for n in source if n['task_id']=='source')['result']['scientific']['matches'][0]['evidence_id']
+  original=original.replace('[S1]','['+evidence_id+']')
+  self.step('draft');self.step('review')
+  report=self.api('quality',workflow_id=self.wid,review_id='review')
+  issue=next(i for i in report['quality']['issues'] if i['paragraph_id']=='p0002')
+  evidence=report['evidence_packet']['items'][0]
+  data={'workflow_id':self.wid,'review_id':'review','agent_id':'mia','issue_ids':[issue['issue_id']],
+        'paragraph_ids':['p0002'],'evidence_ids':[evidence['evidence_id']]}
+  preview=self.api('repair_preview',**data)
+  with self.assertRaises(account.Problem):self.api('repair_create',**data,version=preview['workflow_version'],revision_id=str(uuid.uuid4()),scope_sha256='0'*64)
+  saved=self.api('repair_create',**data,version=preview['workflow_version'],revision_id=str(uuid.uuid4()),scope_sha256=preview['scope_sha256'])
+  task=saved['receipt']['task_id'];p=self.preview(task)
+  self.assertNotIn('Conclusion unchanged',p['preview']['payload']['task'])
+  self.lose_finish=True
+  self.step(task,p)
+  wf=self.api('get',workflow_id=self.wid)['workflow'];node=next(n for n in wf['nodes'] if n['task_id']==task)
+  self.assertEqual(node['state'],'completed');self.assertTrue(node['result']['recovered'])
+  self.assertEqual(node['result']['text'],original.replace('25 observations','12 observations'))
+  self.assertEqual(node['result']['revision']['result_draft_sha256'],text_hash(node['result']['text']))
+  self.assertEqual(next(n for n in wf['nodes'] if n['task_id']=='draft')['result']['text'],original)
+  self.assertEqual(len(self.invocations),2)
+  with self.assertRaises(account.Problem):self.step(task,p)
+  self.assertEqual(len(self.invocations),2)
+  # The ordinary finish must independently agree with the Worker patch proof.
+  preview=self.api('repair_preview',**data)
+  saved=self.api('repair_create',**data,version=preview['workflow_version'],revision_id=str(uuid.uuid4()),scope_sha256=preview['scope_sha256'])
+  task=saved['receipt']['task_id'];out=self.step(task)
+  node=next(n for n in out['workflow']['nodes'] if n['task_id']==task)
+  self.assertEqual(node['state'],'completed');self.assertNotIn('recovered',node['result'])
+  quality=self.api('quality',workflow_id=self.wid,review_id=task)
+  self.assertEqual(quality['quality']['draft_sha256'],node['result']['revision']['result_draft_sha256'])
+  self.assertFalse(quality['quality']['publication_approved'])
+  self.assertLess(len([i for i in quality['quality']['issues'] if i['paragraph_id']=='p0002']),len([i for i in report['quality']['issues'] if i['paragraph_id']=='p0002']))
+  self.assertEqual(len(self.invocations),3)
+
  def native_env(self):
   return {**ENV,'OFFICE_SEARCH_ENABLED':'1','OFFICE_SEARCH_OWNERS':OWNER,'OFFICE_SEARCH_TRANSPORT':'workers-dev','OFFICE_SEARCH_URL':'https://ai-writing-office-native-search.fixture.workers.dev','OFFICE_SEARCH_TOKEN':'fixture-token-only-never-expose-1234567890'}
  def native_api(self,action,**data):
