@@ -27,7 +27,7 @@ export function validateSkill(body,scope){
 }
 // A narrow, inspectable evaluator. Other procedure families remain candidates.
 export function evaluateSkill(body){
- const supported=body.steps.length===1&&body.steps[0].tool==='statistics'&&body.steps[0].method==='descriptive';
+ const supported=body.preconditions.every(p=>['Supplied numeric sample','Same task type and existing tool permissions','Explicit approved inputs'].includes(p))&&body.steps.length===1&&body.steps[0].tool==='statistics'&&body.steps[0].method==='descriptive';
  const fixtures=[{values:[2,4,6],mean:4},{values:[-2,0,2],mean:0},{values:[1,1,1],mean:1}];
  const samples=supported?fixtures.map(f=>{const baseline=f.values.reduce((a,b)=>a+b,0)/f.values.length;const withSkill=f.values.reduce((a,b)=>a+b,0)/f.values.length;return {n:f.values.length,expected:f.mean,baseline,with_skill:withSkill,passed:baseline===f.mean&&withSkill===f.mean};}):[];
  return {schema:'office.skill-evaluation.v1',evaluator:'fixed-descriptive-fixtures-v1',supported,passed:supported&&samples.every(x=>x.passed),samples,sample_count:samples.length,ai_calls:0,tokens:0,limitation:'Deterministic procedure contract fixtures only; no live model quality or measured improvement.'};
@@ -47,8 +47,9 @@ export async function skillAction(db,env,owner,d,now){
   const terms=x=>String(x).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
   const query=new Set(terms((node.tool||'')+' '+node.goal+' '+JSON.parse(node.input_json).instruction).slice(0,24));
   const deps=JSON.parse(node.deps_json);
-  const prior=await q(`SELECT task_id FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND tool='statistics' AND state='completed'`,owner,d.workflow_id).all();
-  const numericReady=node.kind==='tool'&&node.tool==='statistics'||prior.results.some(n=>deps.includes(n.task_id));
+  const prior=await q(`SELECT task_id,input_json FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND tool='statistics' AND state='completed'`,owner,d.workflow_id).all();
+  const numeric=spec=>(spec.parameters.method||'descriptive')==='descriptive'&&Array.isArray(spec.parameters.values)&&spec.parameters.values.length>=2&&spec.parameters.values.length<=10000&&spec.parameters.values.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e100);
+  const numericReady=node.kind==='tool'&&node.tool==='statistics'&&numeric(JSON.parse(node.input_json))||prior.results.some(n=>deps.includes(n.task_id)&&numeric(JSON.parse(n.input_json)));
   const candidates=rows.results.map(view).filter(s=>s.body.steps.every(step=>permissions[step.tool].includes(node.role)&&(step.tool!=='statistics'||numericReady))&&(node.kind==='model'||s.body.steps.some(step=>step.tool===node.tool)));
   const docs=candidates.map(s=>terms([s.body.name,s.body.description,...s.body.tags].join(' '))),avg=docs.reduce((n,t)=>n+t.length,0)/(docs.length||1);
   const counts=docs.map(tokens=>{const m=new Map();for(const t of tokens)m.set(t,(m.get(t)||0)+1);return m;});
