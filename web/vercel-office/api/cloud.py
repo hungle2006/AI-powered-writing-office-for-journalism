@@ -340,11 +340,9 @@ class handler(BaseHTTPRequestHandler):
      raise Problem(413,"Dữ liệu quá lớn")
    action=d.get('action')
    if isinstance(action,str) and action.startswith('ai_account_harness_'):
-    from harness_performance import record_request,span
+    from harness_performance import record_request
     with record_request() as timing:
-     if action in ('ai_account_harness_plan','ai_account_harness_assisted_plan','ai_account_harness_assisted_tool_advice_plan'):
-      with span('plan'):result=dispatch(self,d)
-     else:result=dispatch(self,d)
+     result=dispatch(self,d)
    else:result=dispatch(self,d)
   except Problem as e:status=e.status;result={"error":e.message}
   except (ValueError,TypeError,RecursionError):status=400;result={"error":"Dữ liệu không hợp lệ"}

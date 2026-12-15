@@ -104,3 +104,18 @@ token savings or an estimate for the whole workflow.
 git show 3ebed1b6bef713a6b9b153566c16448b7d9ee0dd:web/vercel-office/scientific_numeric_context.py > /tmp/office-cues-before.py
 python web/vercel-office/benchmark_numeric_review_windows.py /tmp/office-cues-before.py
 ~~~
+
+### Planning and decision attribution
+
+For Harness plan responses, `h_plan` now covers local plan construction
+rather than the full authenticated dispatch. A plan that calls the existing
+decision service also reports `h_decision_roundtrip` separately. That span
+may include the decision gateway's own authentication, storage and provider
+work; it is not a measure of model inference. `h_request` still covers
+request dispatch after JSON parsing, not browser paint or HTTP upload.
+
+A loopback HTTP fixture with an injected monotonic clock separates 25 ms of
+initial session lookup from 3 ms of assisted or tool-advice planning. The
+ordinary plan also accounts for a separate 65 ms mocked decision round trip.
+These are injected attribution checks, not measured latency improvements.
+Plan payloads, approval gates and provider behavior do not change.

@@ -52,6 +52,52 @@ class CloudRoutes(unittest.TestCase):
    response=conn.getresponse();body=json.loads(response.read())
    return response.status,body,dict(response.getheaders())
   finally:conn.close()
+ def test_harness_timing_attributes_planner_work_separately_from_auth_and_decision(self):
+  import harness_performance as perf
+  import harness_runtime
+  os.environ.update({"OFFICE_HARNESS_ENABLED":"1","OFFICE_HARNESS_ASSISTED_ENABLED":"1",
+                     "OFFICE_HARNESS_TOOL_ADVICE_ENABLED":"1","OFFICE_SCIENTIFIC_ENABLED":"1"})
+  now=[0]
+  def tick(ms):
+   now[0]+=ms*1_000_000
+  def status(action,**fields):
+   self.assertEqual(fields,{"token_hash":HASH})
+   tick(25)
+   return self.bridge(action,**fields)
+  def fixed_decision(*args,**kwargs):
+   tick(40)
+   return {"roles":["sofia"]}
+  def add_known_time(fn):
+   def wrapped(*args,**kwargs):
+    tick(3)
+    return fn(*args,**kwargs)
+   return wrapped
+  base={"expected_owner":OWNER,"free":True,"goal":"Tìm tài liệu khoa học"}
+  requests=[
+   ({**base,"action":"ai_account_harness_assisted_plan","inputs":{"project_query":"local fixture"}},
+    "h_plan;dur=3.000, h_request;dur=28.000"),
+   ({**base,"action":"ai_account_harness_assisted_tool_advice_plan"},
+    "h_plan;dur=3.000, h_request;dur=28.000"),
+   ({**base,"action":"ai_account_harness_plan","engine":"local"},
+    "h_decision_roundtrip;dur=65.000, h_plan;dur=3.000, h_request;dur=93.000"),
+  ]
+  with patch.object(cloud,"bridge",side_effect=status),patch(
+       "decision_engine.dispatch",side_effect=fixed_decision),patch(
+       "harness_assisted.suggest",side_effect=add_known_time(harness_runtime.harness_assisted.suggest)),patch(
+       "harness_runtime.propose",side_effect=add_known_time(harness_runtime.propose)),patch(
+       "harness_tool_advice.plan_advice",side_effect=add_known_time(harness_runtime.advice.plan_advice)):
+   for data,expected in requests:
+    with self.subTest(action=data["action"]),patch.object(
+        perf,"Recorder",return_value=perf.Recorder(clock=lambda:now[0])):
+     code,result,headers=self.post(data)
+     self.assertEqual(code,200,result)
+     self.assertFalse(result["execution"])
+     self.assertEqual(headers["Server-Timing"],expected)
+     code,_,headers=self.post(data,cookie=False)
+     self.assertEqual(code,401)
+     self.assertNotIn("Server-Timing",headers)
+  self.assertEqual([action for action,_ in self.calls],["status"]*4)
+
  def test_scientific_ncbi_gates_owner_revision_destination_and_shared_lease(self):
   from ncbi_pmc_oai import FLAG
   os.environ.update({"OFFICE_SCIENTIFIC_ENABLED":"1",FLAG:"1"})
