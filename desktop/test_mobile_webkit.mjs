@@ -5,8 +5,9 @@ import {resolve,extname,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {webkit,chromium,devices} from 'playwright-core';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
-const vercelConfig=JSON.parse(await readFile(resolve(root,'../vercel.json'),'utf8'));
-assert.deepEqual(vercelConfig.redirects?.find(r=>r.source==='/'),{source:'/',destination:'/start.html',permanent:false});
+const hosting=JSON.parse(await readFile(resolve(root,'../vercel.json'),'utf8'));
+assert.ok(!(hosting.redirects??[]).some(rule=>rule.source==='/'),
+ 'The homepage must open the workspace directly without a Start redirect.');
 const decisionFixture=JSON.parse(await readFile(resolve(root,'../../../tests/decision/proposal.json'),'utf8'));
 const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.json':'application/json'};
 const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;if(path.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'});res.end('{"error":"fixture"}');return}const file=resolve(root,'.'+(path==='/'?'/index.html':path));if(!file.startsWith(root+sep))throw Error('invalid path');const data=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
@@ -27,43 +28,6 @@ try{
    page.on('pageerror',e=>errors.push(e.message));
    page.on('request',r=>{if(/\/(?:characters|textures|room|details)\//.test(new URL(r.url()).pathname))heavy++});
    await page.route('**/app.mjs?*',async route=>{imports++;await route.fulfill({contentType:'text/javascript',body:'window.fixtureOfficeLoaded=true;'})});
-   if(!process.env.OFFICE_AGENT_READER_ONLY) {
-    // The Vercel root redirect is checked above. Test the same static entry and
-    // keep this fixture server's existing / mapping for the workspace tests.
-    await page.emulateMedia({reducedMotion:'reduce'});
-    await page.goto(origin+'/start.html',{waitUntil:'load'});
-    assert.equal(await page.getByRole('heading',{level:1}).count(),1);
-    assert.equal(await page.locator('#dashboard-tab').count(),0,'the Start screen is outside the workspace');
-    const start=await page.evaluate(()=>{
-     const art=document.querySelector('.arrival-hero img'),alternate=document.querySelector('.arrival-alternate');
-     const links=[...document.querySelectorAll('a[href$="#dashboard"]')];
-     return {art:art.currentSrc,loaded:art.complete&&art.naturalWidth>0,
-      motion:getComputedStyle(alternate).animationName,overflow:document.documentElement.scrollWidth-innerWidth,
-      external:performance.getEntriesByType('resource').some(r=>!r.name.startsWith(location.origin+'/')),
-      targets:links.map(a=>({url:a.getAttribute('href'),height:a.getBoundingClientRect().height}))};
-    });
-    assert.ok(start.loaded);
-    assert.equal(start.art,origin+(viewport.width<=720?'/start-room-640.webp':'/start-room-1440.webp'));
-    assert.equal(start.motion,'none');
-    assert.ok(start.overflow<=2,'Start overflow '+JSON.stringify({viewport,start}));
-    assert.equal(start.external,false,'Start keeps media and fonts on the same origin');
-    assert.equal(start.targets.length,3);
-    assert.ok(start.targets.every(x=>x.url==='./index.html#dashboard'&&x.height>=44));
-    if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});
-    await page.locator('.arrival-secondary').click();
-    assert.equal(new URL(page.url()).hash,'#kham-pha');
-    assert.equal(await page.locator('#dashboard-tab').count(),0);
-    await page.locator('.arrival-primary').click();
-    await page.waitForURL('**/index.html#dashboard');
-    await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
-    assert.equal(imports,0);
-    if(viewport.width===320) {
-     await page.goto(origin+'/start.html#writing',{waitUntil:'commit'});
-     await page.waitForURL('**/index.html#writing');
-     await page.locator('#writing-panel').waitFor({state:'visible'});
-    }
-    await page.emulateMedia({reducedMotion:null});
-   }
    if(viewport.width>=1024 && !process.env.OFFICE_AGENT_READER_ONLY){
     await page.setViewportSize({width:viewport.width,height:680});
     await page.goto(origin+'/',{waitUntil:'load'});
