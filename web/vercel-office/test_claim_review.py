@@ -2,7 +2,7 @@
 import hashlib
 import unittest
 
-from scientific_review import review_with_claims
+from scientific_review import number_anchors, review_with_claims
 
 
 class ClaimReviewTests(unittest.TestCase):
@@ -41,6 +41,48 @@ class ClaimReviewTests(unittest.TestCase):
                 fp += flag and not gold
                 fn += not flag and gold
         self.assertEqual((tp, fp, fn), (12, 0, 0))
+
+    def test_leading_dot_comparator_is_checked_with_exact_offsets(self):
+        source = "🙂 Adjusted p-value ≤ .05."
+        draft = "1. 🙂 Adjusted p-value > .05 [S1]."
+        audit, trace = review_with_claims(draft, [("S1", "Fixture", source)])
+        row, = trace["items"]
+        witness, = row["matches"]
+        self.assertEqual(row["value"], ".05")
+        self.assertEqual(row["context_warnings"], ["different_statistical_comparator"])
+        self.assertEqual(draft[row["column_start"]:row["column_end"]], ".05")
+        self.assertEqual(source[witness["value_start"]:witness["value_end"]], ".05")
+        self.assertEqual(source[witness["start"]:witness["end"]], witness["text"])
+        self.assertEqual(witness["source_sha256"], hashlib.sha256(source.encode()).hexdigest())
+        claim, = audit["claim_audit"]["claims"]
+        self.assertEqual(claim["verification_status"], "needs_human_review")
+
+    def test_leading_dot_literal_does_not_normalize_or_consume_fragments(self):
+        for raw in (".05", "-.05", "−.05", "+.05", ".05%"):
+            with self.subTest(raw=raw):
+                _, trace = review_with_claims(
+                    f"Change {raw} [S1].", [("S1", "Fixture", f"Change {raw}.")])
+                item, = trace["items"]
+                self.assertEqual(item["value"], raw)
+                self.assertEqual(item["status"], "literal_match")
+        for spelling in ("0.05", "05", "-.05"):
+            with self.subTest(spelling=spelling):
+                _, trace = review_with_claims(
+                    "Change .05 [S1].", [("S1", "Fixture", f"Change {spelling}.")])
+                item, = trace["items"]
+                self.assertEqual(item["status"], "not_found_in_cited_excerpts")
+        for text in ("v.05", "x-.05", "1..05", "/.05", "p=.05v", "p=.05/6"):
+            with self.subTest(text=text):
+                self.assertFalse(any(".05" in value for value, _ in number_anchors(text)))
+
+    def test_leading_dot_requires_its_own_local_citation(self):
+        audit, trace = review_with_claims(
+            "Method described [S1]; adjusted p < .05.",
+            [("S1", "Fixture", "Method described.")])
+        self.assertEqual(audit["warnings"], [
+            {"line": 1, "reasons": ["numeric_clause_without_source_id"]}])
+        item, = trace["items"]
+        self.assertEqual(item["status"], "no_cited_excerpt")
 
     def test_citation_markup_never_joins_word_or_numeric_fragments(self):
         cases = [
