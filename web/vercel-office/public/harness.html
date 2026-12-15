@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#10182A" />
     <title>Điều phối Harness · AI Writing Office</title>
-    <link rel="stylesheet" href="./harness.css?v=review-panels-1" />
+    <link rel="stylesheet" href="./harness.css?v=result-desk-1" />
     <link rel="stylesheet" href="./office-navigation.css?v=eq-20261213" />
 <link rel="stylesheet" href="./studio-shell.css?v=1">
 <link rel="stylesheet" href="./studio-editorial.css?v=4">
@@ -264,14 +264,18 @@
               <div class="harness-section harness-result-desk">
                 <span class="harness-kicker">ĐỌC LẠI, KHÔNG CHẠY LẠI</span>
                 <h3 id="hr-result-heading" tabindex="-1">Kết quả bước</h3>
-                <p id="hr-result-summary" hidden></p>
-                <pre id="hr-result" tabindex="0" aria-labelledby="hr-result-heading">Chọn một bước để xem checkpoint.</pre>
+                <p id="hr-result-summary">Chọn một bước để xem kết quả đã lưu.</p>
+                <pre id="hr-result" tabindex="0" aria-labelledby="hr-result-heading" hidden></pre>
                 <section id="hr-citation-review" hidden aria-labelledby="hr-citation-review-heading">
                   <h4 id="hr-citation-review-heading">Đối chiếu trích dẫn trước khi duyệt</h4>
                   <div id="hr-citation-review-content"></div>
                 </section>
                 <a id="hr-task-link" hidden href="./agent.html">Mở bản nháp trong Agent để duyệt <svg class="studio-icon" data-studio-icon="arrow-right" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
                 <button id="hr-download" hidden><svg class="studio-icon" data-studio-icon="download" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Tải bản nháp xuất</button>
+                <details id="hr-result-detail" hidden>
+                  <summary>Dữ liệu kỹ thuật của kết quả</summary>
+                  <pre id="hr-result-data" tabindex="0" aria-label="Kết quả JSON"></pre>
+                </details>
                 <details>
                   <summary>Dòng thời gian · Sự kiện đã lưu</summary>
                   <ol id="hr-timeline" aria-label="Dòng thời gian mới nhất trước"></ol>
@@ -323,6 +327,6 @@
       </section>
     </main>
     <script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script>
-    <script type="module" src="./harness-ui.mjs?v=citation-review-6"></script>
+    <script type="module" src="./harness-ui.mjs?v=result-desk-1"></script>
   </body>
 </html>
