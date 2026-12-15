@@ -96,7 +96,7 @@ try{
     });
     assert.ok(Math.abs(polish.header-polish.hero)<=2&&Math.abs(polish.heading-polish.hero)<=2&&Math.abs(polish.stats-polish.hero)<=2,'dashboard edge mismatch '+JSON.stringify(polish));
     assert.ok(Math.abs(polish.title-polish.hero)<=4,'heading text inset mismatch');
-    assert.ok(polish.heroHeight<=260&&polish.todayHeight>0,'hero too tall or calendar missing');
+    assert.ok(polish.heroHeight<=260&&polish.todayHeight>0,'hero too tall or calendar missing '+JSON.stringify({viewport,polish}));
     assert.ok(polish.statsTop>=polish.heroBottom-1&&polish.statsTop-polish.heroBottom<=14,'hero/stats gap');
     assert.equal(polish.actions.length,2);assert.ok(polish.actions.every(r=>r.h>=44&&r.w>=100));assert.ok(Math.abs(polish.actions[0].top-polish.actions[1].top)<=1);
     const statsIcons=page.locator('.dashboard-stats .stat-icon svg.studio-icon');

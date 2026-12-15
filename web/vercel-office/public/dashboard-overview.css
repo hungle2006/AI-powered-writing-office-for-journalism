@@ -159,7 +159,7 @@
   padding: clamp(30px, 5.6vw, 86px) !important;
   border: 1px solid #d0b48a55 !important;
   border-radius: 27px !important;
-  background: #090b15 !important;
+  background: linear-gradient(120deg, #090b15, #141728) !important;
 }
 #office-panel .overview-rev .start-hero::before,
 #office-panel .overview-rev .start-hero::after {
@@ -287,14 +287,17 @@
 @media (max-width: 800px) {
   #office-panel .overview-rev .start-hero.start-hero {
     min-height: 224px !important;
-    padding: 19px 16px !important;
+    padding: 16px !important;
   }
   #office-panel .overview-rev .start-art { object-position: 74% 43%; }
   #office-panel .overview-rev .start-hero::after {
     background: linear-gradient(90deg, #090b15ed, #090b15c9 50%, #090b1559), linear-gradient(0deg, #090b15bb, transparent 60%) !important;
   }
-  #office-panel .overview-rev .start-copy h3 { font-size: clamp(32px, 8.8vw, 49px) !important; }
-  #office-panel .overview-rev .start-copy p { font-size: 13px !important; }
+  #office-panel .overview-rev .start-copy h3 {
+    margin: 8px 0 6px !important;
+    font-size: clamp(31px, 8.8vw, 40px) !important;
+  }
+  #office-panel .overview-rev .start-copy p { font-size: 13px !important; line-height: 1.38 !important; }
   #office-panel .overview-rev .start-copy .hero-actions { margin-top: 12px !important; }
   #office-panel .overview-rev .start-caption { display: none; }
   #office-panel .overview-rev .start-workbench { grid-template-columns: minmax(0,1fr); }
