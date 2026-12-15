@@ -19,7 +19,7 @@ try{
   const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,backgroundEnabled=false,backgroundGrants=0,heldReply=false,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
-  const calls=[];let signInAgent=false,linkedRecovery=false,adviceEnabled=false,adviceExecuted=0;
+  const calls=[];let signInAgent=false,linkedRecovery=false,adviceEnabled=false,adviceExecuted=0,repairEnabled=false,repairSaved=0;
   let simulateBootstrap=false,peakReads=0,activeReads=0;
   const bootstrapReads=new Set(['ai_account_decision_status','list','ai_account_harness_list','ai_account_harness_get']);
   const waitForHarness=()=>page.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
@@ -41,7 +41,7 @@ try{
    else if(d.action==='list')value={projects:[{id:pid,topic:'Fixture project',revision:1}]};
    else if(d.action==='get')value={project:{id:pid,revision:1,topic:'Fixture project',sources:[]}};
    else if(d.action==='ai_account_decision_status')value={};
-   else if(action==='catalog')value={enabled:true,ncbi_evidence:nativeEnabled,assisted:assistedEnabled,recovery:linkedRecovery,tool_advice:adviceEnabled,role_context:true,tools:[{tool_id:'native_search',available:nativeEnabled}],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:['knowledge']}))};
+   else if(action==='catalog')value={enabled:true,ncbi_evidence:nativeEnabled,assisted:assistedEnabled,recovery:linkedRecovery,tool_advice:adviceEnabled,role_context:true,tools:[{tool_id:'native_search',available:nativeEnabled},...(repairEnabled?[{tool_id:'evidence',available:true}]:[])],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:repairEnabled&&['sofia','kai'].includes(agent_id)?['knowledge','evidence']:['knowledge']}))};
    else if(action==='assisted_tool_advice_plan'){
     assert.equal(adviceEnabled,true);assert.equal(d.free,true);
     value={execution:false,nodes:[{id:'assisted_tool_advice',role:'atlas',kind:'model'}]};
@@ -55,6 +55,16 @@ try{
     ]};
    }
    else if(action==='assisted_plan'){assert.equal(d.free,true);assert.deepEqual(d.inputs.values,[2,4]);value={nodes:[{id:'statistics',role:'leo',kind:'tool',tool:'statistics',parameters:{values:[2,4]}}],missing:[]}}
+   else if(action==='delegate'){
+    assert.equal(repairEnabled,true);assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);assert.equal(d.free,true);
+    assert.equal(d.workflow_id,wf.workflow_id);assert.equal(d.version,wf.version);
+    assert.equal(d.sender,'eva');assert.equal(d.receiver,'sofia');assert.equal(d.source_task_id,'review');
+    assert.equal(d.tool,'evidence');assert.deepEqual(d.parameters,{query:'dân số'});
+    assert.equal(d.reason,'Rà soát bằng chứng · dòng 1');
+    repairSaved++;wf.version++;wf.nodes.push({task_id:'repair_evidence',role:'sofia',kind:'tool',tool:'evidence',
+     state:'queued',version:1,attempts:0,input:{deps:['review'],parameters:d.parameters},events:[]});
+    wf.progress.total++;value={appended:true,receipt:{task_id:'repair_evidence',version:1}};
+   }
    else if(action==='assisted_append'){
     assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.expected_owner,owner);assert.equal(d.reason,'Nguồn bổ sung');
     assert.deepEqual(d.inputs,{public_value:'nguon cong khai moi',project_query:'',values:[]});
@@ -331,6 +341,13 @@ try{
   assert.equal(await excerpts.locator('blockquote').count(),0);
   await reviewPanel.getByRole('heading',{name:'Kết quả đối chiếu của Eva'}).waitFor();
   assert.match(await reviewPanel.textContent(),/Dòng 1.*khác đơn vị/);
+  const repairPanel=reviewPanel.locator('.harness-repair-triage');
+  await repairPanel.getByText('Việc cần rà soát theo nhân sự',{exact:true}).waitFor();
+  await repairPanel.getByText('Xem phân công đề xuất (1 nhóm)',{exact:true}).click();
+  await repairPanel.getByText('Eva · Đối chiếu số liệu với nguồn',{exact:true}).waitFor();
+  assert.match(await repairPanel.innerText(),/Dòng cần xem: 1/);
+  assert.match(await repairPanel.innerText(),/chưa cấp quyền chạy, chưa sửa bản thảo/);
+  assert.equal(calls.length,beforeReading);
   assert.equal(await reviewPanel.locator('blockquote').textContent(),'25 years <em>literal</em>');
   assert.equal(await reviewPanel.locator('em').count(),0);
   assert.equal(await resultBox.isVisible(),false);
@@ -348,6 +365,23 @@ try{
   assert.equal(await page.locator('#hr-result').innerText(),'25 người [S1].');
   await reviewPanel.getByRole('heading',{name:'Đối chiếu trích dẫn trước khi duyệt'}).waitFor();
   assert.equal(calls.length,beforeReading);
+  // A completed workflow has no writable repair action. A queued workflow
+  // with an actual source warning can append exactly one explicit local step.
+  repairEnabled=true;wf={...wf,control:'queued',state:'queued',version:wf.version+1};
+  review.result.scientific.citation_audit={warning_lines:1,warnings:[{line:1,reasons:['numeric_line_without_source_id']}]};
+  await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await waitForHarness();
+  await page.locator('#hr-nodes li').filter({hasText:'Eva'}).getByRole('button',{name:'Xem checkpoint'}).click();
+  const repair=page.locator('.harness-repair-triage');await repair.getByText('Xem phân công đề xuất (2 nhóm)',{exact:true}).click();
+  const readCount=calls.length;await repair.getByText('Thêm bước tra cứu nội bộ',{exact:true}).click();
+  const field=repair.getByRole('searchbox');await field.fill('dân số');
+  assert.equal(calls.length,readCount);assert.equal(repairSaved,0);
+  await repair.getByRole('button',{name:'Lưu bước bổ sung · chưa chạy'}).click();
+  await page.locator('#hr-status').filter({hasText:'Đã lưu bước tra cứu nội bộ cho Sofia'}).waitFor();
+  assert.equal(repairSaved,1);assert.equal(executed,3);
+  assert.equal(calls.slice(readCount).filter(d=>d.action==='ai_account_harness_delegate').length,1);
+  assert.equal(calls.slice(readCount).some(d=>/harness_(step|run_ready|run_bounded|preview)$/.test(d.action)),false);
+  assert.equal(wf.nodes.at(-1).attempts,0);
+  repairEnabled=false;
   // This is one distinct approval for a model suggestion, not for the suggested tool.
   adviceEnabled=true;
   await page.goto(origin+'/harness.html');await waitForHarness();

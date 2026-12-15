@@ -216,11 +216,128 @@ function renderClaims(container,audit){
  if(audit.truncated)add(detail,'p','Bản kiểm tra có giới hạn; còn nhận định chưa được liệt kê.');
 }
 
-export function renderCheckpointReview(container,report){
+// Derive a repair queue from the saved review, not from a second model call.
+// A route is advisory: it never edits a draft, approves an effect or schedules a task.
+// Keep the complete original warnings/witnesses in their existing detail panels.
+const REPAIR_ROUTES=new Map([
+ ['unknown_source_id',['oliver','Xác minh mã nguồn / trích dẫn']],
+ ['conflicting_source_identity',['oliver','Giải quyết mã nguồn bị trùng']],
+ ['source_missing_excerpt',['kai','Đối chiếu hoặc bổ sung đoạn trích']],
+ ['numeric_line_without_source_id',['sofia','Tìm bằng chứng cho số liệu']],
+ ['numeric_clause_without_source_id',['sofia','Tìm bằng chứng cho số liệu']],
+ ['no_assigned_evidence',['sofia','Tìm bằng chứng cho nhận định']],
+ ['no_cited_excerpt',['kai','Đối chiếu hoặc bổ sung đoạn trích']],
+ ['not_found_in_cited_excerpts',['eva','Đối chiếu số liệu với nguồn']],
+ ['numeric_context_requires_review',['eva','Đối chiếu số liệu với nguồn']],
+ ['explicit_numeric_context_mismatch',['eva','Đối chiếu số liệu với nguồn']],
+ ['same_wording_different_integer',['eva','Đối chiếu số liệu với nguồn']],
+ ['different_statistical_quantity',['leo','Kiểm tra đại lượng và phương pháp thống kê']],
+ ['different_statistical_comparator',['leo','Kiểm tra đại lượng và phương pháp thống kê']],
+ ['different_explicit_sample_size',['leo','Kiểm tra đại lượng và phương pháp thống kê']],
+ ['different_explicit_denominator',['leo','Kiểm tra đại lượng và phương pháp thống kê']],
+ ['causal_inference_requires_review',['hugo','Đánh giá suy luận nhân quả']],
+ ['semantic_support_not_established',['hugo','Đánh giá mức hỗ trợ về nội dung']],
+ ['other_cited_excerpts_not_matched_verbatim',['hugo','Đánh giá mức hỗ trợ về nội dung']],
+]);
+const REPAIR_NAMES={oliver:'Oliver',kai:'Kai',sofia:'Sofia',eva:'Eva',leo:'Leo',hugo:'Hugo'};
+export function repairTriage(report){
+ const audit=report?.citation_audit,trace=report?.numeric_trace,claims=audit?.claim_audit;
+ const validClaims=claims?.schema==='office.claim-attribution.v1'&&Array.isArray(claims.claims);
+ const validAudit=Array.isArray(audit?.warnings),validTrace=Array.isArray(trace?.items);
+ const groups=new Map();
+ let limited=!validAudit||!validTrace||!validClaims||!!audit?.truncated||!!trace?.truncated||!!claims?.truncated||!!claims?.numeric_trace_truncated;
+ function route(line,reason){
+  if(!lineIsValid(line)){limited=true;return}
+  if(reason==='verbatim_clause_in_cited_excerpt')return;
+  const [agent,action]=REPAIR_ROUTES.get(reason)||['hugo','Rà soát cảnh báo chưa phân loại'];
+  const key=agent+'|'+action;
+  if(!groups.has(key))groups.set(key,{agent,action,lines:new Set()});
+  groups.get(key).lines.add(line);
+ }
+ function reasons(line,values,fallback){
+  if(Array.isArray(values)&&values.length){
+   for(const code of values.slice(0,32))route(line,code);
+   if(values.length>32)limited=true;
+  }else route(line,fallback);
+ }
+ if(validAudit){
+  if(audit.warnings.length>30||Number.isSafeInteger(audit.warning_lines)&&audit.warning_lines>audit.warnings.length)limited=true;
+  for(const row of audit.warnings.slice(0,30))reasons(row?.line,row?.reasons,'unknown_warning');
+ }
+ if(validTrace){
+  if(trace.items.length>24)limited=true;
+  for(const row of trace.items.slice(0,24)){
+   if(!lineIsValid(row?.line)){limited=true;continue}
+   if(row.status==='literal_match')continue;
+   route(row.line,row.status);
+   // Additional explicit statistical mismatches need a method specialist.
+   for(const code of Array.isArray(row.context_warnings)?row.context_warnings.slice(0,32):[]){
+    if(REPAIR_ROUTES.get(code)?.[0]==='leo')route(row.line,code);
+   }
+  }
+ }
+ if(validClaims){
+  if(claims.claims.length>120||Number.isSafeInteger(claims.claim_count)&&claims.claim_count>claims.claims.length)limited=true;
+  for(const claim of claims.claims.slice(0,120)){
+   if(!lineIsValid(claim?.line)){limited=true;continue}
+   if(claim.verification_status==='supported')continue;
+   const codes=Array.isArray(claim.reasons)?claim.reasons.filter(x=>x!=='verbatim_clause_in_cited_excerpt'):[];
+   reasons(claim.line,codes,'unclassified_claim');
+  }
+ }
+ return {groups:[...groups.values()].map(g=>({...g,lines:[...g.lines].sort((a,b)=>a-b)})),limited};
+}
+// Only an explicitly entered, local saved-source query can be staged here.
+export function repairEvidenceRequest(group,query){
+ if(!['sofia','kai'].includes(group?.agent)||typeof query!=='string')return null;
+ query=query.trim();
+ if(!query||query.length>180||/[\x00-\x1f\x7f]/.test(query)||!Array.isArray(group.lines)||!group.lines.length||!group.lines.every(lineIsValid))return null;
+ const lines=group.lines.slice(0,8).join(', ');
+ return {receiver:group.agent,tool:'evidence',parameters:{query},
+  reason:('Rà soát bằng chứng · dòng '+lines+(group.lines.length>8?'…':'')).slice(0,120)};
+}
+function renderRepairTriage(container,report,options){
+ const {groups,limited}=repairTriage(report);
+ const panel=add(container,'section','');panel.className='harness-repair-triage';
+ add(panel,'h5','Việc cần rà soát theo nhân sự');
+ add(panel,'p',groups.length?groups.length+' nhóm việc từ checkpoint đã lưu.':'Không có cảnh báo được phân loại trong dữ liệu hiện có.');
+ if(limited)add(panel,'p','Phạm vi kiểm tra chưa đầy đủ; có thể còn vấn đề chưa được liệt kê.');
+ if(groups.length){
+  const detail=reviewGroup(panel,'Xem phân công đề xuất ('+groups.length+' nhóm)');
+  const list=add(detail,'ul','');
+  for(const g of groups){
+   const item=add(list,'li','');
+   add(item,'strong',REPAIR_NAMES[g.agent]+' · '+g.action);
+   add(item,'p','Dòng cần xem: '+g.lines.slice(0,30).join(', ')+(g.lines.length>30?' … (còn '+(g.lines.length-30)+' dòng)':''));
+   if(['sofia','kai'].includes(g.agent)&&options?.canPrepareEvidence?.(g)){
+    const form=add(item,'details','');form.className='harness-repair-form';
+    add(form,'summary','Thêm bước tra cứu nội bộ');
+    const label=add(form,'label','Truy vấn nguồn đã lưu (không gửi Internet)');
+    const query=add(label,'input','');query.type='search';query.maxLength=180;query.placeholder='Nhập từ khóa cần đối chiếu';
+    const save=add(form,'button','Lưu bước bổ sung · chưa chạy');save.type='button';save.disabled=true;
+    add(form,'p','Chỉ lưu nhiệm vụ phụ thuộc checkpoint này. Vẫn phải xem trước dữ liệu và duyệt chạy riêng.');
+    query.addEventListener('input',()=>{save.disabled=!repairEvidenceRequest(g,query.value)});
+    save.addEventListener('click',()=>{
+     const request=repairEvidenceRequest(g,query.value);
+     if(!request||save.disabled)return;
+     save.disabled=true;query.disabled=true;
+     // Do not re-enable on an uncertain response. Reopen the current
+     // checkpoint after reconciling workflow state before another attempt.
+     options.prepareEvidence(request);
+    });
+   }
+  }
+  add(detail,'p','Dùng các đoạn trích và cảnh báo bên dưới để tạo yêu cầu sửa đúng đoạn. Mia chỉ sửa sau khi đối chiếu; Eva kiểm tra lại. Nếu ảnh hưởng kết luận hoặc phương pháp, cần rà soát các phần liên quan.');
+ }
+ add(panel,'p','Chỉ là gợi ý điều phối; chưa cấp quyền chạy, chưa sửa bản thảo và không xác nhận đủ điều kiện xuất bản.');
+}
+
+export function renderCheckpointReview(container,report,options){
  const audit=report?.citation_audit, trace=report?.numeric_trace;
  container.replaceChildren();
  if(!Array.isArray(audit?.warnings)&&!Array.isArray(trace?.items))return false;
  add(container,'p','Kiểm tra tự động chỉ đối chiếu mã trích dẫn và số liệu. Bản nháp vẫn cần người duyệt.');
+ renderRepairTriage(container,report,options);
  if(Array.isArray(audit?.warnings)){
   const count=Number.isSafeInteger(audit.warning_lines)&&audit.warning_lines>=0?audit.warning_lines:null;
   const citations=reviewGroup(container,'Mã trích dẫn'+(count===null?'':' ('+count+' dòng cần xem)'));

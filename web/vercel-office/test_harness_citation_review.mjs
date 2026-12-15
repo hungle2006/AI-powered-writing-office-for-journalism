@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './public/harness-citation-review.mjs';
+import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts,repairTriage,repairEvidenceRequest} from './public/harness-citation-review.mjs';
 
 const id='web-'+'a'.repeat(24)+'-0', other='web-'+'b'.repeat(24)+'-1';
 const row={evidence_id:id,excerpt:'literal excerpt',verification:'retrieved_not_fact_verified',body_sha256:'c'.repeat(64),url:'https://example.org/',title:'Example'};
@@ -124,4 +124,52 @@ test('saved Knowledge excerpts stay local and keep original text without opening
  assert.match(root.children.at(-1).textContent,/Không tìm thấy đoạn trích/);
  assert.equal(renderSavedExcerpts(root,'native_search',{native_search:{packet:{sources:[]}}}),false);
  assert.equal(root.children.length,0);
+});
+
+
+test('repair triage groups saved warnings by role, preserves distinct categories and never infers approval',()=>{
+ const report={citation_audit:{warning_lines:2,warnings:[{line:7,reasons:['unknown_source_id','numeric_clause_without_source_id']},{line:4,reasons:['source_missing_excerpt']}],
+  claim_audit:{schema:'office.claim-attribution.v1',claim_count:4,claims:[
+   {line:7,verification_status:'unverifiable',reasons:['unknown_source_id','explicit_numeric_context_mismatch']},
+   {line:2,verification_status:'supported',reasons:['verbatim_clause_in_cited_excerpt']},
+   {line:9,verification_status:'needs_human_review',reasons:['causal_inference_requires_review','semantic_support_not_established']},
+   {line:4,verification_status:'unverifiable',reasons:['source_missing_excerpt']}]}},
+  numeric_trace:{items:[{line:7,status:'numeric_context_requires_review',context_warnings:['different_statistical_comparator']},
+   {line:2,status:'literal_match'}]}};
+ const original=JSON.stringify(report);
+ const result=repairTriage(report);
+ assert.equal(result.limited,false);
+ assert.deepEqual(result.groups.map(g=>[g.agent,g.lines]),[['oliver',[7]],['sofia',[7]],['kai',[4]],['eva',[7]],['leo',[7]],['hugo',[9]],['hugo',[9]]]);
+ assert.equal(JSON.stringify(report),original);
+ assert.equal(result.groups.some(g=>g.lines.includes(2)),false);
+ assert.equal(repairTriage({citation_audit:{warnings:[]}}).limited,true);
+ assert.deepEqual(repairTriage({citation_audit:{warnings:[],claim_audit:{schema:'office.claim-attribution.v1',claims:[]}},numeric_trace:{items:[]}}),{groups:[],limited:false});
+});
+test('repair triage remains bounded and reports omitted rows and unknown classifications',()=>{
+ const rows=Array.from({length:31},(_,i)=>({line:i+1,reasons:['unknown_source_id']}));
+ const result=repairTriage({citation_audit:{warning_lines:31,warnings:rows,claim_audit:{schema:'office.claim-attribution.v1',truncated:true,claims:[{line:43,verification_status:'unexpected',reasons:['future_reason']},{line:0,verification_status:'unsupported'}]}},numeric_trace:{items:[]}});
+ assert.equal(result.limited,true);
+ assert.deepEqual(result.groups[0].lines,Array.from({length:30},(_,i)=>i+1));
+ assert.deepEqual(result.groups[1],{agent:'hugo',action:'Rà soát cảnh báo chưa phân loại',lines:[43]});
+});
+test('repair queue renders advisory scoped rows and clears on opening another checkpoint',()=>{
+ const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},addEventListener(k,v){this[k]=v},focus(){this.focused=true}})};
+ const root=doc.createElement('div');
+ assert.equal(renderCheckpointReview(root,{citation_audit:{warnings:[{line:6,reasons:['unknown_source_id']}]},numeric_trace:{items:[]}}),true);
+ const all=el=>[el.textContent,...el.children.flatMap(all)];
+ const txt=all(root).join('|');
+ assert.match(txt,/Oliver · Xác minh mã nguồn \/ trích dẫn.*Dòng cần xem: 6/);
+ assert.match(txt,/Phạm vi kiểm tra chưa đầy đủ/);
+ assert.match(txt,/chưa cấp quyền chạy, chưa sửa bản thảo/);
+ assert.equal(renderCheckpointReview(root,{}),false);
+ assert.equal(root.children.length,0);
+});
+
+test('repair evidence request only allows explicit local query and permitted specialist',()=>{
+ const group={agent:'sofia',lines:[1,3,5,7,9,11,13,15,17]};
+ assert.deepEqual(repairEvidenceRequest(group,'  giáo dục AI  '),{receiver:'sofia',tool:'evidence',parameters:{query:'giáo dục AI'},reason:'Rà soát bằng chứng · dòng 1, 3, 5, 7, 9, 11, 13, 15…'});
+ for(const query of ['', 'x'.repeat(181),'a\nb',null])assert.equal(repairEvidenceRequest(group,query),null);
+ assert.equal(repairEvidenceRequest({...group,agent:'eva'},'a'),null);
+ assert.equal(repairEvidenceRequest({...group,lines:[0]},'a'),null);
+ assert.equal(repairEvidenceRequest({...group,agent:'kai'},'nguồn').receiver,'kai');
 });

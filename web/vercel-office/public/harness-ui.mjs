@@ -1,5 +1,5 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
-import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=8';
+import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
 import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollView} from './harness-state.mjs?v=background-pilot-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
@@ -276,12 +276,33 @@ function summarizeResult(node,result){
  if(node.kind==='model'&&result.text)return 'Bản nháp chờ duyệt, chưa xuất bản.';
  return '';
 }
+function repairEvidenceOptions(node){
+ const shown=current,session=owner,taskVersion=node.version;
+ const valid=()=>!!owner&&session===owner&&!controlBusy&&!!catalog?.enabled&&!!catalog.assisted&&
+  current?.workflow_id===shown?.workflow_id&&current.version===shown.version&&current.control==='queued'&&
+  !current.execution_policy?.expired&&project?.id===current.project_id&&project.revision===current.project_revision&&
+  current.nodes.length<8&&(current.revisions?.length||0)<3&&
+  current.nodes.some(n=>n.task_id===node.task_id&&n.version===taskVersion&&n.role===node.role&&n.state==='completed'&&n.tool==='review')&&
+  catalog.tools?.some(t=>t.tool_id==='evidence'&&t.available===true);
+ const allowed=agent=>['sofia','kai'].includes(agent)&&agent!==node.role&&catalog.roles?.some(r=>r.agent_id===agent&&r.tools.includes('evidence'));
+ return {canPrepareEvidence:g=>!busy&&valid()&&allowed(g.agent),
+  prepareEvidence:request=>locked(async()=>{
+   if(!valid()||!allowed(request.receiver)||$('citation-review').hidden)throw Error('Checkpoint hoặc quyền đã thay đổi. Đọc lại workflow trước khi giao việc.');
+   clearPrepared();
+   const response=await runtime('delegate',{workflow_id:shown.workflow_id,version:shown.version,
+    revision_id:uuid(),sender:node.role,receiver:request.receiver,source_task_id:node.task_id,
+    tool:'evidence',parameters:request.parameters,reason:request.reason,consent:true,free:true});
+   if(!response.appended||!response.receipt?.task_id)throw Error('Chưa xác minh đã lưu bước. Đọc lại workflow, không gửi lại.');
+   await refreshCurrent();clearResult();
+   message('Đã lưu bước tra cứu nội bộ cho '+roleName(request.receiver)+'. Chọn bước mới để xem trước và duyệt; chưa gọi AI hoặc chạy công cụ.');
+  })};
+}
 function showCitationReview(node,result,isDraft){
  const container=$('citation-review-content'),heading=$('citation-review-heading');
  if(isDraft){
   renderDraftCitations(container,checkDraftCitations(result.text,node,current,project));
   heading.textContent='Đối chiếu trích dẫn trước khi duyệt';
- }else if(node.tool==='review'&&renderCheckpointReview(container,result?.scientific)){
+ }else if(node.tool==='review'&&renderCheckpointReview(container,result?.scientific,repairEvidenceOptions(node))){
   heading.textContent='Kết quả đối chiếu của Eva';
  }else return false;
  $('citation-review').hidden=false;
