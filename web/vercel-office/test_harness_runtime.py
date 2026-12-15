@@ -49,6 +49,55 @@ class Harness(unittest.TestCase):
   for action in ('validate','approve','activate'):
    receipt=self.skill(action,skill_id=key,version=1,body_sha256=receipt['body_sha256'])['skill']
   return receipt
+ def test_agent_sessions_route_only_declared_checkpoints_and_recover_without_replay(self):
+  self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}},
+               {'id':'read','role':'kai','kind':'tool','tool':'knowledge','parameters':{'query':'sample'},'deps':['stats']},
+               {'id':'private','role':'noah','kind':'tool','tool':'statistics','parameters':{'values':[9,9]}}])
+  before=self.api('sessions',workflow_id=self.wid,agent_id='kai')
+  self.assertEqual(before['inbox'],[])
+  self.step('stats');self.step('private')
+  report=self.api('sessions',workflow_id=self.wid,agent_id='kai')
+  self.assertEqual([x['agent_id'] for x in report['sessions']],['kai'])
+  self.assertEqual([x['source_task_id'] for x in report['inbox']],['stats'])
+  self.assertEqual(report,self.api('sessions',workflow_id=self.wid,agent_id='kai'))
+  p=self.api('preview',workflow_id=self.wid,task_id='read',version=1,use_handoff=True)
+  message=p['preview']['context']['agent_session']['handoffs'][0]
+  self.assertEqual(message['sender'],'leo');self.assertEqual(message['receiver'],'kai')
+  self.assertEqual(message['execution_permission'],'exact_owner_approval_required')
+  out=self.api('step',workflow_id=self.wid,task_id='read',version=p['version'],input_sha256=p['input_sha256'],use_handoff=True)
+  node=next(n for n in out['workflow']['nodes'] if n['task_id']=='read')
+  self.assertEqual(node['result']['handoffs'][0]['message_id'],message['message_id'])
+  self.assertEqual(self.invocations,[])
+  with self.assertRaises(account.Problem):
+   account.dispatch_account({'action':'ai_account_harness_sessions','workflow_id':self.wid},'other',self.bridge,ENV,lambda:NOW,self.adapter)
+  old=report['sessions'][0]['session_id'];self.create([{'id':'stats','role':'kai','kind':'tool','tool':'knowledge','parameters':{'query':'sample'}}])
+  self.assertNotEqual(old,self.api('sessions',workflow_id=self.wid,agent_id='kai')['sessions'][0]['session_id'])
+ def test_delegation_uses_same_queue_and_enforces_sender_receiver_budget_and_exact_approval(self):
+  wf=self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}}])
+  data={'workflow_id':self.wid,'version':wf['version'],'revision_id':str(uuid.uuid4()),'sender':'leo','receiver':'kai','source_task_id':'stats','tool':'knowledge','parameters':{'query':'sample'},'reason':'Inspect source context'}
+  with self.assertRaises(account.Problem):self.api('delegate',**{**data,'sender':'sofia'})
+  with self.assertRaises(account.Problem):self.api('delegate',**{**data,'tool':'statistics','parameters':{'values':[2,4]}})
+  saved=self.api('delegate',**data)
+  wf=self.api('get',workflow_id=self.wid)['workflow'];node=next(n for n in wf['nodes'] if n['task_id']==saved['receipt']['task_id'])
+  self.assertEqual(node['input']['deps'],['stats']);self.assertEqual(node['attempts'],0)
+  with self.assertRaises(account.Problem):self.preview(node['task_id'])
+  with self.assertRaises(account.Problem):self.api('delegate',**data)
+  self.step('stats');self.step(node['task_id'])
+  events=self.api('events',workflow_id=self.wid)['events'];kinds=[e['kind'] for e in events]
+  for kind in ('task.created','agent.delegated','agent.handoff','approval.granted','task.started','task.completed','workflow.completed'):self.assertIn(kind,kinds)
+  keys=[e['idempotency_key'] for e in events];self.assertEqual(len(keys),len(set(keys)))
+  self.assertEqual(events,self.api('events',workflow_id=self.wid)['events'])
+  self.assertTrue(all(e['owner_id']==OWNER and e['project_id']==PID and e['schema']=='office.runtime-event.v1' for e in events))
+  self.assertEqual(self.invocations,[])
+ def test_journal_captures_experience_and_skill_transitions_without_research_body(self):
+  skill=self.active_skill()
+  self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}}])
+  self.step('stats')
+  p=self.api('experience_preview',workflow_id=self.wid,task_id='stats')
+  self.api('experience_save',workflow_id=self.wid,task_id='stats',record_sha256=p['record_sha256'])
+  events=self.api('events',workflow_id=self.wid)['events']
+  self.assertIn('experience.created',[e['kind'] for e in events])
+  self.assertNotIn('content',json.dumps(events))
  def test_skill_lifecycle_real_tool_checkpoint_and_revocation_fence(self):
   skill=self.active_skill()
   self.assertEqual(skill['status'],'active')

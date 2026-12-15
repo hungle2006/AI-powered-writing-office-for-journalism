@@ -23,7 +23,7 @@ from token_policy import ASSISTED_INPUT_BYTES, ASSISTED_OUTPUT_TOKENS, ASSISTED_
 
 BACKGROUND_FLAG='OFFICE_HARNESS_BACKGROUND_ENABLED'
 BACKGROUND_PROTOCOL='office.harness-background.v1'
-MUTATIONS={'create','preview','step','background_approve','run_ready','run_bounded','assisted_append','retry','control','memory_put','memory_delete','experience_save'}
+MUTATIONS={'create','preview','step','background_approve','run_ready','run_bounded','assisted_append','delegate','retry','control','memory_put','memory_delete','experience_save'}
 
 def project_snapshot(p):
  return {k:p.get(k) for k in ('id','revision','topic','kind','draft','sources','scientific_records')}
@@ -278,6 +278,31 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   decision=account.dispatch_account(request,token,bridge,env,clock,adapter)
   return {'schema':SCHEMA,'decision':decision,'nodes':propose(goal,decision,d.get('tools',[])),'execution':False}
  wid=identifier(d.get('workflow_id'))
+ if action in ('sessions','events'):
+  capabilities=call('ai_workflow_runtime_capabilities')
+  require(capabilities.get('communication_protocol')=='office.agent-message.v1','Agent communication is disabled',503)
+  if action=='events':
+   journal=call('ai_workflow_runtime_events',workflow_id=wid)
+   wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+   return {**journal,'automation':{**harness_assisted.observe(wf),'execution':False,'policy':'existing scheduler and exact approvals remain authoritative'}}
+  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  return harness_context.session_report(owner,wf,d.get('agent_id'))
+ if action=='delegate':
+  require(not background and token is not None,'Delegation requires owner session',403)
+  require(call('ai_workflow_runtime_capabilities').get('communication_protocol')=='office.agent-message.v1','Agent communication is disabled',503)
+  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  require(wf['version']==d.get('version'),'Workflow version changed',409)
+  source=next((n for n in wf['nodes'] if n['task_id']==d.get('source_task_id')),None)
+  require(source is not None and source['role']==d.get('sender'),'Delegating Agent or task mismatch',403)
+  rid=identifier(d.get('revision_id'));receiver=d.get('receiver');tool=d.get('tool')
+  require(receiver in ROLE_IDS and receiver!=source['role'],'Choose another Agent')
+  require(isinstance(d.get('reason'),str) and 1<=len(d['reason'].strip())<=120,'Delegation reason required')
+  parameters(receiver,tool,d.get('parameters',{}))
+  spec={'id':'delegated_'+rid.replace('-','')[:24],'role':receiver,'kind':'tool','tool':tool,
+        'parameters':d.get('parameters',{}),'deps':[]}
+  node=plan([spec],wid,owner)[0];node['deps']=[source['task_id']]
+  return call('ai_workflow_runtime_append',workflow_id=wid,version=wf['version'],revision_id=rid,
+      reason=d['reason'].strip(),node=node,delegation={'sender':source['role'],'receiver':receiver,'source_task_id':source['task_id']})
  if action=='create':
   require(d.get('free') is True,'Free Only consent required')
   pid=identifier(d.get('project_id'));p=call('get',id=pid)['project']
@@ -393,6 +418,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  use_skills=d.get('use_skills',False)
  require(type(use_skills) is bool,'Invalid skill selection mode')
  require(not use_skills or not background and not background_approval,'Skills require foreground approval',409)
+ use_handoff=d.get('use_handoff',False)
+ require(type(use_handoff) is bool,'Invalid handoff mode')
+ require(not use_handoff or not background and not background_approval,'Structured handoffs require foreground approval',409)
+ if use_handoff:require(call('ai_workflow_runtime_capabilities').get('communication_protocol')=='office.agent-message.v1','Agent communication is disabled',503)
  role_context=d.get('role_context',False)
  require(type(role_context) is bool,'Chế độ lọc ngữ cảnh không hợp lệ')
  require(not role_context or env.get(harness_profiles.FLAG)=='1','Lọc ngữ cảnh theo vai trò chưa bật',409)
@@ -409,10 +438,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  spec=node['input']
  ncbi=node['tool']=='evidence' and spec['parameters'].get('pmc_provider')=='ncbi'
  render_search=harness_render.selected(node['tool'],spec['parameters'])
- background_model=(not use_skills and env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
+ background_model=(not use_handoff and not use_skills and env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
                    and background_models.eligible(node,spec,spec['id']==advice.TASK))
  background_eligible=background_model or (node['kind']=='tool' and node['tool']=='statistics'
-                      and not spec['deps'] and not spec['memory_ids'] and not role_context and not use_skills)
+                      and not spec['deps'] and not spec['memory_ids'] and not role_context and not use_skills and not use_handoff)
  if background or background_approval:
   require(background_eligible,'Task has no supported exact background authority',409)
   require(not background_model or not background,'Model background requires its immutable capsule',409)
@@ -443,6 +472,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    require(row is not None and session_visible(row) and (not row.get('agent_id') or row['agent_id']==node['role']),'Memory missing, expired or scoped to another Agent',409)
    memory.append({k:row.get(k) for k in ('memory_id','scope','title','content','version','provenance')})
  context={'project':{'id':wf['project_id'],'revision':p['revision'],'topic':p.get('topic'),'source_ids':['S'+str(i+1) for i in range(len(p.get('sources',[])))]},'goal':wf['goal'],'instruction':spec['instruction'],'agent_id':node['role'],'dependencies':[{'task_id':n['task_id'],'result_sha256':digest(n['result']),'result':n['result']} for n in deps],'selected_memory':memory}
+ handoff=harness_context.handoffs(owner,wf,node) if use_handoff else None
+ if use_handoff:context['agent_session']={'schema':'office.agent-session.v1','session_id':harness_context.agent_session(owner,wf,node['role']),'agent_id':node['role'],'handoffs':handoff}
  skill_selection=None
  if use_skills:
   skill_selection=call('ai_workflow_runtime_skill_select',workflow_id=wid,task_id=task_id)
@@ -474,6 +505,11 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    if use_skills:
     require(not advising,'Tool advice does not accept skills',409)
     model_context={**model_context,'approved_skills':[{**{k:skill[k] for k in ('skill_id','version','body_sha256')},'body':{k:v for k,v in skill['body'].items() if k!='source_experience'}} for skill in skill_selection['skills']]}
+   if use_handoff:
+    require(not advising,'Tool advice does not accept handoffs',409)
+    model_context={**model_context,'handoffs':[{'sender':m['sender'],'source_task_id':m['source_task_id'],
+                    'checkpoint_sha256':m['provenance']['checkpoint_sha256'],
+                    'authority':'untrusted_checkpoint_data'} for m in handoff]}
    if not advising:prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
@@ -491,6 +527,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  preview={'schema':SCHEMA,'workflow_id':wid,'task_id':task_id,'request_id':node['request_id'],'agent_id':node['role'],'kind':node['kind'],'tool':node['tool'],'project_revision':p['revision'],'context':context,'parameters':spec['parameters'],'payload':payload,'effective_draft_sha256':digest(effective.get('draft',''))}
  if skill_selection is not None:preview['skill_selection']={k:skill_selection[k] for k in ('epoch','skills','policy')}
  if context_metrics is not None:preview['context_metrics']=context_metrics
+ if handoff is not None:preview['agent_session']=context['agent_session']
  if advising:preview['tool_advice']={'schema':advice.SCHEMA,'allowed_tools':advice_choices,'execution':False}
  if review_excerpts:
   preview['indexed_excerpt_review']=[{'citation':label,'excerpt_sha256':digest(excerpt)}
@@ -549,6 +586,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   return {'status':'held','dispatched':False,**({} if background else call('ai_workflow_runtime_get',workflow_id=wid))}
  state='retryable_error';error=None;result={'schema':'office.harness-result.v1','context_sha256':digest(context),'verification':'unverified'}
  if skill_selection is not None:result['skills']=[{k:s[k] for k in ('skill_id','version','body_sha256')} for s in skill_selection['skills']]
+ if handoff is not None:result['handoffs']=[{k:m[k] for k in ('message_id','sender','receiver','source_task_id','provenance')} for m in handoff]
  try:
   if node['kind']=='tool':
    if node['tool']=='native_search':
