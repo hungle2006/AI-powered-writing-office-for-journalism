@@ -150,3 +150,13 @@ recover the same draft, current state and review requirement from D1. The
 current error is cleared, the historical timeout event is retained, and there
 is still one attempt and one admission. No provider inference, production
 approval, or production flag change is part of this rehearsal.
+
+### Transient checkpoint read during a background wake
+
+A signed wake still validates its complete candidate list before any effect.
+When one candidate's scoped checkpoint read receives a transient HTTP error
+(429, 502 or 503), it is held without taking a lease. Another already-approved
+candidate in the same bounded wake can continue. If no candidate ran, the
+Worker still sees the read failure. Claim and completion acknowledgments are
+not treated as reads; a lost write reply is never retried by this path.
+Tests exercise isolated receipts and make no model or live owner request.
