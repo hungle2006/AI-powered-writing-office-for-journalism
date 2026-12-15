@@ -288,6 +288,17 @@ try{
   await page.locator('#hr-refresh').click();
   await page.locator('#hr-nodes').filter({hasText:'Đã nhận bước chạy nền'}).waitFor();
   assert.equal(await deadline.count(),0);
+  const modelNode={...wf.nodes[0],kind:'model',tool:null,role:'mia',state:'writing',version:4,
+   events:[{state:'writing',dispatch:'background',claim_version:4}]};
+  wf.nodes[0]=modelNode;
+  const pill=page.locator('#hr-nodes .hr-pill');
+  await page.locator('#hr-refresh').click();
+  await pill.filter({hasText:'Đã nhận bước chạy nền · Đang tạo bản nháp'}).waitFor();
+  assert.equal(await deadline.count(),0);
+  // A later foreground attempt must not inherit a historical background event.
+  wf.nodes[0]={...modelNode,version:5,events:[...modelNode.events,{state:'writing'}]};
+  await page.locator('#hr-refresh').click();
+  await pill.filter({hasText:/^Đang tạo bản nháp$/}).waitFor();
   assert.equal(backgroundGrants,1);assert.equal(executed,3);
   backgroundEnabled=false;
   // Empty search results must not offer a runnable model step or copy a public query.

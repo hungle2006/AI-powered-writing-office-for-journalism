@@ -15,6 +15,12 @@ export function missingDraftEvidence(workflow,node){
 }
 const previewable=new Set(['queued','waiting_dependency','waiting_approval']);
 const progressing=new Set(['planning','retrieving','researching','reading','analyzing','computing','writing','reviewing']);
+// The current background claim must describe this phase and node revision.
+export function hasCurrentBackgroundClaim(node){
+ const event=Array.isArray(node?.events)?node.events.at(-1):null;
+ return progressing.has(node?.state)&&event?.dispatch==='background'&&
+  event.state===node.state&&(event.claim_version===undefined||event.claim_version===node.version);
+}
 export const hasProgressingNodes=workflow=>workflow?.nodes.some(node=>(progressing.has(node.state)||Number.isSafeInteger(node.background_expires_at)))??false;
 
 // The Worker bumps the job revision for control/plan changes and each

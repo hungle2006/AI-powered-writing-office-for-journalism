@@ -1,7 +1,7 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
 import {renderQuality,renderRevisionDiff,renderExcerptChoices} from './harness-quality.mjs?v=2';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
-import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollView} from './harness-state.mjs?v=background-pilot-1';
+import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView} from './harness-state.mjs?v=background-claim-2';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
@@ -386,9 +386,9 @@ function render(){
   const detail=deskElement('div','hr-step-detail');
   const missing=missingDraftEvidence(current,n),unknown=n.error_code==='outcome_unknown';
   const backgroundWaiting=n.state==='waiting_approval'&&Number.isFinite(n.background_expires_at);
-  const backgroundActive=['computing','analyzing'].includes(n.state)&&n.events?.some(e=>e.dispatch==='background');
+  const backgroundActive=hasCurrentBackgroundClaim(n);
   const name=missing?'Chờ trích đoạn phù hợp':unknown?'Chưa xác định kết quả':backgroundWaiting
-   ?'Đã duyệt · Chờ chạy nền':backgroundActive?'Đã nhận bước chạy nền':stateLabel(n.state);
+   ?'Đã duyệt · Chờ chạy nền':backgroundActive?'Đã nhận bước chạy nền · '+stateLabel(n.state):stateLabel(n.state);
   const status=deskElement('span','hr-pill',name);
   status.dataset.tone=unknown||n.state==='failed'||n.state==='retryable_error'?'attention':n.state==='completed'?'done':backgroundWaiting||n.state==='waiting_approval'?'approval':'neutral';
   const target=n.kind==='model'?[n.input.route?.primary?.provider,n.input.route?.primary?.model].filter(Boolean).join(' / '):'';
