@@ -9,7 +9,6 @@ import { chromium, webkit } from 'playwright-core';
 const root = fileURLToPath(new URL('../web/vercel-office/public/', import.meta.url));
 const mime = { '.html':'text/html', '.css':'text/css', '.mjs':'text/javascript', '.woff2':'font/woff2' };
 const owner = '11111111-1111-1111-1111-111111111111';
-const fixtureProject={id:'77777777-7777-4777-8777-777777777777',revision:2,topic:'Dự án khoa học kiểm thử',kind:'article',status:'draft',draft:'',sources:[]};
 const query = 'tuổi thọ Việt Nam 2024';
 const evidence = 'Đoạn nguồn mẫu dùng riêng cho kiểm thử giao diện.';
 const ncbiExcerpt='Đoạn trích NCBI kiểm thử';
@@ -18,6 +17,15 @@ const ncbiReceipt={title:'Bài nghiên cứu giáo dục mẫu',url:'https://pmc
  retrieval_url:'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&identifier=oai%3Apubmedcentral.nih.gov%3A9992853&metadataPrefix=pmc',
  license_url:'https://creativecommons.org/licenses/by/4.0/',offset:0,end:Array.from(ncbiExcerpt).length,
  raw_sha256:'a'.repeat(64),document_sha256:'b'.repeat(64),excerpt_sha256:createHash('sha256').update(ncbiExcerpt).digest('hex')};
+const scientificEvidence={
+  schema:'office.scientific.v1',operation:'evidence',project_revision:2,ai_tokens:0,
+  document:{...ncbiReceipt,pmcid:'PMC9992853',authors:['Fixture Author'],first_block:1,last_block:1,total_blocks:1,next_block:null},
+  matches:[{source_id:'PMC9992853',source_sha256:ncbiReceipt.document_sha256,start:0,end:ncbiReceipt.end,text:ncbiExcerpt}]
+};
+const savedRecord={operation:'evidence',project_revision:1,created_at:'2026-12-15T00:00:00Z',record_id:'fixture-saved-oa',
+ result:{...scientificEvidence,project_revision:1,document:{...scientificEvidence.document,title:'Bài đã lưu <em>fixture</em>'}}};
+const fixtureProject={id:'77777777-7777-4777-8777-777777777777',revision:2,topic:'Dự án khoa học kiểm thử',kind:'article',status:'draft',draft:'',sources:[],scientific_records:[savedRecord]};
+
 
 const server = createServer(async (req, res) => {
   try {
@@ -55,12 +63,7 @@ try {
       else if (action === 'list') response = {projects:[fixtureProject]};
       else if (action === 'get') response = {project:fixtureProject};
       else if (action === 'history') response = {revisions:[]};
-      else if (action === 'scientific_run') response = {
-        schema:'office.scientific.v1',operation:'evidence',project_revision:2,ai_tokens:0,
-        document:{...ncbiReceipt,pmcid:'PMC9992853',document_sha256:ncbiReceipt.document_sha256,authors:['Fixture Author'],
-          first_block:1,last_block:1,total_blocks:1,next_block:null},
-        matches:[{source_id:'PMC9992853',source_sha256:ncbiReceipt.document_sha256,start:0,end:ncbiReceipt.end,text:ncbiExcerpt}]
-      };
+      else if (action === 'scientific_run') response = scientificEvidence;
       else if (action === 'search_status') response = {enabled:true,pages:1};
       else if (action === 'search_live_status') response = {enabled:true,storage:'none',ncbi_pmc_read:true,providers:['crossref','europepmc','wikipedia']};
       else if (action === 'search_live') response = {schema:'office.live-discovery.v1',query:body.query,storage:'none',providers:[{provider:'wikipedia',status:'ok'}],results:[{title:'Ứng viên kiểm thử',url:'https://vi.wikipedia.org/?curid=123',providers:['wikipedia'],read_target:'wiki:123'},{title:'Bài nghiên cứu giáo dục mẫu',url:'https://europepmc.org/articles/PMC9992853',providers:['europepmc'],read_target:'pmc:PMC9992853'}]};
@@ -198,9 +201,37 @@ try {
       revision:2,operation:'evidence',retain:false,expected_owner:owner,parameters:{pmcid:'PMC9992853',
       approved_public_value:'PMC9992853',section_start:1,section_count:1,pmc_provider:'ncbi',approved_destination:'pmc.ncbi.nlm.nih.gov'}}]);
     assert.equal(await page.locator('#scientific-public').isChecked(),false);
+    const receipt=page.locator('#scientific-summary'),technical=page.locator('#scientific-technical');
+    await receipt.getByRole('heading',{name:scientificEvidence.document.title}).waitFor();
+    assert.equal(await receipt.locator('blockquote').textContent(),ncbiExcerpt);
+    assert.match(await receipt.textContent(),/PMC9992853.*CC BY 4.0.*1–1 \/ 1 đoạn.*Vị trí ký tự 0–/s);
+    assert.equal(await receipt.getByRole('link',{name:/Mở bài gốc/}).getAttribute('href'),ncbiReceipt.url);
+    assert.equal(await technical.evaluate(el=>el.open),false);
+    assert.equal(await page.locator('#scientific-result').isVisible(),false);
+    assert.ok(await receipt.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Scientific receipt overflows');
+    assert.equal(await receipt.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(23, 36, 59)');
+    assert.ok(await page.locator('#scientific-oa-add').evaluate(el=>el.closest('.science-output')!==null));
+    if(process.env.CLOUD_SHOTS)await receipt.screenshot({path:process.env.CLOUD_SHOTS+'/scientific-'+viewport.width+'.png'});
+    await technical.locator('summary').click();
+    assert.deepEqual(JSON.parse(await page.locator('#scientific-result').textContent()),scientificEvidence);
+    const beforeReopen=calls.length;
+    await page.locator('.science-records > summary').click();
+    await page.locator('#scientific-record-list').selectOption(savedRecord.record_id);
+    await page.locator('#scientific-record-open').click();
+    await receipt.getByRole('heading',{name:savedRecord.result.document.title}).waitFor();
+    assert.match(await receipt.textContent(),/Kết quả đã lưu/);
+    assert.equal(await receipt.locator('em').count(),0);
+    assert.equal(await receipt.locator('blockquote').textContent(),ncbiExcerpt);
+    assert.equal(await technical.evaluate(el=>el.open),false);
+    assert.match(await page.locator('#scientific-status').textContent(),/phiên bản 1/);
+    await technical.locator('summary').click();
+    assert.deepEqual(JSON.parse(await page.locator('#scientific-result').textContent()),savedRecord);
+    assert.equal(calls.length,beforeReopen,'Reopening issued a request');
+
     await page.locator('#scientific-oa-add').click();
     await page.locator('#scientific-status').filter({hasText:'Đã thêm 1 đoạn OA vào nguồn nháp'}).waitFor();
     assert.equal(calls.filter(x=>x.action==='save').length,0);
+    assert.match(JSON.parse(await page.locator('#sources').inputValue())[0].text,/Đoạn trích NCBI kiểm thử/);
     await page.reload();
     await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
     await page.locator('#logout').click();

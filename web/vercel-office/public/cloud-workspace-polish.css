@@ -238,6 +238,25 @@ html body.mirror-cloud.cloud-refined #workspace #scientific-panel .science-card:
 .science-records[open] :is(label,button){margin-bottom:6px!important}
 .science-output{min-width:0;display:grid;justify-items:start;gap:8px}
 .science-output:has(#scientific-status:empty):has(#scientific-result:empty){display:none}
+.science-receipt,.science-technical{box-sizing:border-box;width:100%;min-width:0;overflow-wrap:anywhere}
+.science-receipt{
+ display:grid;gap:10px;padding:clamp(12px,2vw,20px);color:var(--science-text);
+ border:1px solid var(--science-line);border-radius:12px;background:var(--science-surface)
+}
+.science-receipt[hidden],.science-technical[hidden]{display:none}
+.science-receipt-label{color:#a8e6e2;font-weight:700;letter-spacing:.045em}
+.science-receipt h4,.science-receipt h5,.science-receipt p,.science-receipt dl{margin:0}
+.science-receipt h4{font-size:1.08rem;line-height:1.35}
+.science-receipt-meta{display:flex;gap:7px;flex-wrap:wrap}
+.science-receipt-meta>div{min-width:0;padding:6px 10px;background:#101a2c;border-radius:8px}
+.science-receipt-meta dt,.science-receipt-note,.science-excerpts small{font-size:.8rem;color:var(--science-muted)}
+.science-receipt-meta dd{margin:0;font-size:.9rem;font-weight:600}
+.science-receipt a{justify-self:start;display:inline-flex;align-items:center;min-height:44px;color:#a8e6e2}
+.science-excerpts{list-style:none;display:grid;gap:8px;padding:0;margin:0;min-width:0}
+.science-excerpts li{padding:10px 12px;background:#101a2c;border-inline-start:2px solid #7bbcbf;border-radius:8px}
+.science-excerpts blockquote{margin:6px 0 0;white-space:pre-wrap;line-height:1.6}
+.science-technical>summary{display:list-item;min-height:44px;align-content:center;color:var(--science-muted);cursor:pointer}
+.science-technical>summary:focus-visible,#scientific-status:focus-visible{outline:2px solid #a8e6e2;outline-offset:2px}
 #scientific-result{
  box-sizing:border-box;width:100%;max-width:100%;min-width:0;max-height:28rem;margin:0;padding:10px;overflow:auto;
  white-space:pre-wrap;overflow-wrap:anywhere;color:var(--science-text);background:#101a2c;border:1px solid var(--science-line);border-radius:8px
