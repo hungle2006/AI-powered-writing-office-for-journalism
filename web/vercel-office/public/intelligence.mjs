@@ -1,3 +1,4 @@
+import {bindSkills,clearSkills} from './skill-registry.mjs?v=1';
 import {RUNTIME_STATES, stateLabel} from './harness-state.mjs?v=background-pilot-1';
 const $ = id => document.getElementById(id);
 const el = (tag,text,cls) => {
@@ -82,6 +83,7 @@ $('experience-save').onclick = async () => {
 };
 
 function clear() {
+  clearSkills();
   clearExperience();
   snapshot = null;
   $('workspace').hidden = true;
@@ -238,6 +240,7 @@ async function load() {
     if (!data || generation !== loadGeneration) return;
     if (data.schema !== 'office.agent-intelligence.v1' || data.profiles?.length !== 12 || !Array.isArray(data.tasks)) throw Error('Dữ liệu không gian nhân sự không hợp lệ.');
     snapshot = data;
+    bindSkills(data.owner_id,api);
     const metrics = [
       ['Nhân sự',data.profiles.length,'Hồ sơ do máy chủ quản lý'],
       ['Bước đã lưu',data.tasks.length,'Trong phạm vi lịch sử đang xem'],

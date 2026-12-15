@@ -428,8 +428,8 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 47889,
-      "sha1": "654cdb20a74384100ce0496745e9123a4db2275e"
+      "size": 48148,
+      "sha1": "afbcdb7bfca96e0ad039fbba082ce22d2994e0c6"
     },
     {
       "path": "harness.css",
@@ -438,8 +438,8 @@
     },
     {
       "path": "harness.html",
-      "size": 23174,
-      "sha1": "64b64c31784d67e5079b4d6a5ea4a1e3d6060c80"
+      "size": 23389,
+      "sha1": "92b852a2ca446ba2e9569558e8ee53179aacfa4e"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -508,13 +508,13 @@
     },
     {
       "path": "intelligence.html",
-      "size": 6003,
-      "sha1": "bd54c924d9a3e0c3236e1509c853e8ecb0fffed7"
+      "size": 7775,
+      "sha1": "ed65a5f790ae399bed800e1c74a46314725680aa"
     },
     {
       "path": "intelligence.mjs",
-      "size": 14595,
-      "sha1": "208e07af1d7d6a7bd4571ff517117699a15251db"
+      "size": 14712,
+      "sha1": "3080febfab0570d88d20834420e39d8bb409bddd"
     },
     {
       "path": "live-ai.css",
@@ -620,6 +620,11 @@
       "path": "settings-studio.mjs",
       "size": 13244,
       "sha1": "420de8e7696fb8e391e35a1fd5448f5174d04243"
+    },
+    {
+      "path": "skill-registry.mjs",
+      "size": 7204,
+      "sha1": "769cbc6563fb951062ab074c3b79e6a8a393ab80"
     },
     {
       "path": "sky-studio.css",

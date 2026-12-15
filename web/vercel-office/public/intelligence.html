@@ -66,8 +66,9 @@
           </nav>
         </section>
         <section class="panel" aria-labelledby="profile-title"><h2 id="profile-title">Hồ sơ và quyền hạn</h2><div id="profile"></div></section>
+        <section class="panel" aria-labelledby="skill-title"><h2 id="skill-title">Kho kỹ năng có kiểm định</h2><p>Thủ tục khai báo dùng công cụ hiện có. Không chạy script. Mỗi phiên bản cần kiểm định, phê duyệt rồi kích hoạt riêng; hỗ trợ đánh giá thống kê mô tả ngoại tuyến trước.</p><button id="sk-open" type="button">Mở kho kỹ năng</button><p id="sk-status" role="status"></p><div id="sk-controls" hidden><label for="sk-project">Dự án</label><select id="sk-project"></select><button id="sk-refresh" type="button">Đọc lại</button><button id="sk-new" type="button">Soạn ứng viên</button><label for="sk-experience">Mã kinh nghiệm đã tính lại trong dự án</label><input id="sk-experience" maxlength="36"><button id="sk-from-experience" type="button">Đề xuất từ kinh nghiệm</button><section id="sk-editor" hidden><label for="sk-scope">Phạm vi nhân sự</label><select id="sk-scope"><option value="">Chọn nhân sự hoặc dùng chung</option></select><label for="sk-body">Nội dung thủ tục JSON hoặc SKILL.md đã xuất</label><textarea id="sk-body" rows="12" maxlength="12000" style="width:100%"></textarea><button id="sk-import" type="button">Đọc bản nhập</button><label><input id="sk-save-consent" type="checkbox"> Tôi đã đọc và đồng ý lưu đúng nội dung này ở trạng thái Candidate.</label><button id="sk-save" type="button">Lưu ứng viên</button></section><div id="sk-rows"></div><details><summary>Nhật ký kỹ năng từ D1</summary><pre id="sk-events" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div></section>
         <details class="panel knowledge"><summary>Kỹ năng và kinh nghiệm</summary>
-          <p>Trong chi tiết của một bước đã có checkpoint, bạn có thể xem bản đề xuất trước khi quyết định lưu. Thống kê mô tả được tính lại; kết quả khác chỉ là ứng viên. Kho kỹ năng và phép thử so sánh hiệu quả chưa triển khai.</p>
+          <p>Trong chi tiết của một bước đã có checkpoint, bạn có thể xem bản đề xuất trước khi quyết định lưu. Thống kê mô tả được tính lại; kết quả khác chỉ là ứng viên. Kho kỹ năng bên dưới hỗ trợ thủ tục khai báo và kiểm định thống kê mô tả; chưa đo hiệu quả model có/không có kỹ năng.</p>
           <a href="./harness.html">Quản lý bộ nhớ trong Harness ↗</a>
         </details>
       </div>
@@ -83,6 +84,6 @@
     </section>
   </div>
 </main>
-<script type="module" src="./intelligence.mjs?v=workbench-4"></script>
+<script type="module" src="./intelligence.mjs?v=skills-1"></script>
 </body>
 </html>

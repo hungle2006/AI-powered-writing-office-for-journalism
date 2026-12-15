@@ -181,8 +181,40 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   # Validate before touching storage; account_ai has already resolved the owner.
   role=d.get('agent_id')
   require(role is None or role in ROLE_IDS,'Unknown Agent workspace')
-  return {**snapshot(role,catalogue(env,owner),call('ai_workflow_runtime_overview')),'owner_id':owner}
+  report={**snapshot(role,catalogue(env,owner),call('ai_workflow_runtime_overview')),'owner_id':owner}
+  try:capabilities=call('ai_workflow_runtime_skill_capabilities')
+  except account.Problem as e:
+   if e.status in (401,403):raise
+   capabilities={'enabled':False}
+  report['learning']['skill_lifecycle']='durable_owner_approved_registry' if capabilities.get('enabled') else 'disabled'
+  for profile in report['profiles']:profile['skill_registry']['status']=report['learning']['skill_lifecycle']
+  return report
  if action=='list':return call('ai_workflow_runtime_list')
+ if action=='skill_from_experience':
+  pid=identifier(d.get('project_id'));key=identifier(d.get('memory_id'))
+  project=call('get',id=pid)['project']
+  rows=call('ai_workflow_memory_list',project_id=pid,viewer_session_id=session_id)['memories']
+  memory=next((m for m in rows if m['memory_id']==key and m['scope']=='agent'),None)
+  require(memory is not None,'Experience unavailable',404)
+  try:record=json.loads(memory['content'])
+  except (ValueError,TypeError):raise EngineProblem(409,'Memory is not a structured experience') from None
+  require(isinstance(record,dict) and record.get('schema')=='office.experience.v1' and record.get('status')=='replay_validated','Only replay-validated experiences can propose this procedure',409)
+  source=record.get('source',{});require(isinstance(source,dict),'Invalid experience source',409);workflow=call('ai_workflow_runtime_get',workflow_id=identifier(source.get('workflow_id')))['workflow']
+  fresh=harness_assisted.checkpoint_experience(workflow,source.get('task_id'),project,int(clock()))
+  require(record==fresh and memory['agent_id']==fresh['agent_id'],'Experience or source changed',409)
+  return {'body':{'name':'descriptive-statistics-'+fresh['agent_id'],'description':fresh['strategy'],'preconditions':fresh['preconditions'],'steps':[{'tool':'statistics','method':'descriptive'}],'tags':['statistics','mean','descriptive'], 'source_experience':{'memory_id':key,'memory_version':memory['version'],**source}},'agent_id':fresh['agent_id'],'status':'proposal_not_saved'}
+ if action.startswith('skill_'):
+  require(not background and token is not None,'Skill management requires owner session',403)
+  allowed={'skill_capabilities','skill_list','skill_history','skill_events','skill_create','skill_revise','skill_validate','skill_approve','skill_activate','skill_revoke','skill_deprecate'}
+  require(action in allowed,'Unknown skill operation')
+  fields={k:d[k] for k in ('project_id','skill_id','version','agent_id','body','body_sha256','consent','expected_owner') if k in d}
+  if action=='skill_validate':
+   checks=[]
+   for values in ([2,4,6],[-2,0,2],[1,1,1]):
+    result=scientific_run({'revision':0},{'operation':'statistics','parameters':{'values':values}},env=env)
+    checks.append({'values':values,'n':result['n'],'mean':result['mean'],'median':result['median'],'sample_sd':result['sample_sd'],'ai_calls':result['llm_calls']})
+   fields['evaluation_evidence']=checks
+  return call('ai_workflow_runtime_'+action,**fields)
  if action in ('experience_preview','experience_save'):
   require(env.get('OFFICE_HARNESS_EXPERIENCE_DISABLED')!='1','Experience learning is disabled',503)
   # Exact-owner approval and immutable checkpoint provenance precede retention.
@@ -358,6 +390,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  background_approval=action=='background_approve'
  if background or background_approval:
   require(env.get(BACKGROUND_FLAG)=='1','Background Harness is disabled',503)
+ use_skills=d.get('use_skills',False)
+ require(type(use_skills) is bool,'Invalid skill selection mode')
+ require(not use_skills or not background and not background_approval,'Skills require foreground approval',409)
  role_context=d.get('role_context',False)
  require(type(role_context) is bool,'Chế độ lọc ngữ cảnh không hợp lệ')
  require(not role_context or env.get(harness_profiles.FLAG)=='1','Lọc ngữ cảnh theo vai trò chưa bật',409)
@@ -374,10 +409,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  spec=node['input']
  ncbi=node['tool']=='evidence' and spec['parameters'].get('pmc_provider')=='ncbi'
  render_search=harness_render.selected(node['tool'],spec['parameters'])
- background_model=(env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
+ background_model=(not use_skills and env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
                    and background_models.eligible(node,spec,spec['id']==advice.TASK))
  background_eligible=background_model or (node['kind']=='tool' and node['tool']=='statistics'
-                      and not spec['deps'] and not spec['memory_ids'] and not role_context)
+                      and not spec['deps'] and not spec['memory_ids'] and not role_context and not use_skills)
  if background or background_approval:
   require(background_eligible,'Task has no supported exact background authority',409)
   require(not background_model or not background,'Model background requires its immutable capsule',409)
@@ -408,6 +443,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    require(row is not None and session_visible(row) and (not row.get('agent_id') or row['agent_id']==node['role']),'Memory missing, expired or scoped to another Agent',409)
    memory.append({k:row.get(k) for k in ('memory_id','scope','title','content','version','provenance')})
  context={'project':{'id':wf['project_id'],'revision':p['revision'],'topic':p.get('topic'),'source_ids':['S'+str(i+1) for i in range(len(p.get('sources',[])))]},'goal':wf['goal'],'instruction':spec['instruction'],'agent_id':node['role'],'dependencies':[{'task_id':n['task_id'],'result_sha256':digest(n['result']),'result':n['result']} for n in deps],'selected_memory':memory}
+ skill_selection=None
+ if use_skills:
+  skill_selection=call('ai_workflow_runtime_skill_select',workflow_id=wid,task_id=task_id)
+  context['approved_skills']=skill_selection['skills']
  payload=None;effective=p;approved_citations=None;projected_citations=None;context_metrics=None
  review_citations=frozenset();review_excerpts=[]
  if single and node['tool']=='review':
@@ -432,6 +471,9 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
     citation_instructions=(
      '\nOnly use bracketed citations from citation_ids. No list means no source excerpts were selected; '
      'do not cite project IDs. Describe computed values as computed from the supplied inputs.\n')
+   if use_skills:
+    require(not advising,'Tool advice does not accept skills',409)
+    model_context={**model_context,'approved_skills':[{**{k:skill[k] for k in ('skill_id','version','body_sha256')},'body':{k:v for k,v in skill['body'].items() if k!='source_experience'}} for skill in skill_selection['skills']]}
    if not advising:prompt=harness_context.MODEL_TASK_PREAMBLE+citation_instructions+encoded(model_context)
   require(len(prompt.encode('utf-16-le'))//2<=6000,'Context exceeds model budget; select fewer dependencies/memories. Nothing was silently truncated',413)
   payload={'role':node['role'],'mode':'task','task':prompt,'free':True,'consent':True,'save_history':True,'vault_owner':owner,'vault_revision':revision,**spec['route']}
@@ -447,6 +489,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   require(len(drafts)<=1 or node['tool'] not in ('review','publication'),'Choose one draft for review/export',409)
   if drafts and node['tool'] in ('review','publication'):effective={**p,'draft':drafts[0]}
  preview={'schema':SCHEMA,'workflow_id':wid,'task_id':task_id,'request_id':node['request_id'],'agent_id':node['role'],'kind':node['kind'],'tool':node['tool'],'project_revision':p['revision'],'context':context,'parameters':spec['parameters'],'payload':payload,'effective_draft_sha256':digest(effective.get('draft',''))}
+ if skill_selection is not None:preview['skill_selection']={k:skill_selection[k] for k in ('epoch','skills','policy')}
  if context_metrics is not None:preview['context_metrics']=context_metrics
  if advising:preview['tool_advice']={'schema':advice.SCHEMA,'allowed_tools':advice_choices,'execution':False}
  if review_excerpts:
@@ -489,7 +532,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
           'Background capsule exceeds durable approval budget; nothing was truncated',413)
  fingerprint=digest([owner,preview])
  if action=='preview':
-  result=call('ai_workflow_runtime_prepare',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint)
+  result=call('ai_workflow_runtime_prepare',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint,**({'skill_snapshot':{'epoch':skill_selection['epoch'],'valid_until':skill_selection['valid_until'],'skills':[{k:s[k] for k in ('skill_id','version','body_sha256')} for s in skill_selection['skills']]}} if skill_selection is not None else {}))
   return {'preview':preview,'input_sha256':fingerprint,'version':result['version'],'dispatched':False,
           **({'background':{'protocol':BACKGROUND_PROTOCOL,'job_version':wf['version']}}
              if background_eligible and env.get(BACKGROUND_FLAG)=='1' else {})}
@@ -505,6 +548,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  if not isinstance(claim,dict) or claim.get('granted') is not True:
   return {'status':'held','dispatched':False,**({} if background else call('ai_workflow_runtime_get',workflow_id=wid))}
  state='retryable_error';error=None;result={'schema':'office.harness-result.v1','context_sha256':digest(context),'verification':'unverified'}
+ if skill_selection is not None:result['skills']=[{k:s[k] for k in ('skill_id','version','body_sha256')} for s in skill_selection['skills']]
  try:
   if node['kind']=='tool':
    if node['tool']=='native_search':
