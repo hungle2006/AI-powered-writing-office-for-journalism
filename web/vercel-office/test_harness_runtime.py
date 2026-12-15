@@ -321,13 +321,17 @@ class Harness(unittest.TestCase):
   env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1','OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED':'1',
        'OFFICE_AI_PROVIDER_QUOTA_ENABLED':'1'}
   real_bridge=self.bridge
-  writes=[]
+  writes=[];drift=False
   fallback={'provider':'Groq','model':'backup','connection':'vault-mia-fallback',
             'approved_until':NOW+1000,'has_key':True}
   def bridge(action,**data):
    if action=='ai_vault_list':
     reply=real_bridge(action,**data)
     return {**reply,'roles':[{**row,'auto':True,'fallback':fallback} if row['role']=='mia' else row for row in reply['roles']]}
+   if action=='ai_vault_credentials' and data.get('role')=='mia':
+    reply=real_bridge(action,**data)
+    return {**reply,'revision':reply['revision']+int(drift),'auto':True,
+            'fallback':{**fallback,'api_key':'fixture-only-fallback'}}
    if action=='ai_vault_save':writes.append(data)
    return real_bridge(action,**data)
   def invoke(action,**data):
@@ -346,6 +350,9 @@ class Harness(unittest.TestCase):
   self.assertIn('background',p)
   self.assertFalse(p['preview']['payload']['auto'])
   self.assertIsNone(p['preview']['payload']['fallback'])
+  drift=True
+  with self.assertRaisesRegex(account.Problem,'Agent model configuration changed'):
+   invoke('preview',workflow_id=chosen,task_id='draft',version=p['version'])
   self.assertEqual(writes,[])
   self.assertEqual(self.invocations,[])
 
