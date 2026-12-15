@@ -244,12 +244,7 @@
 html body.studio-shell-v2.editorial-studio > header.office-global-header > .topright:has(#header-start) {
   gap: 4px !important; align-items: center; justify-content: flex-end;
 }
-html body.studio-shell-v2.editorial-studio > header.office-global-header .topright #project-indicator {
-  flex: 1 1 48px; min-width: 0; max-width: 48px !important;
-  white-space: normal !important; overflow-wrap: normal; text-overflow: clip !important;
-  font-size: 10px !important; font-weight: 500; line-height: 1.25;
-  text-align: right; padding-right: 3px;
-}
+html body.studio-shell-v2.editorial-studio > header.office-global-header .topright #project-indicator { display: none !important; }
 html body.studio-shell-v2.editorial-studio > header.office-global-header #header-start,
 html body.studio-shell-v2.editorial-studio > header.office-global-header .topright .about-menu > summary {
   display: flex !important; flex: 0 0 44px; align-items: center; justify-content: center;
@@ -261,12 +256,10 @@ html body.studio-shell-v2.editorial-studio > header.office-global-header .toprig
   transition: background .18s ease, border-color .18s ease, color .18s ease;
 }
 html body.studio-shell-v2.editorial-studio > header.office-global-header #header-start {
-  flex-direction: column; gap: 2px; color: #a0e3db !important;
+  color: #a0e3db !important;
   background: #72c8c50b !important; border-color: #79d8cf30 !important;
-  font-size: 10px; line-height: 1.1; font-weight: 650;
 }
-#header-start svg { width: 16px; height: 16px; flex: none; }
-#header-start span { display: block; }
+#header-start svg { width: 20px; height: 20px; flex: none; }
 html body.studio-shell-v2.editorial-studio > header.office-global-header .topright .about-menu {
   flex: 0 0 44px; margin: 0;
 }
@@ -276,9 +269,6 @@ html body.studio-shell-v2.editorial-studio > header.office-global-header .toprig
   background: #a0cdd61a !important; border-color: #9bd7d54a !important; color: #e4f7f5 !important;
 }
 #header-start:focus-visible { outline: 2px solid #a0e3db; outline-offset: 2px; }
-@media (max-width: 800px) {
-  html body.studio-shell-v2.editorial-studio > header.office-global-header .topright #project-indicator { display: none !important; }
-}
 @media (prefers-reduced-motion: reduce) {
   html body.studio-shell-v2.editorial-studio > header.office-global-header #header-start,
   html body.studio-shell-v2.editorial-studio > header.office-global-header .topright .about-menu > summary { transition: none; }
