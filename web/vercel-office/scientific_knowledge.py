@@ -11,7 +11,7 @@ import re
 import unicodedata
 from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v6"
+POLICY = "office.knowledge-passage-bm25.v7"
 MAX_PASSAGE = 500
 # Query admission is bounded to 180 Unicode characters by scientific_runtime.
 # Retain complete words across windows so a searchable phrase is not lost at a seam.
@@ -20,8 +20,12 @@ MAX_HITS = 10
 _BLOCK = re.compile(r"[^\n\r]+")
 _NONSPACE = re.compile(r"\S+")
 _WORD = re.compile(r"[^\W_]+")
-# Match complete unsigned, signed and compound numerals without interpreting separators or units.
-_NUMERIC_LITERAL = re.compile(r"(?<!\w)(?<!\d[.,/])(?<![+−-])[+−-]?\d+(?:[.,/]\d+)*(?![\w]|[.,/]\d)")
+# Preserve complete signed, compound and leading-dot decimal literals.
+# A leading dot is part of .05, not a separator from the integer 05.
+_NUMERIC_LITERAL = re.compile(
+    r"(?<![\w.])(?<!\d[,/])(?<![+−-])[+−-]?(?:\d+(?:[.,/]\d+)*|\.\d+)"
+    r"(?![\w]|[.,/]\d)"
+)
 # Bind an explicitly written rate unit to its own complete numeric literal.
 # Point forms take precedence; none of these spellings performs a conversion.
 _INLINE_GAP = r"[^\S\r\n]{0,16}"
