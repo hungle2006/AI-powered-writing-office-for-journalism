@@ -501,7 +501,13 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    review_citations,review_excerpts=harness_citations.evidence_for_draft(wf,draft)
  if node['kind']=='model':
   clean,route,revision=account.vault_context(owner,token,bridge,node['role'],int(clock()),env)
-  require(revision==spec['route']['revision'] and route['primary']==spec['route']['primary'] and route['auto']==spec['route']['auto'] and (not route['auto'] or route['fallback']==spec['route']['fallback']),'Agent model configuration changed',409)
+  sealed_route=spec['route']
+  # A plan may restrict the approved primary to a single attempt without
+  # changing the vault. It cannot change that primary, revision or add fallback.
+  narrowed=sealed_route['auto'] is False and sealed_route['fallback'] is None
+  full_match=route['auto']==sealed_route['auto'] and (not route['auto'] or route['fallback']==sealed_route['fallback'])
+  require(revision==sealed_route['revision'] and route['primary']==sealed_route['primary']
+          and (narrowed or full_match),'Agent model configuration changed',409)
   native_ids={n['task_id'] for n in deps if n['tool']=='native_search'}
   with perf.span('compile'):
    model_context=context;citation_instructions=''
