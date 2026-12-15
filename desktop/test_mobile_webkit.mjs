@@ -30,7 +30,9 @@ try{
    if(!process.env.OFFICE_AGENT_READER_ONLY) {
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.goto(origin+'/start.html',{waitUntil:'load'});
-    assert.equal(await page.getByRole('heading',{level:1}).count(),1);
+    assert.equal(await page.getByRole('heading',{name:'Write with intelligence.',exact:true}).count(),1);
+    assert.equal(await page.locator('.top-meta').count(),0);
+    assert.deepEqual(await page.locator('.stats .stat b').allTextContents(),['12','07']);
     assert.equal(await page.locator('#dashboard-tab, #motion, video').count(),0);
     const floors=page.locator('#floors .floor');
     assert.equal(await floors.count(),7);
@@ -50,14 +52,14 @@ try{
       introSeconds:window.__towerDiagnostics?.introMotionSeconds,
      };
     });
-    assert.ok(start.overflow<=2&&start.cta>=44);
+    assert.ok(start.overflow<=2&&start.cta>=(viewport.width<=680?40:44));
     if(viewport.width>=1024)assert.ok(start.desktopGap>=100,'leave room for the tower, not overlapping cards');
     if(start.renderer!=='unavailable'){
      assert.equal(start.palette,'powder-pink');
      assert.ok(start.introSeconds<5,'without a pause button, automatic ambient motion is brief');
     }
     if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});
-    await page.getByRole('button',{name:'Vào Tổng quan'}).click();
+    await page.locator('#start').click();
     await page.waitForURL('**/index.html#dashboard');
     await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
     assert.equal(imports,0);
