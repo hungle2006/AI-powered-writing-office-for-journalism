@@ -21,6 +21,7 @@ FLAG = "OFFICE_SCIENTIFIC_OA_FULLTEXT_ENABLED"
 MAX_BYTES = 2_000_000
 MAX_TEXT = 600_000
 CHUNK_CHARACTERS = 8_000
+FIRST_CONTENT = re.compile(r"\S")
 MAX_SELECTION = 4
 LICENSE = re.compile(r"https?://creativecommons\.org/(?:licenses/by/(?:2\.0|2\.5|3\.0|4\.0)|publicdomain/zero/1\.0)/?", re.I)
 XLINK = "{http://www.w3.org/1999/xlink}href"
@@ -193,7 +194,11 @@ def extract_document(raw, pmcid):
                              if (position:=document.rfind(separator,start+CHUNK_CHARACTERS//2,end))>start), -1)
             if boundary > start:
                 end = boundary+1
-        heading = next(heading for offset, heading in reversed(block_starts) if offset <= start)
+        # A paragraph split can leave its last newline at the start of the
+        # next chunk. Keep those text offsets intact but label the text it opens.
+        content = FIRST_CONTENT.search(document, start, end)
+        heading_at = content.start() if content is not None else start
+        heading = next(heading for offset, heading in reversed(block_starts) if offset <= heading_at)
         chunks.append({"block":len(chunks)+1, "section_title":heading,
                        "start":start, "end":end, "text":document[start:end]})
         start = end
