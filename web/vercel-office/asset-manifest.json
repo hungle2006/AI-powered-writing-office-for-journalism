@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 24365,
-      "sha1": "c508e884417fcb50e5981e1468b0b3e56232187f"
+      "size": 24366,
+      "sha1": "7b3978b276fd8dc192680528619583f0ffe57f0f"
     },
     {
       "path": "agent.mjs",
@@ -48,8 +48,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 15521,
-      "sha1": "c6a744eab0c19ccc1ee6ff2e336e37a1b8a905ca"
+      "size": 15522,
+      "sha1": "5208f691d30f6febd52355b692df1e45261ffccb"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 27687,
-      "sha1": "e684b7ce48bc1585273e64f45696cfec9cd8cad1"
+      "size": 27688,
+      "sha1": "e5134ed3c13db0cefaccb70647b66b62951e9811"
     },
     {
       "path": "cloud.mjs",
@@ -293,8 +293,8 @@
     },
     {
       "path": "devices.html",
-      "size": 2144,
-      "sha1": "c3954b97a3f285f3b9558cfa86e9597d0eaae9da"
+      "size": 2145,
+      "sha1": "a7d920ae2df66286e7126652aad2f5a62e029b15"
     },
     {
       "path": "devices.mjs",
@@ -313,8 +313,8 @@
     },
     {
       "path": "downloads.html",
-      "size": 4771,
-      "sha1": "d256b3e6529fce7401f981563f8dedd6835e36e5"
+      "size": 4772,
+      "sha1": "81cc7170e25a0b64558815d40f01369d047e2195"
     },
     {
       "path": "downloads.mjs",
@@ -358,8 +358,8 @@
     },
     {
       "path": "evidence-review.html",
-      "size": 2796,
-      "sha1": "f1b821cc30fe854d28378d9615affcb57903a55a"
+      "size": 2797,
+      "sha1": "f92a2db9d7852d1c389900c98e0489b85f3e0bf0"
     },
     {
       "path": "evidence-review.mjs",
@@ -438,8 +438,8 @@
     },
     {
       "path": "harness.html",
-      "size": 23173,
-      "sha1": "8797311c394dc23046d5fcd68cf96ceb623229d9"
+      "size": 23174,
+      "sha1": "64b64c31784d67e5079b4d6a5ea4a1e3d6060c80"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -488,8 +488,8 @@
     },
     {
       "path": "hybrid.html",
-      "size": 11170,
-      "sha1": "603fd3d7759bc7ffbee9ea4bc2f9543408cbbfba"
+      "size": 11171,
+      "sha1": "7611d9012142d30544acf6ecbe2ed0e4c768892a"
     },
     {
       "path": "hybrid.mjs",
@@ -498,8 +498,8 @@
     },
     {
       "path": "index.html",
-      "size": 26037,
-      "sha1": "c9ebe48adc9061f65f5899022f1a770a2c2a0ace"
+      "size": 26032,
+      "sha1": "deced8d20076771d60a6e6d48c4a95fa48da377b"
     },
     {
       "path": "intelligence.css",
@@ -563,8 +563,8 @@
     },
     {
       "path": "office-navigation.css",
-      "size": 22380,
-      "sha1": "3b59f692ac575de2f3a6815506816a747227613c"
+      "size": 22481,
+      "sha1": "b6025871889065c1271279dfc3a0f6bc6e88c077"
     },
     {
       "path": "office-task-state.mjs",

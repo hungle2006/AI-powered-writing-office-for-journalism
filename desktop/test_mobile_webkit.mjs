@@ -64,6 +64,12 @@ try{
    assert.equal(layout.nav.length,8);assert.ok(layout.nav.every(x=>x.height>=44&&x.dotError<=1.5));assert.ok(layout.blur.every(x=>x==='none'));
    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#10182A');
    if(viewport.width<=800){
+    const railScrollbar=await page.locator('#office-global-nav').evaluate(nav=>{
+     const css=getComputedStyle(nav);
+     return {overflow:css.overflowX,hidden:CSS.supports('scrollbar-width','none')?css.scrollbarWidth==='none':
+      getComputedStyle(nav,'::-webkit-scrollbar').display==='none'};
+    });
+    assert.deepEqual(railScrollbar,{overflow:'auto',hidden:true},'mobile nav scrolls natively without a visible track');
     const polish=await page.evaluate(()=>{
      const rect=sel=>document.querySelector(sel).getBoundingClientRect();
      const header=rect('header.office-global-header'),heading=rect('.dashboard-heading'),hero=rect('.welcome-card'),stats=rect('.dashboard-stats');
