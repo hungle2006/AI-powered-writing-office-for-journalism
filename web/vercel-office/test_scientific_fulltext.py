@@ -82,6 +82,29 @@ class FullTextTests(unittest.TestCase):
   self.assertEqual(second['matches'][0]['text'],chunks[2]['text'])
   with self.assertRaises(EngineProblem) as changed:retrieve(self.params(section_start=3,expected_document_sha256='0'*64),env=ENV,transport=lambda _:raw)
   self.assertEqual(changed.exception.status,409)
+ def test_continuation_heading_follows_first_content_not_separator(self):
+  heading = 'Results — primary outcome'
+  raw = xml('<sec><title>Methods</title><p>' + 'Methods sentence. '*439 + '</p></sec>'
+            '<sec><title>' + heading + '</title><p>' + 'Results sentence. '*350 + '</p></sec>')
+  _, _, document, chunks, _ = extract_document(raw, PMCID)
+  self.assertEqual(len(chunks), 2)
+  second = chunks[1]
+  self.assertTrue(second["text"].startswith("\n" + heading))
+  self.assertEqual(second["section_title"], heading)
+  self.assertEqual("".join(chunk["text"] for chunk in chunks), document)
+  self.assertEqual(second["start"], document.index(heading) - 1)
+  digest = hashlib.sha256(document.encode()).hexdigest()
+  first = retrieve(self.params(), env=ENV, transport=lambda _:raw)
+  result = retrieve(self.params(section_start=2, expected_document_sha256=first["document"]["document_sha256"]),
+                    env=ENV, transport=lambda _:raw)
+  match, = result["matches"]
+  self.assertTrue(match["title"].endswith(" · " + heading))
+  self.assertEqual((match["start"], match["end"]), (second["start"], second["end"]))
+  self.assertEqual(match["text"], document[match["start"]:match["end"]])
+  self.assertEqual(match["source_sha256"], digest)
+  key = f'{PMCID}:{digest}:{match["start"]}:{match["end"]}'
+  self.assertEqual(match["evidence_id"], "oa-" + hashlib.sha256(key.encode()).hexdigest())
+
  def test_transport_fixed_endpoint_single_attempt_and_no_credentials(self):
   self.assertEqual(fulltext_url(PMCID),'https://www.ebi.ac.uk/europepmc/webservices/rest/'+PMCID+'/fullTextXML')
   for code in (404,429,500,301):
