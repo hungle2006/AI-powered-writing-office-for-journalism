@@ -64,6 +64,19 @@ try{
      assert.equal(start.palette,'powder-pink');
      assert.ok(start.introSeconds<5,'without a pause button, automatic ambient motion is brief');
     }
+    if(viewport.width===1440&&start.renderer!=='unavailable'){
+     await page.emulateMedia({reducedMotion:'no-preference'});
+     await page.mouse.move(390,440);
+     await page.waitForFunction(()=>window.__towerDiagnostics?.yaw<.30);
+     await page.mouse.move(1110,440);
+     await page.waitForFunction(()=>window.__towerDiagnostics?.yaw>.65);
+     await page.waitForTimeout(1800);
+     const idle=await page.evaluate(()=>({...window.__towerDiagnostics}));
+     await page.waitForFunction(t=>window.__towerDiagnostics?.orbitTime>t+.12,idle.orbitTime);
+     const after=await page.evaluate(()=>({...window.__towerDiagnostics}));
+     assert.ok(Math.abs(after.yaw-idle.yaw)<.02,'tower retains pointer angle while bright particles orbit');
+     await page.emulateMedia({reducedMotion:'reduce'});
+    }
     if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});
     await page.locator('#start').click();
     await page.waitForURL('**/index.html#dashboard');
