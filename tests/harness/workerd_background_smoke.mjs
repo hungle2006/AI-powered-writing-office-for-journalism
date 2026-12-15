@@ -370,7 +370,7 @@ try{
  assert.deepEqual(await receipt(),committed,'Rejected deliveries cannot change the stored checkpoint or event history');
  console.log('PASS completed checkpoint remains unchanged after late approval, wake and Cron');
 
- // Optional model support is off in Production. Rehearse its durable capsule
+ // Enable the optional model lane only inside the isolated fixture. Rehearse its durable capsule
  // and service scope in isolated workerd/D1, never sending a provider request.
  await call('get',{},owner,Math.floor(Date.now()/1000)+241); // Fence the initial lost test lease.
  Object.assign(env,{OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED:'1',OFFICE_AI_PROVIDER_QUOTA_ENABLED:'1',
@@ -380,12 +380,25 @@ try{
  for(const [name,value] of Object.entries(env))bindings[name]={type:'text',value};
  await vaultAction(db,env,owner,{action:'ai_vault_save',role:'mia',revision:0,auto:false,free_confirmed:true,
   primary:{provider:'Groq',model:'fixture',api_key:'isolated-fixture-key'},fallback:null},Math.floor(Date.now()/1000));
- const modelId=randomUUID(),requestId=randomUUID();
+ const modelId=randomUUID(),requestId=randomUUID(),reviewRequestId=randomUUID();
  const model=(action,extra={})=>call(action,{workflow_id:modelId,...extra},owner,Math.floor(Date.now()/1000));
  const route={revision:1,auto:false,primary:{provider:'Groq',model:'fixture',connection:'vault-mia-primary'},fallback:null};
  await model('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),goal:'Exact model fixture',priority:9,
   nodes:[{id:'draft',request_id:requestId,role:'mia',kind:'model',tool:null,deps:[],parameters:{},
-   instruction:'Exact model fixture',memory_ids:[],priority:0,route}]});
+   instruction:'Exact model fixture',memory_ids:[],priority:0,route},
+   {id:'review',request_id:reviewRequestId,role:'mia',kind:'model',tool:null,deps:['draft'],parameters:{},
+    instruction:'Review the saved draft.',memory_ids:[],priority:0,route}]});
+ const review=async(token_hash=ownerToken)=>{
+  const response=await send({action:'ai_workflow_runtime_get',token_hash,workflow_id:modelId});
+  assert.equal(response.status,200);
+  return (await response.json()).workflow.nodes.find(n=>n.task_id==='review');
+ };
+ const reviewHash='9'.repeat(64);
+ const firstReview=await review();
+ assert.equal(firstReview.state,'waiting_dependency');
+ const rejectEarlyReview=()=>assert.rejects(model('prepare',{task_id:'review',version:firstReview.version,
+  input_sha256:reviewHash}),{status:409,message:'Dependencies unfinished'});
+ await rejectEarlyReview();
  const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'
   ?Object.fromEntries(Object.keys(value).sort().map(name=>[name,canonical(value[name])])):value;
  const spaced=value=>Array.isArray(value)?'['+value.map(spaced).join(', ')+']':value&&typeof value==='object'
@@ -461,6 +474,7 @@ try{
  assert.equal(unknownDraft.error_code,'outcome_unknown');
  assert.equal(unknownDraft.result,null);
  assert.equal(unknownDraft.attempts,1);
+ await rejectEarlyReview();
  await pulse();assert.equal(deliveries.length,beforeModel+1);
  const draft='Bản nháp đã lưu: 12 điểm phần trăm.';
  const savedLedger=await scopedModel('ai_task_finish',{request_id:requestId,fingerprint:accountArgs.fingerprint,
@@ -483,6 +497,25 @@ try{
   .bind(owner,requestId).first()).n,1);
  await pulse();assert.equal(deliveries.length,beforeModel+1,'Recovery does not send another wake');
  console.log('PASS recovered model draft replaces the current timeout state after workerd restart (fixture ledger, no inference)');
+
+ // Recovery unblocks preparation, never execution. A peer session can open the
+ // dependent step, but draft consent remains scoped to the original node.
+ const recoveredReview=await review(secondToken);
+ assert.equal(recoveredReview.attempts,0);
+ const preparedReview=await model('prepare',{task_id:'review',version:recoveredReview.version,input_sha256:modelHash});
+ assert.equal(preparedReview.prepared,true);
+ const staleConsent=await send({...modelApproved,task_id:'review',version:preparedReview.version});
+ assert.equal(staleConsent.status,409);
+ assert.match(await staleConsent.text(),/Model consent does not match task/);
+ const pendingReview=await review(secondToken);
+ assert.equal(pendingReview.state,'waiting_approval');
+ assert.equal(pendingReview.attempts,0);
+ assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM ai_workflow_background_grants WHERE owner_id=? AND workflow_id=? AND task_id=?')
+  .bind(owner,modelId,'review').first()).n,0);
+ assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM ai_provider_admissions WHERE owner_id=? AND request_id=?')
+  .bind(owner,reviewRequestId).first()).n,0);
+ await pulse();assert.equal(deliveries.length,beforeModel+1,'Dependent review needs fresh consent before any Cron wake');
+ console.log('PASS recovered draft unblocks dependent model preview but cannot transfer its grant (no inference)');
 
 
 } finally{
