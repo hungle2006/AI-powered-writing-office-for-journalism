@@ -134,6 +134,37 @@ class ProviderTransport(unittest.TestCase):
   self.assertEqual(e.exception.partial,"hello ")
   with self.assertRaises(Problem) as e:run([a,{"candidates":[{"finishReason":"SAFETY"}]}])
   self.assertIsNone(e.exception.partial)
+ def test_gemini_inband_error_records_only_bounded_categories_and_never_retries(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  slot={"provider":"Google Gemini","model":"gemini-4-hydrogen","connection":"gemini"}
+  env={**ENV,"OFFICE_AI_KEY_G":"fixture","OFFICE_AI_FREE_CONNECTIONS":json.dumps([
+   {**slot,"key_env":"OFFICE_AI_KEY_G","free_confirmed":True},
+   {**B,"key_env":"OFFICE_AI_KEY_B","free_confirmed":True}])}
+  chunk={"candidates":[{"content":{"parts":[{"text":"not a completed draft"}]}}],
+         "usageMetadata":{"promptTokenCount":1695,"candidatesTokenCount":2}}
+  for error,expected in [
+   ({"code":503,"status":"UNAVAILABLE","message":"private","details":["private"]},
+    {"stream_error_http_code":503,"stream_error_status":"UNAVAILABLE"}),
+   ({"code":429,"status":"RESOURCE_EXHAUSTED"},{"stream_error_http_code":429,"stream_error_status":"RESOURCE_EXHAUSTED"}),
+   ({"code":True,"status":"private"},{}),
+   ("private",{}),
+  ]:
+   with self.subTest(error=error),patch("live_ai.build_opener") as opener:
+    opener.return_value.open.return_value=Response(b"".join(
+     b"data: "+json.dumps(e).encode()+b"\n\n" for e in (chunk,{"error":error})))
+    result=execute({**D,"primary":slot},env)
+    diag=result["diagnostic"]
+    self.assertEqual(result["status"],"failed")
+    self.assertEqual(diag["http_status"],200)
+    self.assertEqual(diag["code"],"stream_error")
+    self.assertIsNone(diag["finish_reason"])
+    self.assertEqual(diag["usage"],{"prompt_tokens":1695,"completion_tokens":2})
+    self.assertEqual({k:v for k,v in diag.items() if k.startswith("stream_error_")},expected)
+    self.assertNotIn("private",json.dumps(result))
+    self.assertNotIn("partial_text",result)
+    self.assertEqual(opener.return_value.open.call_count,1)
  def test_length_retains_only_visible_partial_and_diagnostics(self):
   with self.assertRaises(Problem) as e:self.call_with_response({"choices":[{"finish_reason":"length","message":{"content":"partial","reasoning_content":"private thought"}}],"usage":{"prompt_tokens":12,"completion_tokens":25,"completion_tokens_details":{"reasoning_tokens":20},"secret":"hidden"}})
   self.assertEqual(e.exception.partial,"partial")
