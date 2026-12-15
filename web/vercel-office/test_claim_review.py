@@ -57,6 +57,26 @@ class ClaimReviewTests(unittest.TestCase):
                 self.assertNotIn("verbatim_clause_in_cited_excerpt", claim["reasons"])
                 self.assertEqual(claim["claim_text"], draft[claim["start"]:claim["end"]])
 
+    def test_questions_do_not_support_assertions_with_the_same_words(self):
+        for draft, source in (
+            ("Visits increased [S1].", "Visits increased?"),
+            ("Visits increased. [S1]", "Visits increased!?"),
+            ("Lượt đọc đã tăng [S1].", "Lượt đọc đã tăng？"),
+            ("Visits increased [S1].", "Visits increased?."),
+        ):
+            with self.subTest(draft=draft, source=source):
+                claim, = self.review(draft, source)["claims"]
+                self.assertEqual(claim["verification_status"], "needs_human_review")
+                self.assertNotIn("verbatim_clause_in_cited_excerpt", claim["reasons"])
+
+    def test_question_before_an_assertion_does_not_steal_its_witness(self):
+        source = "Visits increased？ Visits increased."
+        claim, = self.review("Visits increased [S1].", source)["claims"]
+        self.assertEqual(claim["verification_status"], "supported")
+        witness, = claim["exact_excerpts"]
+        self.assertEqual(witness["text"].strip(), "Visits increased.")
+        self.assertEqual(witness["text"], source[witness["start"]:witness["end"]])
+
     def test_citation_markup_keeps_normal_attribution_and_source_offsets(self):
         source = "🙂 Measured 20 kg."
         for draft in ("🙂 Measured 20 kg[S1].", "🙂 Measured 20 kg. [S1]",

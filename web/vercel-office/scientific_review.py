@@ -46,10 +46,10 @@ AS_OF_DATE = re.compile(
     r"|as[ \t]+of[ \t\u00a0]+(?P<iso>(?:19|20)[0-9]{2}-[0-9]{2}-[0-9]{2}))"
     r"(?![\w/-]|\.\d)", re.I,
 )
-CLAUSE_BREAK = re.compile(r"[;!?。\r\n]|\.(?!\d)")
+CLAUSE_BREAK = re.compile(r"[;!?？。\r\n]|\.(?!\d)")
 # Require whitespace or end after an ASCII period to keep decimals and DOIs intact.
 # This is a conservative local attribution heuristic, not a sentence parser.
-CITATION_BREAK = re.compile(r"[;!?。]+|\.(?=\s|$)")
+CITATION_BREAK = re.compile(r"[;!?？。]+|\.(?=\s|$)")
 CITATION_GAP = re.compile(r"\s+")
 STAT_PREFIX = re.compile(
     r"(?<![\w-])(?P<label>sample[ \t]+size|cỡ[ \t]+mẫu|p(?:[- \t]+value)?|n)"
