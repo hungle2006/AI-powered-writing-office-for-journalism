@@ -11,7 +11,7 @@ TOOL_ROLES={
  'citation':('oliver','kai','hugo','iris'),'statistics':('leo','noah','hugo'),
  'knowledge':ROLE_IDS,'review':('atlas','kai','eva','emma','luna','hugo','iris'),
  'publication':('luna','iris')}
-PARAMS={'native_search':{'query','limit','approved_public_value'},'search':{'query','limit','registry','approved_public_value'},'citation':{'doi','approved_public_value'},'evidence':{'query','pmcid','approved_public_value','section_start','section_count','expected_document_sha256','pmc_provider','approved_destination'},'knowledge':{'query'},'statistics':{'method','values','x','y','groups','observed','expected','mu','alpha'},'review':set(),'publication':{'format'}}
+PARAMS={'native_search':{'query','limit','approved_public_value'},'search':{'query','limit','registry','approved_public_value'},'citation':{'doi','approved_public_value'},'evidence':{'query','pmcid','approved_public_value','section_start','section_count','expected_document_sha256','pmc_provider','approved_destination'},'knowledge':{'query'},'statistics':{'method','values','paired_values','x','y','groups','observed','expected','mu','alpha'},'review':set(),'publication':{'format'}}
 PHASE={'native_search':'researching','search':'researching','citation':'retrieving','evidence':'reading','knowledge':'retrieving','statistics':'computing','review':'reviewing','publication':'writing'}
 ROLE_PHASE={'atlas':'planning','sofia':'researching','leo':'analyzing','noah':'analyzing','oliver':'reviewing','kai':'reviewing','mia':'writing','eva':'reviewing','emma':'writing','luna':'writing','hugo':'reviewing','iris':'writing'}
 def require(ok,message,status=400):
@@ -35,7 +35,7 @@ def approval_batch(batch,limit,message):
 def public_tools():
  out=[]
  for name,roles in TOOL_ROLES.items():
-  properties={k:{'type':'array' if k in ('values','x','y','groups','observed','expected') else 'integer' if k in ('limit','section_start','section_count') else 'number' if k in ('mu','alpha') else 'string'} for k in sorted(PARAMS[name])}
+  properties={k:{'type':'array' if k in ('values','paired_values','x','y','groups','observed','expected') else 'integer' if k in ('limit','section_start','section_count') else 'number' if k in ('mu','alpha') else 'string'} for k in sorted(PARAMS[name])}
   required={'native_search':['query','approved_public_value'],'search':['query','approved_public_value'],'citation':['doi','approved_public_value'],'knowledge':['query'],'statistics':['values']}.get(name,[])
   out.append({'tool_id':name,'version':'1','description':'Approved public index snapshots through the existing Native Search gateway; not whole-web or fact verification' if name=='native_search' else 'Existing bounded scientific '+name+' operation; results require review','input_schema':{'type':'object','properties':properties,'additionalProperties':False,'required':required if name!='statistics' else []},'output_schema':{'type':'object','required':['schema','operation','llm_calls','ai_tokens']},'roles':list(roles),'max_input_bytes':20000,'max_output_bytes':64000,'timeout_seconds':12 if name in ('search','citation') else 30 if name=='evidence' else 20,'estimated_ai_tokens':0,'estimated_cost':'no LLM; existing infrastructure usage, not a billing guarantee','confirmation':'exact_preview_and_public_value_for_network','availability':'owner_scoped_native_gateway' if name=='native_search' else 'scientific_runtime','error_policy':'hold; never replay ambiguous network requests'})
   if name=='evidence':
