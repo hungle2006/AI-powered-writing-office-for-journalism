@@ -8,7 +8,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office
 const vercelConfig=JSON.parse(await readFile(resolve(root,'../vercel.json'),'utf8'));
 assert.deepEqual(vercelConfig.redirects?.find(r=>r.source==='/'),{source:'/',destination:'/start.html',permanent:false});
 const decisionFixture=JSON.parse(await readFile(resolve(root,'../../../tests/decision/proposal.json'),'utf8'));
-const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.json':'application/json'};
+const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.mp4':'video/mp4','.webp':'image/webp','.json':'application/json'};
 const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;if(path.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'});res.end('{"error":"fixture"}');return}const file=resolve(root,'.'+(path==='/'?'/index.html':path));if(!file.startsWith(root+sep))throw Error('invalid path');const data=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
@@ -35,16 +35,18 @@ try{
     assert.equal(await page.getByRole('heading',{level:1}).count(),1);
     assert.equal(await page.locator('#dashboard-tab').count(),0,'the Start screen is outside the workspace');
     const start=await page.evaluate(()=>{
-     const art=document.querySelector('.arrival-hero img'),alternate=document.querySelector('.arrival-alternate');
+     const art=document.querySelector('.arrival-hero img'),film=document.querySelector('.arrival-film');
      const links=[...document.querySelectorAll('a[href$="#dashboard"]')];
      return {art:art.currentSrc,loaded:art.complete&&art.naturalWidth>0,
-      motion:getComputedStyle(alternate).animationName,overflow:document.documentElement.scrollWidth-innerWidth,
+      motion:getComputedStyle(document.querySelector('.arrival-copy h1 em')).animationName,filmSrc:film.getAttribute('src'),filmPaused:film.paused,overflow:document.documentElement.scrollWidth-innerWidth,
       external:performance.getEntriesByType('resource').some(r=>!r.name.startsWith(location.origin+'/')),
       targets:links.map(a=>({url:a.getAttribute('href'),height:a.getBoundingClientRect().height}))};
     });
     assert.ok(start.loaded);
     assert.equal(start.art,origin+(viewport.width<=720?'/start-room-640.webp':'/start-room-1440.webp'));
     assert.equal(start.motion,'none');
+    assert.equal(start.filmSrc,null,'reduced-motion visitors never download the film automatically');
+    assert.equal(start.filmPaused,true);
     assert.ok(start.overflow<=2,'Start overflow '+JSON.stringify({viewport,start}));
     assert.equal(start.external,false,'Start keeps media and fonts on the same origin');
     assert.equal(start.targets.length,3);

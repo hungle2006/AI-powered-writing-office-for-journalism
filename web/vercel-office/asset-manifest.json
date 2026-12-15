@@ -643,38 +643,43 @@
     },
     {
       "path": "start-desk-1440.webp",
-      "size": 44104,
-      "sha1": "2c9e107bc37b3cf765675f2b8ed7bdd5b48e64df"
+      "size": 85520,
+      "sha1": "d14e80f22667dfe251ce83a9fce1c6dd9190b211"
     },
     {
       "path": "start-desk-640.webp",
-      "size": 14638,
-      "sha1": "516275062c9857e502a1209057b8de51a1f40fa2"
+      "size": 26872,
+      "sha1": "9f29f0f76ffd154f8196171a34845b672c8e2c82"
+    },
+    {
+      "path": "start-film.mp4",
+      "size": 240165,
+      "sha1": "b7709037be5b02ade64893440f27445b360bef7d"
     },
     {
       "path": "start-room-1440.webp",
-      "size": 70198,
-      "sha1": "eb9fa002722d2e47492beedcac95d7857bac5340"
+      "size": 64108,
+      "sha1": "6758dceb4c52c1835a7728524dc3a981e8f93ebf"
     },
     {
       "path": "start-room-640.webp",
-      "size": 17750,
-      "sha1": "808edc7c6ddec15be351d4dac2aeaaa6df32b39f"
+      "size": 21974,
+      "sha1": "f0dbdb9f882cacfd41bfd9d397c851532d9f89c2"
     },
     {
       "path": "start.css",
-      "size": 8518,
-      "sha1": "607954361231e582881ba3085f7808f70e02c40c"
+      "size": 9728,
+      "sha1": "2560466dccd2391479bd2a884d732f42176269ef"
     },
     {
       "path": "start.html",
-      "size": 4354,
-      "sha1": "1eeb16a2bc99a5499d0b3b12cfacb8d8f8868f60"
+      "size": 5265,
+      "sha1": "6fe9c5a98f889f1a5027dc4f9da5920c38c603e5"
     },
     {
       "path": "start.js",
-      "size": 276,
-      "sha1": "55c5b45a29963fdd6857a919e72899c2e6e7527d"
+      "size": 2208,
+      "sha1": "0f61674862f032a64573384da9210c5d56809d41"
     },
     {
       "path": "studio-editorial.css",
