@@ -288,6 +288,10 @@ try{
   linkedRecovery=false;
   // Opening Eva's saved review only renders it; no inferred approval or dispatch.
   const [native,draft,review]=wf.nodes;
+  native.result={native_search:{schema:'office.harness-native.v1',packet:{schema:'office.web-evidence.v1',
+   sources:Array.from({length:5},(_,i)=>({evidence_id:'web-'+'a'.repeat(24)+'-'+i,
+    title:'Nguồn '+(i+1),excerpt:'Đoạn nguồn '+(i+1)+' <em>literal</em>',verification:'retrieved_not_fact_verified',
+    url:i===0?'javascript:alert(1)':'https://example.org/source-'+i}))}}};
   Object.assign(draft,{state:'completed',attempts:1,result:{text:'25 người [S1].'}});
   Object.assign(review,{state:'completed',attempts:1,result:{scientific:{
    citation_audit:{warning_lines:0,warnings:[]},numeric_trace:{items:[
@@ -300,8 +304,25 @@ try{
   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);
   await waitForHarness();await page.locator('#hr-nodes li').filter({hasText:'Eva'}).waitFor();
   const beforeReading=calls.length;
+  await page.locator('#hr-nodes li').filter({hasText:'Sofia'}).getByRole('button',{name:'Xem checkpoint'}).click();
+  const excerpts=page.locator('#hr-saved-excerpts');
+  await excerpts.getByText('Nguồn 1',{exact:true}).waitFor();
+  assert.equal(await excerpts.locator('summary').count(),4);
+  assert.equal(await excerpts.locator('blockquote').first().isVisible(),false);
+  await excerpts.getByText('Nguồn 1',{exact:true}).click();
+  assert.match(await excerpts.locator('blockquote').first().innerText(),/<em>literal<\/em>/);
+  assert.equal(await excerpts.locator('details').first().locator('a').count(),0);
+  assert.equal(await excerpts.locator('em').count(),0);
+  await excerpts.getByRole('button',{name:'Trang sau'}).press('Enter');
+  await excerpts.getByText('Nguồn 5',{exact:true}).waitFor();
+  await excerpts.getByText('Nguồn 5',{exact:true}).click();
+  assert.equal(await excerpts.getByRole('link',{name:'Mở trang gốc'}).getAttribute('href'),'https://example.org/source-4');
+  assert.equal(await excerpts.getByRole('button',{name:'Trang sau'}).isDisabled(),true);
+  if(process.env.HARNESS_SHOTS)await excerpts.screenshot({path:process.env.HARNESS_SHOTS+'/sources-'+viewport.width+'.png'});
   await page.locator('#hr-nodes li').filter({hasText:'Eva'}).getByRole('button',{name:'Xem checkpoint'}).click();
   const reviewPanel=page.locator('#hr-citation-review');
+  assert.equal(await excerpts.isVisible(),false);
+  assert.equal(await excerpts.locator('blockquote').count(),0);
   await reviewPanel.getByRole('heading',{name:'Kết quả đối chiếu của Eva'}).waitFor();
   assert.match(await reviewPanel.textContent(),/Dòng 1.*khác đơn vị/);
   assert.equal(await reviewPanel.locator('blockquote').textContent(),'25 years <em>literal</em>');

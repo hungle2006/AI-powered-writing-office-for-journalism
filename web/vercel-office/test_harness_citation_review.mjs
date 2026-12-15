@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkDraftCitations,renderDraftCitations,renderCheckpointReview} from './public/harness-citation-review.mjs';
+import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './public/harness-citation-review.mjs';
 
 const id='web-'+'a'.repeat(24)+'-0', other='web-'+'b'.repeat(24)+'-1';
 const row={evidence_id:id,excerpt:'literal excerpt',verification:'retrieved_not_fact_verified',body_sha256:'c'.repeat(64),url:'https://example.org/',title:'Example'};
@@ -105,4 +105,21 @@ test('claim review paginates at six and keeps reasons visible on each card',()=>
  next.click();assert.equal(list.children.length,1);assert.equal(count.textContent,'13 / 13');
  assert.ok(next.disabled);assert.ok(prev.focused);
  prev.click();prev.click();assert.equal(list.start,1);assert.ok(next.focused);
+});
+
+
+test('saved Knowledge excerpts stay local and keep original text without opening links',()=>{
+ const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},addEventListener(k,v){this[k]=v},focus(){this.focused=true}})};
+ const root=doc.createElement('div');
+ assert.equal(renderSavedExcerpts(root,'knowledge',{scientific:{operation:'knowledge',matches:[
+  {source_id:'S1',title:'Bảng số liệu',text:'74.736 <em>năm</em>',evidence_id:'ev-fixture',url:'https://example.org/draft'},
+ ]}}),true);
+ const entries=el=>[el,...el.children.flatMap(entries)];
+ const descendants=entries(root);
+ assert.equal(descendants.find(el=>el.tag==='blockquote').textContent,'74.736 <em>năm</em>');
+ assert.equal(descendants.some(el=>el.tag==='a'),false);
+ assert.equal(renderSavedExcerpts(root,'knowledge',{scientific:{operation:'knowledge',matches:[]}}),true);
+ assert.match(root.children.at(-1).textContent,/Không tìm thấy đoạn trích/);
+ assert.equal(renderSavedExcerpts(root,'native_search',{native_search:{packet:{sources:[]}}}),false);
+ assert.equal(root.children.length,0);
 });
