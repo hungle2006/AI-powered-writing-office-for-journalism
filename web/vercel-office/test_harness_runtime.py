@@ -90,6 +90,7 @@ class Harness(unittest.TestCase):
   self.assertEqual(self.invocations,[])
  def test_skill_new_version_fences_old_approval_and_unknown_preconditions_hold(self):
   s=self.active_skill()
+  with self.assertRaises(account.Problem):self.skill('revise',skill_id=s['skill_id'],version=1,agent_id='shared',body=s['body'])
   self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}}])
   p=self.api('preview',workflow_id=self.wid,task_id='stats',version=1,use_skills=True)
   body={**s['body'],'description':'Calculate updated descriptive statistics','preconditions':['Unknown precondition requiring external judgment']}

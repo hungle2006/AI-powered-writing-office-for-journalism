@@ -70,7 +70,7 @@ export async function skillAction(db,env,owner,d,now){
  const e=await epoch();let row,kind;
  if(action==='create'||action==='revise'){
   need(action==='create'?!old:!!old,'Skill version conflict',409);const scope=d.agent_id;
-  need(scope==='shared'||roles.includes(scope),'Unknown Agent scope');validateSkill(d.body,scope);
+  need(scope==='shared'||roles.includes(scope),'Unknown Agent scope');need(!old||scope===old.agent_id,'Skill scope is immutable; create a separate candidate',409);validateSkill(d.body,scope);
   if(d.body.source_experience){
    const source=d.body.source_experience;
    need(source&&Object.keys(source).sort().join(',')==='checkpoint_sha256,memory_id,memory_version,task_id,task_version,workflow_id'&&id(source.memory_id)&&id(source.workflow_id)&&hex(source.checkpoint_sha256)&&Number.isSafeInteger(source.memory_version)&&Number.isSafeInteger(source.task_version),'Invalid experience provenance');
