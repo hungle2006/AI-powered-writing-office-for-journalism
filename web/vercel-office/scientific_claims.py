@@ -34,20 +34,24 @@ def _integer_slot(clause, value_pattern):
     return (clause[:value.start()], clause[stop:]), raw[1]
 
 
-def _witness(ident, text, start, end):
-    digest = _digest(text)
-    receipt = f"{ident}:{digest}:{start}:{end}"
-    return {"source_id": ident, "evidence_id": "ev-" + _digest(receipt),
-            "source_sha256": digest, "start": start, "end": end,
-            "text": text[start:end], "page": None}
-
-
 def claim_audit(draft, sources, *, references, trace):
     # Import here to avoid a cycle when the structural audit calls this function.
     from scientific_review import citation_clauses, review_lines, LIST_PREFIX, VALUE, source_text_index
 
     source_index, conflicts = source_text_index(sources)
-    clauses, integers = {}, {}
+    clauses, integers, source_digests = {}, {}, {}
+
+    def witness(ident, start, end):
+        # Receipts share this immutable source text only within this audit.
+        text = source_index[ident]
+        if ident not in source_digests:
+            source_digests[ident] = _digest(text)
+        digest = source_digests[ident]
+        receipt = f"{ident}:{digest}:{start}:{end}"
+        return {"source_id": ident, "evidence_id": "ev-" + _digest(receipt),
+                "source_sha256": digest, "start": start, "end": end,
+                "text": text[start:end], "page": None}
+
     for ident, text in source_index.items():
         prefix = LIST_PREFIX.match(text)
         base = prefix.end() if prefix else 0
@@ -55,7 +59,7 @@ def claim_audit(draft, sources, *, references, trace):
             key = _normal(clause)
             if key and len(clause) <= 4000:
                 bounds = (base + start, base + start + len(clause))
-                clauses.setdefault((ident, key), []).append(bounds)
+                clauses.setdefault((ident, key), bounds)
                 slot = _integer_slot(key, VALUE)
                 if slot:
                     pattern, value = slot
@@ -90,11 +94,10 @@ def claim_audit(draft, sources, *, references, trace):
                       and source_index[ident].strip() and ident not in conflicts]
             exact, excerpts = [], []
             for ident in usable:
-                matches = clauses.get((ident, clean), [])
-                if matches:
+                bounds = clauses.get((ident, clean))
+                if bounds is not None:
                     exact.append(ident)
-                    lo, hi = matches[0]
-                    excerpts.append(_witness(ident, source_index[ident], lo, hi))
+                    excerpts.append(witness(ident, *bounds))
             rows = [row for row in trace["items"] if row["line"] == line_number
                     and base + offset <= row["column_start"] < base + offset + len(clause)]
             reasons = []
@@ -141,11 +144,11 @@ def claim_audit(draft, sources, *, references, trace):
                 for match in row["matches"]:
                     ident = match["source_id"]
                     if ident in usable and len(excerpts) < 4 and not any(hit["source_id"] == ident for hit in excerpts):
-                        excerpts.append(_witness(ident, source_index[ident], match["start"], match["end"]))
+                        excerpts.append(witness(ident, match["start"], match["end"]))
             if alternate:
                 alt_id, (lo, hi) = alternate
                 if not any((w["source_id"], w["start"], w["end"]) == (alt_id, lo, hi) for w in excerpts):
-                    excerpts.append(_witness(alt_id, source_index[alt_id], lo, hi))
+                    excerpts.append(witness(alt_id, lo, hi))
             ident = "claim-" + _digest(f"{draft_hash}:{start}:{end}")
             claim = {"claim_id": ident, "claim_text": clause, "line": line_number,
                            "start": start, "end": end,
