@@ -11,6 +11,47 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertEqual(result["llm_calls"],0)
         self.assertEqual(result["ai_tokens"],0)
         return result
+    def test_additional_deterministic_statistics(self):
+        cases = [
+            ("spearman", {"values":[1,2,2,4], "paired_values":[4,1,1,3]}, "spearman_rho", -1/3),
+            ("fisher_exact", {"groups":[[1,9],[11,3]]}, "p_value", 0.0027594561852200836),
+            ("fisher_exact", {"groups":[[0,5],[5,0]]}, "p_value", 2/252),
+            ("cohen_d", {"values":[1,2,3], "paired_values":[3,4,5]}, "cohen_d", 2.0),
+        ]
+        for method, params, key, expected in cases:
+            with self.subTest(method=method, params=params):
+                result = self.invoke("statistics", method=method, **params)
+                self.assertAlmostEqual(result[key], expected, places=12)
+                self.assertFalse(result["network_used"])
+                self.assertTrue(result["limitation"])
+        for method, expected in (("holm",[.03,.06,.06,.008]),
+                                 ("benjamini_hochberg",[.02,.04,.04,.008])):
+            result = self.invoke("statistics", method=method, values=[.01,.04,.03,.002])
+            for actual, target in zip(result["adjusted_p_values"],expected):
+                self.assertAlmostEqual(actual,target,places=12)
+            self.assertEqual(result["n"],4)
+            self.assertFalse(result["network_used"])
+            self.assertEqual(self.invoke("statistics",method=method,values=[0.5])["adjusted_p_values"],[0.5])
+
+    def test_additional_statistics_reject_invalid_inputs(self):
+        cases = [
+            ("spearman", {"values":[1,1,1], "paired_values":[1,2,3]}),
+            ("spearman", {"values":[1,2,3], "paired_values":[2,3]}),
+            ("cohen_d", {"values":[1,1], "paired_values":[2,2]}),
+            ("fisher_exact", {"groups":[[1,2,3],[1,2,3]]}),
+            ("fisher_exact", {"groups":[[1,0],[2,0]]}),
+            ("fisher_exact", {"groups":[[500,1],[500,1]]}),
+            ("fisher_exact", {"groups":[[1.0,2],[3,4]]}),
+            ("holm", {"values":[.01,1.1]}),
+            ("benjamini_hochberg", {"values":[True,.2]}),
+            ("holm", {"values":[float("nan")]}),
+            ("holm", {"values":[.1]*1001}),
+            ("holm", {"values":[.1], "paired_values":[.2]}),
+        ]
+        for method, params in cases:
+            with self.subTest(method=method), self.assertRaises(EngineProblem):
+                self.invoke("statistics", method=method, **params)
+
     def test_evidence_and_knowledge(self):
         for op in ("evidence","knowledge"):
             hit=self.invoke(op,query="AI scores")["matches"][0]

@@ -1,0 +1,17 @@
+# Scientific algorithm registry — statistics increment
+
+Baseline: 7a499e1cb98fc05ac37e2cdce0e19532bf8ee217. The existing Statistical Engine is the only execution entrypoint. No new package, server, model call, schema migration, or paid resource.
+
+| Algorithm | Method | Implementation | Input and scope |
+|---|---|---|---|
+| Spearman | spearman | scientific_stats.additional_statistics / average_ranks | >=3 nonconstant paired observations, ties averaged, descriptive rho only |
+| Fisher exact | fisher_exact | scientific_stats.fisher_exact | 2×2 integer counts, positive margins, total <=1000; two-sided probability ordering |
+| Cohen d | cohen_d | scientific_stats.additional_statistics | independent groups, pooled sample SD, effect y−x; no small-sample correction |
+| Holm | holm | scientific_stats.adjust_p_values | complete family of 1–1000 p-values; original order; FWER |
+| Benjamini–Hochberg | benjamini_hochberg | scientific_stats.adjust_p_values | complete family of 1–1000 p-values; original order; FDR under independence or appropriate positive dependence |
+
+Existing methods are retained: descriptive, paired sign, Pearson, linear regression, paired t, Welch t, ANOVA, chi-square. Cloud and Harness expose explicit method selection; Harness accepts the established paired_values input rather than requiring an unrelated field. The role context compiler preserves the newly computed fields. All calculations are candidate results subject to scientific review. No algorithm chooses a study design or a test automatically. No output token budget is changed.
+
+Tests: fixed numerical reference cases, ties, zero cells, invalid/degenerate input, bounded samples, exact-approved Harness execution and context preservation. CI results and live deployment must be checked separately.
+
+Not implemented in this increment: rank-based inferential tests (Mann–Whitney, Wilcoxon, Kruskal–Wallis), normality testing, logistic regression, bootstrap, meta-analysis, other retrieval algorithms and targeted revision. Existing BM25/validation/coordination functionality should not be duplicated. Require justified use cases, numerical references and existing approval contracts for further additions.
