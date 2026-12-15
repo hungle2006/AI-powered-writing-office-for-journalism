@@ -39,6 +39,15 @@ export const backgroundReceipt = (node = 'n') => `
       AND g.approved_at<=? AND g.expires_at>?
 `;
 
+// A claim and an exact model grant must agree with discovery about dependencies.
+export const runnableDependencies = (node = 'n') => `NOT EXISTS(
+    SELECT 1 FROM json_each(${node}.deps_json) dep
+    LEFT JOIN ai_workflow_runtime_nodes prior
+      ON prior.owner_id=${node}.owner_id AND prior.workflow_id=${node}.workflow_id AND prior.task_id=dep.value
+    LEFT JOIN ai_task_reviews review ON review.owner_id=prior.owner_id AND review.request_id=prior.request_id
+    WHERE prior.state IS NULL OR prior.state!='completed' OR review.decision IN('rejected','revision_requested')
+)`;
+
 // Anchor each wake at the owner + unexpired grant range. Without this index,
 // a long-lived account can scan all retained approvals on every cron tick.
 export const backgroundCandidatesSQL = `
@@ -55,7 +64,7 @@ export const backgroundCandidatesSQL = `
 export async function listBackgroundCandidates(db, env, owner, now) {
   requireBackgroundFlag(env);
   const sql=env[backgroundModelFlag]==='1'&&env.OFFICE_AI_PROVIDER_QUOTA_ENABLED==='1'?backgroundCandidatesSQL.replace("n.kind='tool' AND n.tool='statistics'",
-    `((n.kind='tool' AND n.tool='statistics') OR (n.kind='model' AND ${modelReceiptPredicate()}))`).replace('LIMIT 2','LIMIT 1'):backgroundCandidatesSQL;
+    `((n.kind='tool' AND n.tool='statistics') OR (n.kind='model' AND ${modelReceiptPredicate()} AND ${runnableDependencies()}))`).replace('LIMIT 2','LIMIT 1'):backgroundCandidatesSQL;
   const {results} = await db.prepare(sql).bind(owner,now,now).all();
   return {protocol,candidates:results};
 }
@@ -112,10 +121,7 @@ export async function recordBackgroundGrant(db, env, owner, job, node, d, now) {
     JOIN ai_role_vault v ON v.owner_id=n.owner_id AND v.role=n.role
     WHERE g.owner_id=? AND g.workflow_id=? AND g.task_id=? AND g.node_version=? AND g.input_sha256=?
       AND v.revision=? AND n.state='waiting_approval' AND n.attempts=0
-      AND NOT EXISTS(SELECT 1 FROM json_each(n.deps_json) d
-        LEFT JOIN ai_workflow_runtime_nodes prior ON prior.owner_id=n.owner_id AND prior.workflow_id=n.workflow_id AND prior.task_id=d.value
-        LEFT JOIN ai_task_reviews review ON review.owner_id=prior.owner_id AND review.request_id=prior.request_id
-        WHERE prior.state IS NULL OR prior.state!='completed' OR review.decision IN('rejected','revision_requested'))
+      AND ${runnableDependencies()}
     ON CONFLICT(owner_id,workflow_id,task_id) DO UPDATE SET
      node_version=excluded.node_version,input_sha256=excluded.input_sha256,consent_json=excluded.consent_json,
      payload_fingerprint=excluded.payload_fingerprint,provider=excluded.provider,model=excluded.model,
