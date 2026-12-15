@@ -47,12 +47,18 @@ try{
       overflow:document.documentElement.scrollWidth-innerWidth,
       desktopGap:panel.left-hero.right,
       cta:document.querySelector('#start').getBoundingClientRect().height,
+      pink:getComputedStyle(document.querySelector('.hero h1 span')).color,
+      towerTop:document.querySelector('#scene-space').getBoundingClientRect().top,
+      towerBottom:document.querySelector('#scene-space').getBoundingClientRect().bottom,
+      heroBottom:hero.bottom, panelTop:panel.top,
       renderer:window.__towerDiagnostics?.renderer??'unavailable',
       palette:window.__towerDiagnostics?.palette,
       introSeconds:window.__towerDiagnostics?.introMotionSeconds,
      };
     });
     assert.ok(start.overflow<=2&&start.cta>=(viewport.width<=680?40:44));
+    assert.equal(start.pink,'rgb(241, 169, 206)');
+    if(viewport.width<=680)assert.ok(start.heroBottom<=start.towerTop && start.towerBottom<=start.panelTop,'mobile tower fits between intro and floors');
     if(viewport.width>=1024)assert.ok(start.desktopGap>=100,'leave room for the tower, not overlapping cards');
     if(start.renderer!=='unavailable'){
      assert.equal(start.palette,'powder-pink');
@@ -63,6 +69,17 @@ try{
     await page.waitForURL('**/index.html#dashboard');
     await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
     assert.equal(imports,0);
+    const noa=page.locator('#overview-noa');
+    await noa.scrollIntoViewIfNeeded();
+    await noa.and(page.locator('[data-noa=ready]')).waitFor();
+    assert.ok(await noa.evaluate(el=>el.width>0 && el.height>0));
+    await page.goBack();
+    await page.waitForURL('**/start.html');
+    assert.equal(await page.locator('#start').isEnabled(),true,'native Back restores usable Start');
+    await page.locator('#start').click();
+    await page.waitForURL('**/index.html#dashboard');
+    await page.getByRole('link',{name:'Về trang Start'}).click();
+    await page.waitForURL('**/start.html');
     await page.emulateMedia({reducedMotion:null});
    }
    if(viewport.width>=1024 && !process.env.OFFICE_AGENT_READER_ONLY){

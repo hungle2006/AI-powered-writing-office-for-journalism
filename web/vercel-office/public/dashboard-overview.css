@@ -80,10 +80,39 @@
   outline: 2px solid var(--overview-mint) !important;
   outline-offset: 3px !important;
 }
-#office-panel .overview-rev .overview-illustration svg {
+#office-panel .overview-rev .overview-start-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 4px 12px;
+  margin-top: 6px;
+  color: #f4c0db;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  border-radius: 6px;
+}
+#office-panel .overview-rev .overview-start-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+#office-panel .overview-rev .overview-start-link:focus-visible { outline: 2px solid var(--overview-mint); }
+#office-panel .overview-rev .overview-illustration {
+  position: relative;
   display: block;
+  width: min(100%, 310px);
+  aspect-ratio: 5 / 4;
+  justify-self: end;
+  overflow: hidden;
+  border-radius: 24px;
+  background: radial-gradient(circle at 50% 52%, #a3a0f225, transparent 66%),
+    radial-gradient(circle, #b8b8f52d 1px, transparent 1.4px) center / 16px 16px;
+  mask-image: radial-gradient(ellipse, black 56%, transparent 97%);
+}
+#office-panel .overview-rev #overview-noa {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
+  display: block;
 }
 #office-panel .overview-rev .today-card {
   padding: clamp(15px, 1.5vw, 25px) !important;
@@ -135,18 +164,32 @@
 #office-panel .overview-rev .dashboard-stats article:nth-child(2) .stat-icon { color: #ffccb9 !important; }
 #office-panel .overview-rev .dashboard-stats article:nth-child(4) .stat-icon { color: #cbe6a9 !important; }
 @media (min-width: 801px) and (max-width: 1023px) {
-  #office-panel .overview-rev .welcome-card { grid-template-columns: minmax(0, 1fr) !important; }
-  #office-panel .overview-rev .overview-illustration { display: none; }
+  #office-panel .overview-rev .welcome-card { grid-template-columns: minmax(0, 1fr) minmax(110px, .56fr) !important; }
 }
 @media (max-width: 800px) {
   #office-panel .overview-rev .welcome-card {
     display: block !important;
     padding: 19px 17px !important;
   }
-  #office-panel .overview-rev .overview-illustration { display: none; }
+  #office-panel .overview-rev .welcome-card { --noa-width: clamp(82px, 25vw, 144px); }
+  #office-panel .overview-rev .overview-illustration {
+    position: absolute;
+    inset: 42px 10px auto auto;
+    width: var(--noa-width);
+    aspect-ratio: 8 / 9;
+  }
+  #office-panel .overview-rev .overview-start-link {
+    position: absolute;
+    top: 4px;
+    right: 10px;
+    margin-top: 0;
+    padding-inline: 7px;
+  }
+  #office-panel .overview-rev .welcome-card :is(h3,p) {
+    max-width: calc(100% - var(--noa-width) + 4px) !important;
+  }
   #office-panel .overview-rev .welcome-card h3 {
-    max-width: none;
-    font-size: clamp(23px, 6.3vw, 31px) !important;
+    font-size: clamp(22px, 5.8vw, 30px) !important;
   }
   #office-panel .overview-rev .today-card { padding: 14px !important; }
 }
