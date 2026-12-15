@@ -75,8 +75,24 @@
 #hr-preview-box{border-color:#d49d8c}
 #hr-result-summary{font-weight:670}
 .harness-card .harness-prose{font:inherit;line-height:1.65}
-#hr-citation-review{padding:12px;border-left:3px solid var(--focus);background:#132035;border-radius:8px}
-#hr-citation-review h4{margin:0 0 6px}
+#hr-citation-review{padding:clamp(12px,2vw,20px);border:1px solid var(--border);border-left:3px solid var(--focus);background:#132035;border-radius:14px}
+#hr-citation-review h4{margin:0 0 6px;line-height:1.35}
+#hr-citation-review blockquote{margin:0;padding:8px 10px;border-left:2px solid var(--focus);background:var(--input);border-radius:0 8px 8px 0;overflow-wrap:anywhere}
+.harness-card .harness-review-group{margin-top:8px;background:var(--input)}
+.harness-review-group summary{font-size:.89rem;color:var(--text)}
+.harness-review-group summary::marker{color:var(--focus)}
+.harness-card .harness-review-claims{list-style:none;padding:0;margin:10px 0}
+.harness-card .harness-review-claims li{display:grid;gap:7px;padding:11px;margin:7px 0;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.harness-review-claims header{display:flex;gap:5px 9px;flex-wrap:wrap;align-items:baseline;font-size:.83rem}
+.harness-review-claims header span{color:var(--accent);font-weight:700;white-space:nowrap}
+.harness-review-claims .harness-review-statement{color:var(--text);font-weight:600}
+.harness-card .harness-review-sources{margin:0;padding-inline:9px;background:var(--input)}
+.harness-review-sources summary{color:var(--focus);font-size:.8rem}
+.harness-review-claims figure{margin:0;min-width:0}
+.harness-review-claims figure+figure{margin-top:10px}
+.harness-review-claims figcaption{font-size:.76rem;color:var(--muted);margin-bottom:3px}
+.harness-review-pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;margin-top:8px;font-size:.76rem;color:var(--muted);text-align:center}
+.harness-studio .harness-review-pager button{min-width:0;padding-inline:6px}
 @media(max-width:690px){
   .harness-workspace{display:block}
   .harness-steps{position:static;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:12px}
