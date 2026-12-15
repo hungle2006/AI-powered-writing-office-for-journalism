@@ -517,6 +517,60 @@ try{
  await pulse();assert.equal(deliveries.length,beforeModel+1,'Dependent review needs fresh consent before any Cron wake');
  console.log('PASS recovered draft unblocks dependent model preview but cannot transfer its grant (no inference)');
 
+ // Explicitly approve a NEW payload on the second owner session. After the
+ // Worker restarts, only this node is dispatched, and its own receipt recovers.
+ const reviewPayload={...modelPayload,task:'Review this exact saved draft: '+draft};
+ const reviewFingerprint=await sha256(spaced(reviewPayload));
+ const reviewPreview={...modelPreview,task_id:'review',request_id:reviewRequestId,payload:reviewPayload,
+  background_model_account_fingerprint:reviewFingerprint};
+ const reviewConsent=JSON.stringify(canonical([owner,reviewPreview])),reviewDigest=await sha256(reviewConsent);
+ const rp=await model('prepare',{task_id:'review',version:pendingReview.version,input_sha256:reviewDigest});
+ assert.equal(rp.prepared,true);
+ const freshReviewGrant=await send({...modelApproved,token_hash:secondToken,task_id:'review',
+  version:rp.version,input_sha256:reviewDigest,model_consent_json:reviewConsent});
+ assert.equal(freshReviewGrant.status,200,await freshReviewGrant.clone().text());
+ assert.equal((await freshReviewGrant.json()).newly_recorded,true);
+ assert.equal(deliveries.length,beforeModel+1,'The second approval is also Cron-only');
+
+ await mf.dispose();mf=startWorker();db=await mf.getD1Database('DB');worker=await mf.getWorker();
+ await pulse();
+ assert.equal(deliveries.length,beforeModel+2);
+ const reviewCandidate={workflow_id:modelId,task_id:'review',version:rp.version,input_sha256:reviewDigest};
+ const [deliveredReview]=deliveries.at(-1).candidates;
+ assert.equal(deliveries.at(-1).candidates.length,1);
+ for(const [field,value] of Object.entries(reviewCandidate))assert.equal(deliveredReview[field],value);
+ const scopedReview=async(operation,data)=>{
+  const response=await send({action:'harness_background_scope',owner_id:owner,candidate:reviewCandidate,operation,data});
+  assert.equal(response.status,200,await response.clone().text());return response.json();
+ };
+ assert.deepEqual(await scopedReview('ai_workflow_runtime_background_payload',{workflow_id:modelId,task_id:'review'}),
+  {model:true,preview:reviewPreview});
+ assert.equal((await scopedReview('ai_workflow_runtime_background_claim',{...reviewCandidate,
+  lease:'8'.repeat(64),phase:'writing'})).granted,true);
+ const reviewAccount={...accountArgs,request_id:reviewRequestId,fingerprint:reviewFingerprint,
+  lease:'7'.repeat(64),prompt:reviewPayload.task};
+ assert.equal((await scopedReview('ai_task_reserve',reviewAccount)).granted,true);
+ const reviewAdmission={...providerArgs,request_id:reviewRequestId,fingerprint:reviewFingerprint,lease:reviewAccount.lease};
+ assert.equal((await scopedReview('ai_provider_reserve',reviewAdmission)).granted,true);
+ const finishedReview='Đã đọc đúng bản nháp fixture.';
+ assert.equal((await scopedReview('ai_task_finish',{request_id:reviewRequestId,fingerprint:reviewFingerprint,
+  lease:reviewAccount.lease,status:'completed',draft:finishedReview,provider:'Groq',model:'fixture'})).status,'completed');
+
+ // Recover via each owner session; the earlier draft stays immutable.
+ await mf.dispose();mf=startWorker();db=await mf.getD1Database('DB');worker=await mf.getWorker();
+ const savedReview=await review(secondToken);
+ assert.equal(savedReview.state,'completed');
+ assert.equal(savedReview.result.text,finishedReview);
+ assert.equal(savedReview.attempts,1);
+ assert.deepEqual(await review(ownerToken),savedReview);
+ assert.deepEqual(await modelNode(ownerToken),recoveredDraft);
+ const admissions=await db.prepare('SELECT request_id, COUNT(*) AS n FROM ai_provider_admissions WHERE owner_id=? AND request_id IN (?,?) GROUP BY request_id')
+  .bind(owner,requestId,reviewRequestId).all();
+ assert.deepEqual(Object.fromEntries(admissions.results.map(({request_id,n})=>[request_id,n])),{[requestId]:1,[reviewRequestId]:1});
+ await pulse();assert.equal(deliveries.length,beforeModel+2,'Both completed stages stay closed without replay');
+ console.log('PASS two distinct owner-approved model steps recover across Worker restarts (fixture, no inference)');
+
+
 
 } finally{
  try{await mf?.dispose();}finally{rmSync(persistence,{recursive:true,force:true});}
