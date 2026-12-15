@@ -21,10 +21,10 @@ async function configuredOwner(db,env){
  return uuid(row?.id)?row.id:null;
 }
 
-export async function runScheduledWake(env, now=Math.floor(Date.now()/1000), fetcher=fetch){
+async function sendWake(env,now,fetcher,statisticsOnly){
  const owner=await configuredOwner(env.DB,env);
  if(!owner)return {sent:false};
- const {candidates}=await listBackgroundCandidates(env.DB,env,owner,now);
+ const {candidates}=await listBackgroundCandidates(env.DB,env,owner,now,{statisticsOnly});
  if(!candidates.length)return {sent:false};
  const body=JSON.stringify({action:protocol,owner_id:owner,candidates});
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(env.OFFICE_HARNESS_WAKE_KEY.match(/../g),x=>parseInt(x,16)),{name:'HMAC',hash:'SHA-256'},false,['sign']);
@@ -32,10 +32,20 @@ export async function runScheduledWake(env, now=Math.floor(Date.now()/1000), fet
  const signature=asHex(await crypto.subtle.sign('HMAC',key,encode(protocol+'\n'+now+'\n'+digest)));
  const response=await fetcher(target,{method:'POST',redirect:'error',body,
   headers:{'Content-Type':'application/json','X-Office-Wake-Time':String(now),'X-Office-Wake-Signature':signature},
-  signal:AbortSignal.timeout(env.OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED==='1'?170000:15000)});
+  signal:AbortSignal.timeout(!statisticsOnly&&env.OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED==='1'?170000:15000)});
  if(response.body)await response.body.cancel();
  if(!response.ok)fail(503,'Background wake not acknowledged');
  return {sent:true};
+}
+
+export function runScheduledWake(env,now=Math.floor(Date.now()/1000),fetcher=fetch){
+ return sendWake(env,now,fetcher,false);
+}
+
+// HTTP waitUntil has a shorter lifetime: never use an offline approval to
+// dispatch a pending model, even when the model has a higher queue priority.
+export function runImmediateStatisticsWake(env,now){
+ return sendWake(env,now,fetch,true);
 }
 
 // Only the already-authenticated Vercel service can reach this operation.

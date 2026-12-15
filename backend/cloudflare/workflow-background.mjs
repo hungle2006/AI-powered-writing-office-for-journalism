@@ -61,9 +61,9 @@ export const backgroundCandidatesSQL = `
     ORDER BY j.priority DESC,g.approved_at,n.workflow_id,n.task_id LIMIT 2
 `;
 
-export async function listBackgroundCandidates(db, env, owner, now) {
+export async function listBackgroundCandidates(db, env, owner, now, {statisticsOnly=false}={}) {
   requireBackgroundFlag(env);
-  const sql=env[backgroundModelFlag]==='1'&&env.OFFICE_AI_PROVIDER_QUOTA_ENABLED==='1'?backgroundCandidatesSQL.replace("n.kind='tool' AND n.tool='statistics'",
+  const sql=!statisticsOnly&&env[backgroundModelFlag]==='1'&&env.OFFICE_AI_PROVIDER_QUOTA_ENABLED==='1'?backgroundCandidatesSQL.replace("n.kind='tool' AND n.tool='statistics'",
     `((n.kind='tool' AND n.tool='statistics') OR (n.kind='model' AND ${modelReceiptPredicate()} AND ${runnableDependencies()}))`).replace('LIMIT 2','LIMIT 1'):backgroundCandidatesSQL;
   const {results} = await db.prepare(sql).bind(owner,now,now).all();
   return {protocol,candidates:results};
