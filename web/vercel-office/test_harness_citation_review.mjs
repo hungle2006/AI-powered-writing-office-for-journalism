@@ -22,7 +22,7 @@ test('incomplete and conflicting checkpoints cannot make an ID matched',()=>{
  assert.equal(checkDraftCitations(`[${id}]`,model2,{...wf,nodes:[wf.nodes[0],conflict]},project)[0].kind,'unresolved');
 });
 test('render treats excerpts as text, suppresses unsafe links and never labels claims approved',()=>{
- const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}})};
+ const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},addEventListener(k,v){this[k]=v},focus(){this.focused=true}})};
  const root=doc.createElement('div');
  renderDraftCitations(root,[{id,kind:'native',source:{...row,excerpt:'<img src=x>',url:'javascript:alert(1)'}},{id:other,kind:'native',source:row}]);
  assert.match(root.children[0].textContent,/không phê duyệt xuất bản/);
@@ -49,7 +49,7 @@ test('title disagreements cannot silently select one saved excerpt',()=>{
  assert.equal(checkDraftCitations(`[${id}]`,input,{...wf,nodes:[wf.nodes[0],step('native2',{...row,title:'different title'})]},project)[0].kind,'unresolved');
 });
 test('Eva checkpoint shows warnings first, exact excerpts as text, and no approval',()=>{
- const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}})};
+ const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},addEventListener(k,v){this[k]=v},focus(){this.focused=true}})};
  const root=doc.createElement('div');
  const report={
   citation_audit:{warning_lines:1,warnings:[{line:3,reasons:['numeric_clause_without_source_id','conflicting_source_identity']}]},
@@ -73,7 +73,7 @@ test('Eva checkpoint shows warnings first, exact excerpts as text, and no approv
 });
 
 test('saved claim review renders attribution and exact excerpts as inert text',()=>{
- const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}})};
+ const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},addEventListener(k,v){this[k]=v},focus(){this.focused=true}})};
  const root=doc.createElement('div');
  const report={citation_audit:{warnings:[],warning_lines:0,claim_audit:{schema:'office.claim-attribution.v1',truncated:true,claims:[
   {line:2,claim_text:'<script>claim</script>',verification_status:'supported',exact_excerpts:[{source_id:'S1',text:'<img src=x>',page:3}]},
@@ -86,4 +86,23 @@ test('saved claim review renders attribution and exact excerpts as inert text',(
  assert.match(text,/<script>claim<\/script>.*S1.*Trang 3.*<img src=x>/);
  assert.match(text,/Cần người duyệt nội dung và ngữ cảnh.*Paraphrase/);
  assert.match(text,/còn nhận định chưa được liệt kê/);
+});
+
+
+test('claim review paginates at six and keeps reasons visible on each card',()=>{
+ const doc={createElement:tag=>({ownerDocument:doc,tag,children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},addEventListener(k,v){this[k]=v},focus(){this.focused=true}})};
+ const root=doc.createElement('div');
+ const claims=Array.from({length:13},(_,i)=>({line:i+1,claim_text:'Script '+(i+1),
+  verification_status:'unverifiable',reasons:['unknown_source_id','explicit_numeric_context_mismatch']}));
+ assert.equal(renderCheckpointReview(root,{citation_audit:{warnings:[],claim_audit:{schema:'office.claim-attribution.v1',claims}}}),true);
+ const section=root.children.at(-1), pager=section.children.find(el=>el.className==='harness-review-pager');
+ const list=section.children.find(el=>el.tag==='ol'), [prev,count,next]=pager.children;
+ assert.equal(list.children.length,6);
+ assert.equal(count.textContent,'1–6 / 13');
+ assert.ok(prev.disabled);
+ assert.ok(list.children[0].children.some(el=>el.textContent.includes('Số liệu cần đối chiếu ngữ cảnh')));
+ next.click();assert.equal(list.start,7);assert.equal(count.textContent,'7–12 / 13');
+ next.click();assert.equal(list.children.length,1);assert.equal(count.textContent,'13 / 13');
+ assert.ok(next.disabled);assert.ok(prev.focused);
+ prev.click();prev.click();assert.equal(list.start,1);assert.ok(next.focused);
 });

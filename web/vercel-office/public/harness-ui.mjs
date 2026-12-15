@@ -1,5 +1,5 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
-import {checkDraftCitations,renderDraftCitations,renderCheckpointReview} from './harness-citation-review.mjs?v=5';
+import {checkDraftCitations,renderDraftCitations,renderCheckpointReview} from './harness-citation-review.mjs?v=6';
 import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollView} from './harness-state.mjs?v=background-pilot-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();

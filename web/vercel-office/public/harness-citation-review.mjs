@@ -84,22 +84,74 @@ const claimStates=new Map([
  ['needs_human_review','Cần người duyệt nội dung và ngữ cảnh'],
 ]);
 
+const claimReasons=new Map([
+ ...citationReasons,
+ ['no_assigned_evidence','Chưa gắn bằng chứng'],
+ ['verbatim_clause_in_cited_excerpt','Có câu khớp nguyên văn'],
+ ['other_cited_excerpts_not_matched_verbatim','Một số nguồn dẫn không có câu khớp nguyên văn'],
+ ['semantic_support_not_established','Chưa xác định nguồn có hỗ trợ nội dung'],
+ ['explicit_numeric_context_mismatch','Số liệu cần đối chiếu ngữ cảnh'],
+ ['causal_inference_requires_review','Cần kiểm tra suy luận nhân quả'],
+]);
+const CLAIMS_PER_PAGE=6;
+
+function reviewGroup(container,title){
+ const detail=add(container,'details','');
+ detail.className='harness-review-group';
+ add(detail,'summary',title);
+ return detail;
+}
+
 function renderClaims(container,audit){
  if(audit?.schema!=='office.claim-attribution.v1'||!Array.isArray(audit.claims))return;
- const detail=add(container,'details','');
- add(detail,'summary','Đối chiếu từng nhận định ('+audit.claims.length+')');
+ const claims=audit.claims.filter(claim=>lineIsValid(claim?.line)&&typeof claim.claim_text==='string');
+ const detail=reviewGroup(container,'Đối chiếu từng nhận định ('+claims.length+')');
  add(detail,'p','Khớp nguyên văn chỉ chứng minh nguồn có đoạn đó. Độ chính xác khoa học và suy luận vẫn cần người duyệt.');
+ if(!claims.length)add(detail,'p','Chưa có nhận định nào để hiển thị.');
+ const pager=add(detail,'div','');
+ pager.className='harness-review-pager';
+ pager.hidden=claims.length<=CLAIMS_PER_PAGE;
+ const prev=add(pager,'button','Trang trước'), counter=add(pager,'span',''), next=add(pager,'button','Trang sau');
+ prev.type=next.type='button';
+ counter.setAttribute('role','status');
  const list=add(detail,'ol','');
- for(const claim of audit.claims){
-  if(!lineIsValid(claim?.line)||typeof claim.claim_text!=='string')continue;
-  const item=add(list,'li','Dòng '+claim.line+' · '+(claimStates.get(claim.verification_status)||'Cần người duyệt')+'.');
-  add(item,'p',claim.claim_text);
-  for(const excerpt of Array.isArray(claim.exact_excerpts)?claim.exact_excerpts:[]){
-   if(typeof excerpt?.source_id!=='string'||typeof excerpt.text!=='string')continue;
-   add(item,'p','['+excerpt.source_id+']'+(Number.isSafeInteger(excerpt.page)?' · Trang '+excerpt.page:''));
-   add(item,'blockquote',excerpt.text);
+ list.className='harness-review-claims';
+ let page=0;
+ function renderPage(){
+  const from=page*CLAIMS_PER_PAGE, to=Math.min(from+CLAIMS_PER_PAGE,claims.length);
+  list.replaceChildren();list.start=from+1;
+  for(const claim of claims.slice(from,to)){
+   const item=add(list,'li','');
+   const label=add(item,'header','');
+   add(label,'span','Dòng '+claim.line);
+   add(label,'strong',(claimStates.get(claim.verification_status)||'Cần người duyệt')+'.');
+   const statement=add(item,'p',claim.claim_text);
+   statement.className='harness-review-statement';
+   const why=labels(claim.reasons,claimReasons);
+   if(why)add(item,'p',why+'.');
+   const excerpts=(Array.isArray(claim.exact_excerpts)?claim.exact_excerpts:[])
+    .filter(excerpt=>typeof excerpt?.source_id==='string'&&typeof excerpt.text==='string');
+   if(excerpts.length){
+    const sources=add(item,'details','');
+    sources.className='harness-review-sources';
+    add(sources,'summary','Đoạn trích đã lưu ('+excerpts.length+')');
+    for(const excerpt of excerpts){
+     const quote=add(sources,'figure','');
+     add(quote,'figcaption','['+excerpt.source_id+']'+(Number.isSafeInteger(excerpt.page)?' · Trang '+excerpt.page:''));
+     add(quote,'blockquote',excerpt.text);
+    }
+   }
   }
+  counter.textContent=(from+1===to?to:(from+1)+'–'+to)+' / '+claims.length;
+  prev.disabled=page===0;next.disabled=to===claims.length;
  }
+ function move(direction,current,other){
+  page+=direction;renderPage();
+  if(current.disabled)other.focus();
+ }
+ prev.addEventListener('click',()=>move(-1,prev,next));
+ next.addEventListener('click',()=>move(1,next,prev));
+ if(claims.length)renderPage();
  if(audit.truncated)add(detail,'p','Bản kiểm tra có giới hạn; còn nhận định chưa được liệt kê.');
 }
 
@@ -110,23 +162,26 @@ export function renderCheckpointReview(container,report){
  add(container,'p','Kiểm tra tự động chỉ đối chiếu mã trích dẫn và số liệu. Bản nháp vẫn cần người duyệt.');
  if(Array.isArray(audit?.warnings)){
   const count=Number.isSafeInteger(audit.warning_lines)&&audit.warning_lines>=0?audit.warning_lines:null;
-  add(container,'p',count===0?'Không phát hiện cảnh báo về mã trích dẫn.':
+  const citations=reviewGroup(container,'Mã trích dẫn'+(count===null?'':' ('+count+' dòng cần xem)'));
+  add(citations,'p',count===0?'Không phát hiện cảnh báo về mã trích dẫn.':
    count===null?'Cảnh báo về mã trích dẫn:':count+' dòng có cảnh báo về mã trích dẫn.');
   if(audit.warnings.length){
-   const list=add(container,'ul','');
+   const list=add(citations,'ul','');
    for(const row of audit.warnings.slice(0,30)){
     if(!lineIsValid(row?.line))continue;
     add(list,'li','Dòng '+row.line+': '+(labels(row.reasons,citationReasons)||'Cần rà soát thêm')+'.');
    }
   }
-  if(audit.truncated||audit.warnings.length>30)add(container,'p','Danh sách cảnh báo đã được giới hạn.');
+  if(audit.truncated||audit.warnings.length>30)add(citations,'p','Danh sách cảnh báo đã được giới hạn.');
  }
  if(Array.isArray(trace?.items)){
-  if(!trace.items.length)add(container,'p','Không có số liệu được ghi nhận trong lần rà soát này.');
+  const flagged=trace.items.filter(row=>lineIsValid(row?.line)&&typeof row.value==='string'&&row.status!=='literal_match').length;
+  const numbers=reviewGroup(container,'Đối chiếu số liệu ('+flagged+' mục cần xem)');
+  if(!trace.items.length)add(numbers,'p','Không có số liệu được ghi nhận trong lần rà soát này.');
   else{
    // Flag first, while keeping line numbers from the saved server checkpoint.
    const ordered=trace.items.slice(0,24).sort((a,b)=>Number(a?.status==='literal_match')-Number(b?.status==='literal_match'));
-   const list=add(container,'ul','');
+   const list=add(numbers,'ul','');
    for(const row of ordered){
     if(!lineIsValid(row?.line)||typeof row.value!=='string')continue;
     const why=labels(row.context_warnings,contextReasons);
@@ -138,7 +193,7 @@ export function renderCheckpointReview(container,report){
     }
    }
   }
-  if(trace.truncated||trace.items.length>24)add(container,'p','Danh sách đối chiếu số liệu đã được giới hạn.');
+  if(trace.truncated||trace.items.length>24)add(numbers,'p','Danh sách đối chiếu số liệu đã được giới hạn.');
  }
  renderClaims(container,audit?.claim_audit);
  return true;
