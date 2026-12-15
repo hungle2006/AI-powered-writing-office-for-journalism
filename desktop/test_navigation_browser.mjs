@@ -54,6 +54,15 @@ try{
    if(viewport.width>=1200)assert.ok(actual.headerHeight<=100,path+' desktop header too tall: '+actual.headerHeight);
    assert.equal(await page.locator('#office-nav-more').count(),0);
    if(viewport.width<=800){
+    const scrollbar=await page.locator('#office-global-nav').evaluate(nav=>{
+     const css=getComputedStyle(nav);
+     return {overflow:css.overflowX,hidden:CSS.supports('scrollbar-width','none')?css.scrollbarWidth==='none':
+      getComputedStyle(nav,'::-webkit-scrollbar').display==='none',
+      gutter:nav.offsetHeight-nav.clientHeight-parseFloat(css.borderTopWidth)-parseFloat(css.borderBottomWidth)};
+    });
+    assert.equal(scrollbar.overflow,'auto',path+' preserve native horizontal scrolling');
+    assert.equal(scrollbar.hidden,true,path+' horizontal scrollbar must be hidden');
+    assert.ok(Math.abs(scrollbar.gutter)<=1,path+' scrollbar must not reserve space');
     const activeIsVisible=await page.locator('#office-global-nav').evaluate(nav=>{
      const cell=nav.querySelector('[aria-pressed=true],[aria-current=page],[aria-current=location]');
      const box=cell.getBoundingClientRect(),rail=nav.getBoundingClientRect();
