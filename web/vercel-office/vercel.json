@@ -3,6 +3,7 @@
   "buildCommand": "python build_ui.py",
   "installCommand": "",
   "outputDirectory": "public",
+  "redirects": [{ "source": "/", "destination": "/start.html", "permanent": false }],
   "headers": [
     {
       "source": "/textures/:path*",
