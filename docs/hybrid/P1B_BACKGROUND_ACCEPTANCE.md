@@ -140,3 +140,13 @@ revision, discovery selects Statistics, and a stale model claim is denied
 without incrementing attempts. An approved, completed predecessor restores
 normal ordering; an incomplete predecessor remains held. No model was called.
 This is source/fixture evidence only, not a deployed Worker or Production receipt.
+
+### Late model receipt after an unknown outcome
+
+An isolated workerd exercise expires a claimed model lease, then records a
+completed draft through the already-admitted ledger request without saving a
+Harness completion. After a Worker restart, two authenticated fixture sessions
+recover the same draft, current state and review requirement from D1. The
+current error is cleared, the historical timeout event is retained, and there
+is still one attempt and one admission. No provider inference, production
+approval, or production flag change is part of this rehearsal.
