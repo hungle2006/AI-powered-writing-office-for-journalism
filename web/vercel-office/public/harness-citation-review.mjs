@@ -49,6 +49,66 @@ export function renderDraftCitations(container,refs){
  }
 }
 
+// This panel reads saved output only; opening it never fetches source content.
+export function renderSavedExcerpts(container,tool,result){
+ container.replaceChildren();
+ const native=result?.native_search, index=tool==='native_search';
+ const scientific=result?.scientific;
+ const sources=index&&native?.schema==='office.harness-native.v1'&&native.packet?.schema==='office.web-evidence.v1'
+  ?native.packet.sources:
+  tool==='knowledge'&&scientific?.operation==='knowledge'?scientific.matches:null;
+ if(!Array.isArray(sources))return false;
+ const rows=sources.flatMap(row=>{
+  if(!row||typeof row.evidence_id!=='string'||typeof row.title!=='string')return [];
+  if(index){
+   if(!nativeId.test(row.evidence_id)||typeof row.excerpt!=='string'||!row.excerpt.trim()||
+      row.verification!=='retrieved_not_fact_verified')return [];
+   let url;try{url=new URL(row.url)}catch{}
+   const publicLink=url?.protocol==='https:'&&!url.username&&!url.password?url:null;
+   return [{id:row.evidence_id,title:row.title,text:row.excerpt,link:publicLink}];
+  }
+  if(!/^S[1-9][0-9]*$/.test(row.source_id)||typeof row.text!=='string'||!row.text.trim())return [];
+  return [{id:row.source_id,title:row.title,text:row.text,link:null}];
+ });
+ add(container,'p',index
+  ?'Trích đoạn từ chỉ mục công khai đã lưu, không phải kết quả tìm toàn Internet.'
+  :'Đoạn trích từ nguồn đã lưu trong dự án, được chọn theo từ khóa.');
+ if(!rows.length){
+  add(container,'p',sources.length?'Chưa thể đọc đoạn trích từ dữ liệu đã lưu.':'Không tìm thấy đoạn trích phù hợp.');
+  return true;
+ }
+ const limit=4;
+ const pager=add(container,'div','');pager.className='harness-review-pager';
+ pager.hidden=rows.length<=limit;
+ const prev=add(pager,'button','Trang trước'), count=add(pager,'span',''), next=add(pager,'button','Trang sau');
+ prev.type=next.type='button';count.setAttribute('role','status');
+ const list=add(container,'div','');list.className='harness-saved-excerpt-list';
+ let page=0;
+ function paint(){
+  const from=page*limit,to=Math.min(from+limit,rows.length);
+  list.replaceChildren();
+  for(const {id,title,text,link} of rows.slice(from,to)){
+   const detail=add(list,'details','');detail.className='harness-review-group';
+   const label=add(detail,'summary','');
+   add(label,'span',title||'Nguồn đã lưu');
+   if(link)add(label,'small',link.hostname);
+   const meta=add(detail,'p','Mã nguồn: ['+id+']');meta.className='harness-excerpt-id';
+   add(detail,'blockquote',text);
+   if(link){
+    const anchor=add(detail,'a','Mở trang gốc');anchor.href=link.href;
+    anchor.target='_blank';anchor.rel='noopener noreferrer';
+   }
+  }
+  count.textContent=(from+1===to?to:(from+1)+'–'+to)+' / '+rows.length;
+  prev.disabled=page===0;next.disabled=to===rows.length;
+ }
+ function move(delta,button,other){page+=delta;paint();if(button.disabled)other.focus()}
+ prev.addEventListener('click',()=>move(-1,prev,next));next.addEventListener('click',()=>move(1,next,prev));
+ paint();
+ if(rows.length<sources.length)add(container,'p','Một số đoạn trích không có đủ dữ liệu để hiển thị.');
+ return true;
+}
+
 const citationReasons=new Map([
  ['unknown_source_id','Mã trích dẫn không có trong nguồn đã lưu'],
  ['conflicting_source_identity','Cùng mã trích dẫn có nhiều đoạn nguồn khác nhau'],

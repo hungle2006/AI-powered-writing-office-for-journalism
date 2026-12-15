@@ -1,5 +1,5 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
-import {checkDraftCitations,renderDraftCitations,renderCheckpointReview} from './harness-citation-review.mjs?v=6';
+import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=7';
 import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,samePollView} from './harness-state.mjs?v=background-pilot-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
@@ -244,6 +244,7 @@ function clearResult(){
  $('result-detail').hidden=true;$('result-detail').open=false;$('result-data').textContent='';
  $('events').textContent='';
  $('citation-review').hidden=true;$('citation-review-content').replaceChildren();
+ $('saved-excerpts').hidden=true;$('saved-excerpts-content').replaceChildren();
  $('task-link').hidden=true;download=null;$('download').hidden=true;
 }
 function showTechnicalResult(data){
@@ -286,8 +287,11 @@ function showResult(node){
  const isDraft=node.kind==='model'&&node.task_id!==adviceTask&&!!text;
  $('result-heading').textContent=roleName(node.role)+' · '+deskAction(node,node.task_id);
  const hasReview=showCitationReview(node,result,isDraft);
+ const hasExcerpts=node.state==='completed'&&renderSavedExcerpts($('saved-excerpts-content'),node.tool,result);
+ $('saved-excerpts').hidden=!hasExcerpts;
  $('result-summary').textContent=summarizeResult(node,result)||
-  (node.state==='completed'&&node.tool==='review'&&hasReview
+  (hasExcerpts?'Chỉ đối chiếu nguồn đã lưu, chưa kiểm chứng nội dung.':
+   node.state==='completed'&&node.tool==='review'&&hasReview
    ?'Đối chiếu đã lưu. Bản nháp vẫn cần người duyệt.':stateLabel(node.state));
  if(text){
   body.textContent=text;body.classList.toggle('harness-prose',isDraft);body.hidden=false;
