@@ -170,6 +170,44 @@ test('model scope grants only exact ledger/provider operations and preserves a l
  f.sql.close();
 });
 
+test('paused or cancelled background model holds its owner slot until checkpoint or lease expiry',async()=>{
+ for(const [command,release] of [['pause','checkpoint'],['cancel','expiry']]){
+  const f=await setup();
+  try{
+   await f.approve();
+   const lease='f'.repeat(64);
+   assert.equal((await f.scope('ai_workflow_runtime_background_claim',{...f.candidate,lease,phase:'writing'})).granted,true);
+   await f.call('control',{command,version:1},now+1);
+   const statsWorkflow='88888888-8888-8888-8888-888888888888';
+   const call=(action,extra,at)=>f.call(action,{workflow_id:statsWorkflow,...extra},at);
+   const nodes=['first','second'].map((id,i)=>({id,request_id:`99999999-9999-9999-9999-99999999999${i}`,
+    role:'leo',kind:'tool',tool:'statistics',deps:[],parameters:{values:[2,4,6]},
+    instruction:'',memory_ids:[],priority:0}));
+   await call('create',{project_id:project,project_revision:1,project_sha256:'c'.repeat(64),
+    goal:'Other workflow',priority:0,nodes},now+2);
+   const pending=[];
+   for(const node of nodes){
+    const input_sha256='7'.repeat(64);
+    const {version}=await call('prepare',{task_id:node.id,version:1,input_sha256},now+2);
+    pending.push({task_id:node.id,version,input_sha256,phase:'computing',lease:'9'.repeat(64)});
+   }
+   const first=await Promise.all(pending.map(p=>call('claim',p,now+2)));
+   assert.equal(first.filter(r=>r.granted).length,1,command);
+   const held=pending[first.findIndex(r=>!r.granted)];
+   assert.equal(f.sql.prepare('SELECT attempts FROM ai_workflow_runtime_nodes WHERE workflow_id=? AND task_id=?')
+    .get(statsWorkflow,held.task_id).attempts,0);
+   if(release==='checkpoint'){
+    const r=await f.scope('ai_workflow_runtime_finish',{workflow_id:wid,task_id:'draft',lease,state:'completed',
+     error_code:null,result:{schema:'office.harness-result.v1',text:'Fixture draft',provider_outcome:'completed'}},now+3);
+    assert.equal(r.state,'paused');
+   }
+   assert.equal((await call('claim',held,release==='checkpoint'?now+3:now+240)).granted,true,release);
+   assert.equal(f.sql.prepare('SELECT attempts FROM ai_workflow_runtime_nodes WHERE workflow_id=?').get(wid).attempts,1);
+   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM ai_provider_admissions').get().n,0);
+  }finally{f.sql.close();}
+ }
+});
+
 test('unknown background model results never acquire another request or admission after lease expiry',async()=>{
  const f=await setup();await f.approve();
  assert.equal((await f.scope('ai_workflow_runtime_background_claim',{...f.candidate,lease:'f'.repeat(64),phase:'writing'})).granted,true);
