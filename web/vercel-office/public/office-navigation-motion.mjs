@@ -8,6 +8,37 @@ if(nav){
   new ResizeObserver(measure).observe(shell);
   measure();
  }
+ // On the portrait dashboard, let the brand scroll away but keep the rail reachable.
+ // Only its visual lift changes on scroll: no intercepted gestures or resized rows.
+ if(document.body.classList.contains('editorial-studio')&&typeof ResizeObserver!=='undefined'){
+  const portrait=matchMedia('(max-width: 800px) and (min-height: 501px)');
+  let scrollFrame=0;
+  const enabled=()=>portrait.matches&&document.body.dataset.v24View==='dashboard';
+  const renderDepth=()=>{
+   scrollFrame=0;
+   const inset=parseFloat(getComputedStyle(shell).getPropertyValue('--studio-header-inset'))||8;
+   shell.toggleAttribute('data-rail-pinned',enabled()&&window.scrollY>0&&nav.getBoundingClientRect().top<=inset+1);
+  };
+  const onScroll=()=>{
+   if(enabled()&&!scrollFrame)scrollFrame=requestAnimationFrame(renderDepth);
+  };
+  const layout=()=>{
+   shell.toggleAttribute('data-portrait-rail',enabled());
+   if(enabled()){
+    const offset=nav.getBoundingClientRect().top-shell.getBoundingClientRect().top;
+    shell.style.setProperty('--studio-rail-offset',offset+'px');
+   }
+   shell.removeAttribute('data-rail-pinned');
+   onScroll();
+  };
+  const railSize=new ResizeObserver(layout);
+  railSize.observe(shell);railSize.observe(nav);
+  new MutationObserver(layout).observe(document.body,{attributes:true,attributeFilter:['data-v24-view']});
+  document.addEventListener('scroll',onScroll,{passive:true});
+  portrait.addEventListener('change',layout);
+  window.addEventListener('pageshow',layout);
+  layout();
+ }
  const icons={
   'Tổng quan':['M4 4.5h6v6H4zm10 0h6v6h-6zm-10 10h6v5H4zm10 0h6v5h-6z'],
   'Văn phòng 3D':['M12 2 3 7v10l9 5 9-5V7L12 2z','m3 7 9 5 9-5M12 12v10'],

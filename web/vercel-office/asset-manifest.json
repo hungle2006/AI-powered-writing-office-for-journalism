@@ -498,8 +498,8 @@
     },
     {
       "path": "index.html",
-      "size": 26020,
-      "sha1": "6b64d1160b19dc7e7eb322e4a0fa47f827c91821"
+      "size": 26037,
+      "sha1": "c9ebe48adc9061f65f5899022f1a770a2c2a0ace"
     },
     {
       "path": "intelligence.css",
@@ -558,13 +558,13 @@
     },
     {
       "path": "office-navigation-motion.mjs",
-      "size": 8028,
-      "sha1": "c760bae04b5b327f7e1abbdb6dc832634de02146"
+      "size": 9530,
+      "sha1": "7a5b1babb16eefbfc3cdd942ce400c7994d98398"
     },
     {
       "path": "office-navigation.css",
-      "size": 20739,
-      "sha1": "2c17d842ca610fb5e85bfa04d7fa0902fe5fe235"
+      "size": 22380,
+      "sha1": "3b59f692ac575de2f3a6815506816a747227613c"
     },
     {
       "path": "office-task-state.mjs",
