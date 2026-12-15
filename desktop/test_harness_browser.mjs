@@ -331,6 +331,13 @@ try{
   assert.equal(await excerpts.locator('blockquote').count(),0);
   await reviewPanel.getByRole('heading',{name:'Kết quả đối chiếu của Eva'}).waitFor();
   assert.match(await reviewPanel.textContent(),/Dòng 1.*khác đơn vị/);
+  const repairPanel=reviewPanel.locator('.harness-repair-triage');
+  await repairPanel.getByText('Việc cần rà soát theo nhân sự',{exact:true}).waitFor();
+  await repairPanel.getByText('Xem phân công đề xuất (1 nhóm)',{exact:true}).click();
+  await repairPanel.getByText('Eva · Đối chiếu số liệu với nguồn',{exact:true}).waitFor();
+  assert.match(await repairPanel.innerText(),/Dòng cần xem: 1/);
+  assert.match(await repairPanel.innerText(),/chưa cấp quyền chạy, chưa sửa bản thảo/);
+  assert.equal(calls.length,beforeReading);
   assert.equal(await reviewPanel.locator('blockquote').textContent(),'25 years <em>literal</em>');
   assert.equal(await reviewPanel.locator('em').count(),0);
   assert.equal(await resultBox.isVisible(),false);

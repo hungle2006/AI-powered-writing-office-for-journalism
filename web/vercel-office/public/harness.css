@@ -264,3 +264,10 @@
   display:none;
  }
 }
+
+/* A compact advisory review queue; the original checkpoint panels remain intact. */
+.harness-repair-triage{padding:12px;margin:10px 0;border:1px solid #617d8a;border-radius:11px;background:#1b303f;overflow-wrap:anywhere;min-width:0}
+.harness-repair-triage h5{font-size:.94rem;margin:0 0 6px;color:var(--text,#edf4ff)}
+.harness-repair-triage p{font-size:.8rem;line-height:1.55;margin:6px 0}
+.harness-repair-triage ul{display:grid;gap:8px;padding-inline-start:18px}
+.harness-repair-triage li strong{color:var(--text,#edf4ff);font-size:.84rem}
