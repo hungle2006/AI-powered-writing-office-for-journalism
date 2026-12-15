@@ -1,4 +1,4 @@
-# Scientific Writing Factory — roadmap and bounded first implementation
+# Scientific Writing Factory — contracts and acceptance
 
 Baseline: 2e8e86b20e046a62d46d25ba62e4eeb082aafd6f. One Unified Harness, the existing twelve roles and seven Scientific Engines. This is not a new runtime or an assertion of automatic scientific verification.
 
@@ -24,3 +24,16 @@ Tests: JS routing and rendering fixtures; Harness browser reads saved reports wi
 ## Follow-up: actual scoped evidence delegation
 
 When the reviewed checkpoint is completed, the same project revision and queued workflow remain current, the existing assisted limits permit an append, and the role/catalogue allows evidence lookup, the repair queue offers an explicit saved-source query for Sofia or Kai. It calls the existing owner-scoped delegate operation with the review task ID and exact workflow version. The Worker still checks communication capability, revision, role, budget and duplicate action. It only appends a tool node; no external search, provider request or draft write occurs. The owner must separately preview and approve the step. Unknown or stale outcomes require reconciliation, not replay. Completed or otherwise non-writable workflows stay read-only. Other review categories remain advisory; targeted AI revision needs a separate server-side exact-draft/patch contract.
+
+
+## Scoped revision increment (production acceptance pending)
+
+The next increment adds server-derived stable issues and seven independent quality gates, a structured evidence projection of completed declared dependencies, and a typed paragraph revision in the existing append/preview/claim/finish path. No new scheduler, credential store, corpus, paid resource or output-token policy is introduced.
+
+`quality` binds the recorded review to one exact completed draft SHA. `repair_preview` resolves selected issue IDs, 1–4 paragraphs and 1–8 exact evidence excerpts. `repair_create` checks the owner, project/workflow version and exact scope digest before appending one Mia/Emma model step. Saving is not inference consent. The existing foreground exact preview and approval remain necessary; background grants cannot authorize these repair steps. The prompt includes only selected passages, issue reasons and selected source text/metadata. Missing metadata remains unknown. Context byte measurements are not token measurements; actual provider usage stays in the existing account diagnostic.
+
+Strict JSON patches must bind the original draft/paragraph hashes. Duplicate JSON keys, out-of-scope IDs, overlapping changes, blank paragraph insertion and stale input are refused. Python and Worker independently reconstruct the revised text and check the same proof against the already recorded provider response. Unselected content and separators are preserved exactly, including Unicode and CRLF; the original draft is immutable. A lost finish acknowledgment recovers the recorded patch without another provider call. Recovery does not invent a missing scientific recheck; its checkpoint explicitly requires a new full review.
+
+Ordinary completion reruns citation, literal numerical context and claim attribution over the entire revised draft. Quality results still require human semantic, statistical-method and publication approval. They are not scientific proof. Evidence packets retain exact excerpts, source/checkpoint/paragraph hashes, available offsets and metadata, and separate retrieval/provenance/hash integrity from semantic and human verification. No article corpus is created.
+
+Local validation covers wrong/stale hashes, paragraph boundaries, duplicate/malformed JSON, isolated prompt content, owner/workflow consent, real SQLite Worker SQL, independent finish verification and lost-response recovery. These are fixtures, not live model or scientific benchmarks. Production workflow, matched real token/quality benchmarks, repair-family skill evaluators and full P0–P7 acceptance remain open until recorded below.

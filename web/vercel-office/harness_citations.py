@@ -5,7 +5,7 @@ from harness_contract import require
 from scientific_review import citation_audit, review_with_claims
 
 EXCERPT = re.compile(r"web-[a-f0-9]{24}-[0-9]{1,12}")
-REFERENCE = re.compile(r"\[((?:web-[^\]\s]{1,68}|[a-fA-F0-9]{64}|S[0-9]{1,9}))\]")
+REFERENCE = re.compile(r"\[((?:web-[^\]\s]{1,68}|oa-[a-f0-9]{64}|ev-[a-f0-9]{1,64}|PMC[0-9]{1,12}|[a-fA-F0-9]{64}|S[0-9]{1,9}))\]")
 INSTRUCTIONS = (
     "\nFor factual claims from indexed excerpts, copy the complete citation string including "
     "brackets, exactly as shown in the citation field. Use only those citations; "
@@ -66,8 +66,13 @@ def audit_indexed_draft(text, allowed):
 
 
 def evidence_for_draft(workflow, draft_node):
-    if draft_node["kind"] != "model" or draft_node["task_id"] != "assisted_draft":
+    if draft_node["kind"] != "model":
         return frozenset(), []
+    from scientific_factory import evidence_packet
+    packet = evidence_packet(workflow, draft_node)
+    if packet['items']:
+        excerpts = [(r['evidence_id'], r.get('title') or '', r['excerpt']) for r in packet['items']]
+        return frozenset('['+row[0]+']' for row in excerpts), excerpts
     native_refs = set(draft_node["input"]["deps"])
     inputs = [n for n in workflow["nodes"] if n["task_id"] in native_refs and n["tool"] == "native_search"
               and n["state"] == "completed" and isinstance(n["result"], dict)]
