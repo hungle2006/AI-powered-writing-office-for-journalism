@@ -112,3 +112,26 @@ def apply(draft, receipt, response):
                      'patches': [{k:p[k] for k in ('paragraph_id','expected_sha256')} | {'result_sha256':text_hash(p['text'])} for p in changes], 'unselected_content_preserved': True,
                      'recheck': 'entire revised draft; methods, abstract and conclusions need human review',
                      'status': 'applied_to_new_checkpoint_requires_review'}
+
+def contract_replay():
+    """Independent server fixtures for a declarative repair procedure, no AI."""
+    draft='Title 🧪\r\n\r\nCount 25.\r\n\r\nUnchanged.\r\n';part=paragraphs(draft)[1]
+    receipt={'expected_draft_sha256':text_hash(draft),'paragraphs':[part]}
+    patch={'schema':PATCH,'expected_draft_sha256':text_hash(draft),
+           'patches':[{'paragraph_id':part['paragraph_id'],'expected_sha256':part['sha256'],'text':'Count 12.'}]}
+    samples=[]
+    for case in ('unicode_crlf','stale_draft','outside_paragraph','duplicate_key'):
+        value=json.loads(encoded(patch));source=draft
+        if case=='stale_draft':source+='changed'
+        if case=='outside_paragraph':value['patches'][0]['paragraph_id']='p0001'
+        raw=encoded(value)
+        if case=='duplicate_key':raw=raw.replace('"schema":','"schema":"wrong","schema":',1)
+        try:
+            revised,_=apply(source,receipt,raw)
+            samples.append({'case':case,'passed':case=='unicode_crlf' and revised==draft.replace('25','12'),
+                            'result_sha256':text_hash(revised),'rejected':False})
+        except Exception as e:
+            from scientific_runtime import EngineProblem
+            if not isinstance(e,EngineProblem):raise
+            samples.append({'case':case,'passed':case!='unicode_crlf','result_sha256':None,'rejected':True})
+    return samples

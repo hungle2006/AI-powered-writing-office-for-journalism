@@ -1,5 +1,5 @@
-import {skillAction,skillFence,skillsEnabled} from './workflow-skills.mjs';
-import {revisionProtocol,revisionSources,applyRevision} from './workflow-revisions.mjs';
+import {skillAction,skillFence,skillsEnabled,skillAllows} from './workflow-skills.mjs';
+import {revisionProtocol,revisionSources,applyRevision,validateEvidenceSelection,approvedEvidenceSelection} from './workflow-revisions.mjs';
 // Durable extension of ai_workflows, not a second model runner or in-memory queue.
 import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
 import {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim,runnableDependencies} from './workflow-background.mjs';
@@ -75,7 +75,7 @@ export async function runtimeAction(db,env,owner,d,now){
   }
   return {saved:true,memory_id:d.memory_id,version:d.version+1};
  }
- if(d.action==='ai_workflow_runtime_capabilities')return {revision_protocol:env.OFFICE_SCIENTIFIC_REVISIONS_ENABLED==='1'?revisionProtocol:null,communication_protocol:env.OFFICE_HARNESS_COMMUNICATION_ENABLED==='1'?'office.agent-message.v1':null,assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null,recovery_protocol:env.OFFICE_HARNESS_RECOVERY_ENABLED==='1'&&env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?lineageProtocol:null};
+ if(d.action==='ai_workflow_runtime_capabilities')return {excerpt_protocol:env.OFFICE_SCIENTIFIC_REVISIONS_ENABLED==='1'?'office.evidence-selection.v1':null,revision_protocol:env.OFFICE_SCIENTIFIC_REVISIONS_ENABLED==='1'?revisionProtocol:null,communication_protocol:env.OFFICE_HARNESS_COMMUNICATION_ENABLED==='1'?'office.agent-message.v1':null,assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null,recovery_protocol:env.OFFICE_HARNESS_RECOVERY_ENABLED==='1'&&env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?lineageProtocol:null};
  if(d.action==='ai_workflow_runtime_list'){
   const r=await q('SELECT w.workflow_id,w.goal,j.project_id,j.project_revision,j.control,j.priority,j.updated_at FROM ai_workflows w JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id) WHERE w.owner_id=? ORDER BY j.priority DESC,j.updated_at DESC LIMIT 100',owner).all();return {workflows:r.results};
  }
@@ -241,6 +241,7 @@ export async function runtimeAction(db,env,owner,d,now){
    if(n.kind==='model'&&job.control==='queued'&&(active.includes(n.state)||['paused','retryable_error'].includes(n.state))&&n.ledger_status==='completed'&&n.draft){
     const spec=savedPlan.nodes.find(x=>x.id===n.task_id);let result={schema:'office.harness-result.v1',text:n.draft,provider:n.provider,model:n.model,recovered:true,verification:'draft_requires_human_review'},state='completed';
     if(spec?.repair){try{const source=await revisionSources(q,env,owner,d.workflow_id,spec);result={...result,...await applyRevision(source.text,spec.repair,n.draft),verification:'recovered_revision_requires_new_full_review'};}catch{state='failed';result={schema:'office.harness-result.v1',recovered:true,error:'invalid_or_stale_patch',verification:'held_requires_owner_review'};}}
+    else{const original=await q('SELECT events_json FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=?',owner,d.workflow_id,n.task_id).first();const selection=approvedEvidenceSelection(original);if(selection){await validateEvidenceSelection(q,owner,d.workflow_id,spec,selection);result.evidence_selection=selection;}}
     reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state=?,version=version+1,result_json=?,error_code=NULL,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state=?`,state,json(result),now,event(state,n.task_id,n.tool),owner,d.workflow_id,n.task_id,n.version,n.state));
    }
    else if(active.includes(n.state)&&n.expires_at<=now)reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state='retryable_error',version=version+1,error_code='outcome_unknown',updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?`,now,event('retryable_error',n.task_id,n.tool,'outcome_unknown'),owner,d.workflow_id,n.task_id,n.version));
@@ -271,6 +272,7 @@ export async function runtimeAction(db,env,owner,d,now){
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state='queued',lease=NULL,expires_at=NULL,prepared_sha256=NULL,result_json=NULL,error_code=NULL,version=version+1,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state IN('failed','retryable_error') AND result_json IS NOT NULL AND COALESCE(error_code,'')!='outcome_unknown' AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id AND j.control='queued')`,now,event('queued',node.task_id,node.tool,'manual_offline_retry'),owner,d.workflow_id,node.task_id,node.version).run();need(changes(r)===1,'Retry conflict',409);return {reset:true};
  }
  if(d.action==='ai_workflow_runtime_prepare'){
+  if(d.evidence_selection!==undefined)await validateEvidenceSelection(q,owner,d.workflow_id,JSON.parse(node.input_json),d.evidence_selection);
   need(!assisted||env.OFFICE_HARNESS_ASSISTED_ENABLED==='1','Assisted Harness disabled',503);
   need(!expired,'Execution deadline reached',409);
   need(job.control==='queued'&&['queued','waiting_dependency','waiting_approval'].includes(node.state)&&node.version===d.version&&hex(d.input_sha256),'Task changed or held',409);
@@ -290,14 +292,14 @@ export async function runtimeAction(db,env,owner,d,now){
   const skill=d.skill_snapshot;
   if(skill!==undefined){
    need(skillsEnabled(env)&&skill&&Number.isSafeInteger(skill.epoch)&&skill.epoch>=0&&Number.isSafeInteger(skill.valid_until)&&skill.valid_until>now&&skill.valid_until<=now+600&&Array.isArray(skill.skills)&&skill.skills.length<=3,'Invalid skill snapshot');
-   for(const ref of skill.skills){const row=await q(`SELECT agent_id,body,body_sha256 FROM office_skills WHERE owner_id=? AND project_id=? AND skill_id=? AND version=? AND status='active' AND expires_at>=?`,owner,job.project_id,ref.skill_id,ref.version,skill.valid_until).first();need(row&&row.body_sha256===ref.body_sha256&&['shared',node.role].includes(row.agent_id)&&JSON.parse(row.body).steps.every(step=>permissions[step.tool]?.includes(node.role)),'Skill permission or version changed',409);}
+   for(const ref of skill.skills){const row=await q(`SELECT agent_id,body,body_sha256 FROM office_skills WHERE owner_id=? AND project_id=? AND skill_id=? AND version=? AND status='active' AND expires_at>=?`,owner,job.project_id,ref.skill_id,ref.version,skill.valid_until).first();need(row&&row.body_sha256===ref.body_sha256&&['shared',node.role].includes(row.agent_id)&&JSON.parse(row.body).steps.every(step=>skillAllows(step,node.role,JSON.parse(node.input_json))),'Skill permission or version changed',409);}
   }
   const skillGuard=skill!==undefined?' AND COALESCE((SELECT epoch FROM office_skill_clock WHERE owner_id=?),0)=?':'';
   const prepared= q(`UPDATE ai_workflow_runtime_nodes
     SET state='waiting_approval',prepared_sha256=?,version=version+1,updated_at=?,events_json=${append}
     WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?
       AND state IN('queued','waiting_dependency','waiting_approval')${noLiveGrant}${skillGuard} RETURNING version`,
-    d.input_sha256,now,event('waiting_approval',node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version,
+    d.input_sha256,now,d.evidence_selection?json({...JSON.parse(event('waiting_approval',node.task_id,node.tool)),evidence_selection:d.evidence_selection}):event('waiting_approval',node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version,
     ...(protectBackground?[now,now]:[]),...(skill!==undefined?[owner,skill.epoch]:[]));
   let receipt;
   if(skill!==undefined){const results=await db.batch([prepared,q(`INSERT INTO office_skill_receipts SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND prepared_sha256=?) ON CONFLICT(owner_id,workflow_id,task_id,input_sha256) DO UPDATE SET valid_until=excluded.valid_until,epoch=excluded.epoch,skills_json=excluded.skills_json`,owner,d.workflow_id,node.task_id,d.input_sha256,skill.epoch,skill.valid_until,json(skill.skills),owner,d.workflow_id,node.task_id,node.version+1,d.input_sha256)]);if(results[0].results?.length===1)receipt=results[0].results[0];}else receipt=await prepared.first();
@@ -336,7 +338,8 @@ export async function runtimeAction(db,env,owner,d,now){
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');
-  const keys=['revision','handoffs','skills','schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
+  const keys=['evidence_selection','revision','handoffs','skills','schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
+  need(json(canonical(d.result.evidence_selection))===json(canonical(approvedEvidenceSelection(node))),'Evidence selection differs from approval',409);
   const spec=JSON.parse(node.input_json);
   if(spec.repair&&d.state==='completed'){
    const source=await revisionSources(q,env,owner,d.workflow_id,spec);

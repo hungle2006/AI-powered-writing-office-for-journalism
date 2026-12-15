@@ -1,6 +1,16 @@
 // Owner review of server-bound issues and paragraph scope in the existing desk.
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const choose=(host,text,value)=>{const label=el('label',undefined,'hr-quality-choice'),input=el('input');input.type='checkbox';input.value=value;label.append(input,el('span',text));host.append(label);return input;};
+export function renderExcerptChoices(host,report,save){
+ const root=el('section',undefined,'hr-quality'),inputs=[];
+ root.append(el('h3','Chọn nguyên đoạn nguồn cho model'),el('p','Chọn tối đa 4 đoạn liên quan. Checkpoint nguồn giữ nguyên đầy đủ; chỉ những đoạn được chọn sẽ vào ngữ cảnh model. Chưa gọi AI.'));
+ for(const [i,row] of report.options.entries()){
+  const details=el('details');details.append(el('summary','Đoạn '+(i+1)+' · '+row.text.slice(0,100)),el('pre',row.text,'hr-quality-excerpt'),el('small','SHA đoạn: '+row.sha256));root.append(details);
+  inputs.push(choose(root,'Chọn đoạn '+(i+1),String(i)));
+ }
+ const button=el('button','Dùng các đoạn đã chọn cho bản xem trước');button.type='button';
+ button.onclick=()=>save(inputs.flatMap((input,i)=>input.checked?[report.options[i].selection]:[]));root.append(button);host.append(root);
+}
 export function renderRevisionDiff(host,node){
  if(!node.result?.revision||!node.input?.repair)return;
  const box=el('details',undefined,'hr-quality'),parts=node.result.text.split(/\r?\n[ \t]*\r?\n/).filter(x=>x.trim());

@@ -26,7 +26,7 @@ PROFILES = MappingProxyType({
     "hugo": "review findings, unresolved issues, human approval",
     "iris": "selected draft, publication format, approval status",
 })
-CHECKPOINT = {"revision", "handoffs", "skills", "schema", "verification", "context_sha256", "provider_outcome", "diagnostic",
+CHECKPOINT = {"evidence_selection", "revision", "handoffs", "skills", "schema", "verification", "context_sha256", "provider_outcome", "diagnostic",
               "llm_calls", "ai_tokens", "recovered"}
 SCIENCE = {"schema", "operation", "llm_calls", "ai_tokens", "network_used", "status",
            "project_revision", "evidence_packet"}
@@ -147,7 +147,7 @@ def _dependency(dep, node):
     return {**label, "kind": node["tool"], "data": _science(result, node["tool"])}
 
 
-def compile_context(context, nodes):
+def compile_context(context, nodes, *, excerpt_ids_only=False):
     """Project explicitly selected dependencies, preserving order and all known facts."""
     role = context["agent_id"]
     require(role in PROFILES, "Vai trò không có hồ sơ ngữ cảnh", 409)
@@ -179,10 +179,9 @@ def compile_context(context, nodes):
         for trace in data.get("numeric_trace", {}).get("items", []):
             rows.extend(trace["matches"])
         for row in rows:
-            for key in ("source_id", "evidence_id"):
-                value = row.get(key)
-                if isinstance(value, str) and value:
-                    labels.add(value)
+            for key in (('evidence_id',) if excerpt_ids_only and row.get('evidence_id') else ('source_id','evidence_id')):
+                value=row.get(key)
+                if isinstance(value,str) and value:labels.add(value)
     if labels:
         handoff["citation_ids"] = sorted(labels)
     memories = []

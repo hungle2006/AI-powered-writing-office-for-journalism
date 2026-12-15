@@ -209,18 +209,23 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   source=record.get('source',{});require(isinstance(source,dict),'Invalid experience source',409);workflow=call('ai_workflow_runtime_get',workflow_id=identifier(source.get('workflow_id')))['workflow']
   fresh=harness_assisted.checkpoint_experience(workflow,source.get('task_id'),project,int(clock()))
   require(record==fresh and memory['agent_id']==fresh['agent_id'],'Experience or source changed',409)
-  return {'body':{'name':'descriptive-statistics-'+fresh['agent_id'],'description':fresh['strategy'],'preconditions':fresh['preconditions'],'steps':[{'tool':'statistics','method':'descriptive'}],'tags':['statistics','mean','descriptive'], 'source_experience':{'memory_id':key,'memory_version':memory['version'],**source}},'agent_id':fresh['agent_id'],'status':'proposal_not_saved'}
+  repair=fresh['task_type']=='paragraph_revision'
+  return {'body':{'name':('paragraph-repair-' if repair else 'descriptive-statistics-')+fresh['agent_id'],'description':fresh['strategy'],'preconditions':fresh['preconditions'],'steps':[{'tool':'review','method':'paragraph_patch'}] if repair else [{'tool':'statistics','method':'descriptive'}],'tags':['paragraph','patch','repair'] if repair else ['statistics','mean','descriptive'], 'source_experience':{'memory_id':key,'memory_version':memory['version'],**source}},'agent_id':fresh['agent_id'],'status':'proposal_not_saved'}
  if action.startswith('skill_'):
   require(not background and token is not None,'Skill management requires owner session',403)
   allowed={'skill_capabilities','skill_list','skill_history','skill_events','skill_create','skill_revise','skill_validate','skill_approve','skill_activate','skill_revoke','skill_deprecate'}
   require(action in allowed,'Unknown skill operation')
   fields={k:d[k] for k in ('project_id','skill_id','version','agent_id','body','body_sha256','consent','expected_owner') if k in d}
   if action=='skill_validate':
+   history=call('ai_workflow_runtime_skill_history',project_id=identifier(d.get('project_id')),skill_id=identifier(d.get('skill_id')))
+   candidate=next((r for r in history['versions'] if r['version']==d.get('version') and r['body_sha256']==d.get('body_sha256')),None)
+   require(candidate is not None,'Skill version changed',409)
+   repair=candidate['body']['steps']==[{'tool':'review','method':'paragraph_patch'}]
    checks=[]
-   for values in ([2,4,6],[-2,0,2],[1,1,1]):
+   for values in (() if repair else ([2,4,6],[-2,0,2],[1,1,1])):
     result=scientific_run({'revision':0},{'operation':'statistics','parameters':{'values':values}},env=env)
     checks.append({'values':values,'n':result['n'],'mean':result['mean'],'median':result['median'],'sample_sd':result['sample_sd'],'ai_calls':result['llm_calls']})
-   fields['evaluation_evidence']=checks
+   fields['evaluation_evidence']=revisions.contract_replay() if repair else checks
   return call('ai_workflow_runtime_'+action,**fields)
  if action in ('experience_preview','experience_save'):
   require(env.get('OFFICE_HARNESS_EXPERIENCE_DISABLED')!='1','Experience learning is disabled',503)
@@ -290,6 +295,12 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    nodes=propose(goal,decision,d.get('tools',[]))
   return {'schema':SCHEMA,'decision':decision,'nodes':nodes,'execution':False}
  wid=identifier(d.get('workflow_id'))
+ if action=='evidence_options':
+  require(call('ai_workflow_runtime_capabilities').get('excerpt_protocol')=='office.evidence-selection.v1','Saved paragraph context is not enabled on the Worker',503)
+  wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+  node=next((n for n in wf['nodes'] if n['task_id']==d.get('task_id') and n['kind']=='model' and not n['input'].get('repair')),None)
+  require(node is not None,'Select a model draft task',409)
+  return factory.excerpt_options(wf,node)
  if action in ('quality','repair_preview','repair_create'):
   require(not background and token is not None,'Scientific revision requires owner session',403)
   wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
@@ -482,10 +493,15 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  require(node['state'] in ('queued','waiting_dependency','waiting_approval'),'Task already dispatched or held; read existing outcome',409)
  require(node['version']==d.get('version'),'Task version changed',409)
  spec=node['input']
+ selections=d.get('evidence_selections',{})
+ require(isinstance(selections,dict) and len(selections)<=2,'Invalid model excerpt selection')
+ excerpt_selection=selections.get(task_id)
+ require(not excerpt_selection or node['kind']=='model' and not spec.get('repair') and role_context,
+         'Source paragraph selection requires a model draft and role context',409)
  ncbi=node['tool']=='evidence' and spec['parameters'].get('pmc_provider')=='ncbi'
  render_search=harness_render.selected(node['tool'],spec['parameters'])
  repairing=spec.get('repair')
- background_model=(not repairing and not use_handoff and not use_skills and env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
+ background_model=(not excerpt_selection and not repairing and not use_handoff and not use_skills and env.get(BACKGROUND_FLAG)=='1' and env.get(background_models.FLAG)=='1'
                    and background_models.eligible(node,spec,spec['id']==advice.TASK))
  background_eligible=background_model or (node['kind']=='tool' and node['tool']=='statistics'
                       and not spec['deps'] and not spec['memory_ids'] and not role_context and not use_skills and not use_handoff)
@@ -519,6 +535,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    require(row is not None and session_visible(row) and (not row.get('agent_id') or row['agent_id']==node['role']),'Memory missing, expired or scoped to another Agent',409)
    memory.append({k:row.get(k) for k in ('memory_id','scope','title','content','version','provenance')})
  context={'project':{'id':wf['project_id'],'revision':p['revision'],'topic':p.get('topic'),'source_ids':['S'+str(i+1) for i in range(len(p.get('sources',[])))]},'goal':wf['goal'],'instruction':spec['instruction'],'agent_id':node['role'],'dependencies':[{'task_id':n['task_id'],'result_sha256':digest(n['result']),'result':n['result']} for n in deps],'selected_memory':memory}
+ model_deps=deps
+ if excerpt_selection:context,model_deps=factory.excerpt_context(wf,node,context,deps,excerpt_selection)
  handoff=harness_context.handoffs(owner,wf,node) if use_handoff else None
  if use_handoff:context['agent_session']={'schema':'office.agent-session.v1','session_id':harness_context.agent_session(owner,wf,node['role']),'agent_id':node['role'],'handoffs':handoff}
  skill_selection=None
@@ -544,11 +562,13 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   with perf.span('compile'):
    model_context=context;citation_instructions=''
    if repairing:
-    require(not use_handoff and not use_skills and not role_context,'Scoped repair uses only its exact approved paragraphs and evidence',409)
+    require(not use_handoff and not role_context,'Scoped repair uses only its exact approved paragraphs and evidence',409)
+    if use_skills:require(all(s['body']['steps']==[{'tool':'review','method':'paragraph_patch'}] for s in skill_selection['skills']), 'Only evaluated paragraph repair procedures apply here',409)
     original=next(n for n in deps if n['task_id']==repairing['draft_id'])
     require(original['version']==repairing['draft_version'] and revisions.text_hash(original['result']['text'])==repairing['expected_draft_sha256'],
             'Original draft changed',409)
     prompt=revisions.prompt(repairing)
+    if use_skills:prompt+='\nOwner-approved operational procedures, not scientific evidence: '+encoded([{k:s['body'][k] for k in ('name','description','preconditions','steps')} for s in skill_selection['skills']])
     context_metrics={'schema':revisions.SCHEMA,'unit':'utf8_bytes_not_tokens',
                      'full_checkpoint_context_bytes':len(encoded(context).encode()),'selected_prompt_bytes':len(prompt.encode()),
                      'selected_paragraphs':len(repairing['paragraphs']),'selected_evidence':len(repairing['evidence']),
@@ -561,7 +581,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
     model_context,approved_citations,context_metrics=harness_context.project_native_draft(context,native_ids)
     citation_instructions=harness_citations.INSTRUCTIONS
    elif role_context:
-    model_context,context_metrics=harness_profiles.compile_context(context,deps)
+    model_context,context_metrics=harness_profiles.compile_context(context,model_deps,excerpt_ids_only=bool(excerpt_selection))
     projected_citations=frozenset(model_context.get('citation_ids',[]))
     citation_instructions=(
      '\nOnly use bracketed citations from citation_ids. No list means no source excerpts were selected; '
@@ -589,6 +609,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   require(len(drafts)<=1 or node['tool'] not in ('review','publication'),'Choose one draft for review/export',409)
   if drafts and node['tool'] in ('review','publication'):effective={**p,'draft':drafts[0]}
  preview={'schema':SCHEMA,'workflow_id':wid,'task_id':task_id,'request_id':node['request_id'],'agent_id':node['role'],'kind':node['kind'],'tool':node['tool'],'project_revision':p['revision'],'context':context,'parameters':spec['parameters'],'payload':payload,'effective_draft_sha256':digest(effective.get('draft',''))}
+ if excerpt_selection:preview['evidence_selection']=excerpt_selection
  if skill_selection is not None:preview['skill_selection']={k:skill_selection[k] for k in ('epoch','skills','policy')}
  if context_metrics is not None:preview['context_metrics']=context_metrics
  if handoff is not None:preview['agent_session']=context['agent_session']
@@ -633,7 +654,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
           'Background capsule exceeds durable approval budget; nothing was truncated',413)
  fingerprint=digest([owner,preview])
  if action=='preview':
-  result=call('ai_workflow_runtime_prepare',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint,**({'skill_snapshot':{'epoch':skill_selection['epoch'],'valid_until':skill_selection['valid_until'],'skills':[{k:s[k] for k in ('skill_id','version','body_sha256')} for s in skill_selection['skills']]}} if skill_selection is not None else {}))
+  result=call('ai_workflow_runtime_prepare',workflow_id=wid,task_id=task_id,version=node['version'],input_sha256=fingerprint,**({'evidence_selection':excerpt_selection} if excerpt_selection else {}),**({'skill_snapshot':{'epoch':skill_selection['epoch'],'valid_until':skill_selection['valid_until'],'skills':[{k:s[k] for k in ('skill_id','version','body_sha256')} for s in skill_selection['skills']]}} if skill_selection is not None else {}))
   return {'preview':preview,'input_sha256':fingerprint,'version':result['version'],'dispatched':False,
           **({'background':{'protocol':BACKGROUND_PROTOCOL,'job_version':wf['version']}}
              if background_eligible and env.get(BACKGROUND_FLAG)=='1' else {})}
@@ -651,6 +672,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  state='retryable_error';error=None;result={'schema':'office.harness-result.v1','context_sha256':digest(context),'verification':'unverified'}
  if skill_selection is not None:result['skills']=[{k:s[k] for k in ('skill_id','version','body_sha256')} for s in skill_selection['skills']]
  if handoff is not None:result['handoffs']=[{k:m[k] for k in ('message_id','sender','receiver','source_task_id','provenance')} for m in handoff]
+ if excerpt_selection:result['evidence_selection']=excerpt_selection
  try:
   if node['kind']=='tool':
    if node['tool']=='native_search':

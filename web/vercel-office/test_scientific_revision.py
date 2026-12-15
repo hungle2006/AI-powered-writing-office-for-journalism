@@ -32,6 +32,7 @@ class ScopedRevision(unittest.TestCase):
         raw=json.loads(self.patch());raw['patches']*=2
         for response in (json.dumps(raw),'not json','[]','```json\n'+self.patch()+'\n```'):
             with self.assertRaises(EngineProblem):apply(self.draft,self.receipt,response)
+        with self.assertRaises(EngineProblem):apply(self.draft,self.receipt,self.patch().replace('"schema":','"schema":"wrong","schema":',1))
     def test_model_sees_selected_paragraph_and_evidence_only(self):
         text=prompt(self.receipt)
         self.assertIn(self.rows[1]['text'],json.loads(text[text.index('{'):])['paragraphs'][0]['text'])
@@ -55,3 +56,20 @@ class ScopedRevision(unittest.TestCase):
         self.assertEqual(out['issues'][0]['paragraph_id'],'p0002')
         report['citation_audit']['claim_audit']['draft_sha256']='stale'
         self.assertTrue(quality_report(self.draft,report,draft_id='draft',checkpoint_id='review',checkpoint_sha256='a'*64)['limited'])
+
+    def test_repair_learning_replays_exact_patch_and_keeps_semantics_unvalidated(self):
+        from scientific_factory import replay_repair
+        from harness_citations import review_draft
+        from harness_contract import encoded
+        receipt={**self.receipt,'issues':[{'issue_id':'issue-1','paragraph_id':'p0002','reason':'same_wording_different_integer','verification_status':'explicit_lexical_check_only'}]}
+        def node(r):
+            text,proof=apply(self.draft,r,self.patch())
+            audit,trace=review_draft(text,frozenset({'[S1]'}),[('S1','Source','The sample contains 24 people.')])
+            return {'task_id':'repair','input':{'repair':r},'result':{'text':text,'revision':proof,'scientific':{'citation_audit':audit,'numeric_trace':trace}}}
+        source={'task_id':'draft','state':'completed','version':4,'result':{'text':self.draft}}
+        workflow={'nodes':[source]};n=node(receipt);proof=replay_repair(workflow,n)
+        self.assertTrue(proof['all_selected_lexical_issues_resolved']);self.assertFalse(proof['scientific_truth'])
+        pending={**receipt,'issues':[{**receipt['issues'][0],'reason':'semantic_support_not_established','verification_status':'needs_review'}]}
+        self.assertFalse(replay_repair(workflow,node(pending))['all_selected_lexical_issues_resolved'])
+        n['result']['text']+='outside scope'
+        with self.assertRaises(EngineProblem):replay_repair(workflow,n)
