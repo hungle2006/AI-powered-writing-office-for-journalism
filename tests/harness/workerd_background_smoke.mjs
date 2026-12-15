@@ -552,9 +552,33 @@ try{
  assert.equal((await scopedReview('ai_task_reserve',reviewAccount)).granted,true);
  const reviewAdmission={...providerArgs,request_id:reviewRequestId,fingerprint:reviewFingerprint,lease:reviewAccount.lease};
  assert.equal((await scopedReview('ai_provider_reserve',reviewAdmission)).granted,true);
+ // Pause from the session that did not approve this step. Its already
+ // admitted provider may finish the ledger, but the workflow remains paused.
+ const reviewWorkflow=async token_hash=>{
+  const response=await send({action:'ai_workflow_runtime_get',token_hash,workflow_id:modelId});
+  assert.equal(response.status,200);
+  return (await response.json()).workflow;
+ };
+ const reviewControl=(token_hash,command,version)=>send({
+  action:'ai_workflow_runtime_control',token_hash,workflow_id:modelId,command,version});
+ const running=(await reviewWorkflow(ownerToken));
+ assert.equal(running.nodes.find(n=>n.task_id==='review').state,'writing');
+ assert.equal((await reviewControl(ownerToken,'pause',running.version)).status,200);
+ assert.equal((await reviewControl(secondToken,'resume',running.version)).status,409);
+ const paused=await reviewWorkflow(secondToken);
+ assert.equal(paused.control,'paused');
+ const pausedReview=paused.nodes.find(n=>n.task_id==='review');
+ assert.equal(pausedReview.state,'paused');
+ assert.equal(pausedReview.attempts,1);
+ await pulse();assert.equal(deliveries.length,beforeModel+2,'Pause does not re-dispatch the admitted review');
  const finishedReview='Đã đọc đúng bản nháp fixture.';
  assert.equal((await scopedReview('ai_task_finish',{request_id:reviewRequestId,fingerprint:reviewFingerprint,
   lease:reviewAccount.lease,status:'completed',draft:finishedReview,provider:'Groq',model:'fixture'})).status,'completed');
+
+ const pausedAfterReceipt=await review(secondToken);
+ assert.equal(pausedAfterReceipt.state,'paused');
+ assert.equal(pausedAfterReceipt.result,null,'An authoritative provider receipt cannot unpause the workflow');
+ assert.equal((await reviewControl(secondToken,'resume',paused.version)).status,200);
 
  // Recover via each owner session; the earlier draft stays immutable.
  await mf.dispose();mf=startWorker();db=await mf.getD1Database('DB');worker=await mf.getWorker();
@@ -568,7 +592,7 @@ try{
   .bind(owner,requestId,reviewRequestId).all();
  assert.deepEqual(Object.fromEntries(admissions.results.map(({request_id,n})=>[request_id,n])),{[requestId]:1,[reviewRequestId]:1});
  await pulse();assert.equal(deliveries.length,beforeModel+2,'Both completed stages stay closed without replay');
- console.log('PASS two distinct owner-approved model steps recover across Worker restarts (fixture, no inference)');
+ console.log('PASS distinct model steps survive cross-session pause/resume and Worker restarts (fixture, no inference)');
 
 
 
