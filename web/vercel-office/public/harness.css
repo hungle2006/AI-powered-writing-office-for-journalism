@@ -169,8 +169,10 @@
 .harness-card .hr-step-actions button{margin:0}
 #hr-preview-box{background:#172238}
 #hr-preview-box summary{color:#ffcebf}
-#hr-preview-box pre,#hr-result{overscroll-behavior:contain}
-#hr-result,#hr-events{margin-block:10px 12px}
+#hr-preview-box pre,#hr-result,#hr-result-data{overscroll-behavior:contain}
+#hr-result,#hr-result-data,#hr-events{margin-block:10px 12px}
+#hr-result-summary{margin-bottom:12px}
+#hr-result-detail summary{color:var(--muted);font-size:.84rem}
 #hr-memory-fields{margin-top:13px}
 .harness-studio #hr-memory-project{margin-bottom:0}
 @media(max-width:580px){
