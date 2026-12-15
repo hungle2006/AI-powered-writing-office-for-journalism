@@ -57,7 +57,46 @@ function setScientificResult(result){
  const pages=availablePdfPages(result);
  $('scientific-page-options').textContent=pages.length?'Trang có văn bản: '+pages.join(', '):'Không có trang đủ điều kiện để thêm.';
 }
-function resetScientific(){setScientificResult(null);oaDocument=null;$('scientific-result').textContent='';$('scientific-status').textContent='';$('scientific-public').checked=false;$('scientific-retain').checked=false;$('scientific-pdf').value='';$('scientific-ocr').checked=false;$('scientific-ocr-start').value='1';$('scientific-oa-start').value='1'}
+function presentScientific(result, record){
+ const summary=$('scientific-summary'),technical=$('scientific-technical'),raw=$('scientific-result');
+ summary.replaceChildren();summary.hidden=true;technical.open=false;technical.hidden=!result;raw.textContent='';
+ if(!result)return;
+ const {content_base64,...view}=result;
+ raw.textContent=JSON.stringify(record?{...record,result:view}:view,null,2);
+ const doc=result.document;
+ if(!doc||!Array.isArray(result.matches)||!result.matches.length){technical.open=true;return}
+ const add=(parent,tag,label,className)=>{
+  const e=document.createElement(tag);e.textContent=label;if(className)e.className=className;parent.append(e);return e;
+ };
+ const ncbi=/^PMC[1-9]\d{0,9}$/.test(doc.pmcid)&&doc.url==='https://pmc.ncbi.nlm.nih.gov/articles/'+doc.pmcid+'/';
+ add(summary,'small',(record?'Kết quả đã lưu':'Kết quả vừa đọc')+(ncbi?' · NCBI PubMed Central':''),'science-receipt-label');
+ add(summary,'h4',doc.title||doc.pmcid||'Đoạn trích toàn văn');
+ const meta=add(summary,'dl','','science-receipt-meta');
+ const fact=(label,value)=>{if(value){const item=add(meta,'div','');add(item,'dt',label);add(item,'dd',value)}};
+ fact('PMCID',doc.pmcid);
+ const cc=/^https:\/\/creativecommons\.org\/licenses\/by\/([\d.]+)\/$/.exec(doc.license_url);
+ fact('Giấy phép',cc?'CC BY '+cc[1]:doc.license_url==='https://creativecommons.org/publicdomain/zero/1.0/'?'CC0 1.0':doc.license_url);
+ if([doc.first_block,doc.last_block,doc.total_blocks].every(Number.isSafeInteger)){
+  fact('Phạm vi đã đọc',doc.first_block+'–'+doc.last_block+' / '+doc.total_blocks+' đoạn');
+ }
+ if(ncbi||(/^PMC[1-9]\d{0,9}$/.test(doc.pmcid)&&doc.url==='https://europepmc.org/articles/'+doc.pmcid)){
+  const link=add(summary,'a','Mở bài gốc ↗');link.href=doc.url;link.target='_blank';link.rel='noopener noreferrer';
+ }
+ add(summary,'p','Đoạn trích từ nguồn gốc, chưa kiểm chứng nhận định.','science-receipt-note');
+ const excerpts=add(summary,'ol','','science-excerpts');
+ result.matches.forEach((match,i)=>{
+  if(typeof match?.text!=='string'||!match.text.trim())return;
+  const item=add(excerpts,'li','');
+  const n=Number.isSafeInteger(doc.first_block)?doc.first_block+i:i+1;
+  const offsets=Number.isSafeInteger(match.start)&&Number.isSafeInteger(match.end)?' · Vị trí ký tự '+match.start+'–'+match.end:'';
+  add(item,'h5','Đoạn '+n+offsets);
+  const section=typeof match.title==='string'&&typeof doc.title==='string'&&match.title.startsWith(doc.title+' · ')?match.title.slice(doc.title.length+3):null;
+  if(section)add(item,'small',section);
+  add(item,'blockquote',match.text);
+ });
+ summary.hidden=false;
+}
+function resetScientific(){setScientificResult(null);oaDocument=null;presentScientific(null);$('scientific-status').textContent='';$('scientific-public').checked=false;$('scientific-retain').checked=false;$('scientific-pdf').value='';$('scientific-ocr').checked=false;$('scientific-ocr-start').value='1';$('scientific-oa-start').value='1'}
 function renderKnowledgeSources(){
  const el=$('scientific-knowledge-source');
  el.replaceChildren(new Option('Tất cả nguồn đã lưu',''));
@@ -106,7 +145,7 @@ function scientificControls(){
  $('scientific-add-page').hidden=!hasPages;$('scientific-add-page').disabled=busy||dirty||!hasPages||!$('scientific-pages').value.trim();
 }
 for(const id of ['scientific-operation','scientific-query','scientific-knowledge-source','scientific-registry','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format','scientific-evidence-mode','scientific-oa-start','scientific-oa-count']){
- $(id).oninput=()=>{if(['scientific-query','scientific-evidence-mode','scientific-operation'].includes(id))oaDocument=null;$('scientific-public').checked=false;$('scientific-retain').checked=false;setScientificResult(null);$('scientific-result').textContent='';$('scientific-status').textContent='';scientificControls()};
+ $(id).oninput=()=>{if(['scientific-query','scientific-evidence-mode','scientific-operation'].includes(id))oaDocument=null;$('scientific-public').checked=false;$('scientific-retain').checked=false;setScientificResult(null);presentScientific(null);$('scientific-status').textContent='';scientificControls()};
 }
 $('scientific-public').onchange=scientificControls;
 $('scientific-pages').oninput=scientificControls;
@@ -115,7 +154,7 @@ $('scientific-run').onclick=()=>act(async()=>{
  const operation=$('scientific-operation').value,query=$('scientific-query').value.trim(),p={},expectedId=current.id,expectedRev=current.revision;
  const retain=$('scientific-retain').checked&&!$('scientific-retain-label').hidden;
  const provider=operation==='evidence'?$('scientific-evidence-mode').value:null;
- setScientificResult(null);$('scientific-result').textContent='';$('scientific-status').textContent='Đang xử lý…';
+ setScientificResult(null);presentScientific(null);$('scientific-status').textContent='Đang xử lý…';
  try{
   if(['europepmc','ncbi'].includes(provider)){
    if(!$('scientific-public').checked)throw Error('Cần xác nhận PMCID công khai');
@@ -157,12 +196,12 @@ $('scientific-run').onclick=()=>act(async()=>{
   if(provider==='ncbi'&&(result.document?.pmcid!==query||result.document?.url!=='https://pmc.ncbi.nlm.nih.gov/articles/'+query+'/'))throw Error('Kết quả không khớp PMCID đã duyệt');
   if(p.source_ids&&(result.source_scope?.length!==1||result.source_scope[0]!==p.source_ids[0]))throw Error('Kết quả không khớp phạm vi nguồn đã chọn');
   if(retain){if(!result.retained||!Number.isSafeInteger(result.saved_project_revision))throw Error('Chưa xác minh lưu kết quả; tải lại dự án');const saved=(await api('get',{id:expectedId})).project;if(saved?.id!==expectedId||saved.revision<result.saved_project_revision||!saved.scientific_records?.some(r=>r.record_id===result.record_id))throw Error('Chưa xác minh kết quả đã lưu; tải lại dự án');show(saved);await list();await history()}
-  setScientificResult(result);if(result.document)oaDocument=result.document;const {content_base64,...view}=result;$('scientific-result').textContent=JSON.stringify(view,null,2);
+  setScientificResult(result);if(result.document)oaDocument=result.document;presentScientific(result);
   $('scientific-status').textContent=result.extraction_method==='ocr'
    ?'Đã OCR trang '+result.first_page+'–'+result.last_page+' / '+result.total_pages+
     (result.next_page?' · lượt sau bắt đầu từ trang '+result.next_page:'')+
     ' · đối chiếu số liệu và dấu tiếng Việt trước khi lưu.'
-   :result.document?'Đã đọc đoạn '+result.document.first_block+'–'+result.document.last_block+' / '+result.document.total_blocks+' · '+result.document.license_url+(result.document.next_block?' · lượt sau từ đoạn '+result.document.next_block:'')+' · trích xuất chưa kiểm chứng nhận định.'
+   :result.document?'Đã đọc đoạn '+result.document.first_block+'–'+result.document.last_block+' / '+result.document.total_blocks+(result.document.next_block?' · lượt sau từ đoạn '+result.document.next_block:'')+' · trích xuất chưa kiểm chứng nhận định.'
    :'Hoàn tất công cụ · '+result.ai_tokens+' token AI · chưa xác minh khoa học.';
  }catch(e){$('scientific-status').textContent=e.message;throw e}
 });
@@ -183,8 +222,8 @@ $('scientific-record-open').onclick=()=>{
  if(dirty||busy)return;
  const r=(current?.scientific_records||[]).find(r=>r.record_id===$('scientific-record-list').value);
  if(!r)return;
- setScientificResult(r.result);$('scientific-result').textContent=JSON.stringify(r,null,2);
- $('scientific-status').textContent='Kết quả lịch sử từ phiên bản '+r.project_revision+' · không phải xác minh hiện tại.';scientificControls();
+ setScientificResult(r.result);presentScientific(r.result,r);
+ $('scientific-status').textContent='Kết quả lịch sử từ phiên bản '+r.project_revision+' · không phải xác minh hiện tại.';scientificControls();$('scientific-status').focus();
 };
 $('scientific-record-delete').onclick=()=>act(async()=>{
  if(dirty||!current)throw Error('Lưu thay đổi trước');

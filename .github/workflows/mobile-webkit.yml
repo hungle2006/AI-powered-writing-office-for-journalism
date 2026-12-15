@@ -2,9 +2,9 @@ name: Mobile WebKit acceptance
 on:
   push:
     branches: ['main', 'work/**']
-    paths: ['web/vercel-office/public/**', 'web/vercel-office/test_harness_citation_review.mjs', 'desktop/test_mobile_webkit.mjs', 'desktop/test_harness_browser.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
+    paths: ['web/vercel-office/public/**', 'web/vercel-office/test_harness_citation_review.mjs', 'desktop/test_mobile_webkit.mjs', 'desktop/test_harness_browser.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/test_cloud_tools_browser.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
   pull_request:
-    paths: ['web/vercel-office/public/**', 'web/vercel-office/test_harness_citation_review.mjs', 'desktop/test_mobile_webkit.mjs', 'desktop/test_harness_browser.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
+    paths: ['web/vercel-office/public/**', 'web/vercel-office/test_harness_citation_review.mjs', 'desktop/test_mobile_webkit.mjs', 'desktop/test_harness_browser.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/test_cloud_tools_browser.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +35,8 @@ jobs:
         env:
           OFFICE_WRITING_CAPTURE: ${{ runner.temp }}/office-viewport-fixtures
       - run: node test_hybrid_workspace.mjs
+        working-directory: desktop
+      - run: node test_cloud_tools_browser.mjs
         working-directory: desktop
       - uses: actions/upload-artifact@v4
         if: always()

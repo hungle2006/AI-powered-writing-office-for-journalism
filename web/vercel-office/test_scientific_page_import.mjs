@@ -25,7 +25,7 @@ test('Cloud controller resets selection on saved result changes and never autosa
  const make=()=>({
   value:'',textContent:'',checked:false,hidden:false,files:[],dataset:{},children:[],
   replaceChildren(...items){this.children=items}, append(...items){this.children.push(...items)},
-  add(...items){this.children.push(...items)},setAttribute(){},removeAttribute(){},
+  add(...items){this.children.push(...items)},setAttribute(){},removeAttribute(){},focus(){},
  });
  const el=id=>nodes.get(id)||nodes.set(id,make()).get(id);
  const calls=[];
