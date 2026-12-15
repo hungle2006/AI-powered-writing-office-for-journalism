@@ -164,28 +164,44 @@ def sources(project):
         result.append(("S"+str(i+1), text_field(row.get("title"),180), text))
     return result
 
+def _evidence_weights(terms, rows):
+    counts = dict.fromkeys(terms, 0)
+    for _, _, text in rows:
+        for term in terms & tokens(text):
+            counts[term] += 1
+    return {term: math.log(1 + (len(rows) - count + 0.5) / (count + 0.5))
+            for term, count in counts.items()}
+
+
 def retrieve(project, query):
     terms = tokens(bounded(query, 180))
     require(bool(terms), "Query needs searchable terms")
-    hits = []
-    for ident,title,text in sources(project):
-        digest=fingerprint(text)
+    rows = sources(project)
+    hits, weights = [], None
+    for ident, title, text in rows:
+        digest = fingerprint(text)
         for match in SENTENCE.finditer(text):
-            start,stop=match.span()
-            while start<stop and text[start].isspace():start+=1
-            for offset in range(start,stop,450):
-                end=min(offset+500,stop)
-                excerpt=text[offset:end];score=len(terms & tokens(excerpt))
-                if score:
-                    evidence_id="ev-"+fingerprint(ident+":"+digest+":"+str(offset)+":"+str(end))
-                    hits.append({"source_id":ident,"evidence_id":evidence_id,"title":title,"start":offset,"end":end,
-                                 "source_sha256":digest,"text":excerpt,"matched_terms":score})
-    corpus=[tokens(text) for _,_,text in sources(project)]
-    weights={t:math.log(1+(len(corpus)-sum(t in row for row in corpus)+0.5)/(sum(t in row for row in corpus)+0.5)) for t in terms}
-    for hit in hits:
-        hit["relevance"]=round(sum(weights[t] for t in terms & tokens(hit["text"])),8)
-    hits.sort(key=lambda x:(-x["relevance"],x["source_id"],x["start"]))
+            start, stop = match.span()
+            while start < stop and text[start].isspace():
+                start += 1
+            for offset in range(start, stop, 450):
+                end = min(offset + 500, stop)
+                excerpt = text[offset:end]
+                matched = terms & tokens(excerpt)
+                if not matched:
+                    continue
+                if weights is None:
+                    # Once a hit exists, score it against every source, even
+                    # those without hits. Empty searches need no ranking pass.
+                    weights = _evidence_weights(terms, rows)
+                evidence_id = "ev-" + fingerprint(ident + ":" + digest + ":" + str(offset) + ":" + str(end))
+                hits.append({"source_id": ident, "evidence_id": evidence_id, "title": title,
+                             "start": offset, "end": end, "source_sha256": digest, "text": excerpt,
+                             "matched_terms": len(matched),
+                             "relevance": round(sum(weights[t] for t in matched), 8)})
+    hits.sort(key=lambda x: (-x["relevance"], x["source_id"], x["start"]))
     return hits[:10]
+
 
 def run(project, request, *, env=os.environ, ncbi_permit=None):
     op = request.get("operation")
