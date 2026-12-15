@@ -29,6 +29,24 @@ DENOMINATOR = re.compile(
 )
 
 
+# A range or an uncertainty does not establish an exact sample count.
+# Test the unchanged source suffix, even when it extends beyond the cue window.
+_GAP = r"[ \t\u00a0\u202f]"
+_COUNT_CONTINUATION = re.compile(
+    rf"(?:{_GAP}*(?:[-−‐‑–—±]|\+/-){_GAP}*|{_GAP}+(?:to|through|đến|tới){_GAP}+)"
+    r"[+−-]?(?:[0-9]|\.[0-9])", re.I,
+)
+
+
+def _cue_value(text, match, *, population):
+    value = " ".join(match[1].casefold().split())
+    if population:
+        return POPULATION_BY_FORM[value]
+    if not _COUNT_CONTINUATION.match(text, match.end()):
+        return value
+    return None
+
+
 def _unique_cue(pattern, text, left, right, lo, hi, *, population=False):
     values = set()
     # Search locally but keep the real lookahead at the window edge. Integer
@@ -44,8 +62,9 @@ def _unique_cue(pattern, text, left, right, lo, hi, *, population=False):
         start, end = match.span(1)
         if start < hi and lo < end:
             continue
-        value = " ".join(match[1].casefold().split())
-        values.add(POPULATION_BY_FORM[value] if population else value)
+        value = _cue_value(text, match, population=population)
+        if value is not None:
+            values.add(value)
     return next(iter(values)) if len(values) == 1 else None
 
 
@@ -83,8 +102,7 @@ def witness_bounds(text, lo, hi, context):
         for match in pattern.finditer(text, max(0, lo - 80)):
             if match.start() > hi + 80:
                 break
-            value = " ".join(match[1].casefold().split())
-            value = POPULATION_BY_FORM[value] if population else value
+            value = _cue_value(text, match, population=population)
             if value == expected and match.end() <= hi + 80:
                 start, end = min(start, match.start()), max(end, match.end())
     return start, end

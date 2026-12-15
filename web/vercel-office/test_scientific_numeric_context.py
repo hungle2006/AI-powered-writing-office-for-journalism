@@ -2,7 +2,7 @@ import hashlib
 import unittest
 
 from evaluate_numeric_review import evaluate
-from scientific_review import numeric_trace, review_with_claims
+from scientific_review import number_anchors, numeric_trace, review_with_claims
 
 
 class NumericContextTests(unittest.TestCase):
@@ -63,6 +63,13 @@ class NumericContextTests(unittest.TestCase):
             ("sample size: 120", ",5", (None, None, None)),
             ("denominator: 120", "/200", (None, None, None)),
             ("denominator: 120", "0", (None, None, None)),
+            ("sample size: 120", "–150", (None, None, None)),
+            ("sample size: 120", " " * 100 + "to 150", (None, None, None)),
+            ("denominator: 120", "\t− 150", (None, None, None)),
+            ("denominator: 120", " ± .5", (None, None, None)),
+            ("denominator: 120", " đến 150", (None, None, None)),
+            ("denominator: 120", " — en passant", (None, None, "120")),
+            ("sample size: 120", " participants", (None, "120", None)),
             ("population: adults", " " * 200 + "aged 18 to 25", (None, None, None)),
             ("population: adults", " " * 200 + ";", ("adults", None, None)),
             ("Study population: adults", "\t" * 200, ("adults", None, None)),
@@ -72,6 +79,39 @@ class NumericContextTests(unittest.TestCase):
             with self.subTest(label=label, suffix=suffix[:4]):
                 prefix = "20% " + label
                 self.assertEqual(explicit_context(prefix + suffix, 0, len(prefix), 0, 3), expected)
+
+    def test_range_or_uncertainty_cannot_create_an_exact_count(self):
+        cases = [
+            ("n=120–150", "n=150", "nearby_sample_size", None, "150"),
+            ("n=120", "n=140 to 150", "nearby_sample_size", "120", None),
+            ("sample size: 120 - 150", "sample size: 150", "nearby_sample_size", None, "150"),
+            ("mẫu số: 120", "mẫu số: 150 ± 10", "nearby_denominator", "120", None),
+            ("mẫu số: 120 đến 150", "mẫu số: 150", "nearby_denominator", None, "150"),
+        ]
+        for claim_cue, source_cue, field, expected_claim, expected_source in cases:
+            with self.subTest(claim_cue=claim_cue, source_cue=source_cue):
+                draft = claim_cue + ", response 20% [S1]."
+                source = source_cue + ", response 20%."
+                index = 1 if field == "nearby_sample_size" else 2
+                for text, expected in ((draft, expected_claim), (source, expected_source)):
+                    anchor = next(anchor for value, anchor in number_anchors(text) if value == "20%")
+                    self.assertEqual(anchor[-1][index], expected)
+                trace = numeric_trace(draft, [("S1", "", source)])
+                row = next(item for item in trace["items"] if item["value"] == "20%")
+                witness, = row["matches"]
+                self.assertEqual(row.get("context_warnings", []), [])
+                self.assertEqual(trace["status"], "manual_review_required")
+                self.assertEqual(witness["text"], source[witness["start"]:witness["end"]])
+                self.assertEqual(witness["source_sha256"], hashlib.sha256(source.encode()).hexdigest())
+
+    def test_only_the_exact_count_can_extend_its_witness(self):
+        from scientific_numeric_context import witness_bounds
+        misleading = "sample size: 120–150"
+        text = misleading + " " * 28 + "sample size: 120; response 20%"
+        target = text.index("20%")
+        start, end = witness_bounds(text, target, target + 3, (None, "120", None))
+        self.assertNotIn(misleading, text[start:end])
+        self.assertIn("sample size: 120; response 20%", text[start:end])
 
     def test_windows_match_full_suffix_reference(self):
         from random import Random
