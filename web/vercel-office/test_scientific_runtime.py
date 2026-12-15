@@ -166,6 +166,24 @@ class ScientificRuntimeTests(unittest.TestCase):
                          ["Dân số là 101.112.656 người.", "Tỷ lệ tăng là 1.03%"])
         for match in matches:
             self.assertEqual(text[match["start"]:match["end"]], match["text"])
+    def test_evidence_reuses_excerpt_tokens_and_skips_unused_weights(self):
+        import scientific_runtime as runtime
+
+        project = {"sources": [
+            {"title": "A", "text": "Café alpha. Café only."},
+            {"title": "B", "text": "Café beta."},
+        ]}
+        for query, count, expected in (
+            ("café alpha beta", 6, [("S1", 0, 0.87546874), ("S2", 0, 0.87546874), ("S1", 12, 0.18232156)]),
+            ("unseenword", 4, []),
+        ):
+            with self.subTest(query=query), patch.object(runtime, "tokens", wraps=runtime.tokens) as tokens, \
+                    patch.object(runtime, "sources", wraps=runtime.sources) as sources:
+                hits = runtime.retrieve(project, query)
+                self.assertEqual([(row["source_id"], row["start"], row["relevance"]) for row in hits], expected)
+                self.assertEqual(tokens.call_count, count)
+                sources.assert_called_once_with(project)
+
     def test_stats(self):
         r=self.invoke("statistics",values=[1,2,3])
         self.assertEqual(r["mean"],2)
