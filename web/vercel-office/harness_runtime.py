@@ -37,6 +37,8 @@ def catalogue(env,owner=None):
          'render_arxiv':harness_render.available(owner,env),
          'ncbi_evidence':env.get('OFFICE_SCIENTIFIC_ENABLED')=='1' and env.get(NCBI_FLAG)=='1',
          'assisted':env.get('OFFICE_HARNESS_ASSISTED_ENABLED')=='1',
+         'background_model_primary_only':env.get(BACKGROUND_FLAG)=='1'
+                 and env.get(background_models.FLAG)=='1' and env.get('OFFICE_AI_PROVIDER_QUOTA_ENABLED')=='1',
          'recovery':env.get('OFFICE_HARNESS_RECOVERY_ENABLED')=='1',
          'tool_advice':advice.enabled(env),
          'role_context':env.get(harness_profiles.FLAG)=='1',
@@ -116,6 +118,9 @@ def execute_background_model(owner,candidate,preview,scoped,env,clock,account,ad
  wid=candidate['workflow_id']
  wf=scoped_workflow_checkpoint(scoped('ai_workflow_runtime_get',token_hash=None,workflow_id=wid),wid)
  node,payload,single,citations=background_models.validate(owner,candidate,preview,wf,account)
+ pilot=account.provider_pilot_scope(env)
+ require(pilot is None or pilot==(payload['primary']['provider'],payload['primary']['model']),
+         'Model outside background pilot scope',409)
  lease=secrets.token_hex(32);phase=ROLE_PHASE[node['role']]
  phase='analyzing' if phase=='planning' else phase
  claim=scoped('ai_workflow_runtime_background_claim',token_hash=None,**candidate,lease=lease,phase=phase)
@@ -126,7 +131,7 @@ def execute_background_model(owner,candidate,preview,scoped,env,clock,account,ad
   with perf.span('model_roundtrip'):
    response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],
        'payload':payload,'single_attempt':True,'harness_assisted':single},None,scoped,env,clock,
-       adapter or account.live_ai.call_provider,workflow_id=candidate['workflow_id'],runtime=True)
+       adapter or account.live_ai.call_provider,workflow_id=candidate['workflow_id'],runtime=True,background_model=True)
   state,error=model_checkpoint(response,result,
       frozenset(citations['ids']) if citations['mode']=='indexed' else None,
       frozenset(citations['ids']) if citations['mode']=='selected' else None)
@@ -319,6 +324,11 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    if harness_render.selected(n['tool'],n['parameters']):harness_render.disclose(owner,n['parameters'],env)
   model_nodes=[n for n in nodes if n['kind']=='model']
   mode=d.get('execution_mode')
+  primary_only=d.get('background_primary_only',False)
+  require(type(primary_only) is bool,'Invalid primary-only option')
+  if primary_only:
+   require(model_nodes and catalogue(env,owner)['background_model_primary_only'],
+           'Primary-only background planning unavailable',409)
   require(mode in (None,'assisted'),'Invalid execution mode')
   recovery_from=d.get('recovery_from')
   if any(n['id']==advice.TASK for n in nodes):
@@ -341,7 +351,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    rows={r['role']:r for r in vault['roles']}
    for n in model_nodes:
     row=rows.get(n['role'],{});require(type(row.get('revision')) is int and row['revision']>0,'Save Agent model configuration first',409)
-    route={'revision':row['revision'],'auto':row.get('auto') is True,'primary':None,'fallback':None}
+    route={'revision':row['revision'],'auto':not primary_only and row.get('auto') is True,'primary':None,'fallback':None}
     for name in ('primary','fallback'):
      if name=='fallback' and not route['auto']:continue
      s=row.get(name);require(isinstance(s,dict) and s.get('has_key') is True and type(s.get('approved_until')) is int and int(clock())<s['approved_until']<=int(clock())+31*86400 and account.task_slot_allowed(s,env,n['role'],row['revision'],name,int(clock())),'Agent connection unavailable',409)
@@ -619,7 +629,10 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    state='completed'
   else:
    with perf.span('model_roundtrip'):
-    response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,**({'single_attempt':True,'harness_assisted':True} if single else {})},token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
+    narrow=payload.get('auto') is False and payload.get('fallback') is None
+    response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],'payload':payload,
+       **({'single_attempt':True} if narrow else {}),**({'harness_assisted':True} if single else {})},
+       token,bridge,env,clock,adapter,workflow_id=wid,runtime=True)
    state,error=model_checkpoint(response,result,approved_citations,projected_citations)
  except (EngineProblem,account.Problem,SearchProblem) as e:
   state='failed' if e.status in (400,403,404,413,422) else 'retryable_error';error='http_'+str(e.status);result['error']=error

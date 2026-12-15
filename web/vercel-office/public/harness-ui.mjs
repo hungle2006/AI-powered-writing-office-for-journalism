@@ -96,7 +96,7 @@ function renderPlan(){
  return nodes.length<=24;
 }
 let planValid=false;
-function setPlan(nodes){$('plan').value=JSON.stringify(nodes,null,2);planValid=renderPlan()}
+function setPlan(nodes){$('background-primary').checked=false;$('plan').value=JSON.stringify(nodes,null,2);planValid=renderPlan()}
 function renderTemplate(){
  const value=$('template').value,label=document.querySelector('label[for=hr-query]');
  const internal=['evidence','knowledge','research'].includes(value);
@@ -185,7 +185,7 @@ function renderToolAdvice(suggestion){
   clearPrepared();setPlan([]);recoveryDraft=null;
   $('goal').value=current.goal;$('template').value=tool;
   for(const field of ['query','public-followup','project-query','assist-values','values'])$(field).value='';
-  for(const check of ['decision-consent','run-consent','store-consent','assist-draft','assist-export'])$(check).checked=false;
+  for(const check of ['decision-consent','run-consent','store-consent','background-primary','assist-draft','assist-export'])$(check).checked=false;
   showPane('plan',true);controls();
   message('Đã chọn công cụ. Hãy nhập dữ liệu và tạo kế hoạch riêng; chưa chạy công cụ.');
  };
@@ -222,6 +222,11 @@ function controls(){
  for(const name of ['create','suggest','memory-save'])$(name).disabled=!enabled;
  $('refresh').disabled=busy;
  $('create').disabled=!enabled||!project||!$('store-consent').checked||!$('goal').value.trim()||!planValid;
+ let hasModel=false;
+ if(planValid)try{hasModel=JSON.parse($('plan').value).some(n=>n.kind==='model')}catch{}
+ const primaryOnlyReady=catalog?.background_model_primary_only===true&&hasModel;
+ $('background-primary-row').hidden=!primaryOnlyReady;
+ $('background-primary').disabled=!enabled||!primaryOnlyReady;
  $('memory-fields').hidden=!project;
  $('memory-project').textContent=project?'Dự án: '+project.topic:'Chọn dự án trong Lập kế hoạch để mở ghi nhớ.';
  $('run-consent').disabled=!enabled||!prepared.length;$('run').disabled=!enabled||!prepared.length||!$('run-consent').checked;
@@ -428,7 +433,7 @@ $('suggest').onclick=()=>locked(async()=>{clearPrepared();assistStatus('');if($(
  setPlan(r.nodes);$('store-consent').checked=false;$('decision-consent').checked=false;
  message(r.missing.length?r.missing.map(x=>assistMessages[x]||'Công cụ hiện không khả dụng.').join(' '):'Đã đề xuất '+r.nodes.length+' bước; chưa chạy công cụ hay gọi AI.');return;
  }let nodes=template();if(!nodes){const engine=$('engine').value;if(engine!=='local'&&!$('decision-consent').checked)throw Error('Xác nhận gửi mục tiêu đến engine đã chọn trước.');const r=await runtime('plan',{goal:$('goal').value,engine,request_id:uuid(),free:engine!=='modal',clef_consent:$('decision-consent').checked,reasoning_consent:$('decision-consent').checked,modal_consent:$('decision-consent').checked});nodes=r.nodes;message(r.decision.intelligence?.needsReview?'Đề xuất còn điểm chưa chắc chắn; chỉnh các bước và xác nhận lưu trước khi thực thi.':'Đã đề xuất nhân sự; chưa thực thi.')}else message('Đã tạo đề xuất dùng thuật toán hoặc gateway hiện có; chưa thực thi.');setPlan(nodes);$('store-consent').checked=false;$('decision-consent').checked=false});
-$('create').onclick=()=>locked(async()=>{clearPrepared();const nodes=JSON.parse($('plan').value);clearResult();clearRevision();const lineage=recoveryDraft&&recoveryDraft.project===project.id&&recoveryDraft.revision===project.revision&&recoveryDraft.goal===$('goal').value.trim()&&$('template').value==='assisted'&&nodes[0]?.tool==='native_search'?{recovery_from:recoveryDraft.id}:{};current=(await runtime('create',{workflow_id:uuid(),project_id:project.id,project_revision:project.revision,goal:$('goal').value,nodes,priority:Number($('priority').value),free:true,consent:true,...(['assisted',adviceTask].includes($('template').value)?{execution_mode:'assisted'}:{}),...lineage})).workflow;recoveryDraft=null;render();showPane('run',true);await loadList();message('Kế hoạch đã lưu. Chọn bước để xem dữ liệu; chưa gọi AI.');$('store-consent').checked=false;
+$('create').onclick=()=>locked(async()=>{clearPrepared();const nodes=JSON.parse($('plan').value);clearResult();clearRevision();const lineage=recoveryDraft&&recoveryDraft.project===project.id&&recoveryDraft.revision===project.revision&&recoveryDraft.goal===$('goal').value.trim()&&$('template').value==='assisted'&&nodes[0]?.tool==='native_search'?{recovery_from:recoveryDraft.id}:{};current=(await runtime('create',{workflow_id:uuid(),project_id:project.id,project_revision:project.revision,goal:$('goal').value,nodes,priority:Number($('priority').value),free:true,consent:true,...(catalog?.background_model_primary_only===true&&nodes.some(n=>n.kind==='model')&&$('background-primary').checked?{background_primary_only:true}:{}),...(['assisted',adviceTask].includes($('template').value)?{execution_mode:'assisted'}:{}),...lineage})).workflow;recoveryDraft=null;render();showPane('run',true);await loadList();message('Kế hoạch đã lưu. Chọn bước để xem dữ liệu; chưa gọi AI.');$('store-consent').checked=false;$('background-primary').checked=false;
  if($('template').value==='render_research'){
   const ready=readyNodes(current);
   if(ready.length===2&&ready.every(n=>n.tool==='search')&&
@@ -490,8 +495,8 @@ $('run').onclick=()=>locked(async()=>{
  }else message('Đã đọc trạng thái đã ghi nhận. Nếu một bước bị giữ, xem lỗi và checkpoint; không tự gửi lại.');
 });
 for(const command of ['pause','resume','cancel'])$(command).onclick=async()=>{if(controlBusy||!current)return;controlBusy=true;const workflow_id=current.workflow_id,version=current.version;clearPrepared();controls();try{await runtime('control',{workflow_id,version,command,consent:true});setCurrent((await runtime('get',{workflow_id})).workflow);render();channel?.postMessage({type:'changed'});message('Đã '+({pause:'tạm dừng',resume:'mở lại các bước chưa gửi',cancel:'dừng workflow'}[command])+'. Bước đã gửi không được tự phát lại.')}catch(e){message(e.message)}finally{controlBusy=false;controls()}};
-$('project').onchange=()=>locked(chooseProject);$('run-consent').onchange=controls;$('store-consent').onchange=controls;$('memory-consent').onchange=controls;
-for(const name of ['goal','plan','template','query','values','format','engine','public-followup','project-query','assist-values','assist-draft','assist-export'])$(name).addEventListener('input',()=>{if(name==='plan')planValid=renderPlan();clearPrepared();$('store-consent').checked=false;$('decision-consent').checked=false;controls()});
+$('project').onchange=()=>{ $('background-primary').checked=false;return locked(chooseProject)};$('run-consent').onchange=controls;$('store-consent').onchange=controls;$('memory-consent').onchange=controls;
+for(const name of ['goal','plan','template','query','values','format','engine','public-followup','project-query','assist-values','assist-draft','assist-export'])$(name).addEventListener('input',()=>{if(name==='plan')planValid=renderPlan();clearPrepared();$('background-primary').checked=false;$('store-consent').checked=false;$('decision-consent').checked=false;controls()});
 $('memory-list').onchange=()=>{memory=memories.find(m=>m.memory_id===$('memory-list').value)||null;$('memory-title').value=memory?.title||'';$('memory-content').value=memory?.content||'';$('memory-scope').value=memory?.scope||'project';$('memory-agent').value=memory?.agent_id||'';$('memory-id').textContent=memory?'memory_ids: ["'+memory.memory_id+'"] · v'+memory.version:'';$('memory-consent').checked=false;clearPrepared();controls()};
 $('memory-save').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_put',{project_id:project.id,memory_id:memory?.memory_id||uuid(),version:memory?.version||0,scope:$('memory-scope').value,agent_id:$('memory-agent').value||null,title:$('memory-title').value,content:$('memory-content').value,ttl:7*86400,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã lưu ghi nhớ theo dự án. Chưa gửi đến model.')});
 $('memory-delete').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_delete',{project_id:project.id,memory_id:memory.memory_id,version:memory.version,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã xóa ghi nhớ đang chọn; các bản nháp và workflow cũ được giữ nguyên.')});
