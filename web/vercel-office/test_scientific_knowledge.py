@@ -151,6 +151,23 @@ class KnowledgeRelevanceTests(unittest.TestCase):
                 KnowledgePassageTests().assert_receipt(hits[0], exact)
                 self.assertEqual(retrieve_passages([("S2", "", distractor)], query), [])
 
+    def test_leading_decimal_point_is_not_dropped_or_normalized(self):
+        cases = [
+            ("threshold .05", "Threshold was .05.", ("Threshold was 05.", "Threshold was 0.05.")),
+            ("threshold 05", "Threshold was 05.", ("Threshold was .05.", "Threshold was 0.05.")),
+            ("estimate -.05", "Estimate was -.05.", ("Estimate was .05.", "Estimate was +.05.", "Estimate was 05.")),
+            ("estimate −.05", "Estimate was −.05.", ("Estimate was .05.", "Estimate was -.05.")),
+            ("response .05%", "Response was .05 percent.", ("Response was 05%.", "Response was .05 percentage points.")),
+            ("response 05%", "Response was 05%.", ("Response was .05%.",)),
+        ]
+        for query, exact, distractors in cases:
+            with self.subTest(query=query):
+                sources = [(f"S{i+2}", "", text) for i, text in enumerate(distractors)]
+                hits = retrieve_passages(sources + [("S1", "", exact)], query)
+                self.assertEqual([hit["source_id"] for hit in hits], ["S1"])
+                KnowledgePassageTests().assert_receipt(hits[0], exact)
+                self.assertEqual(retrieve_passages(sources, query), [])
+
     def test_explicit_rate_needs_the_same_number_and_adjacent_unit(self):
         cases = [
             ("response 12%", "Response was 12%.", "Response was 12 people."),
