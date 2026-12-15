@@ -10,9 +10,14 @@ const profiles=JSON.parse(execFileSync('python',['-c','import json; from agent_w
 const tasks=[{agent_id:'leo',workflow_id:'fixture-only',task_id:'stats',state:'completed',version:2,goal:'<img src=x onerror=alert(1)>',usage:{prompt_tokens:0,completion_tokens:0,total_tokens:0}}, {agent_id:'sofia',workflow_id:'fixture-only',task_id:'search',state:'retryable_error',version:3,goal:'Search fixture',error_code:'outcome_unknown'}];
 for(let i=1;i<=8;i++) tasks.push({agent_id:'atlas',workflow_id:'fixture-only',task_id:'atlas-'+i,state:i%2?'queued':'waiting_approval',kind:'tool',tool:'native-search',version:i,timestamp:1797264000,goal:'Công việc Atlas '+i});
 const snapshot={owner_id:'11111111-1111-1111-1111-111111111111',schema:'office.agent-intelligence.v1',as_of:1797264000,profiles,tasks,tools:profiles.flatMap(p=>p.tool_permissions.map(tool_id=>({tool_id,available:true})))};
+for(const tool of snapshot.tools)tool.roles=profiles.filter(p=>p.tool_permissions.includes(tool.tool_id)).map(p=>p.agent_id);
 let mode='anonymous',releaseOverview;const calls=[],errors=[],external=[];
 const server=createServer(async(req,res)=>{try{
- if(req.url==='/api/cloud'){let body='';for await(const c of req)body+=c;calls.push(JSON.parse(body));res.setHeader('Content-Type','application/json');if(mode==='anonymous'){res.writeHead(401);return res.end('{"error":"Cần đăng nhập"}')}if(mode==='error'){res.writeHead(503);return res.end('{"error":"D1 unavailable"}')}const action=calls.at(-1).action;if(mode==='delayed')await new Promise(resolve=>{releaseOverview=resolve});if(action==='ai_account_harness_experience_preview')return res.end(JSON.stringify({record:{schema:'office.experience.v1',status:'replay_validated'},record_sha256:'a'.repeat(64),memory_id:'fixture'}));if(action==='ai_account_harness_experience_save')return res.end(JSON.stringify({saved:true,memory_id:'fixture'}));return res.end(JSON.stringify(snapshot))}
+ if(req.url==='/api/cloud'){let body='';for await(const c of req)body+=c;calls.push(JSON.parse(body));res.setHeader('Content-Type','application/json');if(mode==='anonymous'){res.writeHead(401);return res.end('{"error":"Cần đăng nhập"}')}if(mode==='error'){res.writeHead(503);return res.end('{"error":"D1 unavailable"}')}const action=calls.at(-1).action;if(mode==='delayed')await new Promise(resolve=>{releaseOverview=resolve});if(action==='ai_account_harness_list')return res.end(JSON.stringify({workflows:[{workflow_id:'fixture-only',goal:'Communication fixture'}]}));
+ if(action==='ai_account_harness_sessions')return res.end(JSON.stringify({workflow_id:'fixture-only',workflow_version:1,sessions:[{agent_id:'leo',session_id:'derived-session',tasks:[{task_id:'stats',version:2,state:'completed'}]}],inbox:[]}));
+ if(action==='ai_account_harness_events')return res.end(JSON.stringify({events:[],automation:{next_action:'finish',execution:false}}));
+ if(action==='ai_account_harness_delegate'){const d=calls.at(-1);assert.equal(d.sender,'leo');assert.equal(d.receiver,'kai');assert.equal(d.tool,'knowledge');assert.equal(d.consent,true);assert.deepEqual(d.parameters,{query:'sample'});return res.end(JSON.stringify({receipt:{task_id:'delegated-fixture'}}));}
+ if(action==='ai_account_harness_experience_preview')return res.end(JSON.stringify({record:{schema:'office.experience.v1',status:'replay_validated'},record_sha256:'a'.repeat(64),memory_id:'fixture'}));if(action==='ai_account_harness_experience_save')return res.end(JSON.stringify({saved:true,memory_id:'fixture'}));return res.end(JSON.stringify(snapshot))}
  const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(root+sep))throw Error('path');res.setHeader('Content-Type',{'.html':'text/html','.css':'text/css','.mjs':'text/javascript'}[extname(path)]||'application/octet-stream');res.end(await readFile(path));
  }catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
@@ -74,6 +79,16 @@ let browser;try{
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Expanded task overflow at '+width);
    }
  }
+ await page.setViewportSize({width:1366,height:900});await page.locator('#roster button').filter({hasText:'Leo'}).click();
+ await page.locator('#cm-open').click();await page.locator('#cm-workflow').selectOption('fixture-only');await page.locator('#cm-read').click();
+ await page.locator('#cm-status').filter({hasText:'Đã đọc 1 phiên'}).waitFor();
+ await page.getByText('Phân công một bước công cụ',{exact:true}).click();
+ await page.locator('#dg-source').selectOption('stats');await page.locator('#dg-receiver').selectOption('kai');await page.locator('#dg-tool').selectOption('knowledge');
+ await page.locator('#dg-parameters').fill('{"query":"sample"}');await page.locator('#dg-reason').fill('Inspect checkpoint');assert.equal(await page.locator('#dg-save').isEnabled(),false);
+ await page.locator('#dg-consent').check();await page.locator('#dg-reason').fill('Inspect selected checkpoint');assert.equal(await page.locator('#dg-consent').isChecked(),false);
+ await page.locator('#dg-consent').check();await page.locator('#dg-save').click();await page.locator('#cm-status').filter({hasText:'Đã thêm bước delegated-fixture'}).waitFor();
+ assert.equal(calls.filter(c=>c.action==='ai_account_harness_delegate').length,1);
+ for(const width of [390,320]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Communication overflow at '+width);}
  mode='error';await page.locator('#refresh').click();await page.locator('#status').filter({hasText:'D1 unavailable'}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);
  mode='anonymous';await page.locator('#refresh').click();await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.locator('#tasks article').count(),0);
  mode='delayed';
@@ -88,5 +103,5 @@ let browser;try{
  assert.equal(await page.locator('#workspace').isVisible(),false);
  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
  await page.locator('#workspace').waitFor({state:'visible'});
- assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert(calls.every(c=>['ai_account_harness_intelligence','ai_account_harness_experience_preview','ai_account_harness_experience_save'].includes(c.action)));console.log('Agent workspace browser fixture passed: auth, 12 profiles, scoped tasks, pagination, keyboard detail, literal text, zero vs unknown usage, responsive filters, consent, failure clearing; no live acceptance.');
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert(calls.every(c=>['ai_account_harness_intelligence','ai_account_harness_experience_preview','ai_account_harness_experience_save','ai_account_harness_list','ai_account_harness_sessions','ai_account_harness_events','ai_account_harness_delegate'].includes(c.action)));console.log('Agent workspace browser fixture passed: auth, 12 profiles, scoped tasks, pagination, keyboard detail, literal text, zero vs unknown usage, responsive filters, consent, failure clearing; no live acceptance.');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

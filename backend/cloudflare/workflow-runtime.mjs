@@ -62,13 +62,13 @@ export async function runtimeAction(db,env,owner,d,now){
   need(!privateScope||viewer,'Missing memory session',409);
   const targetSession=privateScope?viewer:null;
   if(d.version>0){
-   const r=await q(`UPDATE ai_workflow_memory SET scope=?,agent_id=?,session_id=?,title=?,content=?,version=version+1,updated_at=?,expires_at=? WHERE ${current}`,d.scope,d.agent_id||null,targetSession,d.title,d.content,now,now+d.ttl,...rowArgs).run();need(changes(r)===1,'Memory update conflict',409);
+   const r=await q(`UPDATE ai_workflow_memory SET scope=?,agent_id=?,session_id=?,title=?,content=?,version=version+1,updated_at=?,expires_at=? WHERE ${current} RETURNING memory_id`,d.scope,d.agent_id||null,targetSession,d.title,d.content,now,now+d.ttl,...rowArgs).first();need(r,'Memory update conflict',409);
   }else{
-   const r=await q(`INSERT INTO ai_workflow_memory SELECT ?,?,?,?,?,?,?,?,?,1,?,? WHERE (SELECT COUNT(*) FROM ai_workflow_memory WHERE ${live})<100 ON CONFLICT DO NOTHING`,owner,d.project_id,d.memory_id,d.scope,d.agent_id||null,targetSession,d.title,d.content,json({authority:'user_supplied_untrusted',project_id:d.project_id}),now,now+d.ttl,owner,d.project_id,now).run();need(changes(r)===1,'Memory limit or conflict',409);
+   const r=await q(`INSERT INTO ai_workflow_memory SELECT ?,?,?,?,?,?,?,?,?,1,?,? WHERE (SELECT COUNT(*) FROM ai_workflow_memory WHERE ${live})<100 ON CONFLICT DO NOTHING RETURNING memory_id`,owner,d.project_id,d.memory_id,d.scope,d.agent_id||null,targetSession,d.title,d.content,json({authority:'user_supplied_untrusted',project_id:d.project_id}),now,now+d.ttl,owner,d.project_id,now).first();need(r,'Memory limit or conflict',409);
   }
   return {saved:true,memory_id:d.memory_id,version:d.version+1};
  }
- if(d.action==='ai_workflow_runtime_capabilities')return {assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null,recovery_protocol:env.OFFICE_HARNESS_RECOVERY_ENABLED==='1'&&env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?lineageProtocol:null};
+ if(d.action==='ai_workflow_runtime_capabilities')return {communication_protocol:env.OFFICE_HARNESS_COMMUNICATION_ENABLED==='1'?'office.agent-message.v1':null,assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null,recovery_protocol:env.OFFICE_HARNESS_RECOVERY_ENABLED==='1'&&env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?lineageProtocol:null};
  if(d.action==='ai_workflow_runtime_list'){
   const r=await q('SELECT w.workflow_id,w.goal,j.project_id,j.project_revision,j.control,j.priority,j.updated_at FROM ai_workflows w JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id) WHERE w.owner_id=? ORDER BY j.priority DESC,j.updated_at DESC LIMIT 100',owner).all();return {workflows:r.results};
  }
@@ -140,6 +140,11 @@ export async function runtimeAction(db,env,owner,d,now){
  }
  const job=await q('SELECT j.*,w.goal,w.plan_json,w.created_at FROM ai_workflow_runtime_jobs j JOIN ai_workflows w USING(owner_id,workflow_id) WHERE j.owner_id=? AND j.workflow_id=?',owner,d.workflow_id).first();need(job,'Workflow unavailable',404);
  const savedPlan=JSON.parse(job.plan_json);
+ if(d.action==='ai_workflow_runtime_events'){
+  need(env.OFFICE_HARNESS_COMMUNICATION_ENABLED==='1','Agent communication disabled',503);
+  const r=await q('SELECT * FROM office_runtime_events WHERE owner_id=? AND workflow_id=? AND expires_at>? ORDER BY sequence DESC LIMIT 200',owner,d.workflow_id,now).all();
+  return {schema:'office.runtime-events.v1',events:r.results.map(e=>({...e,payload:JSON.parse(e.payload)})),coverage:{retention_days:7,max_owner_events:20000,max_display:200,historical_backfill:false,authority:'atomic SQLite triggers on existing runtime tables'}};
+ }
  const assisted=savedPlan.execution_mode==='assisted';
  const expired=assisted&&now>=job.created_at+7200;
  if(d.action==='ai_workflow_runtime_append'){
@@ -151,10 +156,18 @@ export async function runtimeAction(db,env,owner,d,now){
   const prior=savedPlan,revisions=prior.revisions??[];
   need(prior.schema==='office.harness.v1'&&revisions.length<3&&prior.nodes.length<8
        &&prior.nodes.filter(n=>n.kind==='model').length<=3&&!revisions.some(r=>r.id===d.revision_id),'Assisted revision budget exhausted',409);
-  const [addition]=validate([d.node],env,now);
+  const delegated=d.delegation!==undefined;
+  if(delegated){
+   need(env.OFFICE_HARNESS_COMMUNICATION_ENABLED==='1','Agent communication disabled',503);
+   const handoff=d.delegation;
+   need(handoff&&roles.includes(handoff.sender)&&roles.includes(handoff.receiver)&&handoff.sender!==handoff.receiver&&
+     prior.nodes.some(n=>n.id===handoff.source_task_id&&n.role===handoff.sender)&&
+     d.node?.role===handoff.receiver&&json(d.node.deps)===json([handoff.source_task_id]),'Delegation scope mismatch',403);
+  }
+  const addition=delegated?validate([...prior.nodes,d.node],env,now).at(-1):validate([d.node],env,now)[0];
   const sameAction=n=>n.kind===addition.kind&&n.role===addition.role&&n.tool===addition.tool&&json(canonical(n.parameters))===json(canonical(addition.parameters));
-  need(addition.kind==='tool'&&addition.deps.length===0&&!prior.nodes.some(n=>n.id===addition.id||n.request_id===addition.request_id||sameAction(n)),'Only a new independent tool may be added',409);
-  const receipt={id:d.revision_id,task_id:addition.id,reason:d.reason,version:revisions.length+1,timestamp:now};
+  need(addition.kind==='tool'&&(delegated||addition.deps.length===0)&&!prior.nodes.some(n=>n.id===addition.id||n.request_id===addition.request_id||sameAction(n)),'Only a new authorized tool may be added',409);
+  const receipt={id:d.revision_id,task_id:addition.id,reason:d.reason,version:revisions.length+1,timestamp:now,...(delegated?{delegation:d.delegation}:{})};
   const next=json({...prior,nodes:[...prior.nodes,addition],revisions:[...revisions,receipt]});
   need(bounded(JSON.parse(next),18000),'Plan limit');
   const bump=q(`UPDATE ai_workflow_runtime_jobs SET version=version+1,updated_at=?,events_json=${append}
@@ -167,7 +180,7 @@ export async function runtimeAction(db,env,owner,d,now){
   const update=q(`UPDATE ai_workflows SET plan_json=? WHERE owner_id=? AND workflow_id=? AND plan_json=? AND ${proof} RETURNING workflow_id`,next,owner,d.workflow_id,job.plan_json,...guard);
   const write=q(`INSERT INTO ai_workflow_runtime_nodes(owner_id,workflow_id,task_id,request_id,role,kind,tool,deps_json,input_json,state,updated_at,events_json)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ${proof} AND EXISTS(SELECT 1 FROM ai_workflows WHERE owner_id=? AND workflow_id=? AND plan_json=?)
-    ON CONFLICT(owner_id,workflow_id,task_id) DO NOTHING RETURNING task_id`,owner,d.workflow_id,addition.id,addition.request_id,addition.role,addition.kind,addition.tool,'[]',json(addition),'queued',now,json([JSON.parse(event('queued',addition.id,addition.tool))]),...guard,owner,d.workflow_id,next);
+    ON CONFLICT(owner_id,workflow_id,task_id) DO NOTHING RETURNING task_id`,owner,d.workflow_id,addition.id,addition.request_id,addition.role,addition.kind,addition.tool,json(addition.deps),json(addition),delegated?'waiting_dependency':'queued',now,json([JSON.parse(event(delegated?'waiting_dependency':'queued',addition.id,addition.tool))]),...guard,owner,d.workflow_id,next);
   const out=await db.batch([bump,update,write]);
   need(out.every(x=>(x.results?.length??changes(x))===1),'Revision conflict; read workflow without replay',409);
   return {appended:true,receipt};
@@ -298,11 +311,11 @@ export async function runtimeAction(db,env,owner,d,now){
   const claimEvent=background?json({...JSON.parse(event(d.phase,node.task_id,node.tool)),dispatch:'background',claim_version:node.version+1}):event(d.phase,node.task_id,node.tool);
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${claimHistory} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND ${runnableDependencies('ai_workflow_runtime_nodes')} AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes busy WHERE owner_id=? AND
    (busy.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing') OR
-   (busy.state='paused' AND busy.result_json IS NULL AND busy.expires_at>? AND ${startedBackgroundStatistics('busy')})))<2${receiptGuard}${skillsEnabled(env)?skillFence():''}`,d.phase,d.lease,now+240,now,claimEvent,...(background?[now]:[]),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,now,...(background?[now,now]:[]),...(skillsEnabled(env)?[now]:[])).run();return {granted:changes(r)===1};
+   (busy.state='paused' AND busy.result_json IS NULL AND busy.expires_at>? AND ${startedBackgroundStatistics('busy')})))<2${receiptGuard}${skillsEnabled(env)?skillFence():''} RETURNING task_id`,d.phase,d.lease,now+240,now,claimEvent,...(background?[now]:[]),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,now,...(background?[now,now]:[]),...(skillsEnabled(env)?[now]:[])).first();return {granted:!!r};
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');
-  const keys=['skills','schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
+  const keys=['handoffs','skills','schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
   const state="CASE (SELECT control FROM ai_workflow_runtime_jobs WHERE owner_id=ai_workflow_runtime_nodes.owner_id AND workflow_id=ai_workflow_runtime_nodes.workflow_id) WHEN 'cancelled' THEN 'cancelled' WHEN 'paused' THEN 'paused' ELSE ? END";
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=${state},result_json=?,error_code=?,version=version+1,updated_at=?,events_json=json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json_set(json(?),'$.checkpoint_state',?,'$.state',${state})) WHERE owner_id=? AND workflow_id=? AND task_id=? AND lease=? AND result_json IS NULL RETURNING state`,d.state,json(d.result),d.error_code||null,now,event(d.state,node.task_id,node.tool,d.error_code||null),d.state,d.state,owner,d.workflow_id,node.task_id,d.lease).first();need(r,'Stale or duplicate completion',409);return {recorded:true,state:r.state};
  }

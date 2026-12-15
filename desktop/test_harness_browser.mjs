@@ -16,7 +16,7 @@ let browser;
 try{
  browser=process.env.OFFICE_CHROMIUM_PATH?await chromium.launch({headless:true,executablePath:process.env.OFFICE_CHROMIUM_PATH,args:['--no-sandbox']}):await webkit.launch({headless:true});
  for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]){
-  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,backgroundEnabled=false,backgroundGrants=0,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
+  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,backgroundEnabled=false,backgroundGrants=0,heldReply=false,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
   const calls=[];let signInAgent=false,linkedRecovery=false,adviceEnabled=false,adviceExecuted=0;
@@ -114,6 +114,7 @@ try{
     wf.nodes[0].state='completed';wf.nodes[0].result={text:'{"v":1,"tool":"native_search"}'};
     wf.state='completed';wf.progress.completed=1;value={workflow:wf};
    }
+   else if(action==='run_ready'&&heldReply){value={workflow:wf,results:[{task_id:wf.nodes[0].task_id,status:'held',http_status:409,error:'Approve this exact current payload'}]}}
    else if(action==='run_ready'){runStarted=true;if(holdRun)await new Promise(r=>releaseRun=r);assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.approvals[0].input_sha256,'a'.repeat(64));executed++;wf.nodes[0].state=wf.control==='cancelled'?'cancelled':'completed';wf.nodes[0].result={scientific:{mean:3},llm_calls:0,ai_tokens:0};wf.state=wf.control==='cancelled'?'cancelled':'completed';wf.progress.completed=wf.control==='cancelled'?0:1;value={workflow:wf}}
    else if(action==='get')value={workflow:wf};else throw Error('Unexpected fixture action '+d.action);
    await route.fulfill({contentType:'application/json',body:JSON.stringify(value)});
@@ -213,8 +214,13 @@ try{
   assert.equal(await page.locator('#hr-memory-save').isEnabled(),false);
   await plan.click();
   // A second fixture request stays in flight while the same tab cancels it.
-  await page.locator('#hr-project').selectOption(pid);await page.locator('#hr-goal').fill('Cancel held fixture');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-batch:not([disabled])').waitFor();await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});holdRun=true;runStarted=false;await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();
-  await page.locator('#hr-run:disabled').waitFor({state:'attached'});assert.equal(await page.locator('#hr-cancel').isEnabled(),true,'cancel remains enabled during dispatch');await page.locator('#hr-cancel').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('Đã dừng'));while(!runStarted)await new Promise(r=>setTimeout(r,5));releaseRun();await page.locator('#hr-refresh:not([disabled])').waitFor();assert.match(await page.locator('#hr-progress').innerText(),/Đã dừng/);
+  await page.locator('#hr-project').selectOption(pid);await page.locator('#hr-goal').fill('Cancel held fixture');await page.locator('#hr-suggest').click();await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();await page.locator('#hr-batch:not([disabled])').waitFor();await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});
+  heldReply=true;const beforeHeld=executed;await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();
+  await page.locator('#hr-status').filter({hasText:'Đã giữ 1 bước trước thực thi'}).waitFor();
+  assert.equal(executed,beforeHeld);assert.match(await page.locator('#hr-result-summary').innerText(),/Bước chưa được gửi/);
+  await page.locator('#hr-result-detail > summary').click();assert.match(await page.locator('#hr-result-data').innerText(),/Approve this exact current payload/);
+  heldReply=false;await page.locator('#hr-batch').click();await page.locator('#hr-preview-box').waitFor({state:'visible'});holdRun=true;runStarted=false;await page.locator('#hr-run-consent').check();await page.locator('#hr-run').click();
+  await page.locator('#hr-run:disabled').waitFor({state:'attached'});assert.equal(await page.locator('#hr-use-skills').isEnabled(),false);assert.equal(await page.locator('#hr-use-handoff').isEnabled(),false);assert.equal(await page.locator('#hr-cancel').isEnabled(),true,'cancel remains enabled during dispatch');await page.locator('#hr-cancel').click();await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('Đã dừng'));while(!runStarted)await new Promise(r=>setTimeout(r,5));releaseRun();await page.locator('#hr-refresh:not([disabled])').waitFor();assert.match(await page.locator('#hr-progress').innerText(),/Đã dừng/);
   // NCBI creates a tool plan only, with a separate fixed exact destination.
   await plan.click();
   await page.locator('#hr-template').selectOption('ncbi_evidence');

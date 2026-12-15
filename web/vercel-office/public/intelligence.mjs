@@ -82,7 +82,90 @@ $('experience-save').onclick = async () => {
   }
 };
 
+let communication = null, communicationEpoch = 0, communicationBusy = false;
+function clearCommunication() {
+  communicationEpoch++; communication = null; communicationBusy = false;
+  $('cm-controls').hidden = true; $('cm-status').textContent = '';
+  for (const id of ['cm-workflow','cm-sessions','cm-inbox','cm-events','cm-actions','dg-source','dg-receiver','dg-tool']) $(id).replaceChildren();
+  $('dg-parameters').value = ''; $('dg-reason').value = ''; $('dg-consent').checked = false; $('dg-save').disabled = true;
+}
+const commCall = (action,fields,valid) => api({action:'ai_account_harness_'+action,...fields},valid);
+function delegationControls(){
+  $('dg-save').disabled = communicationBusy || !communication || !$('dg-consent').checked || !$('dg-source').value || !$('dg-receiver').value || !$('dg-tool').value || !$('dg-reason').value.trim();
+}
+function receiverTools(){
+  $('dg-tool').replaceChildren(new Option('Chọn công cụ',''),...(snapshot?.tools||[]).filter(t=>t.roles?.includes($('dg-receiver').value)&&t.available).map(t=>new Option(t.tool_id,t.tool_id)));
+  $('dg-consent').checked=false;delegationControls();
+}
+async function readCommunication(){
+  if(communicationBusy||!snapshot||!$('cm-workflow').value)return;
+  const epoch=++communicationEpoch,owner=snapshot.owner_id,role=selected,workflow_id=$('cm-workflow').value;
+  const valid=()=>epoch===communicationEpoch&&snapshot?.owner_id===owner&&selected===role;
+  communication=null;communicationBusy=true;delegationControls();$('cm-status').textContent='Đang đọc phiên và nhật ký D1…';
+  try{
+    const results=await Promise.allSettled([commCall('sessions',{workflow_id,agent_id:role},valid),commCall('events',{workflow_id},valid)]);
+    if(!valid())return;
+    if(results[0].status!=='fulfilled'||!results[0].value)throw results[0].reason||Error('Không đọc được phiên');
+    communication=results[0].value;
+    const sessions=communication.sessions||[],inbox=communication.inbox||[];
+    $('cm-sessions').replaceChildren(...sessions.map(row=>{
+      const box=el('div');box.append(el('h3',row.agent_id),el('p','Phiên: '+row.session_id,'muted'));
+      for(const task of row.tasks)box.append(el('p',task.task_id+' · '+stateLabel(task.state)+' · v'+task.version));
+      return box;
+    }));
+    $('cm-inbox').replaceChildren(el('h3','Hộp nhận checkpoint · '+inbox.length));
+    for(const m of inbox){const body=el('pre',JSON.stringify(m,null,2));body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';$('cm-inbox').append(foldout(m.sender+' → '+m.receiver+' · '+m.source_task_id+' → '+m.task_id,body));}
+    $('dg-source').replaceChildren(new Option('Chọn bước gửi',''),...sessions.flatMap(s=>s.tasks).map(t=>new Option(t.task_id,t.task_id)));
+    $('dg-receiver').replaceChildren(new Option('Chọn nhân sự',''),...snapshot.profiles.filter(p=>p.agent_id!==role).map(p=>new Option(p.name,p.agent_id)));receiverTools();
+    $('cm-actions').replaceChildren();
+    if(results[1].status==='fulfilled'&&results[1].value){
+      const events=results[1].value.events||[];$('cm-events').textContent=JSON.stringify(results[1].value,null,2);
+      const suggestions=new Set(events.map(e=>({
+        'evidence.missing':'Có checkpoint thiếu bằng chứng: chuẩn bị truy vấn bổ sung trong Harness.',
+        'review.failed':'Có kết quả rà soát cần kiểm tra trước khi xuất bản.',
+        'provider.rate_limited':'Provider chạm hạn mức: kiểm tra quota, không tự gọi lại.',
+        'quota.exhausted':'Hạn mức đã hết: giữ bước và chờ quyền hoặc quota hợp lệ.',
+        'task.failed':'Có bước lỗi: đọc checkpoint trước khi quyết định phục hồi.',
+        'task.completed':'Checkpoint mới có thể được đề xuất thành kinh nghiệm; cần xác minh riêng.',
+        'skill.revoked':'Kỹ năng đã thu hồi: dữ liệu chuẩn bị cũ phải được xem lại.',
+      })[e.kind]).filter(Boolean));
+      for(const text of suggestions)$('cm-actions').append(el('p','Nhật ký: '+text));
+      const automation=results[1].value.automation;if(automation)$('cm-actions').append(el('p','Đánh giá trạng thái hiện tại: '+automation.next_action+' · Không cấp quyền thực thi.'));
+    }else $('cm-events').textContent=results[1].reason?.message||'Nhật ký chưa khả dụng.';
+    $('cm-status').textContent='Đã đọc '+sessions.length+' phiên của '+role+' và '+inbox.length+' bàn giao từ các bước phụ thuộc. Không gọi AI hoặc phát lại tác vụ.';
+  }catch(e){if(valid())$('cm-status').textContent=e.message;}
+  finally{if(valid()){communicationBusy=false;delegationControls();}}
+}
+$('cm-open').onclick=async()=>{
+  if(!snapshot||communicationBusy)return;
+  const epoch=++communicationEpoch,owner=snapshot.owner_id;
+  const valid=()=>epoch===communicationEpoch&&snapshot?.owner_id===owner;
+  communicationBusy=true;$('cm-status').textContent='Đang đọc quy trình đã lưu…';
+  try{const r=await commCall('list',{},valid);if(!valid()||!r)return;
+    $('cm-workflow').replaceChildren(new Option('Chọn quy trình',''),...r.workflows.map(w=>new Option(w.goal,w.workflow_id)));
+    $('cm-controls').hidden=false;$('cm-status').textContent='Chọn quy trình và đọc phiên của nhân sự đang xem.';
+  }catch(e){if(valid())$('cm-status').textContent=e.message;}finally{if(valid())communicationBusy=false;}
+};
+$('cm-read').onclick=readCommunication;
+$('cm-workflow').onchange=()=>{communication=null;communicationEpoch++;communicationBusy=false;$('cm-sessions').replaceChildren();$('cm-inbox').replaceChildren();$('cm-events').textContent='';$('cm-actions').replaceChildren();$('dg-consent').checked=false;delegationControls();};
+for(const id of ['dg-source','dg-tool','dg-parameters','dg-reason'])$(id).addEventListener('input',()=>{$('dg-consent').checked=false;delegationControls();});
+$('dg-receiver').onchange=receiverTools;$('dg-consent').onchange=delegationControls;
+$('dg-save').onclick=async()=>{
+  if($('dg-save').disabled||!communication||!snapshot)return;
+  const epoch=communicationEpoch,owner=snapshot.owner_id,role=selected;
+  const valid=()=>epoch===communicationEpoch&&snapshot?.owner_id===owner&&selected===role;
+  let parameters;try{parameters=JSON.parse($('dg-parameters').value);}catch{$('cm-status').textContent='Tham số JSON chưa hợp lệ.';return;}
+  communicationBusy=true;delegationControls();
+  const fields={workflow_id:communication.workflow_id,version:communication.workflow_version,revision_id:crypto.randomUUID(),sender:role,receiver:$('dg-receiver').value,source_task_id:$('dg-source').value,tool:$('dg-tool').value,parameters,reason:$('dg-reason').value,expected_owner:owner,consent:true,free:true};
+  $('dg-consent').checked=false;
+  try{const r=await commCall('delegate',fields,valid);if(!valid()||!r)return;
+    communicationBusy=false;await readCommunication();
+    if(snapshot?.owner_id===owner&&selected===role&&$('cm-workflow').value===fields.workflow_id)$('cm-status').textContent='Đã thêm bước '+r.receipt.task_id+'. Mở Harness để xem dữ liệu và duyệt chạy. Bước chưa thực thi.';
+  }catch(e){if(valid())$('cm-status').textContent=e.message;}finally{if(epoch===communicationEpoch){communicationBusy=false;delegationControls();}}
+};
+
 function clear() {
+  clearCommunication();
   clearSkills();
   clearExperience();
   snapshot = null;
@@ -93,6 +176,7 @@ function clear() {
 }
 function chooseAgent(id) {
   if (!snapshot?.profiles.some(p => p.agent_id === id)) return;
+  clearCommunication();
   selected = id;
   page = 1;
   render();

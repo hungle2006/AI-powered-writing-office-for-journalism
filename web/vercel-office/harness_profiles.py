@@ -26,7 +26,7 @@ PROFILES = MappingProxyType({
     "hugo": "review findings, unresolved issues, human approval",
     "iris": "selected draft, publication format, approval status",
 })
-CHECKPOINT = {"skills", "schema", "verification", "context_sha256", "provider_outcome", "diagnostic",
+CHECKPOINT = {"handoffs", "skills", "schema", "verification", "context_sha256", "provider_outcome", "diagnostic",
               "llm_calls", "ai_tokens", "recovered"}
 SCIENCE = {"schema", "operation", "llm_calls", "ai_tokens", "network_used", "status",
            "project_revision", "evidence_packet"}
