@@ -118,6 +118,23 @@ class KnowledgeRelevanceTests(unittest.TestCase):
         self.assertEqual(retrieve_passages([('S1', 'Report', 'Đà Nẵng ghi nhận lượng mưa 240 mm năm 2023.')],
                                            'da nang luong mua 2024'), [])
 
+    def test_signed_or_compound_number_must_match_as_one_literal(self):
+        cases = [
+            ("temperature -12", "Temperature was -12.", "Temperature was 12."),
+            ("temperature +12", "Temperature was +12.", "Temperature was -12."),
+            ("life expectancy 74.736", "Life expectancy was 74.736.",
+             "Life expectancy was 736.74. Other values were 74 and 736."),
+            ("lượng mưa 12,5", "Lượng mưa đạt 12,5 mm.", "Lượng mưa đạt 12.5 mm."),
+            ("population 101.112.656", "Population was 101.112.656.",
+             "Population was 101.112.656.000."),
+        ]
+        for query, exact, distractor in cases:
+            with self.subTest(query=query):
+                hits = retrieve_passages([("S2", "", distractor), ("S1", "", exact)], query)
+                self.assertEqual([h["source_id"] for h in hits], ["S1"])
+                KnowledgePassageTests().assert_receipt(hits[0], exact)
+                self.assertEqual(retrieve_passages([("S2", "", distractor)], query), [])
+
     def test_long_bilingual_excerpt_and_absence_keep_exact_source_receipts(self):
         text = 'Nội dung ngoài phạm vi.\n' * 60 + '🙂 Tán cây trong khu dân cư đạt 24% năm 2024.'
         hits = retrieve_passages([('S9', 'Báo cáo', text)], 'tree canopy residential 2024')
