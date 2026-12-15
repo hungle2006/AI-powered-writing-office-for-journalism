@@ -47,13 +47,16 @@ try{
       cta:document.querySelector('#start').getBoundingClientRect().height,
       renderer:window.__towerDiagnostics?.renderer??'unavailable',
       palette:window.__towerDiagnostics?.palette,
+      pinkBodyPoints:window.__towerDiagnostics?.pinkBodyPoints,
+      bodyPoints:window.__towerDiagnostics?.bodyPoints,
       introSeconds:window.__towerDiagnostics?.introMotionSeconds,
      };
     });
     assert.ok(start.overflow<=2&&start.cta>=44);
     if(viewport.width>=1024)assert.ok(start.desktopGap>=100,'leave room for the tower, not overlapping cards');
     if(start.renderer!=='unavailable'){
-     assert.equal(start.palette,'powder-pink');
+     assert.equal(start.palette,'editorial-green-pink-core');
+     assert.ok(start.pinkBodyPoints>start.bodyPoints/2&&start.pinkBodyPoints<start.bodyPoints*.8,'pink is a majority in the body without recoloring the entire tower');
      assert.ok(start.introSeconds<5,'without a pause button, automatic ambient motion is brief');
     }
     if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});
