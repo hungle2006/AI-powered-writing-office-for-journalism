@@ -1,4 +1,22 @@
-# Knowledge relevance and abstention — deterministic candidate
+# Knowledge relevance and abstention
+
+## V4: exact signed and compound numerals
+
+V4 keeps the v3 lexical ranking for eligible passages. A standalone signed
+number or numeral with internal decimal/grouping separators in a query must
+also appear as one complete literal within the same passage. Reordered digits,
+opposite signs and longer numerals are not substitutes. This gate does not
+normalize punctuation across locales, convert units, or resolve ambiguous
+number formats; it can abstain when the same number is written differently.
+
+Five authored cases cover negative and explicit positive signs, a reordered
+decimal, a decimal-comma spelling, and a longer grouped value. In each case
+v3 returned the distractor and the exact passage; v4 returns only the exact
+passage and abstains if only the distractor is present. Returned offsets and
+hashes are tested against the original source. These are fixtures, not live
+accuracy or latency measurements.
+
+## V3 benchmark
 
 The candidate changes the deployed Knowledge algorithm from `office.knowledge-passage-bm25.v2` to v3. The exact comparison baseline is `ab849a6` (which includes the original eight-case fixture below). This is local verification of the production Python module, not authenticated Production acceptance.
 
