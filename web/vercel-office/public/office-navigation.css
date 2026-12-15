@@ -331,3 +331,32 @@ html body[data-office-palette] > header.office-global-header > nav#office-global
 }
 @media(max-width:800px){#office-global-nav {--nav-plate-radius:12px}}
 @media(forced-colors:active){#office-global-nav[data-nav-plate] > .liquid-nav-plate {display:none}}
+
+
+/* Portrait dashboard: the brand leaves naturally while the navigation rail
+   stays in reach. This never changes header height, snapping or page scroll. */
+@media(max-width:800px) and (min-height:501px){
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-portrait-rail]{
+  position:sticky!important;
+  top:calc(var(--studio-header-inset,8px) - var(--studio-rail-offset,0px))!important;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-portrait-rail]:has(>.topright :focus-visible,>.topright details[open]){
+  top:var(--studio-header-inset,8px)!important;
+ }
+ /* Keep a few clipped pixels of the brand/help row from flashing above the rail.
+    Keyboard focus and an open help panel still expose the original header. */
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-rail-pinned]:not(:has(>.topright :focus-visible,>.topright details[open])) > :is(.brand,.topright){
+  opacity:0;pointer-events:none;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-portrait-rail] > nav#office-global-nav.office-global-nav{
+  transition:box-shadow 160ms ease-out;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-rail-pinned] > nav#office-global-nav.office-global-nav{
+  box-shadow:inset 0 1px 0 #b5d5ff20,0 12px 22px -12px #050a14!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ html body.editorial-studio > header.office-global-header[data-portrait-rail] > nav#office-global-nav.office-global-nav{
+  transition:none!important;
+ }
+}

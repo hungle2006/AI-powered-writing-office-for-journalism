@@ -12,7 +12,7 @@ try{
  for(const viewport of [{width:1530,height:864},{width:1366,height:900},{width:1024,height:768},{width:844,height:390},{width:801,height:800},{width:800,height:800},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:320,height:568}]){
   const page=await browser.newPage({viewport});
   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for nav QA'}));
-  let sharedNav;
+  let sharedNav,defaultOffset;
   for(const [path,active] of routes){
    await page.goto(origin+path,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('#office-global-nav > :is(a,button) .liquid-nav-dot').length===8);
    const actual=await page.evaluate(()=>{const nav=document.getElementById('office-global-nav'),header=nav.parentElement;const items=[...nav.querySelectorAll(':scope > :is(a,button)')];const rects=items.filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect());const bounds=nav.getBoundingClientRect(),head=header.getBoundingClientRect();return {labels:items.filter(x=>x.id!=='office-nav-more').map(x=>x.textContent.trim()),active:items.filter(x=>x.getAttribute('aria-pressed')==='true'||['page','location'].includes(x.getAttribute('aria-current'))).map(x=>x.textContent.trim()),rows:new Set(rects.map(r=>Math.round(r.top))).size,allInside:rects.every(r=>r.width>0&&r.height>0&&(innerWidth<=800||r.left>=bounds.left-1&&r.right<=bounds.right+1)&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),headerHeight:head.height,railOverflow:nav.scrollWidth>nav.clientWidth,scrollLeft:nav.scrollLeft,overflow:document.documentElement.scrollWidth>innerWidth+2}});
@@ -21,7 +21,7 @@ try{
     const nav=document.querySelector('#office-global-nav'), header=nav.parentElement, brand=header.firstElementChild;
     const r=nav.getBoundingClientRect(), h=header.getBoundingClientRect(), css=getComputedStyle;
     return {x:r.x,y:r.y,width:r.width,height:h.height,font:css(document.body).fontFamily,
-     mark:css(brand,'::before').backgroundImage,offset:css(header).top};
+     mark:css(brand,'::before').backgroundImage,offset:css(header).top,portraitRail:header.hasAttribute('data-portrait-rail')};
    });
    if(shell){
     assert.match(shell.font,/^"Editorial Studio Sans"/,path+' inconsistent font');
@@ -29,8 +29,13 @@ try{
     if(sharedNav){
      for(const key of ['x','y','width','height'])assert.ok(Math.abs(shell[key]-sharedNav[key])<=1,path+' navigation jumps: '+key+' '+shell[key]+' vs '+sharedNav[key]);
      assert.equal(shell.mark,sharedNav.mark,path+' different brand');
-     assert.equal(shell.offset,sharedNav.offset,path+' different sticky offset');
     }else sharedNav=shell;
+    // All routes must align at rest. Only the portrait dashboard has a
+    // different stick point so the brand row can leave the viewport.
+    if(!shell.portraitRail){
+     defaultOffset??=shell.offset;
+     assert.equal(shell.offset,defaultOffset,path+' different sticky offset');
+    }
    }
    const alignment=await page.evaluate(()=>{
     const items=[...document.querySelectorAll('#office-global-nav > :is(a,button)')].filter(x=>x.getClientRects().length);

@@ -89,6 +89,53 @@ try{
     assert.equal(await page.locator('#office-nav-more').count(),0);
     const rail=page.locator('#office-global-nav');
     assert.ok(await rail.evaluate(el=>el.scrollLeft===0&&el.scrollWidth>el.clientWidth));
+    if(viewport.width<=390){
+     const header=page.locator('header.office-global-header[data-portrait-rail]');
+     const navMetrics=()=>page.evaluate(()=>{
+      const rail=document.getElementById('office-global-nav'),header=rail.parentElement;
+      return {top:rail.getBoundingClientRect().top,head:header.getBoundingClientRect().height,
+       content:document.querySelector('.welcome-card').getBoundingClientRect().top+scrollY,
+       y:scrollY,railX:rail.scrollLeft,shadow:getComputedStyle(rail).boxShadow};
+     });
+     await header.waitFor();
+     const start=await navMetrics();
+     if(process.env.OFFICE_CHROMIUM_PATH){
+      // Chromium's device input exercises the native gesture path, not a synthetic DOM event.
+      const input=await context.newCDPSession(page);
+      const x=Math.floor(viewport.width/2),y=Math.floor(viewport.height*.83);
+      await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      for(let delta=36;delta<=324;delta+=36){
+       await input.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-delta}]});
+      }
+      await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await input.detach();
+     }else{
+      await page.evaluate(()=>window.scrollTo(0,350));
+     }
+     await page.locator('header[data-rail-pinned]').waitFor();
+     const pinned=await navMetrics();
+     assert.ok(pinned.y>=180&&pinned.top>=0&&pinned.top<=10,'rail did not stay in the portrait viewport');
+     assert.ok(Math.abs(pinned.content-start.content)<=1&&Math.abs(pinned.head-start.head)<=1,'scroll shifted content layout');
+     assert.equal(pinned.railX,start.railX,'vertical scroll shifted horizontal rail');
+     assert.notEqual(pinned.shadow,start.shadow,'pinned header has no depth cue');
+     assert.equal(await header.locator('.topright').evaluate(el=>getComputedStyle(el).opacity),'0');
+     const help=header.locator('.topright summary');
+     await page.keyboard.press('Tab');
+     await help.focus();
+     await page.waitForFunction(()=>document.querySelector('header.office-global-header .topright summary').matches(':focus-visible'));
+     assert.equal(await header.locator('.topright').evaluate(el=>getComputedStyle(el).opacity),'1');
+     await help.evaluate(el=>el.blur());
+     await page.evaluate(()=>window.scrollTo(0,350));
+     await page.locator('header[data-rail-pinned]').waitFor();
+     if(capture)await page.screenshot({path:resolve(capture,`dashboard-pinned-${viewport.width}.png`)});
+     await page.evaluate(()=>window.scrollTo(0,0));
+     await page.waitForFunction(()=>scrollY===0&&!document.querySelector('header[data-rail-pinned]'));
+     const returned=await navMetrics();
+     assert.ok(Math.abs(returned.top-start.top)<=1,'rail did not return to normal layout');
+     await page.emulateMedia({reducedMotion:'reduce'});
+     assert.equal(await rail.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+     await page.emulateMedia({reducedMotion:'no-preference'});
+    }
     if(viewport.width===390){
      const tab=page.locator('#writing-tab');
      await tab.tap();
