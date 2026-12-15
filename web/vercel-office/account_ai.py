@@ -131,7 +131,18 @@ def request_id(d):
   if not isinstance(v,str) or str(uuid.UUID(v))!=v:raise ValueError()
   return v
  except (ValueError,TypeError):raise Problem(400,"ID yêu cầu không hợp lệ") from None
-def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider,*,workflow_id=None,runtime=False):
+def provider_pilot_scope(env):
+ """Optional exact provider/model pair, supplied by the operator, not by the caller."""
+ if "OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE" not in env:return None
+ try:
+  pair=json.loads(env["OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE"])
+  if (not isinstance(pair,list) or len(pair)!=2 or not all(isinstance(x,str) for x in pair)
+      or not valid_model(*pair)):raise ValueError()
+  return tuple(pair)
+ except (TypeError,ValueError):
+  raise Problem(503,"Phạm vi thử hạn mức không hợp lệ") from None
+
+def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_ai.call_provider,*,workflow_id=None,runtime=False,background_model=False):
  owner=owner_for(bridge,token);action=d.get("action")
  if isinstance(action,str) and action.startswith("ai_account_harness_"):
   from harness_runtime import dispatch
@@ -269,8 +280,18 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   # provider budget. The optional pilot is vault-only so the Worker can verify
   # the exact current credential route; neither browser fields nor the model
   # choose policy limits. Flag-OFF behavior remains the existing ledger path.
-  if env.get("OFFICE_AI_PROVIDER_QUOTA_ENABLED")=="1" or env.get("OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED")=="1":
-   if env.get("OFFICE_AI_PROVIDER_QUOTA_ENABLED")!="1" or vault_revision is None:
+  quota_on=env.get("OFFICE_AI_PROVIDER_QUOTA_ENABLED")=="1"
+  model_lane=env.get("OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED")=="1"
+  if quota_on or model_lane or background_model:
+   try:pilot=provider_pilot_scope(env)
+   except Problem:
+    raise live_ai.Problem(409,"Phạm vi thử hạn mức không hợp lệ; chưa gửi yêu cầu",{"code":"provider_admission_held","http_status":None,"provider_dispatched":False}) from None
+   if background_model and pilot is not None and slot[:2]!=pilot:
+    raise live_ai.Problem(409,"Model ngoài phạm vi thử chạy nền; chưa gửi yêu cầu",{"code":"provider_admission_held","http_status":None,"provider_dispatched":False})
+   use_admission=background_model or pilot is None or slot[:2]==pilot
+  else:use_admission=False
+  if use_admission:
+   if not quota_on or vault_revision is None:
     raise live_ai.Problem(409,"Hạn mức provider cần kho API và chính sách đã duyệt; chưa gửi yêu cầu",{"code":"provider_admission_held","http_status":None,"provider_dispatched":False})
    from token_policy import harness_output_budget
    output,_=harness_output_budget(slot[0],slot[1],role,task,mode,runtime and d.get("harness_assisted") is True)

@@ -116,6 +116,9 @@ def execute_background_model(owner,candidate,preview,scoped,env,clock,account,ad
  wid=candidate['workflow_id']
  wf=scoped_workflow_checkpoint(scoped('ai_workflow_runtime_get',token_hash=None,workflow_id=wid),wid)
  node,payload,single,citations=background_models.validate(owner,candidate,preview,wf,account)
+ pilot=account.provider_pilot_scope(env)
+ require(pilot is None or pilot==(payload['primary']['provider'],payload['primary']['model']),
+         'Model outside background pilot scope',409)
  lease=secrets.token_hex(32);phase=ROLE_PHASE[node['role']]
  phase='analyzing' if phase=='planning' else phase
  claim=scoped('ai_workflow_runtime_background_claim',token_hash=None,**candidate,lease=lease,phase=phase)
@@ -126,7 +129,7 @@ def execute_background_model(owner,candidate,preview,scoped,env,clock,account,ad
   with perf.span('model_roundtrip'):
    response=account.dispatch_account({'action':'ai_account_run','request_id':node['request_id'],
        'payload':payload,'single_attempt':True,'harness_assisted':single},None,scoped,env,clock,
-       adapter or account.live_ai.call_provider,workflow_id=candidate['workflow_id'],runtime=True)
+       adapter or account.live_ai.call_provider,workflow_id=candidate['workflow_id'],runtime=True,background_model=True)
   state,error=model_checkpoint(response,result,
       frozenset(citations['ids']) if citations['mode']=='indexed' else None,
       frozenset(citations['ids']) if citations['mode']=='selected' else None)

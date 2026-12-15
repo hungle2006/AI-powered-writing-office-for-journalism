@@ -1409,6 +1409,18 @@ class BackgroundModelCapsule(unittest.TestCase):
   self.assertGreater(sealed['reserved_tokens'],4096)
   self.assertEqual(node['input']['route']['auto'],False)
 
+ def test_model_outside_pilot_is_held_before_the_lease_request(self):
+  from harness_runtime import execute_background_model
+  candidate,preview,wf=self.fixture(); calls=[]
+  def scoped(action,**kwargs):
+   calls.append(action)
+   self.assertEqual(action,'ai_workflow_runtime_get')
+   return {'workflow':wf}
+  env={'OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE':'["Google Gemini","gemini-fixture"]'}
+  with self.assertRaises(EngineProblem):
+   execute_background_model(OWNER,candidate,preview,scoped,env,lambda:NOW,account,None)
+  self.assertEqual(calls,['ai_workflow_runtime_get'])
+
  def test_policy_drift_holds_before_dispatch(self):
   import harness_background_model as capsule
   candidate,preview,wf=self.fixture()

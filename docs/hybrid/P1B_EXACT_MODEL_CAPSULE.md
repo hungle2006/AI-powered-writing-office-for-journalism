@@ -42,6 +42,13 @@ Statistics background behavior remains compatible while these flags are off.
   `provider`, `model`, positive `rpm`, `tpm`, `rpd`, `tpd`,
   `approved_until` and `free_confirmed:true`. No quota or entitlement is guessed.
   Missing, ambiguous or expired policy holds inference before network access.
+- For one-model rollout, configure matching optional
+  `OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE` on both Vercel and Worker as a JSON
+  array containing the exact provider name and model ID. Only foreground calls
+  to that pair use its quota; unrelated foreground routes keep their previous
+  Free Only checks. Background calls outside the pair are held before claim.
+  Omitting the setting retains all-route admission; malformed policy holds.
+  Verify matching scope before activation.
 - Validate current Free Only entitlement and remaining capacity independently.
   Flag-on admission currently requires a saved vault route; legacy environment
   key routes hold. Existing flag-off behavior is unchanged.

@@ -6,7 +6,7 @@ import {runtimeAction} from './workflow-runtime.mjs';
 import {backgroundScope} from './workflow-wake.mjs';
 import {vaultAction} from './ai-vault.mjs';
 import {sha256} from './workflow-background-model.mjs';
-import {providerAdmission} from './ai-provider-admission.mjs';
+import {providerAdmission,providerLimits} from './ai-provider-admission.mjs';
 
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222';
 const project='33333333-3333-3333-3333-333333333333',wid='44444444-4444-4444-4444-444444444444',now=1796860000;
@@ -102,6 +102,20 @@ test('model background remains off by default and requires exact stored owner/pa
  assert.equal((await f.call('background_candidates')).candidates.length,1);
  await assert.rejects(f.call('prepare',{task_id:'draft',version:f.candidate.version,input_sha256:'f'.repeat(64)}),{status:409});
  f.sql.close();
+});
+
+test('optional pilot scope refuses other provider routes before granting a model',async()=>{
+ const f=await setup();
+ try{
+  f.env.OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE='["Groq","fixture"]';
+  assert.equal(providerLimits(f.env,'Groq','fixture',now).rpm,2);
+  assert.throws(()=>providerLimits(f.env,'Groq','different',now),{status:409});
+  f.env.OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE='["Groq","different"]';
+  await assert.rejects(f.approve(),{status:409});
+  f.env.OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE='{"provider":"Groq","model":"fixture"}';
+  await assert.rejects(f.approve(),{status:503});
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM ai_workflow_background_grants').get().n,0);
+ }finally{f.sql.close();}
 });
 
 test('vault revision and missing quota fence model discovery and atomic claim',async()=>{

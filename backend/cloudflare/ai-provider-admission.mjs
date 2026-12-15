@@ -12,6 +12,11 @@ const keys=(value,names)=>value&&typeof value==='object'&&!Array.isArray(value)&
 
 export function providerLimits(env,provider,model,now){
  need(env.OFFICE_AI_PROVIDER_QUOTA_ENABLED==='1','Shared provider admission disabled',503);
+ if(Object.hasOwn(env,'OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE')){
+  let pair;try{pair=JSON.parse(env.OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE);}catch{}
+  need(Array.isArray(pair)&&pair.length===2&&validProviderModel(...pair),'Provider pilot scope invalid',503);
+  need(pair[0]===provider&&pair[1]===model,'Provider outside pilot scope',409);
+ }
  let entries;try{entries=JSON.parse(env.OFFICE_AI_PROVIDER_LIMITS||'null');}catch{}
  need(Array.isArray(entries)&&entries.length>0&&entries.length<=100,'Provider quota policy unavailable',503);
  const matches=entries.filter(row=>row?.provider===provider&&row?.model===model);

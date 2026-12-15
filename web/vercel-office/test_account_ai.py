@@ -405,6 +405,27 @@ class SharedProviderAdmission(unittest.TestCase):
   self.assertEqual([r['provider'] for r in self.admissions],['Groq','OpenRouter Free'])
   self.assertEqual(len({r['request_id'] for r in self.admissions}),1)
   self.assertEqual(len({r['lease'] for r in self.admissions}),1)
+ def test_scoped_quota_shares_the_pilot_budget_but_preserves_other_foreground_routes(self):
+  self.env['OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED']='1'
+  self.env['OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE']=json.dumps([self.primary['provider'],self.primary['model']])
+  self.assertEqual(self.execute()['status'],'completed')
+  self.assertEqual(len(self.admissions),1)
+  self.primary={'provider':'OpenRouter Free','model':'test/model:free','connection':'vault-atlas-primary'}
+  runtime_adapter=lambda slot,key,role,task,mode:self.sent.append(slot) or 'OK'
+  self.assertEqual(self.execute(adapter=runtime_adapter)['status'],'completed')
+  self.assertEqual(len(self.admissions),1)
+  self.assertEqual(len(self.sent),2)
+  self.assertEqual(self.execute(adapter=runtime_adapter,background_model=True)['status'],'failed')
+  self.assertEqual(len(self.sent),2)
+ def test_malformed_quota_pilot_does_not_fall_back_to_unmetered(self):
+  for scope in ('', '{}', '["Groq"]', '["Groq","bad model"]'):
+   with self.subTest(scope=scope):
+    self.env['OFFICE_AI_PROVIDER_QUOTA_PILOT_SCOPE']=scope
+    result=self.execute()
+    self.assertEqual(result['status'],'failed')
+    self.assertIs(result['diagnostic']['provider_dispatched'],False)
+    self.assertEqual(self.sent,[])
+    self.assertEqual(self.admissions,[])
  def test_background_flag_cannot_bypass_missing_shared_policy_flag(self):
   del self.env['OFFICE_AI_PROVIDER_QUOTA_ENABLED'];self.env['OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED']='1'
   self.assertEqual(self.execute()['status'],'failed');self.assertEqual(self.admissions,[]);self.assertEqual(self.sent,[])
