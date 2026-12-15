@@ -16,7 +16,7 @@ const compact=value=>JSON.stringify(canonical(value));
 const spaced=value=>Array.isArray(value)?'['+value.map(spaced).join(', ')+']':value&&typeof value==='object'
  ?'{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+': '+spaced(value[key])).join(', ')+'}':JSON.stringify(value);
 
-async function setup(){
+async function setup({dependent=false}={}){
  const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
  for(const name of ['schema.sql','migration-google-contract.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
   'migration-ai-reviews.sql','migration-ai-vault.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
@@ -46,7 +46,24 @@ async function setup(){
  const model={id:'draft',request_id:'55555555-5555-5555-5555-555555555555',role:'mia',kind:'model',tool:null,
   deps:[],parameters:{},instruction:'Draft',memory_ids:[],priority:0,route:{revision:1,auto:false,
    primary:{provider:'Groq',model:'fixture',connection:'vault-mia-primary'},fallback:null}};
- await call('create',{project_id:project,project_revision:1,project_sha256:'c'.repeat(64),goal:'Draft',priority:0,nodes:[model]});
+ const prior={...model,id:'prior',request_id:'66666666-6666-6666-6666-666666666666'};
+ const independent={id:'stats',request_id:'77777777-7777-7777-7777-777777777777',role:'leo',kind:'tool',
+  tool:'statistics',deps:[],parameters:{values:[2,4,6]},instruction:'',memory_ids:[],priority:0};
+ if(dependent)model.deps=[prior.id];
+ await call('create',{project_id:project,project_revision:1,project_sha256:'c'.repeat(64),goal:'Draft',priority:0,
+  nodes:dependent?[prior,model,independent]:[model]});
+ if(dependent){
+  sql.prepare("UPDATE ai_workflow_runtime_nodes SET state='completed' WHERE owner_id=? AND workflow_id=? AND task_id=?")
+   .run(owner,wid,prior.id);
+  sql.prepare("INSERT INTO ai_request_ledger VALUES(?,?,?,?,?,2,'completed')")
+   .run(owner,prior.request_id,'1'.repeat(64),'2'.repeat(64),now);
+  sql.prepare("INSERT INTO ai_task_records(owner_id,request_id,role,prompt,draft) VALUES(?,?,'mia','Fixture','Fixture draft')")
+   .run(owner,prior.request_id);
+  const statsHash='8'.repeat(64);
+  const stats=await call('prepare',{task_id:'stats',version:1,input_sha256:statsHash});
+  await call('background_grant',{task_id:'stats',version:stats.version,input_sha256:statsHash,job_version:1,
+   protocol:'office.harness-background.v1',free:true,consent:true},now+1);
+ }
  const payload={role:'mia',mode:'task',task:'Use exact approved text.',free:true,consent:true,save_history:true,
   vault_owner:owner,vault_revision:1,primary:model.route.primary,auto:false,fallback:null};
  const preview={schema:'office.harness.v1',workflow_id:wid,task_id:'draft',request_id:model.request_id,agent_id:'mia',
@@ -98,6 +115,28 @@ test('vault revision and missing quota fence model discovery and atomic claim',a
  await assert.rejects(g.approve(),{status:503});
  assert.equal(g.sql.prepare('SELECT COUNT(*) AS n FROM ai_workflow_background_grants').get().n,0);
  g.sql.close();
+});
+
+test('a held model dependency cannot fill the only wake slot ahead of independent work',async()=>{
+ const f=await setup({dependent:true});
+ try{
+  await f.approve();
+  const candidates=async()=> (await f.call('background_candidates',{},now+1)).candidates.map(c=>c.task_id);
+  assert.deepEqual(await candidates(),['draft']);
+  const review=f.sql.prepare(`INSERT INTO ai_task_reviews VALUES(?,?,?,?,?)
+   ON CONFLICT(owner_id,request_id) DO UPDATE SET decision=excluded.decision`);
+  for(const decision of ['rejected','revision_requested','approved']){
+   review.run(owner,'66666666-6666-6666-6666-666666666666','9'.repeat(64),decision,now+1);
+   assert.deepEqual(await candidates(),[decision==='approved'?'draft':'stats'],decision);
+   if(decision!=='approved'){
+    assert.equal((await f.call('background_claim',{...f.candidate,lease:'f'.repeat(64),phase:'writing'},now+1)).granted,false);
+   }
+  }
+  f.sql.prepare("UPDATE ai_workflow_runtime_nodes SET state='retryable_error' WHERE owner_id=? AND workflow_id=? AND task_id='prior'")
+   .run(owner,wid);
+  assert.deepEqual(await candidates(),['stats']);
+  assert.equal(f.sql.prepare("SELECT SUM(attempts) AS n FROM ai_workflow_runtime_nodes").get().n,0);
+ }finally{f.sql.close();}
 });
 
 test('model scope grants only exact ledger/provider operations and preserves a late cancelled checkpoint',async()=>{

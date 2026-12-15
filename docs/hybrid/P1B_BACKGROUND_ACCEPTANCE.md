@@ -124,3 +124,19 @@ workerd_test="$(mktemp -d)"
 npm install --prefix "$workerd_test" --no-save --no-audit --no-fund miniflare@5.20261208.1
 node tests/harness/workerd_background_smoke.mjs "$workerd_test"
 ```
+
+### Recheck dependency reviews before selecting a wake candidate
+
+With the background-model lane enabled, the Worker still selects at most one
+candidate per wake. Its candidate query now excludes model steps whose
+predecessor is missing, incomplete, rejected or marked for revision. A held
+model no longer consumes the only slot ahead of independent approved work.
+Discovery, model capsule creation and the atomic claim share this dependency
+predicate. Discovery does not acquire a lease or weaken claim-time checks.
+
+The local SQLite regression starts with both a model and an independent
+Statistics step approved. After a predecessor is rejected or marked for
+revision, discovery selects Statistics, and a stale model claim is denied
+without incrementing attempts. An approved, completed predecessor restores
+normal ordering; an incomplete predecessor remains held. No model was called.
+This is source/fixture evidence only, not a deployed Worker or Production receipt.
