@@ -3,7 +3,7 @@ import {deviceAction} from './devices.mjs';
 import {aiQuota} from './ai-quota.mjs';
 import {vaultAction} from './ai-vault.mjs';
 import {workflowAction} from './ai-workflows.mjs';
-import {backgroundScope,runScheduledWake} from './workflow-wake.mjs';
+import {backgroundScope,runImmediateStatisticsWake,runScheduledWake} from './workflow-wake.mjs';
 import {providerAdmission} from './ai-provider-admission.mjs';
 import {researchRunnerJournal} from './research-runner-journal.mjs';
 // Recovered serving Google/HMAC contract; candidate only. Explicit environment configuration required.
@@ -171,7 +171,7 @@ export async function dispatch(d,db,env,ctx){
   // Start the existing signed wake after durable consent commits. Identical
   // approval requests never wake twice; Cron remains recovery for lost delivery.
   if(action==='ai_workflow_runtime_background_grant'&&result.newly_recorded&&d.model_consent_json===undefined&&typeof ctx?.waitUntil==='function'){
-   ctx.waitUntil(runScheduledWake(env,now).catch(()=>{console.warn('Background immediate wake deferred to scheduled recovery');}));
+   ctx.waitUntil(runImmediateStatisticsWake(env,now).catch(()=>{console.warn('Background immediate wake deferred to scheduled recovery');}));
   }
   return result;
  }

@@ -383,7 +383,7 @@ try{
  const modelId=randomUUID(),requestId=randomUUID();
  const model=(action,extra={})=>call(action,{workflow_id:modelId,...extra},owner,Math.floor(Date.now()/1000));
  const route={revision:1,auto:false,primary:{provider:'Groq',model:'fixture',connection:'vault-mia-primary'},fallback:null};
- await model('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),goal:'Exact model fixture',priority:0,
+ await model('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),goal:'Exact model fixture',priority:9,
   nodes:[{id:'draft',request_id:requestId,role:'mia',kind:'model',tool:null,deps:[],parameters:{},
    instruction:'Exact model fixture',memory_ids:[],priority:0,route}]});
  const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'
@@ -401,7 +401,7 @@ try{
  const modelConsent=JSON.stringify(canonical([owner,modelPreview])),modelHash=await sha256(modelConsent);
  const mp=await model('prepare',{task_id:'draft',version:1,input_sha256:modelHash});
  await mf.dispose();mf=startWorker();db=await mf.getD1Database('DB');worker=await mf.getWorker();
- const beforeModel=deliveries.length;
+ let beforeModel=deliveries.length;
  const modelApproved={action:'ai_workflow_runtime_background_grant',token_hash:token,workflow_id:modelId,
   task_id:'draft',version:mp.version,input_sha256:modelHash,job_version:1,
   protocol:'office.harness-background.v1',free:true,consent:true,model_consent_json:modelConsent};
@@ -409,8 +409,24 @@ try{
  assert.equal(modelApproval.status,200);
  assert.equal((await modelApproval.json()).newly_recorded,true);
  assert.equal(deliveries.length,beforeModel,'Model receipt must await Cron rather than the short HTTP waitUntil window');
+ // An HTTP Statistics grant must not dispatch a higher-priority model.
+ const statWhileModelId=randomUUID();
+ const stillStat=(action,extra={})=>call(action,{workflow_id:statWhileModelId,...extra},owner,Math.floor(Date.now()/1000));
+ await stillStat('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),
+  goal:'Immediate Statistics alongside an approved model',priority:0,nodes:[newNode('stat')]});
+ const sp=await stillStat('prepare',{task_id:'stat',version:1,input_sha256:hash});
+ const sa=await send({...approved,workflow_id:statWhileModelId,version:sp.version});
+ assert.equal(sa.status,200,await sa.clone().text());
+ for(let attempt=0;attempt<80&&deliveries.length===beforeModel;attempt++)await new Promise(resolve=>setTimeout(resolve,25));
+ assert.equal(deliveries.length,beforeModel+1);
+ assert.deepEqual(deliveries.at(-1).candidates.map(c=>c.workflow_id),[statWhileModelId],
+  'HTTP wake must not deliver a model scheduled for Cron');
+ const sl='3'.repeat(64);
+ assert.equal((await stillStat('background_claim',{task_id:'stat',version:sp.version,input_sha256:hash,phase:'computing',lease:sl})).granted,true);
+ await stillStat('finish',{task_id:'stat',state:'completed',lease:sl,result:immediateResult});
+ beforeModel++;
  await pulse();assert.equal(deliveries.length,beforeModel+1);
- assert.equal(deliveries.at(-1).candidates.length,1);
+ assert.deepEqual(deliveries.at(-1).candidates.map(c=>c.workflow_id),[modelId]);
  const modelCandidate={workflow_id:modelId,task_id:'draft',version:mp.version,input_sha256:modelHash};
  const scopedModel=async(operation,data)=>{
   const response=await send({action:'harness_background_scope',owner_id:owner,candidate:modelCandidate,operation,data});
