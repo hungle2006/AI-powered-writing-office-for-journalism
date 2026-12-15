@@ -74,7 +74,9 @@ def claim_audit(draft, sources, *, references, trace):
         prefix = LIST_PREFIX.match(line)
         base = prefix.end() if prefix else 0
         for offset, clause in citation_clauses(line, references):
-            clean = _normal(references.sub("", clause))
+            # Keep citation positions as separators, never glue a word or
+            # number back together across a label that interrupted it.
+            clean = _normal(references.sub(" ", clause))
             if not clean or not re.search(r"\w", clean):
                 continue
             total += 1

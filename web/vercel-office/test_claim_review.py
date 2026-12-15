@@ -42,6 +42,32 @@ class ClaimReviewTests(unittest.TestCase):
                 fn += not flag and gold
         self.assertEqual((tp, fp, fn), (12, 0, 0))
 
+    def test_citation_markup_never_joins_word_or_numeric_fragments(self):
+        cases = [
+            ("Attendance increa[S1]sed.", "Attendance increased."),
+            ("Measured 2[S1]0 kg.", "Measured 20 kg."),
+            ("Người dân trả l[S1]ời.", "Người dân trả lời."),
+            ("Visits increa[S1][S1]sed.", "Visits increased."),
+        ]
+        for draft, source in cases:
+            with self.subTest(draft=draft):
+                claim, = self.review(draft, source)["claims"]
+                self.assertEqual(claim["verification_status"], "needs_human_review")
+                self.assertEqual(claim["source_ids"], ["S1"])
+                self.assertNotIn("verbatim_clause_in_cited_excerpt", claim["reasons"])
+                self.assertEqual(claim["claim_text"], draft[claim["start"]:claim["end"]])
+
+    def test_citation_markup_keeps_normal_attribution_and_source_offsets(self):
+        source = "🙂 Measured 20 kg."
+        for draft in ("🙂 Measured 20 kg[S1].", "🙂 Measured 20 kg. [S1]",
+                      "🙂 Measured[S1] 20 kg."):
+            with self.subTest(draft=draft):
+                claim, = self.review(draft, source)["claims"]
+                self.assertEqual(claim["verification_status"], "supported")
+                witness, = claim["exact_excerpts"]
+                self.assertEqual(witness["text"], source[witness["start"]:witness["end"]])
+                self.assertEqual(witness["source_sha256"], hashlib.sha256(source.encode()).hexdigest())
+
     def test_numeric_mismatch_does_not_hide_unverifiable_source(self):
         for extra, reason in (
             ([], "unknown_source_id"),
@@ -242,6 +268,17 @@ class ClaimReviewTests(unittest.TestCase):
         self.assertEqual(claim["verification_status"], "supported")
         self.assertEqual(claim["source_ids"], [ident])
         self.assertNotIn("validated checkpoint excerpt", str(claim))
+
+    def test_indexed_citation_label_does_not_join_numeric_fragments(self):
+        from harness_citations import review_draft
+        ident = "web-" + "a" * 24 + "-1"
+        label = "[" + ident + "]"
+        audit, _ = review_draft("Measured 2" + label + "0 kg.", {label},
+                                [(ident, "Fixture", "Measured 20 kg.")])
+        claim, = audit["claim_audit"]["claims"]
+        self.assertEqual(claim["verification_status"], "needs_human_review")
+        self.assertEqual(claim["source_ids"], [ident])
+        self.assertNotIn("verbatim_clause_in_cited_excerpt", claim["reasons"])
 
     def test_legacy_role_context_does_not_leak_claim_excerpts(self):
         from scientific_tools import context
