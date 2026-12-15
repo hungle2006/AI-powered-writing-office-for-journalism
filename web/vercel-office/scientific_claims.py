@@ -17,8 +17,9 @@ def _digest(text):
 
 
 def _normal(text):
-    # Whitespace only. Never remove qualifiers, negation, numbers or units.
-    return " ".join(text.strip().rstrip(".;!?。 ").split())
+    # Normalize spacing and ordinary terminators, but retain question marks.
+    # The same words posed as a question do not attribute an assertion.
+    return " ".join(text.strip().rstrip(".;!。 ").split())
 
 
 def _integer_slot(clause, value_pattern):
