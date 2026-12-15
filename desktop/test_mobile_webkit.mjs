@@ -93,6 +93,8 @@ try{
     await page.waitForURL('**/index.html#dashboard');
     const startLink=page.getByRole('link',{name:'Về trang Start'});
     assert.equal(await startLink.count(),1,'single Start link');
+    assert.equal(await startLink.innerText(),'','home icon has no visible text');
+    assert.equal(await page.locator('#project-indicator').isVisible(),false,'local status hidden visually');
     assert.equal(await page.locator('header .topright #header-start').count(),1,'Start next to local status');
     assert.equal(await page.locator('.welcome-card a[href="./start.html"]').count(),0);
     const startBox=await startLink.boundingBox();
