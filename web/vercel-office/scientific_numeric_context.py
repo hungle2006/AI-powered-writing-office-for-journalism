@@ -22,6 +22,7 @@ SAMPLE_SIZE = re.compile(
     r"(?<![\w-])(?:n|sample[ \t]+size|cỡ[ \t]+mẫu)[ \t]*[:=][ \t]*"
     r"([1-9][0-9]{0,8})(?![\w]|[.,/]\d)", re.I,
 )
+HORIZONTAL_SPACE = re.compile(r"[ \t]*")
 DENOMINATOR = re.compile(
     r"(?<![\w-])(?:denominator|mẫu[ \t]+số)[ \t]*[:=][ \t]*"
     r"([1-9][0-9]{0,8})(?![\w]|[.,/]\d)", re.I,
@@ -30,9 +31,12 @@ DENOMINATOR = re.compile(
 
 def _unique_cue(pattern, text, left, right, lo, hi, *, population=False):
     values = set()
-    # Use the real text end for boundary checks; an 80-character window edge
-    # must not turn a partial population label or integer into a complete cue.
-    for match in pattern.finditer(text, left):
+    # Search locally but keep the real lookahead at the window edge. Integer
+    # cues may be followed by a 2-character ratio/decimal suffix. Population
+    # labels can be followed by arbitrary horizontal space and then a
+    # modifier; keep the first real non-space so we do not invent an EOF.
+    tail = HORIZONTAL_SPACE.match(text, right).end() + 1 if population else right + 2
+    for match in pattern.finditer(text, left, min(len(text), tail)):
         if match.start() >= right:
             break
         if match.end() > right:

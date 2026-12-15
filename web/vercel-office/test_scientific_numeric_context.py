@@ -55,6 +55,53 @@ class NumericContextTests(unittest.TestCase):
         right = text.index("adults") + len("adults")
         self.assertIsNone(explicit_context(text, 0, right, 0, 3)[0])
 
+    def test_local_window_does_not_turn_a_suffix_into_end_of_text(self):
+        from scientific_numeric_context import explicit_context
+
+        for label, suffix, expected in [
+            ("sample size: 120", ".5", (None, None, None)),
+            ("sample size: 120", ",5", (None, None, None)),
+            ("denominator: 120", "/200", (None, None, None)),
+            ("denominator: 120", "0", (None, None, None)),
+            ("population: adults", " " * 200 + "aged 18 to 25", (None, None, None)),
+            ("population: adults", " " * 200 + ";", ("adults", None, None)),
+            ("Study population: adults", "\t" * 200, ("adults", None, None)),
+            ("sample size: 120", ".", (None, "120", None)),
+            ("denominator: 120", " ", (None, None, "120")),
+        ]:
+            with self.subTest(label=label, suffix=suffix[:4]):
+                prefix = "20% " + label
+                self.assertEqual(explicit_context(prefix + suffix, 0, len(prefix), 0, 3), expected)
+
+    def test_windows_match_full_suffix_reference(self):
+        from random import Random
+        import scientific_numeric_context as context
+        families = ((context.POPULATION, context.POPULATION_BY_FORM),
+                    (context.SAMPLE_SIZE, None), (context.DENOMINATOR, None))
+        tokens = ("study population: women", "population: women and girls", "đối tượng: trẻ em",
+                  "cỡ mẫu: 72", "sample size: 6", "n=32", "Mẫu số: 36", "denominator=10",
+                  "years", "  ", "\t" * 100, ".", ";", "\r\n", "/25", ",99", ".099", "0", "é")
+        rng = Random(412)
+        for _ in range(160):
+            text = "20% " + " ".join(rng.choices(tokens, k=9))
+            for _ in range(20):
+                left = rng.randrange(len(text))
+                right = rng.randrange(left, len(text) + 1)
+                lo = rng.randrange(left, right + 1)
+                hi = rng.randrange(lo, right + 1)
+                expected = []
+                for pattern, vocabulary in families:
+                    values = set()
+                    for item in pattern.finditer(text, left):
+                        if item.start() >= right:
+                            break
+                        a, b = item.span(1)
+                        if item.end() <= right and not (a < hi and lo < b):
+                            value = " ".join(item[1].casefold().split())
+                            values.add(vocabulary[value] if vocabulary else value)
+                    expected.append(next(iter(values)) if len(values) == 1 else None)
+                self.assertEqual(context.explicit_context(text, left, right, lo, hi), tuple(expected))
+
 
 if __name__ == "__main__":
     unittest.main()

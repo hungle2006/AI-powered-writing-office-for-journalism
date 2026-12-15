@@ -77,3 +77,30 @@ sample. This is not browser latency, inference, or a percentile estimate. The ne
 not assumed to exist in previously recorded Production receipts.
 
 [PR #104](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/104) recorded one live Production sample (commit `05cf690`): exact approval 03:20:27 UTC, claim 03:25:09 UTC, and saved result 03:25:10 UTC on December 13, 2026. The new field matched the 282-second difference; the claim-to-checkpoint timestamp difference was 1 second. The single approved offline Statistics step ran once after its app tab closed, returned mean 4 and used zero AI tokens. No percentile, speedup or SLA is inferred. This metric excludes expired, failed-admission and never-claimed grants; track those separately before making reliability claims.
+
+### Local Eva review: bound numeric context search
+
+Explicit population, sample-size and denominator cues now stop at the existing
+clause window plus only the characters needed for boundary checks. This avoids
+scanning the rest of each excerpt for every number. An out-of-window decimal,
+ratio, more digits or a population modifier cannot turn a partial match into
+a valid cue. The review policy, evidence hashes, offsets and warning order are
+unchanged. The existing bilingual gold check still matches 41/42 cases; its
+one documented false positive is unchanged.
+
+| Synthetic local fixture, 12 excerpts / 24 draft lines | Before P50 / P95 | After P50 / P95 |
+| --- | ---: | ---: |
+| No labelled cues, 2,799 characters per excerpt | 133.240 / 148.115 ms | 21.635 / 23.286 ms |
+| Frequent bilingual cues, 7,421 characters per excerpt | 79.836 / 129.114 ms | 67.122 / 111.304 ms |
+
+Each row uses 40 paired and alternating runs on the same local Python
+environment. Complete serialized citation, numeric and claim reports were
+byte-identical to baseline, including the comparison's warm-ups. Unit tests
+add 3,200 seeded window comparisons and explicit boundary fixtures. These are
+local synthetic measurements, not Vercel latency, provider performance,
+token savings or an estimate for the whole workflow.
+
+~~~sh
+git show 3ebed1b6bef713a6b9b153566c16448b7d9ee0dd:web/vercel-office/scientific_numeric_context.py > /tmp/office-cues-before.py
+python web/vercel-office/benchmark_numeric_review_windows.py /tmp/office-cues-before.py
+~~~
