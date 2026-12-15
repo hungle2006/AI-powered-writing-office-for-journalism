@@ -151,6 +151,7 @@ const claimReasons=new Map([
  ['other_cited_excerpts_not_matched_verbatim','Một số nguồn dẫn không có câu khớp nguyên văn'],
  ['semantic_support_not_established','Chưa xác định nguồn có hỗ trợ nội dung'],
  ['explicit_numeric_context_mismatch','Số liệu cần đối chiếu ngữ cảnh'],
+ ['same_wording_different_integer','Có đoạn nguồn cùng cách diễn đạt nhưng ghi số khác'],
  ['causal_inference_requires_review','Cần kiểm tra suy luận nhân quả'],
 ]);
 const CLAIMS_PER_PAGE=6;

@@ -7,6 +7,8 @@ SCHEMA = "office.claim-attribution.v1"
 MAX_CLAIMS = 120
 MAX_REPORT_BYTES = 24000
 CAUSAL = re.compile(r"\b(?:caus(?:e[sd]?|ing)|leads? to|gây ra|dẫn đến)\b", re.I)
+PLAIN_INTEGER = re.compile(r"(0|[1-9][0-9]{0,8})( *%)?")
+PROSE = re.compile(r"[^\W\d_]{2,}")
 ASSOCIATION = re.compile(r"\b(?:associat\w*|correlat\w*|liên quan|tương quan)\b", re.I)
 
 
@@ -17,6 +19,18 @@ def _digest(text):
 def _normal(text):
     # Whitespace only. Never remove qualifiers, negation, numbers or units.
     return " ".join(text.strip().rstrip(".;!?。 ").split())
+
+
+def _integer_slot(clause, value_pattern):
+    """Keep every other character, including the unit and any qualifiers."""
+    value = value_pattern.search(clause)
+    if not value or value_pattern.search(clause, value.end()) or not PROSE.search(clause):
+        return None
+    raw = PLAIN_INTEGER.fullmatch(value[0])
+    if not raw:
+        return None
+    stop = value.start() + len(raw[1])
+    return (clause[:value.start()], clause[stop:]), raw[1]
 
 
 def _witness(ident, text, start, end):
@@ -32,14 +46,23 @@ def claim_audit(draft, sources, *, references, trace):
     from scientific_review import citation_clauses, review_lines, LIST_PREFIX, VALUE, source_text_index
 
     source_index, conflicts = source_text_index(sources)
-    clauses = {}
+    clauses, integers = {}, {}
     for ident, text in source_index.items():
         prefix = LIST_PREFIX.match(text)
         base = prefix.end() if prefix else 0
         for start, clause in citation_clauses(text, references):
             key = _normal(clause)
             if key and len(clause) <= 4000:
-                clauses.setdefault((ident, key), []).append((base + start, base + start + len(clause)))
+                bounds = (base + start, base + start + len(clause))
+                clauses.setdefault((ident, key), []).append(bounds)
+                slot = _integer_slot(key, VALUE)
+                if slot:
+                    pattern, value = slot
+                    variants = integers.setdefault((ident, pattern), {})
+                    # Two distinct values suffice to find one contrary example
+                    # for any draft literal. Keep first occurrence and order.
+                    if len(variants) < 2:
+                        variants.setdefault(value, bounds)
 
     draft_hash, claims, total, report_bytes = _digest(draft), [], 0, 0
     absolute = 0
@@ -92,6 +115,17 @@ def claim_audit(draft, sources, *, references, trace):
             else:
                 status = "needs_human_review"
                 reasons.append("semantic_support_not_established")
+            slot = _integer_slot(clean, VALUE)
+            alternate = None
+            if slot:
+                pattern, value = slot
+                alternate = next(((ident, bounds) for ident in usable
+                                  for other, bounds in integers.get((ident, pattern), {}).items()
+                                  if other != value), None)
+                if alternate:
+                    reasons.append("same_wording_different_integer")
+                    if status == "supported":
+                        status = "needs_human_review"
             if any(row["status"] == "numeric_context_requires_review" for row in rows):
                 # Report the mismatch without obscuring an unresolved source.
                 if status == "supported":
@@ -105,6 +139,10 @@ def claim_audit(draft, sources, *, references, trace):
                     ident = match["source_id"]
                     if ident in usable and len(excerpts) < 4 and not any(hit["source_id"] == ident for hit in excerpts):
                         excerpts.append(_witness(ident, source_index[ident], match["start"], match["end"]))
+            if alternate:
+                alt_id, (lo, hi) = alternate
+                if not any((w["source_id"], w["start"], w["end"]) == (alt_id, lo, hi) for w in excerpts):
+                    excerpts.append(_witness(alt_id, source_index[alt_id], lo, hi))
             ident = "claim-" + _digest(f"{draft_hash}:{start}:{end}")
             claim = {"claim_id": ident, "claim_text": clause, "line": line_number,
                            "start": start, "end": end,
