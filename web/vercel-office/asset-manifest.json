@@ -428,8 +428,8 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 48148,
-      "sha1": "c85fe46cb84109fefef19c954567c964639adc52"
+      "size": 49140,
+      "sha1": "5a54324007847bdd1a8d86bd8380a231245f7268"
     },
     {
       "path": "harness.css",
@@ -438,8 +438,8 @@
     },
     {
       "path": "harness.html",
-      "size": 23403,
-      "sha1": "0b60bbea62176c2dd3282ad8de5f377abf6916a8"
+      "size": 23569,
+      "sha1": "b1cc5ec54a7be64d817de33ac34f2a9e159fc7a6"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -503,18 +503,18 @@
     },
     {
       "path": "intelligence.css",
-      "size": 10231,
-      "sha1": "9354bc6637b249be4a95671ed5fe72444c3d620f"
+      "size": 10528,
+      "sha1": "95567c59b052d5f397d33484f610f29506bb6231"
     },
     {
       "path": "intelligence.html",
-      "size": 7775,
-      "sha1": "ed65a5f790ae399bed800e1c74a46314725680aa"
+      "size": 10143,
+      "sha1": "63b30fc0082abfed2ad0d98ebbbbfda2be69c1cd"
     },
     {
       "path": "intelligence.mjs",
-      "size": 14712,
-      "sha1": "3080febfab0570d88d20834420e39d8bb409bddd"
+      "size": 22136,
+      "sha1": "17011a91a737830e635a453eb7a46aab5edb8b55"
     },
     {
       "path": "live-ai.css",
