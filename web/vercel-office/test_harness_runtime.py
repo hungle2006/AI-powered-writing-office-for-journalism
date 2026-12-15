@@ -416,6 +416,29 @@ class Harness(unittest.TestCase):
     self.assertEqual(nodes[1]['result']['scientific']['mean'],4)
     self.assertEqual(self.invocations,[])
 
+ def test_signed_wake_isolates_unreadable_project_checkpoint(self):
+  from harness_wake import run
+  for failure in ('no_receipt','wrong_project','bad_revision','bad_sources','invalid_json'):
+   with self.subTest(failure=failure):
+    env,message=self.approved_statistics_batch()
+    def distorted(action,**data):
+     result=self.bridge(action,**data)
+     if data['candidate']['task_id']!='a':return result
+     self.assertNotIn(data['operation'],('ai_workflow_runtime_background_claim','ai_workflow_runtime_finish'))
+     if data['operation']!='get':return result
+     if failure=='no_receipt':return None
+     if failure=='invalid_json':raise json.JSONDecodeError('malformed Worker reply','',0)
+     change={'wrong_project':{'id':str(uuid.uuid4())},'bad_revision':{'revision':True},
+             'bad_sources':{'sources':None}}[failure]
+     return {'project':{**result['project'],**change}}
+    self.assertEqual(run(message,distorted,env,lambda:NOW,account),{'results':[
+       {'status':'held','dispatched':False},{'status':'completed','dispatched':True}]})
+    nodes=self.api('get',workflow_id=self.wid)['workflow']['nodes']
+    self.assertEqual([n['attempts'] for n in nodes],[0,1])
+    self.assertIsNone(nodes[0]['result'])
+    self.assertEqual(nodes[1]['result']['scientific']['mean'],4)
+    self.assertEqual(self.invocations,[])
+
  def test_signed_wake_continues_batch_when_claim_acknowledgment_is_missing(self):
   from harness_wake import run
   env,message=self.approved_statistics_batch()
