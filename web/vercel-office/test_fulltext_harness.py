@@ -138,6 +138,8 @@ class FullTextHarness(unittest.TestCase):
   from contextlib import contextmanager
   from ncbi_pmc_oai import FLAG as NCBI_FLAG, url_for, oai_id
   import account_ai
+  import hashlib
+  import search_gateway
   fixture_env=fixture.Harness.native_env(self)
   fixture_env.update({NCBI_FLAG:'1','OFFICE_HARNESS_ASSISTED_ENABLED':'1'})
   raw=(f'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><GetRecord><record>'
@@ -147,7 +149,10 @@ class FullTextHarness(unittest.TestCase):
   def lease(bridge,token,owner):
    self.assertEqual((bridge,token,owner),(self.bridge,"fixture",fixture.OWNER))
    yield
-  with patch.dict(fixture.ENV,fixture_env),patch('search_gateway.upstream',return_value=fixture.Harness.native_packet(self)) as native,patch(
+  empty=fixture.Harness.native_packet(self)
+  empty['packet']['sources']=[]
+  empty['sha256']=hashlib.sha256(search_gateway.encoded(empty['packet'])).hexdigest()
+  with patch.dict(fixture.ENV,fixture_env),patch('search_gateway.upstream',return_value=empty) as native,patch(
        'harness_runtime.ncbi_lease',side_effect=lease),patch('ncbi_pmc_oai.fetch_record',return_value=raw) as ncbi:
    def advise(second):
     return self.api('assisted_plan',goal='Tìm tài liệu khoa học',
@@ -170,6 +175,9 @@ class FullTextHarness(unittest.TestCase):
    ncbi.assert_not_called();native.assert_not_called()
    self.assertEqual(self.step('native_search',first)['status'],'completed')
    self.assertEqual(native.call_args.args[3],{'query':'example domain','limit':1})
+   observed=self.api('assisted_observe',workflow_id=self.wid)
+   self.assertEqual(observed['missing_source_tasks'],['native_search'])
+   self.assertEqual(observed['next_action'],'request_approval')
    ncbi.assert_not_called()
    second=self.preview('ncbi_followup')
    self.assertEqual(second['preview']['external_request']['destination'],url_for(PMCID))
@@ -177,6 +185,9 @@ class FullTextHarness(unittest.TestCase):
    ncbi.assert_not_called()
    saved=self.step('ncbi_followup',second)['workflow']
    self.assertEqual([n['state'] for n in saved['nodes']],['completed','completed'])
+   observed=self.api('assisted_observe',workflow_id=self.wid)
+   self.assertEqual(observed['missing_source_tasks'],['native_search'])
+   self.assertEqual(observed['next_action'],'finish')
    self.assertEqual(self.api('get',workflow_id=self.wid)['workflow']['nodes'][1]['result'],saved['nodes'][1]['result'])
    self.assertEqual(self.invocations,[])
    native.assert_called_once();ncbi.assert_called_once_with(PMCID)

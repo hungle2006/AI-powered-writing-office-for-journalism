@@ -119,3 +119,13 @@ packages the exact draft as Markdown without a model call. Review results
 do not grant publication approval. The file is an unapproved draft, no
 external destination is called, and reopening it does not rerun the workflow.
 This is a bounded four-step path, not general multi-round Internet research.
+
+### Explicit NCBI follow-up after an empty Native Search result
+
+When the reviewed plan already links an owner-entered PMCID to its Native
+Search round, an empty first checkpoint remains visible but does not require
+recreating the plan. Harness prompts the owner to review the second step's
+exact NCBI request. It does not pick a PMCID, change providers, approve the
+request, or run the read automatically. The NCBI excerpt still requires
+review before drafting. The regression exercises both steps with controlled
+responses, not a new live query or Production research receipt.
