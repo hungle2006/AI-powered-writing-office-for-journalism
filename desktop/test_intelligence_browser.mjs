@@ -11,11 +11,18 @@ const tasks=[{agent_id:'leo',workflow_id:'fixture-only',task_id:'stats',state:'c
 for(let i=1;i<=8;i++) tasks.push({agent_id:'atlas',workflow_id:'fixture-only',task_id:'atlas-'+i,state:i%2?'queued':'waiting_approval',kind:'tool',tool:'native-search',version:i,timestamp:1797264000,goal:'Công việc Atlas '+i});
 const snapshot={owner_id:'11111111-1111-1111-1111-111111111111',schema:'office.agent-intelligence.v1',as_of:1797264000,profiles,tasks,tools:profiles.flatMap(p=>p.tool_permissions.map(tool_id=>({tool_id,available:true})))};
 for(const tool of snapshot.tools)tool.roles=profiles.filter(p=>p.tool_permissions.includes(tool.tool_id)).map(p=>p.agent_id);
-let mode='anonymous',releaseOverview;const calls=[],errors=[],external=[];
+let mode='anonymous',journalMode='ok',releaseOverview;const calls=[],errors=[],external=[];
 const server=createServer(async(req,res)=>{try{
  if(req.url==='/api/cloud'){let body='';for await(const c of req)body+=c;calls.push(JSON.parse(body));res.setHeader('Content-Type','application/json');if(mode==='anonymous'){res.writeHead(401);return res.end('{"error":"Cần đăng nhập"}')}if(mode==='error'){res.writeHead(503);return res.end('{"error":"D1 unavailable"}')}const action=calls.at(-1).action;if(mode==='delayed')await new Promise(resolve=>{releaseOverview=resolve});if(action==='ai_account_harness_list')return res.end(JSON.stringify({workflows:[{workflow_id:'fixture-only',goal:'Communication fixture'}]}));
  if(action==='ai_account_harness_sessions')return res.end(JSON.stringify({workflow_id:'fixture-only',workflow_version:1,sessions:[{agent_id:'leo',session_id:'derived-session',tasks:[{task_id:'stats',version:2,state:'completed'}]}],inbox:[]}));
- if(action==='ai_account_harness_events')return res.end(JSON.stringify({events:[],automation:{next_action:'finish',execution:false}}));
+ if(action==='ai_account_harness_events'){
+  if(journalMode==='error'){res.writeHead(503);return res.end('{"error":"Nhật ký gián đoạn"}');}
+  return res.end(JSON.stringify({schema:'office.runtime-events.v1',
+   events:journalMode==='empty'?[]:Array.from({length:14},(_,i)=>({kind:i===0?'evidence.missing':'task.completed',
+    timestamp:1797300000-i,task_id:i===0?'<img src=x>':'event-step-'+(i+1),
+    payload:{agent_id:'leo',version:2,state:'completed'}})),
+   automation:{next_action:'finish',execution:false}}));
+ }
  if(action==='ai_account_harness_delegate'){const d=calls.at(-1);assert.equal(d.sender,'leo');assert.equal(d.receiver,'kai');assert.equal(d.tool,'knowledge');assert.equal(d.consent,true);assert.deepEqual(d.parameters,{query:'sample'});return res.end(JSON.stringify({receipt:{task_id:'delegated-fixture'}}));}
  if(action==='ai_account_harness_experience_preview')return res.end(JSON.stringify({record:{schema:'office.experience.v1',status:'replay_validated'},record_sha256:'a'.repeat(64),memory_id:'fixture'}));if(action==='ai_account_harness_experience_save')return res.end(JSON.stringify({saved:true,memory_id:'fixture'}));return res.end(JSON.stringify(snapshot))}
  const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(root+sep))throw Error('path');res.setHeader('Content-Type',{'.html':'text/html','.css':'text/css','.mjs':'text/javascript'}[extname(path)]||'application/octet-stream');res.end(await readFile(path));
@@ -82,6 +89,30 @@ let browser;try{
  await page.setViewportSize({width:1366,height:900});await page.locator('#roster button').filter({hasText:'Leo'}).click();
  await page.locator('#cm-open').click();await page.locator('#cm-workflow').selectOption('fixture-only');await page.locator('#cm-read').click();
  await page.locator('#cm-status').filter({hasText:'Đã đọc 1 phiên'}).waitFor();
+ await page.getByText('Sự kiện và đề xuất xử lý',{exact:true}).click();
+ const events=page.locator('#cm-events li');
+ const eventReads=calls.filter(c=>c.action==='ai_account_harness_events').length;
+ assert.equal(await events.count(),6);
+ assert.match(await events.first().innerText(),/Thiếu bằng chứng.*<img src=x>/s);
+ assert.equal(await page.locator('#cm-events img').count(),0);
+ assert.equal(await events.first().locator('pre').isVisible(),false);
+ await events.first().locator('summary').click();
+ assert.match(await events.first().locator('pre').innerText(),/evidence.missing/);
+ await page.locator('#cm-event-next').click();
+ assert.equal(await events.count(),6);
+ assert.match(await events.first().innerText(),/event-step-7/);
+ await page.locator('#cm-event-next').click();
+ assert.equal(await events.count(),2);
+ assert.match(await events.first().innerText(),/event-step-13/);
+ assert.equal(await page.locator('#cm-event-page').innerText(),'Trang 3/3');
+ assert.equal(await page.locator('#cm-event-prev').evaluate(el=>el===document.activeElement),true);
+ assert.equal(calls.filter(c=>c.action==='ai_account_harness_events').length,eventReads);
+ await page.locator('#cm-workflow').selectOption('');
+ assert.equal(await events.count(),0);
+ await page.locator('#cm-workflow').selectOption('fixture-only');await page.locator('#cm-read').click();
+ await page.locator('#cm-status').filter({hasText:'Đã đọc 1 phiên'}).waitFor();
+ assert.equal(await page.locator('#cm-event-page').innerText(),'Trang 1/3');
+ assert.equal(await events.count(),6);
  await page.getByText('Phân công một bước công cụ',{exact:true}).click();
  await page.locator('#dg-source').selectOption('stats');await page.locator('#dg-receiver').selectOption('kai');await page.locator('#dg-tool').selectOption('knowledge');
  await page.locator('#dg-parameters').fill('{"query":"sample"}');await page.locator('#dg-reason').fill('Inspect checkpoint');assert.equal(await page.locator('#dg-save').isEnabled(),false);
@@ -89,6 +120,13 @@ let browser;try{
  await page.locator('#dg-consent').check();await page.locator('#dg-save').click();await page.locator('#cm-status').filter({hasText:'Đã thêm bước delegated-fixture'}).waitFor();
  assert.equal(calls.filter(c=>c.action==='ai_account_harness_delegate').length,1);
  for(const width of [390,320]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Communication overflow at '+width);}
+ journalMode='empty';await page.locator('#cm-read').click();
+ await page.locator('#cm-event-status').filter({hasText:'Chưa có sự kiện'}).waitFor();
+ assert.equal(await events.count(),0);assert.equal(await page.locator('#cm-event-pages').isVisible(),false);
+ journalMode='error';await page.locator('#cm-read').click();
+ await page.locator('#cm-event-status').filter({hasText:'Nhật ký gián đoạn'}).waitFor();
+ await page.locator('#cm-status').filter({hasText:'Đã đọc 1 phiên'}).waitFor();
+ assert.equal(await events.count(),0);
  mode='error';await page.locator('#refresh').click();await page.locator('#status').filter({hasText:'D1 unavailable'}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);
  mode='anonymous';await page.locator('#refresh').click();await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.locator('#tasks article').count(),0);
  mode='delayed';

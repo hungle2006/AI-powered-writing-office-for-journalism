@@ -89,8 +89,8 @@ details[open]>.task-summary::after{content:'−'}
 .usage-facts{grid-template-columns:repeat(3,minmax(0,1fr))}
 .task-error{display:flex;align-items:center;gap:.42rem .65rem;flex-wrap:wrap;border-left:2px solid var(--warm);padding:.45rem .6rem;background:#3b302b;color:var(--warm)}
 .task-error code{overflow-wrap:anywhere}
-#task-pages{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.55rem;align-items:center;text-align:center;margin-top:.72rem}
-#task-pages button{font-size:.85rem;padding-inline:.1rem}
+:is(#task-pages,#cm-event-pages){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.55rem;align-items:center;text-align:center;margin-top:.72rem}
+:is(#task-pages,#cm-event-pages) button{font-size:.85rem;padding-inline:.1rem}
 .foldout+.foldout{margin-top:.5rem}
 .foldout{border:1px solid var(--line);border-radius:.65rem;background:var(--inset);padding:.08rem .65rem .1rem}
 .foldout summary,.knowledge summary{align-content:center;cursor:pointer;min-height:44px;font-weight:650;color:var(--lavender);overflow-wrap:anywhere}
@@ -111,3 +111,12 @@ details[open]>.task-summary::after{content:'−'}
 @media(max-width:420px){.topbar-inner,main{width:calc(100% - 1.25rem)}.filters,.task-facts{grid-template-columns:minmax(0,1fr)}.profile-head>.button{flex-basis:100%}.usage-facts{gap:.3rem}.fact{padding:.45rem}.fact dt{font-size:.72rem}}
 
 #cm-controls{display:grid;gap:.65rem;min-width:0}#cm-controls[hidden]{display:none}#cm-controls pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}#cm-controls .foldout>label{margin-top:.65rem}textarea{resize:vertical;min-height:7rem}
+
+#cm-events{list-style:none;display:grid;gap:.45rem;padding:0;margin:.55rem 0 0}
+#cm-events li{min-width:0;padding:.6rem .7rem;border:1px solid var(--line);border-radius:.65rem;background:var(--panel);overflow-wrap:anywhere}
+#cm-events li header{display:flex;justify-content:space-between;align-items:baseline;gap:.32rem .7rem;flex-wrap:wrap}
+#cm-events time,#cm-events .muted,#cm-event-status,#cm-recommendations{font-size:.86rem}
+#cm-events li .foldout{margin-top:.42rem}
+#cm-events pre{margin:.35rem 0 0;font-size:.78rem}
+#cm-recommendations{margin-top:.9rem;border-top:1px solid var(--line);padding-top:.65rem}
+#cm-actions{margin:.35rem 0 0;padding-inline-start:1.15rem;color:var(--muted)}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>Trung tâm Điều phối · AI Writing Office</title>
-  <link rel="stylesheet" href="./intelligence.css?v=sessions-workbench-4">
+  <link rel="stylesheet" href="./intelligence.css?v=sessions-workbench-5">
 </head>
 <body>
 <a class="skip" href="#main">Đến nội dung chính</a>
@@ -68,7 +68,7 @@
         <section class="panel" aria-labelledby="profile-title"><h2 id="profile-title">Hồ sơ và quyền hạn</h2><div id="profile"></div></section>
         <section class="panel" aria-labelledby="communication-title">
           <h2 id="communication-title">Phiên và bàn giao công việc</h2>
-          <p>Chỉ đọc các bước của nhân sự đang xem. Bàn giao theo phụ thuộc đã lưu, không mở toàn bộ lịch sử của nhân sự khác.</p>
+          <p>Phiên chỉ hiện các bước của nhân sự đang xem và bàn giao theo phụ thuộc đã lưu. Nhật ký tổng hợp sự kiện của quy trình đã chọn.</p>
           <button id="cm-open" type="button">Mở quản lý phiên</button><p id="cm-status" role="status"></p>
           <div id="cm-controls" hidden>
             <label for="cm-workflow">Quy trình đã lưu</label><select id="cm-workflow"></select>
@@ -84,7 +84,19 @@
               <label class="consent"><input id="dg-consent" type="checkbox"><span>Tôi đồng ý thêm đúng bước, nhân sự, công cụ và tham số đang hiển thị. Chưa cấp quyền chạy.</span></label>
               <button id="dg-save" type="button" disabled>Lưu phân công</button>
             </details>
-            <details class="foldout"><summary>Sự kiện và đề xuất xử lý</summary><p>Nhật ký giữ tối đa 7 ngày và 20.000 sự kiện mỗi tài khoản. Không phục dựng sự kiện trước khi bật nhật ký.</p><div id="cm-actions"></div><pre id="cm-events" tabindex="0" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:26rem;overflow:auto"></pre></details>
+            <details class="foldout"><summary>Sự kiện và đề xuất xử lý</summary>
+              <p>Hiện tối đa 200 sự kiện mới nhất của quy trình. Hệ thống giữ nhật ký tối đa 7 ngày và 20.000 sự kiện mỗi tài khoản.</p>
+              <p id="cm-event-status" role="status"></p>
+              <ol id="cm-events" aria-label="Các sự kiện đã ghi"></ol>
+              <nav id="cm-event-pages" aria-label="Phân trang sự kiện" hidden>
+                <button id="cm-event-prev" type="button" aria-label="Trang sự kiện trước">‹ Trước</button>
+                <span id="cm-event-page" role="status"></span>
+                <button id="cm-event-next" type="button" aria-label="Trang sự kiện sau">Sau ›</button>
+              </nav>
+              <section id="cm-recommendations" aria-labelledby="cm-recommendations-title" hidden>
+                <h3 id="cm-recommendations-title">Gợi ý xử lý</h3><ul id="cm-actions"></ul>
+              </section>
+            </details>
           </div>
         </section>
         <section class="panel" aria-labelledby="skill-title"><h2 id="skill-title">Kho kỹ năng có kiểm định</h2><p>Thủ tục khai báo dùng công cụ hiện có. Không chạy script. Mỗi phiên bản cần kiểm định, phê duyệt rồi kích hoạt riêng; hỗ trợ đánh giá thống kê mô tả ngoại tuyến trước.</p><button id="sk-open" type="button">Mở kho kỹ năng</button><p id="sk-status" role="status"></p><div id="sk-controls" hidden><label for="sk-project">Dự án</label><select id="sk-project"></select><button id="sk-refresh" type="button">Đọc lại</button><button id="sk-new" type="button">Soạn ứng viên</button><label for="sk-experience">Mã kinh nghiệm đã tính lại trong dự án</label><input id="sk-experience" maxlength="36"><button id="sk-from-experience" type="button">Đề xuất từ kinh nghiệm</button><section id="sk-editor" hidden><label for="sk-scope">Phạm vi nhân sự</label><select id="sk-scope"><option value="">Chọn nhân sự hoặc dùng chung</option></select><label for="sk-body">Nội dung thủ tục JSON hoặc SKILL.md đã xuất</label><textarea id="sk-body" rows="12" maxlength="12000" style="width:100%"></textarea><button id="sk-import" type="button">Đọc bản nhập</button><label><input id="sk-save-consent" type="checkbox"> Tôi đã đọc và đồng ý lưu đúng nội dung này ở trạng thái Candidate.</label><button id="sk-save" type="button">Lưu ứng viên</button></section><div id="sk-rows"></div><details><summary>Nhật ký kỹ năng từ D1</summary><pre id="sk-events" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div></section>
@@ -105,6 +117,6 @@
     </section>
   </div>
 </main>
-<script type="module" src="./intelligence.mjs?v=sessions-events-1"></script>
+<script type="module" src="./intelligence.mjs?v=sessions-events-2"></script>
 </body>
 </html>
