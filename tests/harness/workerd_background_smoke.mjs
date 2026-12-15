@@ -431,6 +431,44 @@ try{
  await pulse();assert.equal(deliveries.length,beforeModel+1,'Claimed model receipt must never wake again');
  console.log('PASS optional exact model capsule, Cron-only single candidate, encrypted vault binding and shared provider admission on workerd/D1 (no inference)');
 
+ // Simulate a timeout followed by a delayed authoritative ledger receipt,
+ // then drop the Harness completion acknowledgement by restarting workerd.
+ const modelNode=async token_hash=>{
+  const response=await send({action:'ai_workflow_runtime_get',token_hash,workflow_id:modelId});
+  assert.equal(response.status,200);
+  return (await response.json()).workflow.nodes[0];
+ };
+ await q('UPDATE ai_workflow_runtime_nodes SET expires_at=? WHERE owner_id=? AND workflow_id=? AND task_id=?',
+  Math.floor(Date.now()/1000)-1,owner,modelId,'draft');
+ const unknownDraft=await modelNode(ownerToken);
+ assert.equal(unknownDraft.state,'retryable_error');
+ assert.equal(unknownDraft.error_code,'outcome_unknown');
+ assert.equal(unknownDraft.result,null);
+ assert.equal(unknownDraft.attempts,1);
+ await pulse();assert.equal(deliveries.length,beforeModel+1);
+ const draft='Bản nháp đã lưu: 12 điểm phần trăm.';
+ const savedLedger=await scopedModel('ai_task_finish',{request_id:requestId,fingerprint:accountArgs.fingerprint,
+  lease:accountArgs.lease,status:'completed',draft,provider:'Groq',model:'fixture'});
+ assert.equal(savedLedger.status,'completed');
+
+ await mf.dispose();mf=startWorker();db=await mf.getD1Database('DB');worker=await mf.getWorker();
+ const [recoveredDraft, concurrentRead]=await Promise.all([modelNode(secondToken),modelNode(ownerToken)]);
+ assert.equal(recoveredDraft.state,'completed');
+ assert.equal(recoveredDraft.error_code,null,'A recovered draft cannot still be reported as outcome unknown');
+ assert.equal(recoveredDraft.attempts,1);
+ assert.equal(recoveredDraft.version,unknownDraft.version+1);
+ assert.deepEqual(recoveredDraft.result,{schema:'office.harness-result.v1',text:draft,provider:'Groq',model:'fixture',
+  recovered:true,verification:'draft_requires_human_review'});
+ assert.deepEqual(recoveredDraft.events.slice(0,-1),unknownDraft.events);
+ assert.equal(recoveredDraft.events.at(-1).state,'completed');
+ assert.deepEqual(concurrentRead,recoveredDraft);
+ assert.deepEqual(await modelNode(ownerToken),recoveredDraft);
+ assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM ai_provider_admissions WHERE owner_id=? AND request_id=?')
+  .bind(owner,requestId).first()).n,1);
+ await pulse();assert.equal(deliveries.length,beforeModel+1,'Recovery does not send another wake');
+ console.log('PASS recovered model draft replaces the current timeout state after workerd restart (fixture ledger, no inference)');
+
+
 } finally{
  try{await mf?.dispose();}finally{rmSync(persistence,{recursive:true,force:true});}
 }
