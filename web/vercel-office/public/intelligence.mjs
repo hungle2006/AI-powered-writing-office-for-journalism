@@ -82,11 +82,62 @@ $('experience-save').onclick = async () => {
   }
 };
 
+const EVENT_TITLES = new Map([
+  ['task.created','Đã tạo bước'],['task.started','Đã bắt đầu'],['task.completed','Đã hoàn tất bước'],
+  ['task.failed','Bước gặp lỗi'],['task.blocked','Bước đang bị giữ'],['approval.granted','Đã ghi nhận quyền chạy'],
+  ['agent.delegated','Đã thêm bước bàn giao'],['agent.handoff','Đã ghi nhận bàn giao'],
+  ['provider.rate_limited','Nhà cung cấp giới hạn lượt gọi'],['quota.exhausted','Đã hết hạn mức'],
+  ['evidence.missing','Thiếu bằng chứng'],['review.failed','Kết quả cần rà soát'],
+  ['workflow.completed','Đã hoàn tất quy trình'],['experience.created','Đã ghi kinh nghiệm'],
+]);
+const ADVICE_LABELS = new Map([
+  ['finish','Quy trình đã hoàn tất.'],['pause','Xem bước bị giữ hoặc lỗi trước khi tiếp tục.'],
+  ['evaluate_result','Chờ kết quả của bước đang chạy.'],
+  ['propose_plan_update','Cân nhắc bổ sung bằng chứng.'],
+  ['request_approval','Kiểm tra bước tiếp theo và duyệt nếu phù hợp.'],
+]);
+let journal = [], journalPage = 1;
+function renderJournal(){
+  const pages=Math.max(1,Math.ceil(journal.length/PAGE));
+  const first=(journalPage-1)*PAGE, list=$('cm-events');
+  list.start=first+1;
+  list.replaceChildren(...journal.slice(first,first+PAGE).map(event=>{
+    const row=el('li'), head=el('header'), time=showDate(event.timestamp);
+    head.append(el('strong',EVENT_TITLES.get(event.kind)||'Sự kiện đã ghi'));
+    if(time){
+      const stamp=el('time',time,'muted');
+      stamp.dateTime=new Date(event.timestamp*1000).toISOString();head.append(stamp);
+    }
+    row.append(head);
+    const agent=snapshot?.profiles.find(p=>p.agent_id===event.payload?.agent_id);
+    const summary=[event.task_id && 'Bước '+event.task_id,agent?.name].filter(Boolean).join(' · ');
+    if(summary)row.append(el('p',summary,'muted'));
+    row.append(foldout('Chi tiết sự kiện',el('pre',JSON.stringify(event,null,2))));
+    return row;
+  }));
+  $('cm-event-pages').hidden=pages===1;
+  $('cm-event-page').textContent=pages===1?'':'Trang '+journalPage+'/'+pages;
+  $('cm-event-prev').disabled=journalPage<=1;
+  $('cm-event-next').disabled=journalPage>=pages;
+}
+function resetJournal(message=''){
+  journal=[];journalPage=1;renderJournal();$('cm-event-status').textContent=message;
+  $('cm-actions').replaceChildren();$('cm-recommendations').hidden=true;
+}
+function turnJournal(delta,previous,next){
+  if(previous.disabled)return;
+  journalPage+=delta;renderJournal();
+  if(previous.disabled)next.focus();
+}
+$('cm-event-prev').onclick=()=>turnJournal(-1,$('cm-event-prev'),$('cm-event-next'));
+$('cm-event-next').onclick=()=>turnJournal(1,$('cm-event-next'),$('cm-event-prev'));
+
 let communication = null, communicationEpoch = 0, communicationBusy = false;
 function clearCommunication() {
   communicationEpoch++; communication = null; communicationBusy = false;
   $('cm-controls').hidden = true; $('cm-status').textContent = '';
-  for (const id of ['cm-workflow','cm-sessions','cm-inbox','cm-events','cm-actions','dg-source','dg-receiver','dg-tool']) $(id).replaceChildren();
+  for (const id of ['cm-workflow','cm-sessions','cm-inbox','dg-source','dg-receiver','dg-tool']) $(id).replaceChildren();
+  resetJournal();
   $('dg-parameters').value = ''; $('dg-reason').value = ''; $('dg-consent').checked = false; $('dg-save').disabled = true;
 }
 const commCall = (action,fields,valid) => api({action:'ai_account_harness_'+action,...fields},valid);
@@ -101,7 +152,7 @@ async function readCommunication(){
   if(communicationBusy||!snapshot||!$('cm-workflow').value)return;
   const epoch=++communicationEpoch,owner=snapshot.owner_id,role=selected,workflow_id=$('cm-workflow').value;
   const valid=()=>epoch===communicationEpoch&&snapshot?.owner_id===owner&&selected===role;
-  communication=null;communicationBusy=true;delegationControls();$('cm-status').textContent='Đang đọc phiên và nhật ký D1…';
+  communication=null;communicationBusy=true;delegationControls();resetJournal('Đang đọc nhật ký…');$('cm-status').textContent='Đang đọc phiên và nhật ký D1…';
   try{
     const results=await Promise.allSettled([commCall('sessions',{workflow_id,agent_id:role},valid),commCall('events',{workflow_id},valid)]);
     if(!valid())return;
@@ -117,10 +168,13 @@ async function readCommunication(){
     for(const m of inbox){const body=el('pre',JSON.stringify(m,null,2));body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';$('cm-inbox').append(foldout(m.sender+' → '+m.receiver+' · '+m.source_task_id+' → '+m.task_id,body));}
     $('dg-source').replaceChildren(new Option('Chọn bước gửi',''),...sessions.flatMap(s=>s.tasks).map(t=>new Option(t.task_id,t.task_id)));
     $('dg-receiver').replaceChildren(new Option('Chọn nhân sự',''),...snapshot.profiles.filter(p=>p.agent_id!==role).map(p=>new Option(p.name,p.agent_id)));receiverTools();
-    $('cm-actions').replaceChildren();
-    if(results[1].status==='fulfilled'&&results[1].value){
-      const events=results[1].value.events||[];$('cm-events').textContent=JSON.stringify(results[1].value,null,2);
-      const suggestions=new Set(events.map(e=>({
+    const report=results[1].status==='fulfilled'?results[1].value:null;
+    if(report?.schema==='office.runtime-events.v1'&&Array.isArray(report.events)){
+      journal=report.events.filter(event=>event&&typeof event.kind==='string').slice(0,200);
+      renderJournal();
+      $('cm-event-status').textContent=journal.length?
+        'Đã đọc '+digits.format(journal.length)+' sự kiện, mới nhất trước.':'Chưa có sự kiện đã ghi trong quy trình này.';
+      const suggestions=new Set(journal.map(e=>({
         'evidence.missing':'Có checkpoint thiếu bằng chứng: chuẩn bị truy vấn bổ sung trong Harness.',
         'review.failed':'Có kết quả rà soát cần kiểm tra trước khi xuất bản.',
         'provider.rate_limited':'Provider chạm hạn mức: kiểm tra quota, không tự gọi lại.',
@@ -129,11 +183,13 @@ async function readCommunication(){
         'task.completed':'Checkpoint mới có thể được đề xuất thành kinh nghiệm; cần xác minh riêng.',
         'skill.revoked':'Kỹ năng đã thu hồi: dữ liệu chuẩn bị cũ phải được xem lại.',
       })[e.kind]).filter(Boolean));
-      for(const text of suggestions)$('cm-actions').append(el('p','Nhật ký: '+text));
-      const automation=results[1].value.automation;if(automation)$('cm-actions').append(el('p','Đánh giá trạng thái hiện tại: '+automation.next_action+' · Không cấp quyền thực thi.'));
-    }else $('cm-events').textContent=results[1].reason?.message||'Nhật ký chưa khả dụng.';
+      for(const text of suggestions)$('cm-actions').append(el('li',text));
+      const advice=ADVICE_LABELS.get(report.automation?.next_action);
+      if(advice)$('cm-actions').append(el('li',advice+' Gợi ý này không cấp quyền chạy.'));
+      $('cm-recommendations').hidden=!$('cm-actions').childElementCount;
+    }else resetJournal(results[1].reason?.message||'Nhật ký chưa khả dụng.');
     $('cm-status').textContent='Đã đọc '+sessions.length+' phiên của '+role+' và '+inbox.length+' bàn giao từ các bước phụ thuộc. Không gọi AI hoặc phát lại tác vụ.';
-  }catch(e){if(valid())$('cm-status').textContent=e.message;}
+  }catch(e){if(valid()){resetJournal();$('cm-status').textContent=e.message;}}
   finally{if(valid()){communicationBusy=false;delegationControls();}}
 }
 $('cm-open').onclick=async()=>{
@@ -147,7 +203,7 @@ $('cm-open').onclick=async()=>{
   }catch(e){if(valid())$('cm-status').textContent=e.message;}finally{if(valid())communicationBusy=false;}
 };
 $('cm-read').onclick=readCommunication;
-$('cm-workflow').onchange=()=>{communication=null;communicationEpoch++;communicationBusy=false;$('cm-sessions').replaceChildren();$('cm-inbox').replaceChildren();$('cm-events').textContent='';$('cm-actions').replaceChildren();$('dg-consent').checked=false;delegationControls();};
+$('cm-workflow').onchange=()=>{communication=null;communicationEpoch++;communicationBusy=false;$('cm-sessions').replaceChildren();$('cm-inbox').replaceChildren();resetJournal();$('dg-consent').checked=false;delegationControls();};
 for(const id of ['dg-source','dg-tool','dg-parameters','dg-reason'])$(id).addEventListener('input',()=>{$('dg-consent').checked=false;delegationControls();});
 $('dg-receiver').onchange=receiverTools;$('dg-consent').onchange=delegationControls;
 $('dg-save').onclick=async()=>{
