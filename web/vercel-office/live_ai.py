@@ -130,6 +130,14 @@ def validate_slot(s):
  return (p,m,c)
 def diagnostic_report(diag,start,code):
  return {**diag,"code":code,"elapsed_ms":max(0,min(300000,round((time.monotonic()-start)*1000)))}
+# Only fixed categories from google.rpc.Code are retained. Provider messages
+# and details can contain request data and must stay out of saved receipts.
+GEMINI_STREAM_ERROR_STATUS = frozenset({
+ "CANCELLED","UNKNOWN","INVALID_ARGUMENT","DEADLINE_EXCEEDED","NOT_FOUND",
+ "ALREADY_EXISTS","PERMISSION_DENIED","RESOURCE_EXHAUSTED","FAILED_PRECONDITION",
+ "ABORTED","OUT_OF_RANGE","UNIMPLEMENTED","INTERNAL","UNAVAILABLE","DATA_LOSS",
+ "UNAUTHENTICATED",
+})
 def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,assisted=False):
  # Model path is a single resource segment, never an arbitrary URL.
  model=slot[1].removeprefix("models/")
@@ -152,7 +160,17 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
   nonlocal size,reason,published,last_publish,first_text_measured
   usable=False
   j=json.loads(raw)
-  if not isinstance(j,dict) or "error" in j:fail(502,"Gemini trả lỗi trong luồng","stream_error")
+  if not isinstance(j,dict):fail(502,"Phản hồi Gemini không hợp lệ","invalid_response")
+  if "error" in j:
+   error=j["error"]
+   if isinstance(error,dict):
+    upstream_code=error.get("code")
+    upstream_status=error.get("status")
+    if type(upstream_code) is int and 400<=upstream_code<=599:diag["stream_error_http_code"]=upstream_code
+    if isinstance(upstream_status,str) and upstream_status in GEMINI_STREAM_ERROR_STATUS:diag["stream_error_status"]=upstream_status
+   # Outer HTTP 200 is only the stream handshake. Keep the operation
+   # unresolved: an inner status (including 429) must not enable fallback.
+   fail(502,"Gemini trả lỗi trong luồng; không tự gửi lại","stream_error")
   feedback=j.get("promptFeedback")
   if isinstance(feedback,dict) and feedback.get("blockReason"):fail(502,"Gemini chặn yêu cầu","content_filter")
   u=j.get("usageMetadata")
