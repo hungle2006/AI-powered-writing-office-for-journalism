@@ -28,40 +28,39 @@ try{
    page.on('request',r=>{if(/\/(?:characters|textures|room|details)\//.test(new URL(r.url()).pathname))heavy++});
    await page.route('**/app.mjs?*',async route=>{imports++;await route.fulfill({contentType:'text/javascript',body:'window.fixtureOfficeLoaded=true;'})});
    if(!process.env.OFFICE_AGENT_READER_ONLY) {
-    // The Vercel root redirect is checked above. Test the same static entry and
-    // keep this fixture server's existing / mapping for the workspace tests.
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.goto(origin+'/start.html',{waitUntil:'load'});
     assert.equal(await page.getByRole('heading',{level:1}).count(),1);
-    assert.equal(await page.locator('#dashboard-tab').count(),0,'the Start screen is outside the workspace');
+    assert.equal(await page.locator('#dashboard-tab, #motion, video').count(),0);
+    const floors=page.locator('#floors .floor');
+    assert.equal(await floors.count(),7);
+    await floors.first().click();
+    assert.equal(await floors.first().getAttribute('aria-pressed'),'true');
+    await floors.first().press('Enter');
+    assert.equal(await floors.first().getAttribute('aria-pressed'),'false');
     const start=await page.evaluate(()=>{
-     const art=document.querySelector('.arrival-hero img'),alternate=document.querySelector('.arrival-alternate');
-     const links=[...document.querySelectorAll('a[href$="#dashboard"]')];
-     return {art:art.currentSrc,loaded:art.complete&&art.naturalWidth>0,
-      motion:getComputedStyle(alternate).animationName,overflow:document.documentElement.scrollWidth-innerWidth,
-      external:performance.getEntriesByType('resource').some(r=>!r.name.startsWith(location.origin+'/')),
-      targets:links.map(a=>({url:a.getAttribute('href'),height:a.getBoundingClientRect().height}))};
+     const hero=document.querySelector('.hero').getBoundingClientRect();
+     const panel=document.querySelector('.architecture').getBoundingClientRect();
+     return {
+      overflow:document.documentElement.scrollWidth-innerWidth,
+      desktopGap:panel.left-hero.right,
+      cta:document.querySelector('#start').getBoundingClientRect().height,
+      renderer:window.__towerDiagnostics?.renderer??'unavailable',
+      palette:window.__towerDiagnostics?.palette,
+      introSeconds:window.__towerDiagnostics?.introMotionSeconds,
+     };
     });
-    assert.ok(start.loaded);
-    assert.equal(start.art,origin+(viewport.width<=720?'/start-room-640.webp':'/start-room-1440.webp'));
-    assert.equal(start.motion,'none');
-    assert.ok(start.overflow<=2,'Start overflow '+JSON.stringify({viewport,start}));
-    assert.equal(start.external,false,'Start keeps media and fonts on the same origin');
-    assert.equal(start.targets.length,3);
-    assert.ok(start.targets.every(x=>x.url==='./index.html#dashboard'&&x.height>=44));
+    assert.ok(start.overflow<=2&&start.cta>=44);
+    if(viewport.width>=1024)assert.ok(start.desktopGap>=100,'leave room for the tower, not overlapping cards');
+    if(start.renderer!=='unavailable'){
+     assert.equal(start.palette,'powder-pink');
+     assert.ok(start.introSeconds<5,'without a pause button, automatic ambient motion is brief');
+    }
     if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});
-    await page.locator('.arrival-secondary').click();
-    assert.equal(new URL(page.url()).hash,'#kham-pha');
-    assert.equal(await page.locator('#dashboard-tab').count(),0);
-    await page.locator('.arrival-primary').click();
+    await page.getByRole('button',{name:'Vào Tổng quan'}).click();
     await page.waitForURL('**/index.html#dashboard');
     await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
     assert.equal(imports,0);
-    if(viewport.width===320) {
-     await page.goto(origin+'/start.html#writing',{waitUntil:'commit'});
-     await page.waitForURL('**/index.html#writing');
-     await page.locator('#writing-panel').waitFor({state:'visible'});
-    }
     await page.emulateMedia({reducedMotion:null});
    }
    if(viewport.width>=1024 && !process.env.OFFICE_AGENT_READER_ONLY){
