@@ -286,14 +286,29 @@ def observe(wf):
                                              and type(v) is int and v >= 0}})
     gaps = [o['task_id'] for o in observations if any(
         m in o['missing'] for m in ('no_matching_evidence', 'no_matching_metadata'))]
-    # A planned second round is already the bounded response to a first-round gap.
-    # Keep each empty-round warning, but don't tell the owner to recreate a viable plan.
-    round_ids = {'native_search', 'native_search_followup'}
-    rounds = {o['task_id']: o for o in observations if o['task_id'] in round_ids and o['tool'] == 'native_search'}
-    viable_followup = (set(rounds) == round_ids and set(gaps) <= round_ids and (
-        rounds['native_search_followup']['state'] in ('queued', 'waiting_dependency', 'waiting_approval') or
-        any(o['state'] == 'completed' and o['task_id'] not in gaps for o in rounds.values())
-    ))
+    # Do not replace a plan while its explicitly linked follow-up can still
+    # fill a gap. Keep each empty-round warning, even after another round succeeds.
+    first_id = 'native_search'
+    by_id = {o['task_id']: o for o in observations}
+    first = by_id.get(first_id)
+    linked_followups = []
+    if first and first['tool'] == 'native_search':
+        for n in wf['nodes']:
+            spec = n.get('input') or {}
+            params = spec.get('parameters') or {}
+            if n['kind'] != 'tool' or spec.get('deps') != [first_id]:
+                continue
+            followup_id = n['task_id']
+            if ((followup_id, n['tool']) == ('native_search_followup', 'native_search')
+                    or ((followup_id, n['tool']) == ('ncbi_followup', 'evidence')
+                        and params.get('pmc_provider') == 'ncbi'
+                        and params.get('approved_destination') == PMC_DESTINATION)):
+                linked_followups.append(by_id[followup_id])
+    viable_followup = any(
+        set(gaps) <= {first_id, followup['task_id']} and (
+            followup['state'] in ('queued', 'waiting_dependency', 'waiting_approval') or
+            any(o['state'] == 'completed' and o['task_id'] not in gaps for o in (first, followup))
+        ) for followup in linked_followups)
     action = ('pause' if wf['control'] != 'queued' or (wf.get('execution_policy') or {}).get('expired') or
               any(o['state'] in ('failed', 'retryable_error') for o in observations) else
               'evaluate_result' if any(o['state'] in ACTIVE for o in observations) else
