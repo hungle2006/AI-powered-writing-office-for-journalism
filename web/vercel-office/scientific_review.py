@@ -8,7 +8,12 @@ SOURCE_REF = re.compile(r"\[(S\d+)\]")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 NUMBER = re.compile(r"\d")
 # Do not assume dot/comma conventions or convert numeric values between units.
-VALUE = re.compile(r"(?<![\w.,])[+−-]?\d+(?:[.,/]\d+)*(?:[ \u00a0]*%)?(?![\w]|[.,/]\d)")
+# Leading-dot decimals are literal spellings, not aliases for zero-prefixed
+# values. Don't recover them from inside identifiers or other numeric tokens.
+VALUE = re.compile(
+    r"(?:(?<![\w.,])[+−-]?\d+(?:[.,/]\d+)*|(?<![\w.,/+−-])[+−-]?\.\d+)"
+    r"(?:[ \u00a0]*%)?(?![\w]|[.,/]\d)"
+)
 LIST_PREFIX = re.compile(r"^\s*\d+[.)]\s+")
 # Only explicit, allowlisted forms. In particular, "năm 2024" introduces a
 # calendar year and is not a duration unit suffix.
