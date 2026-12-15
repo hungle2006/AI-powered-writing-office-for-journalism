@@ -10,7 +10,7 @@ import re
 import unicodedata
 from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v4"
+POLICY = "office.knowledge-passage-bm25.v5"
 MAX_PASSAGE = 500
 # Query admission is bounded to 180 Unicode characters by scientific_runtime.
 # Retain complete words across windows so a searchable phrase is not lost at a seam.
@@ -19,7 +19,7 @@ MAX_HITS = 10
 _BLOCK = re.compile(r"[^\n\r]+")
 _NONSPACE = re.compile(r"\S+")
 _WORD = re.compile(r"[^\W_]+")
-# Match exact signed/compound numerals without interpreting separators or units.
+# Match complete unsigned, signed and compound numerals without interpreting separators or units.
 _NUMERIC_LITERAL = re.compile(r"(?<!\w)(?<!\d[.,/])(?<![+−-])[+−-]?\d+(?:[.,/]\d+)*(?![\w]|[.,/]\d)")
 _K1 = 1.2
 _B = 0.75
@@ -136,7 +136,7 @@ def retrieve_passages(sources, query):
         return None
     term_set = set(terms)
     numeric_terms = {term for term in terms if term.isdigit()}
-    exact_numbers = {value for value in _NUMERIC_LITERAL.findall(query) if not value.isdigit()}
+    exact_numbers = set(_NUMERIC_LITERAL.findall(query))
     seeking_absence = bool(_ABSENCE_QUERY.search(" ".join(_terms(query))))
     matches = []
     doc_freq = Counter()

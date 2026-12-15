@@ -135,6 +135,21 @@ class KnowledgeRelevanceTests(unittest.TestCase):
                 KnowledgePassageTests().assert_receipt(hits[0], exact)
                 self.assertEqual(retrieve_passages([("S2", "", distractor)], query), [])
 
+    def test_unsigned_integer_is_not_a_fragment_of_another_number(self):
+        cases = [
+            ("temperature 12", "Temperature was 12.", "Temperature was −12."),
+            ("temperature 12", "Temperature was 12.", "Temperature was +12."),
+            ("lượng mưa 12", "Lượng mưa đạt 12 mm.", "Lượng mưa đạt 12,5 mm."),
+            ("outcomes 12", "Outcomes: 12 of 24.", "Outcomes: 12/24."),
+            ("coverage 12", "Coverage was 12%.", "Coverage was 12.000%."),
+        ]
+        for query, exact, distractor in cases:
+            with self.subTest(query=query, distractor=distractor):
+                hits = retrieve_passages([("S2", "", distractor), ("S1", "", exact)], query)
+                self.assertEqual([h["source_id"] for h in hits], ["S1"])
+                KnowledgePassageTests().assert_receipt(hits[0], exact)
+                self.assertEqual(retrieve_passages([("S2", "", distractor)], query), [])
+
     def test_long_bilingual_excerpt_and_absence_keep_exact_source_receipts(self):
         text = 'Nội dung ngoài phạm vi.\n' * 60 + '🙂 Tán cây trong khu dân cư đạt 24% năm 2024.'
         hits = retrieve_passages([('S9', 'Báo cáo', text)], 'tree canopy residential 2024')

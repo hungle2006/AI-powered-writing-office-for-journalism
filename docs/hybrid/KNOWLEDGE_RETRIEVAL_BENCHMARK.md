@@ -1,5 +1,31 @@
 # Knowledge relevance and abstention
 
+## V5: exact unsigned integers too
+
+V4 required a complete literal only for signed or compound numbers in the
+query. V5 extends that check to standalone unsigned integers. A query for
+`12` does not accept the digit fragment in `−12`, `+12`, `12,5`,
+`12/24` or `12.000`. If a passage also contains a separate literal
+`12`, it can still be returned as a candidate: this is not claim alignment.
+The policy does not equate numeric spellings, infer units, or parse every
+date, range or thousands separator. Stored sources and receipt coordinates
+are unchanged.
+
+In five paired regression cases, V4 returned a distractor alongside the
+labeled passage; V5 kept the labeled passage only and returned no hit for
+the distractor alone. The existing 20 authored bilingual cases had unchanged
+retrieval counts: 16/16 answerable queries hit Top 1, with three distractors
+in the combined Top 3 and 0/4 no-answer queries returning hits. These results
+are fixture evidence, not live research accuracy. In one 40-sample local
+CPU run V4→V5 P50 was 11.711→13.558 ms and P95 17.408→23.768 ms; do not
+claim a speedup from this precision fix.
+
+```sh
+git show 00701903f2730d9517b315b0014082c28acc3752:web/vercel-office/scientific_knowledge.py > /tmp/office-knowledge-v4.py
+python web/vercel-office/benchmark_knowledge_quality.py --baseline /tmp/office-knowledge-v4.py
+python -m unittest discover -s web/vercel-office -p test_scientific_knowledge.py
+```
+
 ## V4: exact signed and compound numerals
 
 V4 keeps the v3 lexical ranking for eligible passages. A standalone signed
