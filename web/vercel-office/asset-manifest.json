@@ -408,8 +408,8 @@
     },
     {
       "path": "harness-citation-review.mjs",
-      "size": 20804,
-      "sha1": "6d1b464ee581713422893dd7a9fe1680f0176410"
+      "size": 22604,
+      "sha1": "1d11fbce315d5ab275ebb4091356a7673c6f2612"
     },
     {
       "path": "harness-entry.mjs",
@@ -428,18 +428,18 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 49797,
-      "sha1": "e890e0edbdd56d05537c00f6542b97850ff3995e"
+      "size": 51646,
+      "sha1": "a3f64512e33d55f4e928d011ff94190d6841a282"
     },
     {
       "path": "harness.css",
-      "size": 18789,
-      "sha1": "211fb9cf97700be7080f40ae6c664745a24ab033"
+      "size": 19139,
+      "sha1": "5d83b7be38877abefc775828931365127b4fc322"
     },
     {
       "path": "harness.html",
       "size": 23856,
-      "sha1": "64d70f7d50841f51adae8e7431a46da69be53d51"
+      "sha1": "773a1b4c010244789b34abfbf7c6399797fa9879"
     },
     {
       "path": "hybrid-analysis-worker.mjs",

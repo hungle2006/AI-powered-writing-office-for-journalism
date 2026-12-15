@@ -271,3 +271,8 @@
 .harness-repair-triage p{font-size:.8rem;line-height:1.55;margin:6px 0}
 .harness-repair-triage ul{display:grid;gap:8px;padding-inline-start:18px}
 .harness-repair-triage li strong{color:var(--text,#edf4ff);font-size:.84rem}
+
+.harness-repair-form{margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--input)}
+.harness-repair-form label{display:grid;gap:6px;margin:8px 0;font-size:.8rem}
+.harness-repair-form input{width:100%;min-width:0;box-sizing:border-box}
+.harness-repair-form button{width:100%;min-height:44px;white-space:normal}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts,repairTriage} from './public/harness-citation-review.mjs';
+import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts,repairTriage,repairEvidenceRequest} from './public/harness-citation-review.mjs';
 
 const id='web-'+'a'.repeat(24)+'-0', other='web-'+'b'.repeat(24)+'-1';
 const row={evidence_id:id,excerpt:'literal excerpt',verification:'retrieved_not_fact_verified',body_sha256:'c'.repeat(64),url:'https://example.org/',title:'Example'};
@@ -163,4 +163,13 @@ test('repair queue renders advisory scoped rows and clears on opening another ch
  assert.match(txt,/chưa cấp quyền chạy, chưa sửa bản thảo/);
  assert.equal(renderCheckpointReview(root,{}),false);
  assert.equal(root.children.length,0);
+});
+
+test('repair evidence request only allows explicit local query and permitted specialist',()=>{
+ const group={agent:'sofia',lines:[1,3,5,7,9,11,13,15,17]};
+ assert.deepEqual(repairEvidenceRequest(group,'  giáo dục AI  '),{receiver:'sofia',tool:'evidence',parameters:{query:'giáo dục AI'},reason:'Rà soát bằng chứng · dòng 1, 3, 5, 7, 9, 11, 13, 15…'});
+ for(const query of ['', 'x'.repeat(181),'a\nb',null])assert.equal(repairEvidenceRequest(group,query),null);
+ assert.equal(repairEvidenceRequest({...group,agent:'eva'},'a'),null);
+ assert.equal(repairEvidenceRequest({...group,lines:[0]},'a'),null);
+ assert.equal(repairEvidenceRequest({...group,agent:'kai'},'nguồn').receiver,'kai');
 });

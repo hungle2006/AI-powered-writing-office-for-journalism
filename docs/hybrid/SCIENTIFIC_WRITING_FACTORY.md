@@ -20,3 +20,7 @@ The existing review checkpoint already contains citation warnings, numeric trace
 No new request, persistence, model prompt, grant, workflow node, or checkpoint schema is created by the queue. This preserves prior approval, checkpoint budgets, output token budgets, and model routes. No automatically written or submitted article is introduced. P1 is an advisory increment, not a completed targeted revision runtime. The later phases remain subject to implementation and real acceptance.
 
 Tests: JS routing and rendering fixtures; Harness browser reads saved reports without network calls. Fixture results are not production scientific or model benchmarks.
+
+## Follow-up: actual scoped evidence delegation
+
+When the reviewed checkpoint is completed, the same project revision and queued workflow remain current, the existing assisted limits permit an append, and the role/catalogue allows evidence lookup, the repair queue offers an explicit saved-source query for Sofia or Kai. It calls the existing owner-scoped delegate operation with the review task ID and exact workflow version. The Worker still checks communication capability, revision, role, budget and duplicate action. It only appends a tool node; no external search, provider request or draft write occurs. The owner must separately preview and approve the step. Unknown or stale outcomes require reconciliation, not replay. Completed or otherwise non-writable workflows stay read-only. Other review categories remain advisory; targeted AI revision needs a separate server-side exact-draft/patch contract.
