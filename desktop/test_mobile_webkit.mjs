@@ -104,7 +104,16 @@ try{
        y:scrollY,railX:rail.scrollLeft,shadow:getComputedStyle(rail).boxShadow};
      });
      await header.waitFor();
+     const scrollPadding=()=>page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
+     const fullPadding=await scrollPadding();
      const start=await navMetrics();
+     const stats=await page.locator('.dashboard-stats').evaluate(el=>{
+      const rows=[...el.children].map(card=>card.getBoundingClientRect().height);
+      return {rows,auto:getComputedStyle(el).gridAutoRows,cta:getComputedStyle(el.querySelector('#dashboard-empty-cta')).gridRowStart};
+     });
+     assert.equal(stats.auto,'auto','compact rows should size to their own content');
+     assert.equal(stats.cta,'4','first-draft action should not add an empty row');
+     assert.ok(stats.rows[2]<stats.rows[0]-10,'second stats row should not copy the first row height');
      if(process.env.OFFICE_CHROMIUM_PATH){
       // Chromium's device input exercises the native gesture path, not a synthetic DOM event.
       const input=await context.newCDPSession(page);
@@ -124,6 +133,10 @@ try{
      assert.ok(Math.abs(pinned.content-start.content)<=1&&Math.abs(pinned.head-start.head)<=1,'scroll shifted content layout');
      assert.equal(pinned.railX,start.railX,'vertical scroll shifted horizontal rail');
      assert.notEqual(pinned.shadow,start.shadow,'pinned header has no depth cue');
+     const pinnedPadding=await scrollPadding();
+     assert.ok(pinnedPadding>=pinned.top+60&&pinnedPadding<fullPadding-40,'focus offset must follow the visible rail');
+     await page.waitForFunction(()=>getComputedStyle(document.querySelector('header[data-rail-pinned]'),'::before').opacity==='1');
+     assert.equal(await header.evaluate(el=>getComputedStyle(el,'::before').pointerEvents),'none','top shade may not intercept navigation or gestures');
      assert.equal(await header.locator('.topright').evaluate(el=>getComputedStyle(el).opacity),'0');
      const help=header.locator('.topright summary');
      await page.keyboard.press('Tab');
@@ -140,6 +153,7 @@ try{
      assert.ok(Math.abs(returned.top-start.top)<=1,'rail did not return to normal layout');
      await page.emulateMedia({reducedMotion:'reduce'});
      assert.equal(await rail.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+     assert.equal(await header.evaluate(el=>getComputedStyle(el,'::before').transitionDuration),'0s');
      await page.emulateMedia({reducedMotion:'no-preference'});
     }
     if(viewport.width===390){
