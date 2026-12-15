@@ -87,9 +87,19 @@ def recorded_checkpoint_state(receipt,expected_state):
    return state
  return None
 
+def scoped_workflow_checkpoint(receipt,workflow_id,*,require_id=True):
+ """Hold one candidate when its Worker read cannot be bound to a checkpoint."""
+ wf=receipt.get('workflow') if isinstance(receipt,dict) else None
+ # The deterministic scoped Worker reply omits the redundant workflow ID.
+ require(isinstance(wf,dict) and wf.get('workflow_id',None if require_id else workflow_id)==workflow_id
+         and isinstance(wf.get('nodes'),list) and all(isinstance(node,dict) for node in wf['nodes']),
+         'Invalid background workflow checkpoint',409)
+ return wf
+
 def execute_background_model(owner,candidate,preview,scoped,env,clock,account,adapter):
  """Execute only the immutable payload under the Worker's exact scoped grant."""
- wf=scoped('ai_workflow_runtime_get',token_hash=None,workflow_id=candidate['workflow_id'])['workflow']
+ wid=candidate['workflow_id']
+ wf=scoped_workflow_checkpoint(scoped('ai_workflow_runtime_get',token_hash=None,workflow_id=wid),wid)
  node,payload,single,citations=background_models.validate(owner,candidate,preview,wf,account)
  lease=secrets.token_hex(32);phase=ROLE_PHASE[node['role']]
  phase='analyzing' if phase=='planning' else phase
@@ -336,7 +346,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
  role_context=d.get('role_context',False)
  require(type(role_context) is bool,'Chế độ lọc ngữ cảnh không hợp lệ')
  require(not role_context or env.get(harness_profiles.FLAG)=='1','Lọc ngữ cảnh theo vai trò chưa bật',409)
- wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
+ checkpoint=call('ai_workflow_runtime_get',workflow_id=wid)
+ wf=scoped_workflow_checkpoint(checkpoint,wid,require_id=False) if background else checkpoint['workflow']
  policy=wf.get('execution_policy') or {}
  single=policy.get('mode')=='assisted'
  require(not policy.get('expired'),'Đã hết thời gian bắt đầu bước mới',409)
