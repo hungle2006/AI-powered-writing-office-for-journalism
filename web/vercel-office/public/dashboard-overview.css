@@ -209,3 +209,12 @@
   #office-panel .overview-rev .dashboard-shortcut { grid-template-columns:28px minmax(0,1fr); }
   #office-panel .overview-rev .dashboard-shortcut .shortcut-arrow { display:none; }
 }
+
+/* Let each mobile stats row fit its own content; the first-draft link
+   must not add an empty track or stretch the following row. */
+@media (max-width:800px) and (min-height:501px) {
+  #office-panel .overview-rev .dashboard-stats { grid-auto-rows: auto; }
+  #office-panel .overview-rev .dashboard-stats article > #dashboard-empty-cta:not([hidden]) {
+    grid-row: 4 !important;
+  }
+}

@@ -26,9 +26,9 @@ if(nav){
    shell.toggleAttribute('data-portrait-rail',enabled());
    if(enabled()){
     const offset=nav.getBoundingClientRect().top-shell.getBoundingClientRect().top;
-    shell.style.setProperty('--studio-rail-offset',offset+'px');
-   }
-   shell.removeAttribute('data-rail-pinned');
+    document.documentElement.style.setProperty('--studio-rail-offset',offset+'px');
+   }else document.documentElement.style.removeProperty('--studio-rail-offset');
+   if(!enabled())shell.removeAttribute('data-rail-pinned');
    onScroll();
   };
   const railSize=new ResizeObserver(layout);

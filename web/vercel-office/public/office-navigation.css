@@ -344,6 +344,21 @@ html body[data-office-palette] > header.office-global-header > nav#office-global
  html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-portrait-rail]:has(>.topright :focus-visible,>.topright details[open]){
   top:var(--studio-header-inset,8px)!important;
  }
+ /* Keep focus/scrollIntoView below the compact rail, not the hidden brand row. */
+ html:has(body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-rail-pinned]):not(:has(header.office-global-header > .topright :focus-visible,header.office-global-header > .topright details[open])){
+  scroll-padding-top:calc(var(--studio-sticky-offset) - var(--studio-rail-offset,0px));
+ }
+ /* An independently animated, untouchable surface keeps the side gutters
+    quiet as cards pass under the pinned rail. It never changes geometry. */
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-portrait-rail]::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  inset:calc(var(--studio-rail-offset,0px) - var(--studio-header-inset,8px)) -9px -10px;
+  background:linear-gradient(var(--studio-bg,#101827) 72%,transparent);
+  opacity:0;transition:opacity 180ms ease-out;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-rail-pinned]:not(:has(>.topright :focus-visible,>.topright details[open]))::before{
+  opacity:1;
+ }
  /* Keep a few clipped pixels of the brand/help row from flashing above the rail.
     Keyboard focus and an open help panel still expose the original header. */
  html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-rail-pinned]:not(:has(>.topright :focus-visible,>.topright details[open])) > :is(.brand,.topright){
@@ -357,7 +372,11 @@ html body[data-office-palette] > header.office-global-header > nav#office-global
  }
 }
 @media(prefers-reduced-motion:reduce){
+ html body.editorial-studio > header.office-global-header[data-portrait-rail]::before,
  html body.editorial-studio > header.office-global-header[data-portrait-rail] > nav#office-global-nav.office-global-nav{
   transition:none!important;
  }
+}
+@media(forced-colors:active){
+ html body.editorial-studio > header.office-global-header[data-portrait-rail]::before{display:none}
 }
