@@ -223,8 +223,8 @@
     },
     {
       "path": "dashboard-overview.css",
-      "size": 10211,
-      "sha1": "50148cfec47cf83a38fc25fd17325920f13fa97b"
+      "size": 11281,
+      "sha1": "e34f48ae3e97f2f56360a22c8a24055eb009c3d5"
     },
     {
       "path": "details/atlas.glb",
@@ -503,8 +503,8 @@
     },
     {
       "path": "index.html",
-      "size": 26032,
-      "sha1": "19958185b4d4830d8f3c8bccb8ec63279e1ca0f7"
+      "size": 24760,
+      "sha1": "d012e512ba33e1e63ff6ad4b8e5d6803a694c67f"
     },
     {
       "path": "intelligence.css",
@@ -547,6 +547,11 @@
       "sha1": "86492602f81e143a5f26f07c6e80b0f6885eca61"
     },
     {
+      "path": "noa-point-data.mjs",
+      "size": 47642,
+      "sha1": "d19b69148e373b4cb4da8c8af5ac20e5eec89155"
+    },
+    {
       "path": "office-bootstrap.mjs",
       "size": 1526,
       "sha1": "0b30bca6532d28927edcfc8b844d1f0fedd977a1"
@@ -580,6 +585,11 @@
       "path": "office-task-status.mjs",
       "size": 3650,
       "sha1": "4512ead50d0dec9388744ef85d2d8c16c2066aed"
+    },
+    {
+      "path": "overview-noa.mjs",
+      "size": 4305,
+      "sha1": "5fee843005def4afc14d6e41339a697ca8d58c25"
     },
     {
       "path": "performance.css",
@@ -668,8 +678,8 @@
     },
     {
       "path": "start.html",
-      "size": 22721,
-      "sha1": "9ae898663d398355586693246e0385a9f95b809e"
+      "size": 24493,
+      "sha1": "64c16998c85896bbdff3a1ce3bede7f658ab3431"
     },
     {
       "path": "start.js",
