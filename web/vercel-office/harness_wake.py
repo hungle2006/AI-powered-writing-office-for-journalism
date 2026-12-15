@@ -11,6 +11,13 @@ PROTOCOL = "office.harness-wake.v1"
 MAX_BODY = 2048
 MAX_DRIFT = 60
 HEX = re.compile(r"[0-9a-f]{64}")
+CHECKPOINT_READS = frozenset(("ai_workflow_runtime_get", "get", "ai_workflow_runtime_background_payload"))
+TRANSIENT_READ_STATUS = frozenset((429, 502, 503))
+
+
+class CheckpointReadUnavailable(Exception):
+    def __init__(self, status):
+        self.status = status
 
 
 def verify(raw, stamp, signature, env, now):
@@ -42,14 +49,32 @@ def run(message, bridge, env, clock, account):
                 "Invalid background candidate")
         require((wid, task) not in keys, "Duplicate candidate")
         keys.add((wid, task))
-    out = []
+    out, read_failures = [], []
     for item in candidates:
+        claim_requested = False
+
         def scoped(op, **data):
-            return bridge("harness_background_scope", owner_id=owner, candidate=item, operation=op, data=data)
+            nonlocal claim_requested
+            if op == "ai_workflow_runtime_background_claim":
+                claim_requested = True
+            try:
+                return bridge("harness_background_scope", owner_id=owner, candidate=item, operation=op, data=data)
+            except (EngineProblem, account.Problem) as error:
+                # Only isolate failures of the pre-claim, read-only checks.
+                # Never retry a mutation whose acknowledgment may be lost.
+                if (not claim_requested and op in CHECKPOINT_READS
+                        and error.status in TRANSIENT_READ_STATUS):
+                    raise CheckpointReadUnavailable(error.status) from None
+                raise
         try:
             out.append(execute_background(owner, item, scoped, env, clock, account))
+        except CheckpointReadUnavailable as error:
+            read_failures.append(error.status)
+            out.append({"status": "held", "dispatched": False})
         except (EngineProblem, account.Problem) as error:
             if error.status not in (404, 409):
                 raise
             out.append({"status": "held", "dispatched": False})
+    if read_failures and not any(result["dispatched"] for result in out):
+        raise EngineProblem(read_failures[0], "Background checkpoints unavailable")
     return {"results": out}

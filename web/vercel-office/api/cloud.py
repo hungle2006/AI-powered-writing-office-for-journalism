@@ -373,7 +373,10 @@ class handler(BaseHTTPRequestHandler):
    raw=self.rfile.read(n)
    if len(raw)!=n:raise Problem(400,"Background wake rejected")
    verify(raw,stamps[0],signatures[0],os.environ,int(time.time()))
-   outcome=run(strict_json(raw),bridge,os.environ,time.time,account_ai)
+   def wake_bridge(action,**fields):
+    try:return bridge(action,**fields)
+    except Problem as e:raise account_ai.Problem(e.status,e.message) from None
+   outcome=run(strict_json(raw),wake_bridge,os.environ,time.time,account_ai)
   except (Problem,EngineProblem,account_ai.Problem) as e:
    status=e.status;outcome={"error":"Background wake held"}
   except (ValueError,TypeError,RecursionError):

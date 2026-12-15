@@ -557,6 +557,64 @@ class Harness(unittest.TestCase):
     self.assertEqual(nodes[1]['result']['scientific']['mean'],4)
     self.assertEqual(self.invocations,[])
 
+ def test_signed_wake_continues_after_one_transient_read_failure(self):
+  from harness_wake import run
+  for operation,status in (('ai_workflow_runtime_get',503),('get',502),('get',429)):
+   with self.subTest(operation=operation,status=status):
+    env,message=self.approved_statistics_batch()
+    calls=[]
+    def first_unavailable(action,**data):
+     key,op=data['candidate']['task_id'],data['operation']
+     calls.append((key,op))
+     if key=='a' and op==operation:raise account.Problem(status,'Fixture upstream unavailable')
+     return self.bridge(action,**data)
+    self.assertEqual(run(message,first_unavailable,env,lambda:NOW,account),{'results':[
+       {'status':'held','dispatched':False},{'status':'completed','dispatched':True}]})
+    self.assertEqual(calls.count(('a',operation)),1)
+    self.assertNotIn(('a','ai_workflow_runtime_background_claim'),calls)
+    nodes=self.api('get',workflow_id=self.wid)['workflow']['nodes']
+    self.assertEqual([n['attempts'] for n in nodes],[0,1])
+    self.assertIsNone(nodes[0]['result'])
+    self.assertEqual(nodes[1]['result']['scientific']['mean'],4)
+    self.assertEqual(self.invocations,[])
+
+ def test_signed_wake_reports_failure_if_all_checkpoint_reads_are_unavailable(self):
+  from harness_wake import run
+  env,message=self.approved_statistics_batch()
+  calls=[]
+  def unavailable(action,**data):
+   calls.append((data['candidate']['task_id'],data['operation']))
+   raise account.Problem(503,'Fixture upstream unavailable')
+  with self.assertRaises((EngineProblem,account.Problem)) as result:
+   run(message,unavailable,env,lambda:NOW,account)
+  self.assertEqual(result.exception.status,503)
+  self.assertEqual(calls,[(key,'ai_workflow_runtime_get') for key in ('a','b')])
+  nodes=self.api('get',workflow_id=self.wid)['workflow']['nodes']
+  self.assertEqual([n['attempts'] for n in nodes],[0,0])
+  self.assertEqual(self.invocations,[])
+
+ def test_signed_wake_does_not_treat_lost_claim_as_a_read_failure(self):
+  from harness_wake import run
+  env,message=self.approved_statistics_batch()
+  calls=[]
+  def missing_claim_response(action,**data):
+   key,op=data['candidate']['task_id'],data['operation']
+   calls.append((key,op))
+   result=self.bridge(action,**data)
+   if key=='a' and op=='ai_workflow_runtime_background_claim':
+    self.assertIs(result['granted'],True)
+    raise account.Problem(503,'Fixture lost claim response')
+   return result
+  with self.assertRaises(account.Problem) as failure:
+   run(message,missing_claim_response,env,lambda:NOW,account)
+  self.assertEqual(failure.exception.status,503)
+  self.assertEqual(calls.count(('a','ai_workflow_runtime_background_claim')),1)
+  self.assertFalse(any(k=='b' for k,_ in calls))
+  nodes=self.api('get',workflow_id=self.wid)['workflow']['nodes']
+  self.assertEqual([n['attempts'] for n in nodes],[1,0])
+  self.assertIsNone(nodes[0]['result'])
+  self.assertEqual(self.invocations,[])
+
  def test_signed_wake_continues_batch_when_claim_acknowledgment_is_missing(self):
   from harness_wake import run
   env,message=self.approved_statistics_batch()

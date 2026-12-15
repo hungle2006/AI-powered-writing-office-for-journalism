@@ -371,6 +371,13 @@ class GoogleOwnerLogin(unittest.TestCase):
                 self.assertEqual(handler.status, expected)
                 self.assertEqual(handler.header("Set-Cookie"), [])
             scoped.assert_called_once()
+            from account_ai import Problem as AccountProblem
+            scoped_bridge = scoped.call_args.args[1]
+            with patch.object(cloud,"bridge",side_effect=cloud.Problem(503,"Fixture")) as upstream:
+                with self.assertRaises(AccountProblem) as error:
+                    scoped_bridge("harness_background_scope",operation="get")
+                self.assertEqual(error.exception.status,503)
+                upstream.assert_called_once_with("harness_background_scope",operation="get")
 
 
 class ServiceFallback(unittest.TestCase):
