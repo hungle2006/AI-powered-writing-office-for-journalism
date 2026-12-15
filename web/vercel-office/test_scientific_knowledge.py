@@ -168,6 +168,37 @@ class KnowledgeRelevanceTests(unittest.TestCase):
                 KnowledgePassageTests().assert_receipt(hits[0], exact)
                 self.assertEqual(retrieve_passages(sources, query), [])
 
+    def test_range_literal_is_not_a_scalar_endpoint(self):
+        cases = [
+            ("temperature 8", "Temperature was 8.", "Temperature was 8-12."),
+            ("temperature 8", "Temperature was 8.", "Temperature was 8–12mm."),
+            ("temperature 12", "Temperature was 12.", "Temperature was 8–12."),
+            ("temperature -12", "Temperature was -12.", "Temperature was 8 -12."),
+            ("nhiệt độ −12", "Nhiệt độ là −12.", "Nhiệt độ là −8–−12."),
+            ("response 12%", "Response was 12%.", "Response was 8 – 12%."),
+            ("response .05%", "Response was .05%.", "Response was .02–.05%."),
+            ("date 01", "Date was 01.", "Date was 2025-01-12."),
+            ("response 8–12%", "Response was 8–12 percent.", "Response was 8 then 12%."),
+            ("response 8 – 12%", "Response was 8 – 12%.", "Response was 8 – 12 percentage points."),
+            ("temperature 8-12", "Temperature was 8-12.", "Temperature was 8–12."),
+        ]
+        for query, exact, distractor in cases:
+            with self.subTest(query=query, distractor=distractor):
+                hits = retrieve_passages([("S2", "", distractor), ("S1", "", exact)], query)
+                self.assertEqual([hit["source_id"] for hit in hits], ["S1"])
+                KnowledgePassageTests().assert_receipt(hits[0], exact)
+                self.assertEqual(retrieve_passages([("S2", "", distractor)], query), [])
+
+    def test_split_range_does_not_make_a_scalar_at_passage_edge(self):
+        source = "aa " + "response " * 55 + "8 – 12%" + " response" * 30
+        self.assertTrue(any(passage.endswith("8") for _, _, passage in _passages(source)))
+        sources = [("S1", "", source)]
+        self.assertEqual(retrieve_passages(sources, "response 8"), [])
+        self.assertEqual(retrieve_passages(sources, "response 12%"), [])
+        hits = retrieve_passages(sources, "response 8 – 12%")
+        self.assertTrue(hits)
+        self.assertTrue(all("8 – 12%" in hit["text"] for hit in hits))
+
     def test_explicit_rate_needs_the_same_number_and_adjacent_unit(self):
         cases = [
             ("response 12%", "Response was 12%.", "Response was 12 people."),

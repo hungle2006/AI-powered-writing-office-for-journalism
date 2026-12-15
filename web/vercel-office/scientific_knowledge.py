@@ -11,7 +11,7 @@ import re
 import unicodedata
 from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v7"
+POLICY = "office.knowledge-passage-bm25.v8"
 MAX_PASSAGE = 500
 # Query admission is bounded to 180 Unicode characters by scientific_runtime.
 # Retain complete words across windows so a searchable phrase is not lost at a seam.
@@ -20,12 +20,14 @@ MAX_HITS = 10
 _BLOCK = re.compile(r"[^\n\r]+")
 _NONSPACE = re.compile(r"\S+")
 _WORD = re.compile(r"[^\W_]+")
-# Preserve complete signed, compound and leading-dot decimal literals.
-# A leading dot is part of .05, not a separator from the integer 05.
+# Keep a dash-connected run of numbers together (e.g. 8–12 and ISO dates).
+# The entire literal retains its original signs, precision and dash spelling.
+_NUMBER = r"[+−-]?(?:\d+(?:[.,/]\d+)*|\.\d+)"
+_DASH = r"[ \t\u00a0\u202f]{0,8}[-−‐‑–][ \t\u00a0\u202f]{0,8}"
 _NUMERIC_LITERAL = re.compile(
-    r"(?<![\w.])(?<!\d[,/])(?<![+−-])[+−-]?(?:\d+(?:[.,/]\d+)*|\.\d+)"
-    r"(?![\w]|[.,/]\d)"
+    rf"(?<![\w.])(?<!\d[,/])(?<![+−-]){_NUMBER}(?:{_DASH}{_NUMBER})*"
 )
+_NUMERIC_SUFFIX = re.compile(r"[\w]|[.,/]\d")
 # Bind an explicitly written rate unit to its own complete numeric literal.
 # Point forms take precedence; none of these spellings performs a conversion.
 _INLINE_GAP = r"[^\S\r\n]{0,16}"
@@ -140,14 +142,29 @@ def _passages(text):
             yield start, end, text[start:end]
 
 
-def _rate_mentions(text, numbers):
-    for number in _NUMERIC_LITERAL.finditer(text):
+def _literal_matches(text):
+    for match in _NUMERIC_LITERAL.finditer(text):
+        # Consume the whole run before checking its suffix. A malformed tail
+        # must not make the scanner backtrack to a shorter, invented number.
+        if not _NUMERIC_SUFFIX.match(text, match.end()):
+            yield match
+
+
+def _numeric_mentions(text, literals, rates):
+    numbers_by_literal, rates_by_literal_and_unit = {}, {}
+    for number in _literal_matches(text):
         literal = number[0]
-        if literal in numbers and (unit := _RATE_UNIT.match(text, number.end())):
-            yield (literal, unit.lastgroup), (number.start(), unit.end())
+        if literal not in literals:
+            continue
+        numbers_by_literal.setdefault(literal, []).append(number.span())
+        if rates and (unit := _RATE_UNIT.match(text, number.end())):
+            key = literal, unit.lastgroup
+            if key in rates:
+                rates_by_literal_and_unit.setdefault(key, []).append((number.start(), unit.end()))
+    return numbers_by_literal, rates_by_literal_and_unit
 
 
-def _contains_rates(mentions, required, start, end):
+def _contains_mentions(mentions, required, start, end):
     for key in required:
         spans = mentions.get(key, ())
         index = bisect_left(spans, (start,))
@@ -168,22 +185,22 @@ def retrieve_passages(sources, query):
         return None
     term_set = set(terms)
     numeric_terms = {term for term in terms if term.isdigit()}
-    exact_numbers = set(_NUMERIC_LITERAL.findall(query))
-    required_rates = {key for key, _ in _rate_mentions(query, exact_numbers)}
-    rate_numbers = {number for number, _ in required_rates}
+    exact_numbers, required_rates = set(), set()
+    for number in _literal_matches(query):
+        exact_numbers.add(number[0])
+        if unit := _RATE_UNIT.match(query, number.end()):
+            required_rates.add((number[0], unit.lastgroup))
     seeking_absence = bool(_ABSENCE_QUERY.search(" ".join(_terms(query))))
     matches = []
     doc_freq = Counter()
     count = total_length = 0
     for index, (source_id, title, text) in enumerate(sources):
         title_terms = term_set.intersection(_features(title))
-        # Resolve units on the complete source: a clipped "percent points"
-        # cannot be misread as "percent" at the end of a passage window.
-        rate_mentions = {}
-        if required_rates:
-            for key, span in _rate_mentions(text, rate_numbers):
-                if key in required_rates:
-                    rate_mentions.setdefault(key, []).append(span)
+        # Parse before windowing: neither an endpoint of a split range nor
+        # the "percent" portion of "percent points" is a complete witness.
+        number_mentions, rate_mentions = (
+            _numeric_mentions(text, exact_numbers, required_rates) if exact_numbers else ({}, {})
+        )
         for start, end, passage in _passages(text):
             raw_tokens = _terms(passage)
             tokens = _token_features(raw_tokens)
@@ -197,8 +214,8 @@ def retrieve_passages(sources, query):
                 doc_freq.update(matched.keys())
             coverage = len(matched) / len(terms)
             if (coverage >= MIN_QUERY_COVERAGE and numeric_terms.issubset(matched)
-                    and (not exact_numbers or exact_numbers.issubset(_NUMERIC_LITERAL.findall(passage)))
-                    and (not required_rates or _contains_rates(rate_mentions, required_rates, start, end))
+                    and _contains_mentions(number_mentions, exact_numbers, start, end)
+                    and _contains_mentions(rate_mentions, required_rates, start, end)
                     and not _missing_measurement(passage, term_set, seeking_absence, " ".join(raw_tokens))):
                 matches.append((index, source_id, title, title_terms, text, start, end,
                                 len(tokens), matched))
