@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#090c16">
   <meta name="description" content="AI Writing Office: không gian nghiên cứu, soạn thảo và duyệt bài.">
   <title>Start · AI Writing Office</title>
-  <link rel="stylesheet" href="./start.css?v=1">
-  <script src="./start.js?v=1" defer></script>
+  <link rel="stylesheet" href="./start.css?v=2">
+  <script src="./start.js?v=2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-start">Chuyển đến nội dung</a>
@@ -29,17 +29,30 @@
         <source media="(max-width: 720px)" srcset="./start-room-640.webp">
         <img src="./start-room-1440.webp" width="1440" height="810" alt="" fetchpriority="high" decoding="async">
       </picture>
-      <div class="arrival-alternate" aria-hidden="true"></div>
+      <video class="arrival-film" id="arrival-film" data-film="./start-film.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
       <div class="arrival-copy">
         <span class="arrival-kicker glass"><i aria-hidden="true"></i> KHÔNG GIAN BIÊN TẬP</span>
-        <h1 id="arrival-title"><span>Mở cửa phòng viết.</span><em>Bắt đầu một câu chuyện.</em></h1>
-        <p>Từ câu hỏi đầu tiên đến bản thảo sẵn sàng duyệt, tất cả trong cùng một không gian.</p>
+        <h1 id="arrival-title"><span>Từ ý tưởng</span><em>đến bản thảo.</em></h1>
+        <p>Một không gian để tìm nguồn, soạn bài và cùng đội ngũ AI rà soát bản thảo.</p>
         <div class="arrival-actions">
           <a class="arrival-primary glass" href="./index.html#dashboard" aria-label="Start: vào Tổng quan">Start <span aria-hidden="true">↗</span></a>
           <a class="arrival-secondary" href="#kham-pha">Khám phá không gian <span aria-hidden="true">↓</span></a>
         </div>
+        <div class="arrival-facts" aria-label="Công cụ biên tập">
+          <div class="glass arrival-fact">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11v7m5-12v12m4-9v9m5-13v13M3 19h18"/></svg>
+            <span><strong>7 công cụ</strong><small>Nghiên cứu và kiểm tra nguồn</small></span>
+          </div>
+          <div class="glass arrival-fact">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3"/><path d="M4 19v-2a6 6 0 0 1 12 0v2m0-14a3 3 0 0 1 0 6m3 8v-2a6 6 0 0 0-2.5-4.9"/></svg>
+            <span><strong>12 vai trò</strong><small>Đội ngũ AI biên tập</small></span>
+          </div>
+        </div>
       </div>
-      <div class="arrival-bottom" aria-hidden="true"><span></span> GLASSY STUDIO <span></span></div>
+      <div class="arrival-bottom">
+        <span class="arrival-signature" aria-hidden="true">GLASSY STUDIO</span>
+        <button class="glass motion-control" type="button" aria-controls="arrival-film" hidden>Bật chuyển động</button>
+      </div>
     </section>
     <section class="arrival-capabilities" id="kham-pha" aria-labelledby="capability-title">
       <picture class="arrival-image">
