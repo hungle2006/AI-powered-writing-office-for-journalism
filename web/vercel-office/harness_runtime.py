@@ -96,6 +96,21 @@ def scoped_workflow_checkpoint(receipt,workflow_id,*,require_id=True):
          'Invalid background workflow checkpoint',409)
  return wf
 
+def scoped_project_checkpoint(read,workflow):
+ """Require a scoped project snapshot before attempting the durable claim."""
+ project_id=workflow.get('project_id')
+ require(isinstance(project_id,str) and project_id,'Invalid background project checkpoint',409)
+ try:
+  receipt=read('get',id=project_id)
+ except (json.JSONDecodeError,UnicodeDecodeError) as error:
+  raise EngineProblem(409,'Invalid background project checkpoint') from error
+ project=receipt.get('project') if isinstance(receipt,dict) else None
+ require(isinstance(project,dict) and project.get('id')==project_id
+         and type(project.get('revision')) is int and isinstance(project.get('sources'),list),
+         'Invalid background project checkpoint',409)
+ return project
+
+
 def execute_background_model(owner,candidate,preview,scoped,env,clock,account,adapter):
  """Execute only the immutable payload under the Worker's exact scoped grant."""
  wid=candidate['workflow_id']
@@ -379,7 +394,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   require(any((n['result'].get('native_search',{}).get('packet',{}).get('sources') if n['tool']=='native_search'
                else n['result'].get('scientific',{}).get('matches') if n['tool']=='evidence' else None)
               for n in deps),'Chưa có trích đoạn nguồn; chọn truy vấn khác và lập kế hoạch mới',409)
- p=call('get',id=wf['project_id'])['project']
+ p=scoped_project_checkpoint(call,wf) if background else call('get',id=wf['project_id'])['project']
  require(p['revision']==wf['project_revision'] and digest(project_snapshot(p))==wf['project_sha256'],'Project changed; create a new plan instead of mixing revisions',409)
  for dep in deps:
   if dep['kind']=='model':
