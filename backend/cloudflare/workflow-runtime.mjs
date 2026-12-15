@@ -1,3 +1,4 @@
+import {skillAction,skillFence,skillsEnabled} from './workflow-skills.mjs';
 // Durable extension of ai_workflows, not a second model runner or in-memory queue.
 import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
 import {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim,runnableDependencies} from './workflow-background.mjs';
@@ -36,6 +37,7 @@ function view(n){return {input_sha256:n.prepared_sha256,task_id:n.task_id,reques
 export async function runtimeAction(db,env,owner,d,now){
  need(env.OFFICE_HARNESS_ENABLED==='1','Unified Harness is disabled',503);need(id(owner),'Login required',401);
  const q=(sql,...p)=>db.prepare(sql).bind(...p);
+ if(d.action.startsWith('ai_workflow_runtime_skill_'))return skillAction(db,env,owner,d,now);
  const project=async pid=>{need(id(pid),'Invalid project');const p=await q('SELECT revision FROM projects WHERE owner_id=? AND id=?',owner,pid).first();need(p,'Project unavailable',404);return p};
  const event=(state,task,tool=null,code=null)=>json({state,task_id:task,tool,timestamp:now,progress:state==='completed'?1:null,error_code:code});
  const appendEvent=(value)=>`json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',${value})`;
@@ -256,13 +258,21 @@ export async function runtimeAction(db,env,owner,d,now){
     WHERE ${backgroundReceipt('ai_workflow_runtime_nodes')} AND j.control='queued'
       AND p.revision=j.project_revision
   )`:'';
-  const r=await q(`UPDATE ai_workflow_runtime_nodes
+  const skill=d.skill_snapshot;
+  if(skill!==undefined){
+   need(skillsEnabled(env)&&skill&&Number.isSafeInteger(skill.epoch)&&skill.epoch>=0&&Number.isSafeInteger(skill.valid_until)&&skill.valid_until>now&&skill.valid_until<=now+600&&Array.isArray(skill.skills)&&skill.skills.length<=3,'Invalid skill snapshot');
+   for(const ref of skill.skills){const row=await q(`SELECT agent_id,body,body_sha256 FROM office_skills WHERE owner_id=? AND project_id=? AND skill_id=? AND version=? AND status='active' AND expires_at>=?`,owner,job.project_id,ref.skill_id,ref.version,skill.valid_until).first();need(row&&row.body_sha256===ref.body_sha256&&['shared',node.role].includes(row.agent_id)&&JSON.parse(row.body).steps.every(step=>permissions[step.tool]?.includes(node.role)),'Skill permission or version changed',409);}
+  }
+  const skillGuard=skill!==undefined?' AND COALESCE((SELECT epoch FROM office_skill_clock WHERE owner_id=?),0)=?':'';
+  const prepared= q(`UPDATE ai_workflow_runtime_nodes
     SET state='waiting_approval',prepared_sha256=?,version=version+1,updated_at=?,events_json=${append}
     WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?
-      AND state IN('queued','waiting_dependency','waiting_approval')${noLiveGrant}`,
+      AND state IN('queued','waiting_dependency','waiting_approval')${noLiveGrant}${skillGuard} RETURNING version`,
     d.input_sha256,now,event('waiting_approval',node.task_id,node.tool),owner,d.workflow_id,node.task_id,node.version,
-    ...(protectBackground?[now,now]:[])).run();
-  need(changes(r)===1,protectBackground?'Bước đã thay đổi hoặc đang chờ chạy nền; hãy làm mới trạng thái':'Prepare conflict',409);
+    ...(protectBackground?[now,now]:[]),...(skill!==undefined?[owner,skill.epoch]:[]));
+  let preparedCount;
+  if(skill!==undefined){const results=await db.batch([prepared,q(`INSERT INTO office_skill_receipts SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND prepared_sha256=?) ON CONFLICT(owner_id,workflow_id,task_id,input_sha256) DO UPDATE SET valid_until=excluded.valid_until,epoch=excluded.epoch,skills_json=excluded.skills_json`,owner,d.workflow_id,node.task_id,d.input_sha256,skill.epoch,skill.valid_until,json(skill.skills),owner,d.workflow_id,node.task_id,node.version+1,d.input_sha256)]);preparedCount=results[0].results?.length??0;}else{const r=await prepared.run();preparedCount=changes(r);}
+  need(preparedCount===1,protectBackground?'Bước đã thay đổi hoặc đang chờ chạy nền; hãy làm mới trạng thái':'Prepare conflict',409);
   return {prepared:true,version:node.version+1};
  }
  if(['ai_workflow_runtime_claim','ai_workflow_runtime_background_claim'].includes(d.action)){
@@ -288,11 +298,11 @@ export async function runtimeAction(db,env,owner,d,now){
   const claimEvent=background?json({...JSON.parse(event(d.phase,node.task_id,node.tool)),dispatch:'background',claim_version:node.version+1}):event(d.phase,node.task_id,node.tool);
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${claimHistory} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND ${runnableDependencies('ai_workflow_runtime_nodes')} AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes busy WHERE owner_id=? AND
    (busy.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing') OR
-   (busy.state='paused' AND busy.result_json IS NULL AND busy.expires_at>? AND ${startedBackgroundStatistics('busy')})))<2${receiptGuard}`,d.phase,d.lease,now+240,now,claimEvent,...(background?[now]:[]),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,now,...(background?[now,now]:[])).run();return {granted:changes(r)===1};
+   (busy.state='paused' AND busy.result_json IS NULL AND busy.expires_at>? AND ${startedBackgroundStatistics('busy')})))<2${receiptGuard}${skillsEnabled(env)?skillFence():''}`,d.phase,d.lease,now+240,now,claimEvent,...(background?[now]:[]),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,now,...(background?[now,now]:[]),...(skillsEnabled(env)?[now]:[])).run();return {granted:changes(r)===1};
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');
-  const keys=['schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
+  const keys=['skills','schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
   const state="CASE (SELECT control FROM ai_workflow_runtime_jobs WHERE owner_id=ai_workflow_runtime_nodes.owner_id AND workflow_id=ai_workflow_runtime_nodes.workflow_id) WHEN 'cancelled' THEN 'cancelled' WHEN 'paused' THEN 'paused' ELSE ? END";
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=${state},result_json=?,error_code=?,version=version+1,updated_at=?,events_json=json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json_set(json(?),'$.checkpoint_state',?,'$.state',${state})) WHERE owner_id=? AND workflow_id=? AND task_id=? AND lease=? AND result_json IS NULL RETURNING state`,d.state,json(d.result),d.error_code||null,now,event(d.state,node.task_id,node.tool,d.error_code||null),d.state,d.state,owner,d.workflow_id,node.task_id,d.lease).first();need(r,'Stale or duplicate completion',409);return {recorded:true,state:r.state};
  }

@@ -8,14 +8,14 @@ import {aiQuota} from '../../backend/cloudflare/ai-quota.mjs';
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {providerAdmission} from '../../backend/cloudflare/ai-provider-admission.mjs';
 const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
-for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql','migration-workflow-background-model.sql','migration-ai-provider-admission.sql'])sql.exec(readFileSync(new URL('../../backend/cloudflare/'+f,import.meta.url),'utf8'));
+for(const f of ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql','migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-agent-skills.sql'])sql.exec(readFileSync(new URL('../../backend/cloudflare/'+f,import.meta.url),'utf8'));
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',pid='33333333-3333-3333-3333-333333333333',now=1796860000;
 for(const id of [owner,other])sql.prepare('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)').run(id,id+'@example.invalid','fixture');
 sql.prepare('INSERT INTO office_google_accounts VALUES(?,?)').run(owner,'fixture-subject');
 let project={id:pid,revision:1,topic:'Fixture research',draft:'A sample contained 12 observations [S1].',sources:[{title:'Fixture excerpt',url:'https://example.invalid/study',text:'A sample contained 12 observations.'}]};
 sql.prepare('INSERT INTO projects(id,owner_id,payload) VALUES(?,?,?)').run(pid,owner,JSON.stringify(project));
 const db={prepare(s){return {bind(...p){return {first:async()=>sql.prepare(s).get(...p)||null,all:async()=>({results:sql.prepare(s).all(...p)}),run:async()=>sql.prepare(s).run(...p)}}}},async batch(stmts){sql.exec('BEGIN');try{const out=[];for(const stmt of stmts)out.push(await stmt.all());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
-const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_ENABLED:'1',OFFICE_GOOGLE_ALLOWED_EMAILS:owner+'@example.invalid',OFFICE_HARNESS_WAKE_KEY:'a'.repeat(64),OFFICE_HARNESS_ASSISTED_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
+const env={OFFICE_HARNESS_SKILLS_ENABLED:'1',OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_ENABLED:'1',OFFICE_GOOGLE_ALLOWED_EMAILS:owner+'@example.invalid',OFFICE_HARNESS_WAKE_KEY:'a'.repeat(64),OFFICE_HARNESS_ASSISTED_ENABLED:'1',OFFICE_AI_WORKFLOW_ENABLED:'1',OFFICE_AI_TASK_QUOTA_UNLIMITED:'1'};
 const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'];
 const vault=(role,publicOnly)=>({role,revision:1,auto:false,primary:{provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',approved_until:now+86400,...(publicOnly?{has_key:true}:{api_key:'fixture-only-never-persist'})},fallback:null,providers:['Groq'],testProviders:['Groq']});
 for await(const line of createInterface({input:process.stdin})){
