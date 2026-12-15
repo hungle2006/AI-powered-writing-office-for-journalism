@@ -20,7 +20,7 @@ export async function sha256(value){
 export function requireBackgroundModel(env,node){
  need(env[backgroundModelFlag]==='1'&&env.OFFICE_AI_PROVIDER_QUOTA_ENABLED==='1','Background model scope or shared quota is disabled',503);
  const spec=JSON.parse(node.input_json);
- need(node.kind==='model'&&node.tool===null&&spec.id!=='assisted_tool_advice'&&Array.isArray(spec.memory_ids)&&spec.memory_ids.length===0
+ need(!spec.repair&&node.kind==='model'&&node.tool===null&&spec.id!=='assisted_tool_advice'&&Array.isArray(spec.memory_ids)&&spec.memory_ids.length===0
    &&spec.route?.auto===false&&spec.route.fallback===null,'Model not eligible for exact background scope');
  return spec;
 }

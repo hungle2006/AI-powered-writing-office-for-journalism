@@ -312,3 +312,86 @@ def review_with_claims(draft, sources, *, references=SOURCE_REF):
     audit = citation_audit(draft, sources, references=references)
     audit["claim_audit"] = claim_audit(draft, sources, references=references, trace=trace)
     return audit, trace
+
+# Stable issue contracts are derived from recorded checks, never from a model's
+# self-assessment. Scientific semantics and causal validity remain human work.
+ISSUE_ROUTES = {
+    'unknown_source_id': ('citation_id', 'oliver', 'FAIL'),
+    'conflicting_source_identity': ('metadata_conflict', 'oliver', 'FAIL'),
+    'source_missing_excerpt': ('missing_excerpt', 'kai', 'INCOMPLETE'),
+    'numeric_line_without_source_id': ('missing_source', 'sofia', 'WARNING'),
+    'numeric_clause_without_source_id': ('missing_source', 'sofia', 'WARNING'),
+    'no_assigned_evidence': ('unsupported_claim', 'sofia', 'WARNING'),
+    'no_cited_excerpt': ('missing_excerpt', 'kai', 'INCOMPLETE'),
+    'not_found_in_cited_excerpts': ('numerical_mismatch', 'eva', 'WARNING'),
+    'same_wording_different_integer': ('numerical_mismatch', 'eva', 'FAIL'),
+    'different_explicit_unit': ('unit_mismatch', 'eva', 'FAIL'),
+    'different_explicit_population': ('population_mismatch', 'leo', 'WARNING'),
+    'different_explicit_sample_size': ('sample_mismatch', 'leo', 'FAIL'),
+    'different_explicit_denominator': ('denominator_mismatch', 'leo', 'FAIL'),
+    'different_statistical_quantity': ('statistical_quantity', 'leo', 'FAIL'),
+    'different_statistical_comparator': ('statistical_comparator', 'leo', 'FAIL'),
+    'causal_inference_requires_review': ('causal_support', 'hugo', 'HUMAN_REVIEW_REQUIRED'),
+    'semantic_support_not_established': ('semantic_support', 'noah', 'HUMAN_REVIEW_REQUIRED'),
+    'other_cited_excerpts_not_matched_verbatim': ('conclusion_support', 'hugo', 'HUMAN_REVIEW_REQUIRED'),
+}
+
+def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256):
+    from scientific_revision import paragraphs, text_hash
+    from harness_contract import digest
+    parts = paragraphs(draft); sha = text_hash(draft)
+    audit, trace = report.get('citation_audit', {}), report.get('numeric_trace', {})
+    claims = audit.get('claim_audit', {})
+    require_complete = (isinstance(audit.get('warnings'), list) and isinstance(trace.get('items'), list)
+                        and claims.get('schema') == 'office.claim-attribution.v1'
+                        and claims.get('draft_sha256') == sha)
+    limited = not require_complete or any(x.get('truncated') for x in (audit, trace, claims))
+    issues = {}
+    def add_issue(line, code, refs=()):
+        nonlocal limited
+        if type(line) is not int or line < 1:
+            limited = True; return
+        para = next((p for p in parts if p['line'] <= line <= p['line'] + p['text'].count('\n')), None)
+        category, agent, severity = ISSUE_ROUTES.get(code, ('unclassified_review', 'hugo', 'HUMAN_REVIEW_REQUIRED'))
+        key = digest([sha, checkpoint_id, line, code])
+        if len(issues) >= 64 and key not in issues:
+            limited = True; return
+        issues[key] = {'issue_id': 'issue-' + key, 'draft_id': draft_id, 'draft_sha256': sha,
+            'source_checkpoint': checkpoint_id, 'source_checkpoint_sha256': checkpoint_sha256,
+            'line': line, 'paragraph_id': para['paragraph_id'] if para else None,
+            'issue_type': category, 'reason': code, 'severity': severity, 'assigned_agent': agent,
+            'evidence_references': sorted(set(refs))[:8], 'verification_status':
+            'explicit_lexical_check_only' if severity == 'FAIL' else 'needs_review', 'resolution_status': 'open'}
+    for row in audit.get('warnings', [])[:30]:
+        for code in row.get('reasons', [])[:16]: add_issue(row.get('line'), code)
+    for row in trace.get('items', [])[:24]:
+        if row.get('status') != 'literal_match':
+            codes = row.get('context_warnings') or [row.get('status', 'unclassified_review')]
+            for code in codes[:16]: add_issue(row.get('line'), code, [m.get('source_id') for m in row.get('matches', []) if isinstance(m.get('source_id'), str)])
+    for claim in claims.get('claims', [])[:120]:
+        if claim.get('verification_status') != 'supported':
+            for code in claim.get('reasons', [])[:16]:
+                if code != 'verbatim_clause_in_cited_excerpt': add_issue(claim.get('line'), code, claim.get('source_ids', []))
+    rows = list(issues.values())
+    def gate(number, name, status, scope, unchecked, categories=()):
+        ids = [x['issue_id'] for x in rows if x['issue_type'] in categories]
+        return {'gate': number, 'name': name, 'status': status, 'checked_scope': scope,
+                'not_checked': unchecked, 'issue_ids': ids, 'version': 1, 'human_review_required': bool(unchecked)}
+    citations = [x for x in rows if x['assigned_agent'] in ('oliver', 'sofia', 'kai')]
+    numbers = [x for x in rows if x['assigned_agent'] in ('eva', 'leo')]
+    gates = [
+        gate(1, 'Source Integrity', 'INCOMPLETE' if citations or limited else 'HUMAN_REVIEW_REQUIRED',
+             'Recorded source IDs and nonempty excerpts only', ['Source credibility, authorship and external metadata beyond recorded checks']),
+        gate(2, 'Citation Integrity', 'FAIL' if any(x['severity'] == 'FAIL' for x in citations) else 'INCOMPLETE' if limited else 'WARNING' if citations else 'PASS',
+             'Citation labels against the selected saved sources', ['DOI reliability and semantic claim support']),
+        gate(3, 'Numerical Consistency', 'FAIL' if any(x['severity'] == 'FAIL' for x in numbers) else 'WARNING' if numbers else 'INCOMPLETE' if limited else 'PASS',
+             'Exact literals and explicit nearby unit/sample/denominator/comparator cues', ['Implicit units, group equivalence and scientific interpretation']),
+        gate(4, 'Statistical Validation', 'NOT_CHECKED', 'No new statistical test was executed by this review', ['Method assumptions and interpretation require Leo or human review']),
+        gate(5, 'Claim-Evidence Consistency', 'HUMAN_REVIEW_REQUIRED', 'Verbatim attribution and explicit mismatch heuristics', ['Semantic entailment, causal validity, contradiction and study quality']),
+        gate(6, 'Editorial Quality', 'PASS' if draft.strip() else 'FAIL', 'Nonempty text and recorded structural checks', ['Terminology, journal style, tables and specialist editorial review']),
+        gate(7, 'Publication Readiness', 'INCOMPLETE' if limited else 'HUMAN_REVIEW_REQUIRED', 'Aggregate current gate coverage', ['Human scientific and publication approval']),
+    ]
+    return {'schema': 'office.scientific-quality.v1', 'draft_id': draft_id, 'draft_sha256': sha,
+            'source_checkpoint': checkpoint_id, 'source_checkpoint_sha256': checkpoint_sha256,
+            'gates': gates, 'issues': rows, 'limited': limited, 'publication_approved': False,
+            'paragraphs': [{k: p[k] for k in ('paragraph_id', 'start', 'end', 'line', 'sha256')} for p in parts]}

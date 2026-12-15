@@ -1,4 +1,5 @@
 import {skillAction,skillFence,skillsEnabled} from './workflow-skills.mjs';
+import {revisionProtocol,revisionSources,applyRevision} from './workflow-revisions.mjs';
 // Durable extension of ai_workflows, not a second model runner or in-memory queue.
 import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';
 import {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim,runnableDependencies} from './workflow-background.mjs';
@@ -29,6 +30,7 @@ function validate(nodes,env,now){
  need(Array.isArray(nodes)&&nodes.length>=1&&nodes.length<=24&&bounded(nodes,18000),'Invalid task graph');
  const ids=new Set(),requests=new Set();
  for(const n of nodes){
+  need(!n.repair||env.OFFICE_SCIENTIFIC_REVISIONS_ENABLED==='1','Scoped revision disabled',503);
   need(n&&/^[a-zA-Z0-9_-]{1,40}$/.test(n.id)&&!ids.has(n.id)&&id(n.request_id)&&!requests.has(n.request_id)&&roles.includes(n.role)&&['model','tool'].includes(n.kind),'Invalid task');ids.add(n.id);requests.add(n.request_id);
   need(Array.isArray(n.deps)&&n.deps.every(x=>typeof x==='string')&&new Set(n.deps).size===n.deps.length&&typeof n.instruction==='string'&&n.instruction.length<=2000&&Array.isArray(n.memory_ids)&&n.memory_ids.length<=8&&n.memory_ids.every(id)&&Number.isSafeInteger(n.priority)&&n.priority>=0&&n.priority<=9,'Invalid task contract');
   if(n.kind==='tool')need(permissions[n.tool]?.includes(n.role)&&n.parameters&&typeof n.parameters==='object'&&!Array.isArray(n.parameters)&&bounded(n.parameters,20000),'Tool permission denied',403);
@@ -73,7 +75,7 @@ export async function runtimeAction(db,env,owner,d,now){
   }
   return {saved:true,memory_id:d.memory_id,version:d.version+1};
  }
- if(d.action==='ai_workflow_runtime_capabilities')return {communication_protocol:env.OFFICE_HARNESS_COMMUNICATION_ENABLED==='1'?'office.agent-message.v1':null,assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null,recovery_protocol:env.OFFICE_HARNESS_RECOVERY_ENABLED==='1'&&env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?lineageProtocol:null};
+ if(d.action==='ai_workflow_runtime_capabilities')return {revision_protocol:env.OFFICE_SCIENTIFIC_REVISIONS_ENABLED==='1'?revisionProtocol:null,communication_protocol:env.OFFICE_HARNESS_COMMUNICATION_ENABLED==='1'?'office.agent-message.v1':null,assisted_protocol:env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?'office.harness-assisted.v1':null,recovery_protocol:env.OFFICE_HARNESS_RECOVERY_ENABLED==='1'&&env.OFFICE_HARNESS_ASSISTED_ENABLED==='1'?lineageProtocol:null};
  if(d.action==='ai_workflow_runtime_list'){
   const r=await q('SELECT w.workflow_id,w.goal,j.project_id,j.project_revision,j.control,j.priority,j.updated_at FROM ai_workflows w JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id) WHERE w.owner_id=? ORDER BY j.priority DESC,j.updated_at DESC LIMIT 100',owner).all();return {workflows:r.results};
  }
@@ -92,6 +94,7 @@ export async function runtimeAction(db,env,owner,d,now){
   const p=await project(d.project_id);need(p.revision===d.project_revision&&hex(d.project_sha256),'Project revision changed',409);
   need(typeof d.goal==='string'&&d.goal.trim()&&d.goal.length<=1500&&Number.isSafeInteger(d.priority)&&d.priority>=0&&d.priority<=9,'Invalid goal or priority');
   const nodes=validate(d.nodes,env,now);
+  need(nodes.every(n=>!n.repair),'Revision requires a saved source workflow',409);
   need(d.execution_mode===undefined||d.execution_mode==='assisted','Unknown execution mode');
   const boundedMode=d.execution_mode==='assisted';
   if(boundedMode){
@@ -159,8 +162,10 @@ export async function runtimeAction(db,env,owner,d,now){
   need(!expired&&job.control==='queued'&&d.version===job.version&&id(d.revision_id)&&
        typeof d.reason==='string'&&d.reason.trim()&&d.reason.length<=240,'Workflow changed or invalid revision',409);
   const prior=savedPlan,revisions=prior.revisions??[];
-  need(prior.schema==='office.harness.v1'&&revisions.length<3&&prior.nodes.length<8
-       &&prior.nodes.filter(n=>n.kind==='model').length<=3&&!revisions.some(r=>r.id===d.revision_id),'Assisted revision budget exhausted',409);
+  const repairing=d.repair===true;
+  need(prior.schema==='office.harness.v1'&&revisions.length<3&&prior.nodes.length<(repairing&&!assisted?24:8)
+       &&(repairing&&!assisted||prior.nodes.filter(n=>n.kind==='model').length+(repairing?1:0)<=3)
+       &&!revisions.some(r=>r.id===d.revision_id),'Assisted revision budget exhausted',409);
   const delegated=d.delegation!==undefined;
   if(delegated){
    need(env.OFFICE_HARNESS_COMMUNICATION_ENABLED==='1','Agent communication disabled',503);
@@ -169,9 +174,11 @@ export async function runtimeAction(db,env,owner,d,now){
      prior.nodes.some(n=>n.id===handoff.source_task_id&&n.role===handoff.sender)&&
      d.node?.role===handoff.receiver&&json(d.node.deps)===json([handoff.source_task_id]),'Delegation scope mismatch',403);
   }
-  const addition=delegated?validate([...prior.nodes,d.node],env,now).at(-1):validate([d.node],env,now)[0];
+  need(!(delegated&&repairing)&&(!d.node?.repair||repairing),'Invalid revision mode');
+  const addition=delegated||repairing?validate([...prior.nodes,d.node],env,now).at(-1):validate([d.node],env,now)[0];
+  if(repairing)await revisionSources(q,env,owner,d.workflow_id,addition);
   const sameAction=n=>n.kind===addition.kind&&n.role===addition.role&&n.tool===addition.tool&&json(canonical(n.parameters))===json(canonical(addition.parameters));
-  need(addition.kind==='tool'&&(delegated||addition.deps.length===0)&&!prior.nodes.some(n=>n.id===addition.id||n.request_id===addition.request_id||sameAction(n)),'Only a new authorized tool may be added',409);
+  need((repairing||addition.kind==='tool'&&(delegated||addition.deps.length===0))&&!prior.nodes.some(n=>n.id===addition.id||n.request_id===addition.request_id||!repairing&&sameAction(n)),'Only a new authorized task may be added',409);
   const receipt={id:d.revision_id,task_id:addition.id,reason:d.reason,version:revisions.length+1,timestamp:now,...(delegated?{delegation:d.delegation}:{})};
   const next=json({...prior,nodes:[...prior.nodes,addition],revisions:[...revisions,receipt]});
   need(bounded(JSON.parse(next),18000),'Plan limit');
@@ -231,7 +238,11 @@ export async function runtimeAction(db,env,owner,d,now){
    WHERE n.owner_id=? AND n.workflow_id=? AND (n.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing') OR (n.kind='model' AND n.state IN('paused','retryable_error')))`,owner,d.workflow_id).all();
   const reconcile=[];
   for(const n of pending.results){
-   if(n.kind==='model'&&job.control==='queued'&&(active.includes(n.state)||['paused','retryable_error'].includes(n.state))&&n.ledger_status==='completed'&&n.draft){reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state='completed',version=version+1,result_json=?,error_code=NULL,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state=?`,json({schema:'office.harness-result.v1',text:n.draft,provider:n.provider,model:n.model,recovered:true,verification:'draft_requires_human_review'}),now,event('completed',n.task_id,n.tool),owner,d.workflow_id,n.task_id,n.version,n.state))}
+   if(n.kind==='model'&&job.control==='queued'&&(active.includes(n.state)||['paused','retryable_error'].includes(n.state))&&n.ledger_status==='completed'&&n.draft){
+    const spec=savedPlan.nodes.find(x=>x.id===n.task_id);let result={schema:'office.harness-result.v1',text:n.draft,provider:n.provider,model:n.model,recovered:true,verification:'draft_requires_human_review'},state='completed';
+    if(spec?.repair){try{const source=await revisionSources(q,env,owner,d.workflow_id,spec);result={...result,...await applyRevision(source.text,spec.repair,n.draft),verification:'recovered_revision_requires_new_full_review'};}catch{state='failed';result={schema:'office.harness-result.v1',recovered:true,error:'invalid_or_stale_patch',verification:'held_requires_owner_review'};}}
+    reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state=?,version=version+1,result_json=?,error_code=NULL,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state=?`,state,json(result),now,event(state,n.task_id,n.tool),owner,d.workflow_id,n.task_id,n.version,n.state));
+   }
    else if(active.includes(n.state)&&n.expires_at<=now)reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state='retryable_error',version=version+1,error_code='outcome_unknown',updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?`,now,event('retryable_error',n.task_id,n.tool,'outcome_unknown'),owner,d.workflow_id,n.task_id,n.version));
   }
   const read=q('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? ORDER BY task_id',owner,d.workflow_id);
@@ -297,6 +308,8 @@ export async function runtimeAction(db,env,owner,d,now){
  }
  if(['ai_workflow_runtime_claim','ai_workflow_runtime_background_claim'].includes(d.action)){
   const background=d.action==='ai_workflow_runtime_background_claim';
+  const spec=JSON.parse(node.input_json);
+  if(spec.repair){need(!background,'Scoped revision requires foreground approval',409);await revisionSources(q,env,owner,d.workflow_id,spec);}
   if(background)requireBackgroundClaim(env,node,d.phase);
   need(!assisted||env.OFFICE_HARNESS_ASSISTED_ENABLED==='1','Assisted Harness disabled',503);
   need(!expired&&(!assisted||node.attempts===0),'Execution budget reached',409);
@@ -323,7 +336,15 @@ export async function runtimeAction(db,env,owner,d,now){
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');
-  const keys=['handoffs','skills','schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
+  const keys=['revision','handoffs','skills','schema','text','provider','model','diagnostic','scientific','native_search','verification','llm_calls','ai_tokens','error','provider_outcome','context_sha256'];need(Object.keys(d.result).every(k=>keys.includes(k)),'Unknown checkpoint field');
+  const spec=JSON.parse(node.input_json);
+  if(spec.repair&&d.state==='completed'){
+   const source=await revisionSources(q,env,owner,d.workflow_id,spec);
+   const record=await q(`SELECT t.draft,l.status FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id) WHERE t.owner_id=? AND t.request_id=?`,owner,node.request_id).first();
+   need(record?.status==='completed','Revision provider outcome is not recorded',409);
+   const validated=await applyRevision(source.text,spec.repair,record.draft);
+   need(d.result.text===validated.text&&json(canonical(d.result.revision))===json(canonical(validated.revision)),'Revision output mismatch',409);
+  }else need(!d.result.revision,'Unexpected revision proof',409);
   const state="CASE (SELECT control FROM ai_workflow_runtime_jobs WHERE owner_id=ai_workflow_runtime_nodes.owner_id AND workflow_id=ai_workflow_runtime_nodes.workflow_id) WHEN 'cancelled' THEN 'cancelled' WHEN 'paused' THEN 'paused' ELSE ? END";
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=${state},result_json=?,error_code=?,version=version+1,updated_at=?,events_json=json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json_set(json(?),'$.checkpoint_state',?,'$.state',${state})) WHERE owner_id=? AND workflow_id=? AND task_id=? AND lease=? AND result_json IS NULL RETURNING state`,d.state,json(d.result),d.error_code||null,now,event(d.state,node.task_id,node.tool,d.error_code||null),d.state,d.state,owner,d.workflow_id,node.task_id,d.lease).first();need(r,'Stale or duplicate completion',409);return {recorded:true,state:r.state};
  }
