@@ -1,6 +1,7 @@
 """Lexical retrieval quality cases with authored answers, not live research receipts."""
 import hashlib
 import unittest
+import unicodedata
 
 from scientific_knowledge import MAX_PASSAGE, _passages, retrieve_passages
 
@@ -149,6 +150,43 @@ class KnowledgeRelevanceTests(unittest.TestCase):
                 self.assertEqual([h["source_id"] for h in hits], ["S1"])
                 KnowledgePassageTests().assert_receipt(hits[0], exact)
                 self.assertEqual(retrieve_passages([("S2", "", distractor)], query), [])
+
+    def test_explicit_rate_needs_the_same_number_and_adjacent_unit(self):
+        cases = [
+            ("response 12%", "Response was 12%.", "Response was 12 people."),
+            ("response 12%", "Response was 12 percent.", "Response was 12 percentage points."),
+            ("response 12%", "Response was 12 %.", "Response was 12 people; coverage was 8%."),
+            ("response 12%", "Response was 12%.", "Response was 12 percentage point estimate."),
+            ("response -12%", "Response was -12 percent.", "Response was -12 people and +12%."),
+            ("response 12.5%", "Response was 12.5%.", "Response was 12.5 points and 12.05%."),
+            ("phản hồi 12%", "Phản hồi là 12 phần trăm.", "Phản hồi là 12 điểm phần trăm."),
+            ("phản hồi 12%", "Phản hồi là 12 PHẦN TRĂM.", "Phản hồi là 12 người."),
+            ("phản hồi 12%", unicodedata.normalize("NFD", "Phản hồi là 12 phần trăm."),
+             unicodedata.normalize("NFD", "Phản hồi là 12 điểm phần trăm.")),
+            ("response 12% 8%", "Response was 12% then 8%.", "Response was 12% then 8 people."),
+            # Keep lexical coverage high enough to exercise the explicit unit gate.
+            ("response survey cohort median change baseline measured 12 percentage points",
+             "Response survey cohort median change baseline measured 12 percentage points.",
+             "Response survey cohort median change baseline measured 12 percent; percentage points were unreported."),
+            ("phản hồi khảo sát nhóm trung vị năm 2024 là 12 điểm phần trăm",
+             "Phản hồi khảo sát nhóm trung vị năm 2024 là 12 điểm phần trăm.",
+             "Phản hồi khảo sát nhóm trung vị năm 2024 là 12 phần trăm; điểm phần trăm chưa có."),
+        ]
+        for query, exact, distractor in cases:
+            with self.subTest(query=query, distractor=distractor):
+                hits = retrieve_passages([("S2", "", distractor), ("S1", "", exact)], query)
+                self.assertEqual([h["source_id"] for h in hits], ["S1"])
+                KnowledgePassageTests().assert_receipt(hits[0], exact)
+
+    def test_rate_unit_split_at_passage_boundary_does_not_become_percent(self):
+        text = "response " * 54 + "was 12 percent" + " points" + " response" * 30
+        self.assertTrue(any(value.endswith("12 percent") for _, _, value in _passages(text)))
+        self.assertEqual(retrieve_passages([("S1", "", text)], "response 12%"), [])
+
+    def test_plain_number_can_still_match_different_measurement_units(self):
+        hits = retrieve_passages([("S1", "", "Response was 12 people."),
+                                  ("S2", "", "Response was 12 percentage points.")], "response 12")
+        self.assertEqual({hit["source_id"] for hit in hits}, {"S1", "S2"})
 
     def test_long_bilingual_excerpt_and_absence_keep_exact_source_receipts(self):
         text = 'Nội dung ngoài phạm vi.\n' * 60 + '🙂 Tán cây trong khu dân cư đạt 24% năm 2024.'

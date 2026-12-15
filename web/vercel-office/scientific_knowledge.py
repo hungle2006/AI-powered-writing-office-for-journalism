@@ -3,6 +3,7 @@
 No network, retained index, model calls, or claims of semantic verification.
 All excerpt coordinates refer to the unchanged Python Unicode source string.
 """
+from bisect import bisect_left
 import hashlib
 from heapq import nsmallest
 import math
@@ -10,7 +11,7 @@ import re
 import unicodedata
 from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v5"
+POLICY = "office.knowledge-passage-bm25.v6"
 MAX_PASSAGE = 500
 # Query admission is bounded to 180 Unicode characters by scientific_runtime.
 # Retain complete words across windows so a searchable phrase is not lost at a seam.
@@ -21,6 +22,17 @@ _NONSPACE = re.compile(r"\S+")
 _WORD = re.compile(r"[^\W_]+")
 # Match complete unsigned, signed and compound numerals without interpreting separators or units.
 _NUMERIC_LITERAL = re.compile(r"(?<!\w)(?<!\d[.,/])(?<![+−-])[+−-]?\d+(?:[.,/]\d+)*(?![\w]|[.,/]\d)")
+# Bind an explicitly written rate unit to its own complete numeric literal.
+# Point forms take precedence; none of these spellings performs a conversion.
+_INLINE_GAP = r"[^\S\r\n]{0,16}"
+_UNIT_GAP = r"(?:[^\S\r\n]{1,16}|-)"
+_VI_PERCENT = rf"(?:phần|pha\u0302\u0300n){_UNIT_GAP}(?:trăm|tra\u0306m)"
+_VI_POINT = r"(?:điểm|đie\u0302\u0309m)"
+_RATE_UNIT = re.compile(
+    rf"{_INLINE_GAP}(?:(?P<points>percent(?:age)?{_UNIT_GAP}points?|"
+    rf"{_VI_POINT}{_UNIT_GAP}{_VI_PERCENT})|(?P<percent>%|percent|{_VI_PERCENT}))(?![\w%\u0300-\u036f])",
+    re.IGNORECASE,
+)
 _K1 = 1.2
 _B = 0.75
 # Conservative candidate admission, not a calibrated probability of an answer.
@@ -124,6 +136,22 @@ def _passages(text):
             yield start, end, text[start:end]
 
 
+def _rate_mentions(text, numbers):
+    for number in _NUMERIC_LITERAL.finditer(text):
+        literal = number[0]
+        if literal in numbers and (unit := _RATE_UNIT.match(text, number.end())):
+            yield (literal, unit.lastgroup), (number.start(), unit.end())
+
+
+def _contains_rates(mentions, required, start, end):
+    for key in required:
+        spans = mentions.get(key, ())
+        index = bisect_left(spans, (start,))
+        if index == len(spans) or spans[index][1] > end:
+            return False
+    return True
+
+
 def _score(tf, length, average):
     norm = 1 - _B + _B * (length / average)
     return tf * (_K1 + 1) / (tf + _K1 * norm)
@@ -137,12 +165,21 @@ def retrieve_passages(sources, query):
     term_set = set(terms)
     numeric_terms = {term for term in terms if term.isdigit()}
     exact_numbers = set(_NUMERIC_LITERAL.findall(query))
+    required_rates = {key for key, _ in _rate_mentions(query, exact_numbers)}
+    rate_numbers = {number for number, _ in required_rates}
     seeking_absence = bool(_ABSENCE_QUERY.search(" ".join(_terms(query))))
     matches = []
     doc_freq = Counter()
     count = total_length = 0
     for index, (source_id, title, text) in enumerate(sources):
         title_terms = term_set.intersection(_features(title))
+        # Resolve units on the complete source: a clipped "percent points"
+        # cannot be misread as "percent" at the end of a passage window.
+        rate_mentions = {}
+        if required_rates:
+            for key, span in _rate_mentions(text, rate_numbers):
+                if key in required_rates:
+                    rate_mentions.setdefault(key, []).append(span)
         for start, end, passage in _passages(text):
             raw_tokens = _terms(passage)
             tokens = _token_features(raw_tokens)
@@ -157,6 +194,7 @@ def retrieve_passages(sources, query):
             coverage = len(matched) / len(terms)
             if (coverage >= MIN_QUERY_COVERAGE and numeric_terms.issubset(matched)
                     and (not exact_numbers or exact_numbers.issubset(_NUMERIC_LITERAL.findall(passage)))
+                    and (not required_rates or _contains_rates(rate_mentions, required_rates, start, end))
                     and not _missing_measurement(passage, term_set, seeking_absence, " ".join(raw_tokens))):
                 matches.append((index, source_id, title, title_terms, text, start, end,
                                 len(tokens), matched))

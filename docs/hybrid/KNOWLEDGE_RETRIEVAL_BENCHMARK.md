@@ -109,3 +109,17 @@ The baseline is `49a7769139a191707bd2a3f59661d38d2c4de086` (Production READY). T
 | 3 | 7/7 | 7/15 |
 
 The paraphrase ranks second; the no-answer query returns one near match. A hit is a candidate, not evidence that answers the query. Broader retrieval quality, abstention, semantic relevance, live latency, and cross-device memory are not certified by this fixture. No model, network, owner data, migration, or runtime change is involved.
+
+## V6: explicitly written rates
+
+V6 rejects a passage when an explicit percent or percentage-point query lacks
+the same exact numeral and adjacent unit inside the returned excerpt. It
+recognizes a limited set of English and Vietnamese spellings; it does not
+convert units, change lexical weighting, or validate the denominator or claim.
+The original passage, offsets, and source digest are unchanged.
+
+Comparison against v5 at `4d2ec7c`: eleven regression assertions reproduced
+misadmission (wrong unit, a unit attached to a different numeral, or a clipped
+passage). Existing authored benchmarks remained 16/16 answerable queries with
+the intended complete excerpt at Top 1 and 0/4 unanswerable queries returning
+hits. These are local fixture results, not production research acceptance.
