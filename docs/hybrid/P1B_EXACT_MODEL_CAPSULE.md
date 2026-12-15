@@ -52,7 +52,10 @@ Statistics background behavior remains compatible while these flags are off.
 - Validate current Free Only entitlement and remaining capacity independently.
   Flag-on admission currently requires a saved vault route; legacy environment
   key routes hold. Existing flag-off behavior is unchanged.
-- Select an already configured primary-only route (`auto:false`, no fallback).
+- Use the Agent's already configured primary connection and either a saved
+  primary-only route or the plan's primary-only checkbox. The checkbox seals
+  `auto:false` and no fallback only for that new plan; it does not edit the
+  shared vault or start a request.
   This pilot does not accept selected memory or tool-advice model nodes.
   Dependencies must already be completed so the exact future payload is known.
   A plan approval never grants an unresolved later payload.

@@ -316,6 +316,39 @@ class Harness(unittest.TestCase):
   with self.assertRaises(EngineProblem):execute_background(OWNER,hint,scoped,env,lambda:NOW,account)
   self.assertEqual(self.invocations,[])
 
+ def test_primary_only_plan_preserves_vault_and_normal_workflows(self):
+  self.bridge('fixture_model_enable')
+  env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1','OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED':'1',
+       'OFFICE_AI_PROVIDER_QUOTA_ENABLED':'1'}
+  real_bridge=self.bridge
+  writes=[]
+  fallback={'provider':'Groq','model':'backup','connection':'vault-mia-fallback',
+            'approved_until':NOW+1000,'has_key':True}
+  def bridge(action,**data):
+   if action=='ai_vault_list':
+    reply=real_bridge(action,**data)
+    return {**reply,'roles':[{**row,'auto':True,'fallback':fallback} if row['role']=='mia' else row for row in reply['roles']]}
+   if action=='ai_vault_save':writes.append(data)
+   return real_bridge(action,**data)
+  def invoke(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+       'consent':True,'free':True,**data},'fixture',bridge,env,lambda:NOW,self.adapter)
+  route=None; chosen=None
+  for primary_only in (False,True):
+   wid=str(uuid.uuid4())
+   wf=invoke('create',workflow_id=wid,project_id=PID,project_revision=1,goal='Synthetic text only',
+      nodes=[{'id':'draft','role':'mia','kind':'model'}],background_primary_only=primary_only)['workflow']
+   route=wf['nodes'][0]['input']['route']
+   self.assertEqual(route['auto'],not primary_only)
+   self.assertEqual(route['fallback'] is None,primary_only)
+   if primary_only:chosen=wid
+  p=invoke('preview',workflow_id=chosen,task_id='draft',version=1)
+  self.assertIn('background',p)
+  self.assertFalse(p['preview']['payload']['auto'])
+  self.assertIsNone(p['preview']['payload']['fallback'])
+  self.assertEqual(writes,[])
+  self.assertEqual(self.invocations,[])
+
  def test_model_background_approval_seals_preview_not_client_capsule(self):
   import harness_background_model as capsule
   self.create([{'id':'draft','role':'mia','kind':'model'}])
