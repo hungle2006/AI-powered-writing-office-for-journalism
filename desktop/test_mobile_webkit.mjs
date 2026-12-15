@@ -97,6 +97,9 @@ try{
     assert.equal(await page.locator('.welcome-card a[href="./start.html"]').count(),0);
     const startBox=await startLink.boundingBox();
     assert.ok(startBox&&startBox.width>=44&&startBox.height>=44&&startBox.x+startBox.width<=viewport.width+1,'Start target fits viewport');
+    const helpBox=await page.locator('header .topright .about-menu > summary').boundingBox();
+    assert.ok(helpBox&&Math.abs(helpBox.height-startBox.height)<=1&&Math.abs(helpBox.y-startBox.y)<=1,'Start and help aligned');
+    assert.ok(startBox.x+startBox.width<=helpBox.x+1,'Start and help do not overlap');
     await startLink.click();
     await page.waitForURL('**/start.html');
     await page.emulateMedia({reducedMotion:null});
