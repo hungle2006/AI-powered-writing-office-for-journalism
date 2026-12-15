@@ -186,10 +186,13 @@ try{
   assert.equal(await follow.getAttribute('aria-pressed'),'true');await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
   await page.getByRole('button',{name:'Xem checkpoint'}).click();
   assert.equal(await page.locator('#hr-result-heading').evaluate(e=>document.activeElement===e),true);
-  assert.match(await page.locator('#hr-result').innerText(),/"mean": 3/);
-  const resultBox=page.locator('#hr-result');
+  assert.match(await page.locator('#hr-result-summary').innerText(),/Trung bình: 3/);
+  const resultBox=page.locator('#hr-result-data');
+  assert.equal(await resultBox.isVisible(),false,'technical result remains closed by default');
+  await page.locator('#hr-result-detail > summary').click();
+  assert.match(await resultBox.innerText(),/"mean": 3/);
   assert.ok(await resultBox.evaluate(el=>
-   getComputedStyle(el).overflowY==='auto'&&['html','#hr-preview','#hr-result','#hr-events'].every(sel=>{
+   getComputedStyle(el).overflowY==='auto'&&['html','#hr-preview','#hr-result','#hr-result-data','#hr-events'].every(sel=>{
     const pane=document.querySelector(sel);
     return getComputedStyle(pane).scrollbarWidth==='none'||getComputedStyle(pane,'::-webkit-scrollbar').display==='none';
    })));
@@ -199,7 +202,7 @@ try{
    await resultBox.evaluate(el=>{el.textContent+='\n'+'Dòng kiểm tra cuộn.\n'.repeat(100)+'Dòng cuối';});
    await resultBox.focus();
    await page.keyboard.press('PageDown');
-   await page.waitForFunction(()=>document.querySelector('#hr-result').scrollTop>20);
+   await page.waitForFunction(()=>document.querySelector('#hr-result-data').scrollTop>20);
    await resultBox.evaluate((el,value)=>{el.textContent=value;el.scrollTop=0;},original);
    console.log('HARNESS_CHECKPOINT_SCROLL PASS hidden tracks, native PageDown');
   }
@@ -303,7 +306,19 @@ try{
   assert.match(await reviewPanel.textContent(),/Dòng 1.*khác đơn vị/);
   assert.equal(await reviewPanel.locator('blockquote').textContent(),'25 years <em>literal</em>');
   assert.equal(await reviewPanel.locator('em').count(),0);
+  assert.equal(await resultBox.isVisible(),false);
+  assert.equal(await page.locator('#hr-result').isVisible(),false);
+  assert.match(await page.locator('#hr-result-heading').innerText(),/Eva/);
+  assert.match(await page.locator('#hr-result-summary').innerText(),/Bản nháp vẫn cần người duyệt/);
+  if(process.env.HARNESS_SHOTS)await page.locator('.harness-result-desk').screenshot({path:process.env.HARNESS_SHOTS+'/review-'+viewport.width+'.png'});
+  await reviewPanel.getByText('Đối chiếu số liệu (1 mục cần xem)',{exact:true}).click();
+  await reviewPanel.getByText('25 years <em>literal</em>',{exact:true}).waitFor();
+  await page.locator('#hr-result-detail > summary').click();
+  assert.match(await resultBox.innerText(),/numeric_context_requires_review/);
   await page.locator('#hr-nodes li').filter({hasText:'Mia'}).getByRole('button',{name:'Xem checkpoint'}).click();
+  assert.equal(await page.locator('#hr-result-detail').isVisible(),false);
+  assert.equal(await resultBox.textContent(),'');
+  assert.equal(await page.locator('#hr-result').innerText(),'25 người [S1].');
   await reviewPanel.getByRole('heading',{name:'Đối chiếu trích dẫn trước khi duyệt'}).waitFor();
   assert.equal(calls.length,beforeReading);
   // This is one distinct approval for a model suggestion, not for the suggested tool.
