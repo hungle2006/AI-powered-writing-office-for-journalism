@@ -80,21 +80,6 @@
   outline: 2px solid var(--overview-mint) !important;
   outline-offset: 3px !important;
 }
-#office-panel .overview-rev .overview-start-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding-inline: 4px 12px;
-  margin-top: 6px;
-  color: #f4c0db;
-  font-size: 13px;
-  font-weight: 650;
-  text-decoration: none;
-  border-radius: 6px;
-}
-#office-panel .overview-rev .overview-start-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-#office-panel .overview-rev .overview-start-link:focus-visible { outline: 2px solid var(--overview-mint); }
 #office-panel .overview-rev .overview-illustration {
   position: relative;
   display: block;
@@ -178,13 +163,6 @@
     width: var(--noa-width);
     aspect-ratio: 8 / 9;
   }
-  #office-panel .overview-rev .overview-start-link {
-    position: absolute;
-    top: 4px;
-    right: 10px;
-    margin-top: 0;
-    padding-inline: 7px;
-  }
   #office-panel .overview-rev .welcome-card :is(h3,p) {
     max-width: calc(100% - var(--noa-width) + 4px) !important;
   }
@@ -261,3 +239,25 @@
     grid-row: 4 !important;
   }
 }
+
+/* Start belongs to the workspace header, not the welcome card. */
+body.studio-shell-v2.editorial-studio:has(#header-start) { --studio-status-slot: 218px; }
+html body.studio-shell-v2.editorial-studio > header.office-global-header > .topright:has(#header-start) { gap: 7px !important; }
+#header-start {
+  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+  gap: 5px; min-height: 44px; min-width: 44px; padding: 0 10px;
+  border: 1px solid #79d8cf50; border-radius: 12px; background: #72c8c510;
+  color: #a0e3db !important; text-decoration: none; font-size: 12px; font-weight: 650;
+  white-space: nowrap; transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+#header-start svg { flex: none; }
+#header-start:hover { background: #72c8c524; border-color: #79d8cf9c; }
+#header-start:active { transform: scale(.96); }
+#header-start:focus-visible { outline: 2px solid #a0e3db; outline-offset: 3px; }
+@media (max-width: 800px) {
+  body.studio-shell-v2.editorial-studio:has(#header-start) { --studio-status-slot: 108px; }
+  html body.studio-shell-v2.editorial-studio > header.office-global-header > .topright:has(#header-start) { gap: 4px !important; }
+  #header-start { padding: 0; width: 44px; }
+  #header-start span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { #header-start { transition: none; } }

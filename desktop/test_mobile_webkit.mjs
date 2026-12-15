@@ -91,7 +91,13 @@ try{
     assert.equal(await page.locator('#start').isEnabled(),true,'native Back restores usable Start');
     await page.locator('#start').click();
     await page.waitForURL('**/index.html#dashboard');
-    await page.getByRole('link',{name:'Về trang Start'}).click();
+    const startLink=page.getByRole('link',{name:'Về trang Start'});
+    assert.equal(await startLink.count(),1,'single Start link');
+    assert.equal(await page.locator('header .topright #header-start').count(),1,'Start next to local status');
+    assert.equal(await page.locator('.welcome-card a[href="./start.html"]').count(),0);
+    const startBox=await startLink.boundingBox();
+    assert.ok(startBox&&startBox.width>=44&&startBox.height>=44&&startBox.x+startBox.width<=viewport.width+1,'Start target fits viewport');
+    await startLink.click();
     await page.waitForURL('**/start.html');
     await page.emulateMedia({reducedMotion:null});
    }
