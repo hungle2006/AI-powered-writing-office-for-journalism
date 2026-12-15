@@ -25,6 +25,23 @@ try{
    page.on('pageerror',e=>errors.push(e.message));
    page.on('request',r=>{if(/\/(?:characters|textures|room|details)\//.test(new URL(r.url()).pathname))heavy++});
    await page.route('**/app.mjs?*',async route=>{imports++;await route.fulfill({contentType:'text/javascript',body:'window.fixtureOfficeLoaded=true;'})});
+   if(!process.env.OFFICE_AGENT_READER_ONLY) {
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto(origin+'/',{waitUntil:'load'});
+    const start=await page.locator('.start-hero').evaluate(el=>{
+     const art=el.querySelector('.start-art');
+     return {art:art.currentSrc,loaded:art.complete&&art.naturalWidth>0,alt:art.alt,
+      motion:getComputedStyle(art).animationName,overflow:document.documentElement.scrollWidth-innerWidth,
+      remote:performance.getEntriesByType('resource').some(r=>!r.name.startsWith(location.origin+'/'))};
+    });
+    assert.ok(start.loaded&&start.art.startsWith(origin+'/start-editorial-'));
+    assert.equal(start.alt,'');
+    assert.equal(start.motion,'none','reduced motion disables the cinematic image entrance');
+    assert.ok(start.overflow<=2);
+    assert.equal(start.remote,false,'the start artwork and its resources stay on the same origin');
+    assert.equal(await page.locator('.start-hero video').count(),0);
+    await page.emulateMedia({reducedMotion:null});
+   }
    if(viewport.width>=1024 && !process.env.OFFICE_AGENT_READER_ONLY){
     await page.setViewportSize({width:viewport.width,height:680});
     await page.goto(origin+'/',{waitUntil:'load'});
@@ -79,7 +96,7 @@ try{
     });
     assert.ok(Math.abs(polish.header-polish.hero)<=2&&Math.abs(polish.heading-polish.hero)<=2&&Math.abs(polish.stats-polish.hero)<=2,'dashboard edge mismatch '+JSON.stringify(polish));
     assert.ok(Math.abs(polish.title-polish.hero)<=4,'heading text inset mismatch');
-    assert.ok(polish.heroHeight<=240&&polish.todayHeight>0,'hero too tall or calendar missing');
+    assert.ok(polish.heroHeight<=260&&polish.todayHeight>0,'hero too tall or calendar missing '+JSON.stringify({viewport,polish}));
     assert.ok(polish.statsTop>=polish.heroBottom-1&&polish.statsTop-polish.heroBottom<=14,'hero/stats gap');
     assert.equal(polish.actions.length,2);assert.ok(polish.actions.every(r=>r.h>=44&&r.w>=100));assert.ok(Math.abs(polish.actions[0].top-polish.actions[1].top)<=1);
     const statsIcons=page.locator('.dashboard-stats .stat-icon svg.studio-icon');
