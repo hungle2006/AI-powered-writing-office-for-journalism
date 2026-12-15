@@ -10,6 +10,11 @@ const active=['planning','retrieving','researching','reading','analyzing','compu
 const startedBackgroundStatistics=(alias='ai_workflow_runtime_nodes')=>`${alias}.kind='tool'
   AND ${alias}.tool='statistics' AND ${alias}.attempts=1 AND ${alias}.lease IS NOT NULL
   AND EXISTS(SELECT 1 FROM json_each(${alias}.events_json) e WHERE json_extract(e.value,'$.dispatch')='background')`;
+// Pause/cancel prevents new effects but cannot stop an admitted model call.
+const drainingBackgroundModel=(alias)=>`${alias}.kind='model'
+  AND ${alias}.state IN('paused','cancelled') AND ${alias}.attempts=1 AND ${alias}.lease IS NOT NULL
+  AND EXISTS(SELECT 1 FROM json_each(${alias}.events_json) e
+     WHERE json_extract(e.value,'$.dispatch')='background')`;
 const id=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x);
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
@@ -311,7 +316,8 @@ export async function runtimeAction(db,env,owner,d,now){
   const claimEvent=background?json({...JSON.parse(event(d.phase,node.task_id,node.tool)),dispatch:'background',claim_version:node.version+1}):event(d.phase,node.task_id,node.tool);
   const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=?,lease=?,expires_at=?,attempts=attempts+1,version=version+1,updated_at=?,events_json=${claimHistory} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state='waiting_approval' AND prepared_sha256=? AND attempts<3 AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs rev JOIN projects p ON p.id=rev.project_id AND p.owner_id=rev.owner_id WHERE rev.owner_id=ai_workflow_runtime_nodes.owner_id AND rev.workflow_id=ai_workflow_runtime_nodes.workflow_id AND p.revision=rev.project_revision) AND NOT EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j WHERE j.owner_id=? AND j.workflow_id=? AND j.control!='queued') AND ${runnableDependencies('ai_workflow_runtime_nodes')} AND (SELECT COUNT(*) FROM ai_workflow_runtime_nodes busy WHERE owner_id=? AND
    (busy.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing') OR
-   (busy.state='paused' AND busy.result_json IS NULL AND busy.expires_at>? AND ${startedBackgroundStatistics('busy')})))<2${receiptGuard}${skillsEnabled(env)?skillFence():''} RETURNING task_id`,d.phase,d.lease,now+240,now,claimEvent,...(background?[now]:[]),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,now,...(background?[now,now]:[]),...(skillsEnabled(env)?[now]:[])).first();return {granted:!!r};
+   (busy.result_json IS NULL AND busy.expires_at>? AND
+    ((busy.state='paused' AND ${startedBackgroundStatistics('busy')}) OR ${drainingBackgroundModel('busy')}))))<2${receiptGuard}${skillsEnabled(env)?skillFence():''} RETURNING task_id`,d.phase,d.lease,now+240,now,claimEvent,...(background?[now]:[]),owner,d.workflow_id,node.task_id,node.version,d.input_sha256,owner,d.workflow_id,owner,now,...(background?[now,now]:[]),...(skillsEnabled(env)?[now]:[])).first();return {granted:!!r};
  }
  if(d.action==='ai_workflow_runtime_finish'){
   need(hex(d.lease)&&['completed','failed','retryable_error'].includes(d.state)&&d.result&&typeof d.result==='object'&&!Array.isArray(d.result)&&bounded(d.result,64000),'Invalid checkpoint');
