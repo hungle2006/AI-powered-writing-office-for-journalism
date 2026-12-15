@@ -52,10 +52,15 @@ def select_excerpts(rows, selection):
         require(part is not None and type(s['start']) is int and type(s['end']) is int,'Select an entire exact source paragraph',409)
         identity='ev-'+digest([source['checkpoint_sha256'],source['evidence_id'],s['start'],s['end']])
         require(not any(e['evidence_id']==identity for e in result),'Duplicate source paragraph')
+        locator = source['locator']
+        start, end = locator['start'], locator['end']
+        # The selection proves offsets within the saved excerpt, not its
+        # position in the original source. Only translate a consistent span.
+        has_source_span = type(start) is int and type(end) is int and start >= 0 and end-start == len(source['excerpt'])
         result.append({**source,'evidence_id':identity,'parent_evidence_id':source['evidence_id'],
                        'excerpt':part['text'],'excerpt_sha256':part['sha256'],'selection':s,
-                       'locator':{**source['locator'],'start':(source['locator']['start'] or 0)+part['start'],
-                                  'end':(source['locator']['start'] or 0)+part['end']}})
+                       'locator':{**locator,'start':start+part['start'] if has_source_span else None,
+                                  'end':start+part['end'] if has_source_span else None}})
     return result
 
 def excerpt_options(workflow, draft):

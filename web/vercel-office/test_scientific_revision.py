@@ -73,3 +73,49 @@ class ScopedRevision(unittest.TestCase):
         self.assertFalse(replay_repair(workflow,node(pending))['all_selected_lexical_issues_resolved'])
         n['result']['text']+='outside scope'
         with self.assertRaises(EngineProblem):replay_repair(workflow,n)
+
+
+class SourceExcerptCoordinates(unittest.TestCase):
+    def test_selection_projects_only_known_source_offsets(self):
+        from harness_contract import digest
+        from scientific_factory import evidence_packet, excerpt_context, excerpt_options
+
+        body = "Phần đầu 🧪.\r\n\r\nĐoạn được chọn: 12 quan sát."
+        draft = {"task_id": "draft", "input": {"deps": ["source"]}}
+        for locator, expected_origin in (
+            ({"start": 0, "end": len(body)}, 0),
+            ({"start": 201, "end": 201 + len(body)}, 201),
+            ({}, None),
+            ({"start": 17, "end": None}, None),
+            ({"start": None, "end": len(body)}, None),
+            ({"start": 4, "end": 99}, None),
+            ({"start": -1, "end": len(body) - 1}, None),
+            ({"start": True, "end": 1 + len(body)}, None),
+            ({"start": "0", "end": len(body)}, None),
+        ):
+            with self.subTest(locator=locator):
+                hit = {"source_id": "S1", "evidence_id": "ev-fixture", "text": body, "page": 6,
+                       "section_title": "Results", "source_sha256": text_hash("source document"), **locator}
+                source = {"task_id": "source", "tool": "evidence", "state": "completed",
+                          "kind": "tool", "version": 2, "result": {"scientific": {"matches": [hit]}}}
+                workflow = {"nodes": [source, draft], "project_id": "project", "workflow_id": "workflow"}
+                source_digest = digest(source["result"])
+                option = excerpt_options(workflow, draft)["options"][1]
+                selection = option["selection"]
+                saved = {**draft, "result": {"evidence_selection": [selection]}}
+                row, = evidence_packet(workflow, saved)["items"]
+                expected = (None, None) if expected_origin is None else (
+                    expected_origin + selection["start"], expected_origin + selection["end"])
+                self.assertEqual((row["locator"]["start"], row["locator"]["end"]), expected)
+                self.assertEqual((row["locator"]["page"], row["locator"]["section"]), (6, "Results"))
+                self.assertEqual(row["excerpt"], body[selection["start"]:selection["end"]])
+                self.assertEqual(row["excerpt_sha256"], text_hash(row["excerpt"]))
+                self.assertEqual(row["selection"], selection)
+                self.assertEqual(row["checkpoint_sha256"], source_digest)
+                context, _ = excerpt_context(workflow, draft, {}, [source], [selection])
+                dependency, = context["dependencies"]
+                projected, = dependency["result"]["scientific"]["matches"]
+                self.assertEqual((projected["start"], projected["end"]), expected)
+                self.assertEqual(projected["text"], row["excerpt"])
+                self.assertEqual(dependency["result_sha256"], source_digest)
+                self.assertEqual(digest(source["result"]), source_digest)
