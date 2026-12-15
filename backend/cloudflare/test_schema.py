@@ -1,5 +1,7 @@
 import sqlite3,pathlib
 db=sqlite3.connect(':memory:')
+# D1 deliberately sets a lower compound SELECT limit than stock SQLite.
+db.setlimit(sqlite3.SQLITE_LIMIT_COMPOUND_SELECT,5)
 db.execute('PRAGMA foreign_keys=ON')
 db.executescript(pathlib.Path(__file__).with_name('schema.sql').read_text())
 db.execute("insert into users(id,email,password_hash) values('a','a@example.invalid','test'),('b','b@example.invalid','test')")

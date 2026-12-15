@@ -47,3 +47,5 @@ No upstream runtime or third-party implementation code is imported. References r
 - [Agent Skills specification](https://agentskills.io/specification): name/description frontmatter and declarative body export. Import supports only the exported safe subset; bundled scripts remain disabled.
 - [NVIDIA SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator): separate schema, security, provenance and controlled comparison gates. Its repository identifies Apache-2.0 licensing; no evaluator service is installed.
 - [Letta](https://github.com/letta-ai/letta): stateful memory principles. The referenced repository now points to letta-code and identifies Apache-2.0 licensing; no retired server is installed.
+
+D1 migration preflight initially rejected a nine-term compound SELECT. The entire transaction rolled back (no journal objects or existing-row changes). Event classification now uses a VALUES relation and CASE, and schema tests enforce D1’s five-term compound SELECT limit.

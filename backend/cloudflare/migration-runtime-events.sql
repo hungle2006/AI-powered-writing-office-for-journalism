@@ -50,20 +50,20 @@ CREATE TRIGGER IF NOT EXISTS runtime_task_transition AFTER UPDATE ON ai_workflow
  SELECT NEW.workflow_id||':'||NEW.task_id||':'||NEW.version||':'||t.kind,NEW.owner_id,j.project_id,NEW.workflow_id,NEW.task_id,t.kind,NEW.updated_at,
  NEW.workflow_id||':'||NEW.task_id||':'||NEW.version||':'||t.kind,
  json_object('agent_id',NEW.role,'tool',NEW.tool,'version',NEW.version,'state',NEW.state,'error_code',NEW.error_code,'input_sha256',NEW.prepared_sha256),NEW.updated_at+604800
- FROM ai_workflow_runtime_jobs j JOIN (
-  SELECT 'task.started' AS kind WHERE NEW.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing') AND NEW.attempts>OLD.attempts
-  UNION ALL SELECT 'approval.granted' WHERE NEW.attempts>OLD.attempts AND NEW.prepared_sha256 IS NOT NULL
-  UNION ALL SELECT 'task.completed' WHERE NEW.state='completed' AND OLD.state!='completed'
-  UNION ALL SELECT 'task.failed' WHERE NEW.state IN('failed','retryable_error') AND NEW.state!=OLD.state
-  UNION ALL SELECT 'task.blocked' WHERE NEW.state IN('waiting_dependency','waiting_approval','paused','cancelled') AND NEW.state!=OLD.state
-  UNION ALL SELECT 'provider.rate_limited' WHERE NEW.error_code='rate_limit' AND COALESCE(OLD.error_code,'')!='rate_limit'
-  UNION ALL SELECT 'quota.exhausted' WHERE NEW.error_code IN('quota','quota_exceeded','quota_exhausted','daily_limit') AND COALESCE(OLD.error_code,'')!=NEW.error_code
-  UNION ALL SELECT 'evidence.missing' WHERE NEW.state='completed' AND OLD.state!='completed' AND
+ FROM ai_workflow_runtime_jobs j JOIN (SELECT column1 AS kind FROM (VALUES ('task.started'),('approval.granted'),('task.completed'),('task.failed'),('task.blocked'),('provider.rate_limited'),('quota.exhausted'),('evidence.missing'),('review.failed'))) t ON CASE t.kind
+  WHEN 'task.started' THEN (NEW.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing') AND NEW.attempts>OLD.attempts)
+  WHEN 'approval.granted' THEN (NEW.attempts>OLD.attempts AND NEW.prepared_sha256 IS NOT NULL)
+  WHEN 'task.completed' THEN (NEW.state='completed' AND OLD.state!='completed')
+  WHEN 'task.failed' THEN (NEW.state IN('failed','retryable_error') AND NEW.state!=OLD.state)
+  WHEN 'task.blocked' THEN (NEW.state IN('waiting_dependency','waiting_approval','paused','cancelled') AND NEW.state!=OLD.state)
+  WHEN 'provider.rate_limited' THEN (NEW.error_code='rate_limit' AND COALESCE(OLD.error_code,'')!='rate_limit')
+  WHEN 'quota.exhausted' THEN (NEW.error_code IN('quota','quota_exceeded','quota_exhausted','daily_limit') AND COALESCE(OLD.error_code,'')!=NEW.error_code)
+  WHEN 'evidence.missing' THEN (NEW.state='completed' AND OLD.state!='completed' AND
    ((NEW.tool IN('evidence','knowledge') AND json_type(NEW.result_json,'$.scientific.matches')='array' AND json_array_length(NEW.result_json,'$.scientific.matches')=0)
-    OR (NEW.tool='native_search' AND json_type(NEW.result_json,'$.native_search.packet.sources')='array' AND json_array_length(NEW.result_json,'$.native_search.packet.sources')=0))
-  UNION ALL SELECT 'review.failed' WHERE NEW.tool='review' AND NEW.state='completed' AND OLD.state!='completed' AND
-   (json_extract(NEW.result_json,'$.scientific.checks.nonempty')=0 OR json_array_length(NEW.result_json,'$.scientific.checks.unknown_source_ids')>0)
- ) t WHERE j.owner_id=NEW.owner_id AND j.workflow_id=NEW.workflow_id;
+    OR (NEW.tool='native_search' AND json_type(NEW.result_json,'$.native_search.packet.sources')='array' AND json_array_length(NEW.result_json,'$.native_search.packet.sources')=0)))
+  WHEN 'review.failed' THEN (NEW.tool='review' AND NEW.state='completed' AND OLD.state!='completed' AND
+   (json_extract(NEW.result_json,'$.scientific.checks.nonempty')=0 OR json_array_length(NEW.result_json,'$.scientific.checks.unknown_source_ids')>0))
+  ELSE 0 END WHERE j.owner_id=NEW.owner_id AND j.workflow_id=NEW.workflow_id;
  INSERT OR IGNORE INTO office_runtime_events(event_id,owner_id,project_id,workflow_id,task_id,kind,timestamp,idempotency_key,payload,expires_at)
  SELECT NEW.workflow_id||':'||NEW.task_id||':'||NEW.version||':'||s.task_id||':agent.handoff',NEW.owner_id,j.project_id,NEW.workflow_id,NEW.task_id,
  'agent.handoff',NEW.updated_at,NEW.workflow_id||':'||NEW.task_id||':'||NEW.version||':'||s.task_id||':agent.handoff',
