@@ -47,6 +47,7 @@ try{
       overflow:document.documentElement.scrollWidth-innerWidth,
       desktopGap:panel.left-hero.right,
       cta:document.querySelector('#start').getBoundingClientRect().height,
+      ctaColor:getComputedStyle(document.querySelector('#start')).backgroundColor,
       pink:getComputedStyle(document.querySelector('.hero h1 span')).color,
       towerTop:document.querySelector('#scene-space').getBoundingClientRect().top,
       towerBottom:document.querySelector('#scene-space').getBoundingClientRect().bottom,
@@ -58,6 +59,7 @@ try{
     });
     assert.ok(start.overflow<=2&&start.cta>=(viewport.width<=680?40:44));
     assert.equal(start.pink,'rgb(241, 169, 206)');
+    assert.equal(start.ctaColor,'rgb(243, 182, 210)','Start uses powder pink');
     if(viewport.width<=680)assert.ok(start.heroBottom<=start.towerTop && start.towerBottom<=start.panelTop,'mobile tower fits between intro and floors');
     if(viewport.width>=1024)assert.ok(start.desktopGap>=100,'leave room for the tower, not overlapping cards');
     if(start.renderer!=='unavailable'){
@@ -75,11 +77,14 @@ try{
      await page.waitForFunction(t=>window.__towerDiagnostics?.orbitTime>t+.12,idle.orbitTime);
      const after=await page.evaluate(()=>({...window.__towerDiagnostics}));
      assert.ok(Math.abs(after.yaw-idle.yaw)<.02,'tower retains pointer angle while bright particles orbit');
-     await page.emulateMedia({reducedMotion:'reduce'});
     }
     if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});
     await page.locator('#start').click();
+    if(viewport.width===1440&&start.renderer!=='unavailable'){
+     await page.waitForFunction(()=>getComputedStyle(document.querySelector('#start')).animationName==='start-zoom');
+    }
     await page.waitForURL('**/index.html#dashboard');
+    await page.emulateMedia({reducedMotion:'reduce'});
     await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
     assert.equal(imports,0);
     const noa=page.locator('#overview-noa');
