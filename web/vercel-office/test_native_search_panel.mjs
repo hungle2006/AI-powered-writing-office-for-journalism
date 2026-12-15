@@ -399,7 +399,8 @@ test('Europe PMC results offer an NCBI read choice with fresh destination-specif
   if(name==='search_live')return {schema:'office.live-discovery.v1',query:data.query,storage:'none',
    providers:[{provider:'europepmc',status:'ok'}],results:[
     {title:'Education',url:'https://europepmc.org/articles/PMC9992853',providers:['europepmc'],read_target:'pmc:PMC9992853'},
-    {title:'Title only',url:'https://example.org/title',providers:['europepmc']}
+    {title:'Title only',url:'https://example.org/title',providers:['europepmc']},
+    {title:'Conflicting PMC',url:'https://doi.org/10.1234/example',providers:['europepmc'],read_target_status:'conflicting_read_targets',read_target:'pmc:PMC123'}
    ]};
   assert.equal(name,'search_live_read');
   return {schema:'office.live-read.v1',target:data.target,storage:'none',receipt:ncbiReceipt('Article excerpt')};
@@ -410,6 +411,7 @@ test('Europe PMC results offer an NCBI read choice with fresh destination-specif
  assert.equal(n('ncbi-picker').hidden,false);
  assert.deepEqual(select.children.map(c=>[c.value,c.textContent]),[['','Chọn tên bài'],[target,'Education']]);
  assert.match(n('result').textContent,/Title only/);
+ assert.match(n('result').textContent,/Conflicting PMC[\s\S]*Mã đọc không thống nhất/);
  assert.doesNotMatch(n('result').textContent,/pmc:PMC9992853/);
  n('read-target').value='pmc:PMC9992853';n('read-target').oninput();
  n('read-consent').checked=true;n('read-consent').onchange();await n('read-run').onclick();

@@ -298,9 +298,11 @@ export function createNativeSearchPanel($, api, sharedBusy, storage=defaultStora
         if(response?.schema!=='office.live-discovery.v1'||response.query!==query||response.storage!=='none'||!Array.isArray(response.results)||response.results.length>15||!Array.isArray(response.providers))throw new Error('Invalid discovery');
         const choices=new Map();
         result.textContent=response.results.map(row=>{
-          const pmc=/^pmc:(PMC[1-9][0-9]{0,9})$/.exec(row.read_target);
+          const conflict=row.read_target_status==='conflicting_read_targets';
+          const pmc=!conflict&&/^pmc:(PMC[1-9][0-9]{0,9})$/.exec(row.read_target);
           if(pmc&&ncbiReady)choices.set('pmc-ncbi:'+pmc[1],row.title);
-          const hint=pmc?(ncbiReady?'\nChọn bài này ở mục đọc qua NCBI.':'')
+          const hint=conflict?'\nMã đọc không thống nhất. Kiểm tra bài gốc trước khi chọn toàn văn.'
+            :pmc?(ncbiReady?'\nChọn bài này ở mục đọc qua NCBI.':'')
             :row.read_target?'\nMã đọc: '+row.read_target:'';
           return row.title+'\n'+row.url+'\n'+row.providers.map(providerName).join(', ')+hint;
         }).join('\n\n');

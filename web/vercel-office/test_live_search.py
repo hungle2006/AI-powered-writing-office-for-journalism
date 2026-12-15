@@ -23,6 +23,56 @@ class LiveSearchTest(unittest.TestCase):
         self.assertEqual(len(r["results"]),1)
         self.assertEqual(r["results"][0]["providers"],["crossref","europepmc"])
         self.assertEqual(r["providers"][-1]["status"],"http_429")
+    def test_discovery_preserves_direct_read_targets_after_url_fusion(self):
+        env={**ENV,"OFFICE_LIVE_SEARXNG_FREE_CONFIRMED":"1",
+             "OFFICE_LIVE_SEARXNG_ORIGIN":"https://search.example.org"}
+        doi="https://doi.org/10.1234/example"
+        wiki="https://vi.wikipedia.org/?curid=123"
+        calls=[]
+        def transport(url,_headers):
+            calls.append(url)
+            if "api.crossref.org" in url:
+                return {"message":{"items":[{"DOI":"10.1234/Example","title":["Article"]}]}}
+            if "ebi.ac.uk" in url:
+                return {"resultList":{"result":[{"doi":"10.1234/example","title":"Article","pmcid":"PMC123"}]}}
+            if "wikipedia.org" in url:
+                return {"query":{"search":[{"pageid":123,"title":"Wiki"}]}}
+            return {"results":[{"url":doi,"title":"Article"},{"url":wiki,"title":"Wiki"},
+                               {"url":"https://example.org/page","title":"Web"}]}
+        result=live_search.search("fixture query",live_search.configured(env),3,env,transport)
+        rows={row["url"]:row for row in result["results"]}
+        self.assertEqual(rows[doi]["read_target"],"pmc:PMC123")
+        self.assertEqual(rows[wiki]["read_target"],"wiki:123")
+        self.assertEqual(rows["https://example.org/page"]["read_target"],"web:https://example.org/page")
+        self.assertEqual(rows[doi]["providers"],["crossref","europepmc","searxng"])
+        self.assertEqual(len(calls),4)
+
+    def test_discovery_conflicting_pmcids_hold_read_choice_without_dropping_title(self):
+        env={**ENV,"OFFICE_LIVE_SEARXNG_FREE_CONFIRMED":"1",
+             "OFFICE_LIVE_SEARXNG_ORIGIN":"https://search.example.org"}
+        doi="https://doi.org/10.1234/example"
+        for pmcids in (["PMC123","PMC456"],["PMC456","PMC123"],["PMC123","PMC123"]):
+            with self.subTest(pmcids=pmcids):
+                def transport(url,_headers):
+                    if "api.crossref.org" in url:
+                        return {"message":{"items":[{"DOI":"10.1234/Example","title":["Article"]}]}}
+                    if "ebi.ac.uk" in url:
+                        return {"resultList":{"result":[{"doi":"10.1234/example","title":"Article","pmcid":p} for p in pmcids]}}
+                    if "wikipedia.org" in url:return {"query":{"search":[]}}
+                    return {"results":[{"url":doi,"title":"Article"}]}
+                result=live_search.search("fixture query",live_search.configured(env),3,env,transport)
+                row,=result["results"]
+                self.assertEqual(row["url"],doi)
+                self.assertEqual(row["title"],"Article")
+                self.assertEqual(row["providers"],["crossref","europepmc","searxng"])
+                self.assertEqual(row["verification"],"discovery_only_not_evidence")
+                if len(set(pmcids))==1:
+                    self.assertEqual(row.get("read_target"),"pmc:PMC123")
+                    self.assertNotIn("read_target_status",row)
+                else:
+                    self.assertNotIn("read_target",row)
+                    self.assertEqual(row.get("read_target_status"),"conflicting_read_targets")
+
     def test_transport_failures_report_only_fixed_codes_without_retry(self):
         failures = (
             (socket.gaierror, "dns_unavailable"),

@@ -321,19 +321,35 @@ def search(query,providers,limit,env,transport=get_json):
         responses=list(pool.map(one,providers))
     # Reciprocal rank fusion: merge exact canonical URLs; never treat agreement as fact verification.
     merged={}
+    read_targets={}
     for _,rows in responses:
         seen=set()
         for rank,row in enumerate(rows,1):
             key=row["url"]
+            # Duplicates do not add rank weight, but can disclose conflicting
+            # registry IDs. Check every admitted row before skipping a vote.
+            if row.get("read_target"):
+                read_targets.setdefault(key,set()).add(row["read_target"])
             if key in seen:continue
             seen.add(key)
             item=merged.setdefault(key,{"title":row["title"],"url":key,"providers":[],"score":0.0,
                                        "verification":"discovery_only_not_evidence"})
             item["providers"].append(row["provider"])
-            if row.get("read_target"):item["read_target"]=row["read_target"]
             item["score"]+=1/(60+rank)
     ranked=sorted(merged.values(),key=lambda x:(-x["score"],x["url"]))[:15]
-    for row in ranked:row.pop("score")
+    for row in ranked:
+        row.pop("score")
+        targets=read_targets.get(row["url"],())
+        direct=[target for target in targets if target.startswith(("pmc:","wiki:"))]
+        if len(direct)>1:
+            # Keep the title and citation link. Neither a conflicting ID nor
+            # a generic web result is a safe automatic read suggestion.
+            row["read_target_status"]="conflicting_read_targets"
+        elif direct:
+            row["read_target"]=direct[0]
+        elif targets:
+            # All generic routes carry the same exact URL used by this key.
+            row["read_target"]="web:"+row["url"]
     return {"schema":"office.live-discovery.v1","query":query,"providers":[s for s,_ in responses],
             "results":ranked,"retrieved_at":datetime.now(timezone.utc).isoformat(),
             "storage":"none","ai_calls":0}
