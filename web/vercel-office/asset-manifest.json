@@ -223,8 +223,8 @@
     },
     {
       "path": "dashboard-overview.css",
-      "size": 10211,
-      "sha1": "50148cfec47cf83a38fc25fd17325920f13fa97b"
+      "size": 13368,
+      "sha1": "30429f8e479232ee3d44c663a4724acbfd727abf"
     },
     {
       "path": "details/atlas.glb",
@@ -388,8 +388,8 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 8944,
-      "sha1": "80eec9abdaff02e082af28d765ec66c457b90414"
+      "size": 8764,
+      "sha1": "47ee31e27a9a13814c59f3190e4a01a62cefe468"
     },
     {
       "path": "graphify.css",
@@ -498,8 +498,8 @@
     },
     {
       "path": "index.html",
-      "size": 26032,
-      "sha1": "19958185b4d4830d8f3c8bccb8ec63279e1ca0f7"
+      "size": 24809,
+      "sha1": "14ceaca0a3c7c75c5a99cb1da3c6d1587531691d"
     },
     {
       "path": "intelligence.css",
@@ -635,6 +635,16 @@
       "path": "sofia-portrait.webp",
       "size": 143804,
       "sha1": "f3fda442edf612f63b890c7e962d3cf85c23344c"
+    },
+    {
+      "path": "start-editorial-1440.webp",
+      "size": 29388,
+      "sha1": "7695209bf58578397c87cb683068c5368d92b7c6"
+    },
+    {
+      "path": "start-editorial-640.webp",
+      "size": 8680,
+      "sha1": "6c4d1f2be7a7ad06f66db4ac1f9e80491f44d691"
     },
     {
       "path": "studio-editorial.css",

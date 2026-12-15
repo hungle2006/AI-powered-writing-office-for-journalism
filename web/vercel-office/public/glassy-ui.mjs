@@ -96,9 +96,7 @@ if(v24nav){const b=document.createElement('button');b.type='button';b.id='agent-
 const polishText=(selector,text)=>{const el=document.querySelector(selector);if(el)el.textContent=text;};
 polishText('.campus-label h2','Không gian biên tập');
 polishText('.campus-label p','12 nhân sự · 6 khu vực');
-polishText('.dashboard-heading h2','Hôm nay, bạn muốn viết gì?');
 polishText('.dashboard-heading>div>p:not(.eyebrow)','');
-polishText('.welcome-card>div>p','Phát triển ý tưởng cùng đội ngũ biên tập của bạn.');
 polishText('#scene-hint','Kéo để xoay · Cuộn để thu phóng');
 function selectRequestedView(){
  const view=location.hash.slice(1);
