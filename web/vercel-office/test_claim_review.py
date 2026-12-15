@@ -192,6 +192,47 @@ class ClaimReviewTests(unittest.TestCase):
         self.assertEqual(claim["verification_status"], "needs_human_review")
         self.assertIn("causal_inference_requires_review", claim["reasons"])
 
+    def test_same_wording_with_different_integer_includes_exact_source_witness(self):
+        draft = "Số lượt khám là 120 [S1] [S2]."
+        sources = [
+            ("S1", "First", "Số lượt khám là 120."),
+            ("S2", "Second", "Mở đầu. Số lượt khám là 125. Kết luận."),
+        ]
+        audit, _ = review_with_claims(draft, sources)
+        claim, = audit["claim_audit"]["claims"]
+        self.assertEqual(claim["verification_status"], "needs_human_review")
+        self.assertIn("same_wording_different_integer", claim["reasons"])
+        self.assertEqual([w["source_id"] for w in claim["exact_excerpts"]], ["S1", "S2"])
+        witness = claim["exact_excerpts"][1]
+        source = sources[1][2]
+        self.assertEqual(witness["text"].strip(), "Số lượt khám là 125.")
+        self.assertEqual(witness["text"], source[witness["start"]:witness["end"]])
+        self.assertEqual(witness["source_sha256"], hashlib.sha256(source.encode()).hexdigest())
+        self.assertEqual(claim["evidence_ids"][1], witness["evidence_id"])
+
+    def test_same_source_with_two_values_requires_human_review(self):
+        report = self.review("Recorded 120 visits [S1].",
+                             "Recorded 120 visits. Recorded 125 visits.")
+        claim, = report["claims"]
+        self.assertEqual(claim["verification_status"], "needs_human_review")
+        self.assertIn("same_wording_different_integer", claim["reasons"])
+        self.assertEqual([w["text"].strip() for w in claim["exact_excerpts"]],
+                         ["Recorded 120 visits.", "Recorded 125 visits."])
+
+    def test_integer_comparison_does_not_infer_comparability(self):
+        for draft, source in [
+            ("Recorded 120 visits [S1].", "Recorded 125 patients."),
+            ("Recorded 120 visits [S1].", "Did not record 125 visits."),
+            ("Recorded 120 visits in 2024 [S1].", "Recorded 125 visits in 2024."),
+            ("Recorded 120 visits [S1].", "Recorded 1,125 visits."),
+            ("Recorded 120% [S1].", "Recorded 125 percentage points."),
+            ("Recorded 120 visits [S9].", "Recorded 125 visits."),
+            ("Recorded 120 visits [S1].", "Recorded 0120 visits."),
+        ]:
+            with self.subTest(draft=draft, source=source):
+                claim, = self.review(draft, source)["claims"]
+                self.assertNotIn("same_wording_different_integer", claim["reasons"])
+
     def test_harness_review_uses_real_excerpts_not_label_placeholder(self):
         from harness_citations import review_draft
         ident = "web-" + "a" * 24 + "-1"
