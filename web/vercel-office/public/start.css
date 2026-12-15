@@ -116,7 +116,10 @@ svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColo
 }
 .motion-control[hidden] { display: none; }
 .motion-control:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
-.arrival-capabilities { padding: clamp(64px, 9vw, 135px) var(--gutter); scroll-margin-top: 48px; }
+.arrival-capabilities {
+  display: grid; align-content: center; min-height: 100svh;
+  padding: clamp(64px, 9vw, 135px) var(--gutter); scroll-margin-top: 48px;
+}
 .arrival-capabilities::after { z-index: -1; content: ''; background: linear-gradient(180deg,#090c16 0%,#090c1690 54%,#090c16 100%),linear-gradient(90deg,#090c16d6,#090c1626); }
 .capability-content { width: min(100%, 1240px); margin-inline: auto; }
 .capability-label { color: var(--gold); letter-spacing: .16em; font-size: .74rem; margin: 0 0 11px; }
@@ -179,6 +182,10 @@ svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColo
 @keyframes arrival-type {
   from { opacity: .6; transform: translateY(12px); filter: blur(5px); }
   to { opacity: 1; transform: none; filter: none; }
+}
+@media (forced-colors: none) {
+  html { scrollbar-width: none; }
+  html::-webkit-scrollbar { display: none; }
 }
 @media (forced-colors: active) {
   .arrival-image, .arrival-film, .arrival-hero::after, .arrival-capabilities::after { display: none; }

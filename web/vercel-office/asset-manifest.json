@@ -668,8 +668,8 @@
     },
     {
       "path": "start.css",
-      "size": 9728,
-      "sha1": "2560466dccd2391479bd2a884d732f42176269ef"
+      "size": 9902,
+      "sha1": "f6b11aa5af65eaa165516edd58dc1d0cffacc630"
     },
     {
       "path": "start.html",
@@ -678,8 +678,8 @@
     },
     {
       "path": "start.js",
-      "size": 2208,
-      "sha1": "0f61674862f032a64573384da9210c5d56809d41"
+      "size": 2242,
+      "sha1": "f9948952a43edbf279cafeb71c62f94f6ad7bac5"
     },
     {
       "path": "studio-editorial.css",

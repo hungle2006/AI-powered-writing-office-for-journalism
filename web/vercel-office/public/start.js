@@ -46,9 +46,9 @@ if (film && control && hero && film.canPlayType('video/mp4; codecs="avc1.42E01E"
   });
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
+      inView = entry.isIntersecting && entry.intersectionRatio >= .15;
       update();
-    }, {threshold: .12}).observe(hero);
+    }, {threshold: .15}).observe(hero);
   } else {
     // Keep the still by default on older browsers; manual playback still works.
     enabled = false;
