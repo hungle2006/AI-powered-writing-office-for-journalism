@@ -12,19 +12,24 @@
       "sha1": "646ab8d7956fc2d29e6c3a385bc7283f8af70040"
     },
     {
+      "path": "agent-base.css",
+      "size": 12310,
+      "sha1": "d8c6877059eccc38583ecf16e3cb9b299fa0e690"
+    },
+    {
       "path": "agent-workspace.css",
       "size": 18888,
       "sha1": "c45c13962317511d14f8a499ae202d70a6878dd8"
     },
     {
       "path": "agent.css",
-      "size": 70767,
-      "sha1": "664685853907e05f9c7724727778744dc3bbb8b8"
+      "size": 32727,
+      "sha1": "95d04037da12117255b3267da58f1da6ee3fb7eb"
     },
     {
       "path": "agent.html",
-      "size": 24177,
-      "sha1": "a68e457a7b6dbad158c0d622dab25bf7cc9a2508"
+      "size": 24342,
+      "sha1": "ffcdae2bb6d1d6c630679aa0609b3df1197ba1ec"
     },
     {
       "path": "agent.mjs",
@@ -197,14 +202,19 @@
       "sha1": "53c6b94441851d271450ccbc2cd6535c0657dbd3"
     },
     {
+      "path": "cloud-workspace-base.css",
+      "size": 25636,
+      "sha1": "c898cff4044936e47c94b4e011937d2fe1655959"
+    },
+    {
       "path": "cloud-workspace-polish.css",
       "size": 28347,
       "sha1": "9c34ac0a7fab8c4dbb22867215ae301589306f42"
     },
     {
       "path": "cloud-workspace.css",
-      "size": 72714,
-      "sha1": "4184feac23d33cc765e3d2e645fb457ef718ad4b"
+      "size": 21358,
+      "sha1": "2748d22a97955e27027b93052e9da56528fa3270"
     },
     {
       "path": "cloud.css",
@@ -213,8 +223,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 28036,
-      "sha1": "f69dce072d65bdd9d28ac67604efc20ebbbe134d"
+      "size": 28211,
+      "sha1": "d255503a250a90597d326c0f3c14584f58472146"
     },
     {
       "path": "cloud.mjs",
@@ -585,6 +595,11 @@
       "path": "office-task-status.mjs",
       "size": 3650,
       "sha1": "4512ead50d0dec9388744ef85d2d8c16c2066aed"
+    },
+    {
+      "path": "office-workspace-common.css",
+      "size": 25840,
+      "sha1": "ab203115d1d579c51d4790ed2dbf8bb1761f597d"
     },
     {
       "path": "overview-noa.mjs",

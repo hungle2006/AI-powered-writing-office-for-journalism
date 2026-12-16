@@ -1,6 +1,7 @@
 """Build only assets and the settings page used by the production application."""
 from pathlib import Path
 import json,re,urllib.request
+from workspace_css import flatten_workspace_css
 
 ROOT=Path(__file__).resolve().parent
 PUBLIC=ROOT/'public'
@@ -10,10 +11,17 @@ PUBLIC.mkdir(exist_ok=True)
 FILES=['glassy-studio.css','cloud-workspace.css','agent.css']
 SOURCES=FILES+['app.mjs','glassy-ui.mjs']
 ARTIFACTS=set(FILES+['app.mjs','glassy-ui.mjs','settings-studio.css','settings-studio.mjs','ai-settings.html'])
+def snapshot_input(name):
+ local = PUBLIC / name.split('?', 1)[0]
+ if local.exists():
+  return local.read_bytes()
+ with urllib.request.urlopen('https://ai-writing-office.vercel.app/'+name,timeout=35) as response:
+  return response.read()
+
 for name in SOURCES:
  if not (BASELINE/name).exists():
-  if (PUBLIC/name).exists():(BASELINE/name).write_bytes((PUBLIC/name).read_bytes())
-  else:(BASELINE/name).write_bytes(urllib.request.urlopen('https://ai-writing-office.vercel.app/'+name,timeout=35).read())
+  source = snapshot_input(name)
+  (BASELINE/name).write_bytes(flatten_workspace_css(name, source, snapshot_input))
 theme=(ROOT/'galaxy.css').read_text()
 # The application has several generations of high-specificity color rules.
 # Enforce only visual properties; leave visibility and interaction rules intact.
