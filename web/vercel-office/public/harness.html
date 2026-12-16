@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#10182A" />
     <title>Điều phối Harness · AI Writing Office</title>
-    <link rel="stylesheet" href="./harness.css?v=flat-layout-1" />
+    <link rel="stylesheet" href="./harness.css?v=workspace-layout-2" />
     <link rel="stylesheet" href="./office-navigation.css?v=quiet-rail-1" />
 <link rel="stylesheet" href="./studio-shell.css?v=1">
 <link rel="stylesheet" href="./studio-editorial.css?v=4">
@@ -30,10 +30,11 @@
       <div class="harness-heading">
         <div>
           <h1>Điều phối Harness</h1>
-          <p>Lập kế hoạch, kiểm tra dữ liệu trước khi chạy và xem lại kết quả của từng bước.</p>
+          <p>Lập kế hoạch, kiểm tra dữ liệu và theo dõi kết quả từng bước.</p>
         </div>
         <button id="hr-refresh" class="harness-refresh" type="button"><span class="studio-icon-anchor" aria-hidden="true"><svg class="studio-icon" data-studio-icon="refresh" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19 8a8 8 0 1 0 1 7m-1-7V4m0 4h-4"/></svg></span> Làm mới</button>
       </div>
+      <div class="harness-toolbar">
       <nav class="coordination-nav" aria-label="Công cụ điều phối AI"><a href="./intelligence.html"><strong>12 nhân sự</strong><span>Hồ sơ, quyền và checkpoint</span></a>
         <a href="./agent.html">
           <strong>Giao việc</strong>
@@ -51,6 +52,7 @@
         <span class="harness-login-badge" aria-hidden="true">Cần đăng nhập Google</span>
         <p id="hr-status" role="status">Đang kiểm tra phiên…</p>
         <a id="hr-login" href="./cloud.html" hidden>Đăng nhập Google qua Cloud <svg class="studio-icon" data-studio-icon="arrow-right" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      </div>
       </div>
       <section id="hr-workspace" class="harness-workspace" aria-label="Không gian Harness" hidden>
         <nav class="harness-steps" aria-label="Các phần của Harness">
@@ -123,6 +125,7 @@
               <p>Tệp vẫn là bản nháp cần duyệt. Không tự xuất bản. Cần xác nhận từng bước.</p>
             </div>
             <div id="hr-values-field">
+              <h3>Dữ liệu thống kê</h3>
               <label for="hr-stat-method">Phương pháp thống kê</label>
               <select id="hr-stat-method"><option value="descriptive">Thống kê mô tả</option><option value="paired_sign">Kiểm định dấu ghép cặp</option><option value="pearson">Tương quan Pearson</option><option value="linear_regression">Hồi quy tuyến tính</option><option value="paired_t">Paired t-test</option><option value="welch_t">Welch t-test</option><option value="levene_median">Levene (trung vị, phương sai)</option><option value="kruskal_wallis">Kruskal–Wallis (3+ nhóm độc lập)</option><option value="anova">ANOVA một yếu tố</option><option value="chi_square">Chi-square</option><option value="spearman">Tương quan Spearman</option><option value="mann_whitney_u">Mann–Whitney U chính xác (2 nhóm độc lập)</option><option value="wilcoxon_signed_rank">Wilcoxon chính xác (ghép cặp)</option><option value="fisher_exact">Fisher Exact (2×2)</option><option value="cohen_d">Cohen’s d (hai nhóm độc lập)</option><option value="holm">Hiệu chỉnh Holm</option><option value="benjamini_hochberg">Hiệu chỉnh Benjamini–Hochberg</option></select>
               <p>Chọn phương pháp theo thiết kế nghiên cứu. Chỉ dùng số liệu thật; kiểm tra giả định và diễn giải kết quả trước khi viết bài.</p>
@@ -171,6 +174,7 @@
               </details>
             </div>
             <div class="harness-plan-save">
+            <h3>Lưu kế hoạch</h3>
             <label for="hr-priority">Ưu tiên workflow</label>
             <select id="hr-priority">
               <option value="0">Thông thường</option>
