@@ -11,6 +11,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import office_graph as office
 
 class TestGraph(unittest.TestCase):
+    def test_local_entry_point_uses_canonical_fixture(self):
+        expected = Path(__file__).resolve().parents[3] / "web/vercel-office/office_graph.py"
+        self.assertEqual(Path(office.__file__).resolve(), expected)
+
     def test_legacy_live_mode_never_constructs_provider_client(self):
         web_path=Path(__file__).resolve().parents[3]/"web/vercel-office/office_graph.py"
         spec=importlib.util.spec_from_file_location("web_office_graph",web_path)
