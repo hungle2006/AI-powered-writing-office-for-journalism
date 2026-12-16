@@ -57,6 +57,31 @@ class ScopedRevision(unittest.TestCase):
         report['citation_audit']['claim_audit']['draft_sha256']='stale'
         self.assertTrue(quality_report(self.draft,report,draft_id='draft',checkpoint_id='review',checkpoint_sha256='a'*64)['limited'])
 
+    def test_source_and_number_gates_reference_only_their_saved_issues(self):
+        report = {
+            'citation_audit': {
+                'warnings': [{'line': 3, 'reasons': ['unknown_source_id']}],
+                'claim_audit': {'schema': 'office.claim-attribution.v1', 'draft_sha256': text_hash(self.draft),
+                                'claims': [{'line': 5, 'verification_status': 'needs_review',
+                                            'reasons': ['semantic_support_not_established']}]},
+            },
+            'numeric_trace': {'items': [{'line': 3, 'status': 'numeric_context_requires_review',
+                                        'context_warnings': ['different_explicit_unit'], 'matches': []}]},
+        }
+        out = quality_report(self.draft, report, draft_id='draft', checkpoint_id='review',
+                             checkpoint_sha256='a'*64)
+        refs = {row['reason']: row['issue_id'] for row in out['issues']}
+        gates = {row['gate']: row for row in out['gates']}
+        self.assertEqual(gates[1]['status'], 'INCOMPLETE')
+        self.assertEqual(gates[2]['status'], 'FAIL')
+        self.assertEqual(gates[3]['status'], 'FAIL')
+        self.assertEqual(gates[1]['issue_ids'], [refs['unknown_source_id']])
+        self.assertEqual(gates[2]['issue_ids'], [refs['unknown_source_id']])
+        self.assertEqual(gates[3]['issue_ids'], [refs['different_explicit_unit']])
+        self.assertEqual(gates[4]['issue_ids'], [])
+        self.assertEqual(gates[7]['status'], 'HUMAN_REVIEW_REQUIRED')
+        self.assertFalse(out['publication_approved'])
+
     def test_line_issue_retains_references_from_all_findings(self):
         code = 'different_explicit_unit'
         findings = [
