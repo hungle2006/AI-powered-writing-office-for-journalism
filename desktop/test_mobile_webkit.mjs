@@ -36,10 +36,31 @@ try{
     assert.equal(await page.locator('#dashboard-tab, #motion, video').count(),0);
     const floors=page.locator('#floors .floor');
     assert.equal(await floors.count(),7);
+    const layerStyle=el=>{const c=getComputedStyle(el),dot=getComputedStyle(el.querySelector('.dot'));return {surface:c.backgroundColor,accent:c.borderLeftColor,accentWidth:c.borderLeftWidth,cursor:c.cursor,dot:dot.backgroundColor,dotBorder:dot.borderColor}};
+    const inactive=await floors.first().evaluate(layerStyle);
+    assert.equal(inactive.surface,'rgba(0, 0, 0, 0)');
+    assert.equal(inactive.dot,'rgba(0, 0, 0, 0)');
+    assert.equal(inactive.dotBorder,'rgba(255, 255, 255, 0.3)');
+    assert.equal(inactive.accentWidth,'2px');
+    assert.equal(inactive.cursor,'pointer');
+    if(viewport.width===1440&&await page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches)){
+     await floors.first().hover();
+     const hover=await floors.first().evaluate(layerStyle);
+     assert.equal(hover.surface,'rgba(255, 255, 255, 0.04)');
+     assert.equal(hover.accent,'rgba(255, 255, 255, 0.3)');
+     assert.equal(hover.dot,'rgba(0, 0, 0, 0)');
+    }
     await floors.first().click();
     assert.equal(await floors.first().getAttribute('aria-pressed'),'true');
-    await floors.first().press('Enter');
+    const selectedStyle=await floors.first().evaluate(layerStyle);
+    assert.equal(selectedStyle.surface,'rgba(255, 255, 255, 0.08)');
+    assert.equal(selectedStyle.accent,'rgb(255, 255, 255)');
+    assert.equal(selectedStyle.dot,'rgb(255, 255, 255)');
+    await floors.nth(1).click();
     assert.equal(await floors.first().getAttribute('aria-pressed'),'false');
+    assert.equal(await floors.nth(1).getAttribute('aria-pressed'),'true');
+    await floors.nth(1).press('Enter');
+    assert.equal(await floors.nth(1).getAttribute('aria-pressed'),'false');
     const start=await page.evaluate(()=>{
      const hero=document.querySelector('.hero').getBoundingClientRect();
      const panel=document.querySelector('.architecture').getBoundingClientRect();
