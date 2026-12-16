@@ -1,5 +1,5 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
-import {renderQuality,renderRevisionDiff,renderExcerptChoices} from './harness-quality.mjs?v=issue-evidence-1';
+import {renderQuality,renderRevisionDiff,renderExcerptChoices} from './harness-quality.mjs?v=quality-gate-jump-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
 import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel} from './harness-state.mjs?v=workflow-option-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
