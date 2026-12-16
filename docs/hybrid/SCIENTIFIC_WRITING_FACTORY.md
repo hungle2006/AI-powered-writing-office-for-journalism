@@ -56,3 +56,19 @@ Repair experience is replay-validated only when the original scope reconstructs 
 The existing Skill Registry additionally evaluates the declarative paragraph-patch method with independent Python and Worker cases: Unicode/CRLF preservation, stale draft refusal, outside-paragraph refusal and duplicate-key refusal. Candidate → validated → owner-approved → active and epoch/expiry/revocation fencing remain unchanged. The method applies only to an existing typed Mia/Emma revision. Its declarative review label cannot grant access to the Review Engine or any tool. Selection through BM25 and use in the exact foreground prompt require the normal explicit skill option. Fixtures prove operational contracts, not scientific or model-quality improvement.
 
 Local checks include real SQLite/Worker recovery of source-paragraph selection and the complete experience/skill lifecycle through the same Gateway with fake inference. Live repaired-draft acceptance and matched real provider token/time/quality comparisons remain pending.
+
+## Later saved-run check · 2026-12-15
+
+The same workflow was reopened read-only: three of five steps had completed.
+The registry discovery, DOI check and licensed evidence retrieval persisted.
+The later draft attempt used the selected evidence but ended with
+`stream_error` after HTTP 200 and before a terminal success signal. There was
+no completed draft to review and no repeat provider request. The underlying
+failure was not established. [PR #266](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/266)
+adds a bounded diagnostic for future attempts; it does not recover this
+historical draft or establish a provider-side cause.
+
+Draft, Eva review, targeted revision, human sign-off, export and a matched
+live benchmark remain unaccepted for this run. Do not replay the failed
+attempt as a new run or reuse its prior approval. An independently scoped,
+newly approved trial is a separate receipt.

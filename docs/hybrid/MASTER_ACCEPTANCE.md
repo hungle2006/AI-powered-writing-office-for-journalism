@@ -2,6 +2,9 @@
 
 The strict acceptance matrix, validation and release receipts are tracked in [Final integration checkpoint](FINAL_INTEGRATION_20261213.md). Earlier entries below are historical and do not supersede that scoped matrix.
 
+
+For the current P1-B status, see the [background acceptance boundary](P1B_BACKGROUND_ACCEPTANCE.md#current-acceptance-boundary--2026-12-16). One model step was accepted live; the separate two-step and independent-device checks are still open. Isolated runtime and browser fixtures do not close those gates.
+
 ---
 
 # AI Writing Office — master implementation checkpoint
