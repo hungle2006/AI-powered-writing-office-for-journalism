@@ -2,6 +2,7 @@
 from harness_contract import require, digest, encoded
 from scientific_revision import paragraphs, text_hash, scope
 from scientific_review import quality_report
+from scientific_runtime import EngineProblem, run as run_scientific
 
 def evidence_packet(workflow, draft, *, raw=False):
     nodes = {n['task_id']: n for n in workflow['nodes']}
@@ -90,6 +91,58 @@ def excerpt_context(workflow, draft, context, deps, selection):
     source_hashes={n['task_id']:digest(n['result']) for n in deps}
     return {**context,'dependencies':[{'task_id':n['task_id'],'result_sha256':source_hashes[n['task_id']],'result':n['result']} for n in projected]},projected
 
+def same_statistic(recorded, replayed):
+    if type(replayed) in (int, float):
+        # The Worker JSON round trip can render 4.0 as 4, but a boolean
+        # must never be accepted as the numeric value 0 or 1.
+        return type(recorded) in (int, float) and recorded == replayed
+    if isinstance(replayed, list):
+        return isinstance(recorded, list) and len(recorded) == len(replayed) and all(
+            same_statistic(a, b) for a, b in zip(recorded, replayed))
+    return type(recorded) is type(replayed) and recorded == replayed
+
+
+def reconcile_statistics(workflow, draft):
+    """Compare one declared, completed, same-revision Statistics checkpoint offline."""
+    dependencies = set(draft['input']['deps'])
+    candidates = [n for n in workflow['nodes'] if n['task_id'] in dependencies
+                  and n['kind'] == 'tool' and n['tool'] == 'statistics']
+    if not candidates:
+        return None
+    if len(candidates) != 1:
+        return {'status': 'INCOMPLETE', 'scope': 'Offline replay checks at most one direct Statistics dependency.'}
+    node = candidates[0]
+    result = node.get('result')
+    science = result.get('scientific') if isinstance(result, dict) else None
+    parameters = node['input'].get('parameters')
+    revision = workflow.get('project_revision')
+    if (node['state'] != 'completed' or not isinstance(science, dict)
+            or result.get('schema') != 'office.harness-result.v1'
+            or result.get('provider_outcome') != 'completed' or type(node.get('version')) is not int
+            or science.get('schema') != 'office.scientific.v1'
+            or science.get('operation') != 'statistics' or science.get('network_used') is not False
+            or type(revision) is not int or not same_statistic(science.get('project_revision'), revision)
+            or not isinstance(parameters, dict)):
+        return {'status': 'INCOMPLETE', 'scope': 'No eligible completed offline Statistics checkpoint for this revision.'}
+    method = parameters.get('method', 'descriptive')
+    try:
+        replay = run_scientific({'revision': revision}, {'operation': 'statistics', 'parameters': parameters})
+    except EngineProblem:
+        return {'status': 'INCOMPLETE', 'scope': 'The saved Statistics inputs fail the current method or resource checks.'}
+    # Presentation text can change independently of calculation. An old
+    # result shape or method name is not enough to assert a numerical error.
+    ignored = {'limitation'}
+    if science.keys() - ignored != replay.keys() - ignored or science.get('method') != replay.get('method'):
+        return {'status': 'INCOMPLETE', 'scope': 'The saved Statistics result shape or method differs from the current engine.'}
+    fields = sorted(key for key in replay.keys() - ignored if not same_statistic(science[key], replay[key]))
+    return {'status': 'FAIL' if fields else 'HUMAN_REVIEW_REQUIRED',
+            'scope': ('Saved Statistics output differs from offline replay.' if fields else
+                      'Saved Statistics output matches offline replay. This does not verify the manuscript’s claims.'),
+            'receipt': {'task_id': node['task_id'], 'checkpoint_version': node['version'],
+                        'checkpoint_sha256': digest(result), 'method': method, 'matches': not fields,
+                        'differing_fields': fields}}
+
+
 def review_snapshot(workflow, review_id):
     review = next((n for n in workflow['nodes'] if n['task_id'] == review_id), None)
     saved = review.get('result') if review else None
@@ -109,7 +162,7 @@ def review_snapshot(workflow, review_id):
     require(isinstance(text, str) and isinstance(claims, dict) and claims.get('draft_sha256') == text_hash(text),
             'Saved review does not match this exact draft; run a new review', 409)
     quality = quality_report(text, science, draft_id=draft['task_id'], checkpoint_id=review_id,
-                             checkpoint_sha256=digest(saved))
+                             checkpoint_sha256=digest(saved), statistics_reconciliation=reconcile_statistics(workflow, draft))
     return {'workflow_version': workflow['version'], 'draft_id': draft['task_id'], 'draft_version': draft['version'],
             'review_id': review_id, 'review_version': review['version'], 'quality': quality,
             'paragraphs': paragraphs(text), 'evidence_packet': evidence_packet(workflow, draft)}

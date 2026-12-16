@@ -345,7 +345,7 @@ ISSUE_ROUTES = {
     'other_cited_excerpts_not_matched_verbatim': ('conclusion_support', 'hugo', 'HUMAN_REVIEW_REQUIRED'),
 }
 
-def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256):
+def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256, statistics_reconciliation=None):
     from scientific_revision import paragraphs, text_hash
     from harness_contract import digest
     parts = paragraphs(draft); sha = text_hash(draft)
@@ -388,6 +388,11 @@ def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256)
                 'not_checked': unchecked, 'issue_ids': ids, 'version': 1, 'human_review_required': bool(unchecked)}
     citations = [x for x in rows if x['assigned_agent'] in ('oliver', 'sofia', 'kai')]
     numbers = [x for x in rows if x['assigned_agent'] in ('eva', 'leo')]
+    stats = statistics_reconciliation or {'status': 'NOT_CHECKED', 'scope': 'No direct Statistics checkpoint was checked.'}
+    stats_gate = gate(4, 'Statistical Validation', stats['status'], stats['scope'],
+                      ['Study design, method assumptions and how the draft uses the results require human review'])
+    if 'receipt' in stats:
+        stats_gate['calculation_receipt'] = stats['receipt']
     gates = [
         gate(1, 'Source Integrity', 'INCOMPLETE' if citations or limited else 'HUMAN_REVIEW_REQUIRED',
              'Recorded source IDs and nonempty excerpts only', ['Source credibility, authorship and external metadata beyond recorded checks']),
@@ -395,7 +400,7 @@ def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256)
              'Citation labels against the selected saved sources', ['DOI reliability and semantic claim support']),
         gate(3, 'Numerical Consistency', 'FAIL' if any(x['severity'] == 'FAIL' for x in numbers) else 'WARNING' if numbers else 'INCOMPLETE' if limited else 'PASS',
              'Exact literals and explicit nearby unit/sample/denominator/comparator cues', ['Implicit units, group equivalence and scientific interpretation']),
-        gate(4, 'Statistical Validation', 'NOT_CHECKED', 'No new statistical test was executed by this review', ['Method assumptions and interpretation require Leo or human review']),
+        stats_gate,
         gate(5, 'Claim-Evidence Consistency', 'HUMAN_REVIEW_REQUIRED', 'Verbatim attribution and explicit mismatch heuristics', ['Semantic entailment, causal validity, contradiction and study quality']),
         gate(6, 'Editorial Quality', 'PASS' if draft.strip() else 'FAIL', 'Nonempty text and recorded structural checks', ['Terminology, journal style, tables and specialist editorial review']),
         gate(7, 'Publication Readiness', 'INCOMPLETE' if limited else 'HUMAN_REVIEW_REQUIRED', 'Aggregate current gate coverage', ['Human scientific and publication approval']),

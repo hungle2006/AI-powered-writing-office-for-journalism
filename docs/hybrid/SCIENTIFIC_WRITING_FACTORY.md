@@ -36,6 +36,18 @@ Strict JSON patches must bind the original draft/paragraph hashes. Duplicate JSO
 
 Ordinary completion reruns citation, literal numerical context and claim attribution over the entire revised draft. Quality results still require human semantic, statistical-method and publication approval. They are not scientific proof. Evidence packets retain exact excerpts, source/checkpoint/paragraph hashes, available offsets and metadata, and separate retrieval/provenance/hash integrity from semantic and human verification. No article corpus is created.
 
+**Statistical Validation scope.** Opening a saved report can reconcile at most one
+completed Statistics tool checkpoint that the draft directly declares, in the
+same workflow and project revision. It reruns only the bounded offline method
+against its stored parameters and compares the returned fields without storing
+or exposing the raw samples in the quality receipt. A comparable mismatch fails
+this gate; missing or incompatible checkpoints remain incomplete or not checked.
+A match is still marked for human review: it does not verify that the study used
+an appropriate method, met its assumptions, or that the manuscript reported the
+result correctly. This is a checkpoint calculation check, not a repeat Agent,
+provider, or external research request.
+
+
 Local validation covers wrong/stale hashes, paragraph boundaries, duplicate/malformed JSON, isolated prompt content, owner/workflow consent, real SQLite Worker SQL, independent finish verification and lost-response recovery. These are fixtures, not live model or scientific benchmarks. Production workflow, matched real token/quality benchmarks, repair-family skill evaluators and full P0–P7 acceptance remain open until recorded below.
 
 

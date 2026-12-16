@@ -7,6 +7,74 @@ For the current P1-B status, see the [background acceptance boundary](P1B_BACKGR
 
 ---
 
+## P0–P9 delivery matrix · 2026-12-16
+
+Audit baseline, not the latest-release pointer: main
+`214ec0d7b8589d8af5667dae23f368f6dbd00188` matched canonical Production
+`dpl_q7c75JoA5Hv9WXxGtEGJjtxdatcw` (READY). Exact push checks: Graphify
+[49739960305](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/49739960305),
+Local engine and AI safety [49739960146](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/49739960146),
+Mobile WebKit [49739960191](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/49739960191)
+and Hybrid source recovery [49739960197](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/49739960197).
+Cloudflare still served Worker version `a54b2444-d67a-43ee-8390-01dd39ea9740` at
+100%. These checks used existing services and introduced no paid resources,
+provider requests or migration. Live receipts below are narrower than CI.
+
+| Phase and pyramid layer | Status | Evidence at audit baseline and next release gate |
+| --- | --- | --- |
+| P0 Provider/streaming · Codebase | PARTIAL | `live_ai.py`, `account_ai.py`, [Factory](SCIENTIFIC_WRITING_FACTORY.md#later-saved-run-check--2026-12-15), #266: historical HTTP 200 followed by in-band failure. New bounded diagnostics do not establish the root cause of that saved run; no replay. Any live reproduction needs a newly approved request. |
+| P1 Quality gates · Static analysis / Verification | PARTIAL | `scientific_review.py`, `scientific_factory.py`, #250/#253: deterministic gates separate flagged issues from human decisions; statistics was `NOT_CHECKED` at audit baseline. Gate results do not certify scientific claims or valid study design. |
+| P2 Writing Factory · Verification / Human Review | PARTIAL | Saved live workflow 3/5 (discovery, DOI, licensed evidence). Missing completed draft, Eva review, focused revision, human sign-off and export for that run. |
+| P3 Deep Research · Codebase / Verification | PARTIAL | `live_search.py`, `research_orchestrator.py`, [Deep Research](SCIENTIFIC_DEEP_RESEARCH.md): separate metadata, full-text and exact evidence. Licensed NCBI scope has a narrow live read; no fully accepted, budget-bounded multi-round gap-driven workflow. Private runner production execution is BLOCKED until an eligible runner is enrolled and approved. |
+| P4 Algorithms · Verification | PARTIAL | `scientific_stats.py` / `scientific_inference.py`: 15 existing methods (descriptive, Pearson, linear regression, paired sign, paired/Welch t, ANOVA, chi-square, Spearman, Fisher, Cohen's d, Holm, BH, Mann–Whitney and Wilcoxon). #288/#290 use independent exact fixtures; the live descriptive-statistics receipt does not verify all methods. Ranked retrieval and DAG capabilities have narrower tests; evaluate requested gaps rather than adding duplicate algorithms. |
+| P5 Agent coordination · Prose / Human Review | PARTIAL | `agent_registry.py`, `scientific_factory.py` and [P1-A+](P1A_PLUS_ACCEPTANCE.md): historical 12-role sequential case is not a complete contemporary live Factory workflow. Skills are scoped and versioned; approval and revocation remain distinct from use. |
+| P6 Background and recovery · Codebase / Human Review | PARTIAL | [Background acceptance](P1B_BACKGROUND_ACCEPTANCE.md#current-acceptance-boundary--2026-12-16): historical live offline Statistics and one Free-only model step, isolated Workerd/D1 dependent grants, [#295](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/295) browser fixture for signed-out/owner checkpoint recovery. Live two-step dispatch is BLOCKED on separate exact authorizations; closed browser and other-device verification remain open. |
+| P7 Performance/tokens · Codebase | PARTIAL | [Benchmark](PERFORMANCE_BENCHMARK.md): bounded scheduling/transport metrics and historical paired case, not representative current matched live P50/P95 with equivalent quality. No output-budget reduction. |
+| P8 UI and Graphify · Static analysis / Human Review | PARTIAL | Baseline #296, exact push tests above: mobile/laptop browser coverage and Graphify snapshot. The dependency graph is not runtime/security proof; Windows clean install and full surface/device walkthrough remain open. |
+| P9 Cleanup/security/release · Codebase / Static analysis | PARTIAL | Existing source, asset, owner-scope and Worker checks; no blanket security sign-off, 50% code reduction, or final product acceptance. Preserve current baseline and prior rollback candidate. |
+
+The 12 role IDs remain Atlas, Sofia, Leo, Noah, Oliver, Kai, Mia, Eva,
+Emma, Luna, Hugo and Iris. The seven engines' current acceptance is scoped:
+Search and Citation have historical live discovery/DOI receipts; Evidence
+has a licensed NCBI excerpt receipt; Statistics has a live descriptive pilot;
+Knowledge and Scientific Review have bounded deterministic tests and limited
+earlier workflow receipts; Publication has historical draft-export evidence,
+not an accepted end-to-end export for the latest Factory run.
+This matrix does not generalize those receipts to other roles, formats,
+hypotheses, devices or providers.
+
+### Implementation follow-up
+
+- [#297](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/297),
+  merged commit `1c934eb3460d917ab697bfa9d750b4246d4810e7`: enforces
+  terminal SSE framing and distinguishes typed DNS, TLS and timeout errors.
+  Local engine and AI safety [49741744619](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/49741744619)
+  and Graphify [49741744565](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/49741744565)
+  passed. No live model call or retry; earlier Factory cause unresolved.
+- [Statistical checkpoint check](SCIENTIFIC_WRITING_FACTORY.md#scoped-revision-increment-production-acceptance-pending):
+  one eligible same-revision Statistics dependency can be recalculated offline.
+  A mismatch fails; a match still requires human sign-off on assumptions and
+  manuscript claims. Test fixtures do not verify a study or a new live workflow.
+
+### Open PR audit at this baseline
+
+21 open PRs before the new implementation branch. No old PR was merged or
+closed solely by this audit.
+
+| PRs | Disposition |
+| --- | --- |
+| #258, #256, #254, #251 | Older Tower/Start/editorial variants; superseded by approved visuals or conflict with current entry behavior. Do not merge as-is. |
+| #208, #198 | Older Intelligence/Graphify UI; compare any remaining change against #209/#210 and current pagination rather than reverting the newer layouts. |
+| #194 | Salvage candidate: draft private-runner integration. Reconcile the current queue/approval contract and obtain an eligible runner before production acceptance. |
+| #182, #170 | Exact old live checks failed. #170 is an old Europe PMC full-text fixture; current approved full-text reading is NCBI PMC. Do not treat Git mergeability as a live pass. |
+| #167 | Split out only unshipped work. Parts of robots policy and provider timeout handling already landed; do not revive legacy full-text behavior. |
+| #137, #113, #112, #111, #110 | Compare remaining expiry, pause/lease, docs, runtime and statistical boundary cases with current tests and receipts; #137 had an exact WebKit failure. Re-derive only uncovered cases. |
+| #70, #61, #48 | Split cleanup, container/operator contract and reviewed local CLI changes respectively. Recheck dependency/packaging parity, current runner need and consent before porting. |
+| #32, #28, #12 | Earlier Atlas/runtime, shared layout cleanup and orchestration. Do not replace current Harness or ship outdated assets. Verify any still-useful behavior in isolated changes. |
+
+---
+
+
 # AI Writing Office — master implementation checkpoint
 
 Baseline 2026-12-12 UTC: [GitHub main](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/commit/103c5487a80626b79709c214ccf6ac8380cc81dc)
