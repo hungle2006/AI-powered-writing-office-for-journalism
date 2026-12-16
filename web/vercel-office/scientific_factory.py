@@ -82,7 +82,8 @@ def excerpt_options(workflow, draft):
     return {'task_id':draft['task_id'],'options':options,'offset_unit':'unicode_codepoints','source_checkpoint_unchanged':True}
 
 def excerpt_context(workflow, draft, context, deps, selection):
-    rows=select_excerpts(evidence_packet(workflow,draft,raw=True)['items'],selection);projected=[]
+    rows = select_excerpts(evidence_packet(workflow, draft, raw=True)['items'], selection)
+    projected, dependencies = [], []
     require(all(n['kind']=='tool' and n['tool']=='evidence' for n in deps),'Select only evidence dependencies for this excerpt context',409)
     for n in deps:
         chosen=[e for e in rows if e['source_task_id']==n['task_id']]
@@ -90,9 +91,11 @@ def excerpt_context(workflow, draft, context, deps, selection):
         science={**n['result']['scientific'],'matches':[{'source_id':e['source_id'],'evidence_id':e['evidence_id'],
             'title':e['title'],'text':e['excerpt'],'start':e['locator']['start'],'end':e['locator']['end'],
             'source_sha256':e['source_sha256']} for e in chosen]}
-        projected.append({**n,'result':{**n['result'],'scientific':science}})
-    source_hashes={n['task_id']:digest(n['result']) for n in deps}
-    return {**context,'dependencies':[{'task_id':n['task_id'],'result_sha256':source_hashes[n['task_id']],'result':n['result']} for n in projected]},projected
+        result={**n['result'],'scientific':science}
+        projected.append({**n,'result':result})
+        # The receipt binds the original checkpoint, not the filtered result.
+        dependencies.append({'task_id':n['task_id'],'result_sha256':chosen[0]['checkpoint_sha256'],'result':result})
+    return {**context,'dependencies':dependencies},projected
 
 def same_statistic(recorded, replayed):
     if type(replayed) in (int, float):
