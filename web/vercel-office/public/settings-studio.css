@@ -1,7 +1,8 @@
 /* Shared Galaxy Studio frame with a compact, task-focused connection editor. */
 @font-face {font-family:"Studio Sans";src:url('./fonts/studio-sans-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap;}
 @font-face {font-family:"Studio Sans";src:url('./fonts/studio-sans-600.woff2') format('woff2');font-weight:500 700;font-style:normal;font-display:swap;}
-body.settings-studio {height:auto;overflow:visible;font-size:15px;--settings-gap:20px;}
+html:has(body.settings-studio) {overflow-y:auto;overscroll-behavior-y:auto;}
+body.settings-studio {height:auto;min-height:100dvh;max-height:none;overflow:visible;font-size:15px;--settings-gap:20px;}
 .settings-studio * {box-sizing:border-box;}
 .settings-studio .settings-header {display:grid;grid-template-columns:minmax(220px,1fr) auto minmax(80px,1fr);max-width:1600px;width:calc(100% - 48px);margin:16px auto 0;gap:20px;padding:12px 20px;height:76px;}
 .settings-brand {display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--galaxy-ink)!important;min-width:0;}
@@ -28,14 +29,14 @@ body.settings-studio {height:auto;overflow:visible;font-size:15px;--settings-gap
 .settings-count small {display:block;font-size:12px;margin-top:5px;}
 .settings-layout {display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;align-items:start;}
 .settings-people,.settings-detail {background:#111a32d9!important;border:1px solid #7585ad38!important;border-radius:20px;box-shadow:0 12px 40px #00000012!important;}
-.settings-people {padding:18px 12px 12px;position:sticky;top:var(--studio-sticky-offset,128px);}
+.settings-people {padding:18px 12px 12px;position:static;}
 .people-heading {display:flex;align-items:center;justify-content:space-between;padding:0 6px;margin-bottom:16px;}
 .people-heading h2 {font-size:15px;font-weight:600;margin:0;}
 .people-heading>span {font-size:12px;color:var(--galaxy-muted)!important;background:#27314a!important;border-radius:6px;padding:1px 7px;}
 .search-control {position:relative;display:block;margin:0 4px 16px;}
 .search-control>svg {position:absolute;left:12px;top:14px;width:17px;height:17px;color:var(--galaxy-muted)!important;z-index:1;}
 html body.settings-studio .search-control input {padding-left:38px;font-size:14px;min-height:44px;border-color:#7585ad50!important;width:100%;}
-.settings-people-list {display:grid;gap:6px;max-height:calc(100dvh - 350px);min-height:260px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#61759c55 transparent;}
+.settings-people-list {display:grid;gap:6px;min-height:0;max-height:none;overflow:visible;}
 html body.settings-studio .person-button {width:100%;min-height:58px;display:flex;gap:10px;align-items:center;text-align:left;padding:9px 10px;border:1px solid transparent!important;background:transparent!important;border-radius:12px;color:var(--galaxy-ink)!important;}
 html body.settings-studio .person-button[aria-pressed=true] {background:#ff987b16!important;border-color:#ff987b5c!important;box-shadow:none!important;}
 html body.settings-studio .person-button:hover {background:#27314a!important;}
@@ -527,8 +528,7 @@ html body.settings-studio :is(.connection-advanced,.backup-connection)>summary:f
  html body.settings-studio .person-label small,html body.settings-studio .people-caption {display:block;}
 }
 
-/* This page scrolls once. Only the roster scrolls independently, below its
-   own heading/search and below the measured global-navigation boundary. */
+/* One native document scroll, including the personnel roster, on all viewports. */
 html body.settings-studio .settings-shell {
  width:min(calc(100% - 32px),var(--studio-content-wide,1280px));
  max-width:none;min-height:0;overflow:visible;padding:var(--page-top-offset,24px) 0 40px;
@@ -537,13 +537,13 @@ html body.settings-studio .settings-layout {
  grid-template-columns:minmax(196px,240px) minmax(0,1fr);align-items:start;
 }
 html body.settings-studio .settings-people {
- top:var(--studio-sticky-offset,128px);display:grid;gap:10px;padding:14px 12px;
+ position:static;display:grid;gap:10px;padding:14px 12px;
  min-width:0;align-self:start;
 }
 html body.settings-studio :is(.people-heading,.search-control,.people-caption) {margin:0;}
 html body.settings-studio .settings-people-list {
- min-height:0;max-height:clamp(156px,calc(100dvh - var(--studio-sticky-offset,128px) - 150px),34rem);
- align-content:start;overflow-y:auto;overflow-x:hidden;padding:3px;scrollbar-gutter:stable;
+ min-height:0;max-height:none;
+ align-content:start;overflow:visible;padding:3px;
 }
 html body.settings-studio .settings-detail {overflow:visible;min-width:0;}
 html body.settings-studio .person-heading {
@@ -590,7 +590,6 @@ html body.settings-studio .settings-count .count-graphic {color:#a3e9db!importan
 @media(max-width:840px) {
  html body.settings-studio .settings-layout {grid-template-columns:minmax(0,1fr);}
  html body.settings-studio .settings-people {position:static;}
- html body.settings-studio .settings-people-list {max-height:190px;overscroll-behavior:auto;}
 }
 @media(max-width:580px) {
  html body.settings-studio .settings-shell {width:calc(100% - 24px);padding-top:var(--page-top-offset,16px);}
@@ -600,7 +599,6 @@ html body.settings-studio .settings-count .count-graphic {color:#a3e9db!importan
  html body.settings-studio .settings-count strong {display:inline-block;font-size:1.125rem;}
  html body.settings-studio .settings-count strong span {font-size:.82rem;}
  html body.settings-studio .settings-count small {display:inline;margin:0 0 0 5px;}
- html body.settings-studio .settings-people-list {max-height:146px;}
  html body.settings-studio .person-heading {grid-template-columns:auto minmax(0,1fr) auto;}
  html body.settings-studio .person-live-link {grid-column:1/-1;grid-row:2;justify-self:stretch;margin-inline:0!important;}
  html body.settings-studio #save-status {flex-basis:100%;}
