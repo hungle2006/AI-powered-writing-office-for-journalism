@@ -33,6 +33,21 @@ let browser;try{
  const page=await browser.newPage({viewport:{width:1366,height:900}});page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>{if(!route.request().url().startsWith(origin+'/')){external.push(route.request().url());return route.abort()}return route.continue()});
  await page.goto(origin+'/intelligence.html');await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.locator('#workspace').isVisible(),false);
+ assert.deepEqual(await page.locator('.nav-dock a').evaluateAll(els=>els.map(e=>e.getAttribute('href'))),['./intelligence.html','./harness.html','./agent.html','./graphify.html','./cloud.html']);
+ assert.equal(await page.locator('.nav-dock a[aria-current=page]').textContent(),'Điều phối');
+ assert.equal(await page.locator('.brand').getAttribute('href'),'./index.html#dashboard');
+ for(const width of [320,390,768,1024,1366]){
+  await page.setViewportSize({width,height:900});
+  const nav=await page.locator('.topbar-inner').evaluate(el=>{
+   const r=el.getBoundingClientRect(),hero=document.querySelector('.hero').getBoundingClientRect();
+   return {left:r.left,right:r.right,heroLeft:hero.left,heroRight:hero.right,radius:parseFloat(getComputedStyle(el).borderTopLeftRadius),
+    links:[...el.querySelectorAll('.nav-dock a')].map(a=>{const b=a.getBoundingClientRect();return {left:b.left,right:b.right,height:b.height,icons:a.querySelectorAll('svg').length};})};
+  });
+  assert.ok(Math.abs(nav.left-nav.heroLeft)<=1&&Math.abs(nav.right-nav.heroRight)<=1,'dock aligns with EVA hero');
+  assert.ok(nav.radius>=26&&nav.links.every(a=>a.left>=nav.left&&a.right<=nav.right&&a.height>=44&&a.icons===1),'accessible responsive navigation at '+width);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow at '+width);
+ }
+ await page.setViewportSize({width:1366,height:900});
  mode='ok';await page.locator('#refresh').click();await page.locator('#workspace').waitFor({state:'visible'});
  const eva=page.locator('#overview-noa');
  await eva.locator('xpath=..').scrollIntoViewIfNeeded();

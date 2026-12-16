@@ -508,13 +508,13 @@
     },
     {
       "path": "intelligence.css",
-      "size": 13495,
-      "sha1": "1181d139dbbc74b7dccede5dfb5e76376c288c05"
+      "size": 14828,
+      "sha1": "eba20b5618a2ae84b51cce1c086bc1f6ad7af5f4"
     },
     {
       "path": "intelligence.html",
-      "size": 10605,
-      "sha1": "aaaf455328c55a5a789ce0b0faa5f239e604d72c"
+      "size": 12355,
+      "sha1": "e90a8b4350ce540e9bd63425945cebd0837987d9"
     },
     {
       "path": "intelligence.mjs",
