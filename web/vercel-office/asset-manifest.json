@@ -338,8 +338,8 @@
     },
     {
       "path": "editorial-palette.css",
-      "size": 9410,
-      "sha1": "926e38edcc922eb84818ae9cbdd8be05d0fbaa71"
+      "size": 9313,
+      "sha1": "1ab22c59d2fcd77a3eee5895c4bc02f2f38cd3d1"
     },
     {
       "path": "editorial-studio.css",
@@ -463,8 +463,8 @@
     },
     {
       "path": "hybrid-desk.css",
-      "size": 19277,
-      "sha1": "43492c9f538cf805d972cd0af85678c10610eeb2"
+      "size": 20347,
+      "sha1": "7c1aa4ba0af50dd46602c1fc64bf6a5d5aa6a774"
     },
     {
       "path": "hybrid-desk.mjs",
@@ -493,8 +493,8 @@
     },
     {
       "path": "hybrid.html",
-      "size": 11201,
-      "sha1": "b133bcfd625dc835684517cdc4848a68cb1fd2e0"
+      "size": 10752,
+      "sha1": "53c1d12c38ac69c257734652ce35179d67f2f1cb"
     },
     {
       "path": "hybrid.mjs",
@@ -563,8 +563,8 @@
     },
     {
       "path": "office-hybrid-unified.css",
-      "size": 13011,
-      "sha1": "1d70763e4c46a50d76e33f7605d9a3e19ec7cf97"
+      "size": 12776,
+      "sha1": "cf6f8c063f57ddd992b507c2f3bf8ea019a52d98"
     },
     {
       "path": "office-navigation-motion.mjs",
