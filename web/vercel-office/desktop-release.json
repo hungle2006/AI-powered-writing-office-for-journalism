@@ -13,5 +13,9 @@
   "sha256": "b2afdd96cc1fe8ec3500da08834ce4229bc4114717e2214f2448bf79f9fbf5af",
   "download_url": "https://github.com/hungle2006/AI-powered-writing-office-for-journalism/releases/download/build-47289481391-1-c7bf7c50835b/installer-15819827042-AI-Writing-Office-Desktop_0.30.1_x64-setup.exe",
   "signed": false,
-  "clean_machine_verified": false
+  "clean_machine_verified": false,
+  "windows_ci_smoke": {
+    "installer_sha256": "b2afdd96cc1fe8ec3500da08834ce4229bc4114717e2214f2448bf79f9fbf5af",
+    "workflow_run_id": 49930002391
+  }
 }

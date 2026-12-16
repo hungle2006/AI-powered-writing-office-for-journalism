@@ -323,13 +323,13 @@
     },
     {
       "path": "downloads.html",
-      "size": 4681,
-      "sha1": "67448c7aa1e69a65f734e120dce813cf05375ba1"
+      "size": 4669,
+      "sha1": "d8613d13c7af1a1757cc67c414432a42c11f0e3c"
     },
     {
       "path": "downloads.mjs",
-      "size": 3120,
-      "sha1": "d5ce779da63a1b16c41fd4a8c2b0e9ec59590d7d"
+      "size": 3716,
+      "sha1": "c7e4c281786a4f2629796e4b0a949544f651822d"
     },
     {
       "path": "editor-storage.mjs",

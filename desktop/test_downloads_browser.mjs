@@ -44,6 +44,17 @@ let browser;try{
   assert.ok(polish.metadata.every(v=>v.left==='0px'));
  }
  assert.equal(await page.locator('#desktop-version').textContent(),'v0.30.1');
+ const smoke=page.locator('#desktop-smoke-status');
+ assert.match(await smoke.textContent(),/Chưa có kết quả/);
+ catalog.items[0].windows_ci_smoke_run_id=49930002391;
+ await page.locator('#downloads-refresh').click();await page.locator('#downloads-content').waitFor({state:'visible'});
+ assert.match(await smoke.textContent(),/máy Windows CI có WebView2/);
+ assert.equal(await smoke.locator('a').getAttribute('href'),`https://github.com/${repo}/actions/runs/49930002391`);
+ assert.match(await page.locator('.release-note strong').textContent(),/chưa ký mã/);
+ delete catalog.items[0].windows_ci_smoke_run_id;
+ await page.locator('#downloads-refresh').click();await page.locator('#downloads-content').waitFor({state:'visible'});
+ assert.match(await smoke.textContent(),/Chưa có kết quả/);
+ assert.equal(await smoke.locator('a').count(),0);
  await page.locator('#desktop-integrity > summary').click();
  assert.equal(await page.locator('#desktop-checksum').textContent(),catalog.items[0].digest);
  await page.locator('#desktop-integrity > summary').click();
