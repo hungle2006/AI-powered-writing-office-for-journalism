@@ -393,13 +393,13 @@
     },
     {
       "path": "graphify.css",
-      "size": 11659,
-      "sha1": "6cba65faa1f4ad037ec0118cbb7a2e25c56b908c"
+      "size": 11050,
+      "sha1": "f79eabfa6aa15a43dc84fd2eb9321445d0393542"
     },
     {
       "path": "graphify.html",
-      "size": 7884,
-      "sha1": "0d09c86163b267c9b69dfe6c3892f8586f0d5963"
+      "size": 7802,
+      "sha1": "7590a71290d58048e8c901bab040a50f9bbc410d"
     },
     {
       "path": "graphify.mjs",
