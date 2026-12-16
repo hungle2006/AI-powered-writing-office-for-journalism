@@ -45,6 +45,16 @@ let browser;try{
  await page.mouse.move(1350,100);
  await page.waitForFunction(()=>Number(document.getElementById('overview-noa').dataset.noaYaw)>.15);
  assert.equal(await page.locator('#roster button').count(),12);
+ const scrollUI=await page.evaluate(()=>({width:getComputedStyle(document.documentElement).scrollbarWidth,viewport:innerWidth,client:document.documentElement.clientWidth,hero:document.querySelector('.hero').getBoundingClientRect().height}));
+ assert.equal(scrollUI.width,'none','page scrollbar hidden');
+ assert.equal(scrollUI.client,scrollUI.viewport,'no scrollbar gutter');
+ assert.ok(scrollUI.hero<=230,'compact desktop hero');
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.mouse.move(600,450);
+ await page.mouse.wheel(0,650);
+ await page.waitForFunction(()=>window.scrollY>0);
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.waitForFunction(()=>window.scrollY===0);
  assert.equal(await page.locator('#tasks article').count(),6);
  const polish=await page.evaluate(()=>{
    const read=el=>{const s=getComputedStyle(el);return {fill:s.backgroundColor,radius:s.borderRadius,shadow:s.boxShadow,left:s.borderLeftWidth}};
