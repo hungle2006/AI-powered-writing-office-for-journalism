@@ -40,6 +40,7 @@ def claim_audit(draft, sources, *, references, trace):
 
     source_index, conflicts = source_text_index(sources)
     clauses, integers, source_digests = {}, {}, {}
+    indexed_sources = set()
 
     def witness(ident, start, end):
         # Receipts share this immutable source text only within this audit.
@@ -52,7 +53,13 @@ def claim_audit(draft, sources, *, references, trace):
                 "source_sha256": digest, "start": start, "end": end,
                 "text": text[start:end], "page": None}
 
-    for ident, text in source_index.items():
+    def index_source(ident):
+        # Only cited, usable sources can contribute a witness. Keep one
+        # transient index per source for the duration of this exact audit.
+        if ident in indexed_sources:
+            return
+        indexed_sources.add(ident)
+        text = source_index[ident]
         prefix = LIST_PREFIX.match(text)
         base = prefix.end() if prefix else 0
         for start, clause in citation_clauses(text, references):
@@ -94,6 +101,7 @@ def claim_audit(draft, sources, *, references, trace):
                       and source_index[ident].strip() and ident not in conflicts]
             exact, excerpts = [], []
             for ident in usable:
+                index_source(ident)
                 bounds = clauses.get((ident, clean))
                 if bounds is not None:
                     exact.append(ident)
