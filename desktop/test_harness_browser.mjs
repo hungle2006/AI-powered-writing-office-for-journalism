@@ -201,6 +201,13 @@ try{
   await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('wilcoxon_signed_rank'));
   const signedRankPlan=JSON.parse(await page.locator('#hr-plan').inputValue());
   assert.deepEqual(signedRankPlan[0].parameters,{method:'wilcoxon_signed_rank',values:[0,0,0,0],paired_values:[0,1,-1,2]});
+  await page.locator('#hr-stat-method').selectOption('kruskal_wallis');
+  const independentGroups=[[1,2,3,4,5],[6,7,8,9,10],[11,12,13,14,15]];
+  await page.locator('#hr-stat-groups').fill(JSON.stringify(independentGroups));
+  await page.locator('#hr-suggest').click();
+  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('kruskal_wallis'));
+  const groupedRankPlan=JSON.parse(await page.locator('#hr-plan').inputValue());
+  assert.deepEqual(groupedRankPlan[0].parameters,{method:'kruskal_wallis',groups:independentGroups});
   assert.equal(executed,0);
   await page.locator('#hr-stat-method').selectOption('descriptive');
   await page.locator('#hr-values').fill('1, 2, 3, 4, 5');

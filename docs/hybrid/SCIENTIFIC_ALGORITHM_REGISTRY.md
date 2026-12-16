@@ -9,16 +9,26 @@ Baseline: 7a499e1cb98fc05ac37e2cdce0e19532bf8ee217. The existing Statistical Eng
 | Cohen d | cohen_d | scientific_stats.additional_statistics | independent groups, pooled sample SD, effect y−x; no small-sample correction |
 | Holm | holm | scientific_stats.adjust_p_values | complete family of 1–1000 p-values; original order; FWER |
 | Benjamini–Hochberg | benjamini_hochberg | scientific_stats.adjust_p_values | complete family of 1–1000 p-values; original order; FDR under independence or appropriate positive dependence |
-
 | Mann–Whitney U | mann_whitney_u | scientific_stats.mann_whitney_u | independent groups, at most 24 observations and 20,000 distinct index allocations; exact two-sided p with tied midranks |
 | Wilcoxon signed-rank | wilcoxon_signed_rank | scientific_stats.wilcoxon_signed_rank | exact two-sided, paired; at most 100 pairs, 2–14 nonzero differences |
+| Kruskal–Wallis | kruskal_wallis | scientific_inference.kruskal_wallis | 3–10 independent groups, at least five observations per group and up to 3,000 pooled; tie-adjusted H, chi-square approximation |
 
-Existing methods are retained: descriptive, paired sign, Pearson, linear regression, paired t, Welch t, ANOVA, chi-square. Cloud and Harness expose explicit method selection; Harness accepts the established paired_values input rather than requiring an unrelated field. The role context compiler preserves the newly computed fields. All calculations are candidate results subject to scientific review. No algorithm chooses a study design or a test automatically. No output token budget is changed.
+Existing methods are retained: descriptive, paired sign, Pearson, linear regression, paired t, Welch t, ANOVA, chi-square. Cloud and Harness expose explicit method selection; Harness accepts the established paired_values input rather than requiring an unrelated field. The role context compiler preserves Kruskal–Wallis aggregate output and the existing Wilcoxon W, rank sums and pair counts, without raw sample values. All calculations are candidate results subject to scientific review. No algorithm chooses a study design or a test automatically. No output token budget is changed.
 
 Tests: fixed numerical reference cases, ties, zero cells, invalid/degenerate input, bounded samples, exact-approved Harness execution and context preservation. CI results and live deployment must be checked separately.
 
-Not implemented in this increment: other rank-based inferential tests (Wilcoxon, Kruskal–Wallis), normality testing, logistic regression, bootstrap, meta-analysis, other retrieval algorithms and targeted revision. Existing BM25/validation/coordination functionality should not be duplicated. Require justified use cases, numerical references and existing approval contracts for further additions.
+Not implemented in this increment: normality testing, logistic regression, bootstrap, meta-analysis, other retrieval algorithms and targeted revision. Existing BM25/validation/coordination functionality should not be duplicated. Require justified use cases, numerical references and existing approval contracts for further additions.
 
 Mann–Whitney reports U for the first group and uses twice the smaller inclusive permutation tail (capped at 1). Identical values retain separate observation indices. It tests under independent exchangeability and by itself does not test medians or show causality. There is no asymptotic fallback. See the [SciPy Mann–Whitney reference](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.mannwhitneyu.html) and [exact independent permutation convention](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html).
 
 Wilcoxon signed-rank uses the second value minus the first at each index. It conditions on the nonzero magnitudes, uses midranks for ties, and excludes zero differences. The test assumes independent pairs and a symmetric difference distribution under the null. Paired differences use the decimal representation of parsed inputs to avoid spurious binary subtraction ties; do not substitute approximate p-values. See the [SciPy signed-rank reference](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.stats.wilcoxon.html).
+
+Kruskal–Wallis is selected explicitly on the same Statistics surfaces. It uses
+pooled midranks and adjusts H for ties before evaluating the chi-square
+survival function with \(k-1\) degrees of freedom. All-identical, missing and
+invalid observations are refused, not silently omitted. Equal-shaped
+distributions are needed for a median interpretation. The omnibus test does
+not identify which groups differ or prove an experimental design. No post-hoc,
+exact small-sample, or automatic fallback is performed. See the
+[NIST handbook](https://www.itl.nist.gov/div898/handbook/prc/section4/prc41.htm)
+and [SciPy reference and approximation guidance](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.kruskal.html).
