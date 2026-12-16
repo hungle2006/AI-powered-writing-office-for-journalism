@@ -45,10 +45,6 @@ jobs:
       - name: Install and start the packaged desktop app
         shell: pwsh
         run: ./test_installer_smoke.ps1
-      - name: Install and start the currently pinned download
-        if: github.event_name == 'pull_request'
-        shell: pwsh
-        run: ./test_installer_smoke.ps1 -Published
       - uses: actions/upload-artifact@v4
         with:
           name: ai-writing-office-windows-x64-research-preview
@@ -60,6 +56,19 @@ jobs:
             desktop/downloads-preview.png
           if-no-files-found: error
           retention-days: 14
+
+  pinned-windows-download:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install and start the currently pinned download
+        shell: pwsh
+        working-directory: desktop
+        run: ./test_installer_smoke.ps1 -Published
 
   publish-downloads:
     needs: windows-x64
