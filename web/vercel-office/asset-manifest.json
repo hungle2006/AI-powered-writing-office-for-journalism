@@ -223,8 +223,8 @@
     },
     {
       "path": "dashboard-overview.css",
-      "size": 13202,
-      "sha1": "78b5fb2f59760330631b471af297154dc766d357"
+      "size": 15090,
+      "sha1": "7ef12821b3b9f8566358a9d02bb61b5808366876"
     },
     {
       "path": "details/atlas.glb",
@@ -383,8 +383,8 @@
     },
     {
       "path": "glassy-studio.css",
-      "size": 180864,
-      "sha1": "87a12a6a8c0043b8ffd0d284ba165c64d63ad1e5"
+      "size": 180805,
+      "sha1": "c6df10d16785d4904883cd1e8ba5e59023fb27c4"
     },
     {
       "path": "glassy-ui.mjs",
@@ -503,8 +503,8 @@
     },
     {
       "path": "index.html",
-      "size": 24840,
-      "sha1": "9692d5dd63c2c62e46fb89e4e061b514f58b1d05"
+      "size": 24749,
+      "sha1": "4af2928c1d4ccdaa3f9260a3374902abe109f781"
     },
     {
       "path": "intelligence.css",
