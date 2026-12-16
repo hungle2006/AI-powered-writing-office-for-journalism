@@ -1072,6 +1072,24 @@ class Harness(unittest.TestCase):
   self.assertEqual(after,wf)
   self.assertEqual(self.invocations,[])
 
+ def test_quality_reconciles_approved_statistics_checkpoint_without_reexecution(self):
+  parameters={'method':'paired_t','values':[1,2,3,4],'paired_values':[2,4,5,7]}
+  self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':parameters},
+               {'id':'draft','role':'mia','kind':'model','instruction':'Write a fixture draft','deps':['stats']},
+               {'id':'review','role':'eva','kind':'tool','tool':'review','deps':['draft']}])
+  for task in ('stats','draft','review'):
+   self.assertEqual(self.step(task)['status'],'completed')
+  before=self.api('get',workflow_id=self.wid)['workflow']
+  count=len(self.calls)
+  with patch('scientific_runtime.registry', side_effect=AssertionError('offline replay may not call a registry')):
+   gate=self.api('quality',workflow_id=self.wid,review_id='review')['quality']['gates'][3]
+  self.assertEqual(gate['status'],'HUMAN_REVIEW_REQUIRED')
+  self.assertEqual(gate['calculation_receipt']['method'],'paired_t')
+  self.assertTrue(gate['calculation_receipt']['matches'])
+  self.assertEqual([call for call in self.calls[count:] if 'runtime_' in call],['ai_workflow_runtime_get'])
+  self.assertEqual(self.api('get',workflow_id=self.wid)['workflow'],before)
+  self.assertEqual(len(self.invocations),1)
+
  def test_scoped_revision_real_sql_and_gateway_recovery_without_replay(self):
   from scientific_revision import text_hash
   self.create([{'id':'source','role':'kai','kind':'tool','tool':'evidence','parameters':{'query':'sample'}},

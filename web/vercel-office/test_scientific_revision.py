@@ -75,6 +75,75 @@ class ScopedRevision(unittest.TestCase):
         with self.assertRaises(EngineProblem):replay_repair(workflow,n)
 
 
+class StatisticalGate(unittest.TestCase):
+    def setUp(self):
+        from scientific_runtime import run
+
+        self.text = 'The mean was four.'
+        self.parameters = {'values': [2, 4, 6]}
+        self.stats = {'task_id': 'stats', 'kind': 'tool', 'tool': 'statistics', 'state': 'completed',
+                      'version': 2, 'input': {'parameters': self.parameters},
+                      'result': {'schema': 'office.harness-result.v1', 'provider_outcome': 'completed',
+                                 'scientific': run({'revision': 7}, {'operation': 'statistics',
+                                                                    'parameters': self.parameters})}}
+        self.draft = {'task_id': 'draft', 'kind': 'model', 'state': 'completed', 'version': 2,
+                      'input': {'deps': ['stats']}, 'result': {'text': self.text}}
+        self.review = {'task_id': 'review', 'kind': 'tool', 'tool': 'review', 'state': 'completed', 'version': 2,
+                       'input': {'deps': ['draft']}, 'result': {'scientific': {
+                           'citation_audit': {'warnings': [], 'claim_audit': {
+                               'schema': 'office.claim-attribution.v1', 'draft_sha256': text_hash(self.text)}},
+                           'numeric_trace': {'items': []}}}}
+        self.workflow = {'nodes': [self.stats, self.draft, self.review], 'project_revision': 7,
+                         'project_id': 'project', 'workflow_id': 'workflow', 'version': 2}
+
+    def gate(self):
+        from scientific_factory import review_snapshot
+        report = review_snapshot(self.workflow, 'review')['quality']
+        self.assertFalse(report['publication_approved'])
+        return report['gates'][3]
+
+    def test_matches_offline_but_does_not_certify_draft_or_expose_samples(self):
+        from harness_contract import digest
+        gate = self.gate()
+        self.assertEqual(gate['status'], 'HUMAN_REVIEW_REQUIRED')
+        self.assertEqual(gate['calculation_receipt'], {
+            'task_id': 'stats', 'checkpoint_version': 2, 'checkpoint_sha256': digest(self.stats['result']),
+            'method': 'descriptive', 'matches': True, 'differing_fields': []})
+        self.assertTrue(gate['human_review_required'])
+
+    def test_differing_output_cannot_pass_and_bool_is_not_numeric(self):
+        self.stats['result']['scientific'].update(mean=9, min=True)
+        gate = self.gate()
+        self.assertEqual(gate['status'], 'FAIL')
+        self.assertEqual(gate['calculation_receipt']['differing_fields'], ['mean', 'min'])
+
+    def test_unrelated_checkpoint_is_not_read_as_evidence(self):
+        self.draft['input']['deps'] = []
+        self.review['input']['deps'].append('stats')
+        gate = self.gate()
+        self.assertEqual(gate['status'], 'NOT_CHECKED')
+        self.assertNotIn('calculation_receipt', gate)
+
+    def test_incomplete_or_incompatible_checkpoints_do_not_certify(self):
+        from copy import deepcopy
+        for field, value in (('project_revision', 6), ('network_used', True), ('mean', None), ('method', 'legacy')):
+            with self.subTest(field=field):
+                original = self.stats['result']['scientific']
+                self.stats['result']['scientific'] = {**original, field: value}
+                gate = self.gate()
+                self.assertEqual(gate['status'], 'FAIL' if field == 'mean' else 'INCOMPLETE')
+                self.stats['result']['scientific'] = original
+        self.parameters['values'] = [True, 4, 6]
+        gate = self.gate()
+        self.assertEqual(gate['status'], 'INCOMPLETE')
+        self.assertNotIn('calculation_receipt', gate)
+        another = deepcopy(self.stats)
+        another['task_id'] = 'stats2'
+        self.workflow['nodes'].append(another)
+        self.draft['input']['deps'].append('stats2')
+        self.assertEqual(self.gate()['status'], 'INCOMPLETE')
+
+
 class SourceExcerptCoordinates(unittest.TestCase):
     def test_selection_projects_only_known_source_offsets(self):
         from harness_contract import digest
