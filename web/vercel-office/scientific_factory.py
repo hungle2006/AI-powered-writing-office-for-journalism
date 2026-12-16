@@ -1,4 +1,7 @@
 """Read-only provenance and quality projection of existing Harness checkpoints."""
+import re
+from decimal import Decimal
+
 from harness_contract import require, digest, encoded
 from scientific_revision import paragraphs, text_hash, scope
 from scientific_review import quality_report
@@ -102,6 +105,50 @@ def same_statistic(recorded, replayed):
     return type(recorded) is type(replayed) and recorded == replayed
 
 
+_MANUSCRIPT_P = re.compile(
+    r" {0,3}p[ 	]*=[ 	]*((?:[01]\.[0-9]{1,12}|\.[0-9]{1,12}|[1-9](?:\.[0-9]{1,12})?(?=[eE]))"
+    r"(?:[eE][+-]?[0-9]{1,3})?)[ 	]+\[stats:([a-zA-Z0-9_-]{1,40})\][ 	]*"
+)
+_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+
+
+def check_manuscript_p(draft, task_id, value):
+    """Check only standalone declarations explicitly bound to this checkpoint."""
+    if type(value) not in (int, float) or not 0 < value <= 1:
+        return None
+    expected = Decimal(str(value))
+    text = draft['result']['text']
+    fence = None
+    declared = []
+    for line, raw in enumerate(text.split('\n'), 1):
+        raw = raw.rstrip('\r')
+        marker = _FENCE.fullmatch(raw)
+        if marker:
+            run, tail = marker.groups()
+            if fence is None:
+                fence = run
+            elif run[0] == fence[0] and len(run) >= len(fence) and not tail.strip():
+                fence = None
+            continue
+        if fence is not None or len(raw) > 120:
+            continue
+        match = _MANUSCRIPT_P.fullmatch(raw)
+        if not match or match[2] != task_id:
+            continue
+        stated = Decimal(match[1])
+        if not 0 < stated <= 1 or not -324 <= stated.as_tuple().exponent <= 0:
+            continue
+        half_last_place = Decimal('0.5').scaleb(stated.as_tuple().exponent)
+        # Allow the half-unit implied by the printed precision, not a fixed tolerance.
+        declared.append((line, abs(expected - stated) > half_last_place))
+        if len(declared) > 1:
+            return {'status': 'NOT_CHECKED', 'reason': 'multiple_bound_declarations'}
+    if not declared:
+        return {'status': 'NOT_CHECKED', 'reason': 'no_bound_declaration'}
+    line, differs = declared[0]
+    return {'status': 'WARNING' if differs else 'MATCHES_REPORTED_PRECISION', 'line': line}
+
+
 def reconcile_statistics(workflow, draft):
     """Compare one declared, completed, same-revision Statistics checkpoint offline."""
     dependencies = set(draft['input']['deps'])
@@ -135,9 +182,20 @@ def reconcile_statistics(workflow, draft):
     if science.keys() - ignored != replay.keys() - ignored or science.get('method') != replay.get('method'):
         return {'status': 'INCOMPLETE', 'scope': 'The saved Statistics result shape or method differs from the current engine.'}
     fields = sorted(key for key in replay.keys() - ignored if not same_statistic(science[key], replay[key]))
-    return {'status': 'FAIL' if fields else 'HUMAN_REVIEW_REQUIRED',
+    manuscript = None if fields else check_manuscript_p(draft, node['task_id'], replay.get('p_value'))
+    if manuscript is None:
+        draft_scope = 'This does not verify the manuscript’s claims.'
+    elif manuscript['status'] == 'WARNING':
+        draft_scope = f"Line {manuscript['line']}: the explicitly linked p-value differs at its stated precision."
+    elif manuscript['status'] == 'MATCHES_REPORTED_PRECISION':
+        draft_scope = f"Line {manuscript['line']}: the explicitly linked p-value agrees at its stated precision only."
+    else:
+        draft_scope = f"Draft p-value not checked; use one standalone p = <value> [stats:{node['task_id']}] declaration."
+    return {'status': ('FAIL' if fields else 'WARNING' if manuscript and manuscript['status'] == 'WARNING'
+                       else 'HUMAN_REVIEW_REQUIRED'),
+            **({'manuscript_p_check': manuscript} if manuscript else {}),
             'scope': ('Saved Statistics output differs from offline replay.' if fields else
-                      'Saved Statistics output matches offline replay. This does not verify the manuscript’s claims.'),
+                      'Saved Statistics output matches offline replay. ' + draft_scope),
             'receipt': {'task_id': node['task_id'], 'checkpoint_version': node['version'],
                         'checkpoint_sha256': digest(result), 'method': method, 'matches': not fields,
                         'differing_fields': fields}}

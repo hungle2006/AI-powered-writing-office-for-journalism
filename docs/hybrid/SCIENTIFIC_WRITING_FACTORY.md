@@ -47,6 +47,15 @@ an appropriate method, met its assumptions, or that the manuscript reported the
 result correctly. This is a checkpoint calculation check, not a repeat Agent,
 provider, or external research request.
 
+A reviewer may explicitly link a standalone draft line such as
+`p = 0.025 [stats:step_id]` to its one eligible Statistics dependency. The
+quality gate compares it only if the saved result matches its offline replay.
+A disagreement beyond the displayed rounding is a warning; a match does
+not certify the test, its assumptions or the conclusion. Unbound, quoted,
+adjusted, threshold-only and ambiguous declarations are not inferred or
+checked. This marker is an internal review annotation, not a bibliography
+citation; clean it up as part of final human editorial review.
+
 
 Local validation covers wrong/stale hashes, paragraph boundaries, duplicate/malformed JSON, isolated prompt content, owner/workflow consent, real SQLite Worker SQL, independent finish verification and lost-response recovery. These are fixtures, not live model or scientific benchmarks. Production workflow, matched real token/quality benchmarks, repair-family skill evaluators and full P0–P7 acceptance remain open until recorded below.
 

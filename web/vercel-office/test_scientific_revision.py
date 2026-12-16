@@ -111,6 +111,48 @@ class StatisticalGate(unittest.TestCase):
             'method': 'descriptive', 'matches': True, 'differing_fields': []})
         self.assertTrue(gate['human_review_required'])
 
+    def manuscript(self, text):
+        from scientific_runtime import run
+        self.stats['input']['parameters'] = {'method': 'paired_sign',
+            'values': [1, 2, 3, 4], 'paired_values': [2, 3, 4, 5]}
+        self.stats['result']['scientific'] = run({'revision': 7}, {'operation': 'statistics',
+            'parameters': self.stats['input']['parameters']})
+        self.assertEqual(self.stats['result']['scientific']['p_value'], .125)
+        self.draft['result']['text'] = text
+        self.review['result']['scientific']['citation_audit']['claim_audit']['draft_sha256'] = text_hash(text)
+
+    def test_bound_manuscript_p_warning_and_precision_boundary(self):
+        for printed, expected in (
+            ('0.13', 'MATCHES_REPORTED_PRECISION'), ('1.25e-1', 'MATCHES_REPORTED_PRECISION'),
+            ('0.1251', 'WARNING'), ('0.25', 'WARNING'),
+        ):
+            with self.subTest(printed=printed):
+                self.manuscript(f'Statistics\r\n\r\np = {printed} [stats:stats]\r\n')
+                gate = self.gate()
+                self.assertEqual(gate['manuscript_p_check'], {'status': expected, 'line': 3})
+                self.assertEqual(gate['status'], 'WARNING' if expected == 'WARNING' else 'HUMAN_REVIEW_REQUIRED')
+                self.assertTrue(gate['human_review_required'])
+                self.assertTrue(gate['calculation_receipt']['matches'])
+
+    def test_manuscript_does_not_infer_unbound_quoted_or_multiple_values(self):
+        for text in ('p = 0.25', 'p = 0.25 [stats:other]', 'p < 0.25 [stats:stats]',
+                     'adjusted p = 0.25 [stats:stats]', '> p = 0.25 [stats:stats]',
+                     '\n'.join(('~~~text', 'p = 0.25 [stats:stats]', '~~~')),
+                     'p = 0.0 [stats:stats]', 'p = 1.1 [stats:stats]',
+                     'p = 0.125 [stats:stats]\n\np = 0.25 [stats:stats]'):
+            with self.subTest(text=text):
+                self.manuscript(text)
+                gate = self.gate()
+                self.assertEqual(gate['manuscript_p_check']['status'], 'NOT_CHECKED')
+                self.assertEqual(gate['status'], 'HUMAN_REVIEW_REQUIRED')
+
+    def test_manuscript_is_never_checked_against_inconsistent_saved_output(self):
+        self.manuscript('p = 0.25 [stats:stats]')
+        self.stats['result']['scientific']['p_value'] = .25
+        gate = self.gate()
+        self.assertEqual(gate['status'], 'FAIL')
+        self.assertNotIn('manuscript_p_check', gate)
+
     def test_differing_output_cannot_pass_and_bool_is_not_numeric(self):
         self.stats['result']['scientific'].update(mean=9, min=True)
         gate = self.gate()
