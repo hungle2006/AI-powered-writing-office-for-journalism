@@ -6,6 +6,18 @@ const hints={'Groq':'openai/gpt-oss-120b','Google Gemini':'Nhập model được
 let availableProviders=new Set(legacy),taskProviders=new Set(legacy);
 function providerHint(n){$(n+'-model').placeholder=hints[$(n+'-provider').value]||'Nhập tên model';}
 const $=id=>document.getElementById(id),form=$('settings-form'),names=['primary','fallback'];
+// Route vertical wheel gestures over the roster and selected-person header to the document.
+// Keep native pinch zoom, horizontal gestures, form controls and all click handlers intact.
+function routePersonWheel(event){
+ if(event.defaultPrevented||!event.cancelable||event.ctrlKey||event.shiftKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+ if(!event.target.closest?.('.settings-people,.person-heading')||event.target.closest?.('select,textarea'))return;
+ const page=document.scrollingElement;
+ if(!page||page.scrollHeight<=page.clientHeight)return;
+ const unit=event.deltaMode===1?16:event.deltaMode===2?page.clientHeight:1;
+ event.preventDefault();
+ page.scrollBy({top:event.deltaY*unit,behavior:'instant'});
+}
+document.addEventListener('wheel',routePersonWheel,{capture:true,passive:false});
 const role=i=>people[i][0].toLowerCase(),empty=()=>({revision:0,primary:null,fallback:null,auto:false});
 let selected=0,cfg=people.map(empty),enabled=false,busy=false,simulated=false,owner=null;
 const clearKeys=()=>{for(const n of names)$(n+'-api-key').value='';$('vault-confirm').checked=false;};
