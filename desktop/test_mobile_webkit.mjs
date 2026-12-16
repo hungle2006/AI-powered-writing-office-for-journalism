@@ -119,6 +119,25 @@ try{
     assert.ok(overviewTypography.sizes.every(n=>n>=13),'readable stats descriptions');
     assert.match(overviewTypography.background,/linear-gradient/);
     assert.doesNotMatch(overviewTypography.background,/radial-gradient/);
+    const surfaceHierarchy=await page.evaluate(()=>{
+     const read=selector=>[...document.querySelectorAll(selector)].map(el=>{const c=getComputedStyle(el);return {fill:c.backgroundColor,image:c.backgroundImage,border:c.borderTopColor,color:c.color};});
+     return {quiet:read('.editorial-shortcuts a'),shortcuts:read('.dashboard-quick-links .dashboard-shortcut'),stats:read('.dashboard-stats article'),support:read('.today-card')[0],hero:read('.welcome-card')[0],primary:read('#dashboard-write')[0],secondary:read('#dashboard-explore')[0],date:read('.calendar-week .is-today')[0]};
+    });
+    assert.equal(surfaceHierarchy.shortcuts.length,2);
+    assert.equal(surfaceHierarchy.stats.length,4);
+    assert.ok(surfaceHierarchy.quiet.length>0);
+    for(const card of [...surfaceHierarchy.shortcuts,...surfaceHierarchy.stats]){
+     assert.equal(card.fill,surfaceHierarchy.quiet[0].fill,'match quiet shortcut surfaces');
+     assert.equal(card.border,surfaceHierarchy.quiet[0].border,'match quiet shortcut borders');
+     assert.equal(card.image,'none');
+    }
+    assert.equal(surfaceHierarchy.support.fill,'rgb(28, 40, 56)');
+    assert.match(surfaceHierarchy.hero.image,/linear-gradient/);
+    assert.match(surfaceHierarchy.hero.image,/rgb\(53, 59, 85\)/);
+    assert.equal(surfaceHierarchy.primary.fill,'rgb(255, 255, 255)');
+    assert.equal(surfaceHierarchy.primary.color,'rgb(20, 27, 40)');
+    assert.equal(surfaceHierarchy.secondary.fill,'rgb(20, 31, 51)');
+    assert.ok(surfaceHierarchy.date&&surfaceHierarchy.date.fill!==surfaceHierarchy.support.fill,'preserve distinct active date');
     assert.equal(await page.locator('.about-menu > .menu-card').isVisible(),false,'closed help content hidden');
     await page.locator('.about-menu > summary').click();
     assert.equal(await page.getByRole('heading',{name:'Về Writing Studio'}).isVisible(),true);
