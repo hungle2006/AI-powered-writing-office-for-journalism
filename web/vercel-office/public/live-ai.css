@@ -43,7 +43,7 @@ html body.settings-studio .live-ai-panel pre[data-state="success"]{border-color:
 html body.settings-studio .live-ai-panel pre[data-state="error"]{border-color:#b18260;color:#ffd2a6!important}
 html body.settings-studio .live-ai-panel :is(input,select,textarea,button,pre):focus-visible,html body.settings-studio .person-live-link:focus-visible{outline:2px solid #b8d5ff!important;outline-offset:3px}
 .live-ai-panel [hidden]{display:none!important}
-@media(max-width:800px){html body.settings-studio .live-ai-panel{margin:12px;padding:14px;gap:12px}.live-ai-panel .live-ai-fields{grid-template-columns:minmax(0,1fr)}.live-ai-panel .live-ai-heading{flex-wrap:wrap}.live-ai-panel .live-ai-status{flex-wrap:wrap}.live-ai-panel .live-ai-status>div{flex:1 1 75%}.live-ai-panel .live-ai-policy{margin-left:0}html body.settings-studio .person-live-link{white-space:normal}}
+@media(max-width:800px){html body.settings-studio .live-ai-panel{margin:12px;padding:14px;gap:12px}.live-ai-panel .live-ai-fields{grid-template-columns:minmax(0,1fr)}.live-ai-panel .live-ai-heading,.live-ai-panel .live-ai-status {flex-wrap:wrap}.live-ai-panel .live-ai-status>div{flex:1 1 75%}.live-ai-panel .live-ai-policy{margin-left:0}html body.settings-studio .person-live-link{white-space:normal}}
 @media(max-width:400px){.live-ai-panel .live-ai-actions button{width:100%}.live-ai-panel .live-ai-heading h3{font-size:15px!important}}
 
 html body.settings-studio.studio-shell-v2 .settings-detail .live-ai-panel :is(.live-ai-status,.live-ai-consent) {

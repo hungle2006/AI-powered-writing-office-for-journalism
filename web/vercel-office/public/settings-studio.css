@@ -127,7 +127,7 @@ html body.settings-studio .fallback-test button {font-size:12px;padding:8px 12px
  .count-graphic {display:none;}
  .settings-layout {grid-template-columns:1fr;gap:16px;}
  .settings-people {position:static;padding:16px 12px 12px;border-radius:16px;}
- .people-heading {margin-bottom:12px;}
+ .people-heading,
  .search-control {margin-bottom:12px;}
  .settings-people-list {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-height:0;max-height:none;overflow:visible;}
  html body.settings-studio .person-button {padding:9px 6px;gap:6px;min-height:46px;border:1px solid #7585ad26!important;border-radius:10px;}
@@ -625,6 +625,6 @@ html body.settings-studio.studio-shell-v2 .settings-detail .connection-card {
   padding-inline:0!important;border-block-start:1px solid #8295b640!important;
 }
 html body.settings-studio.studio-shell-v2 .settings-detail .connection-grid {column-gap:24px;}
-html body.settings-studio.studio-shell-v2 .settings-detail #vault-card {padding-inline:0;}
-html body.settings-studio.studio-shell-v2 .settings-detail .settings-free-callout {padding-inline:0;}
+html body.settings-studio.studio-shell-v2 .settings-detail #vault-card,
+html body.settings-studio.studio-shell-v2 .settings-detail .settings-free-callout,
 html body.settings-studio.studio-shell-v2 .settings-detail .live-ai-panel {padding-inline:0;}

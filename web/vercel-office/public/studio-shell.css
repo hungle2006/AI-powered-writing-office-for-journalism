@@ -90,7 +90,7 @@ html body.studio-shell-v2.editorial-studio > :is(#office-panel,#writing-panel) {
   margin-inline: auto !important;
   padding-inline: 0 !important;
 }
-html body.studio-shell-v2.editorial-studio #office-panel { padding-top: var(--page-top-offset) !important; }
+html body.studio-shell-v2.editorial-studio #office-panel,
 html body.studio-shell-v2.editorial-studio #writing-panel { padding-top: var(--page-top-offset) !important; }
 .studio-shell-v2 :is(button,input,select,textarea) { font-family: inherit; }
 .studio-shell-v2 .harness-skip:focus { z-index: calc(var(--studio-z-header) + 1); }

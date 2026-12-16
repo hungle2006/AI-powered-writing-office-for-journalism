@@ -177,7 +177,7 @@ body.agent-studio #agent-workspace {
   #task-form .agent-objective {padding:0}
 }
 @media(max-width:480px) {
-  .decision-methods {grid-template-columns:minmax(0,1fr)}
+  .decision-methods,
   .decision-method .workflow-actions,.decision-history .workflow-actions {grid-template-columns:minmax(0,1fr)}
 }
 
