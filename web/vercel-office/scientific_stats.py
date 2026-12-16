@@ -1,11 +1,12 @@
 """Bounded scientific statistics; mpmath for distribution tails, no LLM."""
 import math,statistics
+from itertools import combinations
 from scientific_runtime import require
 def sample(values):
     require(isinstance(values,list) and 2<=len(values)<=10000 and all(type(v) in (int,float) and abs(v)<=1e100 and math.isfinite(v) for v in values),"Invalid sample")
     return values
 # Explicit method selection. No automatic significance-test selection.
-ADDITIONAL_METHODS = ("spearman", "fisher_exact", "cohen_d", "holm", "benjamini_hochberg")
+ADDITIONAL_METHODS = ("spearman", "fisher_exact", "cohen_d", "holm", "benjamini_hochberg", "mann_whitney_u")
 
 def average_ranks(values):
     """One-based average ranks, with tied values sharing their rank."""
@@ -65,6 +66,31 @@ def adjust_p_values(values, method):
         limitation = "Benjamini-Hochberg false discovery rate correction under independence or appropriate positive dependence. Provide the entire prespecified testing family."
     return {"method":method, "n":n, "adjusted_p_values":adjusted, "limitation":limitation}
 
+def mann_whitney_u(x, y):
+    """Exact two-sided rank permutation test for bounded independent samples."""
+    n_x, n_y = len(x), len(y)
+    total = n_x + n_y
+    require(total <= 24, "Exact Mann–Whitney U allows at most 24 observations across both groups")
+    partitions = math.comb(total, n_x)
+    require(partitions <= 20000, "Exact Mann–Whitney U allows at most 20,000 group allocations")
+    # Midranks are integer or half-integer. Use doubled ranks for inclusive
+    # tail comparisons and keep each tied observation's index distinct.
+    ranks = [int(2 * rank) for rank in average_ranks(x + y)]
+    observed = sum(ranks[:n_x])
+    lower = upper = 0
+    for group in combinations(ranks, n_x):
+        score = sum(group)
+        lower += score <= observed
+        upper += score >= observed
+    return {
+        "method": "mann_whitney_u_permutation_exact_two_sided",
+        "n": total, "n_x": n_x, "n_y": n_y,
+        "u_statistic": (observed - n_x * (n_x + 1)) / 2,
+        "p_value": min(partitions, 2 * min(lower, upper)) / partitions,
+        "permutations": partitions,
+        "limitation": "U is for the first group. Exact conditional test with midranks for ties; two-sided p doubles the smaller inclusive tail. Requires independent, exchangeable observations under the null of equal distributions; not by itself a test of equal medians or causality.",
+    }
+
 def additional_statistics(data):
     method = data["method"]
     allowed = {"method", "groups"} if method == "fisher_exact" else (
@@ -76,6 +102,8 @@ def additional_statistics(data):
     if method in ("holm", "benjamini_hochberg"):
         return adjust_p_values(data["values"], method)
     x, y = sample(data["values"]), sample(data["paired_values"])
+    if method == "mann_whitney_u":
+        return mann_whitney_u(x, y)
     if method == "spearman":
         require(len(x) == len(y) and len(x) >= 3 and min(x) != max(x) and min(y) != max(y),
                 "Spearman requires at least three nonconstant paired observations")

@@ -186,6 +186,13 @@ try{
   const rankPlan=JSON.parse(await page.locator('#hr-plan').inputValue());
   assert.equal(rankPlan[0].role,'leo');
   assert.deepEqual(rankPlan[0].parameters,{method:'spearman',values:[1,2,2,4],paired_values:[4,1,1,3]});
+  await page.locator('#hr-stat-method').selectOption('mann_whitney_u');
+  await page.locator('#hr-values').fill('1, 2, 2');
+  await page.locator('#hr-stat-second').fill('2, 3, 4, 5');
+  await page.locator('#hr-suggest').click();
+  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('mann_whitney_u'));
+  const mannWhitneyPlan=JSON.parse(await page.locator('#hr-plan').inputValue());
+  assert.deepEqual(mannWhitneyPlan[0].parameters,{method:'mann_whitney_u',values:[1,2,2],paired_values:[2,3,4,5]});
   assert.equal(executed,0);
   await page.locator('#hr-stat-method').selectOption('descriptive');
   await page.locator('#hr-values').fill('1, 2, 3, 4, 5');

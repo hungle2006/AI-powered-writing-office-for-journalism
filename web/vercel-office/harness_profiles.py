@@ -35,6 +35,7 @@ STATS = {
     "ties", "p_value", "median_difference", "pearson_r", "slope", "intercept", "r_squared",
     "chi_square", "df", "expected", "f", "df_between", "df_within", "eta_squared",
     "mean_difference_y_minus_x", "t", "spearman_rho", "cohen_d", "pooled_sd", "n_x", "n_y", "adjusted_p_values",
+    "u_statistic", "permutations",
 }
 HIT = {"source_id", "evidence_id", "title", "start", "end", "source_sha256", "text",
        "matched_terms", "relevance"}

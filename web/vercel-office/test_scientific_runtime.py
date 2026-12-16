@@ -52,6 +52,31 @@ class ScientificRuntimeTests(unittest.TestCase):
             with self.subTest(method=method), self.assertRaises(EngineProblem):
                 self.invoke("statistics", method=method, **params)
 
+    def test_exact_mann_whitney_matches_independent_pair_count_oracle(self):
+        fixtures = (
+            ([1, 2, 3], [4, 5, 6], 0, 20, 2/20),
+            ([1, 2, 2], [2, 3, 4, 5], 1, 35, 6/35),
+            ([2, 3, 4, 5], [2, 1, 2], 11, 35, 6/35),
+            ([5, 5], [5, 5, 5], 3, 10, 1),
+            ([1, 1, 1], [1, 2, 2, 2, 3], 1.5, 56, 8/56),
+            ([1, 4], [2, 2, 3, 5], 3, 15, 10/15),
+            ([7, 9, 11], [5, 6, 8, 10, 12], 9, 56, 44/56),
+        )
+        for x, y, u, partitions, p in fixtures:
+            with self.subTest(x=x, y=y):
+                result = self.invoke("statistics", method="mann_whitney_u", values=x, paired_values=y)
+                self.assertEqual(result["method"], "mann_whitney_u_permutation_exact_two_sided")
+                self.assertEqual((result["u_statistic"], result["permutations"], result["p_value"]),
+                                 (u, partitions, p))
+                self.assertEqual((result["n_x"], result["n_y"]), (len(x), len(y)))
+                self.assertFalse(result["network_used"])
+
+    def test_exact_mann_whitney_rejects_invalid_or_unbounded_samples(self):
+        for x, y in (([1], [2, 3]), ([True, 1], [2, 3]), ([float("nan"), 1], [2, 3]),
+                     ([1] * 2, [1] * 23), ([1] * 9, [2] * 9)):
+            with self.subTest(n_x=len(x), n_y=len(y)), self.assertRaises(EngineProblem):
+                self.invoke("statistics", method="mann_whitney_u", values=x, paired_values=y)
+
     def test_evidence_and_knowledge(self):
         for op in ("evidence","knowledge"):
             hit=self.invoke(op,query="AI scores")["matches"][0]
