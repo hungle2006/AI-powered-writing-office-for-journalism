@@ -12,9 +12,7 @@ html body[data-office-palette] {
   --surface-warm:linear-gradient(145deg,#403044 0%,#2A2C44 48%,#172238 100%);
   --surface-teal:linear-gradient(145deg,#23414A 0%,#203448 48%,#172238 100%);
   --surface-blue:linear-gradient(145deg,#2B3F5E 0%,#23324B 48%,#172238 100%);
-  background:radial-gradient(ellipse at 4% 4%,#39304D 0%,transparent 42%),
-             radial-gradient(ellipse at 100% 94%,#243F49 0%,transparent 43%),
-             #10182A!important;
+  background:linear-gradient(145deg,#252638 0%,#10182A 48%,#1b3039 100%)!important;
   background-attachment:scroll!important;
 }
 /* Replace old animated, full-viewport aurora layers with the single background above. */
