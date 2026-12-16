@@ -472,15 +472,26 @@ try{
    assert.deepEqual(calls.slice(pollCalls).map(d=>d.action),['ai_account_harness_get']);
    await plan.click();const backgroundCalls=calls.length;
    await page.clock.fastForward(61000);assert.equal(calls.length,backgroundCalls);
-   await follow.click();wf.nodes[0].version++;wf.nodes[0].state='completed';wf.progress.completed=1;wf.state='completed';
-   await page.clock.fastForward(31000);
+   await follow.click();
+   const hide=hidden=>page.evaluate(value=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value});
+    document.dispatchEvent(new Event('visibilitychange'));
+   },hidden);
+   await hide(true);
+   wf.nodes[0].version++;wf.nodes[0].state='completed';wf.progress.completed=1;wf.state='completed';
+   await page.clock.fastForward(61000);assert.equal(calls.length,backgroundCalls);
+   await hide(false);
+   await page.clock.fastForward(100);
    await page.locator('#hr-progress').filter({hasText:'1/1'}).waitFor();
    assert.deepEqual(calls.slice(backgroundCalls).map(d=>d.action),['ai_account_harness_get']);
    assert.equal(await page.locator('#hr-nodes li').first().getAttribute('data-poll-fixture'),null);
-   const afterCompletion=calls.length;await page.clock.fastForward(61000);
+   const afterCompletion=calls.length;
+   await hide(true);await hide(false);
+   await page.clock.fastForward(61000);
    assert.equal(calls.length,afterCompletion);
+   await page.evaluate(()=>{delete document.hidden});
    assert.equal(executed,3);assert.equal(adviceExecuted,1);
-   console.log('HARNESS_POLL_FIXTURE '+JSON.stringify({backgroundReads:0,activeReadsPerTick:1,workflowListReadsPerTick:0,noReplay:true}));
+   console.log('HARNESS_POLL_FIXTURE '+JSON.stringify({backgroundReads:0,activeReadsPerTick:1,readsOnReturn:1,completedReadsOnReturn:0,workflowListReadsPerTick:0,noReplay:true}));
   }
   assistedEnabled=false;await page.goto(origin+'/harness.html');await waitForHarness();assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
   for(const pane of [plan,follow,memoryPane]){
