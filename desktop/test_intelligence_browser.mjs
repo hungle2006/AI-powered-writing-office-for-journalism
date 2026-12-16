@@ -36,6 +36,16 @@ let browser;try{
  mode='ok';await page.locator('#refresh').click();await page.locator('#workspace').waitFor({state:'visible'});
  assert.equal(await page.locator('#roster button').count(),12);
  assert.equal(await page.locator('#tasks article').count(),6);
+ const polish=await page.evaluate(()=>{
+   const read=el=>{const s=getComputedStyle(el);return {fill:s.backgroundColor,radius:s.borderRadius,shadow:s.boxShadow,left:s.borderLeftWidth}};
+   const chosen=document.querySelector('.roster-button[aria-pressed=true]');
+   return {kickers:document.querySelectorAll('.hero .eyebrow,.agent-heading .eyebrow').length,
+     selected:read(chosen),body:getComputedStyle(document.body).backgroundImage,
+     nested:[...document.querySelectorAll('#tasks article.task,#profile > details.foldout')].map(read)};
+ });
+ assert.equal(polish.kickers,0);assert.equal(polish.selected.shadow,'none');
+ assert.doesNotMatch(polish.body,/radial-gradient/);
+ assert.ok(polish.nested.length>=8&&polish.nested.every(s=>s.fill==='rgba(0, 0, 0, 0)'&&s.radius==='0px'&&s.left==='0px'),'flat task and profile disclosures');
  await page.locator('#next-task').click(); assert.equal(await page.locator('#tasks article').count(),2);
  assert.match(await page.locator('#tasks summary').first().innerText(),/Công việc Atlas 7/);
  assert.match(await page.locator('#tasks summary').first().innerText(),/Bước atlas-7/);
