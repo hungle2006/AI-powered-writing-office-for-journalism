@@ -340,3 +340,14 @@ html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace :is(#create,#emp
 html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace :is(#create,#empty-create):hover {
   box-shadow:none!important;
 }
+
+/* Hide the Cloud workspace and project-list scrollbars, not their scroll behavior. */
+@media (forced-colors:none) {
+ html body.mirror-cloud.cloud-refined :is(.cloud.cloud-shell,#workspace #cloud-projects) {
+  scrollbar-width:none!important;
+  -ms-overflow-style:none;
+ }
+ html body.mirror-cloud.cloud-refined :is(.cloud.cloud-shell,#workspace #cloud-projects)::-webkit-scrollbar {
+  display:none;
+ }
+}
