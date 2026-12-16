@@ -166,6 +166,25 @@ class ScientificRuntimeTests(unittest.TestCase):
         with self.assertRaises(EngineProblem):
             self.invoke("statistics", method="kruskal_wallis", groups=good, values=[1,2])
 
+    def test_fisher_exact_probability_ordering_matches_direct_integer_weights(self):
+        from itertools import product
+        from math import comb
+
+        tables = list(product(range(4), repeat=4)) + [(249, 251, 251, 249), (0, 1, 999, 0),
+                                                       (1, 2, 994, 3), (12, 96, 5, 887)]
+        for a, b, c, d in tables:
+            row, column, total = a+b, a+c, a+b+c+d
+            if min(row, total-row, column, total-column) == 0:
+                continue
+            weights = {k: comb(column, k) * comb(total-column, row-k)
+                       for k in range(max(0, row-(total-column)), min(row, column)+1)}
+            expected = sum(weight for weight in weights.values() if weight <= weights[a]) / comb(total, row)
+            with self.subTest(table=(a, b, c, d)):
+                result = self.invoke("statistics", method="fisher_exact", groups=[[a,b],[c,d]])
+                self.assertEqual(result["p_value"], expected)
+                self.assertEqual(result["method"], "fisher_exact_two_sided")
+                self.assertEqual(result["n"], total)
+
     def test_evidence_and_knowledge(self):
         for op in ("evidence","knowledge"):
             hit=self.invoke(op,query="AI scores")["matches"][0]
