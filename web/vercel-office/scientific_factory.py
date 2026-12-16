@@ -14,10 +14,13 @@ def evidence_packet(workflow, draft, *, raw=False):
         result = n['result']; science = result.get('scientific', {}); doc = science.get('document', {})
         native = result.get('native_search', {}).get('packet', {})
         items = native.get('sources', []) if n['tool'] == 'native_search' else science.get('matches', [])
+        checkpoint_sha256 = None
         for item in items:
             excerpt = item.get('excerpt', item.get('text'))
             identity = item.get('evidence_id', item.get('source_id'))
             if not isinstance(excerpt, str) or not excerpt.strip() or not isinstance(identity, str): continue
+            if checkpoint_sha256 is None:
+                checkpoint_sha256 = digest(result)
             rows.append({'evidence_id': identity, 'source_id': item.get('source_id', item.get('id')),
                 'title': item.get('title', doc.get('title')), 'doi': item.get('doi'),
                 'authors': item.get('authors', doc.get('authors')), 'year': item.get('year'),
@@ -26,7 +29,7 @@ def evidence_packet(workflow, draft, *, raw=False):
                 'locator': {'page': item.get('page', doc.get('page')), 'section': item.get('section_title'),
                             'start': item.get('start'), 'end': item.get('end')},
                 'source_sha256': item.get('source_sha256', item.get('body_sha256', doc.get('document_sha256'))),
-                'source_task_id': key, 'source_version': n['version'], 'checkpoint_sha256': digest(result),
+                'source_task_id': key, 'source_version': n['version'], 'checkpoint_sha256': checkpoint_sha256,
                 'retrieved_at': item.get('retrieved_at', doc.get('retrieved_at', native.get('retrieved_at'))),
                 'verification': {'retrieved': True, 'provenance': 'saved_dependency_checkpoint',
                                  'exact_excerpt_hash': True, 'semantic_support': 'NOT_CHECKED', 'human_approved': False},
