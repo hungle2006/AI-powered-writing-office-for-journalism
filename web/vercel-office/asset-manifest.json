@@ -53,8 +53,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 15430,
-      "sha1": "eb919c295e0391d92b9a244c2cf6da9d87de158f"
+      "size": 15442,
+      "sha1": "46cfef4b447628a7d610752164e681f4e1f6a5a3"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -533,8 +533,8 @@
     },
     {
       "path": "live-ai.css",
-      "size": 6959,
-      "sha1": "cf6bedc90b218451ef07c911ef2e4396a9040122"
+      "size": 6870,
+      "sha1": "60f86408e889070c1b0689ae62709e1612f65627"
     },
     {
       "path": "live-ai.mjs",
@@ -643,13 +643,13 @@
     },
     {
       "path": "settings-studio.css",
-      "size": 50819,
-      "sha1": "fb8e7e42f43b7c8b1c155c859983c8d7489cdb04"
+      "size": 51178,
+      "sha1": "984c6501952afd1982767c9fe0679ed33421501e"
     },
     {
       "path": "settings-studio.mjs",
-      "size": 13244,
-      "sha1": "420de8e7696fb8e391e35a1fd5448f5174d04243"
+      "size": 14066,
+      "sha1": "b2b5088da5915f2caf34add3406d2b1267e07938"
     },
     {
       "path": "skill-registry.mjs",

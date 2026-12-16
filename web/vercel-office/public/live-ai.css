@@ -1,5 +1,5 @@
 /* Scoped AI connection panel — keep the existing office theme and layout. */
-html body.settings-studio .settings-detail:has(.live-ai-panel){overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#61759c88 transparent}
+html body.settings-studio .settings-detail:has(.live-ai-panel){overflow:visible!important;overscroll-behavior:auto}
 html body.settings-studio .settings-detail:has(.live-ai-panel) #settings-form{flex:0 0 auto!important;overflow:visible!important}
 html body.settings-studio .settings-detail:has(.live-ai-panel) .connection-grid{flex:0 0 auto!important;overflow:visible!important}
 html body.settings-studio .settings-detail:has(.live-ai-panel) .settings-help{flex:0 0 auto!important;max-height:none!important;overflow:visible!important}
