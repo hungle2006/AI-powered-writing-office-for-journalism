@@ -32,6 +32,41 @@ test('additive migration preserves old project and validates graph/permissions/o
  assert.equal((await call('create',create([node('a')]))).workflow.nodes.length,1);
  assert.equal(sql.prepare('PRAGMA quick_check').get().quick_check,'ok');sql.close();
 });
+test('all 12 registered roles obey the tool admission matrix without dispatch',async()=>{
+ const roles={
+  atlas:['knowledge','review'],sofia:['native_search','search','evidence','knowledge'],
+  leo:['evidence','statistics','knowledge'],oliver:['evidence','citation','knowledge'],
+  mia:['evidence','knowledge'],noah:['evidence','statistics','knowledge'],
+  eva:['evidence','knowledge','review'],kai:['evidence','citation','knowledge','review'],
+  emma:['knowledge','review'],luna:['knowledge','review','publication'],
+  hugo:['evidence','citation','statistics','knowledge','review'],iris:['citation','knowledge','review','publication'],
+ };
+ const tools=['native_search','search','evidence','citation','statistics','knowledge','review','publication'];
+ const {call,sql}=setup();
+ let admitted=0;
+ try{
+  for(const [role,allowed] of Object.entries(roles)){
+   for(const tool of tools){
+    const workflow_id=crypto.randomUUID();
+    const data={...create([{...node('a',role,[],'tool',tool),request_id:crypto.randomUUID(),parameters:{}}]),workflow_id};
+    if(allowed.includes(tool)){
+     const {workflow}=await call('create',data);
+     const [step]=workflow.nodes;
+     assert.equal(step.role,role);
+     assert.equal(step.tool,tool);
+     assert.equal(step.attempts,0);
+     assert.equal(step.result,null);
+     admitted++;
+    }else{
+     await assert.rejects(call('create',data),{status:403,message:'Tool permission denied'},`${role}/${tool}`);
+     await assert.rejects(call('get',{workflow_id}),{status:404});
+    }
+   }
+  }
+  assert.equal(admitted,38);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM ai_workflow_runtime_nodes WHERE attempts<>0').get().n,0);
+ }finally{sql.close();}
+});
 test('prepared version comes from the returned D1 row, not optional write metadata',async()=>{
  const {call,db,sql}=setup({...env,OFFICE_HARNESS_BACKGROUND_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED:'1'});
  try{
