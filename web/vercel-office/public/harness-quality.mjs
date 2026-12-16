@@ -18,19 +18,53 @@ export function renderRevisionDiff(host,node){
  for(const p of node.input.repair.paragraphs){const index=Number(p.paragraph_id.slice(1))-1;box.append(el('h4',p.paragraph_id+' · trước'),el('pre',p.text,'hr-quality-excerpt'),el('h4',p.paragraph_id+' · sau'),el('pre',parts[index]??'Chưa đọc được đoạn; cần đối chiếu thủ công.','hr-quality-excerpt'));}
  box.append(el('p','Phần ngoài đoạn đã chọn: '+(node.result.revision.unselected_content_preserved?'đã kiểm tra giữ nguyên':'chưa xác minh')+'. Phương pháp, tóm tắt và kết luận vẫn cần người duyệt.'));host.append(box);
 }
+function issueEvidence(refs,targets,aliases){
+ if(!Array.isArray(refs)||!refs.length)return null;
+ const details=el('details'),list=el('ul');
+ details.append(el('summary','Bằng chứng liên quan ('+refs.length+')'),list);
+ for(const ref of refs){
+  const item=el('li'),target=targets.get(ref)??aliases.get(ref);
+  if(target){
+   const button=el('button','Mở đoạn trích '+ref);
+   button.type='button';
+   button.onclick=()=>{target.details.open=true;target.summary.focus();};
+   item.append(button);
+  }else item.append(el('small',ref+' · không xác định được một đoạn trích đã lưu'));
+  list.append(item);
+ }
+ return details;
+}
 export function renderQuality(host,report,actions){
  const root=el('section',undefined,'hr-quality'),status=el('p','Chưa phê duyệt xuất bản. Khớp đoạn trích không xác minh ý nghĩa khoa học.');
  root.append(el('h3','Bảy cổng chất lượng'),status);
  const gates=el('ul',undefined,'hr-quality-gates');
  for(const g of report.quality.gates){const item=el('li');item.append(el('strong',g.name+' · '+g.status),el('p',g.checked_scope),el('small','Chưa kiểm tra: '+g.not_checked.join('; ')));gates.append(item);}root.append(gates);
  root.append(el('h3','Chọn vấn đề cần sửa'));
- const issues=el('div'),issueInputs=[];
- for(const row of report.quality.issues){const input=choose(issues,row.severity+' · '+row.assigned_agent+' · '+row.reason+' · dòng '+row.line+' · '+(row.paragraph_id||'chưa định vị'),row.issue_id);input.disabled=!row.paragraph_id;issueInputs.push(input);}
+ const issues=el('div'),issueInputs=[],targets=new Map(),aliases=new Map(),issueRows=[];
+ for(const row of report.quality.issues){
+  const box=el('div'),input=choose(box,row.severity+' · '+row.assigned_agent+' · '+row.reason+' · dòng '+row.line+' · '+(row.paragraph_id||'chưa định vị'),row.issue_id);
+  input.disabled=!row.paragraph_id;
+  issues.append(box);
+  issueInputs.push(input);
+  issueRows.push({row,box});
+ }
  root.append(issues);
  if(!issueInputs.length)root.append(el('p','Chưa có vấn đề định vị được để tạo bản vá. Những mục cần người duyệt vẫn giữ nguyên.'));
  root.append(el('h3','Chọn bằng chứng đã lưu'));
  const evidence=el('div'),evidenceInputs=[];
- for(const row of report.evidence_packet.items){const details=el('details'),summary=el('summary',row.title||row.evidence_id);details.append(summary,el('pre',row.excerpt,'hr-quality-excerpt'),el('small','SHA đoạn trích: '+row.excerpt_sha256+' · DOI: '+(row.doi||'chưa có')+' · nghĩa khoa học: chưa kiểm tra'));evidence.append(details);evidenceInputs.push(choose(evidence,'Dùng đoạn trích '+row.evidence_id,row.evidence_id));}root.append(evidence);
+ for(const row of report.evidence_packet.items){
+  const details=el('details'),summary=el('summary',row.title||row.evidence_id),target={details,summary};
+  targets.set(row.evidence_id,target);
+  if(row.source_id&&!row.selection)aliases.set(row.source_id,aliases.has(row.source_id)?null:target);
+  details.append(summary,el('pre',row.excerpt,'hr-quality-excerpt'),el('small','SHA đoạn trích: '+row.excerpt_sha256+' · DOI: '+(row.doi||'chưa có')+' · nghĩa khoa học: chưa kiểm tra'));
+  evidence.append(details);
+  evidenceInputs.push(choose(evidence,'Dùng đoạn trích '+row.evidence_id,row.evidence_id));
+ }
+ for(const {row,box} of issueRows){
+  const detail=issueEvidence(row.evidence_references,targets,aliases);
+  if(detail)box.append(detail);
+ }
+ root.append(evidence);
  const label=el('label','Người sửa '),agent=el('select');for(const name of ['mia','emma'])agent.add(new Option(name.charAt(0).toUpperCase()+name.slice(1),name));label.append(agent);root.append(label);
  const preview=el('button','Xem phạm vi bản vá'),out=el('div'),consent=choose(root,'Tôi duyệt đúng các đoạn và bằng chứng đang hiển thị để lưu bước sửa; chưa gọi AI.','approved'),save=el('button','Lưu bước sửa vào Harness');preview.type=save.type='button';save.disabled=true;consent.disabled=true;
  let receipt=null;
