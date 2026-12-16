@@ -255,8 +255,14 @@ def replay_repair(workflow, node):
     require(result.get('scientific')=={'citation_audit':audit,'numeric_trace':trace},'Full recheck is missing or differs from replay',409)
     after=quality_report(text,result['scientific'],draft_id=node['task_id'],checkpoint_id=node['task_id'],checkpoint_sha256=digest(result))
     unresolved={(i['paragraph_id'],i['reason']) for i in after['issues']}
+    changed={p['paragraph_id'] for p in proof['patches'] if p['expected_sha256'] != p['result_sha256']}
+    missing_support={i['paragraph_id'] for i in after['issues']
+                     if i['issue_type'] in {'citation_id','metadata_conflict','missing_source',
+                                            'missing_excerpt','unsupported_claim'}
+                     or i['reason'] == 'not_found_in_cited_excerpts'}
     selected=receipt['issues']
     resolved=[i['issue_id'] for i in selected if i['verification_status']=='explicit_lexical_check_only'
+              and i['paragraph_id'] in changed and i['paragraph_id'] not in missing_support
               and (i['paragraph_id'],i['reason']) not in unresolved]
     validated=bool(selected) and len(resolved)==len(selected) and not after['limited']
     return {'method':'exact_paragraph_and_lexical_repair_replay','contract_valid':True,

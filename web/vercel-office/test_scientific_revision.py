@@ -99,15 +99,29 @@ class ScopedRevision(unittest.TestCase):
         from harness_citations import review_draft
         from harness_contract import encoded
         receipt={**self.receipt,'issues':[{'issue_id':'issue-1','paragraph_id':'p0002','reason':'same_wording_different_integer','verification_status':'explicit_lexical_check_only'}]}
-        def node(r):
-            text,proof=apply(self.draft,r,self.patch())
-            audit,trace=review_draft(text,frozenset({'[S1]'}),[('S1','Source','The sample contains 24 people.')])
+        def node(r, replacement='The sample contains 24 people [S1].'):
+            text,proof=apply(self.draft,r,self.patch(text=replacement))
+            excerpts=[(e['evidence_id'], e.get('title',''), e['excerpt']) for e in r['evidence']]
+            audit,trace=review_draft(text,frozenset('['+row[0]+']' for row in excerpts),excerpts)
             return {'task_id':'repair','input':{'repair':r},'result':{'text':text,'revision':proof,'scientific':{'citation_audit':audit,'numeric_trace':trace}}}
         source={'task_id':'draft','state':'completed','version':4,'result':{'text':self.draft}}
         workflow={'nodes':[source]};n=node(receipt);proof=replay_repair(workflow,n)
         self.assertTrue(proof['all_selected_lexical_issues_resolved']);self.assertFalse(proof['scientific_truth'])
         pending={**receipt,'issues':[{**receipt['issues'][0],'reason':'semantic_support_not_established','verification_status':'needs_review'}]}
         self.assertFalse(replay_repair(workflow,node(pending))['all_selected_lexical_issues_resolved'])
+        # A different selected excerpt can remove a warning without changing a byte.
+        already_supported={**receipt,'evidence':[{'evidence_id':'S1','excerpt':'The sample contains 25 people.'}]}
+        cases=[
+            node(already_supported,self.rows[1]['text']),
+            node(receipt,'The sample contains 24 people.'),
+            node(receipt,'The sample contains 24 people [S9].'),
+        ]
+        for candidate in cases:
+            with self.subTest(draft=candidate['result']['text']):
+                validation=replay_repair(workflow,candidate)
+                self.assertTrue(validation['contract_valid'])
+                self.assertEqual(validation['resolved_lexical_issue_ids'],[])
+                self.assertFalse(validation['all_selected_lexical_issues_resolved'])
         n['result']['text']+='outside scope'
         with self.assertRaises(EngineProblem):replay_repair(workflow,n)
 
