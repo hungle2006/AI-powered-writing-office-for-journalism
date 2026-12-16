@@ -1,12 +1,13 @@
 """Bounded scientific statistics; mpmath for distribution tails, no LLM."""
 import math,statistics
+from fractions import Fraction
 from itertools import combinations
 from scientific_runtime import require
 def sample(values):
     require(isinstance(values,list) and 2<=len(values)<=10000 and all(type(v) in (int,float) and abs(v)<=1e100 and math.isfinite(v) for v in values),"Invalid sample")
     return values
 # Explicit method selection. No automatic significance-test selection.
-ADDITIONAL_METHODS = ("spearman", "fisher_exact", "cohen_d", "holm", "benjamini_hochberg", "mann_whitney_u")
+ADDITIONAL_METHODS = ("spearman", "fisher_exact", "cohen_d", "holm", "benjamini_hochberg", "mann_whitney_u", "wilcoxon_signed_rank")
 
 def average_ranks(values):
     """One-based average ranks, with tied values sharing their rank."""
@@ -91,6 +92,37 @@ def mann_whitney_u(x, y):
         "limitation": "U is for the first group. Exact conditional test with midranks for ties; two-sided p doubles the smaller inclusive tail. Requires independent, exchangeable observations under the null of equal distributions; not by itself a test of equal medians or causality.",
     }
 
+def wilcoxon_signed_rank(x, y):
+    """Exact two-sided signed-rank test: condition on nonzero magnitudes."""
+    require(len(x) == len(y) and len(x) <= 100,
+            "Wilcoxon signed-rank requires equal-length samples with at most 100 pairs")
+    # Use the canonical decimal representation of each parsed value. This
+    # avoids assigning different ranks to 0.3−0.2 and 0.2−0.1.
+    differences = [Fraction(str(b)) - Fraction(str(a)) for a, b in zip(x, y)]
+    nonzero = [d for d in differences if d]
+    require(2 <= len(nonzero) <= 14,
+            "Wilcoxon signed-rank requires 2 to 14 nonzero pair differences")
+    ranks = [int(2 * r) for r in average_ranks([abs(d) for d in nonzero])]
+    positive = sum(r for r, d in zip(ranks, nonzero) if d > 0)
+    total = sum(ranks)
+    # Each rank can contribute zero or its weight independently. Counting
+    # subsets by sum preserves multiplicity even when ranks are tied.
+    counts = [1] + [0] * total
+    for rank in ranks:
+        for score in range(total, rank - 1, -1):
+            counts[score] += counts[score - rank]
+    smaller = min(positive, total - positive)
+    permutations = 1 << len(nonzero)
+    return {
+        "method": "wilcoxon_signed_rank_exact_two_sided",
+        "n": len(x), "n_nonzero": len(nonzero), "n_zero": len(x) - len(nonzero),
+        "w_statistic": smaller / 2,
+        "rank_sum_positive": positive / 2, "rank_sum_negative": (total - positive) / 2,
+        "p_value": min(permutations, 2 * sum(counts[:smaller + 1])) / permutations,
+        "permutations": permutations,
+        "limitation": "Requires independent pairs and a symmetric difference distribution under the null. Uses second minus first, decimal representations of parsed inputs, midranks for ties, and excludes zero differences. W is the smaller rank sum; p doubles the smaller inclusive sign-permutation tail.",
+    }
+
 def additional_statistics(data):
     method = data["method"]
     allowed = {"method", "groups"} if method == "fisher_exact" else (
@@ -104,6 +136,8 @@ def additional_statistics(data):
     x, y = sample(data["values"]), sample(data["paired_values"])
     if method == "mann_whitney_u":
         return mann_whitney_u(x, y)
+    if method == "wilcoxon_signed_rank":
+        return wilcoxon_signed_rank(x, y)
     if method == "spearman":
         require(len(x) == len(y) and len(x) >= 3 and min(x) != max(x) and min(y) != max(y),
                 "Spearman requires at least three nonconstant paired observations")

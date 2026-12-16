@@ -284,7 +284,7 @@ function summarizeResult(node,result){
   return 'arXiv qua Render Free: '+scientific.records.length+' ứng viên · chỉ có tiêu đề và liên kết, chưa đọc hoặc kiểm chứng.';
  }
  if(node.tool==='statistics'&&scientific){
-  const metrics=[['Số quan sát','n'],['Trung bình','mean'],['Trung vị','median'],['Spearman ρ','spearman_rho'],['Cohen d','cohen_d'],['Mann–Whitney U','u_statistic'],['p-value','p_value']]
+  const metrics=[['Số quan sát','n'],['Trung bình','mean'],['Trung vị','median'],['Spearman ρ','spearman_rho'],['Cohen d','cohen_d'],['Mann–Whitney U','u_statistic'],['Wilcoxon W','w_statistic'],['p-value','p_value']]
    .filter(([,key])=>Number.isFinite(scientific[key]))
    .map(([label,key])=>label+': '+scientific[key]);
   if(Array.isArray(scientific.adjusted_p_values))return 'p-value đã hiệu chỉnh: '+scientific.adjusted_p_values.length+' giá trị · xem chi tiết kết quả để đọc đủ.';

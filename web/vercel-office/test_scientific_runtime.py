@@ -77,6 +77,29 @@ class ScientificRuntimeTests(unittest.TestCase):
             with self.subTest(n_x=len(x), n_y=len(y)), self.assertRaises(EngineProblem):
                 self.invoke("statistics", method="mann_whitney_u", values=x, paired_values=y)
 
+    def test_exact_wilcoxon_matches_signed_rank_fixtures(self):
+        for x, y, expected in (
+            ([0]*6, [1,2,3,4,5,6], (0, 21, 0, 64, 2/64)),
+            ([0]*4, [0,1,-1,2], (1.5, 4.5, 1.5, 8, 6/8)),
+            ([.2,.1,.4], [.3,.2,.3], (2, 4, 2, 8, 1)),
+            ([0]*100, [1,-1]+[0]*98, (1.5, 1.5, 1.5, 4, 1)),
+            ([0]*14, list(range(1,15)), (0, 105, 0, 16384, 2/16384)),
+        ):
+            with self.subTest(x=x, y=y):
+                result = self.invoke("statistics", method="wilcoxon_signed_rank", values=x, paired_values=y)
+                metrics = ("w_statistic", "rank_sum_positive", "rank_sum_negative", "permutations", "p_value")
+                self.assertEqual(tuple(result[k] for k in metrics), expected)
+                self.assertEqual(result["n"], len(x))
+                self.assertEqual(result["n_nonzero"], expected[3].bit_length()-1)
+                self.assertEqual(result["n_zero"] + result["n_nonzero"], len(x))
+                self.assertFalse(result["network_used"])
+
+    def test_exact_wilcoxon_rejects_invalid_pairs(self):
+        for x, y in (([0]*3,[1,2]), ([0]*2,[0,1]), ([0]*15,[1]*15),
+                     ([0]*101,[1,-1]+[0]*99), ([0, False],[1,2]), ([0, float("inf")],[1,2])):
+            with self.subTest(x=x, y=y), self.assertRaises(EngineProblem):
+                self.invoke("statistics", method="wilcoxon_signed_rank", values=x, paired_values=y)
+
     def test_evidence_and_knowledge(self):
         for op in ("evidence","knowledge"):
             hit=self.invoke(op,query="AI scores")["matches"][0]
