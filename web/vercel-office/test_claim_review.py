@@ -12,6 +12,26 @@ class ClaimReviewTests(unittest.TestCase):
         audit, _ = review_with_claims(draft, [("S1", "Fixture", text)])
         return audit["claim_audit"]
 
+    def test_numeric_trace_indexes_only_used_unambiguous_sources_once(self):
+        used = "Measured exactly 20 kg and 25 kg."
+        unused = "Uncited sample measured 20 kg."
+        first = "Ambiguous original measured 20 kg."
+        second = "Ambiguous duplicate measured 25 kg."
+        sources = [("S1", "Used", used), ("S2", "Unused", unused),
+                   ("S3", "Conflicting", first), ("S3", "Conflicting", second)]
+        draft = "Measured 20 kg [S1].\nMeasured 25 kg [S1].\nMeasured 20 kg [S3]."
+        with patch("scientific_review.number_anchors", wraps=number_anchors) as scan:
+            result = numeric_trace(draft, sources)
+        scanned = [call.args[0] for call in scan.call_args_list]
+        self.assertEqual(scanned.count(used), 1)
+        self.assertTrue({unused, first, second}.isdisjoint(scanned))
+        self.assertEqual([item["status"] for item in result["items"]],
+                         ["literal_match", "literal_match", "no_cited_excerpt"])
+        for item in result["items"][:2]:
+            witness = item["matches"][0]
+            self.assertEqual(witness["source_sha256"], hashlib.sha256(used.encode()).hexdigest())
+            self.assertEqual(used[witness["value_start"]:witness["value_end"]], item["value"].split()[0])
+
     def test_gold_attribution_and_review_boundaries(self):
         # Expected statuses are manually assigned for these controlled excerpts.
         # The metric concerns safety review flags only, not scientific truth.
