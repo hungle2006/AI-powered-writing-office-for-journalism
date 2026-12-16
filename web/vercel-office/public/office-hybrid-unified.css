@@ -23,8 +23,6 @@ html body.hybrid-workspace :is(.mode,.panel,.card,.file-panel,.result-panel,.wor
 html body.hybrid-workspace .mode.active {border-color:#FF9B7E!important;box-shadow:inset 0 3px #FF9B7E!important;background:#ff9b7e16!important;}
 html body.hybrid-workspace .mode.active strong {color:#FF9B7E!important;}
 html body.hybrid-workspace .mode:not(.active):hover {border-color:#70E1DC!important;}
-html body.hybrid-workspace :is(.panel,.card,.file-panel,.result-panel,.workspace-panel) {border-top:3px solid #BEAAFF!important;}
-html body.hybrid-workspace :is(.result-panel,.results,.output) {border-top:3px solid #70E1DC!important;}
 html body.hybrid-workspace :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select,pre,code) {background:#101A2B!important;color:#F1F5FF!important;border-color:#536580!important;}
 html body.hybrid-workspace :is(input,textarea)::placeholder {color:#9daec6!important;}
 html body.hybrid-workspace :is(button,label.btn,a.btn) {background:#202e46!important;color:#F1F5FF!important;border:1px solid #536580!important;border-radius:10px!important;box-shadow:none!important;}

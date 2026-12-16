@@ -102,9 +102,6 @@ html body[data-office-palette].hybrid-workspace .layout>.desk-task{
 html body[data-office-palette].hybrid-workspace .layout>.desk-results{
   background:var(--surface-teal)!important;border-color:#547C86!important;
 }
-html body[data-office-palette].hybrid-workspace #output.empty{
-  background:#101A2B!important;
-}
 /* Single Desktop download and two utility pages. */
 html body[data-office-palette="downloads"]{min-height:100dvh}
 html body[data-office-palette="downloads"] .desktop-card{

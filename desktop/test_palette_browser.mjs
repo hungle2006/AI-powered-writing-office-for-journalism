@@ -28,6 +28,18 @@ try{
    assert.ok(actual.palette,path);assert.match(actual.body,/linear-gradient/,path);assert.doesNotMatch(actual.body,/radial-gradient/,path+' no page-level radial halo');assert.match(actual.background,/gradient/,path+' '+selector);
    assert.equal(actual.animation,'none',path+' background animation');assert.equal(actual.overflow,false,path+' horizontal overflow');
    console.log('PALETTE PASS '+JSON.stringify({path,viewport:viewport.width,...actual}));
+   if(path==='/hybrid.html'){
+    const polish=await page.evaluate(()=>{
+     const css=s=>getComputedStyle(document.querySelector(s));
+     return {kickers:document.querySelectorAll('.hero .eyebrow,.layout .head .eyebrow').length,
+      icon:document.querySelectorAll('.pick .folder-icon').length,
+      panels:['#desk-files','#desk-task','#desk-results'].map(s=>({top:css(s).borderTopWidth,left:css(s).borderLeftWidth})),
+      nested:['.pick','.stats > div','#fileList','.desk-empty-files','#output'].map(s=>({fill:css(s).backgroundColor,radius:css(s).borderRadius,left:css(s).borderLeftWidth}))};
+    });
+    assert.equal(polish.kickers,0);assert.equal(polish.icon,0);
+    assert.ok(polish.panels.every(p=>p.top===p.left),'uniform desk panel borders');
+    assert.ok(polish.nested.every(p=>p.fill==='rgba(0, 0, 0, 0)'&&p.radius==='0px'&&p.left==='0px'),'flat desk content surfaces');
+   }
    const scrollTargets={
     '/index.html#writing':['#writing-panel .paper','#project-list'],
     '/hybrid.html':['#fileList','#output'],
