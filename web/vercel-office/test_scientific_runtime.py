@@ -214,6 +214,20 @@ class ScientificRuntimeTests(unittest.TestCase):
             with self.subTest(missing=key), self.assertRaises(EngineProblem):
                 self.invoke("statistics", **{k:v for k,v in data.items() if k != key})
 
+    def test_harness_power_planning_parameters_are_typed_and_role_scoped(self):
+        from harness_contract import parameters, public_tools
+        data = {"method":"normal_z_power_one_sample", "planned_sample_size":25,
+                "standardized_effect":0.5, "alpha":0.05}
+        self.assertEqual(parameters("leo", "statistics", data), data)
+        props = next(row["input_schema"]["properties"] for row in public_tools()
+                     if row["tool_id"] == "statistics")
+        self.assertEqual(props["planned_sample_size"]["type"], "integer")
+        self.assertEqual(props["standardized_effect"]["type"], "number")
+        for role, change in (("mia", {}), ("leo", {"planned_sample_size":False}),
+                             ("leo", {"values":[1,2]})):
+            with self.subTest(role=role, change=change), self.assertRaises(EngineProblem):
+                parameters(role, "statistics", {**data, **change})
+
     def test_evidence_and_knowledge(self):
         for op in ("evidence","knowledge"):
             hit=self.invoke(op,query="AI scores")["matches"][0]

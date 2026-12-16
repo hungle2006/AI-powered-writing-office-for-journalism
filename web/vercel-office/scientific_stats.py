@@ -161,14 +161,19 @@ def additional_statistics(data):
             "cohen_d":effect, "pooled_sd":pooled,
             "limitation":"Uncorrected pooled-SD standardized mean difference (y minus x); independent groups and a meaningful common variance required. No p-value or causal inference."}
 
-def normal_z_power_one_sample(data):
-    """Prospective two-sided power for one independent sample with known SD."""
+def normal_z_power_inputs(data):
     require(set(data) == {"method", "planned_sample_size", "standardized_effect", "alpha"},
             "Provide only planned_sample_size, standardized_effect and alpha")
     size, effect, alpha = (data[key] for key in ("planned_sample_size", "standardized_effect", "alpha"))
     require(type(size) is int and 2 <= size <= 100000, "Planned sample size must be 2 to 100000")
     require(type(effect) in (int, float) and -10 <= effect <= 10, "Standardized effect must be in [-10, 10]")
     require(type(alpha) in (int, float) and 0.000001 <= alpha <= 0.2, "Alpha must be in [0.000001, 0.2]")
+    return size, effect, alpha
+
+
+def normal_z_power_one_sample(data):
+    """Prospective two-sided power for one independent sample with known SD."""
+    size, effect, alpha = normal_z_power_inputs(data)
     # The critical value is under H0; under the alternative the standardized
     # statistic is N(effect * sqrt(size), 1). Include both rejection tails.
     cutoff = -statistics.NormalDist().inv_cdf(alpha / 2)

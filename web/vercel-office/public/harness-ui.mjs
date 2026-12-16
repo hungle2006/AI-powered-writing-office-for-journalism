@@ -108,8 +108,10 @@ function renderTemplate(){
  $('query').placeholder=value==='assisted'&&catalog?.ncbi_evidence===true?'Từ khóa, DOI hoặc pmc-ncbi:PMC9992853':internal?'Chỉ tìm trong dự án đã chọn':'Chỉ gửi ra ngoài sau khi bạn xác nhận';
  $('values-field').hidden=value!=='statistics';$('format-field').hidden=value!=='publication';$('engine-field').hidden=value!=='model';
  const method=$('stat-method').value,grouped=['anova','chi_square','fisher_exact','kruskal_wallis','levene_median'].includes(method);
- $('stat-values').hidden=grouped;$('stat-table').hidden=!grouped;
- $('stat-pairs').hidden=grouped||['descriptive','holm','benjamini_hochberg'].includes(method);
+ const power=method==='normal_z_power_one_sample';
+ $('power-fields').hidden=!power;
+ $('stat-values').hidden=grouped||power;$('stat-table').hidden=!grouped;
+ $('stat-pairs').hidden=grouped||power||['descriptive','holm','benjamini_hochberg'].includes(method);
 }
 const assistMessages={
  manual_goal_review:'Cần rà soát mục tiêu thủ công.',
@@ -284,6 +286,10 @@ function summarizeResult(node,result){
   return 'arXiv qua Render Free: '+scientific.records.length+' ứng viên · chỉ có tiêu đề và liên kết, chưa đọc hoặc kiểm chứng.';
  }
  if(node.tool==='statistics'&&scientific){
+  if(scientific.method==='normal_z_power_one_sample_two_sided'&&Number.isFinite(scientific.power_estimate)){
+   return 'Power dự kiến: '+(scientific.power_estimate*100).toLocaleString('vi-VN',{maximumFractionDigits:4})+
+    '% · Cỡ mẫu dự kiến: '+scientific.planned_sample_size+' · Không phải kết quả quan sát.';
+  }
   const metrics=[['Số quan sát','n'],['Trung bình','mean'],['Trung vị','median'],['Spearman ρ','spearman_rho'],['Cohen d','cohen_d'],['Mann–Whitney U','u_statistic'],['Wilcoxon W','w_statistic'],['p-value','p_value']]
    .filter(([,key])=>Number.isFinite(scientific[key]))
    .map(([label,key])=>label+': '+scientific[key]);
@@ -490,7 +496,11 @@ function template(){
  if(value==='statistics'){
   const method=$('stat-method').value;
   if(method!=='descriptive')params.method=method;
-  if(['anova','chi_square','fisher_exact','kruskal_wallis','levene_median'].includes(method)){
+  if(method==='normal_z_power_one_sample'){
+   const planned_sample_size=$('planned-n').valueAsNumber,standardized_effect=$('planned-effect').valueAsNumber,alpha=$('planned-alpha').valueAsNumber;
+   if(!Number.isInteger(planned_sample_size)||planned_sample_size<2||planned_sample_size>100000||!Number.isFinite(standardized_effect)||Math.abs(standardized_effect)>10||!Number.isFinite(alpha)||alpha<.000001||alpha>.2)throw Error('Nhập đúng cỡ mẫu, chênh lệch chuẩn hóa và mức ý nghĩa.');
+   Object.assign(params,{planned_sample_size,standardized_effect,alpha});
+  }else if(['anova','chi_square','fisher_exact','kruskal_wallis','levene_median'].includes(method)){
    let groups;try{groups=JSON.parse($('stat-groups').value)}catch{throw Error('Nhập nhóm hoặc bảng tần số JSON hợp lệ.')}
    if(!Array.isArray(groups)||!groups.every(row=>Array.isArray(row)&&row.every(Number.isFinite)))throw Error('Nhập các nhóm số hữu hạn.');
    params.groups=groups;
@@ -585,7 +595,7 @@ $('run').onclick=()=>locked(async()=>{
 });
 for(const command of ['pause','resume','cancel'])$(command).onclick=async()=>{if(controlBusy||!current)return;controlBusy=true;const workflow_id=current.workflow_id,version=current.version;clearPrepared();controls();try{await runtime('control',{workflow_id,version,command,consent:true});setCurrent((await runtime('get',{workflow_id})).workflow);render();channel?.postMessage({type:'changed'});message('Đã '+({pause:'tạm dừng',resume:'mở lại các bước chưa gửi',cancel:'dừng workflow'}[command])+'. Bước đã gửi không được tự phát lại.')}catch(e){message(e.message)}finally{controlBusy=false;controls()}};
 $('project').onchange=()=>{ $('background-primary').checked=false;return locked(chooseProject)};$('run-consent').onchange=controls;$('store-consent').onchange=controls;$('memory-consent').onchange=controls;
-for(const name of ['goal','plan','template','query','values','stat-method','stat-second','stat-groups','format','engine','public-followup','project-query','assist-values','assist-draft','assist-export'])$(name).addEventListener('input',()=>{if(name==='plan')planValid=renderPlan();clearPrepared();$('background-primary').checked=false;$('store-consent').checked=false;$('decision-consent').checked=false;controls()});
+for(const name of ['goal','plan','template','query','values','stat-method','stat-second','stat-groups','planned-n','planned-effect','planned-alpha','format','engine','public-followup','project-query','assist-values','assist-draft','assist-export'])$(name).addEventListener('input',()=>{if(name==='plan')planValid=renderPlan();clearPrepared();$('background-primary').checked=false;$('store-consent').checked=false;$('decision-consent').checked=false;controls()});
 $('memory-list').onchange=()=>{memory=memories.find(m=>m.memory_id===$('memory-list').value)||null;$('memory-title').value=memory?.title||'';$('memory-content').value=memory?.content||'';$('memory-scope').value=memory?.scope||'project';$('memory-agent').value=memory?.agent_id||'';$('memory-id').textContent=memory?'memory_ids: ["'+memory.memory_id+'"] · v'+memory.version:'';$('memory-consent').checked=false;clearPrepared();controls()};
 $('memory-save').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_put',{project_id:project.id,memory_id:memory?.memory_id||uuid(),version:memory?.version||0,scope:$('memory-scope').value,agent_id:$('memory-agent').value||null,title:$('memory-title').value,content:$('memory-content').value,ttl:7*86400,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã lưu ghi nhớ theo dự án. Chưa gửi đến model.')});
 $('memory-delete').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_delete',{project_id:project.id,memory_id:memory.memory_id,version:memory.version,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã xóa ghi nhớ đang chọn; các bản nháp và workflow cũ được giữ nguyên.')});

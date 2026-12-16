@@ -63,11 +63,19 @@ function presentScientific(result, record){
  if(!result)return;
  const {content_base64,...view}=result;
  raw.textContent=JSON.stringify(record?{...record,result:view}:view,null,2);
- const doc=result.document;
- if(!doc||!Array.isArray(result.matches)||!result.matches.length){technical.open=true;return}
  const add=(parent,tag,label,className)=>{
   const e=document.createElement(tag);e.textContent=label;if(className)e.className=className;parent.append(e);return e;
  };
+ if(result.method==='normal_z_power_one_sample_two_sided'&&Number.isFinite(result.power_estimate)){
+  add(summary,'small',record?'Kế hoạch đã lưu':'Tính trước nghiên cứu','science-receipt-label');
+  add(summary,'h4','Power dự kiến: '+(result.power_estimate*100).toLocaleString('vi-VN',{maximumFractionDigits:4})+'%');
+  add(summary,'p','Cỡ mẫu dự kiến: '+result.planned_sample_size+' · Δ/σ: '+result.standardized_effect+' · α: '+result.alpha);
+  add(summary,'p','z-test hai phía, một mẫu. Giả định quan sát độc lập, phân phối chuẩn và biết độ lệch chuẩn tổng thể. Không phải p-value hay kết quả quan sát.','science-receipt-note');
+  summary.hidden=false;
+  return;
+ }
+ const doc=result.document;
+ if(!doc||!Array.isArray(result.matches)||!result.matches.length){technical.open=true;return}
  const ncbi=/^PMC[1-9]\d{0,9}$/.test(doc.pmcid)&&doc.url==='https://pmc.ncbi.nlm.nih.gov/articles/'+doc.pmcid+'/';
  add(summary,'small',(record?'Kết quả đã lưu':'Kết quả vừa đọc')+(ncbi?' · NCBI PubMed Central':''),'science-receipt-label');
  add(summary,'h4',doc.title||doc.pmcid||'Đoạn trích toàn văn');
@@ -126,7 +134,7 @@ function scientificControls(){
  const scan=op==='evidence'&&!oa&&$('scientific-ocr').checked,pdfFile=!oa&&$('scientific-pdf').files?.length;
  const canRetain=op!=='publication'&&!(op==='evidence'&&(pdfFile||scan));
  $('scientific-retain-label').hidden=!canRetain;$('scientific-retain').disabled=busy||!canRetain;
- for(const id of ['scientific-operation','scientific-query','scientific-registry','scientific-public','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format','scientific-record-list','scientific-evidence-mode','scientific-oa-start','scientific-oa-count'])$(id).disabled=busy;
+ for(const id of ['scientific-operation','scientific-query','scientific-registry','scientific-public','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-planned-n','scientific-planned-effect','scientific-planned-alpha','scientific-format','scientific-record-list','scientific-evidence-mode','scientific-oa-start','scientific-oa-count'])$(id).disabled=busy;
  $('scientific-record-open').disabled=busy||dirty||!record;$('scientific-record-delete').disabled=busy||dirty||!record;
  $('scientific-query-label').hidden=!['search','citation','evidence','knowledge'].includes(op);
  $('scientific-knowledge-source-label').hidden=op!=='knowledge';
@@ -138,13 +146,16 @@ function scientificControls(){
  $('scientific-evidence-mode-label').hidden=op!=='evidence';for(const id of ['scientific-oa-start-label','scientific-oa-count-label','scientific-oa-note'])$(id).hidden=!oa;
  $('scientific-oa-add').hidden=!scientificResult?.document;$('scientific-oa-add').disabled=busy||dirty||!scientificResult?.document;
  $('scientific-pdf-label').hidden=op!=='evidence'||oa;$('scientific-ocr-label').hidden=op!=='evidence'||oa;$('scientific-ocr-start-label').hidden=!scan;$('scientific-stats-label').hidden=op!=='statistics';$('scientific-format-label').hidden=op!=='publication';
+ const power=op==='statistics'&&$('scientific-method').value==='normal_z_power_one_sample';
+ $('scientific-power-fields').hidden=!power;
+ for(const field of document.querySelectorAll('[data-science-sample]'))field.hidden=power;
  $('scientific-run').disabled=busy||dirty||!current||(network&&!$('scientific-public').checked)||(scan&&!pdfFile);
  $('scientific-download').disabled=busy||dirty||!scientificResult;
  const hasPages=!!scientificResult?.pages?.length;
  $('scientific-page-label').hidden=!hasPages;$('scientific-pages').disabled=busy||dirty||!hasPages;
  $('scientific-add-page').hidden=!hasPages;$('scientific-add-page').disabled=busy||dirty||!hasPages||!$('scientific-pages').value.trim();
 }
-for(const id of ['scientific-operation','scientific-query','scientific-knowledge-source','scientific-registry','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-format','scientific-evidence-mode','scientific-oa-start','scientific-oa-count']){
+for(const id of ['scientific-operation','scientific-query','scientific-knowledge-source','scientific-registry','scientific-pdf','scientific-ocr','scientific-ocr-start','scientific-method','scientific-values','scientific-paired','scientific-groups','scientific-planned-n','scientific-planned-effect','scientific-planned-alpha','scientific-format','scientific-evidence-mode','scientific-oa-start','scientific-oa-count']){
  $(id).oninput=()=>{if(['scientific-query','scientific-evidence-mode','scientific-operation'].includes(id))oaDocument=null;$('scientific-public').checked=false;$('scientific-retain').checked=false;setScientificResult(null);presentScientific(null);$('scientific-status').textContent='';scientificControls()};
 }
 $('scientific-public').onchange=scientificControls;
@@ -189,7 +200,12 @@ $('scientific-run').onclick=()=>act(async()=>{
     const source=$('scientific-knowledge-source').value;
     if(operation==='knowledge'&&source)p.source_ids=[source];
    }
-  }else if(operation==='statistics'){p.method=$('scientific-method').value;if(['anova','chi_square','fisher_exact','kruskal_wallis','levene_median'].includes(p.method))p.groups=JSON.parse($('scientific-groups').value);else{p.values=JSON.parse($('scientific-values').value);if(!['descriptive','holm','benjamini_hochberg'].includes(p.method))p.paired_values=JSON.parse($('scientific-paired').value)}}
+  }else if(operation==='statistics'){p.method=$('scientific-method').value;
+  if(p.method==='normal_z_power_one_sample'){
+   const planned_sample_size=$('scientific-planned-n').valueAsNumber,standardized_effect=$('scientific-planned-effect').valueAsNumber,alpha=$('scientific-planned-alpha').valueAsNumber;
+   if(!Number.isInteger(planned_sample_size)||planned_sample_size<2||planned_sample_size>100000||!Number.isFinite(standardized_effect)||Math.abs(standardized_effect)>10||!Number.isFinite(alpha)||alpha<.000001||alpha>.2)throw Error('Nhập đúng cỡ mẫu, chênh lệch chuẩn hóa và mức ý nghĩa.');
+   Object.assign(p,{planned_sample_size,standardized_effect,alpha});
+  }else if(['anova','chi_square','fisher_exact','kruskal_wallis','levene_median'].includes(p.method))p.groups=JSON.parse($('scientific-groups').value);else{p.values=JSON.parse($('scientific-values').value);if(!['descriptive','holm','benjamini_hochberg'].includes(p.method))p.paired_values=JSON.parse($('scientific-paired').value)}}
   else if(operation==='publication')p.format=$('scientific-format').value;
   const result=await api('scientific_run',{id:expectedId,revision:expectedRev,operation,parameters:p,retain,...(provider==='ncbi'?{expected_owner:sessionOwner}:{})});
   if(current?.id!==expectedId||current?.revision!==expectedRev||dirty||result.schema!=='office.scientific.v1'||result.project_revision!==expectedRev||result.operation!==operation)throw Error('Kết quả không khớp dự án; tải lại trước khi tiếp tục');
