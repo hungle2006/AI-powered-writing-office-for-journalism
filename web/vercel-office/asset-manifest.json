@@ -208,8 +208,8 @@
     },
     {
       "path": "cloud-workspace-polish.css",
-      "size": 28347,
-      "sha1": "9c34ac0a7fab8c4dbb22867215ae301589306f42"
+      "size": 28751,
+      "sha1": "08d97b35986f9abcd57ab5022b74ebd0eabb7d2f"
     },
     {
       "path": "cloud-workspace.css",
@@ -224,7 +224,7 @@
     {
       "path": "cloud.html",
       "size": 28211,
-      "sha1": "d255503a250a90597d326c0f3c14584f58472146"
+      "sha1": "471aff13f216851d7d43460343bc1c2e918f2ed0"
     },
     {
       "path": "cloud.mjs",
