@@ -47,6 +47,45 @@ class LiveSearchTest(unittest.TestCase):
         self.assertEqual(rows[doi]["providers"],["crossref","europepmc","searxng"])
         self.assertEqual(len(calls),4)
 
+    def test_europepmc_pmid_keeps_title_without_exposing_a_fulltext_target(self):
+        calls = []
+        def transport(url, _headers):
+            calls.append(url)
+            if "ebi.ac.uk" in url:
+                return {"resultList": {"result": [
+                    {"source": "MED", "id": "12345678", "pmid": "12345678",
+                     "title": "  Metadata-only bibliographic fixture  "},
+                ]}}
+            if "crossref" in url:
+                return {"message": {"items": []}}
+            return {"query": {"search": []}}
+        result = live_search.search("metadata fixture", live_search.configured(ENV), 3, ENV, transport)
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(all("pubmed.ncbi.nlm.nih.gov" not in url for url in calls))
+        self.assertEqual(result["providers"][1], {"provider": "europepmc", "status": "ok", "count": 1})
+        self.assertEqual(result["results"], [{
+            "title": "Metadata-only bibliographic fixture", "url": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
+            "providers": ["europepmc"], "verification": "discovery_only_not_evidence",
+        }])
+        self.assertEqual(result["ai_calls"], 0)
+        self.assertEqual(result["storage"], "none")
+
+    def test_europepmc_strict_pmid_metadata_and_unchanged_doi_pmc_precedence(self):
+        def candidates(*rows):
+            return live_search.candidates("europepmc", {"resultList": {"result": list(rows)}}, 5)
+        good = {"source": "MED", "id": "123", "pmid": "123", "title": "Fixture"}
+        for invalid in ({"source": "PPR"}, {"id": "124"}, {"id": "PMC123"},
+                        {"pmid": "１２３", "id": "１２３"}, {"pmid": "0", "id": "0"},
+                        {"pmid": "123/path", "id": "123/path"}, {"pmid": 123}, {"title": " "}):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(candidates({**good, **invalid}), [])
+        a, b = candidates({**good, "doi": "10.1234/Test", "pmcid": "PMC123"},
+                          {**good, "pmcid": "PMC123"})
+        self.assertEqual([a["url"], b["url"]], [
+            "https://doi.org/10.1234/test", "https://europepmc.org/articles/PMC123",
+        ])
+        self.assertEqual([a["read_target"], b["read_target"]], ["pmc:PMC123", "pmc:PMC123"])
+
     def test_discovery_conflicting_pmcids_hold_read_choice_without_dropping_title(self):
         env={**ENV,"OFFICE_LIVE_SEARXNG_FREE_CONFIRMED":"1",
              "OFFICE_LIVE_SEARXNG_ORIGIN":"https://search.example.org"}
