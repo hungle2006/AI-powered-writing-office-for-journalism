@@ -388,8 +388,8 @@ def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256,
             for code in claim.get('reasons', [])[:16]:
                 if code != 'verbatim_clause_in_cited_excerpt': add_issue(claim.get('line'), code, claim.get('source_ids', []))
     rows = list(issues.values())
-    def gate(number, name, status, scope, unchecked, categories=()):
-        ids = [x['issue_id'] for x in rows if x['issue_type'] in categories]
+    def gate(number, name, status, scope, unchecked, findings=()):
+        ids = [x['issue_id'] for x in findings]
         return {'gate': number, 'name': name, 'status': status, 'checked_scope': scope,
                 'not_checked': unchecked, 'issue_ids': ids, 'version': 1, 'human_review_required': bool(unchecked)}
     citations = [x for x in rows if x['assigned_agent'] in ('oliver', 'sofia', 'kai')]
@@ -403,11 +403,11 @@ def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256,
         stats_gate['manuscript_p_check'] = stats['manuscript_p_check']
     gates = [
         gate(1, 'Source Integrity', 'INCOMPLETE' if citations or limited else 'HUMAN_REVIEW_REQUIRED',
-             'Recorded source IDs and nonempty excerpts only', ['Source credibility, authorship and external metadata beyond recorded checks']),
+             'Recorded source IDs and nonempty excerpts only', ['Source credibility, authorship and external metadata beyond recorded checks'], citations),
         gate(2, 'Citation Integrity', 'FAIL' if any(x['severity'] == 'FAIL' for x in citations) else 'INCOMPLETE' if limited else 'WARNING' if citations else 'PASS',
-             'Citation labels against the selected saved sources', ['DOI reliability and semantic claim support']),
+             'Citation labels against the selected saved sources', ['DOI reliability and semantic claim support'], citations),
         gate(3, 'Numerical Consistency', 'FAIL' if any(x['severity'] == 'FAIL' for x in numbers) else 'WARNING' if numbers else 'INCOMPLETE' if limited else 'PASS',
-             'Exact literals and explicit nearby unit/sample/denominator/comparator cues', ['Implicit units, group equivalence and scientific interpretation']),
+             'Exact literals and explicit nearby unit/sample/denominator/comparator cues', ['Implicit units, group equivalence and scientific interpretation'], numbers),
         stats_gate,
         gate(5, 'Claim-Evidence Consistency', 'HUMAN_REVIEW_REQUIRED', 'Verbatim attribution and explicit mismatch heuristics', ['Semantic entailment, causal validity, contradiction and study quality']),
         gate(6, 'Editorial Quality', 'PASS' if draft.strip() else 'FAIL', 'Nonempty text and recorded structural checks', ['Terminology, journal style, tables and specialist editorial review']),
