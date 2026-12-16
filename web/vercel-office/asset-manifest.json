@@ -13,18 +13,18 @@
     },
     {
       "path": "agent-workspace.css",
-      "size": 17474,
-      "sha1": "9c2aff4b54a49d9740f764bfaa01ca1f37f5ab94"
+      "size": 18735,
+      "sha1": "1669478fcc7a97c71561bb67442661398554db93"
     },
     {
       "path": "agent.css",
-      "size": 70949,
-      "sha1": "8ff7476a181b8c5e661c880dbf140793215f9ba6"
+      "size": 70767,
+      "sha1": "664685853907e05f9c7724727778744dc3bbb8b8"
     },
     {
       "path": "agent.html",
-      "size": 24380,
-      "sha1": "969f451e2be865beaf2117fc6f3fc79ce6cc375a"
+      "size": 24260,
+      "sha1": "c4365134e8a6ff38cb2a52f79164035ce59d7e29"
     },
     {
       "path": "agent.mjs",
@@ -338,8 +338,8 @@
     },
     {
       "path": "editorial-palette.css",
-      "size": 9536,
-      "sha1": "167a9204efb66c3a63bb7909e6350578cbab2c81"
+      "size": 9410,
+      "sha1": "926e38edcc922eb84818ae9cbdd8be05d0fbaa71"
     },
     {
       "path": "editorial-studio.css",

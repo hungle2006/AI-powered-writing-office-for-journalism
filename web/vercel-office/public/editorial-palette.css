@@ -92,9 +92,6 @@ html body[data-office-palette].agent-studio #pane-history{
 html body[data-office-palette].agent-studio #pane-result{
   background:var(--surface-teal)!important;border-color:#547C86!important;
 }
-html body[data-office-palette].agent-studio .result-paper:has(#result-empty:not([hidden])){
-  background:#101A2B!important;
-}
 /* Research: three clearly differentiated work stages; the privacy notice and controls stay intact. */
 html body[data-office-palette].hybrid-workspace .layout>.desk-files{
   background:var(--surface-violet)!important;border-color:#756B9A!important;
