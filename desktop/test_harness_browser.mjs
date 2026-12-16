@@ -55,6 +55,17 @@ try{
     ]};
    }
    else if(action==='assisted_plan'){assert.equal(d.free,true);assert.deepEqual(d.inputs.values,[2,4]);value={nodes:[{id:'statistics',role:'leo',kind:'tool',tool:'statistics',parameters:{values:[2,4]}}],missing:[]}}
+   else if(action==='quality'){
+    assert.equal(d.review_id,'review');assert.equal(d.workflow_id,wf.workflow_id);
+    value={review_id:'review',quality:{gates:[],issues:[{
+     issue_id:'issue-evidence',paragraph_id:'p0001',severity:'WARNING',assigned_agent:'eva',reason:'wrong_number',line:1,
+     evidence_references:['ev-1','S2','S3','missing']}]},evidence_packet:{items:[
+     {evidence_id:'ev-1',source_id:'S1',title:'Đoạn đã lưu thứ nhất',excerpt:'Nguồn thứ nhất <em>literal</em>',excerpt_sha256:'a'},
+     {evidence_id:'ev-2',source_id:'S2',title:'Đoạn đã lưu thứ hai',excerpt:'Nguồn thứ hai',excerpt_sha256:'b'},
+     {evidence_id:'ev-3',source_id:'S3',title:'Đoạn thứ ba',excerpt:'Nguồn ba',excerpt_sha256:'c'},
+     {evidence_id:'ev-4',source_id:'S3',title:'Đoạn thứ tư',excerpt:'Nguồn bốn',excerpt_sha256:'d'},
+    ]}};
+   }
    else if(action==='delegate'){
     assert.equal(repairEnabled,true);assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);assert.equal(d.free,true);
     assert.equal(d.workflow_id,wf.workflow_id);assert.equal(d.version,wf.version);
@@ -428,6 +439,25 @@ try{
   review.result.scientific.citation_audit={warning_lines:1,warnings:[{line:1,reasons:['numeric_line_without_source_id']}]};
   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await waitForHarness();
   await page.locator('#hr-nodes li').filter({hasText:'Eva'}).getByRole('button',{name:'Xem checkpoint'}).click();
+  await page.getByRole('button',{name:'Mở bảy cổng chất lượng và bản vá theo đoạn'}).click();
+  const quality=page.getByRole('heading',{name:'Bảy cổng chất lượng'}).locator('..');
+  const references=quality.getByText('Bằng chứng liên quan (4)',{exact:true});
+  await references.click();
+  const beforeEvidenceOpen=calls.length;
+  await quality.getByRole('button',{name:'Mở đoạn trích ev-1'}).press('Enter');
+  const firstSource=quality.getByText('Đoạn đã lưu thứ nhất',{exact:true});
+  assert.equal(await firstSource.evaluate(node=>node.parentElement.open&&document.activeElement===node),true);
+  assert.equal(await quality.getByText('Nguồn thứ nhất <em>literal</em>',{exact:true}).isVisible(),true);
+  assert.equal(await quality.locator('pre em').count(),0);
+  await quality.getByRole('button',{name:'Mở đoạn trích S2'}).click();
+  assert.equal(await quality.getByText('Nguồn thứ hai',{exact:true}).isVisible(),true);
+  for(const ref of ['S3','missing']){
+   assert.equal(await quality.getByRole('button',{name:'Mở đoạn trích '+ref}).count(),0);
+   assert.equal(await quality.getByText(ref+' · không xác định được một đoạn trích đã lưu',{exact:true}).isVisible(),true);
+  }
+  assert.equal(await quality.locator('input:checked').count(),0);
+  assert.equal(await quality.getByRole('button',{name:'Lưu bước sửa vào Harness'}).isDisabled(),true);
+  assert.equal(calls.length,beforeEvidenceOpen);
   const repair=page.locator('.harness-repair-triage');await repair.getByText('Xem phân công đề xuất (2 nhóm)',{exact:true}).click();
   const readCount=calls.length;await repair.getByText('Thêm bước tra cứu nội bộ',{exact:true}).click();
   const field=repair.getByRole('searchbox');await field.fill('dân số');
