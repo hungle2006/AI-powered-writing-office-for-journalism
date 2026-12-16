@@ -468,6 +468,16 @@ try{
    await page.locator('#agent-status').filter({hasText:'Free Only'}).waitFor({timeout:8000});
    assert.equal(await gate.isVisible(),false);
    assert.equal(await page.locator('.coordination-nav').isVisible(),true);
+   const agentPolish=await page.evaluate(()=>{
+    const css=s=>getComputedStyle(document.querySelector(s));
+    return {kickers:document.querySelectorAll('.agent-heading .eyebrow,#agent-workspace .panel-heading .eyebrow').length,
+     panes:['#pane-compose','#pane-history','#pane-result'].map(s=>({top:css(s).borderTopWidth,left:css(s).borderLeftWidth})),
+     objective:css('.agent-objective').backgroundColor, paper:css('#result-paper').backgroundColor,paperBorder:css('#result-paper').borderTopWidth};
+   });
+   assert.equal(agentPolish.kickers,0);
+   assert.ok(agentPolish.panes.every(p=>p.top===p.left),'uniform pane borders');
+   assert.equal(agentPolish.objective,'rgba(0, 0, 0, 0)');
+   assert.equal(agentPolish.paper,'rgba(0, 0, 0, 0)');assert.equal(agentPolish.paperBorder,'0px');
    const tracks=await page.evaluate(()=>{
     const selectors=['html','.agent-shell','#pane-compose','#pane-history','#pane-result','#workflow-input'];
     return selectors.map(selector=>{

@@ -124,15 +124,14 @@ body.agent-studio #agent-workspace {
   display:grid;gap:7px;min-width:0;
 }
 #task-form .agent-objective {
-  padding:12px;border:1px solid var(--agent-coral-edge);border-radius:12px;
-  background:var(--agent-coral-surface);
+  padding:0;border:0;border-radius:0;background:transparent;
 }
 #task-form .agent-objective label {color:var(--agent-coral)!important;font-weight:700}
 #task-form .agent-objective .field-counter {margin:0;justify-self:end}
 #task-form #handoff-note:empty {display:none}
 #task-form .agent-connection-options {
-  min-width:0;padding:0 12px;border:1px solid var(--agent-edge);border-radius:10px;
-  background:var(--agent-row);
+  min-width:0;padding:0;border:0;border-block-start:1px solid var(--agent-edge);
+  border-radius:0;background:transparent;
 }
 #task-form .agent-connection-options summary {
   display:list-item;cursor:pointer;min-height:44px;padding-block:12px;font-weight:650;
@@ -173,7 +172,7 @@ body.agent-studio #agent-workspace {
 #workflow-panel .workflow-roles label {min-height:54px}
 @media(max-width:800px) {
   #agent-workspace .agent-pane-nav button {line-height:1.25;white-space:normal}
-  #task-form .agent-objective {padding:10px}
+  #task-form .agent-objective {padding:0}
 }
 @media(max-width:480px) {
   .decision-methods {grid-template-columns:minmax(0,1fr)}
@@ -316,4 +315,24 @@ html body.agent-studio #agent-auth .agent-access-card .back-link {min-height:44p
  html body.agent-studio[data-agent-auth="ready"] #agent-workspace {
   grid-template-rows:minmax(150px,auto) minmax(0,auto);
  }
+}
+
+/* One surface per workspace pane. Keep scroll, focus, controls and status semantics. */
+html body.agent-studio.studio-shell-v2 #agent-workspace :is(#pane-compose,#pane-history,#pane-result) {
+  border-width:1px!important;box-shadow:none!important;
+}
+html body.agent-studio.studio-shell-v2 #pane-compose .panel-heading::before {content:none!important;}
+html body.agent-studio.studio-shell-v2 #pane-compose .panel-heading {padding-inline-start:0;}
+html body.agent-studio.studio-shell-v2 #task-form :is(.agent-objective,.agent-assignee,.agent-harness-entry,.agent-connection-options) {
+  background:transparent!important;border-radius:0!important;box-shadow:none!important;
+}
+html body.agent-studio.studio-shell-v2 #pane-result :is(#result-paper,#agent-review,.draft-review-log) {
+  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+html body.agent-studio.studio-shell-v2 #pane-result :is(#agent-review,.draft-review-log) {
+  border-block-start:1px solid #8295b640!important;padding-inline:0!important;
+}
+html body.agent-studio.studio-shell-v2 #pane-result #result-paper {padding-inline:0!important;}
+html body.agent-studio.studio-shell-v2 :is(#plan-in-harness-hint,#result-empty > p) {
+  text-wrap:balance;max-width:48ch;font-size:13px;line-height:1.5;
 }
