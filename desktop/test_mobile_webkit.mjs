@@ -103,12 +103,26 @@ try{
      assert.ok(Math.abs(after.yaw-idle.yaw)<.02,'tower retains pointer angle while bright particles orbit');
     }
     if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});
-    await page.locator('#start').click();
-    if(viewport.width===1440&&start.renderer!=='unavailable'){
-     await page.waitForFunction(()=>getComputedStyle(document.querySelector('#start')).animationName==='start-zoom');
-    }
-    await page.waitForURL('**/index.html#dashboard');
+    let unlock;
+    const gate=new Promise(resolve=>{unlock=resolve});
+    const holdDashboard=async route=>{await gate;await route.continue()};
+    await page.route('**/glassy-ui.mjs?*',holdDashboard);
+    try{
+     await page.locator('#start').click();
+     if(viewport.width===1440&&start.renderer!=='unavailable'){
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('#start')).animationName==='start-zoom');
+     }
+     await page.waitForURL('**/index.html#dashboard',{waitUntil:'commit'});
+     await page.locator('#start-handoff[data-state=loading]').waitFor({state:'visible'});
+     assert.equal(await page.locator('#dashboard-tab').count(),0,'entry must wait for delayed dashboard initialization');
+     assert.equal(await page.locator('#entry-portrait #overview-noa').count(),1);
+     assert.ok(await page.locator('#office-panel').evaluate(el=>el.inert),'dashboard interaction blocked while loading');
+    }finally{unlock()}
+    await page.unroute('**/glassy-ui.mjs?*',holdDashboard);
     await page.emulateMedia({reducedMotion:'reduce'});
+    await page.locator('#start-handoff').waitFor({state:'hidden',timeout:20000});
+    assert.equal(await page.locator('#office-panel #overview-noa').count(),1,'portrait returns to dashboard');
+    assert.equal(await page.locator('#office-panel').evaluate(el=>el.inert),false);
     await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
     assert.equal(await page.locator('.dashboard-heading .eyebrow,.editorial-shortcuts-heading .eyebrow').count(),0,'no redundant dashboard kickers');
     const overviewTypography=await page.evaluate(()=>({
@@ -167,6 +181,7 @@ try{
     assert.equal(await page.locator('#start').isEnabled(),true,'native Back restores usable Start');
     await page.locator('#start').click();
     await page.waitForURL('**/index.html#dashboard');
+    await page.locator('#start-handoff').waitFor({state:'hidden',timeout:20000});
     const startLink=page.getByRole('link',{name:'Về trang Start'});
     assert.equal(await startLink.count(),1,'single Start link');
     assert.equal(await startLink.innerText(),'','home icon has no visible text');
