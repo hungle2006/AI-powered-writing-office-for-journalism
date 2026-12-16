@@ -38,15 +38,29 @@ export function renderQuality(host,report,actions){
  const root=el('section',undefined,'hr-quality'),status=el('p','Chưa phê duyệt xuất bản. Khớp đoạn trích không xác minh ý nghĩa khoa học.');
  root.append(el('h3','Bảy cổng chất lượng'),status);
  const gates=el('ul',undefined,'hr-quality-gates');
- for(const g of report.quality.gates){const item=el('li');item.append(el('strong',g.name+' · '+g.status),el('p',g.checked_scope),el('small','Chưa kiểm tra: '+g.not_checked.join('; ')));gates.append(item);}root.append(gates);
+ root.append(gates);
  root.append(el('h3','Chọn vấn đề cần sửa'));
- const issues=el('div'),issueInputs=[],targets=new Map(),aliases=new Map(),issueRows=[];
+ const issues=el('div'),issueInputs=[],targets=new Map(),aliases=new Map(),issueRows=[],issueTargets=new Map();
  for(const row of report.quality.issues){
   const box=el('div'),input=choose(box,row.severity+' · '+row.assigned_agent+' · '+row.reason+' · dòng '+row.line+' · '+(row.paragraph_id||'chưa định vị'),row.issue_id);
   input.disabled=!row.paragraph_id;
+  if(input.disabled){box.tabIndex=-1;box.setAttribute('role','group');box.setAttribute('aria-label',row.reason+' · dòng '+row.line);}
+  issueTargets.set(row.issue_id,input.disabled?box:input);
   issues.append(box);
   issueInputs.push(input);
   issueRows.push({row,box});
+ }
+ for(const g of report.quality.gates){
+  const item=el('li');
+  item.append(el('strong',g.name+' · '+g.status),el('p',g.checked_scope),el('small','Chưa kiểm tra: '+g.not_checked.join('; ')));
+  const links=Array.isArray(g.issue_ids)?[...new Set(g.issue_ids)].filter(id=>issueTargets.has(id)):[];
+  if(links.length){
+   const button=el('button',links.length===1?'Đến vấn đề':'Đến vấn đề đầu tiên · '+links.length+' vấn đề');
+   button.type='button';
+   button.onclick=()=>issueTargets.get(links[0]).focus();
+   const action=el('p');action.append(button);item.append(action);
+  }
+  gates.append(item);
  }
  root.append(issues);
  if(!issueInputs.length)root.append(el('p','Chưa có vấn đề định vị được để tạo bản vá. Những mục cần người duyệt vẫn giữ nguyên.'));

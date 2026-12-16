@@ -57,7 +57,10 @@ try{
    else if(action==='assisted_plan'){assert.equal(d.free,true);assert.deepEqual(d.inputs.values,[2,4]);value={nodes:[{id:'statistics',role:'leo',kind:'tool',tool:'statistics',parameters:{values:[2,4]}}],missing:[]}}
    else if(action==='quality'){
     assert.equal(d.review_id,'review');assert.equal(d.workflow_id,wf.workflow_id);
-    value={review_id:'review',quality:{gates:[],issues:[{
+    value={review_id:'review',quality:{gates:[{
+     name:'Numerical Consistency',status:'WARNING',checked_scope:'Recorded numerical findings',
+     not_checked:['Scientific interpretation'],issue_ids:['unknown-issue','issue-evidence','issue-evidence']
+    }],issues:[{
      issue_id:'issue-evidence',paragraph_id:'p0001',severity:'WARNING',assigned_agent:'eva',reason:'wrong_number',line:1,
      evidence_references:['ev-1','S2','S3','missing']}]},evidence_packet:{items:[
      {evidence_id:'ev-1',source_id:'S1',title:'Đoạn đã lưu thứ nhất',excerpt:'Nguồn thứ nhất <em>literal</em>',excerpt_sha256:'a'},
@@ -441,6 +444,11 @@ try{
   await page.locator('#hr-nodes li').filter({hasText:'Eva'}).getByRole('button',{name:'Xem checkpoint'}).click();
   await page.getByRole('button',{name:'Mở bảy cổng chất lượng và bản vá theo đoạn'}).click();
   const quality=page.getByRole('heading',{name:'Bảy cổng chất lượng'}).locator('..');
+  const beforeGateJump=calls.length;
+  await quality.getByRole('button',{name:'Đến vấn đề',exact:true}).press('Enter');
+  const issue=quality.locator('input[value="issue-evidence"]');
+  assert.equal(await issue.evaluate(el=>document.activeElement===el&&!el.checked),true);
+  assert.equal(calls.length,beforeGateJump);
   const references=quality.getByText('Bằng chứng liên quan (4)',{exact:true});
   await references.click();
   const beforeEvidenceOpen=calls.length;
