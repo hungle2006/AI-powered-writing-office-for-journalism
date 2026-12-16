@@ -111,7 +111,11 @@ def _missing_measurement(passage, query_terms, seeking_absence, normalized):
 
 
 def _terms(text):
-    nfd = unicodedata.normalize("NFD", text.casefold()).replace("đ", "d")
+    folded = text.casefold()
+    # ASCII has no combining marks or characters affected by the đ mapping.
+    if folded.isascii():
+        return _WORD.findall(folded)
+    nfd = unicodedata.normalize("NFD", folded).replace("đ", "d")
     folded = "".join(c for c in nfd if not unicodedata.combining(c))
     return _WORD.findall(folded)
 
@@ -197,7 +201,8 @@ def _score(tf, length, average):
 
 def retrieve_passages(sources, query):
     """Search only supplied authorized sources, preserving evidence coordinates."""
-    terms = tuple(sorted(set(_features(query))))
+    query_tokens = _terms(query)
+    terms = tuple(sorted(set(_token_features(query_tokens))))
     if not terms:
         return None
     term_set = set(terms)
@@ -208,7 +213,7 @@ def retrieve_passages(sources, query):
         exact_numbers.add(literal)
         if unit := _RATE_UNIT.match(query, end):
             required_rates.add((literal, unit.lastgroup))
-    seeking_absence = bool(_ABSENCE_QUERY.search(" ".join(_terms(query))))
+    seeking_absence = bool(_ABSENCE_QUERY.search(" ".join(query_tokens)))
     matches = []
     doc_freq = Counter()
     count = total_length = 0

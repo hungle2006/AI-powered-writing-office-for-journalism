@@ -15,6 +15,13 @@ class KnowledgePassageTests(unittest.TestCase):
             f"{hit['source_id']}:{digest}:{hit['start']}:{hit['end']}".encode()).hexdigest()
         self.assertEqual(hit['evidence_id'], 'ev-' + expected)
 
+    def test_ascii_fast_path_preserves_lexical_boundaries(self):
+        from scientific_knowledge import _terms
+
+        self.assertEqual(_terms("Rate_v2: A-B 12.5%\tDATA"), ["rate", "v2", "a", "b", "12", "5", "data"])
+        self.assertEqual(_terms("Điểm — CÂY xanh; cafe\u0301 / STRAẞE"), ["diem", "cay", "xanh", "cafe", "strasse"])
+        self.assertEqual(_terms("_\r\n"), [])
+
     def test_fact_at_old_window_seam_is_retrievable_as_one_exact_excerpt(self):
         text = 'background ' * 44 + 'Đà Nẵng ghi nhận 101.112.656 người.'
         self.assertLess(text.index('Đà'), MAX_PASSAGE)
