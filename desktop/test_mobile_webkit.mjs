@@ -60,6 +60,9 @@ try{
     assert.ok(start.overflow<=2&&start.cta>=(viewport.width<=680?40:44));
     assert.equal(start.pink,'rgb(241, 169, 206)');
     assert.equal(start.ctaColor,'rgb(243, 182, 210)','Start uses powder pink');
+    assert.equal(await page.locator('.hero .eyebrow,.hero .micro').count(),0,'no redundant hero labels');
+    const undersized=await page.evaluate(()=>[...document.querySelectorAll('.arch-title span,.floor .num,.floor strong,.floor small,.stat span,.hint,.load-ring span')].filter(el=>el.getClientRects().length&&parseFloat(getComputedStyle(el).fontSize)<11).map(el=>el.textContent));
+    assert.deepEqual(undersized,[],'functional typography must be at least 11px');
     if(viewport.width<=680)assert.ok(start.heroBottom<=start.towerTop && start.towerBottom<=start.panelTop,'mobile tower fits between intro and floors');
     if(viewport.width>=1024)assert.ok(start.desktopGap>=100,'leave room for the tower, not overlapping cards');
     if(start.renderer!=='unavailable'){
