@@ -73,7 +73,7 @@ html body[data-office-palette].mirror-cloud #workspace .cloud-library{
   background:var(--surface-violet)!important;border-color:#756B9A!important;
 }
 html body[data-office-palette].mirror-cloud #workspace #cloud-empty:not([hidden]){
-  background:radial-gradient(ellipse at 50% 22%,#34485F,transparent 72%),#172238!important;
+  background:#172238!important;
   border-color:#627E9A!important;
 }
 html body[data-office-palette].mirror-cloud #workspace #cloud-empty .empty-icon{

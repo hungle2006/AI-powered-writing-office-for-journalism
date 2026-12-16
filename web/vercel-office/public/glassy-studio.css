@@ -1433,7 +1433,7 @@ html body.mirror-cloud :is(.cloud-library,.cloud-prepare,.cloud-draft,.cloud-emp
  background:linear-gradient(150deg,#202e46,#172238 48%,#141e31)!important;
  border:1px solid var(--ec-line)!important;box-shadow:0 8px 20px #03071145,inset 0 1px #ffffff12!important;
 }
-html body.editorial-studio .projects,html body.agent-studio .agent-history,html body.mirror-cloud .cloud-library {
+html body.editorial-studio .projects,html body.agent-studio .agent-history {
  border-top:3px solid var(--ec-violet)!important;
 }
 html body.editorial-studio .prepare-pane,html body.agent-studio .agent-compose,html body.mirror-cloud .cloud-prepare {

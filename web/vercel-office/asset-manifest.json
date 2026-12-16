@@ -198,13 +198,13 @@
     },
     {
       "path": "cloud-workspace-polish.css",
-      "size": 28263,
-      "sha1": "065566910beb4eb472028f2c7555b6fe38aaa486"
+      "size": 28747,
+      "sha1": "e74a2a617ad22c118cbc1d26ed79abbb087f53fd"
     },
     {
       "path": "cloud-workspace.css",
-      "size": 72764,
-      "sha1": "866f2c64389ef38472d779e82f3e1f0b1c108c47"
+      "size": 72726,
+      "sha1": "244e2096518c01d11e644a8ff72b642e8fcd1823"
     },
     {
       "path": "cloud.css",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 28422,
-      "sha1": "6617c68771ed72d3e2d0b3466432b17b1ee824ae"
+      "size": 28292,
+      "sha1": "35ce3680d134109718bd86c123f63ed6addf75fc"
     },
     {
       "path": "cloud.mjs",
@@ -338,8 +338,8 @@
     },
     {
       "path": "editorial-palette.css",
-      "size": 9313,
-      "sha1": "1ab22c59d2fcd77a3eee5895c4bc02f2f38cd3d1"
+      "size": 9253,
+      "sha1": "75c2eef5d8b551355c4ea27edb2568d055330a84"
     },
     {
       "path": "editorial-studio.css",
@@ -383,8 +383,8 @@
     },
     {
       "path": "glassy-studio.css",
-      "size": 180592,
-      "sha1": "4f62eb1c5031e833bbea4c286a689301438c3c23"
+      "size": 180554,
+      "sha1": "e71dab5881d9954fc8c83d12a9ffdecccc1565d5"
     },
     {
       "path": "glassy-ui.mjs",

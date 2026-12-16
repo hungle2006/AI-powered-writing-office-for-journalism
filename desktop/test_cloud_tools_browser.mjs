@@ -129,6 +129,18 @@ try {
     await page.reload();
     await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
     assert.equal(await auth.isVisible(),false);
+    const cloudPolish=await page.evaluate(()=>{
+      const css=s=>getComputedStyle(document.querySelector(s)),library=css('.cloud-library');
+      return {kickers:document.querySelectorAll('.workspace-heading .eyebrow,.library-heading .eyebrow,.empty-inner .eyebrow').length,
+        top:library.borderTopWidth,left:library.borderLeftWidth,create:css('#create').boxShadow,
+        emptyCreate:css('#empty-create').boxShadow,emptyBackground:css('#cloud-empty').backgroundImage,
+        graphify:parseFloat(css('.cloud-graphify-copy small').fontSize)};
+    });
+    assert.equal(cloudPolish.kickers,0);
+    assert.equal(cloudPolish.top,cloudPolish.left);
+    assert.equal(cloudPolish.create,'none');assert.equal(cloudPolish.emptyCreate,'none');
+    assert.doesNotMatch(cloudPolish.emptyBackground,/radial-gradient/);
+    assert.ok(cloudPolish.graphify>=12);
     const summary = page.locator('#native-search-panel > summary');
     const check = page.locator('#native-search-check');
     const run = page.locator('#native-search-run');
