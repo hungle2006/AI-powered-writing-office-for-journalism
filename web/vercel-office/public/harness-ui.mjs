@@ -107,7 +107,7 @@ function renderTemplate(){
  label.textContent=internal?'Truy vấn nội bộ dự án':value==='ncbi_evidence'?'PMCID công khai (NCBI)':value==='citation'?'DOI công khai':value==='assisted'?'Truy vấn công khai (nếu cần)':'Truy vấn công khai';
  $('query').placeholder=value==='assisted'&&catalog?.ncbi_evidence===true?'Từ khóa, DOI hoặc pmc-ncbi:PMC9992853':internal?'Chỉ tìm trong dự án đã chọn':'Chỉ gửi ra ngoài sau khi bạn xác nhận';
  $('values-field').hidden=value!=='statistics';$('format-field').hidden=value!=='publication';$('engine-field').hidden=value!=='model';
- const method=$('stat-method').value,grouped=['anova','chi_square','fisher_exact'].includes(method);
+ const method=$('stat-method').value,grouped=['anova','chi_square','fisher_exact','kruskal_wallis'].includes(method);
  $('stat-values').hidden=grouped;$('stat-table').hidden=!grouped;
  $('stat-pairs').hidden=grouped||['descriptive','holm','benjamini_hochberg'].includes(method);
 }
@@ -490,7 +490,7 @@ function template(){
  if(value==='statistics'){
   const method=$('stat-method').value;
   if(method!=='descriptive')params.method=method;
-  if(['anova','chi_square','fisher_exact'].includes(method)){
+  if(['anova','chi_square','fisher_exact','kruskal_wallis'].includes(method)){
    let groups;try{groups=JSON.parse($('stat-groups').value)}catch{throw Error('Nhập nhóm hoặc bảng tần số JSON hợp lệ.')}
    if(!Array.isArray(groups)||!groups.every(row=>Array.isArray(row)&&row.every(Number.isFinite)))throw Error('Nhập các nhóm số hữu hạn.');
    params.groups=groups;

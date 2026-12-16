@@ -161,7 +161,7 @@ def analyze(data):
     method=data.get("method")
     if method in ADDITIONAL_METHODS:
         return additional_statistics(data)
-    if method in ("paired_t","welch_t","anova","chi_square"):
+    if method in ("paired_t","welch_t","anova","chi_square","kruskal_wallis"):
         from scientific_inference import infer
         return infer(data,sample)
     x=sample(data.get("values"));y=sample(data.get("paired_values"))

@@ -94,11 +94,56 @@ class ScientificRuntimeTests(unittest.TestCase):
                 self.assertEqual(result["n_zero"] + result["n_nonzero"], len(x))
                 self.assertFalse(result["network_used"])
 
+    def test_exact_wilcoxon_statistics_checkpoint_compact_projection(self):
+        from harness_profiles import _science
+        result = self.invoke("statistics", method="wilcoxon_signed_rank",
+                             values=[0,0,0,0], paired_values=[0,1,-1,2])
+        projected = _science({"scientific": result}, "statistics")
+        self.assertEqual({k:projected[k] for k in (
+            "n_nonzero", "n_zero", "w_statistic", "rank_sum_positive", "rank_sum_negative"
+        )}, {"n_nonzero":3, "n_zero":1, "w_statistic":1.5, "rank_sum_positive":4.5,
+             "rank_sum_negative":1.5})
+        self.assertNotIn("values", projected)
+        self.assertNotIn("paired_values", projected)
+
     def test_exact_wilcoxon_rejects_invalid_pairs(self):
         for x, y in (([0]*3,[1,2]), ([0]*2,[0,1]), ([0]*15,[1]*15),
                      ([0]*101,[1,-1]+[0]*99), ([0, False],[1,2]), ([0, float("inf")],[1,2])):
             with self.subTest(x=x, y=y), self.assertRaises(EngineProblem):
                 self.invoke("statistics", method="wilcoxon_signed_rank", values=x, paired_values=y)
+
+    def test_kruskal_wallis_matches_independent_scipy_fixtures(self):
+        fixtures = (
+            ([[1,1,2,3,3], [2,3,4,5,5,5], [1,2,4,5,6,7,8]], 5.166062619550985, 0.07554465732977828),
+            ([list(range(1,6)), list(range(6,11)), list(range(11,16))], 12.5, 0.0019304541362277095),
+            ([list(range(5))]*3, 0, 1),
+        )
+        for groups, h, p in fixtures:
+            with self.subTest(groups=groups):
+                result = self.invoke("statistics", method="kruskal_wallis", groups=groups)
+                self.assertEqual(result["method"], "kruskal_wallis_chi_square_approx")
+                self.assertAlmostEqual(result["h_statistic"], h, places=12)
+                self.assertAlmostEqual(result["p_value"], p, places=12)
+                self.assertEqual(result["df"], 2)
+                self.assertEqual(result["group_sizes"], list(map(len, groups)))
+                self.assertFalse(result["network_used"])
+                from harness_profiles import _science
+                projected = _science({"scientific": result}, "statistics")
+                self.assertEqual(projected["h_statistic"], result["h_statistic"])
+                self.assertEqual(projected["group_sizes"], result["group_sizes"])
+                order = self.invoke("statistics", method="kruskal_wallis", groups=groups[::-1])
+                self.assertEqual((order["h_statistic"], order["p_value"]),
+                                 (result["h_statistic"], result["p_value"]))
+
+    def test_kruskal_wallis_rejects_unbounded_and_degenerate_inputs(self):
+        good = [list(range(5))]*3
+        for groups in (good[:2], good+[[]], good*4, [[1]*5]*3, [[False]*5]+good[:2],
+                       [[float("nan")]*5]+good[:2], [[float("inf")]*5]+good[:2],
+                       [[1e101]*5]+good[:2], [[0]*1001]*3):
+            with self.subTest(sizes=list(map(len,groups))), self.assertRaises(EngineProblem):
+                self.invoke("statistics", method="kruskal_wallis", groups=groups)
+        with self.assertRaises(EngineProblem):
+            self.invoke("statistics", method="kruskal_wallis", groups=good, values=[1,2])
 
     def test_evidence_and_knowledge(self):
         for op in ("evidence","knowledge"):

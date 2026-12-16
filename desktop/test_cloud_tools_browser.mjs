@@ -17,6 +17,10 @@ const ncbiReceipt={title:'Bài nghiên cứu giáo dục mẫu',url:'https://pmc
  retrieval_url:'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&identifier=oai%3Apubmedcentral.nih.gov%3A9992853&metadataPrefix=pmc',
  license_url:'https://creativecommons.org/licenses/by/4.0/',offset:0,end:Array.from(ncbiExcerpt).length,
  raw_sha256:'a'.repeat(64),document_sha256:'b'.repeat(64),excerpt_sha256:createHash('sha256').update(ncbiExcerpt).digest('hex')};
+const independentGroups=[[1,2,3,4,5],[6,7,8,9,10],[11,12,13,14,15]];
+const scientificRanks={schema:'office.scientific.v1',operation:'statistics',project_revision:2,
+ ai_tokens:0,llm_calls:0,network_used:false,method:'kruskal_wallis_chi_square_approx',
+ h_statistic:12.5,df:2,p_value:0.0019304541362277095};
 const scientificEvidence={
   schema:'office.scientific.v1',operation:'evidence',project_revision:2,ai_tokens:0,
   document:{...ncbiReceipt,pmcid:'PMC9992853',authors:['Fixture Author'],first_block:1,last_block:1,total_blocks:1,next_block:null},
@@ -63,7 +67,7 @@ try {
       else if (action === 'list') response = {projects:[fixtureProject]};
       else if (action === 'get') response = {project:fixtureProject};
       else if (action === 'history') response = {revisions:[]};
-      else if (action === 'scientific_run') response = scientificEvidence;
+      else if (action === 'scientific_run') response = body.operation==='statistics'?scientificRanks:scientificEvidence;
       else if (action === 'search_status') response = {enabled:true,pages:1};
       else if (action === 'search_live_status') response = {enabled:true,storage:'none',ncbi_pmc_read:true,providers:['crossref','europepmc','wikipedia']};
       else if (action === 'search_live') response = {schema:'office.live-discovery.v1',query:body.query,storage:'none',providers:[{provider:'wikipedia',status:'ok'}],results:[{title:'Ứng viên kiểm thử',url:'https://vi.wikipedia.org/?curid=123',providers:['wikipedia'],read_target:'wiki:123'},{title:'Bài nghiên cứu giáo dục mẫu',url:'https://europepmc.org/articles/PMC9992853',providers:['europepmc'],read_target:'pmc:PMC9992853'}]};
@@ -188,6 +192,15 @@ try {
     assert.equal(await result.isVisible(),false);
     await page.getByRole('button',{name:/Dự án khoa học kiểm thử/}).click();
     await page.locator('#scientific-panel > summary').click();
+    await page.locator('[data-science-tool="statistics"]').click();
+    await page.locator('#scientific-method').selectOption('kruskal_wallis');
+    await page.locator('#scientific-groups').fill(JSON.stringify(independentGroups));
+    assert.equal(await page.locator('#scientific-public').isChecked(),false);
+    await page.locator('#scientific-run').click();
+    await page.locator('#scientific-status').filter({hasText:'0 token AI'}).waitFor();
+    assert.deepEqual(calls.filter(x=>x.action==='scientific_run'&&x.operation==='statistics'),[{
+      action:'scientific_run',id:fixtureProject.id,revision:2,operation:'statistics',retain:false,
+      parameters:{method:'kruskal_wallis',groups:independentGroups}}]);
     await page.locator('[data-science-tool="evidence"]').click();
     await page.locator('#scientific-evidence-mode').selectOption('ncbi');
     const scientificQuery=page.locator('#scientific-query'),scientificRun=page.locator('#scientific-run');
@@ -197,7 +210,7 @@ try {
     await page.locator('#scientific-public').check();
     await scientificRun.click();
     await page.locator('#scientific-status').filter({hasText:'Đã đọc đoạn 1'}).waitFor();
-    assert.deepEqual(calls.filter(x=>x.action==='scientific_run'),[{action:'scientific_run',id:fixtureProject.id,
+    assert.deepEqual(calls.filter(x=>x.action==='scientific_run'&&x.operation==='evidence'),[{action:'scientific_run',id:fixtureProject.id,
       revision:2,operation:'evidence',retain:false,expected_owner:owner,parameters:{pmcid:'PMC9992853',
       approved_public_value:'PMC9992853',section_start:1,section_count:1,pmc_provider:'ncbi',approved_destination:'pmc.ncbi.nlm.nih.gov'}}]);
     assert.equal(await page.locator('#scientific-public').isChecked(),false);

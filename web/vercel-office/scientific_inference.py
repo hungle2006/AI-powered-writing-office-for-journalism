@@ -1,8 +1,9 @@
-"""Explicit two-sided t tests, one-way ANOVA and Pearson chi-square.
+"""Explicit t tests, one-way ANOVA, Pearson chi-square and rank tests.
 
 Distribution tails evaluated with mpmath, checked against independent reference
 fixtures. Does not infer the study design or verify statistical assumptions.
 """
+from collections import Counter
 import math,statistics
 from scientific_runtime import require,EngineProblem
 
@@ -18,9 +19,50 @@ def finite(result):
     require(all(math.isfinite(v) for v in result.values() if type(v) in (int,float)),"Numerical range exceeded")
     return result
 
+def kruskal_wallis(data, sample):
+    from scientific_stats import average_ranks
+
+    groups = data.get("groups")
+    require(data.keys() == {"method", "groups"}, "Kruskal–Wallis accepts groups only")
+    require(isinstance(groups, list) and 3 <= len(groups) <= 10,
+            "Kruskal–Wallis requires 3–10 independent groups")
+    require(all(isinstance(g, list) and len(g) >= 5 for g in groups),
+            "Kruskal–Wallis chi-square approximation requires at least five observations per group")
+    sizes = [len(g) for g in groups]
+    n = sum(sizes)
+    require(n <= 3000, "Kruskal–Wallis sample budget exceeded")
+    pooled = [v for g in groups for v in sample(g)]
+    counts = Counter(pooled)
+    require(len(counts) > 1, "Kruskal–Wallis is undefined when all observations tie")
+    correction = 1 - sum(t**3 - t for t in counts.values()) / (n**3 - n)
+    ranks = average_ranks(pooled)
+    centered = []
+    pos = 0
+    for size in sizes:
+        delta = math.fsum(ranks[pos:pos+size]) - size * (n + 1) / 2
+        centered.append(delta**2 / size)
+        pos += size
+    # Centered form is algebraically equivalent to the rank-sum formula
+    # but stays nonnegative near exact equality of group mean ranks.
+    h = 12 * math.fsum(centered) / (n * (n + 1) * correction)
+    df = len(sizes) - 1
+    from mpmath import mp
+    ctx = mp.clone()
+    ctx.dps = 35
+    p = float(ctx.gammainc(df/2, h/2, ctx.inf, regularized=True))
+    require(0 <= p <= 1, "Invalid distribution tail")
+    return finite({"method": "kruskal_wallis_chi_square_approx", "n": n, "n_groups": len(sizes),
+                   "group_sizes": sizes, "h_statistic": h, "df": df, "p_value": p,
+                   "limitation": "Requires independent observations and groups. Approximate p-value with tie correction; "
+                                 "median interpretation requires similarly shaped distributions. "
+                                 "Omnibus only: no pairwise, causal or study-design conclusion."})
+
+
 def infer(data,sample):
     method=data["method"]
     try:
+        if method=="kruskal_wallis":
+            return kruskal_wallis(data,sample)
         if method=="chi_square":
             rows=data.get("groups")
             require(isinstance(rows,list) and 2<=len(rows)<=10 and isinstance(rows[0],list) and 2<=len(rows[0])<=10,"Invalid contingency table")
