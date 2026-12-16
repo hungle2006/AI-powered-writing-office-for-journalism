@@ -246,6 +246,11 @@ def candidates(provider,data,limit):
             pmcid=row.get("pmcid")
             if not url and isinstance(pmcid,str) and re.fullmatch(r"PMC[1-9][0-9]{0,9}",pmcid):
                 url="https://europepmc.org/articles/"+pmcid
+            # A PubMed citation is a discovery link, never a full-text target.
+            pmid=row.get("pmid")
+            if (not url and row.get("source")=="MED" and isinstance(pmid,str)
+                    and row.get("id")==pmid and re.fullmatch(r"[1-9][0-9]{0,9}",pmid)):
+                url=f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
         elif provider=="wikipedia":
             pageid=row.get("pageid")
             url="https://vi.wikipedia.org/?curid="+str(pageid) if type(pageid)is int and pageid>0 else None
