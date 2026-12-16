@@ -492,6 +492,10 @@ try{
     assert.ok(track.hidden,track.selector);
    }
    console.log('AGENT_SCROLLBARS PASS '+JSON.stringify({viewport,tracks}));
+   const workflowSurface=await page.locator('#workflow-panel').evaluate(el=>{const s=getComputedStyle(el);return {fill:s.backgroundColor,radius:s.borderRadius,left:s.borderLeftWidth,shadow:s.boxShadow};});
+   assert.equal(workflowSurface.fill,'rgba(0, 0, 0, 0)');
+   assert.equal(workflowSurface.radius,'0px');assert.equal(workflowSurface.left,'0px');assert.equal(workflowSurface.shadow,'none');
+   assert.equal(await page.locator('#pane-compose > .panel-heading > p').textContent(),'Giao việc cho một trong 12 nhân sự hoặc điều phối cả nhóm.');
    await page.getByText('Điều phối nhiều Agent · RC3.4',{exact:true}).click();
    await page.getByText(/Cấu hình đã tải/).waitFor();
    const suggestions=page.locator('.workflow-advice > summary');

@@ -13,8 +13,10 @@ body.agent-studio #agent-workspace {
   outline:2px solid var(--agent-flow)!important;outline-offset:3px;
 }
 html body.agent-studio #workflow-panel {
-  min-width:0;margin-top:12px;padding:0 12px 12px;border:1px solid var(--agent-edge);
-  border-radius:15px;background:var(--agent-row);overflow-wrap:anywhere;flex-shrink:0;
+  min-width:0;margin-top:12px;padding:0 0 12px;border:0!important;
+  border-block-start:1px solid var(--agent-edge)!important;
+  border-radius:0!important;background:transparent!important;box-shadow:none!important;
+  overflow-wrap:anywhere;flex-shrink:0;
 }
 #workflow-panel>summary,.workflow-advice>summary {
   display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;
@@ -323,6 +325,7 @@ html body.agent-studio.studio-shell-v2 #agent-workspace :is(#pane-compose,#pane-
 }
 html body.agent-studio.studio-shell-v2 #pane-compose .panel-heading::before {content:none!important;}
 html body.agent-studio.studio-shell-v2 #pane-compose .panel-heading {padding-inline-start:0;}
+html body.agent-studio.studio-shell-v2 #pane-compose .panel-heading > p {text-wrap:balance;max-width:58ch;}
 html body.agent-studio.studio-shell-v2 #task-form :is(.agent-objective,.agent-assignee,.agent-harness-entry,.agent-connection-options) {
   background:transparent!important;border-radius:0!important;box-shadow:none!important;
 }

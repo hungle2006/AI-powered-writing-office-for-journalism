@@ -13,8 +13,8 @@
     },
     {
       "path": "agent-workspace.css",
-      "size": 18735,
-      "sha1": "1669478fcc7a97c71561bb67442661398554db93"
+      "size": 18925,
+      "sha1": "fa944d2c1173999d721a2a041089909f79473ebc"
     },
     {
       "path": "agent.css",
@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 24260,
-      "sha1": "c4365134e8a6ff38cb2a52f79164035ce59d7e29"
+      "size": 24177,
+      "sha1": "a68e457a7b6dbad158c0d622dab25bf7cc9a2508"
     },
     {
       "path": "agent.mjs",
