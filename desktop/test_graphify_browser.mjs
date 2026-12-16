@@ -21,6 +21,23 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.
 let browser;try{
  browser=process.env.OFFICE_CHROMIUM_PATH?await chromium.launch({headless:true,executablePath:process.env.OFFICE_CHROMIUM_PATH,args:['--no-sandbox']}):await webkit.launch({headless:true});const page=await browser.newPage({viewport:{width:1366,height:900}});page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',route=>{if(!route.request().url().startsWith(origin+'/')){external.push(route.request().url());return route.abort()}return route.continue()});
  await page.goto(origin+'/graphify.html');await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.locator('#workspace').isVisible(),false);
+ assert.deepEqual(await page.locator('.nav-dock a').evaluateAll(els=>els.map(e=>e.getAttribute('href'))),['./intelligence.html','./harness.html','./agent.html','./graphify.html','./cloud.html']);
+ assert.equal(await page.locator('.nav-dock a[aria-current=page]').textContent(),'Graphify');
+ assert.equal(await page.locator('.brand').getAttribute('href'),'./index.html#dashboard');
+ for(const width of [320,390,768,1024,1366]){
+  await page.setViewportSize({width,height:900});
+  const nav=await page.locator('.topbar-inner').evaluate(el=>{
+   const r=el.getBoundingClientRect(),hero=document.querySelector('.hero').getBoundingClientRect();
+   return {left:r.left,right:r.right,heroLeft:hero.left,heroRight:hero.right,radius:parseFloat(getComputedStyle(el).borderTopLeftRadius),
+    scroll:getComputedStyle(document.documentElement).scrollbarWidth,
+    links:[...el.querySelectorAll('.nav-dock a')].map(a=>{const b=a.getBoundingClientRect();return {left:b.left,right:b.right,height:b.height,icons:a.querySelectorAll('svg').length};})};
+  });
+  assert.ok(Math.abs(nav.left-nav.heroLeft)<=1&&Math.abs(nav.right-nav.heroRight)<=1,'dock aligns with Graphify hero');
+  assert.ok(nav.radius>=26&&nav.links.every(a=>a.left>=nav.left&&a.right<=nav.right&&a.height>=44&&a.icons===1),'responsive navigation at '+width);
+  assert.equal(nav.scroll,'none');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow at '+width);
+ }
+ await page.setViewportSize({width:1366,height:900});
  mode='authenticated';await page.locator('#reload').click();await page.locator('#workspace').waitFor({state:'visible'});
  assert.equal(await page.locator('#selection-empty').isVisible(),true);
  assert.equal(await page.locator('#selection').isVisible(),false);
@@ -90,7 +107,7 @@ let browser;try{
  const polish=await page.evaluate(()=>{
    const read=el=>{const s=getComputedStyle(el);return {fill:s.backgroundColor,image:s.backgroundImage,radius:s.borderRadius,top:s.borderTopWidth,left:s.borderLeftWidth,style:s.borderTopStyle}};
    return {kicker:document.querySelectorAll('.hero .eyebrow').length,
-    brand:parseFloat(getComputedStyle(document.querySelector('.brand small')).fontSize),
+    brand:parseFloat(getComputedStyle(document.querySelector('.brand-name')).fontSize),
     focus:parseFloat(getComputedStyle(document.querySelector('.map-focus small')).fontSize),
     nested:[...document.querySelectorAll('.selected-card,#map,.map-lane,.map-focus')].map(read),
     nodes:[...document.querySelectorAll('.map-node')].map(el=>({...read(el),inferred:el.classList.contains('inferred'),size:parseFloat(getComputedStyle(el.querySelector('.node-kind')).fontSize)})),
