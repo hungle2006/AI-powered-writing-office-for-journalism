@@ -189,6 +189,38 @@ class KnowledgeRelevanceTests(unittest.TestCase):
                 KnowledgePassageTests().assert_receipt(hits[0], exact)
                 self.assertEqual(retrieve_passages([("S2", "", distractor)], query), [])
 
+    def test_repeated_rate_units_keep_range_endpoints_together(self):
+        cases = [
+            ("response 12%", "Response was 12%.", "Response was 8%–12%."),
+            ("response 8%", "Response was 8%.", "Response was 8%–12%."),
+            ("response -12%", "Response was -12%.", "Response was 8%-12%."),
+            ("response .05%", "Response was .05%.", "Response was .02% – .05%."),
+            ("response 8%–12%", "Response was 8%–12%.", "Response was 8% and 12%."),
+            ("phản hồi 12 điểm phần trăm", "Phản hồi là 12 điểm phần trăm.",
+             "Phản hồi là 8 điểm phần trăm – 12 điểm phần trăm."),
+            ("phản hồi 12 phần trăm", "Phản hồi là 12 phần trăm.",
+             "Phản hồi là 8 phần trăm – 12 phần trăm."),
+            ("response 12%", "Response was 12%.", "Response was 8%–10%–12%."),
+        ]
+        for query, exact, distractor in cases:
+            with self.subTest(query=query, distractor=distractor):
+                hits = retrieve_passages([("S2", "", distractor), ("S1", "", exact)], query)
+                self.assertEqual([hit["source_id"] for hit in hits], ["S1"])
+                KnowledgePassageTests().assert_receipt(hits[0], exact)
+                self.assertEqual(retrieve_passages([("S2", "", distractor)], query), [])
+
+    def test_split_repeated_unit_range_does_not_create_partial_witness(self):
+        source = "aa " + "response " * 55 + "8% – 12%" + " response" * 30
+        self.assertTrue(any(passage.endswith("8%") for _, _, passage in _passages(source)))
+        sources = [("S1", "", source)]
+        self.assertEqual(retrieve_passages(sources, "response 8%"), [])
+        self.assertEqual(retrieve_passages(sources, "response 12%"), [])
+        hits = retrieve_passages(sources, "response 8% – 12%")
+        self.assertTrue(hits)
+        self.assertTrue(all("8% – 12%" in hit["text"] for hit in hits))
+        for hit in hits:
+            KnowledgePassageTests().assert_receipt(hit, source)
+
     def test_split_range_does_not_make_a_scalar_at_passage_edge(self):
         source = "aa " + "response " * 55 + "8 – 12%" + " response" * 30
         self.assertTrue(any(passage.endswith("8") for _, _, passage in _passages(source)))

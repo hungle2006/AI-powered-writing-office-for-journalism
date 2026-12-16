@@ -11,7 +11,7 @@ import re
 import unicodedata
 from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v8"
+POLICY = "office.knowledge-passage-bm25.v9"
 MAX_PASSAGE = 500
 # Query admission is bounded to 180 Unicode characters by scientific_runtime.
 # Retain complete words across windows so a searchable phrase is not lost at a seam.
@@ -27,6 +27,8 @@ _DASH = r"[ \t\u00a0\u202f]{0,8}[-−‐‑–][ \t\u00a0\u202f]{0,8}"
 _NUMERIC_LITERAL = re.compile(
     rf"(?<![\w.])(?<!\d[,/])(?<![+−-]){_NUMBER}(?:{_DASH}{_NUMBER})*"
 )
+_DASH_JOIN = re.compile(_DASH)
+_NUMBER_AT = re.compile(_NUMBER)
 _NUMERIC_SUFFIX = re.compile(r"[\w]|[.,/]\d")
 # Bind an explicitly written rate unit to its own complete numeric literal.
 # Point forms take precedence; none of these spellings performs a conversion.
@@ -142,25 +144,40 @@ def _passages(text):
             yield start, end, text[start:end]
 
 
-def _literal_matches(text):
+def _literal_spans(text):
+    covered_until = 0
     for match in _NUMERIC_LITERAL.finditer(text):
-        # Consume the whole run before checking its suffix. A malformed tail
-        # must not make the scanner backtrack to a shorter, invented number.
-        if not _NUMERIC_SUFFIX.match(text, match.end()):
-            yield match
+        start, end = match.span()
+        # Reject malformed tails instead of backtracking to a shorter number.
+        if start < covered_until or _NUMERIC_SUFFIX.match(text, end):
+            continue
+        # A repeated, matching unit can occur on both sides of a dash
+        # (8%–12%). Keep those endpoints together, without rewriting either
+        # rate spelling or treating different unit categories as equivalent.
+        unit = _RATE_UNIT.match(text, end)
+        while unit and (separator := _DASH_JOIN.match(text, unit.end())):
+            following = _NUMBER_AT.match(text, separator.end())
+            if not following or _NUMERIC_SUFFIX.match(text, following.end()):
+                break
+            right_unit = _RATE_UNIT.match(text, following.end())
+            if not right_unit or right_unit.lastgroup != unit.lastgroup:
+                break
+            end, unit = following.end(), right_unit
+        covered_until = end
+        yield start, end
 
 
 def _numeric_mentions(text, literals, rates):
     numbers_by_literal, rates_by_literal_and_unit = {}, {}
-    for number in _literal_matches(text):
-        literal = number[0]
+    for start, end in _literal_spans(text):
+        literal = text[start:end]
         if literal not in literals:
             continue
-        numbers_by_literal.setdefault(literal, []).append(number.span())
-        if rates and (unit := _RATE_UNIT.match(text, number.end())):
+        numbers_by_literal.setdefault(literal, []).append((start, end))
+        if rates and (unit := _RATE_UNIT.match(text, end)):
             key = literal, unit.lastgroup
             if key in rates:
-                rates_by_literal_and_unit.setdefault(key, []).append((number.start(), unit.end()))
+                rates_by_literal_and_unit.setdefault(key, []).append((start, unit.end()))
     return numbers_by_literal, rates_by_literal_and_unit
 
 
@@ -186,10 +203,11 @@ def retrieve_passages(sources, query):
     term_set = set(terms)
     numeric_terms = {term for term in terms if term.isdigit()}
     exact_numbers, required_rates = set(), set()
-    for number in _literal_matches(query):
-        exact_numbers.add(number[0])
-        if unit := _RATE_UNIT.match(query, number.end()):
-            required_rates.add((number[0], unit.lastgroup))
+    for start, end in _literal_spans(query):
+        literal = query[start:end]
+        exact_numbers.add(literal)
+        if unit := _RATE_UNIT.match(query, end):
+            required_rates.add((literal, unit.lastgroup))
     seeking_absence = bool(_ABSENCE_QUERY.search(" ".join(_terms(query))))
     matches = []
     doc_freq = Counter()
