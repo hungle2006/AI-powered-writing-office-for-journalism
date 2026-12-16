@@ -189,7 +189,7 @@ $('scientific-run').onclick=()=>act(async()=>{
     const source=$('scientific-knowledge-source').value;
     if(operation==='knowledge'&&source)p.source_ids=[source];
    }
-  }else if(operation==='statistics'){p.method=$('scientific-method').value;if(['anova','chi_square','fisher_exact','kruskal_wallis'].includes(p.method))p.groups=JSON.parse($('scientific-groups').value);else{p.values=JSON.parse($('scientific-values').value);if(!['descriptive','holm','benjamini_hochberg'].includes(p.method))p.paired_values=JSON.parse($('scientific-paired').value)}}
+  }else if(operation==='statistics'){p.method=$('scientific-method').value;if(['anova','chi_square','fisher_exact','kruskal_wallis','levene_median'].includes(p.method))p.groups=JSON.parse($('scientific-groups').value);else{p.values=JSON.parse($('scientific-values').value);if(!['descriptive','holm','benjamini_hochberg'].includes(p.method))p.paired_values=JSON.parse($('scientific-paired').value)}}
   else if(operation==='publication')p.format=$('scientific-format').value;
   const result=await api('scientific_run',{id:expectedId,revision:expectedRev,operation,parameters:p,retain,...(provider==='ncbi'?{expected_owner:sessionOwner}:{})});
   if(current?.id!==expectedId||current?.revision!==expectedRev||dirty||result.schema!=='office.scientific.v1'||result.project_revision!==expectedRev||result.operation!==operation)throw Error('Kết quả không khớp dự án; tải lại trước khi tiếp tục');

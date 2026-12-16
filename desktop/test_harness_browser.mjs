@@ -208,6 +208,11 @@ try{
   await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('kruskal_wallis'));
   const groupedRankPlan=JSON.parse(await page.locator('#hr-plan').inputValue());
   assert.deepEqual(groupedRankPlan[0].parameters,{method:'kruskal_wallis',groups:independentGroups});
+  await page.locator('#hr-stat-method').selectOption('levene_median');
+  await page.locator('#hr-suggest').click();
+  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('levene_median'));
+  assert.deepEqual(JSON.parse(await page.locator('#hr-plan').inputValue())[0].parameters,
+    {method:'levene_median',groups:independentGroups});
   assert.equal(executed,0);
   await page.locator('#hr-stat-method').selectOption('descriptive');
   await page.locator('#hr-values').fill('1, 2, 3, 4, 5');

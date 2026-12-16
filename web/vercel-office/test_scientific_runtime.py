@@ -112,6 +112,27 @@ class ScientificRuntimeTests(unittest.TestCase):
             with self.subTest(x=x, y=y), self.assertRaises(EngineProblem):
                 self.invoke("statistics", method="wilcoxon_signed_rank", values=x, paired_values=y)
 
+    def test_levene_median_known_reference_and_order_invariance(self):
+        groups = [[0,1,2],[0,2,4],[0,4,8]]
+        for rows in (groups, groups[::-1], [g[::-1] for g in groups]):
+            result = self.invoke("statistics", method="levene_median", groups=rows)
+            self.assertEqual(result["method"], "levene_median_brown_forsythe")
+            self.assertAlmostEqual(result["f"], 4/3, places=12)
+            self.assertAlmostEqual(result["p_value"], (9/13)**3, places=12)
+            self.assertEqual((result["df_between"], result["df_within"]), (2,6))
+            self.assertEqual(result["group_sizes"], [3,3,3])
+            self.assertFalse(result["network_used"])
+            self.assertEqual(result["llm_calls"], 0)
+
+    def test_levene_median_fails_closed_on_invalid_or_undefined_input(self):
+        for groups in ([[1,2],[3,4,5]], [[1]*3,[2]*3], [[1,2,False],[1,2,3]],
+                       [[1,2,3]], [[1,2,3]]*11, [[1,2,3]*501]*2,
+                       [[1,2,None],[1,2,3]]):
+            with self.subTest(group_lengths=list(map(len,groups))), self.assertRaises(EngineProblem):
+                self.invoke("statistics", method="levene_median", groups=groups)
+        with self.assertRaises(EngineProblem):
+            self.invoke("statistics", method="levene_median", groups=[[0,1,2],[0,2,4]], values=[1,2])
+
     def test_kruskal_wallis_matches_independent_scipy_fixtures(self):
         fixtures = (
             ([[1,1,2,3,3], [2,3,4,5,5,5], [1,2,4,5,6,7,8]], 5.166062619550985, 0.07554465732977828),

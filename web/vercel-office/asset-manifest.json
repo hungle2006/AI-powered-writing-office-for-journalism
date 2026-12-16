@@ -193,8 +193,8 @@
     },
     {
       "path": "cloud-google.mjs",
-      "size": 26253,
-      "sha1": "c61e50ed07d43338869230639db85a28240368d8"
+      "size": 26269,
+      "sha1": "53c6b94441851d271450ccbc2cd6535c0657dbd3"
     },
     {
       "path": "cloud-workspace-polish.css",
@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 28351,
-      "sha1": "0722f5bc1024a3cb00f70e5957c299b3a7d0cc2f"
+      "size": 28422,
+      "sha1": "6617c68771ed72d3e2d0b3466432b17b1ee824ae"
     },
     {
       "path": "cloud.mjs",
@@ -433,8 +433,8 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 56637,
-      "sha1": "334efb01cf0fd34ff2b3103e52fa8abb6b167f56"
+      "size": 56669,
+      "sha1": "c6a6849cc0f8e5c7aa3d6770bf4b25cdf6316f5b"
     },
     {
       "path": "harness.css",
@@ -443,8 +443,8 @@
     },
     {
       "path": "harness.html",
-      "size": 25751,
-      "sha1": "496be24af5ed1fba02e3cfa8dfac659519a8d580"
+      "size": 25822,
+      "sha1": "497f9dee8d7c9b3b6719d2c67a75ad93aa9fa8a1"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
