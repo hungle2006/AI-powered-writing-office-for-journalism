@@ -110,6 +110,19 @@ try{
     await page.waitForURL('**/index.html#dashboard');
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
+    assert.equal(await page.locator('.dashboard-heading .eyebrow,.editorial-shortcuts-heading .eyebrow').count(),0,'no redundant dashboard kickers');
+    const overviewTypography=await page.evaluate(()=>({
+     sizes:[...document.querySelectorAll('.dashboard-stats article > small')].map(el=>parseFloat(getComputedStyle(el).fontSize)),
+     background:getComputedStyle(document.body).backgroundImage
+    }));
+    assert.equal(overviewTypography.sizes.length,4);
+    assert.ok(overviewTypography.sizes.every(n=>n>=13),'readable stats descriptions');
+    assert.match(overviewTypography.background,/linear-gradient/);
+    assert.doesNotMatch(overviewTypography.background,/radial-gradient/);
+    assert.equal(await page.locator('.about-menu > .menu-card').isVisible(),false,'closed help content hidden');
+    await page.locator('.about-menu > summary').click();
+    assert.equal(await page.getByRole('heading',{name:'Về Writing Studio'}).isVisible(),true);
+    await page.locator('.about-menu > summary').click();
     assert.equal(imports,0);
     const noa=page.locator('#overview-noa');
     await noa.scrollIntoViewIfNeeded();

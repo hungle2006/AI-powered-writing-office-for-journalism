@@ -21,7 +21,7 @@ html{background:#a77c65}.editorial-studio{display:flow-root;isolation:isolate}.e
 body.editorial-studio,body.mirror-cloud{
   --ink:var(--craft-ink);--muted:var(--craft-muted);--accent:var(--craft-accent);
   color:var(--craft-ink);
-  background:radial-gradient(ellipse at 80% 0%,#f7e2ca,transparent 58%),linear-gradient(120deg,#b18b77,#e8d4bc);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  background:linear-gradient(120deg,#b18b77,#e8d4bc);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
 }
 html{background:#d6b79e}
 .editorial-studio::before{opacity:.24;filter:blur(34px);transform:none}
