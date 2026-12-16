@@ -23,7 +23,7 @@ try{
   let simulateBootstrap=false,peakReads=0,activeReads=0;
   const bootstrapReads=new Set(['ai_account_decision_status','list','ai_account_harness_list','ai_account_harness_get']);
   const waitForHarness=()=>page.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
-  await page.route('**/api/cloud',async route=>{
+  const cloudFixture=async route=>{
    const d=route.request().postDataJSON();calls.push(d);
    if((await route.request().headerValue('referer'))?.endsWith('/agent.html')){
     if(!signInAgent)return route.fulfill({status:401,contentType:'application/json',body:'{}'});
@@ -131,7 +131,8 @@ try{
    else if(action==='run_ready'){runStarted=true;if(holdRun)await new Promise(r=>releaseRun=r);assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.approvals[0].input_sha256,'a'.repeat(64));executed++;wf.nodes[0].state=wf.control==='cancelled'?'cancelled':'completed';wf.nodes[0].result={scientific:{mean:3},llm_calls:0,ai_tokens:0};wf.state=wf.control==='cancelled'?'cancelled':'completed';wf.progress.completed=wf.control==='cancelled'?0:1;value={workflow:wf}}
    else if(action==='get')value={workflow:wf};else throw Error('Unexpected fixture action '+d.action);
    await route.fulfill({contentType:'application/json',body:JSON.stringify(value)});
-  });
+  };
+  await page.route('**/api/cloud',cloudFixture);
   await page.goto(origin+'/agent.html');
   assert.equal(await page.locator('#plan-in-harness').isVisible(),false);
   signInAgent=true;await page.reload();
@@ -492,6 +493,41 @@ try{
    await page.evaluate(()=>{delete document.hidden});
    assert.equal(executed,3);assert.equal(adviceExecuted,1);
    console.log('HARNESS_POLL_FIXTURE '+JSON.stringify({backgroundReads:0,activeReadsPerTick:1,readsOnReturn:1,completedReadsOnReturn:0,workflowListReadsPerTick:0,noReplay:true}));
+   // A fresh browser context has no tab storage, clock, or prior approval.
+   // Opening the completed checkpoint must use only reads, not replay a step.
+   const secondContext=await browser.newContext({viewport});
+   try{
+    const second=await secondContext.newPage(),secondErrors=[];
+    second.on('pageerror',e=>secondErrors.push(e.message));
+    const checkpointUrl=origin+'/harness.html?workflow='+wf.workflow_id;
+    const signedOutCalls=[];
+    let signedIn=false;
+    await second.route('**/api/cloud',route=>{
+     if(signedIn)return cloudFixture(route);
+     signedOutCalls.push(route.request().postDataJSON());
+     return route.fulfill({json:{user:null}});
+    });
+    await second.goto(checkpointUrl);
+    await second.locator('#hr-login').waitFor({state:'visible'});
+    assert.deepEqual(signedOutCalls,[{action:'status',expected_owner:null}]);
+    assert.equal(await second.locator('#hr-workspace').isVisible(),false);
+    signedIn=true;
+    const reopenedCalls=calls.length;
+    await second.reload();
+    await second.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
+    await second.locator('#hr-progress').filter({hasText:'1/1 bước'}).waitFor();
+    assert.equal(await second.locator('#hr-run-consent').isChecked(),false);
+    assert.equal(await second.locator('#hr-run-background').isVisible(),false);
+    const restored=calls.slice(reopenedCalls);
+    const reads=new Set(['status','ai_account_harness_catalog','ai_account_decision_status','list','ai_account_harness_list','ai_account_harness_get','get','ai_account_harness_memory_list']);
+    assert.ok(restored.every(d=>reads.has(d.action)));
+    assert.deepEqual(restored.filter(d=>d.action==='ai_account_harness_get').map(d=>[d.expected_owner,d.workflow_id]),[[owner,wf.workflow_id]]);
+    assert.equal(executed,3);
+    assert.equal(adviceExecuted,1);
+    assert.deepEqual(secondErrors,[]);
+    console.log('HARNESS_FRESH_CONTEXT_FIXTURE PASS · checkpoint read once, no approval reuse or replay');
+   }finally{await secondContext.close()}
+
   }
   assistedEnabled=false;await page.goto(origin+'/harness.html');await waitForHarness();assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
   for(const pane of [plan,follow,memoryPane]){
