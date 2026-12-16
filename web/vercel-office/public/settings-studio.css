@@ -626,3 +626,9 @@ html body.settings-studio.studio-shell-v2 .settings-detail .connection-grid {col
 html body.settings-studio.studio-shell-v2 .settings-detail #vault-card,
 html body.settings-studio.studio-shell-v2 .settings-detail .settings-free-callout,
 html body.settings-studio.studio-shell-v2 .settings-detail .live-ai-panel {padding-inline:0;}
+
+/* The roster buttons must never create a separate wheel/touch scroll target. */
+html:has(>body.settings-studio) {overflow-y:auto!important;overscroll-behavior-y:auto;}
+html body.settings-studio :is(.settings-people,.settings-people-list,.person-button,.person-heading) {
+ overflow:visible!important;overscroll-behavior:auto;touch-action:pan-y pinch-zoom;
+}
