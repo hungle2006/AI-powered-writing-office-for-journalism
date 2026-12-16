@@ -10,7 +10,7 @@ const offlineReady=w=>readyNodes(w).filter(n=>offlineTools.has(n.tool)&&n.attemp
 let offlinePreview=false,recoveryDraft=null,preparedRoleContext=false,preparedSkills=false,preparedHandoff=false;
 const excerptSelections=new Map();let preparedSpans={};
 let owner=null,projects=[],project=null,current=null,prepared=[],busy=false,memories=[],memory=null,download=null,clock=null,catalog=null,decisionStatus=null,controlBusy=false;
-let workflowSummaries=new Map();
+let workflowSummaries=new Map(),pollInFlight=false;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('office-harness'):null;
 const message=x=>$('status').textContent=x;
 const paneButtons=[...document.querySelectorAll('[data-hr-pane]')];
@@ -444,27 +444,30 @@ function render(){
  }
  schedulePoll();controls();
 }
-function schedulePoll(){
+const canPoll=()=>owner&&!document.hidden&&!$('panel-run').hidden&&hasProgressingNodes(current);
+function schedulePoll(onReturn=false){
  if(clock!==null)clearTimeout(clock);
  clock=null;
- if(!owner||document.hidden||$('panel-run').hidden||!hasProgressingNodes(current))return;
- // Background ticks are read-only. Never replace a preview/approval or keep
- // polling the list while there is no active workflow being watched.
+ if(pollInFlight||!canPoll())return;
+ // A returning tab reads one active checkpoint immediately. The same timer
+ // and in-flight guard then restore the normal cadence without extra reads.
  clock=setTimeout(async()=>{
   clock=null;
-  if(!owner||!current||document.hidden||$('panel-run').hidden)return;
+  if(!canPoll())return;
   if(busy||controlBusy||prepared.length){schedulePoll();return}
   const shown=current,session=owner;
+  const stillWatching=()=>session===owner&&current===shown&&canPoll()&&!busy&&!controlBusy&&!prepared.length;
+  pollInFlight=true;
   try{
    const {workflow}=await runtime('get',{workflow_id:shown.workflow_id});
-   if(session!==owner||current!==shown||busy||controlBusy||prepared.length||document.hidden||$('panel-run').hidden)return;
+   if(!stillWatching())return;
    if(!samePollView(shown,workflow)){
     setCurrent(workflow);render();
    }
   }catch(e){
-   if(session===owner&&current===shown&&!busy&&!controlBusy)message(e.message);
-  }finally{schedulePoll()}
- },30000);
+   if(stillWatching())message(e.message);
+  }finally{pollInFlight=false;schedulePoll()}
+ },onReturn?0:30000);
 }
 async function refreshCurrent(){if(current){setCurrent((await runtime('get',{workflow_id:current.workflow_id})).workflow);render()}await loadList()}
 async function prepare(nodes,offline=false){
@@ -636,5 +639,5 @@ async function start(){
  message('Đã đăng nhập · Các bước AI dùng Free Only.');controls();
 }
 $('refresh').onclick=()=>locked(async()=>{if(!owner)await start();else await refreshCurrent()});
-document.addEventListener('visibilitychange',()=>{clearPrepared();schedulePoll()});window.addEventListener('pagehide',()=>{clearTimeout(clock);channel?.close();entry=null;owner=null;current=null;prepared=[]});
+document.addEventListener('visibilitychange',()=>{clearPrepared();schedulePoll(!document.hidden)});window.addEventListener('pagehide',()=>{clearTimeout(clock);channel?.close();entry=null;owner=null;current=null;prepared=[]});
 start().catch(e=>message(e.message));
