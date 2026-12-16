@@ -30,7 +30,23 @@ let browser;try{
  await page.route('**/*',route=>{if(!route.request().url().startsWith(origin+'/')){external.push(route.request().url());return route.abort()}return route.continue()});
  await page.goto(origin+'/downloads.html');await page.locator('#downloads-auth').waitFor({state:'visible'});assert.equal(await page.locator('#downloads-content').isVisible(),false);
  mode='authenticated';await page.locator('#downloads-refresh').click();await page.locator('#downloads-content').waitFor({state:'visible'});assert.equal(await page.locator('#desktop-download a').textContent(),'Tải Desktop cho Windows ↓');assert.equal(await page.locator('#desktop-download a').count(),1);assert.equal(await page.locator('#download-list,#run-list,#download-filter,#downloads-next').count(),0);assert.equal(await page.locator('#desktop-integrity').count(),1);
- await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ for(const width of [1366,390]){
+  await page.setViewportSize({width,height:900});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  const polish=await page.evaluate(()=>{
+   const read=el=>{const s=getComputedStyle(el);return {fill:s.backgroundColor,radius:s.borderRadius,left:s.borderLeftWidth,shadow:s.boxShadow}};
+   return {kickers:document.querySelectorAll('.page-heading .eyebrow,.desktop-copy .eyebrow,.desktop-requirements .eyebrow').length,
+    metadata:[...document.querySelectorAll('#desktop-release-meta > div')].map(read),requirements:read(document.querySelector('.desktop-requirements')),
+    integrity:read(document.querySelector('#desktop-integrity'))};
+  });
+  assert.equal(polish.kickers,0);assert.equal(polish.metadata.length,3);
+  assert.ok([...polish.metadata,polish.requirements,polish.integrity].every(v=>v.fill==='rgba(0, 0, 0, 0)'&&v.radius==='0px'&&v.shadow==='none'),'flat installer sections');
+  assert.ok(polish.metadata.every(v=>v.left==='0px'));
+ }
+ assert.equal(await page.locator('#desktop-version').textContent(),'v0.30.1');
+ await page.locator('#desktop-integrity > summary').click();
+ assert.equal(await page.locator('#desktop-checksum').textContent(),catalog.items[0].digest);
+ await page.locator('#desktop-integrity > summary').click();
  mode='error';await page.locator('#downloads-refresh').click();await page.waitForFunction(()=>document.getElementById('downloads-status').dataset.state==='error');assert.match(await page.locator('#downloads-status').innerText(),/GitHub/);
  mode='anonymous';await page.locator('#downloads-refresh').click();await page.locator('#downloads-auth').waitFor({state:'visible'});assert.equal(await page.locator('#desktop-download a').count(),0);
  mode='authenticated';await page.goto(origin+'/cloud.html');await page.locator('#cloud-downloads').waitFor({state:'visible'});assert.equal(await page.locator('#cloud-downloads a').getAttribute('href'),'./downloads.html');

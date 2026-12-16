@@ -5,7 +5,7 @@
 /* Keep the installer first and technical details optional. */
 .desktop-card{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px}
 .desktop-copy,.desktop-requirements{min-width:0}
-.desktop-requirements{align-self:start;padding:20px;border:1px solid #ffffff24;border-radius:14px;background:#10172c80}
+.desktop-requirements{align-self:start;padding:4px 0 4px 20px;border:0;border-radius:0;background:transparent}
 .desktop-requirements h3{font-size:18px;margin:0}
 .desktop-requirements p:not(.eyebrow){margin:8px 0 0;color:var(--muted);font-size:13px}
 .desktop-requirements .release-note{padding-top:12px;border-top:1px solid #ffffff24}
@@ -14,10 +14,10 @@
 .download-status[data-state=error]{border-color:#ffc6be65}
 .primary-link{min-height:44px;text-align:center}
 .primary-link:hover{filter:brightness(1.08)}
-#desktop-integrity{margin-top:16px;max-width:36rem;color:#c5cee5;border:1px solid #ffffff24;border-radius:10px}
-#desktop-integrity summary{cursor:pointer;padding:12px;font-size:13px;min-height:44px}
+#desktop-integrity{margin-top:16px;max-width:36rem;color:#c5cee5;border:0;border-top:1px solid #8295b640;border-radius:0}
+#desktop-integrity summary{cursor:pointer;padding:12px 0;font-size:13px;min-height:44px}
 #desktop-integrity summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.integrity-meta{margin:0;padding:12px;border-top:1px solid #ffffff24;font-size:12px}
+.integrity-meta{margin:0;padding:12px 0;border-top:1px solid #ffffff24;font-size:12px}
 .integrity-meta dt:not(:first-child){margin-top:8px}
 .integrity-meta dd{margin:3px 0 0;color:#f0f2fa;overflow-wrap:anywhere}
 #desktop-checksum{font-size:12px}
@@ -39,9 +39,16 @@
  margin:var(--space-4,16px) 0;padding:0
 }
 .desktop-release-meta>div{
- min-width:0;padding:var(--space-3,12px);border:1px solid var(--studio-border,#576f93);
- border-radius:var(--radius-sm,8px);background:#10172c80
+ min-width:0;padding:10px 0;border:0;border-radius:0;background:transparent;
+ border-block-start:1px solid #8295b640
 }
 .desktop-release-meta dt{color:var(--studio-muted,#bac9e0);font-size:.75rem;line-height:1.4}
 .desktop-release-meta dd{margin:3px 0 0;color:var(--studio-ink,#eff4ff);font-weight:650;font-size:.9rem;overflow-wrap:anywhere}
 @media(max-width:480px){.desktop-release-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Single installer surface, with plain metadata and technical disclosure. */
+body.studio-shell-v2[data-office-palette="downloads"] .desktop-copy{padding-inline-start:0;}
+body.studio-shell-v2[data-office-palette="downloads"] .desktop-copy::before{content:none;}
+@media(max-width:800px){
+ body.studio-shell-v2[data-office-palette="downloads"] .desktop-requirements{padding:14px 0 0;border:0;border-block-start:1px solid #8295b640;}
+}

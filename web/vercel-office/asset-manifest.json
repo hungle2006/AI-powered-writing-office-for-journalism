@@ -308,13 +308,13 @@
     },
     {
       "path": "downloads.css",
-      "size": 6403,
-      "sha1": "297e33ca28bf3a0bb2ebc2646b697ad0e372cda2"
+      "size": 6814,
+      "sha1": "b28996e5e00836de29ab986d02ef1507a610a580"
     },
     {
       "path": "downloads.html",
-      "size": 4812,
-      "sha1": "822b31a6a76dabc968eeaa3a583cdfef9a9cc978"
+      "size": 4681,
+      "sha1": "67448c7aa1e69a65f734e120dce813cf05375ba1"
     },
     {
       "path": "downloads.mjs",
