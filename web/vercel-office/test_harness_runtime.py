@@ -1032,6 +1032,21 @@ class Harness(unittest.TestCase):
   self.assertEqual(quality['evidence_packet']['items'][0]['excerpt'],'A sample contained 12 observations.')
   self.assertEqual(len(self.invocations),1)
 
+ def test_unfinished_draft_cannot_be_opened_as_a_scientific_review(self):
+  wf=self.create([{'id':'draft','role':'mia','kind':'model','instruction':'Write a fixture draft'},
+                  {'id':'review','role':'eva','kind':'tool','tool':'review','deps':['draft']}])
+  draft=next(n for n in wf['nodes'] if n['task_id']=='draft')
+  self.assertIsNone(draft['result'])
+  for action in ('quality','repair_preview'):
+   with self.subTest(action=action):
+    with self.assertRaises(account.Problem) as blocked:
+     self.api(action,workflow_id=self.wid,review_id='draft')
+    self.assertEqual(blocked.exception.status,409)
+    self.assertEqual(str(blocked.exception),'Select a saved completed scientific review')
+  after=self.api('get',workflow_id=self.wid)['workflow']
+  self.assertEqual(after,wf)
+  self.assertEqual(self.invocations,[])
+
  def test_scoped_revision_real_sql_and_gateway_recovery_without_replay(self):
   from scientific_revision import text_hash
   self.create([{'id':'source','role':'kai','kind':'tool','tool':'evidence','parameters':{'query':'sample'}},

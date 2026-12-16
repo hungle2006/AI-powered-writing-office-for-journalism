@@ -92,16 +92,24 @@ def excerpt_context(workflow, draft, context, deps, selection):
 
 def review_snapshot(workflow, review_id):
     review = next((n for n in workflow['nodes'] if n['task_id'] == review_id), None)
-    require(review and (review['tool'] == 'review' or review.get('result', {}).get('revision')) and review['state'] == 'completed'
-            and isinstance(review.get('result'), dict), 'Select a saved completed scientific review', 409)
-    drafts = [review] if review.get('result', {}).get('revision') else [n for n in workflow['nodes'] if n['task_id'] in review['input']['deps'] and n['kind'] == 'model'
-              and n['state'] == 'completed' and isinstance(n.get('result', {}).get('text'), str)]
+    saved = review.get('result') if review else None
+    unavailable = 'Select a saved completed scientific review'
+    require(review and review['state'] == 'completed' and isinstance(saved, dict), unavailable, 409)
+    revised = bool(saved.get('revision'))
+    require(review['tool'] == 'review' or revised, unavailable, 409)
+    drafts = [review] if revised else [
+        n for n in workflow['nodes'] if n['task_id'] in review['input']['deps'] and n['kind'] == 'model'
+        and n['state'] == 'completed' and isinstance(n.get('result'), dict)
+        and isinstance(n['result'].get('text'), str)]
     require(len(drafts) == 1, 'Review must bind exactly one completed model draft', 409)
-    draft = drafts[0]; text = draft['result']['text']; science = review['result'].get('scientific', {})
-    require(science.get('citation_audit', {}).get('claim_audit', {}).get('draft_sha256') == text_hash(text),
+    draft = drafts[0]
+    text, science = draft['result'].get('text'), saved.get('scientific')
+    citation = science.get('citation_audit') if isinstance(science, dict) else None
+    claims = citation.get('claim_audit') if isinstance(citation, dict) else None
+    require(isinstance(text, str) and isinstance(claims, dict) and claims.get('draft_sha256') == text_hash(text),
             'Saved review does not match this exact draft; run a new review', 409)
     quality = quality_report(text, science, draft_id=draft['task_id'], checkpoint_id=review_id,
-                             checkpoint_sha256=digest(review['result']))
+                             checkpoint_sha256=digest(saved))
     return {'workflow_version': workflow['version'], 'draft_id': draft['task_id'], 'draft_version': draft['version'],
             'review_id': review_id, 'review_version': review['version'], 'quality': quality,
             'paragraphs': paragraphs(text), 'evidence_packet': evidence_packet(workflow, draft)}
