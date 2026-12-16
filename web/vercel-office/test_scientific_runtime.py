@@ -360,6 +360,23 @@ class ScientificRuntimeTests(unittest.TestCase):
                 self.assertEqual(tokens.call_count, count)
                 sources.assert_called_once_with(project)
 
+    def test_evidence_only_fingerprints_returned_hits_with_stable_ties(self):
+        import scientific_runtime as runtime
+
+        text = "Café. Café."
+        project = {"sources": [{"title": f"Source {i}", "text": text} for i in range(1, 13)]}
+        digest = runtime.fingerprint(text)
+        with patch.object(runtime, "fingerprint", wraps=runtime.fingerprint) as fingerprint:
+            hits = runtime.retrieve(project, "café")
+        expected_order = [(f"S{i}", start, end) for i in (1, 10, 11, 12, 2)
+                          for start, end in ((0, 5), (6, 11))]
+        self.assertEqual([(h["source_id"], h["start"], h["end"]) for h in hits], expected_order)
+        for hit, (ident, start, end) in zip(hits, expected_order):
+            self.assertEqual(hit["evidence_id"], "ev-" + runtime.fingerprint(f"{ident}:{digest}:{start}:{end}"))
+            self.assertEqual(hit["source_sha256"], digest)
+            self.assertEqual(hit["text"], text[start:end])
+        self.assertEqual(fingerprint.call_count, 12 + len(hits))
+
     def test_stats(self):
         r=self.invoke("statistics",values=[1,2,3])
         self.assertEqual(r["mean"],2)
