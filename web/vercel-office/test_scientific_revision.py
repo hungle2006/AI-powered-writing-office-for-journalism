@@ -119,3 +119,34 @@ class SourceExcerptCoordinates(unittest.TestCase):
                 self.assertEqual(projected["text"], row["excerpt"])
                 self.assertEqual(dependency["result_sha256"], source_digest)
                 self.assertEqual(digest(source["result"]), source_digest)
+
+    def test_evidence_packet_hashes_only_emitting_checkpoints_once_per_projection(self):
+        from unittest.mock import patch
+        from harness_contract import digest
+        from scientific_factory import evidence_packet
+
+        def source(task_id, excerpts):
+            return {"task_id": task_id, "tool": "evidence", "state": "completed", "kind": "tool",
+                    "version": 2, "result": {"scientific": {"matches": [
+                        {"evidence_id": f"{task_id}-{i}", "text": text}
+                        for i, text in enumerate(excerpts)]}}}
+
+        first = source("first", ["Mẫu 12 🧪.", "Mẫu 13.", "  "])
+        second = source("second", ["Unchanged excerpt."])
+        empty = source("empty", ["   "])
+        draft = {"task_id": "draft", "input": {"deps": ["first", "second", "empty"]}}
+        workflow = {"nodes": [second, first, empty], "project_id": "project", "workflow_id": "workflow"}
+        original = digest(first["result"])
+        with patch("scientific_factory.digest", wraps=digest) as hashed:
+            before = evidence_packet(workflow, draft)["items"]
+            self.assertEqual([c.args[0] for c in hashed.call_args_list], [first["result"], second["result"]])
+        self.assertEqual([row["checkpoint_sha256"] for row in before],
+                         [original, original, digest(second["result"])])
+        self.assertEqual(before[0]["excerpt_sha256"], text_hash("Mẫu 12 🧪."))
+
+        first["result"] = {**first["result"], "receipt_revision": 1}
+        after = evidence_packet(workflow, draft)["items"]
+        self.assertEqual(after[0]["checkpoint_sha256"], digest(first["result"]))
+        self.assertNotEqual(after[0]["checkpoint_sha256"], original)
+        self.assertEqual(after[0]["excerpt_sha256"], before[0]["excerpt_sha256"])
+        self.assertEqual(after[-1], before[-1])
