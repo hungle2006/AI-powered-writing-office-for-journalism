@@ -48,8 +48,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 15562,
-      "sha1": "7f5e34076dcef166da88727876bc2048a1b3268c"
+      "size": 15425,
+      "sha1": "59df838837a8c880845cf8557b394fb332afd1ed"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -383,8 +383,8 @@
     },
     {
       "path": "glassy-studio.css",
-      "size": 180731,
-      "sha1": "bc353ad80fb1c9a26a26ff9aa633fc58f1f05c7b"
+      "size": 180592,
+      "sha1": "4f62eb1c5031e833bbea4c286a689301438c3c23"
     },
     {
       "path": "glassy-ui.mjs",
@@ -523,8 +523,8 @@
     },
     {
       "path": "live-ai.css",
-      "size": 6670,
-      "sha1": "9e3ecfcb3f368e78cd4a2a09de0e753cd46899c3"
+      "size": 6973,
+      "sha1": "660e50b85277986151de4aa694e53fd6edde9fa7"
     },
     {
       "path": "live-ai.mjs",
@@ -628,8 +628,8 @@
     },
     {
       "path": "settings-studio.css",
-      "size": 50105,
-      "sha1": "e0189eac6fc0fec7c24831600da1a2c7f510f440"
+      "size": 51248,
+      "sha1": "11778fa43c8418086c5124fbb4b92afb84009d5f"
     },
     {
       "path": "settings-studio.mjs",
@@ -688,8 +688,8 @@
     },
     {
       "path": "studio-editorial.css",
-      "size": 8451,
-      "sha1": "44a4757e678663856ec82352f8e6c8b1f609671f"
+      "size": 8165,
+      "sha1": "5dc58d180a6f9cefc37a9860f7cc0331595032ec"
     },
     {
       "path": "studio-icons.css",

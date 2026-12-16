@@ -42,6 +42,16 @@ try{
   });
   await page.goto(origin+'/ai-settings.html',{waitUntil:'load'});
   await page.waitForFunction(()=>!document.getElementById('primary-provider').disabled);
+  const settingsPolish=await page.evaluate(()=>{
+   const css=s=>getComputedStyle(document.querySelector(s));
+   const people=css('.settings-people'),main=css('.main-connection');
+   return {kickers:document.querySelectorAll('.settings-page-heading .eyebrow,.live-ai-kicker').length,peopleTop:people.borderTopWidth,peopleLeft:people.borderLeftWidth,mainShadow:main.boxShadow,backupShadow:css('.backup-connection').boxShadow,vault:css('#vault-card').backgroundColor,status:css('.live-ai-status').backgroundColor,notes:[...document.querySelectorAll('.live-ai-field > small')].map(el=>parseFloat(getComputedStyle(el).fontSize))};
+  });
+  assert.equal(settingsPolish.kickers,0);
+  assert.equal(settingsPolish.peopleTop,settingsPolish.peopleLeft);
+  assert.equal(settingsPolish.mainShadow,'none');assert.equal(settingsPolish.backupShadow,'none');
+  assert.equal(settingsPolish.vault,'rgba(0, 0, 0, 0)');assert.equal(settingsPolish.status,'rgba(0, 0, 0, 0)');
+  assert.ok(settingsPolish.notes.length===2&&settingsPolish.notes.every(n=>n>=13));
   const fallback=page.locator('#fallback-details');
   assert.equal(await fallback.getAttribute('open'),null);
   for(const scheme of ['light','dark']){

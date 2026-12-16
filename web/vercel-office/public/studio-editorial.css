@@ -65,12 +65,6 @@ html body.studio-shell-v2.editorial-studio #writing-panel .draft-heading {
   border-block-end:1px solid #536783;
 }
 .studio-shell-v2 #writing-panel .draft-heading :is(h2,p){overflow-wrap:anywhere;}
-html body.studio-shell-v2.settings-studio .settings-detail .main-connection {
-  border-inline-start:3px solid var(--editorial-mark)!important;
-}
-html body.studio-shell-v2.settings-studio .settings-detail .backup-connection:not([open]) {
-  background:var(--editorial-quiet)!important;
-}
 html body.studio-shell-v2.agent-studio #agent-auth .agent-mode-list > li > a:hover {
   background:#25374f;
 }
