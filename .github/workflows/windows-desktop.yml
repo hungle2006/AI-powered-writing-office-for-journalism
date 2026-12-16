@@ -4,7 +4,7 @@ on:
     branches: ['main']
     paths: ['desktop/ui/**', 'desktop/src-tauri/**', 'desktop/prepare.py', 'desktop/package.json', 'web/vercel-office/public/evidence-review-core.mjs', 'web/vercel-office/public/hybrid-core.mjs', 'scripts/desktop_build_metadata.py']
   pull_request:
-    paths: ['.github/workflows/windows-desktop.yml', 'desktop/test_installer_smoke.ps1']
+    paths: ['.github/workflows/windows-desktop.yml', 'desktop/test_installer_smoke.ps1', 'web/vercel-office/desktop-release.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,6 +45,10 @@ jobs:
       - name: Install and start the packaged desktop app
         shell: pwsh
         run: ./test_installer_smoke.ps1
+      - name: Install and start the currently pinned download
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: ./test_installer_smoke.ps1 -Published
       - uses: actions/upload-artifact@v4
         with:
           name: ai-writing-office-windows-x64-research-preview

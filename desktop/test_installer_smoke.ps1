@@ -1,3 +1,5 @@
+param([switch]$Published)
+
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or
     $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not $env:RUNNER_TEMP) {
@@ -15,14 +17,37 @@ function Invoke-BoundedProcess([string]$File, [string]$Arguments, [int]$Timeout)
     }
 }
 
-$release = Join-Path $PSScriptRoot 'src-tauri/target/release'
-$installers = @(Get-ChildItem -LiteralPath (Join-Path $release 'bundle/nsis') -File -Filter '*.exe')
-if ($installers.Count -ne 1) { throw 'Expected one built NSIS installer.' }
-$installer = $installers[0].FullName
 $name = 'ai-writing-office-desktop.exe'
 $install = Join-Path $env:RUNNER_TEMP ('office-nsis-' + [Guid]::NewGuid().ToString('N'))
 $appPath = Join-Path $install $name
 if (Test-Path -LiteralPath $install) { throw 'Expected a fresh install directory.' }
+
+if ($Published) {
+    # Test only the public artifact pinned by Downloads; never resolve latest.
+    $pinPath = Join-Path $PSScriptRoot '../web/vercel-office/desktop-release.json'
+    $pin = Get-Content -LiteralPath $pinPath -Raw | ConvertFrom-Json
+    if ($pin.schema -cne 'office.desktop-release.v1' -or $pin.platform -cne 'windows-x64' -or
+        $pin.tag -cnotmatch '^build-[0-9]+-[0-9]+-[a-f0-9]{12}$' -or
+        $pin.name -cnotmatch '^installer-[0-9]+-AI-Writing-Office-Desktop_[0-9.]+_x64-setup\.exe$' -or
+        $pin.sha256 -cnotmatch '^[a-f0-9]{64}$' -or $pin.size_bytes -lt 100000 -or $pin.size_bytes -gt 150000000) {
+        throw 'The published Windows installer pin is invalid.'
+    }
+    $url = 'https://github.com/hungle2006/AI-powered-writing-office-for-journalism/releases/download/' + $pin.tag + '/' + $pin.name
+    if ($pin.download_url -cne $url) { throw 'Installer URL does not match its pin.' }
+    $installer = "$install-download.exe"
+    & curl.exe --fail --silent --show-error --location --max-redirs 3 --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize $pin.size_bytes --output $installer -- $url
+    if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $installer).Length -ne $pin.size_bytes -or
+        (Get-FileHash -LiteralPath $installer).Hash -ine $pin.sha256) {
+        throw 'Published installer download did not match the pinned size and SHA-256; no executable was run.'
+    }
+    Write-Host "Verified published Windows installer $($pin.tag), SHA-256 $($pin.sha256)."
+}
+else {
+    $release = Join-Path $PSScriptRoot 'src-tauri/target/release'
+    $installers = @(Get-ChildItem -LiteralPath (Join-Path $release 'bundle/nsis') -File -Filter '*.exe')
+    if ($installers.Count -ne 1) { throw 'Expected one built NSIS installer.' }
+    $installer = $installers[0].FullName
+}
 
 # Tauri patches the PE for NSIS, then restores the raw Cargo binary.
 # Compare with the payload from this exact installer, not the raw EXE.
