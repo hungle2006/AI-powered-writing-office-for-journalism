@@ -34,6 +34,10 @@ def handoffs(owner, workflow, receiver):
     prepare transition itself changes those fields.
     """
     nodes = {n['task_id']: n for n in workflow['nodes']}
+    return _handoffs(owner, workflow, receiver, nodes, {})
+
+
+def _handoffs(owner, workflow, receiver, nodes, fingerprints):
     require(nodes.get(receiver['task_id']) == receiver, 'Receiver outside workflow', 409)
     messages = []
     for key in receiver['input']['deps']:
@@ -41,7 +45,10 @@ def handoffs(owner, workflow, receiver):
         require(source is not None, 'Handoff dependency unavailable', 409)
         if source['state'] != 'completed' or not isinstance(source.get('result'), dict):
             continue
-        sha = digest(source['result'])
+        # A completed source may feed several receivers in this same snapshot.
+        if key not in fingerprints:
+            fingerprints[key] = digest(source['result'])
+        sha = fingerprints[key]
         message_id = str(uuid.uuid5(uuid.UUID(workflow['workflow_id']),
             'handoff:' + owner + ':' + key + ':' + str(source['version']) + ':' + sha + ':' + receiver['task_id']))
         messages.append({
@@ -67,6 +74,8 @@ def session_report(owner, workflow, role=None):
     require(role is None or role in ROLE_IDS, 'Unknown session Agent')
     selected = [n for n in workflow['nodes'] if role is None or n['role'] == role]
     agents = [r for r in ROLE_IDS if any(n['role'] == r for n in selected)]
+    nodes = {n['task_id']: n for n in workflow['nodes']}
+    fingerprints = {}
     return {
         'schema': 'office.agent-sessions.v1', 'project_id': workflow['project_id'],
         'workflow_id': workflow['workflow_id'], 'workflow_version': workflow['version'],
@@ -75,7 +84,7 @@ def session_report(owner, workflow, role=None):
                                  'dependencies': n['input']['deps']} for n in selected if n['role'] == r]}
                      for r in agents],
         'inbox': [{**m, 'receiver_state': n['state'], 'receiver_version': n['version']}
-                  for n in selected for m in handoffs(owner, workflow, n)],
+                  for n in selected for m in _handoffs(owner, workflow, n, nodes, fingerprints)],
         'recovery': 'rebuild from existing owner-scoped DAG and checkpoints; no replay',
         'limits': {'tasks': 24, 'agents': 12, 'parallel': 2, 'automatic_dispatch': False},
     }

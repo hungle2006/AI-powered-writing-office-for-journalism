@@ -1855,3 +1855,34 @@ class ToolAdviceParser(unittest.TestCase):
   result['diagnostic']['tool_advice']['allowed_tools']=['review']
   self.assertEqual(from_checkpoint(result,['evidence'])['status'],'not_available')
   self.assertEqual(from_checkpoint(result,['review'])['status'],'suggested')
+
+
+class SessionProjectionTests(unittest.TestCase):
+    def test_single_checkpoint_hash_per_report_and_no_cross_report_cache(self):
+        import harness_context as context
+
+        source = {'task_id': 'source', 'role': 'leo', 'version': 2, 'state': 'completed',
+                  'result': {'text': 'Dữ kiện nguồn. ' * 100, 'verification': 'fixture'},
+                  'input': {'deps': []}}
+        receivers = [
+            {'task_id': f'draft-{i}', 'role': 'mia', 'version': 1, 'state': 'pending',
+             'kind': 'model', 'input': {'deps': ['source']}}
+            for i in range(23)
+        ]
+        workflow = {'workflow_id': str(uuid.uuid4()), 'project_id': PID, 'version': 1,
+                    'goal': 'Fixture only', 'nodes': [source, *receivers]}
+        expected = [context.handoffs(OWNER, workflow, receiver)[0] for receiver in receivers]
+        with patch('harness_context.digest', wraps=context.digest) as digest:
+            report = context.session_report(OWNER, workflow, 'mia')
+        digest.assert_called_once_with(source['result'])
+        self.assertEqual(report['inbox'], [
+            {**message, 'receiver_state': 'pending', 'receiver_version': 1}
+            for message in expected
+        ])
+        self.assertEqual(len({message['message_id'] for message in report['inbox']}), 23)
+        original = report['inbox'][0]['message_id']
+        source['result'] = {**source['result'], 'text': 'Revised fixture only'}
+        revised = context.session_report(OWNER, workflow, 'mia')
+        self.assertNotEqual(revised['inbox'][0]['message_id'], original)
+        self.assertEqual(revised['inbox'][0]['provenance']['checkpoint_sha256'],
+                         context.digest(source['result']))
