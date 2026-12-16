@@ -87,6 +87,19 @@ let browser;try{
  assert.equal(await page.locator('.incoming .map-node').count(),4);
  assert.equal(await page.locator('.outgoing .map-node').count(),4);
  assert.equal(await page.locator('.outgoing .map-node').first().locator('.node-kind').innerText(),'Trích xuất');
+ const polish=await page.evaluate(()=>{
+   const read=el=>{const s=getComputedStyle(el);return {fill:s.backgroundColor,image:s.backgroundImage,radius:s.borderRadius,top:s.borderTopWidth,left:s.borderLeftWidth,style:s.borderTopStyle}};
+   return {kicker:document.querySelectorAll('.hero .eyebrow').length,
+    brand:parseFloat(getComputedStyle(document.querySelector('.brand small')).fontSize),
+    focus:parseFloat(getComputedStyle(document.querySelector('.map-focus small')).fontSize),
+    nested:[...document.querySelectorAll('.selected-card,#map,.map-lane,.map-focus')].map(read),
+    nodes:[...document.querySelectorAll('.map-node')].map(el=>({...read(el),inferred:el.classList.contains('inferred'),size:parseFloat(getComputedStyle(el.querySelector('.node-kind')).fontSize)})),
+    backgrounds:[document.body,document.querySelector('.hero'),document.querySelector('#map')].map(el=>getComputedStyle(el).backgroundImage)};
+ });
+ assert.equal(polish.kicker,0);assert.ok(polish.brand>=12&&polish.focus>=13);
+ assert.ok(polish.nested.every(s=>s.fill==='rgba(0, 0, 0, 0)'&&s.image==='none'&&s.radius==='0px'));
+ assert.ok(polish.nodes.every(n=>n.top===n.left&&n.size>=12&&n.style===(n.inferred?'dashed':'solid')));
+ assert.ok(polish.backgrounds.every(s=>!s.includes('radial-gradient')));
  for(const width of [320,390,768,1024,1366]){
    await page.setViewportSize({width,height:844});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Graphify diagram overflow at '+width);
