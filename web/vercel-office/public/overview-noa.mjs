@@ -8,6 +8,8 @@ function mount(canvas) {
   const palette = ['245,209,235', '178,231,213', '255,152,217'];
   let points, width = 0, height = 0, dpr = 1, raf = 0, previous = 0;
   let visible = false, loading = false, elapsed = 0, yaw = -.13, pitch = 0, targetX = -.13, targetY = 0;
+  let pointer = null;
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
   function schedule() {
     if (visible && !document.hidden && points && width && height && !raf) raf = requestAnimationFrame(draw);
@@ -50,6 +52,8 @@ function mount(canvas) {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     canvas.dataset.noa = settled ? 'ready' : 'forming';
+    canvas.dataset.noaYaw = yaw.toFixed(4);
+    canvas.dataset.noaPitch = pitch.toFixed(4);
     if (!settled || (!reduced.matches && (Math.abs(yaw - targetX) + Math.abs(pitch - targetY) > .002))) schedule();
     else previous = 0;
   }
@@ -62,27 +66,43 @@ function mount(canvas) {
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    aim();
     schedule();
   }
 
-  function pointAt(event) {
-    if (reduced.matches || !width || !height) return;
+  // All pointer coordinates are viewport-relative, even over other cards,
+  // navigation and controls. Scroll/resize re-evaluates the portrait position.
+  function aim() {
+    if (reduced.matches || !visible || !pointer || !width || !height) return;
     const r = canvas.getBoundingClientRect();
-    targetX = Math.max(-.42, Math.min(.42, ((event.clientX - r.left) / width - .5) * .84));
-    targetY = Math.max(-.21, Math.min(.21, ((event.clientY - r.top) / height - .5) * .42));
+    const dx = pointer.x - (r.left + r.width * .5);
+    const dy = pointer.y - (r.top + r.height * .38);
+    targetX = clamp(Math.atan2(dx, Math.max(180, innerWidth * .46)), -.62, .62);
+    targetY = clamp(Math.atan2(dy, Math.max(160, innerHeight * .58)), -.27, .27);
     schedule();
   }
-  function center() { targetX = -.13; targetY = 0; schedule(); }
-  canvas.addEventListener('pointermove', pointAt, {passive:true});
-  canvas.addEventListener('pointerdown', pointAt, {passive:true});
-  canvas.addEventListener('pointerleave', center);
-  canvas.addEventListener('pointercancel', center);
-  document.addEventListener('visibilitychange', schedule);
+  function pointAt(event) {
+    if (reduced.matches || !event.isPrimary || event.pointerType === 'touch' && event.type === 'pointermove') return;
+    pointer = {x: event.clientX, y: event.clientY};
+    aim();
+  }
+  function center() { pointer = null; targetX = -.13; targetY = 0; schedule(); }
+  window.addEventListener('pointermove', pointAt, {passive:true,capture:true});
+  window.addEventListener('pointerdown', pointAt, {passive:true,capture:true});
+  window.addEventListener('pointerout', event => {
+    if (!event.relatedTarget && event.pointerType !== 'touch') center();
+  }, {passive:true});
+  window.addEventListener('pointerup', event => { if (event.pointerType === 'touch') center(); }, {passive:true});
+  window.addEventListener('pointercancel', center, {passive:true});
+  window.addEventListener('blur', center);
+  window.addEventListener('scroll', aim, {passive:true,capture:true});
+  document.addEventListener('visibilitychange', () => { if (document.hidden) center(); else schedule(); });
   reduced.addEventListener('change', center);
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     if (!visible) { previous = 0; return; }
+    aim();
     if (!loading) {
       loading = true;
       import('./noa-point-data.mjs').then(({noaPoints}) => {
