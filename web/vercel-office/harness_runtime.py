@@ -534,7 +534,7 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
    row=next((m for m in rows if m['memory_id']==key),None)
    require(row is not None and session_visible(row) and (not row.get('agent_id') or row['agent_id']==node['role']),'Memory missing, expired or scoped to another Agent',409)
    memory.append({k:row.get(k) for k in ('memory_id','scope','title','content','version','provenance')})
- context={'project':{'id':wf['project_id'],'revision':p['revision'],'topic':p.get('topic'),'source_ids':['S'+str(i+1) for i in range(len(p.get('sources',[])))]},'goal':wf['goal'],'instruction':spec['instruction'],'agent_id':node['role'],'dependencies':[{'task_id':n['task_id'],'result_sha256':digest(n['result']),'result':n['result']} for n in deps],'selected_memory':memory}
+ context={'project':{'id':wf['project_id'],'revision':p['revision'],'topic':p.get('topic'),'source_ids':['S'+str(i+1) for i in range(len(p.get('sources',[])))]},'goal':wf['goal'],'instruction':spec['instruction'],'agent_id':node['role'],'dependencies':[] if excerpt_selection else [{'task_id':n['task_id'],'result_sha256':digest(n['result']),'result':n['result']} for n in deps],'selected_memory':memory}
  model_deps=deps
  if excerpt_selection:context,model_deps=factory.excerpt_context(wf,node,context,deps,excerpt_selection)
  handoff=harness_context.handoffs(owner,wf,node) if use_handoff else None

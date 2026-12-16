@@ -239,6 +239,7 @@ class StatisticalGate(unittest.TestCase):
 
 class SourceExcerptCoordinates(unittest.TestCase):
     def test_selection_projects_only_known_source_offsets(self):
+        from unittest.mock import patch
         from harness_contract import digest
         from scientific_factory import evidence_packet, excerpt_context, excerpt_options
 
@@ -274,7 +275,9 @@ class SourceExcerptCoordinates(unittest.TestCase):
                 self.assertEqual(row["excerpt_sha256"], text_hash(row["excerpt"]))
                 self.assertEqual(row["selection"], selection)
                 self.assertEqual(row["checkpoint_sha256"], source_digest)
-                context, _ = excerpt_context(workflow, draft, {}, [source], [selection])
+                with patch("scientific_factory.digest", wraps=digest) as hashed:
+                    context, _ = excerpt_context(workflow, draft, {}, [source], [selection])
+                self.assertEqual(sum(c.args[0] is source["result"] for c in hashed.call_args_list), 1)
                 dependency, = context["dependencies"]
                 projected, = dependency["result"]["scientific"]["matches"]
                 self.assertEqual((projected["start"], projected["end"]), expected)
