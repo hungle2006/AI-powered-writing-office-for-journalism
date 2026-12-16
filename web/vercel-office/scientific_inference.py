@@ -58,9 +58,45 @@ def kruskal_wallis(data, sample):
                                  "Omnibus only: no pairwise, causal or study-design conclusion."})
 
 
+def group_f(groups):
+    n=sum(map(len,groups));k=len(groups);means=[statistics.mean(g) for g in groups]
+    grand=math.fsum(len(g)*m for g,m in zip(groups,means))/n
+    between=math.fsum(len(g)*(m-grand)**2 for g,m in zip(groups,means))
+    within=math.fsum((v-m)**2 for g,m in zip(groups,means) for v in g)
+    require(within>0,"Zero within-group variation")
+    d1=k-1;d2=n-k;f=(between/d1)/(within/d2)
+    require(math.isfinite(f),"Numerical range exceeded")
+    return f, d1, d2, between, within
+
+
+def levene_median(data, sample):
+    groups = data.get("groups")
+    require(data.keys() == {"method", "groups"}, "Levene accepts groups only")
+    require(isinstance(groups, list) and 2 <= len(groups) <= 10,
+            "Levene requires 2–10 independent groups")
+    require(all(isinstance(g, list) and len(g) >= 3 for g in groups),
+            "Levene requires at least three observations per group")
+    require(sum(map(len, groups)) <= 3000, "Levene sample budget exceeded")
+    deviations = []
+    for group in groups:
+        values = sample(group)
+        midpoint = statistics.median(values)
+        deviations.append([abs(v - midpoint) for v in values])
+    f, d1, d2, _, _ = group_f(deviations)
+    return finite({"method": "levene_median_brown_forsythe", "f": f,
+                   "df_between": d1, "df_within": d2,
+                   "p_value": tail_beta(d2/2, d1/2, d2/(d2+d1*f)),
+                   "n_groups": len(deviations), "group_sizes": list(map(len, deviations)),
+                   "limitation": "Tests differences in spread across independent groups. "
+                                 "A large p-value does not establish equal variances. "
+                                 "No automatic choice of another test or study-design conclusion."})
+
+
 def infer(data,sample):
     method=data["method"]
     try:
+        if method=="levene_median":
+            return levene_median(data,sample)
         if method=="kruskal_wallis":
             return kruskal_wallis(data,sample)
         if method=="chi_square":
@@ -83,13 +119,7 @@ def infer(data,sample):
             require(isinstance(groups,list) and 2<=len(groups)<=10,"ANOVA requires 2–10 groups")
             groups=[sample(g) for g in groups]
             require(sum(map(len,groups))<=3000,"ANOVA sample budget exceeded")
-            n=sum(map(len,groups));k=len(groups);means=[statistics.mean(g) for g in groups]
-            grand=math.fsum(len(g)*m for g,m in zip(groups,means))/n
-            between=math.fsum(len(g)*(m-grand)**2 for g,m in zip(groups,means))
-            within=math.fsum((v-m)**2 for g,m in zip(groups,means) for v in g)
-            require(within>0,"Zero within-group variation")
-            d1=k-1;d2=n-k;f=(between/d1)/(within/d2)
-            require(math.isfinite(f),"Numerical range exceeded")
+            f, d1, d2, between, within = group_f(groups)
             return finite({"method":"one_way_anova","f":f,"df_between":d1,"df_within":d2,"p_value":tail_beta(d2/2,d1/2,d2/(d2+d1*f)),
                            "eta_squared":between/(between+within),"limitation":"Assumes independent groups, approximately normal residuals and equal variances; no post-hoc comparisons."})
         x=sample(data.get("values"));y=sample(data.get("paired_values"))

@@ -12,6 +12,7 @@ Baseline: 7a499e1cb98fc05ac37e2cdce0e19532bf8ee217. The existing Statistical Eng
 | Mann–Whitney U | mann_whitney_u | scientific_stats.mann_whitney_u | independent groups, at most 24 observations and 20,000 distinct index allocations; exact two-sided p with tied midranks |
 | Wilcoxon signed-rank | wilcoxon_signed_rank | scientific_stats.wilcoxon_signed_rank | exact two-sided, paired; at most 100 pairs, 2–14 nonzero differences |
 | Kruskal–Wallis | kruskal_wallis | scientific_inference.kruskal_wallis | 3–10 independent groups, at least five observations per group and up to 3,000 pooled; tie-adjusted H, chi-square approximation |
+| Levene (median) | levene_median | scientific_inference.levene_median | 2–10 independent groups, at least three observations per group, up to 3,000 pooled; omnibus F test for spread |
 
 Existing methods are retained: descriptive, paired sign, Pearson, linear regression, paired t, Welch t, ANOVA, chi-square. Cloud and Harness expose explicit method selection; Harness accepts the established paired_values input rather than requiring an unrelated field. The role context compiler preserves Kruskal–Wallis aggregate output and the existing Wilcoxon W, rank sums and pair counts, without raw sample values. All calculations are candidate results subject to scientific review. No algorithm chooses a study design or a test automatically. No output token budget is changed.
 
@@ -32,3 +33,12 @@ not identify which groups differ or prove an experimental design. No post-hoc,
 exact small-sample, or automatic fallback is performed. See the
 [NIST handbook](https://www.itl.nist.gov/div898/handbook/prc/section4/prc41.htm)
 and [SciPy reference and approximation guidance](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.kruskal.html).
+
+
+Median-centered Levene (Brown–Forsythe) applies the same one-way F calculation
+to absolute deviations from each group's median. Undefined zero-variation
+deviations are refused rather than reported as an infinite test statistic.
+The work is bounded by sorting group medians, at most O(N log N) time and O(N)
+storage. A large p-value does not establish equal variances; no automatic
+model or test selection follows. Reference: [NIST](https://www.itl.nist.gov/div898/handbook/eda/section3/eda35a.htm)
+and [SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.levene.html).
