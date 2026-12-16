@@ -542,7 +542,7 @@ body.editorial-studio::before,body.mirror-cloud::before{opacity:.65;background:l
 .editorial-studio .stage #team-toggle,.editorial-studio .studio-dock,.editorial-studio #team-drawer{background:var(--v24-glass);box-shadow:var(--v24-shadow)}
 .editorial-studio .empty-draft::before{content:"";background:linear-gradient(140deg,#fff7e9,#e5c8ae);border-color:#bb987a70;box-shadow:0 5px 15px #5a3a2515}
 .editorial-studio .editor-main label,.editorial-studio .project-entry{color:#35261e}
-.editorial-studio .project-entry[aria-pressed=true]{background:#fff8ee;border-color:#fff8;box-shadow:inset 3px 0 #c45043,0 2px 8px #5838230e;color:#483127}
+.editorial-studio .project-entry[aria-pressed=true]{background:#fff8ee;border-color:#fff8;box-shadow:none;color:#483127}
 .editorial-studio .draft-menu summary,.editorial-studio .about-menu summary{background:#fff5e8a8}
 
 /* Dedicated dashboard tab; the original 3D stage and editor stay mounted. */
@@ -1302,7 +1302,7 @@ html body .count-graphic {background:#d6ff8012!important;color:#d6ff80!important
 html body .settings-count strong {color:#d6ff80!important;}
 html body.agent-studio[data-agent-auth=ready] #agent-status {background:#d6ff800a!important;color:#dcf3b5!important;border-color:#d6ff8033!important;}
 html body.agent-studio[data-agent-auth=ready] #agent-status::before {background:#d6ff80!important;box-shadow:0 0 10px #d6ff8033!important;}
-html body .agent-panel #task-list button[aria-current=true] {background:#d6ff8009!important;border-color:#d6ff8066!important;box-shadow:inset 3px 0 #d6ff80!important;}
+html body .agent-panel #task-list button[aria-current=true] {background:#d6ff8009!important;border-color:#d6ff8066!important;box-shadow:none!important;}
 html body .result-paper #result-empty svg {color:#d6ff80!important;background:#d6ff800a!important;border-color:#d6ff802b!important;}
 /* The transparent WebGL canvas reveals this sky without tinting the 3D model. */
 html body.editorial-studio .stage #viewport[data-graphics=webgl] {
@@ -1475,7 +1475,7 @@ html body:is(.editorial-studio,.agent-studio,.settings-studio) :is(#export-draft
  background:#243e63!important;color:#c1d8ff!important;border-color:#5a80b4!important;
 }
 html body.editorial-studio .project-entry[aria-pressed=true],html body.settings-studio .person-button[aria-pressed=true],html body.agent-studio .agent-panel #task-list button[aria-current=true] {
- background:#beaaff20!important;color:#eee8ff!important;border-color:#beaaff80!important;box-shadow:inset 3px 0 var(--ec-violet)!important;
+ background:#beaaff20!important;color:#eee8ff!important;border-color:#beaaff80!important;box-shadow:none!important;
 }
 html body.editorial-studio :is(.paper,#draft-preview),html body.agent-studio .result-paper {
  background:#101a2b!important;border-color:#536580!important;color:var(--ec-ink)!important;

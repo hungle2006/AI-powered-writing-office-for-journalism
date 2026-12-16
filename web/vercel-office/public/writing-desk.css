@@ -253,8 +253,9 @@ html body.editorial-studio.studio-shell-v2 #writing-panel .writing-details detai
   background:transparent !important; border:0 !important; border-radius:0 !important;
   border-block-start:1px solid #8a9dbe40 !important; box-shadow:none !important;
 }
-html body.editorial-studio.studio-shell-v2 #writing-panel .paper {
-  border:1px solid #425672 !important; box-shadow:none !important;
+html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane .paper {
+  background:transparent !important; border:0 !important; border-radius:0 !important;
+  box-shadow:none !important;
 }
 html body.editorial-studio.studio-shell-v2 #writing-panel #draft-preview {
   background:transparent !important; border:0 !important; box-shadow:none !important;

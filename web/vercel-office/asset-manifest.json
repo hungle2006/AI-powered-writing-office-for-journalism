@@ -383,8 +383,8 @@
     },
     {
       "path": "glassy-studio.css",
-      "size": 180805,
-      "sha1": "c6df10d16785d4904883cd1e8ba5e59023fb27c4"
+      "size": 180731,
+      "sha1": "bc353ad80fb1c9a26a26ff9aa633fc58f1f05c7b"
     },
     {
       "path": "glassy-ui.mjs",
@@ -504,7 +504,7 @@
     {
       "path": "index.html",
       "size": 24617,
-      "sha1": "a25a3ad29fd24bc13034dc88b93445f46bb80a3e"
+      "sha1": "5bff08aaf44822c098369aacae59ebd08f5d9bc4"
     },
     {
       "path": "intelligence.css",
@@ -943,8 +943,8 @@
     },
     {
       "path": "writing-desk.css",
-      "size": 16805,
-      "sha1": "3b07d54d11a9dceaabf6b452de1b78dd64b6bd70"
+      "size": 16866,
+      "sha1": "a833370ebd62e49ddea5ee00ca319574af07a210"
     }
   ]
 }
