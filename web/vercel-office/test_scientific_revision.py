@@ -57,6 +57,43 @@ class ScopedRevision(unittest.TestCase):
         report['citation_audit']['claim_audit']['draft_sha256']='stale'
         self.assertTrue(quality_report(self.draft,report,draft_id='draft',checkpoint_id='review',checkpoint_sha256='a'*64)['limited'])
 
+    def test_line_issue_retains_references_from_all_findings(self):
+        code = 'different_explicit_unit'
+        findings = [
+            {'line':3, 'status':'numeric_context_requires_review',
+             'context_warnings':[code], 'matches':[{'source_id':source_id}]}
+            for source_id in ('S2', 'S1', 'S2')
+        ]
+        claims = [
+            {'line':3, 'verification_status':'needs_review', 'reasons':[code], 'source_ids':['S3']},
+            {'line':3, 'verification_status':'needs_review', 'reasons':[code], 'source_ids':[]},
+        ]
+        report = {
+            'citation_audit': {'warnings': [], 'claim_audit': {
+                'schema':'office.claim-attribution.v1', 'draft_sha256':text_hash(self.draft), 'claims':claims,
+            }},
+            'numeric_trace': {'items':findings},
+        }
+        def quality():
+            return quality_report(self.draft, report, draft_id='draft', checkpoint_id='review',
+                                  checkpoint_sha256='a'*64)
+        out = quality()
+        self.assertEqual(len(out['issues']), 1)
+        self.assertEqual(out['issues'][0]['evidence_references'], ['S1', 'S2', 'S3'])
+        self.assertEqual(out['gates'][2]['status'], 'FAIL')
+        self.assertFalse(out['limited'])
+        for collection in (findings, claims):
+            collection.reverse()
+        self.assertEqual(quality(), out)
+
+        claims[0]['source_ids'] = [f'S{n:02}' for n in range(10, 19)]
+        capped = quality()
+        self.assertEqual(capped['issues'][0]['issue_id'], out['issues'][0]['issue_id'])
+        self.assertEqual(capped['issues'][0]['evidence_references'],
+                         ['S1', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16'])
+        self.assertTrue(capped['limited'])
+        self.assertEqual(capped['gates'][6]['status'], 'INCOMPLETE')
+
     def test_repair_learning_replays_exact_patch_and_keeps_semantics_unvalidated(self):
         from scientific_factory import replay_repair
         from harness_citations import review_draft
