@@ -365,11 +365,17 @@ def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256,
         key = digest([sha, checkpoint_id, line, code])
         if len(issues) >= 64 and key not in issues:
             limited = True; return
+        # One line-level issue may summarize several numeric findings or claims.
+        # Keep every available citation up to the receipt budget, not the last one.
+        references = set(issues.get(key, {}).get('evidence_references', ()))
+        references.update(ref for ref in refs if isinstance(ref, str) and ref)
+        if len(references) > 8:
+            limited = True
         issues[key] = {'issue_id': 'issue-' + key, 'draft_id': draft_id, 'draft_sha256': sha,
             'source_checkpoint': checkpoint_id, 'source_checkpoint_sha256': checkpoint_sha256,
             'line': line, 'paragraph_id': para['paragraph_id'] if para else None,
             'issue_type': category, 'reason': code, 'severity': severity, 'assigned_agent': agent,
-            'evidence_references': sorted(set(refs))[:8], 'verification_status':
+            'evidence_references': sorted(references)[:8], 'verification_status':
             'explicit_lexical_check_only' if severity == 'FAIL' else 'needs_review', 'resolution_status': 'open'}
     for row in audit.get('warnings', [])[:30]:
         for code in row.get('reasons', [])[:16]: add_issue(row.get('line'), code)
