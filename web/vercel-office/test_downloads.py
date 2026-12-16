@@ -10,6 +10,16 @@ class Tests(unittest.TestCase):
  def test_exactly_one_pinned_installer(self):
   result=downloads.Catalog(release,lambda:100).list(1)
   self.assertEqual(result["schema"],"office.downloads.v2");self.assertFalse(result["has_more"]);self.assertEqual(len(result["items"]),1);self.assertEqual(result["items"][0]["download_url"],P["download_url"])
+ def test_windows_ci_receipt_is_scoped_to_exact_installer(self):
+  item=downloads.selected_installer(release())
+  self.assertEqual(item["windows_ci_smoke_run_id"],P["windows_ci_smoke"]["workflow_run_id"])
+  self.assertFalse(item["clean_machine_verified"])
+  self.assertFalse(item["signed"])
+  for receipt in (None,{"installer_sha256":"0"*64,"workflow_run_id":123},
+                  {"installer_sha256":P["sha256"],"workflow_run_id":True},
+                  {"installer_sha256":P["sha256"],"workflow_run_id":2**53}):
+   with self.subTest(receipt=receipt),patch.dict(downloads.PIN,windows_ci_smoke=receipt):
+    self.assertNotIn("windows_ci_smoke_run_id",downloads.selected_installer(release()))
  def test_wrong_release_or_draft(self):
   for key,val in [("id",1),("target_commitish","a"*40),("draft",True),("tag_name","other")]:
    with self.subTest(key=key),self.assertRaises(downloads.Problem):downloads.selected_installer({**release(),key:val})

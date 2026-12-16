@@ -77,7 +77,13 @@ def selected_installer(release):
  url=_release_url(a.get("browser_download_url"),p["tag"],p["name"])
  if (a.get("name")!=p["name"] or a.get("state")!="uploaded" or a.get("size")!=p["size_bytes"] or a.get("digest")!="sha256:"+p["sha256"] or url!=p["download_url"] or not p["name"].endswith("_x64-setup.exe")):
   raise Problem(503,"Bộ cài không khớp bản được duyệt; đã khóa tải")
- return {"id":"release-"+str(p["asset_id"]),"source":"release","status":"available","name":p["name"],"version":p["version"],"platform":p["platform"],"commit":p["commit"],"run_id":p["run_id"],"created_at":_date(release.get("published_at")),"size_bytes":p["size_bytes"],"digest":"sha256:"+p["sha256"],"download_url":url,"requires_github_login":False,"signed":p["signed"],"clean_machine_verified":p["clean_machine_verified"]}
+ item={"id":"release-"+str(p["asset_id"]),"source":"release","status":"available","name":p["name"],"version":p["version"],"platform":p["platform"],"commit":p["commit"],"run_id":p["run_id"],"created_at":_date(release.get("published_at")),"size_bytes":p["size_bytes"],"digest":"sha256:"+p["sha256"],"download_url":url,"requires_github_login":False,"signed":p["signed"],"clean_machine_verified":p["clean_machine_verified"]}
+ # A CI smoke receipt applies only to the exact pinned installer bytes.
+ smoke=p.get("windows_ci_smoke")
+ if isinstance(smoke,dict) and smoke.get("installer_sha256")==p["sha256"]:
+  run=smoke.get("workflow_run_id")
+  if type(run) is int and 0<run<2**53:item["windows_ci_smoke_run_id"]=run
+ return item
 
 class Catalog:
  def __init__(self,fetcher=fetch_metadata,clock=time.time):
