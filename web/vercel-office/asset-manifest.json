@@ -213,8 +213,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 28100,
-      "sha1": "749d6636b4f813b6393643669481b02f640acd44"
+      "size": 28191,
+      "sha1": "84e079144dd0be3dcfe639aa45dcc6e3b12b8d94"
     },
     {
       "path": "cloud.mjs",
@@ -433,8 +433,8 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 56455,
-      "sha1": "d6996d3dea3fe9b4b0f49ede07a476c067c2347d"
+      "size": 56490,
+      "sha1": "381c86e746d0aba1d51824d8fd66dbfe134f31b5"
     },
     {
       "path": "harness.css",
@@ -443,8 +443,8 @@
     },
     {
       "path": "harness.html",
-      "size": 25497,
-      "sha1": "68a6a76917d12ee13addf3f6806590158dd005fb"
+      "size": 25588,
+      "sha1": "3cb824b5317520381f647a0d826b82b45a0bd856"
     },
     {
       "path": "hybrid-analysis-worker.mjs",

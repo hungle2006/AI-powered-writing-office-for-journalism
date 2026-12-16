@@ -292,6 +292,19 @@ class Harness(unittest.TestCase):
   self.assertEqual(result['llm_calls'],0)
   self.assertEqual(result['ai_tokens'],0)
   self.assertEqual(self.invocations,[])
+ def test_exact_mann_whitney_uses_existing_approved_statistics_checkpoint(self):
+  vals={'method':'mann_whitney_u','values':[1,2,2],'paired_values':[2,3,4,5]}
+  self.create([{'id':'rank','role':'leo','kind':'tool','tool':'statistics','parameters':vals}])
+  preview=self.preview('rank')
+  self.assertFalse(preview['dispatched'])
+  self.assertEqual(preview['preview']['parameters'],vals)
+  self.assertEqual(self.invocations,[])
+  result=self.step('rank',preview)['workflow']['nodes'][0]['result']
+  self.assertEqual(result['scientific']['u_statistic'],1)
+  self.assertEqual(result['scientific']['p_value'],6/35)
+  self.assertEqual(result['ai_tokens'],0)
+  self.assertEqual(self.invocations,[])
+  with self.assertRaises(account.Problem):self.step('rank',preview)
  def test_background_statistics_reuses_exact_executor_without_browser_session(self):
   from harness_runtime import execute_background,BACKGROUND_FLAG
   env={**ENV,BACKGROUND_FLAG:'1'}
@@ -1700,6 +1713,8 @@ class RoleContextProjection(unittest.TestCase):
   dep={'task_id':'s','role':'leo','kind':'tool','tool':'statistics'}
   for values in ({'method':'spearman','n':4,'spearman_rho':-0.333333333333},
                  {'method':'cohen_d_independent_pooled','n':6,'n_x':3,'n_y':3,'cohen_d':2.,'pooled_sd':1.},
+                 {'method':'mann_whitney_u_permutation_exact_two_sided','n':7,'n_x':3,'n_y':4,
+                  'u_statistic':1,'p_value':6/35,'permutations':35},
                  {'method':'holm','n':2,'adjusted_p_values':[.02,.04]}):
    stats={'schema':'office.scientific.v1','operation':'statistics','limitation':'Review required',**values}
    result=self.result('statistics',scientific=stats)
