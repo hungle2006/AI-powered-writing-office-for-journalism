@@ -526,16 +526,52 @@ try{
  const reviewConsent=JSON.stringify(canonical([owner,reviewPreview])),reviewDigest=await sha256(reviewConsent);
  const rp=await model('prepare',{task_id:'review',version:pendingReview.version,input_sha256:reviewDigest});
  assert.equal(rp.prepared,true);
- const freshReviewGrant=await send({...modelApproved,token_hash:secondToken,task_id:'review',
-  version:rp.version,input_sha256:reviewDigest,model_consent_json:reviewConsent});
+ const exactReviewApproval={...modelApproved,token_hash:secondToken,task_id:'review',
+  version:rp.version,input_sha256:reviewDigest,model_consent_json:reviewConsent};
+ const firstReviewGrant=await send(exactReviewApproval);
+ assert.equal(firstReviewGrant.status,200,await firstReviewGrant.clone().text());
+ assert.equal((await firstReviewGrant.json()).newly_recorded,true);
+ assert.equal(deliveries.length,beforeModel+1,'The second approval is also Cron-only');
+ assert.ok(Number.isSafeInteger((await review()).background_expires_at));
+
+ // Move only the fixture grant window, preserving a valid 15-minute receipt.
+ // The restarted Worker, APIs, and Cron still use their normal wall clock.
+ const past=Math.floor(Date.now()/1000)-1;
+ await q('UPDATE ai_workflow_background_grants SET approved_at=?,expires_at=? WHERE owner_id=? AND workflow_id=? AND task_id=?',
+  past-900,past,owner,modelId,'review');
+ await mf.dispose();mf=startWorker();db=await mf.getD1Database('DB');worker=await mf.getWorker();
+ await pulse();
+ assert.equal(deliveries.length,beforeModel+1,'Expired review must not dispatch after restart');
+ const expiredReview=await review(secondToken);
+ assert.equal(expiredReview.background_expires_at,undefined);
+ assert.equal(expiredReview.state,'waiting_approval');
+ assert.equal(expiredReview.attempts,0);
+ assert.equal(expiredReview.result,null);
+ const expiredReplay=await send(exactReviewApproval);
+ assert.equal(expiredReplay.status,409,'Replaying exact expired consent cannot extend it');
+ assert.equal((await db.prepare('SELECT expires_at FROM ai_workflow_background_grants WHERE owner_id=? AND workflow_id=? AND task_id=?')
+  .bind(owner,modelId,'review').first()).expires_at,past);
+ assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM ai_provider_admissions WHERE owner_id=? AND request_id=?')
+  .bind(owner,reviewRequestId).first()).n,0);
+ assert.deepEqual(await modelNode(secondToken),recoveredDraft);
+
+ const renewedReview=await model('prepare',{task_id:'review',version:expiredReview.version,input_sha256:reviewDigest});
+ assert.equal(renewedReview.prepared,true);
+ assert.ok(renewedReview.version>rp.version);
+ const oldGrantAfterPreview=await send(exactReviewApproval);
+ assert.equal(oldGrantAfterPreview.status,409,'A new preview does not authorize the old receipt');
+ await pulse();
+ assert.equal(deliveries.length,beforeModel+1,'Fresh preview alone cannot dispatch');
+ const freshReviewGrant=await send({...exactReviewApproval,version:renewedReview.version});
  assert.equal(freshReviewGrant.status,200,await freshReviewGrant.clone().text());
  assert.equal((await freshReviewGrant.json()).newly_recorded,true);
- assert.equal(deliveries.length,beforeModel+1,'The second approval is also Cron-only');
+ assert.equal(deliveries.length,beforeModel+1,'Renewed approval also waits for Cron');
+ console.log('PASS expired dependent model grant cannot wake or renew itself; new preview and approval required (fixture)');
 
  await mf.dispose();mf=startWorker();db=await mf.getD1Database('DB');worker=await mf.getWorker();
  await pulse();
  assert.equal(deliveries.length,beforeModel+2);
- const reviewCandidate={workflow_id:modelId,task_id:'review',version:rp.version,input_sha256:reviewDigest};
+ const reviewCandidate={workflow_id:modelId,task_id:'review',version:renewedReview.version,input_sha256:reviewDigest};
  const [deliveredReview]=deliveries.at(-1).candidates;
  assert.equal(deliveries.at(-1).candidates.length,1);
  for(const [field,value] of Object.entries(reviewCandidate))assert.equal(deliveredReview[field],value);
