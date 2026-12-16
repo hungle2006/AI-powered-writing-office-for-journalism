@@ -161,8 +161,31 @@ def additional_statistics(data):
             "cohen_d":effect, "pooled_sd":pooled,
             "limitation":"Uncorrected pooled-SD standardized mean difference (y minus x); independent groups and a meaningful common variance required. No p-value or causal inference."}
 
+def normal_z_power_one_sample(data):
+    """Prospective two-sided power for one independent sample with known SD."""
+    require(set(data) == {"method", "planned_sample_size", "standardized_effect", "alpha"},
+            "Provide only planned_sample_size, standardized_effect and alpha")
+    size, effect, alpha = (data[key] for key in ("planned_sample_size", "standardized_effect", "alpha"))
+    require(type(size) is int and 2 <= size <= 100000, "Planned sample size must be 2 to 100000")
+    require(type(effect) in (int, float) and -10 <= effect <= 10, "Standardized effect must be in [-10, 10]")
+    require(type(alpha) in (int, float) and 0.000001 <= alpha <= 0.2, "Alpha must be in [0.000001, 0.2]")
+    # The critical value is under H0; under the alternative the standardized
+    # statistic is N(effect * sqrt(size), 1). Include both rejection tails.
+    cutoff = -statistics.NormalDist().inv_cdf(alpha / 2)
+    shift = abs(effect) * math.sqrt(size)
+    power = (math.erfc((cutoff - shift) / math.sqrt(2)) + math.erfc((cutoff + shift) / math.sqrt(2))) / 2
+    return {"method": "normal_z_power_one_sample_two_sided", "planned_sample_size": size,
+            "standardized_effect": effect, "alpha": alpha, "power_estimate": power,
+            "assumed_distribution": "one_sample_normal_known_population_sd",
+            "limitation": "Prospective design calculation only for independent normal observations with known population SD. "
+                          "The standardized effect is a prespecified mean shift divided by that SD. "
+                          "Not observed power, a p-value, a t-test, or evidence of a study result."}
+
+
 def analyze(data):
     method=data.get("method")
+    if method == "normal_z_power_one_sample":
+        return normal_z_power_one_sample(data)
     if method in ADDITIONAL_METHODS:
         return additional_statistics(data)
     if method in ("paired_t","welch_t","anova","chi_square","kruskal_wallis","levene_median"):
