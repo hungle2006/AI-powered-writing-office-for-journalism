@@ -1,0 +1,81 @@
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or
+    $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not $env:RUNNER_TEMP) {
+    throw 'This smoke test runs only on a disposable GitHub-hosted Windows runner.'
+}
+
+function Invoke-BoundedProcess([string]$File, [string]$Arguments, [int]$Timeout) {
+    $process = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru
+    if (-not $process.WaitForExit($Timeout * 1000)) {
+        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+        throw "Timed out: $(Split-Path -Leaf $File)"
+    }
+    if ($process.ExitCode -ne 0) {
+        throw "$(Split-Path -Leaf $File) exited with code $($process.ExitCode)."
+    }
+}
+
+$release = Join-Path $PSScriptRoot 'src-tauri/target/release'
+$installers = @(Get-ChildItem -LiteralPath (Join-Path $release 'bundle/nsis') -File -Filter '*.exe')
+if ($installers.Count -ne 1) { throw 'Expected one built NSIS installer.' }
+$installer = $installers[0].FullName
+$name = 'ai-writing-office-desktop.exe'
+$install = Join-Path $env:RUNNER_TEMP ('office-nsis-' + [Guid]::NewGuid().ToString('N'))
+$appPath = Join-Path $install $name
+if (Test-Path -LiteralPath $install) { throw 'Expected a fresh install directory.' }
+
+# Tauri patches the PE for NSIS, then restores the raw Cargo binary.
+# Compare with the payload from this exact installer, not the raw EXE.
+$sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
+if (-not $sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip/7z.exe' }
+$payload = "$install-payload"
+& $sevenZip e -y "-o$payload" $installer -r $name
+$payloadExe = Join-Path $payload $name
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $payloadExe -PathType Leaf)) {
+    throw 'Could not extract the packaged executable from this NSIS installer.'
+}
+$expectedHash = (Get-FileHash -LiteralPath $payloadExe).Hash
+
+$app = $null
+try {
+    # NSIS requires /D to be last and its value to be unquoted.
+    Invoke-BoundedProcess $installer "/S /D=$install" 90
+    if (-not (Test-Path -LiteralPath $appPath -PathType Leaf)) { throw 'The installer did not create the desktop executable.' }
+    if ((Get-FileHash -LiteralPath $appPath).Hash -ne $expectedHash) { throw 'Installed executable differs from its NSIS payload.' }
+
+    # Launch the installed app without pairing, credentials or a model call.
+    $app = Start-Process -FilePath $appPath -WorkingDirectory $install -PassThru
+    $deadline = [DateTime]::UtcNow.AddSeconds(45)
+    $ready = $false
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $app.Refresh()
+        if ($app.HasExited) { throw "Desktop exited before opening a window: $($app.ExitCode)." }
+        if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -like 'AI Writing Office*') {
+            $webview = Get-CimInstance -ClassName Win32_Process -Filter "ParentProcessId = $($app.Id) AND Name = 'msedgewebview2.exe'"
+            if ($webview) { $ready = $true; break }
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $ready) { throw 'No desktop window with a WebView2 child process appeared.' }
+    Write-Host 'Clean directory install and packaged desktop/WebView2 startup verified.'
+}
+finally {
+    if ($app -and -not $app.HasExited) {
+        if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(10000)) {
+            Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+            if (-not $app.WaitForExit(5000)) { throw 'Desktop did not stop for uninstall.' }
+        }
+    }
+    if (Test-Path -LiteralPath $appPath -PathType Leaf) {
+        $uninstallers = @(Get-ChildItem -LiteralPath $install -File -Filter 'uninstall*.exe')
+        if ($uninstallers.Count -ne 1) { throw 'Expected one uninstaller in the isolated directory.' }
+        Invoke-BoundedProcess $uninstallers[0].FullName '/S' 45
+        # NSIS may hand off to a temporary uninstaller process.
+        $deadline = [DateTime]::UtcNow.AddSeconds(30)
+        while ((Test-Path -LiteralPath $appPath) -and [DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+        }
+        if (Test-Path -LiteralPath $appPath) { throw 'Uninstall left the desktop executable in place.' }
+        Write-Host 'Uninstall removed the packaged executable.'
+    }
+}
