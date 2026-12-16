@@ -137,6 +137,8 @@ try {
         graphify:parseFloat(css('.cloud-graphify-copy small').fontSize)};
     });
     assert.equal(cloudPolish.kickers,0);
+    assert.equal(await page.locator('#cloud-empty .empty-icon').count(),0,'no decorative tile above the empty-state heading');
+    await page.locator('#empty-title').filter({hasText:'Chọn một bản thảo'}).waitFor();
     assert.equal(cloudPolish.top,cloudPolish.left);
     assert.equal(cloudPolish.create,'none');assert.equal(cloudPolish.emptyCreate,'none');
     assert.doesNotMatch(cloudPolish.emptyBackground,/radial-gradient/);
