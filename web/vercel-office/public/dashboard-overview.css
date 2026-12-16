@@ -313,3 +313,9 @@ html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-pa
 html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-panel .overview-rev #dashboard-explore {
   background: #141f33 !important; border-color: #657792 !important;
 }
+
+/* Keep the overview surface tokens authoritative over legacy performance paint. */
+html body[data-office-palette="office"].studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-panel .overview-rev .dashboard-stats article {
+  background: var(--overview-quiet) !important;
+  border-color: var(--overview-quiet-edge) !important;
+}

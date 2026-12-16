@@ -15,7 +15,7 @@ try{
    await page.waitForFunction(()=>[...document.styleSheets].some(s=>s.href?.includes('editorial-palette.css')));
    if(path==='/agent.html')await page.locator(selector).waitFor({state:'visible'});
    const actual=await page.evaluate(selector=>{const el=document.querySelector(selector),body=getComputedStyle(document.body),style=getComputedStyle(el);return {palette:document.body.dataset.officePalette,body:body.backgroundImage,background:style.backgroundImage,position:style.position,overflow:document.documentElement.scrollWidth>innerWidth+2,animation:getComputedStyle(document.body,'::after').animationName,visible:el.getClientRects().length>0}},selector);
-   assert.ok(actual.palette,path);assert.match(actual.body,/gradient/,path);assert.match(actual.background,/gradient/,path+' '+selector);
+   assert.ok(actual.palette,path);assert.match(actual.body,/linear-gradient/,path);assert.doesNotMatch(actual.body,/radial-gradient/,path+' no page-level radial halo');assert.match(actual.background,/gradient/,path+' '+selector);
    assert.equal(actual.animation,'none',path+' background animation');assert.equal(actual.overflow,false,path+' horizontal overflow');
    console.log('PALETTE PASS '+JSON.stringify({path,viewport:viewport.width,...actual}));
    const scrollTargets={
