@@ -34,6 +34,16 @@ let browser;try{
  await page.route('**/*',route=>{if(!route.request().url().startsWith(origin+'/')){external.push(route.request().url());return route.abort()}return route.continue()});
  await page.goto(origin+'/intelligence.html');await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.locator('#workspace').isVisible(),false);
  mode='ok';await page.locator('#refresh').click();await page.locator('#workspace').waitFor({state:'visible'});
+ const eva=page.locator('#overview-noa');
+ await eva.locator('xpath=..').scrollIntoViewIfNeeded();
+ await page.waitForFunction(()=>document.getElementById('overview-noa')?.dataset.noa==='ready',{},{timeout:15000});
+ assert.equal(await page.locator('.hero-mark').count(),0);
+ assert.ok(await eva.evaluate(el=>el.width>0&&el.height>0&&getComputedStyle(el).display==='block'));
+ assert.ok(await page.locator('.hero').evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius)>=32));
+ await page.mouse.move(10,100);
+ await page.waitForFunction(()=>Number(document.getElementById('overview-noa').dataset.noaYaw)<-.25);
+ await page.mouse.move(1350,100);
+ await page.waitForFunction(()=>Number(document.getElementById('overview-noa').dataset.noaYaw)>.15);
  assert.equal(await page.locator('#roster button').count(),12);
  assert.equal(await page.locator('#tasks article').count(),6);
  const polish=await page.evaluate(()=>{
