@@ -1,6 +1,14 @@
 export const RUNTIME_STATES=Object.freeze(['idle','planning','queued','waiting_approval','retrieving','researching','reading','analyzing','computing','writing','reviewing','waiting_dependency','paused','retryable_error','failed','cancelled','completed']);
 const labels={idle:'Chưa có nhiệm vụ',planning:'Lập kế hoạch',queued:'Đã xếp hàng',waiting_approval:'Chờ xác nhận dữ liệu',retrieving:'Đang truy xuất',researching:'Đang nghiên cứu',reading:'Đang đọc',analyzing:'Đang phân tích',computing:'Đang tính toán',writing:'Đang tạo bản nháp',reviewing:'Đang kiểm tra',waiting_dependency:'Chờ bước phụ thuộc',paused:'Tạm dừng',retryable_error:'Cần kiểm tra trước khi chạy mới',failed:'Thất bại',cancelled:'Đã dừng',completed:'Đã ghi nhận kết quả'};
 export const stateLabel=state=>labels[state]||'Chưa xác minh trạng thái';
+// List rows carry queue controls, not execution states. Only an opened
+// workflow has the detailed receipt needed to display completion or progress.
+export function workflowOptionLabel(summary, opened){
+ const detail=opened?.workflow_id===summary.workflow_id?opened:null;
+ const status=detail?stateLabel(detail.state):
+  summary.control==='queued'?'Đã lưu':stateLabel(summary.control);
+ return summary.goal.slice(0,80)+' · '+status+' · P'+summary.priority;
+}
 // UX indication only. The server independently validates the exact source checkpoint.
 export function missingDraftEvidence(workflow,node){
  if(workflow?.execution_policy?.mode!=='assisted'||node?.kind!=='model'||node.input?.id!=='assisted_draft'||
