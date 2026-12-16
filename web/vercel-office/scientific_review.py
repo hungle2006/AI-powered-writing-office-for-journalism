@@ -240,21 +240,26 @@ def source_text_index(sources):
 def numeric_trace(draft, sources, *, references=SOURCE_REF):
     """Locate numeric tokens in cited excerpts and flag explicit context mismatches."""
     texts, conflicts = source_text_index(sources)
+    digests = {ident: hashlib.sha256(text.encode("utf-8")).hexdigest()
+               for ident, text in texts.items() if ident not in conflicts}
     source_index = {}
-    for ident, text in texts.items():
-        if ident in conflicts:
-            continue
-        entries = {}
-        for value, anchor in number_anchors(text):
-            entries.setdefault(magnitude_key(value), []).append(anchor)
-        source_index[ident] = (text, hashlib.sha256(text.encode("utf-8")).hexdigest(), entries)
+
+    def source_anchors(ident):
+        # Only numeric clauses with an unambiguous citation need these anchors.
+        if ident not in source_index:
+            entries = {}
+            for value, anchor in number_anchors(texts[ident]):
+                entries.setdefault(magnitude_key(value), []).append(anchor)
+            source_index[ident] = entries
+        return source_index[ident]
+
     findings = []
     for line_number, line in review_lines(draft):
         marker = LIST_PREFIX.match(line)
         base = marker.end() if marker else 0
         for offset, clause in citation_clauses(line, references):
             refs = list(dict.fromkeys(references.findall(clause)))
-            cited = [ref for ref in refs if ref in source_index and source_index[ref][0].strip()]
+            cited = [ref for ref in refs if ref in digests and texts[ref].strip()]
             # Replace labels with spaces to avoid gluing neighboring values.
             prose = references.sub(lambda m: " " * len(m[0]), clause)
             distinct = {}
@@ -265,8 +270,8 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
                     return trace_report(findings, truncated=True)
                 refs_found, all_warnings = [], set()
                 for source_id in cited:
-                    text, digest, entries = source_index[source_id]
-                    anchors = entries.get(magnitude_key(value))
+                    text, digest = texts[source_id], digests[source_id]
+                    anchors = source_anchors(source_id).get(magnitude_key(value))
                     if not anchors:
                         continue
                     chosen, warnings = anchors[0], []
