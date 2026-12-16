@@ -13,10 +13,39 @@ function fixture({enabled=true,initialStatus=200,providers,testProviders}={}){
   else{const pub=(v,name)=>v?{provider:v.provider,model:v.model,connection:'vault-'+d.role+'-'+name,has_key:true,approved_until:Math.floor(Date.now()/1000)+2000}:null;j={saved:{role:d.role,revision:d.revision+1,auto:d.auto,primary:pub(d.primary,'primary'),fallback:pub(d.fallback,'fallback')}}}
   return {ok:true,json:async()=>j};
  };
- const doc={getElementById:id=>n[id],createDocumentFragment:()=>el('fragment'),createElement:el,createTextNode:s=>s};
+ const documentListeners=new Map(),scrolls=[];
+ const doc={
+  getElementById:id=>n[id],createDocumentFragment:()=>el('fragment'),createElement:el,createTextNode:s=>s,
+  addEventListener(type,listener,options){documentListeners.set(type,{listener,options});},
+  scrollingElement:{clientHeight:600,scrollHeight:1200,scrollBy(options){scrolls.push(options);}},
+ };
  new Function('document','window','fetch','Option','Event','confirm',source)(doc,{addEventListener(){}},fetch,function(t,v){this.value=v;this.text=t},class{constructor(type){this.type=type}},()=>true);
- return {n,calls};
+ return {n,calls,doc,documentListeners,scrolls};
 }
+test('settings wheel routes vertical roster and heading scroll without intercepting other gestures',async()=>{
+ const {doc,documentListeners,scrolls,calls}=fixture();await tick();
+ const wheel=documentListeners.get('wheel');
+ assert.deepEqual(wheel.options,{capture:true,passive:false});
+ const target=(...selectors)=>({closest:selector=>selectors.includes(selector)?{}:null});
+ const roster=target('.settings-people,.person-heading');
+ const dispatch=overrides=>{
+  const event={target:roster,deltaY:10,deltaX:0,deltaMode:0,cancelable:true,defaultPrevented:false,
+   preventDefault(){this.defaultPrevented=true;},...overrides};
+  wheel.listener(event);return event.defaultPrevented;
+ };
+ assert.equal(dispatch({}),true);
+ assert.equal(dispatch({deltaY:-2,deltaMode:1}),true);
+ assert.equal(dispatch({deltaY:1,deltaMode:2}),true);
+ for(const overrides of [{ctrlKey:true},{shiftKey:true},{deltaX:20},{cancelable:false},{deltaY:0},
+  {target:target()},{target:target('.settings-people,.person-heading','select,textarea')}])
+  assert.equal(dispatch(overrides),false);
+ assert.equal(dispatch({defaultPrevented:true}),true);
+ doc.scrollingElement.scrollHeight=doc.scrollingElement.clientHeight;
+ assert.equal(dispatch({}),false);
+ assert.deepEqual(scrolls,[{top:10,behavior:'instant'},{top:-32,behavior:'instant'},{top:600,behavior:'instant'}]);
+ assert.equal(calls.length,1);
+});
+
 test('password inputs are masked; no browser storage of any keys',()=>{
  for(const name of ['primary','fallback'])assert.ok(html.includes('id="'+name+'-api-key" type="password"'));
  assert.ok(!/localStorage|sessionStorage/.test(source));
