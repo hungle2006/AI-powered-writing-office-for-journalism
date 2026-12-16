@@ -2,7 +2,7 @@ import json
 import unittest
 from scientific_runtime import EngineProblem
 from scientific_revision import paragraphs, scope, apply, prompt, text_hash
-from scientific_review import quality_report
+from scientific_review import quality_report, review_with_claims
 
 class ScopedRevision(unittest.TestCase):
     def setUp(self):
@@ -81,6 +81,36 @@ class ScopedRevision(unittest.TestCase):
         self.assertEqual(gates[4]['issue_ids'], [])
         self.assertEqual(gates[7]['status'], 'HUMAN_REVIEW_REQUIRED')
         self.assertFalse(out['publication_approved'])
+
+    def test_numeric_gate_links_saved_unit_and_date_warnings(self):
+        cases = (
+            ('The reported rate was 12 [S1].', 'The reported rate was 12%.',
+             'missing_explicit_percent_unit'),
+            ('In 2023, the count was 42 [S1].',
+             'In 2024, the count was 42. A meeting took place in 2023.',
+             'different_nearby_explicit_year'),
+            ('As of 2025-01-10, the count was 42 [S1].',
+             'As of 2025-01-12, the count was 42. 2025-01-10 was a separate meeting date.',
+             'different_explicit_as_of_date'),
+            ('In 2024, the count was 42 [S1].', 'In 2024, the count was 42.', None),
+        )
+        for draft, excerpt, reason in cases:
+            with self.subTest(reason=reason):
+                audit, trace = review_with_claims(draft, [('S1', 'Source', excerpt)])
+                report = quality_report(draft, {'citation_audit': audit, 'numeric_trace': trace},
+                                        draft_id='draft', checkpoint_id='review', checkpoint_sha256='a'*64)
+                gate = report['gates'][2]
+                self.assertEqual(gate['status'], 'WARNING' if reason else 'PASS')
+                self.assertFalse(report['publication_approved'])
+                self.assertEqual(report['gates'][1]['status'], 'PASS')
+                if reason:
+                    issue, = [row for row in report['issues'] if row['reason'] == reason]
+                    self.assertEqual(gate['issue_ids'], [issue['issue_id']])
+                    self.assertEqual(issue['evidence_references'], ['S1'])
+                    self.assertEqual(issue['assigned_agent'], 'eva')
+                    self.assertEqual(issue['verification_status'], 'needs_review')
+                else:
+                    self.assertEqual(gate['issue_ids'], [])
 
     def test_line_issue_retains_references_from_all_findings(self):
         code = 'different_explicit_unit'
