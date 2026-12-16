@@ -37,11 +37,15 @@ def fisher_exact(groups):
             "Fisher exact requires positive margins and at most 1000 observations")
     denominator = math.comb(total, row1)
     observed = math.comb(col1, a) * math.comb(col2, row1-a)
+    lo, hi = max(0, row1-col2), min(row1, col1)
+    weight = math.comb(col1, lo) * math.comb(col2, row1-lo)
     numerator = 0
-    for k in range(max(0, row1-col2), min(row1, col1)+1):
-        weight = math.comb(col1, k) * math.comb(col2, row1-k)
+    for k in range(lo, hi+1):
         if weight <= observed:
             numerator += weight
+        if k < hi:
+            # Adjacent hypergeometric weights have this exact integer ratio.
+            weight = weight * (col1-k) * (row1-k) // ((k+1) * (col2-row1+k+1))
     return {"method":"fisher_exact_two_sided", "n":total, "p_value":numerator/denominator,
             "limitation":"Two-sided probability ordering, conditional on fixed margins. Requires independent observations and prespecified categories; not evidence of causality."}
 
