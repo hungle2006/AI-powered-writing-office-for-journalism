@@ -305,6 +305,18 @@ class Harness(unittest.TestCase):
   self.assertEqual(result['ai_tokens'],0)
   self.assertEqual(self.invocations,[])
   with self.assertRaises(account.Problem):self.step('rank',preview)
+ def test_exact_wilcoxon_reuses_approved_offline_statistics(self):
+  parameters={'method':'wilcoxon_signed_rank','values':[0,0,0,0],'paired_values':[0,1,-1,2]}
+  self.create([{'id':'rank','role':'leo','kind':'tool','tool':'statistics','parameters':parameters}])
+  preview=self.preview('rank')
+  self.assertFalse(preview['dispatched'])
+  self.assertEqual(preview['preview']['parameters'],parameters)
+  result=self.step('rank',preview)['workflow']['nodes'][0]['result']
+  self.assertEqual(result['scientific']['w_statistic'],1.5)
+  self.assertEqual(result['scientific']['p_value'],.75)
+  self.assertEqual(result['llm_calls'],0)
+  self.assertEqual(result['ai_tokens'],0)
+  self.assertEqual(self.invocations,[])
  def test_background_statistics_reuses_exact_executor_without_browser_session(self):
   from harness_runtime import execute_background,BACKGROUND_FLAG
   env={**ENV,BACKGROUND_FLAG:'1'}

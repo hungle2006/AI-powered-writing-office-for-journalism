@@ -193,6 +193,13 @@ try{
   await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('mann_whitney_u'));
   const mannWhitneyPlan=JSON.parse(await page.locator('#hr-plan').inputValue());
   assert.deepEqual(mannWhitneyPlan[0].parameters,{method:'mann_whitney_u',values:[1,2,2],paired_values:[2,3,4,5]});
+  await page.locator('#hr-stat-method').selectOption('wilcoxon_signed_rank');
+  await page.locator('#hr-values').fill('0, 0, 0, 0');
+  await page.locator('#hr-stat-second').fill('0, 1, -1, 2');
+  await page.locator('#hr-suggest').click();
+  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('wilcoxon_signed_rank'));
+  const signedRankPlan=JSON.parse(await page.locator('#hr-plan').inputValue());
+  assert.deepEqual(signedRankPlan[0].parameters,{method:'wilcoxon_signed_rank',values:[0,0,0,0],paired_values:[0,1,-1,2]});
   assert.equal(executed,0);
   await page.locator('#hr-stat-method').selectOption('descriptive');
   await page.locator('#hr-values').fill('1, 2, 3, 4, 5');
