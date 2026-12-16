@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readyNodes,latestByRole,stateLabel,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView} from './public/harness-state.mjs';
+import {readyNodes,latestByRole,stateLabel,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel} from './public/harness-state.mjs';
 test('dependency readiness uses recorded completion, priority and cooperative control',()=>{const n=(id,state,deps=[],priority=0)=>({task_id:id,state,input:{deps,priority}});const wf={control:'queued',nodes:[n('a','computing'),n('b','waiting_dependency',['a']),n('c','queued',[],9),n('d','retryable_error')]};assert.deepEqual(readyNodes(wf).map(n=>n.task_id),['c']);wf.nodes[0].state='completed';assert.deepEqual(readyNodes(wf).map(n=>n.task_id),['c','b']);wf.control='cancelled';assert.deepEqual(readyNodes(wf),[]);assert.match(stateLabel('completed'),/ghi nhận/)});
 test('office states reject invalid snapshots and do not invent progress',()=>{assert.equal(latestByRole({}),null);const t={agent_id:'leo',state:'computing',timestamp:100,task_id:'stats',workflow_id:'fixture',goal:'fixture'};const s={schema:'office.harness-overview.v1',as_of:101,tasks:[t,{...t,state:'completed',timestamp:99}]};assert.equal(latestByRole(s).leo.state,'computing');assert.equal(latestByRole(s).leo.progress,undefined);assert.equal(latestByRole({...s,tasks:[{...t,state:'fake_live'}]}),null)});
 
@@ -111,4 +111,14 @@ test('background indicator follows only the current active Worker claim',()=>{
  assert.equal(hasCurrentBackgroundClaim({state:'completed',events:[{state:'completed',dispatch:'background'}]}),false);
  assert.equal(hasCurrentBackgroundClaim({state:'writing',events:[{state:'reviewing',dispatch:'background'}]}),false);
  assert.equal(hasCurrentBackgroundClaim(null),false);
+});
+
+test('workflow options distinguish saved controls from opened execution receipts',()=>{
+ const row={workflow_id:'selected',goal:'Fixture',priority:0,control:'queued'};
+ assert.equal(workflowOptionLabel(row,null),'Fixture · Đã lưu · P0');
+ assert.equal(workflowOptionLabel(row,{workflow_id:'other',state:'completed'}),'Fixture · Đã lưu · P0');
+ assert.equal(workflowOptionLabel(row,{workflow_id:'selected',state:'completed'}),'Fixture · Đã ghi nhận kết quả · P0');
+ assert.equal(workflowOptionLabel(row,{workflow_id:'selected',state:'retryable_error'}),'Fixture · Cần kiểm tra trước khi chạy mới · P0');
+ assert.equal(workflowOptionLabel({...row,control:'paused'},null),'Fixture · Tạm dừng · P0');
+ assert.equal(workflowOptionLabel({...row,control:'cancelled'},null),'Fixture · Đã dừng · P0');
 });

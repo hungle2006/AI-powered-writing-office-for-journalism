@@ -77,7 +77,10 @@ try{
    }
    else if(action==='assisted_observe'){assert.equal(d.workflow_id,wf.workflow_id);value={next_action:'finish',observations:[{task_id:'statistics',category:'computed_statistics'}]}}
    else if(action==='run_bounded'){assert.equal(d.consent,true);assert.equal(d.free,true);assert.equal(d.approvals[0].input_sha256,'a'.repeat(64));executed++;wf.nodes[0].state='completed';wf.nodes[0].attempts=1;wf.progress.completed=1;wf.state='completed';value={workflow:wf,reason:'batch_complete',receipts:[{task_id:'statistics',status:'completed'}]}}
-   else if(action==='list')value={workflows:wf?[{...wf}]:[]};
+   else if(action==='list')value={workflows:wf?[
+    {workflow_id:wf.workflow_id,goal:wf.goal,control:wf.control,priority:wf.priority},
+    {workflow_id:'55555555-5555-5555-5555-555555555555',goal:'Another saved workflow',control:'queued',priority:0},
+   ]:[]};
    else if(action==='memory_list')value={memories:[]};
    else if(action==='create'&&adviceEnabled){
     assert.equal(d.execution_mode,'assisted');
@@ -209,6 +212,8 @@ try{
   assert.equal(peakReads,baseline?1:4,'independent initial reads in one wave');
   console.log('HARNESS_BOOTSTRAP_FIXTURE '+JSON.stringify({viewport:viewport.width,simulatedReadDelayMs:80,peakReads,bootMs}));
   assert.equal(await follow.getAttribute('aria-pressed'),'true');await page.waitForFunction(()=>document.getElementById('hr-progress').textContent.includes('1/1'));assert.equal(executed,1);
+  assert.match(await page.locator('#hr-list option:checked').textContent(),/Đã ghi nhận kết quả/);
+  assert.match(await page.locator('#hr-list option[value="55555555-5555-5555-5555-555555555555"]').textContent(),/· Đã lưu ·/);
   await page.getByRole('button',{name:'Xem checkpoint'}).click();
   assert.equal(await page.locator('#hr-result-heading').evaluate(e=>document.activeElement===e),true);
   assert.match(await page.locator('#hr-result-summary').innerText(),/Trung bình: 3/);

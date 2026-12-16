@@ -1,7 +1,7 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
 import {renderQuality,renderRevisionDiff,renderExcerptChoices} from './harness-quality.mjs?v=2';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
-import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView} from './harness-state.mjs?v=background-claim-2';
+import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel} from './harness-state.mjs?v=workflow-option-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
@@ -10,6 +10,7 @@ const offlineReady=w=>readyNodes(w).filter(n=>offlineTools.has(n.tool)&&n.attemp
 let offlinePreview=false,recoveryDraft=null,preparedRoleContext=false,preparedSkills=false,preparedHandoff=false;
 const excerptSelections=new Map();let preparedSpans={};
 let owner=null,projects=[],project=null,current=null,prepared=[],busy=false,memories=[],memory=null,download=null,clock=null,catalog=null,decisionStatus=null,controlBusy=false;
+let workflowSummaries=new Map();
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('office-harness'):null;
 const message=x=>$('status').textContent=x;
 const paneButtons=[...document.querySelectorAll('[data-hr-pane]')];
@@ -244,7 +245,21 @@ async function locked(fn){if(busy)return;busy=true;controls();const notice=setTi
 function putProjects(r,chosen){projects=r.projects||[];$('project').replaceChildren(new Option('Chọn dự án',''));for(const p of projects)$('project').add(new Option(p.topic+' · r'+p.revision,p.id));$('project').value=chosen||'';}
 async function chooseProject(){clearPrepared();if(current&&current.project_id!==$('project').value){current=null;clearResult();clearRevision();$('list').value='';render()}project=null;memory=null;memories=[];$('memory-list').replaceChildren(new Option('Ghi nhớ mới',''));$('memory-list').onchange();const id=$('project').value;if(!id){$('project-note').textContent='Tạo và lưu dự án trong Cloud trước khi lập kế hoạch.';return}project=(await api('get',{id})).project;$('project-note').textContent='Phiên bản '+project.revision+' · '+(project.sources?.length||0)+' nguồn đã lưu. Khi dữ liệu đổi, cần lập workflow mới.';await loadMemory();controls()}
 async function loadMemory(){if(!project)return;memories=(await runtime('memory_list',{project_id:project.id})).memories;$('memory-list').replaceChildren(new Option('Ghi nhớ mới',''));for(const m of memories)$('memory-list').add(new Option(m.title+' · '+m.scope,m.memory_id))}
-function putList(r){const chosen=current?.workflow_id||$('list').value;$('list').replaceChildren(new Option('Chọn workflow',''));for(const w of r.workflows)$('list').add(new Option(w.goal.slice(0,80)+' · '+w.control+' · P'+w.priority,w.workflow_id));$('list').value=chosen||'';}
+function putList({workflows}){
+ const list=$('list'),chosen=current?.workflow_id||list.value;
+ workflowSummaries=new Map(workflows.map(row=>[row.workflow_id,row]));
+ list.replaceChildren(new Option('Chọn workflow',''));
+ for(const row of workflows)list.add(new Option(workflowOptionLabel(row,current),row.workflow_id));
+ list.value=chosen||'';
+}
+function refreshListLabels(){
+ for(const option of $('list').options){
+  const row=workflowSummaries.get(option.value);
+  if(!row)continue;
+  const label=workflowOptionLabel(row,current);
+  if(option.text!==label)option.text=label;
+ }
+}
 async function loadList(){putList(await runtime('list'))}
 function clearResult(){
  assistStatus('');
@@ -363,6 +378,7 @@ function freshResearchDraft(node){
  message('Nhập truy vấn khác rồi tạo đề xuất mới. Workflow cũ được giữ nguyên; chưa tìm nguồn hoặc gọi AI.');
 }
 function render(){
+ refreshListLabels();
  const revisions=$('revisions');revisions.replaceChildren();for(const r of current?.revisions||[]){const li=document.createElement('li');li.textContent='Lần '+r.version+' · '+r.reason+' · '+r.task_id;revisions.append(li)}
  const previous=$('progress').parentElement.querySelector('.harness-previous-workflow');
  previous?.remove();
