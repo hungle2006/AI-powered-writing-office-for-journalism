@@ -74,11 +74,19 @@ def evidence_for_draft(workflow, draft_node):
         excerpts = [(r['evidence_id'], r.get('title') or '', r['excerpt']) for r in packet['items']]
         # Preserve older document labels only when a single exact saved excerpt
         # owns that label. Selected subparagraphs always require their scoped ID.
-        aliases={r.get('source_id') for r in packet['items'] if isinstance(r.get('source_id'),str) and not r.get('selection')}
-        for alias in sorted(aliases):
-            candidates=[r for r in packet['items'] if r.get('source_id')==alias]
-            if len({r['excerpt'] for r in candidates})==1 and not any(r['evidence_id']==alias for r in packet['items']):
-                excerpts.append((alias,candidates[0].get('title') or '',candidates[0]['excerpt']))
+        by_source, aliases = {}, set()
+        evidence_ids = {ident for ident, _, _ in excerpts}
+        for row in packet['items']:
+            alias = row.get('source_id')
+            if isinstance(alias, str):
+                by_source.setdefault(alias, []).append(row)
+                if not row.get('selection'):
+                    aliases.add(alias)
+        for alias in sorted(aliases - evidence_ids):
+            candidates = by_source[alias]
+            first = candidates[0]
+            if all(row['excerpt'] == first['excerpt'] for row in candidates):
+                excerpts.append((alias,first.get('title') or '',first['excerpt']))
         return frozenset('['+row[0]+']' for row in excerpts), excerpts
     native_refs = set(draft_node["input"]["deps"])
     inputs = [n for n in workflow["nodes"] if n["task_id"] in native_refs and n["tool"] == "native_search"

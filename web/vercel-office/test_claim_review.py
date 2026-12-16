@@ -32,6 +32,31 @@ class ClaimReviewTests(unittest.TestCase):
             self.assertEqual(witness["source_sha256"], hashlib.sha256(used.encode()).hexdigest())
             self.assertEqual(used[witness["value_start"]:witness["value_end"]], item["value"].split()[0])
 
+    def test_saved_excerpt_aliases_keep_full_scope_conflicts_and_precedence(self):
+        from harness_citations import evidence_for_draft
+
+        def row(eid, sid, excerpt, title='', *, selected=False):
+            return {'evidence_id': eid, 'source_id': sid, 'excerpt': excerpt, 'title': title,
+                    'selection': {'start': 0} if selected else None}
+
+        items = [
+            row('ev-a', 'S2', 'Same excerpt.', 'First selected', selected=True),
+            row('ev-b', 'S2', 'Same excerpt.', 'Full'),
+            row('ev-c', 'S3', 'Full excerpt.'),
+            row('ev-d', 'S3', 'Different selected excerpt.', selected=True),
+            row('ev-e', 'S1', 'A full excerpt.', 'Before S2'),
+            row('ev-f', 'S4', 'Selected only.', selected=True),
+            row('ev-g', 'S5', 'Indirect reference.'),
+            row('S5', None, 'Exact-label evidence.', 'Direct'),
+            row('ev-h', {'ignored': True}, 'No document label.'),
+        ]
+        with patch('scientific_factory.evidence_packet', return_value={'items': items}):
+            labels, excerpts = evidence_for_draft({}, {'kind': 'model'})
+        self.assertEqual(excerpts, [(r['evidence_id'], r['title'], r['excerpt']) for r in items]
+                         + [('S1', 'Before S2', 'A full excerpt.'),
+                            ('S2', 'First selected', 'Same excerpt.')])
+        self.assertEqual(labels, frozenset('[' + ident + ']' for ident, _, _ in excerpts))
+
     def test_gold_attribution_and_review_boundaries(self):
         # Expected statuses are manually assigned for these controlled excerpts.
         # The metric concerns safety review flags only, not scientific truth.
