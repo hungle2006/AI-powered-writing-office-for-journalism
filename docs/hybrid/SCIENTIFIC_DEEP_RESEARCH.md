@@ -129,3 +129,16 @@ exact NCBI request. It does not pick a PMCID, change providers, approve the
 request, or run the read automatically. The NCBI excerpt still requires
 review before drafting. The regression exercises both steps with controlled
 responses, not a new live query or Production research receipt.
+
+
+### Exact mirrors in local research plans
+
+New deterministic local plans bind the v2 coverage heuristic to the exact
+approval digest. Coverage pairs distinct hostnames with distinct normalized
+body hashes verified from the trusted local index. Identical bodies on
+other hosts keep their citations and provenance, but cannot trigger early
+completion by themselves; only remaining approved local queries may run.
+The report keeps the raw hostname count separately from the coverage count.
+Previously approved v1 plans retain the old host-only behavior and checkpoint
+format. This does not detect near-duplicates or establish editorial
+independence. The Production Harness and live network routes are unchanged.

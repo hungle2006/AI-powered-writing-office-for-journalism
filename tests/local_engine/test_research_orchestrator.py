@@ -5,7 +5,9 @@ from unittest.mock import patch
 
 from services.local_engine.queue import Queue
 from services.search_engine.engine import Engine
-from services.search_engine.research_orchestrator import advance, cancel, prepare, reopen, start
+from services.search_engine.research_orchestrator import (
+    LEGACY_PLAN, PLAN, _coverage, advance, cancel, digest, prepare, reopen, start,
+)
 
 
 class Gateway:
@@ -94,6 +96,58 @@ class ResearchOrchestratorTests(unittest.TestCase):
         self.assertEqual(report["stop_reason"],"query_budget_exhausted")
         self.assertTrue(report["gap_requires_review"])
         self.assertEqual(report["sources"],[])
+
+    def index_population_mirror(self):
+        self.engine.enqueue("https://example.com/")
+        def fixture(url):
+            if url.endswith("/robots.txt"):
+                return 404, "text/plain", b""
+            return 200, "text/html", b"<title>Fixture Uno</title><p>Population alpha.</p>"
+        self.assertEqual(self.engine.crawl(1, 0, transport=fixture, sleep=lambda _:None)["indexed"], 1)
+
+    def test_mirrors_keep_provenance_and_do_not_skip_approved_gap_round(self):
+        self.index_population_mirror()
+        self.submit()
+        report = self.run_to_end()["tasks"][-1]["checkpoint"]
+        self.assertEqual(report["rounds_searched"], 2)
+        self.assertEqual(report["origin_count"], 3)
+        self.assertEqual(report["coverage_count"], 2)
+        self.assertEqual(report["stop_reason"], "origin_target_met")
+        self.assertEqual(len({s["evidence_id"] for s in report["sources"]}), 3)
+
+        self.submit(key="mirrors-only", queries=("population alpha", "not indexed"))
+        report = self.run_to_end("mirrors-only")["tasks"][-1]["checkpoint"]
+        self.assertEqual(report["rounds_searched"], 2)
+        self.assertEqual(report["origin_count"], 2)
+        self.assertEqual(report["coverage_count"], 1)
+        self.assertEqual(report["stop_reason"], "query_budget_exhausted")
+        self.assertTrue(report["gap_requires_review"])
+
+    def test_legacy_approved_plan_retains_exact_host_only_behavior(self):
+        self.index_population_mirror()
+        preview = prepare(["population alpha", "methods beta"])
+        plan = {**preview["plan"], "schema":LEGACY_PLAN}
+        legacy = {"plan":plan, "approval_sha256":digest(plan)}
+        with self.assertRaises(PermissionError):
+            start(self.queue, self.gateway, "denied", legacy, preview["approval_sha256"])
+        start(self.queue, self.gateway, "legacy", legacy, legacy["approval_sha256"])
+        advance(self.queue, self.gateway, self.engine, "legacy")
+        with patch.object(self.engine, "search", side_effect=AssertionError("legacy plan changed")):
+            result = self.run_to_end("legacy")
+        report = result["tasks"][-1]["checkpoint"]
+        self.assertEqual(report["rounds_searched"], 1)
+        self.assertEqual(report["origin_count"], 2)
+        self.assertNotIn("coverage_count", report)
+
+    def test_coverage_matches_distinct_hosts_and_bodies_without_greedy_loss(self):
+        sources = [
+            {"url":"https://a.example/1", "body_sha256":"a"},
+            {"url":"https://a.example/2", "body_sha256":"b"},
+            {"url":"https://b.example/1", "body_sha256":"a"},
+            {"url":"https://c.example/1", "body_sha256":"a"},
+        ]
+        self.assertEqual(_coverage(sources, PLAN), (3, 2))
+        self.assertEqual(_coverage(sources[::-1], PLAN), (3, 2))
 
     def test_cancel_invalidates_an_active_lease_without_replay(self):
         job = self.submit()
