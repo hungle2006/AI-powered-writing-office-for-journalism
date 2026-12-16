@@ -1,6 +1,37 @@
 # P1-B: durable background execution checkpoint
 
-## Live Production receipt · 2026-12-13
+## Current acceptance boundary · 2026-12-16
+
+This section supersedes status wording in the historical receipts below. It
+does not replace those receipts or change any flags.
+
+| Scenario | Evidence | What remains |
+| --- | --- | --- |
+| Offline background execution | Live: the original Statistics pilot completed after its tab closed and its saved result reopened without re-running. | Do not generalize to models, elapsed-time guarantees or other tools. |
+| One model step | Historical live: one explicitly approved Free-only writing step completed after its tab closed, reported 310 total tokens and reopened read-only. | This was one step in one browser profile, not a two-stage workflow or full browser termination. |
+| Dependent model approval and recovery | Isolated Workerd/D1: [#268](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/268), [#270](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/270), [#291](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/291). Exact grants are independent. After expiry and restart, the second step has zero attempts and no admission until re-preview plus new approval. After a simulated admission, pause/resume can recover one recorded result without replay. | Repeat with real, separately authorized calls after tab/browser closure; verify recovery from a separate device without reusing consent. No inference was performed in these fixtures. |
+| Status on tab return | [#292](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/292): canonical release serves the refresh code. Browser fixtures read the active checkpoint once on return, none while hidden or after completion, and never dispatch a step. | A UI read is not an inference or a live background-runtime receipt. |
+
+### Remaining live gate
+
+1. Save an explicitly authorized synthetic two-step plan on the existing
+   owner account. Saving does not authorize model use.
+2. Preview and obtain separate, exact authorization for step 1. Close the
+   tab before its claim, then record the single claim, admission, outcome,
+   token usage and durable checkpoint. Verify the route remains Free Only.
+3. Reopen read-only; use the actual saved result to preview step 2. Only a
+   new exact authorization can start it. Close the browser before its claim,
+   then recover from another authenticated device. Confirm one admission per
+   authorized step, no replay, and an unchanged first checkpoint.
+4. Verify live independent-session controls and recovery separately. Never
+   resubmit an unknown outcome. Prefer reconciling the original request
+   ledger. Record timing as a measured sample, not an SLA or benchmark.
+
+The Scientific Writing Factory is a separate end-to-end gate. A synthetic
+two-step success cannot establish source-backed draft, review, targeted
+revision, human sign-off or export.
+
+## Historical live Production receipt · 2026-12-13
 
 - GitHub main and Vercel canonical alias: `8ebafd07c102b45246a091732fbd77fb00996c70`
   (READY `dpl_EKAzhTt8rbrcrS8d7MWdnQ4JEQ9H`, [PR #97](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/97)).
