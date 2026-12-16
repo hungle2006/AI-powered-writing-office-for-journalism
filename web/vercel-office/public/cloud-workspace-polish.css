@@ -263,8 +263,8 @@ html body.mirror-cloud.cloud-refined #workspace #scientific-panel .science-card:
 #scientific-panel #scientific-page-label{width:100%}
 @media(max-width:540px){
  .science-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .science-body{padding:10px}
- #scientific-panel>summary{padding:10px}
+ .science-body,
+ #scientific-panel>summary {padding:10px}
  #scientific-panel :is(input:not([type="checkbox"]),select,textarea){font-size:16px}
 }
 @media(max-width:340px){.science-card-grid{grid-template-columns:minmax(0,1fr)}}

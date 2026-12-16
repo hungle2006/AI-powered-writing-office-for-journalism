@@ -13,8 +13,8 @@
     },
     {
       "path": "agent-workspace.css",
-      "size": 18925,
-      "sha1": "fa944d2c1173999d721a2a041089909f79473ebc"
+      "size": 18888,
+      "sha1": "c45c13962317511d14f8a499ae202d70a6878dd8"
     },
     {
       "path": "agent.css",
@@ -198,13 +198,13 @@
     },
     {
       "path": "cloud-workspace-polish.css",
-      "size": 28359,
-      "sha1": "d871ce9613d5d0afc99e503a9d4627e22e7cf628"
+      "size": 28347,
+      "sha1": "9c34ac0a7fab8c4dbb22867215ae301589306f42"
     },
     {
       "path": "cloud-workspace.css",
-      "size": 72726,
-      "sha1": "244e2096518c01d11e644a8ff72b642e8fcd1823"
+      "size": 72714,
+      "sha1": "4184feac23d33cc765e3d2e645fb457ef718ad4b"
     },
     {
       "path": "cloud.css",
@@ -383,8 +383,8 @@
     },
     {
       "path": "glassy-studio.css",
-      "size": 180554,
-      "sha1": "e71dab5881d9954fc8c83d12a9ffdecccc1565d5"
+      "size": 180524,
+      "sha1": "d99939b72d1fca22d437a89663452d03580c1594"
     },
     {
       "path": "glassy-ui.mjs",
@@ -523,8 +523,8 @@
     },
     {
       "path": "live-ai.css",
-      "size": 6973,
-      "sha1": "660e50b85277986151de4aa694e53fd6edde9fa7"
+      "size": 6959,
+      "sha1": "cf6bedc90b218451ef07c911ef2e4396a9040122"
     },
     {
       "path": "live-ai.mjs",
@@ -628,8 +628,8 @@
     },
     {
       "path": "settings-studio.css",
-      "size": 51248,
-      "sha1": "11778fa43c8418086c5124fbb4b92afb84009d5f"
+      "size": 51189,
+      "sha1": "e4783ec857249561a9d85d7dda567f89eb1d3717"
     },
     {
       "path": "settings-studio.mjs",
@@ -698,8 +698,8 @@
     },
     {
       "path": "studio-shell.css",
-      "size": 7894,
-      "sha1": "6f2fc438407c32f2a07307784571fdff4a3f9b6b"
+      "size": 7843,
+      "sha1": "2b5ed7dda7f0410c649aff930571e33ae472e96a"
     },
     {
       "path": "studio-ui.mjs",
