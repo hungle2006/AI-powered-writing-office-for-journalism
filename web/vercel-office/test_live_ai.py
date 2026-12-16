@@ -161,6 +161,29 @@ class ProviderTransport(unittest.TestCase):
     self.assertEqual(fail.exception.diagnostic["code"],"stream_interrupted")
     self.assertEqual(fail.exception.diagnostic["http_status"],200)
     self.assertEqual(opener.return_value.open.call_count,1)
+ def test_gemini_chunked_transfer_assembles_utf8_and_rejects_other_encodings(self):
+  from http.client import HTTPResponse
+  slot=("Google Gemini","gemini-3.5-flash-lite","fixture")
+  class Socket:
+   def __init__(self,body):self.body=body
+   def makefile(self,*args):
+    # HTTP chunks may split both UTF-8 code points and SSE line endings.
+    return io.BufferedReader(io.BytesIO(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"+
+      b"".join(b"1\r\n"+bytes((byte,))+b"\r\n" for byte in self.body)+b"0\r\n\r\n"))
+  complete={"candidates":[{"content":{"parts":[{"text":"Tiếng Việt 🍀"}]},"finishReason":"STOP"}]}
+  wire=json.dumps(complete,ensure_ascii=False)
+  for encoding in ("utf-8","utf-16-le","utf-32-le"):
+   with self.subTest(encoding=encoding),patch("live_ai.build_opener") as opener:
+    body=b"data: "+wire.encode(encoding)+b"\r\n\r\n"
+    response=HTTPResponse(Socket(body));response.begin()
+    opener.return_value.open.return_value=response
+    if encoding=="utf-8":
+     self.assertEqual(call_provider(slot,"fixture","mia","draft","task"),"Tiếng Việt 🍀")
+    else:
+     with self.assertRaises(Problem) as fail:call_provider(slot,"fixture","mia","draft","task")
+     self.assertEqual(fail.exception.diagnostic["code"],"invalid_response")
+     self.assertIsNone(fail.exception.partial)
+    self.assertEqual(opener.return_value.open.call_count,1)
  def test_gemini_distinguishes_dns_tls_and_timeout_before_headers(self):
   slot={"provider":"Google Gemini","model":"gemini-3.5-flash-lite","connection":"gemini"}
   env={**ENV,"OFFICE_AI_KEY_G":"fixture","OFFICE_AI_FREE_CONNECTIONS":json.dumps([

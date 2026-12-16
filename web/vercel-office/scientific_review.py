@@ -393,6 +393,8 @@ def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256,
                       ['Study design, method assumptions and how the draft uses the results require human review'])
     if 'receipt' in stats:
         stats_gate['calculation_receipt'] = stats['receipt']
+    if 'manuscript_p_check' in stats:
+        stats_gate['manuscript_p_check'] = stats['manuscript_p_check']
     gates = [
         gate(1, 'Source Integrity', 'INCOMPLETE' if citations or limited else 'HUMAN_REVIEW_REQUIRED',
              'Recorded source IDs and nonempty excerpts only', ['Source credibility, authorship and external metadata beyond recorded checks']),

@@ -159,7 +159,8 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
  def event(raw):
   nonlocal size,reason,published,last_publish,first_text_measured
   usable=False
-  j=json.loads(raw)
+  # SSE is UTF-8; json.loads(bytes) would also accept UTF-16 and UTF-32.
+  j=json.loads(raw.decode("utf-8"))
   if not isinstance(j,dict):fail(502,"Phản hồi Gemini không hợp lệ","invalid_response")
   if "error" in j:
    error=j["error"]

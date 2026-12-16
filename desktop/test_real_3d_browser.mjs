@@ -7,7 +7,14 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office
 // Substitute only the HTTP response for app.mjs; never modify the pinned file on disk.
 const candidate=process.env.OFFICE_3D_CANDIDATE_PATH?await readFile(resolve(process.env.OFFICE_3D_CANDIDATE_PATH)):null;
 if(candidate)console.log('UNACCEPTED_3D_CANDIDATE '+JSON.stringify({bytes:candidate.length,sha256:createHash('sha256').update(candidate).digest('hex')}));
-const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=candidate&&pathname==='/app.mjs'?candidate:await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.glb':'model/gltf-binary'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
+let readHarnessFixture;
+const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;
+ if(pathname==='/api/cloud'&&req.method==='POST'&&readHarnessFixture){
+  let body='';for await(const chunk of req){body+=chunk;if(body.length>512)throw Error('Unexpected fixture request size');}
+  const snapshot=readHarnessFixture(JSON.parse(body));
+  res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(snapshot));return;
+ }
+ const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=candidate&&pathname==='/app.mjs'?candidate:await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.glb':'model/gltf-binary'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
 try{
  const args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'];
@@ -46,21 +53,37 @@ try{
   const trigger=async type=>page.evaluate(type=>{const channel=new BroadcastChannel('office-harness');channel.postMessage({type});channel.close()},type);
   const readMotion=()=>page.evaluate(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia'));
   await page.unroute('**/api/cloud');
-  await page.route('**/api/cloud',async route=>{
-   assert.deepEqual(route.request().postDataJSON(),{action:'ai_account_harness_overview'});
+  // Keep checkpoint reads on the loopback server. Playwright interception
+  // uses extra browser/driver messages while software WebGL is busy.
+  readHarnessFixture=body=>{
+   assert.deepEqual(body,{action:'ai_account_harness_overview'});
    runtimeReads++;
    const as_of=Math.floor(Date.now()/1000),t={agent_id:'sofia',state:runtimeState,timestamp:as_of,task_id:'fixture',workflow_id:'fixture',goal:'Synthetic browser fixture'};
    if(runtimeState==='expired'){t.state='writing';t.timestamp-=241;}
-   await route.fulfill({contentType:'application/json',body:JSON.stringify({schema:'office.harness-overview.v1',as_of,tasks:[t]})});
-  });
+   return {schema:'office.harness-overview.v1',as_of,tasks:[t]};
+  };
   await page.locator('#team-toggle').click();
+  // Select before reading: scrolling the drawer and moving the WebGL
+  // camera no longer delay the first badge check until a polling cycle.
+  const sofia=page.locator('#agents [data-id=sofia]');
+  await sofia.click();
+  assert.equal(await sofia.getAttribute('aria-pressed'),'true');
+  const checkpoint=page.waitForResponse(response=>response.ok()&&response.url()===origin+'/api/cloud'&&
+   response.request().postDataJSON()?.action==='ai_account_harness_overview');
   await page.getByRole('button',{name:'Đọc trạng thái',exact:true}).click();
+  await checkpoint;
+  const writing=sofia.locator('.harness-role-status').filter({hasText:'Đang tạo bản nháp'});
+  try{
+   await writing.waitFor({state:'visible'});
+   await page.locator('#natural-status').filter({hasText:'Đang tạo bản nháp · theo checkpoint D1'}).waitFor({state:'attached'});
+  }catch(error){
+   const status=await page.locator('[aria-label="Unified Harness"] [role="status"]').textContent();
+   const badge=await sofia.locator('.harness-role-status').allTextContents();
+   throw new Error('Writing checkpoint failed to render: '+JSON.stringify({runtimeReads,status,badge}),{cause:error});
+  }
   await page.waitForFunction(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia')?.motion.active);
   const live=await readMotion();assert.equal(live.motion.source,'checkpoint');
   await page.waitForFunction(start=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia').clipTime!==start,live.clipTime);
-  await page.locator('#agents [data-id=sofia]').click();
-  await page.locator('#agents [data-id=sofia] .harness-role-status').filter({hasText:'Đang tạo bản nháp'}).waitFor();
-  await page.locator('#natural-status').filter({hasText:'Đang tạo bản nháp · theo checkpoint D1'}).waitFor({state:'attached'});
   await page.locator('#team-close').click();
   assert.equal((await readMotion()).motion.active,true,'Scene remains visible even with the details drawer closed');
   await page.emulateMedia({reducedMotion:'reduce'});
