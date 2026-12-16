@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.html",
-      "size": 24426,
-      "sha1": "a20d9f418492300c44e84d8efbcc551149a58a2a"
+      "size": 24380,
+      "sha1": "969f451e2be865beaf2117fc6f3fc79ce6cc375a"
     },
     {
       "path": "agent.mjs",
@@ -338,8 +338,8 @@
     },
     {
       "path": "editorial-palette.css",
-      "size": 9656,
-      "sha1": "b29a218e801849939d9c149437a8afd5ed49b7b2"
+      "size": 9536,
+      "sha1": "167a9204efb66c3a63bb7909e6350578cbab2c81"
     },
     {
       "path": "editorial-studio.css",
