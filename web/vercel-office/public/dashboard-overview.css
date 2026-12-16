@@ -323,6 +323,7 @@ html body[data-office-palette="office"].studio-shell-v2.editorial-studio[data-v2
 /* EVA handoff: a single reused canvas; no artificial loading percentage. */
 html[data-entry-loading]{overflow:hidden!important}
 #start-handoff[hidden],#start-handoff [hidden]{display:none!important}
+html[data-entry-loading] #start-handoff[hidden]{display:flex!important}
 #start-handoff{
  position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;
  gap:16px;padding:20px;background:#101713;color:#e7eee7;opacity:1;

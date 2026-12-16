@@ -108,7 +108,7 @@ try{
     const holdDashboard=async route=>{await gate;await route.continue()};
     await page.route('**/glassy-ui.mjs?*',holdDashboard);
     try{
-     await page.locator('#start').click();
+     await page.locator('#start').click({noWaitAfter:true});
      if(viewport.width===1440&&start.renderer!=='unavailable'){
       await page.waitForFunction(()=>getComputedStyle(document.querySelector('#start')).animationName==='start-zoom');
      }
@@ -116,6 +116,8 @@ try{
      await page.locator('#start-handoff[data-state=loading]').waitFor({state:'visible'});
      assert.equal(await page.locator('#dashboard-tab').count(),0,'entry must wait for delayed dashboard initialization');
      assert.equal(await page.locator('#entry-portrait #overview-noa').count(),1);
+     await page.locator('#entry-portrait #overview-noa[data-noa=ready]').waitFor({timeout:15000});
+     assert.equal(await page.locator('#start-handoff').getAttribute('data-state'),'loading','EVA stays visible while dashboard is delayed');
      assert.ok(await page.locator('#office-panel').evaluate(el=>el.inert),'dashboard interaction blocked while loading');
     }finally{unlock()}
     await page.unroute('**/glassy-ui.mjs?*',holdDashboard);
