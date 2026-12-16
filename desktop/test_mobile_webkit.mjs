@@ -91,6 +91,21 @@ try{
     await noa.scrollIntoViewIfNeeded();
     await noa.and(page.locator('[data-noa=ready]')).waitFor();
     assert.ok(await noa.evaluate(el=>el.width>0 && el.height>0));
+    if(viewport.width===1440){
+     await page.emulateMedia({reducedMotion:'no-preference'});
+     const portrait=await noa.boundingBox();
+     const y=Math.min(viewport.height-10,portrait.y+portrait.height*.38);
+     await page.mouse.move(12,y);
+     await page.waitForFunction(()=>Number(document.querySelector('#overview-noa').dataset.noaYaw)<-.3);
+     await page.mouse.move(viewport.width-12,y);
+     await page.waitForFunction(()=>Number(document.querySelector('#overview-noa').dataset.noaYaw)>.2);
+     await page.mouse.move(portrait.x+portrait.width*.5,8);
+     await page.waitForFunction(()=>Number(document.querySelector('#overview-noa').dataset.noaPitch)<-.12);
+     await page.mouse.move(portrait.x+portrait.width*.5,viewport.height-8);
+     await page.waitForFunction(()=>Number(document.querySelector('#overview-noa').dataset.noaPitch)>.1);
+     await page.emulateMedia({reducedMotion:'reduce'});
+     await page.waitForFunction(()=>Math.abs(Number(document.querySelector('#overview-noa').dataset.noaYaw)+.13)<.01);
+    }
     await page.goBack();
     await page.waitForURL('**/start.html');
     assert.equal(await page.locator('#start').isEnabled(),true,'native Back restores usable Start');
