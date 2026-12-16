@@ -1,4 +1,4 @@
-import unittest,json,io
+import unittest,json,io,socket,ssl
 from http.client import IncompleteRead, RemoteDisconnected
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
@@ -134,6 +134,53 @@ class ProviderTransport(unittest.TestCase):
   self.assertEqual(e.exception.partial,"hello ")
   with self.assertRaises(Problem) as e:run([a,{"candidates":[{"finishReason":"SAFETY"}]}])
   self.assertIsNone(e.exception.partial)
+ def test_gemini_requires_a_complete_sse_frame_at_eof(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  slot=("Google Gemini","gemini-3.5-flash-lite","fixture")
+  def frame(value,finish=None):
+   c={"content":{"parts":[{"text":value}]}}
+   if finish:c["finishReason"]=finish
+   return b"data: "+json.dumps({"candidates":[c]},ensure_ascii=False).encode()
+  start=frame("Đã nhận ") + b"\r\n\r\n"
+  stop=frame("đủ.", "STOP")
+  with patch("live_ai.build_opener") as opener:
+   opener.return_value.open.return_value=Response(start+stop+b"\r\n\r\n")
+   self.assertEqual(call_provider(slot,"fixture","mia","draft","task"),"Đã nhận đủ.")
+  for body,partial in [
+   (start+stop,"Đã nhận "),
+   (start+stop+b"\r\n","Đã nhận "),
+   (start+stop[:-11],"Đã nhận "),
+   (start+stop+b"\r\n\r\n"+b'data: {"usageMetadata":{}}',"Đã nhận đủ."),
+  ]:
+   with self.subTest(body=body),patch("live_ai.build_opener") as opener:
+    opener.return_value.open.return_value=Response(body)
+    with self.assertRaises(Problem) as fail:call_provider(slot,"fixture","mia","draft","task")
+    self.assertEqual(fail.exception.partial,partial)
+    self.assertEqual(fail.exception.diagnostic["code"],"stream_interrupted")
+    self.assertEqual(fail.exception.diagnostic["http_status"],200)
+    self.assertEqual(opener.return_value.open.call_count,1)
+ def test_gemini_distinguishes_dns_tls_and_timeout_before_headers(self):
+  slot={"provider":"Google Gemini","model":"gemini-3.5-flash-lite","connection":"gemini"}
+  env={**ENV,"OFFICE_AI_KEY_G":"fixture","OFFICE_AI_FREE_CONNECTIONS":json.dumps([
+   {**slot,"key_env":"OFFICE_AI_KEY_G","free_confirmed":True},
+   {**B,"key_env":"OFFICE_AI_KEY_B","free_confirmed":True}])}
+  for reason,code in [
+   (socket.gaierror(-2,"private diagnosis"),"dns_error"),
+   (ssl.SSLCertVerificationError(1,"private diagnosis"),"tls_error"),
+   (TimeoutError("private diagnosis"),"timeout"),
+   (ConnectionResetError("private diagnosis"),"transport_error"),
+  ]:
+   for error in (reason,URLError(reason)):
+    with self.subTest(error=error),patch("live_ai.build_opener") as opener:
+     opener.return_value.open.side_effect=error
+     result=execute({**D,"primary":slot},env)
+     self.assertEqual(result["status"],"failed")
+     self.assertEqual(result["diagnostic"]["code"],code)
+     self.assertIsNone(result["diagnostic"]["http_status"])
+     self.assertNotIn("private diagnosis",json.dumps(result))
+     self.assertEqual(opener.return_value.open.call_count,1)
  def test_gemini_inband_error_records_only_bounded_categories_and_never_retries(self):
   class Response(io.BytesIO):
    def __enter__(self):return self

@@ -72,3 +72,16 @@ Draft, Eva review, targeted revision, human sign-off, export and a matched
 live benchmark remain unaccepted for this run. Do not replay the failed
 attempt as a new run or reuse its prior approval. An independently scoped,
 newly approved trial is a separate receipt.
+
+## Stream verification boundary · 2026-12-16
+
+Gemini SSE accepts a terminal signal only in a frame closed by its blank
+line, consistent with the [SSE processing model](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation).
+If EOF interrupts a data frame, the app does not extract its text, usage, or
+finish reason. It retains only previously decoded visible text as a partial
+draft requiring review. Before HTTP response headers, typed DNS, TLS and
+timeout failures have distinct diagnostics; raw provider error text is not
+exposed. An in-stream error still cannot authorize a fallback or retry.
+
+The new regression tests are offline. They do not establish the cause of the
+saved run's earlier in-stream error or constitute a newly approved live test.
