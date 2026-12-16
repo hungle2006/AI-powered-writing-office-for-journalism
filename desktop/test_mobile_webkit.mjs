@@ -358,6 +358,17 @@ try{
     await page.goto(origin+'/#writing',{waitUntil:'load'});
     await page.locator('#writing-panel').waitFor({state:'visible'});
     assert.match(await page.locator('#writing-source-help').innerText(),/không mở liên kết/);
+    assert.equal(await page.locator('#writing-panel .writing-kicker').count(),0);
+    const polish=await page.evaluate(()=>{
+     const css=id=>getComputedStyle(document.querySelector(id));
+     const panel=css('#project-sidebar'),source=css('.source-card'),review=css('#writing-review'),modes=css('.read-edit');
+     return {panelTop:panel.borderTopWidth,panelLeft:panel.borderLeftWidth,newShadow:css('#new-project').boxShadow,runShadow:css('#editor-run').boxShadow,sourceFill:source.backgroundColor,reviewLeft:review.borderLeftWidth,modeFill:modes.backgroundColor,statusSize:parseFloat(css('#editor-status').fontSize),body:getComputedStyle(document.body).backgroundImage};
+    });
+    assert.equal(polish.panelTop,polish.panelLeft,'no colored edge stripe');
+    assert.equal(polish.newShadow,'none');assert.equal(polish.runShadow,'none');
+    assert.equal(polish.sourceFill,'rgba(0, 0, 0, 0)');
+    assert.equal(polish.reviewLeft,'0px');assert.equal(polish.modeFill,'rgba(0, 0, 0, 0)');
+    assert.ok(polish.statusSize>=13);assert.doesNotMatch(polish.body,/radial-gradient/);
     await page.locator('#topic').fill('Lịch đọc thử ở thư viện');
     const paneNav=page.locator('.compact-editor-nav');
     if(viewport.width<=1050){

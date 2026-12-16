@@ -503,8 +503,8 @@
     },
     {
       "path": "index.html",
-      "size": 24756,
-      "sha1": "4a92259c2f289db69f7d847b3c45ff31bf944281"
+      "size": 24617,
+      "sha1": "a25a3ad29fd24bc13034dc88b93445f46bb80a3e"
     },
     {
       "path": "intelligence.css",
@@ -703,8 +703,8 @@
     },
     {
       "path": "studio-ui.mjs",
-      "size": 6189,
-      "sha1": "b4189ed442fdf66790569c6aa82cca65ea9d082b"
+      "size": 6155,
+      "sha1": "12bfe72c1fd54e6e28f4a52af297921542c78814"
     },
     {
       "path": "style.css",
@@ -943,8 +943,8 @@
     },
     {
       "path": "writing-desk.css",
-      "size": 13937,
-      "sha1": "fe036a3c659558e74687e7013b91f26a264a3123"
+      "size": 16805,
+      "sha1": "3b07d54d11a9dceaabf6b452de1b78dd64b6bd70"
     }
   ]
 }

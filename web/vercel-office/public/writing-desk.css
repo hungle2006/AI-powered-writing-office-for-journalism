@@ -4,9 +4,6 @@ html body.editorial-studio #writing-panel {
   --desk-violet:#d5c7f7; --desk-coral:#ffc3ae; --desk-mint:#a4e2d7;
   --desk-panel-radius:18px;
 }
-#writing-panel .writing-kicker {
-  margin:0 0 5px; color:var(--desk-violet)!important; font-size:10px; font-weight:750; letter-spacing:.135em; line-height:1.4;
-}
 html body.editorial-studio #writing-panel :is(.projects,.prepare-pane,.draft-pane) {
   border-radius:var(--desk-panel-radius);
   box-shadow:0 12px 34px #070c171c!important;
@@ -161,7 +158,6 @@ html body.editorial-studio #writing-panel .read-edit button[aria-pressed="true"]
 html body.editorial-studio #writing-panel .writing-export button:not(:disabled) {
   background:#233653!important; color:var(--desk-text)!important; border-color:#7189b4!important;
 }
-#writing-panel .writing-review {border-inline-start-width:3px}
 html body.editorial-studio #writing-panel .writing-details details[open] {border-color:#8fa7c880}
 #writing-panel .writing-details summary {cursor:pointer; min-height:44px}
 #writing-panel .writing-details summary::marker {color:var(--desk-violet)}
@@ -216,4 +212,56 @@ html body.editorial-studio #writing-panel .empty-draft {
  html body.editorial-studio #writing-panel .draft-pane .paper {
   flex:none;min-height:220px;max-height:none;overflow-y:visible;
  }
+}
+
+/* Flat editorial hierarchy: panel outlines, not colored stripes or glows. */
+html body.editorial-studio.studio-shell-v2 #writing-panel :is(#project-sidebar,.prepare-pane,.draft-pane,#compact-draft) {
+  border:1px solid #425672 !important;
+  box-shadow:none !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .writing-prepare-heading::before {content:none !important;}
+html body.editorial-studio.studio-shell-v2 #writing-panel .writing-prepare-heading {padding-inline-start:0;}
+html body.editorial-studio.studio-shell-v2 #writing-panel :is(#new-project,#editor-run),
+html body.editorial-studio.studio-shell-v2 #writing-panel :is(#new-project,#editor-run):hover {
+  box-shadow:none !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel #project-list .project-entry[aria-pressed="true"] {
+  background:#30384e !important; border-color:#8d98b6 !important;
+  box-shadow:none !important; color:#f1f3fa !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel #source-list .source-card {
+  background:transparent !important; border:0 !important; border-radius:0 !important;
+  border-block-start:1px solid #8a9dbe40 !important;
+  box-shadow:none !important; padding:12px 0 0 !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .writing-source-card-heading span {
+  background:transparent; border:0; border-radius:0; padding:0;
+  font-size:12px; letter-spacing:0; font-weight:650;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel #writing-review {
+  background:transparent !important; border:0 !important; border-radius:0 !important;
+  border-block-end:1px solid #8a9dbe40 !important; box-shadow:none !important;
+  padding-inline:0;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel #writing-review[data-stage="approved"] #review-status {color:#a4e2d7 !important;}
+html body.editorial-studio.studio-shell-v2 #writing-panel #writing-review:is([data-stage="awaiting_approval"],[data-stage="manual_review"],[data-stage="rejected"]) #review-status {color:#ffc3ae !important;}
+html body.editorial-studio.studio-shell-v2 #writing-panel .read-edit {
+  background:transparent !important; border:0 !important; border-radius:0 !important;
+  box-shadow:none !important; padding:0;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .writing-details details {
+  background:transparent !important; border:0 !important; border-radius:0 !important;
+  border-block-start:1px solid #8a9dbe40 !important; box-shadow:none !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .paper {
+  border:1px solid #425672 !important; box-shadow:none !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel #draft-preview {
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel #editor-status {
+  font-size:13px !important; line-height:1.5 !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .empty-draft p {
+  text-wrap:pretty; max-width:36ch; font-size:14px; line-height:1.6;
 }
