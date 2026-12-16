@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from scientific_claims import _digest, claim_audit
-from scientific_review import SOURCE_REF, number_anchors, numeric_trace, review_with_claims
+from scientific_review import SOURCE_REF, citation_clauses, number_anchors, numeric_trace, review_with_claims
 
 
 class ClaimReviewTests(unittest.TestCase):
@@ -92,8 +92,12 @@ class ClaimReviewTests(unittest.TestCase):
         draft = "Measured 20 kg [S1].\nMeasured 25 kg [S1].\nMeasured 20 kg [S1]."
         sources = [("S1", "Fixture", source), ("S2", "Uncited", unused)]
         trace = numeric_trace(draft, sources)
-        with patch("scientific_claims._digest", wraps=_digest) as digest:
+        with (patch("scientific_claims._digest", wraps=_digest) as digest,
+              patch("scientific_review.citation_clauses", wraps=citation_clauses) as parse):
             report = claim_audit(draft, sources, references=SOURCE_REF, trace=trace)
+        parsed = [call.args[0] for call in parse.call_args_list]
+        self.assertEqual(parsed.count(source), 1)
+        self.assertNotIn(unused, parsed)
         inputs = [call.args[0] for call in digest.call_args_list]
         self.assertEqual(inputs.count(source), 1)
         self.assertNotIn(unused, inputs)
