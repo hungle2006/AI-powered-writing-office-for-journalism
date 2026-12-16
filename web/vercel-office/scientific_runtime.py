@@ -11,6 +11,7 @@ import re
 import statistics
 import unicodedata
 import os
+from heapq import nsmallest
 from urllib.parse import urlencode, quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError, URLError
@@ -173,11 +174,8 @@ def _evidence_weights(terms, rows):
             for term, count in counts.items()}
 
 
-def retrieve(project, query):
-    terms = tokens(bounded(query, 180))
-    require(bool(terms), "Query needs searchable terms")
-    rows = sources(project)
-    hits, weights = [], None
+def _evidence_candidates(terms, rows):
+    weights = None
     for ident, title, text in rows:
         digest = fingerprint(text)
         for match in SENTENCE.finditer(text):
@@ -194,13 +192,22 @@ def retrieve(project, query):
                     # Once a hit exists, score it against every source, even
                     # those without hits. Empty searches need no ranking pass.
                     weights = _evidence_weights(terms, rows)
-                evidence_id = "ev-" + fingerprint(ident + ":" + digest + ":" + str(offset) + ":" + str(end))
-                hits.append({"source_id": ident, "evidence_id": evidence_id, "title": title,
-                             "start": offset, "end": end, "source_sha256": digest, "text": excerpt,
-                             "matched_terms": len(matched),
-                             "relevance": round(sum(weights[t] for t in matched), 8)})
-    hits.sort(key=lambda x: (-x["relevance"], x["source_id"], x["start"]))
-    return hits[:10]
+                score = round(sum(weights[t] for t in matched), 8)
+                yield (-score, ident, offset), end, title, digest, excerpt, len(matched)
+
+
+def retrieve(project, query):
+    terms = tokens(bounded(query, 180))
+    require(bool(terms), "Query needs searchable terms")
+    # The same score/source/offset order applies; only the returned excerpts
+    # need receipt IDs or a materialized response dictionary.
+    best = nsmallest(10, _evidence_candidates(terms, sources(project)), key=lambda hit: hit[0])
+    return [
+        {"source_id": ident, "evidence_id": "ev-" + fingerprint(f"{ident}:{digest}:{start}:{end}"),
+         "title": title, "start": start, "end": end, "source_sha256": digest, "text": excerpt,
+         "matched_terms": matched, "relevance": -score}
+        for (score, ident, start), end, title, digest, excerpt, matched in best
+    ]
 
 
 def run(project, request, *, env=os.environ, ncbi_permit=None):
