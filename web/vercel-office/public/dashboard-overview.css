@@ -15,6 +15,10 @@
   --overview-ink: #f2f3fc;
   --overview-muted: #bdc9de;
   --overview-mint: #a6e6da;
+  --overview-quiet: var(--editorial-quiet, #151f31);
+  --overview-quiet-edge: var(--editorial-edge, #425672);
+  --overview-support: #1c2838;
+  --overview-support-edge: #526078;
 }
 #office-panel .overview-rev .dashboard-heading {
   padding-block: 6px 10px !important;
@@ -36,8 +40,8 @@
   align-items: center;
   gap: clamp(8px, 1vw, 16px) !important;
   padding: clamp(24px, 3vw, 48px) !important;
-  border: 1px solid #a39fff64 !important;
-  background: linear-gradient(125deg, #27233d 0%, #30344f 58%, #252d43 100%) !important;
+  border: 1px solid #9299ba85 !important;
+  background: linear-gradient(125deg, #302e46 0%, #353b55 58%, #2c334b 100%) !important;
 }
 #office-panel .overview-rev .welcome-card::after { content: none; }
 #office-panel .overview-rev .hero-label {
@@ -59,15 +63,15 @@
 #office-panel .overview-rev .welcome-card p { color: var(--overview-muted) !important; }
 #office-panel .overview-rev .hero-actions button { min-height: 44px; }
 #office-panel .overview-rev .hero-actions #dashboard-write {
-  background: #ffbda6 !important;
-  color: #291b27 !important;
-  border-color: #ffbda6 !important;
+  background: #fff !important;
+  color: #141b28 !important;
+  border-color: #fff !important;
   box-shadow: none !important;
 }
 #office-panel .overview-rev .hero-actions #dashboard-explore {
-  border: 1px solid #b3bce285 !important;
+  border: 1px solid #657792 !important;
   border-radius: 11px;
-  background: #1b2338 !important;
+  background: #141f33 !important;
   color: var(--overview-ink) !important;
 }
 #office-panel .overview-rev .hero-actions button:hover { filter: brightness(1.10); }
@@ -97,8 +101,8 @@
 #office-panel .overview-rev .today-card {
   padding: clamp(15px, 1.5vw, 25px) !important;
   gap: 10px !important;
-  border: 1px solid var(--overview-line) !important;
-  background: linear-gradient(142deg, #20303f, #192236) !important;
+  border: 1px solid var(--overview-support-edge) !important;
+  background: var(--overview-support) !important;
 }
 #office-panel .overview-rev #calendar-day { color: var(--overview-mint) !important; }
 #office-panel .overview-rev .calendar-week {
@@ -113,11 +117,11 @@
 #office-panel .overview-rev .dashboard-steps { gap: 2px; }
 #office-panel .overview-rev .dashboard-steps a {
   border-color: var(--overview-line);
-  background: #27334b;
+  background: #202c40;
 }
 #office-panel .overview-rev .dashboard-steps a:hover {
-  border-color: #a6e6da8a;
-  background: #303e57;
+  border-color: #73879e;
+  background: #28364a;
 }
 #office-panel .overview-rev .dashboard-stats article {
   display: grid !important;
@@ -127,8 +131,8 @@
   align-items: center !important;
   justify-content: start !important;
   gap: 5px 9px !important;
-  border: 1px solid var(--overview-line) !important;
-  background: #192338 !important;
+  border: 1px solid var(--overview-quiet-edge) !important;
+  background: var(--overview-quiet) !important;
   min-height: 0 !important;
   padding: 14px clamp(12px, 1.4vw, 22px) !important;
 }
@@ -180,18 +184,18 @@
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; min-width:0;
 }
 #office-panel .overview-rev .dashboard-shortcut {
-  --quick-accent:#a6e6da; --quick-edge:#507982; --quick-fill:#223f48;
+  --quick-accent:#a6e6da; --quick-edge:var(--overview-quiet-edge); --quick-fill:#22313d;
   display:grid !important; grid-template-columns:36px minmax(0,1fr) 18px;
   align-items:center !important; gap:9px; min-height:66px; min-width:0;
   max-width:100%; margin:0 !important; padding:10px 11px !important;
-  background:linear-gradient(115deg,#1d3445,#20283d) !important;
+  background:var(--overview-quiet) !important;
   border:1px solid var(--quick-edge) !important; border-radius:13px !important;
   color:#f0f5ff !important; text-decoration:none !important; text-align:left;
   box-shadow:inset 0 1px #d1f3ff12,0 3px 12px #050a1826 !important;
 }
 #office-panel .overview-rev .shortcut-graph {
-  --quick-accent:#d0c3ff; --quick-edge:#776b9b; --quick-fill:#3d345a;
-  background:linear-gradient(115deg,#332c49,#232c43) !important;
+  --quick-accent:#d0c3ff; --quick-edge:var(--overview-quiet-edge); --quick-fill:#2a2b40;
+  background:var(--overview-quiet) !important;
 }
 #office-panel .overview-rev .dashboard-shortcut .shortcut-icon {
   display:grid; place-items:center; width:36px; height:36px;
@@ -209,7 +213,7 @@
 }
 #office-panel .overview-rev .dashboard-shortcut .shortcut-arrow { display:grid; place-items:center; color:var(--quick-accent); }
 #office-panel .overview-rev .dashboard-shortcut .shortcut-arrow svg { width:17px; height:17px; }
-#office-panel .overview-rev .dashboard-shortcut:hover { border-color:var(--quick-accent) !important; filter:brightness(1.12); }
+#office-panel .overview-rev .dashboard-shortcut:hover { border-color:#7187a6 !important; background:var(--editorial-raised,#1d2b41) !important; }
 #office-panel .overview-rev .dashboard-shortcut:focus-visible { outline:2px solid var(--overview-mint) !important; outline-offset:3px !important; }
 @media(max-width:800px) {
   #office-panel .overview-rev .dashboard-heading-tools { width:100%; max-width:100%; flex:auto; margin:8px 0 0 !important; }
@@ -298,3 +302,14 @@ html body.studio-shell-v2.editorial-studio > header.office-global-header .about-
 }
 html body.studio-shell-v2.editorial-studio > header.office-global-header .about-menu > .menu-card > h3::before,
 html body.studio-shell-v2.editorial-studio > header.office-global-header .about-menu > .menu-card > h3::after { content: none !important; }
+
+/* Three-tier surface hierarchy: paint only; preserve all existing layout. */
+html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-panel .overview-rev .welcome-card {
+  border-inline-start-color: #a5accd !important;
+}
+html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-panel .overview-rev #dashboard-write {
+  background: #fff !important; border-color: #fff !important; color: #141b28 !important;
+}
+html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-panel .overview-rev #dashboard-explore {
+  background: #141f33 !important; border-color: #657792 !important;
+}
