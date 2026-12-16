@@ -25,6 +25,9 @@ const varianceGroups=[[0,1,2],[0,2,4],[0,4,8]];
 const scientificVariance={schema:'office.scientific.v1',operation:'statistics',project_revision:2,
  ai_tokens:0,llm_calls:0,network_used:false,method:'levene_median_brown_forsythe',
  f:4/3,df_between:2,df_within:6,p_value:(9/13)**3};
+const scientificPower={schema:'office.scientific.v1',operation:'statistics',project_revision:2,
+ ai_tokens:0,llm_calls:0,network_used:false,method:'normal_z_power_one_sample_two_sided',
+ planned_sample_size:25,standardized_effect:0.5,alpha:0.05,power_estimate:0.7054180011138002};
 const scientificEvidence={
   schema:'office.scientific.v1',operation:'evidence',project_revision:2,ai_tokens:0,
   document:{...ncbiReceipt,pmcid:'PMC9992853',authors:['Fixture Author'],first_block:1,last_block:1,total_blocks:1,next_block:null},
@@ -71,7 +74,7 @@ try {
       else if (action === 'list') response = {projects:[fixtureProject]};
       else if (action === 'get') response = {project:fixtureProject};
       else if (action === 'history') response = {revisions:[]};
-      else if (action === 'scientific_run') response = body.operation==='statistics'?(body.parameters.method==='levene_median'?scientificVariance:scientificRanks):scientificEvidence;
+      else if (action === 'scientific_run') response = body.operation==='statistics'?(body.parameters.method==='normal_z_power_one_sample'?scientificPower:body.parameters.method==='levene_median'?scientificVariance:scientificRanks):scientificEvidence;
       else if (action === 'search_status') response = {enabled:true,pages:1};
       else if (action === 'search_live_status') response = {enabled:true,storage:'none',ncbi_pmc_read:true,providers:['crossref','europepmc','wikipedia']};
       else if (action === 'search_live') response = {schema:'office.live-discovery.v1',query:body.query,storage:'none',providers:[{provider:'wikipedia',status:'ok'}],results:[{title:'Ứng viên kiểm thử',url:'https://vi.wikipedia.org/?curid=123',providers:['wikipedia'],read_target:'wiki:123'},{title:'Bài nghiên cứu giáo dục mẫu',url:'https://europepmc.org/articles/PMC9992853',providers:['europepmc'],read_target:'pmc:PMC9992853'}]};
@@ -226,7 +229,19 @@ try {
     assert.deepEqual(calls.filter(x=>x.action==='scientific_run'&&x.operation==='statistics').at(-1),{
       action:'scientific_run',id:fixtureProject.id,revision:2,operation:'statistics',retain:false,
       parameters:{method:'levene_median',groups:varianceGroups}});
+    await page.locator('#scientific-method').selectOption('normal_z_power_one_sample');
+    assert.equal(await page.locator('#scientific-power-fields').isVisible(),true);
+    assert.equal(await page.locator('#scientific-values').isVisible(),false);
+    await page.locator('#scientific-planned-n').fill('25');
+    await page.locator('#scientific-planned-effect').fill('0.5');
+    await page.locator('#scientific-run').click();
+    await page.locator('#scientific-summary').filter({hasText:'Power dự kiến:'}).waitFor();
+    assert.match(await page.locator('#scientific-summary').innerText(),/70,5418%/);
+    assert.deepEqual(calls.filter(x=>x.action==='scientific_run'&&x.operation==='statistics').at(-1),{
+      action:'scientific_run',id:fixtureProject.id,revision:2,operation:'statistics',retain:false,
+      parameters:{method:'normal_z_power_one_sample',planned_sample_size:25,standardized_effect:0.5,alpha:0.05}});
     await page.locator('[data-science-tool="evidence"]').click();
+    assert.equal(await page.locator('#scientific-power-fields').isVisible(),false);
     await page.locator('#scientific-evidence-mode').selectOption('ncbi');
     const scientificQuery=page.locator('#scientific-query'),scientificRun=page.locator('#scientific-run');
     await scientificQuery.fill('PMC9992853');

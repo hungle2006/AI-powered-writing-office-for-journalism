@@ -227,6 +227,15 @@ try{
   await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('levene_median'));
   assert.deepEqual(JSON.parse(await page.locator('#hr-plan').inputValue())[0].parameters,
     {method:'levene_median',groups:independentGroups});
+  await page.locator('#hr-stat-method').selectOption('normal_z_power_one_sample');
+  assert.equal(await page.locator('#hr-power-fields').isVisible(),true);
+  assert.equal(await page.locator('#hr-stat-values').isVisible(),false);
+  await page.locator('#hr-planned-n').fill('25');
+  await page.locator('#hr-planned-effect').fill('0.5');
+  await page.locator('#hr-suggest').click();
+  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('normal_z_power_one_sample'));
+  assert.deepEqual(JSON.parse(await page.locator('#hr-plan').inputValue())[0].parameters,
+    {method:'normal_z_power_one_sample',planned_sample_size:25,standardized_effect:0.5,alpha:0.05});
   assert.equal(executed,0);
   await page.locator('#hr-stat-method').selectOption('descriptive');
   await page.locator('#hr-values').fill('1, 2, 3, 4, 5');

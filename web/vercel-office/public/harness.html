@@ -127,8 +127,14 @@
             <div id="hr-values-field">
               <h3>Dữ liệu thống kê</h3>
               <label for="hr-stat-method">Phương pháp thống kê</label>
-              <select id="hr-stat-method"><option value="descriptive">Thống kê mô tả</option><option value="paired_sign">Kiểm định dấu ghép cặp</option><option value="pearson">Tương quan Pearson</option><option value="linear_regression">Hồi quy tuyến tính</option><option value="paired_t">Paired t-test</option><option value="welch_t">Welch t-test</option><option value="levene_median">Levene (trung vị, phương sai)</option><option value="kruskal_wallis">Kruskal–Wallis (3+ nhóm độc lập)</option><option value="anova">ANOVA một yếu tố</option><option value="chi_square">Chi-square</option><option value="spearman">Tương quan Spearman</option><option value="mann_whitney_u">Mann–Whitney U chính xác (2 nhóm độc lập)</option><option value="wilcoxon_signed_rank">Wilcoxon chính xác (ghép cặp)</option><option value="fisher_exact">Fisher Exact (2×2)</option><option value="cohen_d">Cohen’s d (hai nhóm độc lập)</option><option value="holm">Hiệu chỉnh Holm</option><option value="benjamini_hochberg">Hiệu chỉnh Benjamini–Hochberg</option></select>
+              <select id="hr-stat-method"><option value="descriptive">Thống kê mô tả</option><option value="paired_sign">Kiểm định dấu ghép cặp</option><option value="pearson">Tương quan Pearson</option><option value="linear_regression">Hồi quy tuyến tính</option><option value="paired_t">Paired t-test</option><option value="welch_t">Welch t-test</option><option value="levene_median">Levene (trung vị, phương sai)</option><option value="kruskal_wallis">Kruskal–Wallis (3+ nhóm độc lập)</option><option value="anova">ANOVA một yếu tố</option><option value="chi_square">Chi-square</option><option value="spearman">Tương quan Spearman</option><option value="mann_whitney_u">Mann–Whitney U chính xác (2 nhóm độc lập)</option><option value="wilcoxon_signed_rank">Wilcoxon chính xác (ghép cặp)</option><option value="fisher_exact">Fisher Exact (2×2)</option><option value="cohen_d">Cohen’s d (hai nhóm độc lập)</option><option value="holm">Hiệu chỉnh Holm</option><option value="benjamini_hochberg">Hiệu chỉnh Benjamini–Hochberg</option><option value="normal_z_power_one_sample">Power dự kiến · z-test một mẫu</option></select>
               <p>Chọn phương pháp theo thiết kế nghiên cứu. Chỉ dùng số liệu thật; kiểm tra giả định và diễn giải kết quả trước khi viết bài.</p>
+              <div id="hr-power-fields" hidden>
+<label for="hr-planned-n">Cỡ mẫu dự kiến (2–100.000)</label><input type="number" id="hr-planned-n" min="2" max="100000" step="1" placeholder="25" inputmode="numeric">
+<label for="hr-planned-effect">Chênh lệch chuẩn hóa (Δ/σ)</label><input type="number" id="hr-planned-effect" min="-10" max="10" step="any" placeholder="0.5" inputmode="decimal">
+<label for="hr-planned-alpha">Mức ý nghĩa α</label><input type="number" id="hr-planned-alpha" min="0.000001" max="0.2" step="any" value="0.05" inputmode="decimal">
+<p>Chỉ dùng để lập kế hoạch: quan sát độc lập có phân phối chuẩn, biết độ lệch chuẩn tổng thể. Kết quả không phải p-value hay số liệu quan sát.</p>
+</div>
               <div id="hr-stat-values"><label for="hr-values">Số liệu hoặc dãy p-value (dấu chấm thập phân, phân cách bằng dấu phẩy)</label>
               <textarea id="hr-values" rows="2">1, 2, 3, 4, 5</textarea></div>
               <div id="hr-stat-pairs" hidden><label for="hr-stat-second">Dãy thứ hai (ghép cặp hoặc nhóm độc lập tùy phương pháp)</label>
@@ -344,6 +350,6 @@
       </section>
     </main>
     <script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script>
-    <script type="module" src="./harness-ui.mjs?v=quality-gate-jump-1"></script>
+    <script type="module" src="./harness-ui.mjs?v=statistics-design-power-1"></script>
   </body>
 </html>

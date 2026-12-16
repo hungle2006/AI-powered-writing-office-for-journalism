@@ -185,6 +185,49 @@ class ScientificRuntimeTests(unittest.TestCase):
                 self.assertEqual(result["method"], "fisher_exact_two_sided")
                 self.assertEqual(result["n"], total)
 
+    def test_one_sample_normal_z_power_is_prospective_and_uses_both_tails(self):
+        data = {"method":"normal_z_power_one_sample", "planned_sample_size":25,
+                "standardized_effect":0.5, "alpha":0.05}
+        result = self.invoke("statistics", **data)
+        self.assertAlmostEqual(result["power_estimate"], 0.7054180011138002, places=13)
+        self.assertEqual(result["planned_sample_size"], 25)
+        self.assertEqual(result["assumed_distribution"], "one_sample_normal_known_population_sd")
+        self.assertFalse(result["network_used"])
+        self.assertNotIn("n", result)
+        self.assertNotIn("p_value", result)
+        self.assertEqual(self.invoke("statistics", **{**data,"standardized_effect":-0.5})["power_estimate"],
+                         result["power_estimate"])
+        self.assertAlmostEqual(self.invoke("statistics", **{**data,"standardized_effect":0})["power_estimate"],
+                               data["alpha"], places=13)
+        self.assertGreater(self.invoke("statistics", **{**data,"planned_sample_size":50})["power_estimate"],
+                           result["power_estimate"])
+
+    def test_one_sample_normal_z_power_rejects_observed_data_and_bad_assumptions(self):
+        data = {"method":"normal_z_power_one_sample", "planned_sample_size":25,
+                "standardized_effect":0.5, "alpha":0.05}
+        for changes in ({"planned_sample_size":True}, {"planned_sample_size":2.5}, {"planned_sample_size":100001},
+                        {"standardized_effect":float("inf")}, {"standardized_effect":11},
+                        {"alpha":False}, {"alpha":0}, {"alpha":0.3}, {"values":[1,2]}):
+            with self.subTest(changes=changes), self.assertRaises(EngineProblem):
+                self.invoke("statistics", **{**data, **changes})
+        for key in ("planned_sample_size", "standardized_effect", "alpha"):
+            with self.subTest(missing=key), self.assertRaises(EngineProblem):
+                self.invoke("statistics", **{k:v for k,v in data.items() if k != key})
+
+    def test_harness_power_planning_parameters_are_typed_and_role_scoped(self):
+        from harness_contract import parameters, public_tools
+        data = {"method":"normal_z_power_one_sample", "planned_sample_size":25,
+                "standardized_effect":0.5, "alpha":0.05}
+        self.assertEqual(parameters("leo", "statistics", data), data)
+        props = next(row["input_schema"]["properties"] for row in public_tools()
+                     if row["tool_id"] == "statistics")
+        self.assertEqual(props["planned_sample_size"]["type"], "integer")
+        self.assertEqual(props["standardized_effect"]["type"], "number")
+        for role, change in (("mia", {}), ("leo", {"planned_sample_size":False}),
+                             ("leo", {"values":[1,2]})):
+            with self.subTest(role=role, change=change), self.assertRaises(EngineProblem):
+                parameters(role, "statistics", {**data, **change})
+
     def test_evidence_and_knowledge(self):
         for op in ("evidence","knowledge"):
             hit=self.invoke(op,query="AI scores")["matches"][0]

@@ -49,6 +49,22 @@ class Harness(unittest.TestCase):
   for action in ('validate','approve','activate'):
    receipt=self.skill(action,skill_id=key,version=1,body_sha256=receipt['body_sha256'])['skill']
   return receipt
+ def test_prospective_power_requires_its_exact_saved_preview_and_no_ai(self):
+  parameters={'method':'normal_z_power_one_sample','planned_sample_size':25,
+              'standardized_effect':0.5,'alpha':0.05}
+  self.create([{'id':'power','role':'leo','kind':'tool','tool':'statistics','parameters':parameters}])
+  preview=self.preview('power')
+  self.assertEqual(preview['preview']['parameters'],parameters)
+  with self.assertRaises(account.Problem):
+   self.step('power',{**preview,'input_sha256':'0'*64})
+  result=self.step('power',preview)['workflow']['nodes'][0]['result']
+  science=result['scientific']
+  self.assertAlmostEqual(science['power_estimate'],0.7054180011138002,places=13)
+  self.assertEqual(science['planned_sample_size'],25)
+  self.assertNotIn('n',science)
+  self.assertNotIn('p_value',science)
+  self.assertEqual(result['ai_tokens'],0)
+  self.assertEqual(self.invocations,[])
  def test_agent_sessions_route_only_declared_checkpoints_and_recover_without_replay(self):
   self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':{'values':[2,4,6]}},
                {'id':'read','role':'kai','kind':'tool','tool':'knowledge','parameters':{'query':'sample'},'deps':['stats']},
