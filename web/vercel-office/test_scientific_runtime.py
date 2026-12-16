@@ -658,6 +658,41 @@ class ScientificRuntimeTests(unittest.TestCase):
         with self.assertRaises(EngineProblem):
             self.invoke("shell")
 
+    def test_docx_export_preserves_manuscript_text_and_whitespace(self):
+        import base64
+        import hashlib
+        import io
+        import zipfile
+        from xml.etree import ElementTree
+
+        self.project["draft"] = (
+            "  Bản thảo [S1]\tDOI: 10.1234/demo & <nguồn>  \r\n\r\n"
+            "Giữ\u2028dòng\u0085này\r\tMục [S2]\t\t\n\n"
+        )
+        result = self.invoke("publication", format="docx")
+        raw = base64.b64decode(result["content_base64"], validate=True)
+        self.assertEqual(result["sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertFalse(result["network_used"])
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            root = ElementTree.fromstring(archive.read("word/document.xml"))
+        w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        texts = []
+        for paragraph in root.findall(f"{w}body/{w}p"):
+            parts = []
+            for child in paragraph.findall(f"{w}r/*"):
+                if child.tag == w + "tab":
+                    parts.append("\t")
+                else:
+                    self.assertEqual(child.tag, w + "t")
+                    self.assertEqual(child.get("{http://www.w3.org/XML/1998/namespace}space"), "preserve")
+                    self.assertNotIn("\t", child.text or "")
+                    parts.append(child.text or "")
+            texts.append("".join(parts))
+        self.assertEqual(texts, [
+            "  Bản thảo [S1]\tDOI: 10.1234/demo & <nguồn>  ", "",
+            "Giữ\u2028dòng\u0085này", "\tMục [S2]\t\t", "", "",
+        ])
+
     def test_advanced_statistics_and_exports(self):
         import base64,io,zipfile
         self.assertEqual(self.invoke("statistics",method="paired_sign",values=[1,2,3,4],paired_values=[2,3,4,5])["p_value"],0.125)

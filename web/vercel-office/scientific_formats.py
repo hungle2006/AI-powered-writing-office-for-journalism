@@ -72,6 +72,18 @@ def extract_pdf(encoded, *, ocr=False, page_start=1):
                       extraction_method="ocr", language="vie",
                       limitation="OCR candidates: compare against the image, especially digits and Vietnamese accents. Confidence is not an accuracy estimate. No table reconstruction or automatic save.")
     return result
+def _docx_paragraphs(draft):
+    # Only CR and LF are paragraph boundaries. splitlines() also consumes
+    # Unicode separators that belong to the original manuscript text.
+    text_open = '<w:t xml:space="preserve">'
+    return ''.join(
+        '<w:p><w:r>' + text_open
+        + escape(line).replace('\t', '</w:t><w:tab/>' + text_open)
+        + '</w:t></w:r></w:p>'
+        for line in draft.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    )
+
+
 def export_draft(draft,fmt):
     require(fmt in ("docx","latex","html","pdf"),"Unsupported export format")
     require(not any(ord(c)<32 and c not in "\n\r\t" or 0xd800<=ord(c)<=0xdfff or ord(c) in (0xfffe,0xffff) for c in draft),"Unsupported document characters")
@@ -104,7 +116,7 @@ def export_draft(draft,fmt):
         raw=('<!doctype html><html lang="vi"><meta charset="utf-8"><title>Manuscript draft</title><style>body{font:12pt Georgia,serif;margin:2cm}article{white-space:pre-wrap;overflow-wrap:anywhere}</style><article>'+escape(draft)+'</article></html>').encode()
         name="manuscript-draft.html";mime="text/html"
     else:
-        content=''.join('<w:p><w:r><w:t xml:space="preserve">'+escape(line)+'</w:t></w:r></w:p>' for line in draft.splitlines())
+        content=_docx_paragraphs(draft)
         out=io.BytesIO()
         with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as z:
             z.writestr("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
