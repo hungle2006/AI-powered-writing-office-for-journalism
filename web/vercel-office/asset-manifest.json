@@ -223,8 +223,8 @@
     },
     {
       "path": "dashboard-overview.css",
-      "size": 16273,
-      "sha1": "04c1ee8b28d834133fea2f1425462413fc3af9fa"
+      "size": 17799,
+      "sha1": "7941a513fa64fdcc8d1dd90a3002bf74bbadc79c"
     },
     {
       "path": "details/atlas.glb",
@@ -503,8 +503,8 @@
     },
     {
       "path": "index.html",
-      "size": 24617,
-      "sha1": "5bff08aaf44822c098369aacae59ebd08f5d9bc4"
+      "size": 28241,
+      "sha1": "679500a72528bd89bea9b8023f94c43a3b61a255"
     },
     {
       "path": "intelligence.css",
@@ -678,8 +678,8 @@
     },
     {
       "path": "start.html",
-      "size": 29041,
-      "sha1": "fae2a3a257baf5686577d2f9469ae6db02e88482"
+      "size": 29258,
+      "sha1": "2b3d7492555c010fe51a0af4813a9754d69b3e67"
     },
     {
       "path": "start.js",
