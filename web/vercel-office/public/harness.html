@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#10182A" />
     <title>Điều phối Harness · AI Writing Office</title>
-    <link rel="stylesheet" href="./harness.css?v=scoped-revision-2" />
+    <link rel="stylesheet" href="./harness.css?v=flat-layout-1" />
     <link rel="stylesheet" href="./office-navigation.css?v=quiet-rail-1" />
 <link rel="stylesheet" href="./studio-shell.css?v=1">
 <link rel="stylesheet" href="./studio-editorial.css?v=4">
@@ -29,7 +29,6 @@
     <main id="main" class="harness-shell" tabindex="-1">
       <div class="harness-heading">
         <div>
-          <span class="harness-kicker">TRUNG TÂM ĐIỀU PHỐI AI</span>
           <h1>Điều phối Harness</h1>
           <p>Lập kế hoạch, kiểm tra dữ liệu trước khi chạy và xem lại kết quả của từng bước.</p>
         </div>
@@ -71,7 +70,6 @@
         <div class="harness-panels">
           <section id="hr-panel-plan" class="harness-card" aria-labelledby="hr-title-plan">
             <header class="harness-panel-head">
-              <span class="harness-kicker">01 / THIẾT LẬP</span>
               <h2 id="hr-title-plan" tabindex="-1">Lập kế hoạch</h2>
               <p>Chọn dự án và mục tiêu. Tạo đề xuất không tự chạy các bước.</p>
             </header>
@@ -160,7 +158,7 @@
             </div>
             <button id="hr-suggest" class="harness-primary">Tạo đề xuất bước</button>
             <div class="harness-section">
-              <div class="harness-section-head"><div><span class="harness-kicker">BẢN KẾ HOẠCH</span><h3>Các bước đề xuất</h3></div><span class="hr-pill" id="hr-plan-count" hidden></span></div>
+              <div class="harness-section-head"><div><h3>Các bước đề xuất</h3></div><span class="hr-pill" id="hr-plan-count" hidden></span></div>
               <p id="hr-plan-empty">Chưa có đề xuất. Bạn có thể tạo đề xuất hoặc nhập kế hoạch trong mục nâng cao.</p>
               <ol id="hr-plan-summary" aria-label="Tóm tắt các bước đề xuất"></ol>
               <details id="hr-plan-editor">
@@ -201,7 +199,6 @@
           </section>
           <section id="hr-panel-run" class="harness-card" aria-labelledby="hr-title-run" hidden>
             <header class="harness-panel-head">
-              <span class="harness-kicker">02 / TRẠNG THÁI VÀ KIỂM TRA</span>
               <h2 id="hr-title-run" tabindex="-1">Theo dõi thực thi</h2>
               <p>Xem tiến độ và checkpoint đã lưu. Mở lại không chạy lại bước.</p>
             </header>
@@ -224,7 +221,7 @@
                 hoàn tất.
               </p>
               </div>
-              <div class="harness-section-head harness-run-heading"><div><span class="harness-kicker">TIẾN TRÌNH</span><h3>Các bước thực thi</h3></div></div>
+              <div class="harness-section-head harness-run-heading"><div><h3>Các bước thực thi</h3></div></div>
               <ol id="hr-nodes" aria-label="Các bước thực thi"></ol>
               <div class="harness-actions">
                 <button id="hr-batch" disabled>Xem tối đa 2 bước độc lập</button>
@@ -275,9 +272,9 @@
                 <ol id="hr-revisions" aria-label="Lịch sử điều chỉnh"></ol>
               </details>
               <div class="harness-section harness-result-desk">
-                <span class="harness-kicker">ĐỌC LẠI, KHÔNG CHẠY LẠI</span>
                 <h3 id="hr-result-heading" tabindex="-1">Kết quả bước</h3>
                 <p id="hr-result-summary">Chọn một bước để xem kết quả đã lưu.</p>
+                <p class="harness-help">Xem lại kết quả không chạy lại bước.</p>
                 <pre id="hr-result" tabindex="0" aria-labelledby="hr-result-heading" hidden></pre>
                 <section id="hr-citation-review" hidden aria-labelledby="hr-citation-review-heading">
                   <h4 id="hr-citation-review-heading">Đối chiếu trích dẫn trước khi duyệt</h4>
@@ -303,7 +300,6 @@
           </section>
           <section id="hr-panel-memory" class="harness-card" aria-labelledby="hr-title-memory" hidden>
             <header class="harness-panel-head">
-              <span class="harness-kicker">03 / NGỮ CẢNH ĐÃ LƯU</span>
               <h2 id="hr-title-memory" tabindex="-1">Ghi nhớ theo dự án</h2>
               <p id="hr-memory-project"></p>
             </header>

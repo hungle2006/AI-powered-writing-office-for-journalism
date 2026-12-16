@@ -47,7 +47,7 @@
 .harness-card :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;min-width:0;min-height:44px;border:1px solid #6983a3;border-radius:9px;background:var(--input);color:var(--text);padding:10px 12px;font:inherit}
 .harness-card input::placeholder,.harness-card textarea::placeholder{color:#aabbd3}
 .harness-card textarea{resize:vertical}
-.harness-check{display:flex;align-items:flex-start;gap:10px;font-size:.87rem;margin:15px 0;padding:10px 12px;border-radius:9px;background:#1b2d43}
+.harness-check{display:flex;align-items:flex-start;gap:10px;font-size:.87rem;margin:15px 0;padding:8px 0;border-radius:0;background:transparent}
 .harness-check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent);flex:none}
 .harness-studio button{min-height:44px;padding:10px 13px;border:1px solid #657d9b;border-radius:9px;background:#23354c;color:var(--text);cursor:pointer;font:680 .84rem/1.3 system-ui,sans-serif}
 .harness-studio button:hover:not(:disabled){border-color:#b5cde8;background:#344e6b}
@@ -62,7 +62,7 @@
 .harness-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .harness-section{border-top:1px solid var(--border);margin-top:21px;padding-top:17px}
 .harness-card pre{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:12px;font: .84rem/1.65 ui-monospace,monospace}
-.harness-card details{margin-top:14px;padding:0 12px 0;border:1px solid var(--border);border-radius:10px}
+.harness-card details{margin-top:14px;padding:0;border:0;border-top:1px solid var(--border);border-radius:0;background:transparent}
 .harness-card details[open]{padding-bottom:12px}
 .harness-card summary{display:list-item;align-content:center;padding-block:10px;cursor:pointer;font-weight:670;min-height:44px}
 .harness-card :is(ol,ul){padding-left:24px;margin:14px 0}
@@ -75,18 +75,18 @@
 #hr-preview-box{border-color:#d49d8c}
 #hr-result-summary{font-weight:670}
 .harness-card .harness-prose{font:inherit;line-height:1.65}
-:is(#hr-citation-review,.harness-result-panel){padding:clamp(12px,2vw,20px);border:1px solid var(--border);border-left:3px solid var(--focus);background:#132035;border-radius:14px}
+:is(#hr-citation-review,.harness-result-panel){padding:16px 0;border:0;border-top:1px solid var(--border);background:transparent;border-radius:0}
 :is(#hr-citation-review,.harness-result-panel) h4{margin:0 0 6px;line-height:1.35}
 :is(#hr-citation-review,.harness-result-panel) blockquote{margin:0;padding:8px 10px;border-left:2px solid var(--focus);background:var(--input);border-radius:0 8px 8px 0;overflow-wrap:anywhere}
-.harness-card .harness-review-group{margin-top:8px;background:var(--input)}
+.harness-card .harness-review-group{margin-top:8px;background:transparent}
 .harness-review-group summary{font-size:.89rem;color:var(--text)}
 .harness-review-group summary::marker{color:var(--focus)}
 .harness-card .harness-review-claims{list-style:none;padding:0;margin:10px 0}
-.harness-card .harness-review-claims li{display:grid;gap:7px;padding:11px;margin:7px 0;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.harness-card .harness-review-claims li{display:grid;gap:7px;padding:11px 0;margin:7px 0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent}
 .harness-review-claims header{display:flex;gap:5px 9px;flex-wrap:wrap;align-items:baseline;font-size:.83rem}
 .harness-review-claims header span{color:var(--accent);font-weight:700;white-space:nowrap}
 .harness-review-claims .harness-review-statement{color:var(--text);font-weight:600}
-.harness-card .harness-review-sources{margin:0;padding-inline:9px;background:var(--input)}
+.harness-card .harness-review-sources{margin:0;padding-inline:0;background:transparent}
 .harness-review-sources summary{color:var(--focus);font-size:.8rem}
 .harness-review-claims figure{margin:0;min-width:0}
 .harness-review-claims figure+figure{margin-top:10px}
@@ -140,9 +140,9 @@
 .harness-card .harness-help{font-size:.8rem;color:#bdcbe2}
 .harness-section-head{display:flex;justify-content:space-between;align-items:center;gap:7px 12px;flex-wrap:wrap}
 .harness-section-head h3{margin:2px 0 4px}
-.harness-card #hr-plan-empty{padding:13px;margin-top:8px;background:#101c2e;border:1px dashed var(--desk-outline);border-radius:9px}
+.harness-card #hr-plan-empty{padding:4px 0;margin-top:8px;background:transparent;border:0;border-radius:0}
 .harness-plan-save,.harness-queue,.harness-controls{
- margin-top:16px;padding:12px 14px;border:1px solid var(--desk-outline);border-radius:12px;background:var(--desk-dim)
+ margin-top:20px;padding:16px 0 0;border:0;border-top:1px solid var(--desk-outline);border-radius:0;background:transparent
 }
 .harness-plan-save label:not(.harness-check),.harness-queue label:not(.harness-check){margin-top:0}
 .harness-controls .harness-actions{margin-top:0}
@@ -150,7 +150,7 @@
 .harness-run-heading{margin-top:18px}
 .harness-card :is(#hr-plan-summary,#hr-nodes,#hr-timeline,#hr-preview-summary){list-style:none;padding:0;margin:9px 0;display:grid;gap:8px}
 .harness-card .hr-step-card,.harness-card .hr-event,.harness-card .hr-preview-row{
- margin:0;border:1px solid var(--desk-outline);padding:10px;border-radius:10px;background:var(--desk-raised)
+ margin:0;border:0;border-bottom:1px solid var(--desk-outline);padding:12px 0;border-radius:0;background:transparent
 }
 .hr-step-card,.hr-run-card-main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 9px;align-items:start}
 .harness-card .hr-run-card{display:block}
@@ -170,7 +170,7 @@
 .hr-pill[data-tone=attention]{color:var(--desk-warning);background:#422f2c;border-color:#b78d71}
 .harness-card .hr-step-actions{margin:8px 0 0;padding-inline-start:38px}
 .harness-card .hr-step-actions button{margin:0}
-#hr-preview-box{background:#172238}
+#hr-preview-box{background:transparent}
 #hr-preview-box summary{color:#ffcebf}
 #hr-preview-box pre,#hr-result,#hr-result-data{overscroll-behavior:contain}
 #hr-result,#hr-result-data,#hr-events{margin-block:10px 12px}
@@ -281,3 +281,9 @@
 .hr-quality-gates p{margin:5px 0}.hr-quality-choice{display:flex;align-items:flex-start;gap:9px;margin:12px 0;font-size:.85rem;line-height:1.6}
 .hr-quality-choice input{flex:0 0 auto;width:18px;height:18px;margin-top:3px}.hr-quality-excerpt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;font:inherit;padding:12px;border:1px solid var(--border);border-radius:8px}
 .hr-quality button{min-height:44px;margin:8px 8px 0 0;white-space:normal}.hr-quality select{margin-inline-start:8px}
+
+/* Keep one outer surface; separate workflows and disclosures by spacing and rules. */
+.harness-studio .harness-card :is(#hr-plan-editor,.harness-queue,.harness-plan-save,.harness-controls) {
+ background:transparent;border-radius:0;box-shadow:none;
+}
+.harness-studio .harness-card #hr-plan-editor summary {color:var(--focus);}
