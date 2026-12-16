@@ -307,7 +307,7 @@ html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-card:focus-visib
 .cloud-graphify-card .cloud-graphify-icon svg { width:25px; height:25px; }
 .cloud-graphify-card .cloud-graphify-copy { display:grid; gap:3px; min-width:0; }
 html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy small {
-  color:#c8baf4 !important; font-size:10px !important; font-weight:700; letter-spacing:.08em;
+  color:#c8baf4 !important; font-size:12px !important; font-weight:650; letter-spacing:.02em;
 }
 html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy strong {
   color:#f0f4ff !important; font-size:15px !important; line-height:1.3;
@@ -330,4 +330,15 @@ html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-action {
   html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy > span { font-size:11px !important; }
   html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-action { min-height:36px; width:36px; padding:7px; }
   .cloud-graphify-action > span { display:none; }
+}
+
+/* Quiet Cloud library; preserve all project controls and their existing focus states. */
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace .cloud-library {
+  border-width:1px!important;box-shadow:none!important;
+}
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace :is(#create,#empty-create) {
+  box-shadow:none!important;
+}
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace :is(#create,#empty-create):hover {
+  box-shadow:none!important;
 }
