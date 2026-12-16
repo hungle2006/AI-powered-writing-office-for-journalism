@@ -22,7 +22,7 @@ def direct(url, _headers):
     if "crossref.org" in url:
         return {"message": {"items": []}}
     if "ebi.ac.uk" in url:
-        return {"resultList": {"result": []}}
+        return {"hitCount": 0, "resultList": {"result": []}}
     return {"query": {"search": []}}
 
 

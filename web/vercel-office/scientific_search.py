@@ -20,7 +20,8 @@ def europepmc_path(query, limit):
                              "resultType": "lite", "pageSize": limit})
 
 
-def europepmc_items(message, limit):
+def europepmc_rows(message, limit):
+    """Validate the bounded page before either discovery surface maps records."""
     if (not isinstance(message, dict) or "error" in message or "errMsg" in message
             or type(message.get("hitCount")) is not int or message["hitCount"] < 0
             or not isinstance(message.get("resultList"), dict)
@@ -29,10 +30,14 @@ def europepmc_items(message, limit):
     rows = message["resultList"]["result"]
     if len(rows) > limit or (message["hitCount"] == 0 and rows):
         raise ValueError("Europe PMC response exceeds the approved result budget")
+    if any(not isinstance(row, dict) for row in rows):
+        raise ValueError("Invalid Europe PMC record")
+    return rows
+
+
+def europepmc_items(message, limit):
     items = []
-    for row in rows:
-        if not isinstance(row, dict):
-            raise ValueError("Invalid Europe PMC record")
+    for row in europepmc_rows(message, limit):
         year = row.get("pubYear")
         year = int(year) if isinstance(year, str) and re.fullmatch(r"[0-9]{4}", year) else None
         authors = row.get("authorString")

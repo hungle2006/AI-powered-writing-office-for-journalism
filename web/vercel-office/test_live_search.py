@@ -14,7 +14,7 @@ class LiveSearchTest(unittest.TestCase):
         def transport(url,headers):
             calls.append(url)
             if "crossref" in url:return {"message":{"items":[{"DOI":"10.1234/Example","title":["Article"]}]}}
-            if "ebi.ac.uk" in url:return {"resultList":{"result":[{"doi":"10.1234/example","title":"Article"}]}}
+            if "ebi.ac.uk" in url:return {"hitCount":1,"resultList":{"result":[{"doi":"10.1234/example","title":"Article"}]}}
             raise live_search.Unavailable("http_429")
         r=live_search.search("wind energy",live_search.configured(ENV),3,ENV,transport)
         self.assertEqual(len(calls),3)
@@ -34,7 +34,7 @@ class LiveSearchTest(unittest.TestCase):
             if "api.crossref.org" in url:
                 return {"message":{"items":[{"DOI":"10.1234/Example","title":["Article"]}]}}
             if "ebi.ac.uk" in url:
-                return {"resultList":{"result":[{"doi":"10.1234/example","title":"Article","pmcid":"PMC123"}]}}
+                return {"hitCount":1,"resultList":{"result":[{"doi":"10.1234/example","title":"Article","pmcid":"PMC123"}]}}
             if "wikipedia.org" in url:
                 return {"query":{"search":[{"pageid":123,"title":"Wiki"}]}}
             return {"results":[{"url":doi,"title":"Article"},{"url":wiki,"title":"Wiki"},
@@ -52,7 +52,7 @@ class LiveSearchTest(unittest.TestCase):
         def transport(url, _headers):
             calls.append(url)
             if "ebi.ac.uk" in url:
-                return {"resultList": {"result": [
+                return {"hitCount": 1, "resultList": {"result": [
                     {"source": "MED", "id": "12345678", "pmid": "12345678",
                      "title": "  Metadata-only bibliographic fixture  "},
                 ]}}
@@ -72,7 +72,7 @@ class LiveSearchTest(unittest.TestCase):
 
     def test_europepmc_strict_pmid_metadata_and_unchanged_doi_pmc_precedence(self):
         def candidates(*rows):
-            return live_search.candidates("europepmc", {"resultList": {"result": list(rows)}}, 5)
+            return live_search.candidates("europepmc", {"hitCount": len(rows), "resultList": {"result": list(rows)}}, 5)
         good = {"source": "MED", "id": "123", "pmid": "123", "title": "Fixture"}
         for invalid in ({"source": "PPR"}, {"id": "124"}, {"id": "PMC123"},
                         {"pmid": "１２３", "id": "１２３"}, {"pmid": "0", "id": "0"},
@@ -86,6 +86,31 @@ class LiveSearchTest(unittest.TestCase):
         ])
         self.assertEqual([a["read_target"], b["read_target"]], ["pmc:PMC123", "pmc:PMC123"])
 
+    def test_europepmc_distinguishes_empty_pages_from_invalid_responses(self):
+        article = {"doi": "10.1234/example", "title": "Fixture"}
+        fixtures = (
+            ({"hitCount": 0, "resultList": {"result": []}}, "ok"),
+            ({"resultList": {"result": []}}, "invalid_response"),
+            ({"hitCount": True, "resultList": {"result": []}}, "invalid_response"),
+            ({"hitCount": 0, "resultList": {"result": [article]}}, "invalid_response"),
+            ({"hitCount": 4, "resultList": {"result": [article]*4}}, "invalid_response"),
+            ({"hitCount": 2, "resultList": {"result": [article, None]}}, "invalid_response"),
+        )
+        for page, status in fixtures:
+            with self.subTest(page=page):
+                calls = []
+                def transport(url, _headers):
+                    calls.append(url)
+                    if "ebi.ac.uk" in url:
+                        return page
+                    if "crossref" in url:
+                        return {"message": {"items": [{"DOI": "10.1234/other", "title": ["Other result"]}]}}
+                    return {"query": {"search": []}}
+                report = live_search.search("fixture", live_search.configured(ENV), 3, ENV, transport)
+                self.assertEqual(report["providers"][1], {"provider":"europepmc", "status":status, "count":0})
+                self.assertEqual([r["title"] for r in report["results"]], ["Other result"])
+                self.assertEqual(sum("ebi.ac.uk" in url for url in calls), 1)
+
     def test_discovery_conflicting_pmcids_hold_read_choice_without_dropping_title(self):
         env={**ENV,"OFFICE_LIVE_SEARXNG_FREE_CONFIRMED":"1",
              "OFFICE_LIVE_SEARXNG_ORIGIN":"https://search.example.org"}
@@ -96,7 +121,7 @@ class LiveSearchTest(unittest.TestCase):
                     if "api.crossref.org" in url:
                         return {"message":{"items":[{"DOI":"10.1234/Example","title":["Article"]}]}}
                     if "ebi.ac.uk" in url:
-                        return {"resultList":{"result":[{"doi":"10.1234/example","title":"Article","pmcid":p} for p in pmcids]}}
+                        return {"hitCount":len(pmcids),"resultList":{"result":[{"doi":"10.1234/example","title":"Article","pmcid":p} for p in pmcids]}}
                     if "wikipedia.org" in url:return {"query":{"search":[]}}
                     return {"results":[{"url":doi,"title":"Article"}]}
                 result=live_search.search("fixture query",live_search.configured(env),3,env,transport)
@@ -295,7 +320,7 @@ class LiveSearchTest(unittest.TestCase):
             if parts.hostname=="api.crossref.org":
                 return {"message":{"items":[{"DOI":"10.1234/example","title":["Peer-reviewed article"]}]}}
             if parts.hostname=="vi.wikipedia.org":return {"query":{"search":[]}}
-            return {"resultList":{"result":[]}}
+            return {"hitCount":0,"resultList":{"result":[]}}
         result=live_search.search("solar energy",providers,3,env,transport)
         self.assertEqual(result["providers"][-1],{"provider":"doaj","status":"ok","count":1})
         self.assertEqual(result["storage"],"none")
@@ -339,7 +364,7 @@ class LiveSearchTest(unittest.TestCase):
         env={**ENV,"OFFICE_LIVE_DOAJ_ENABLED":"1"}
         def transport(url,_headers):
             self.assertNotIn("doaj.org",url)
-            return {"message":{"items":[]},"query":{"search":[]},"resultList":{"result":[]}}
+            return {"message":{"items":[]},"query":{"search":[]},"hitCount":0,"resultList":{"result":[]}}
         result=live_search.search('public "term"',live_search.configured(env),3,env,transport)
         self.assertEqual(result["providers"][-1],{"provider":"doaj","status":"query_not_supported","count":0})
         self.assertTrue(all(p["status"]=="ok" for p in result["providers"][:-1]))

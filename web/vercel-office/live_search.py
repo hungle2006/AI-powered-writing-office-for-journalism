@@ -15,6 +15,8 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode, urlsplit, quote
 from datetime import datetime, timezone
 
+from scientific_search import europepmc_rows
+
 MAX_BYTES=512_000
 RENDER_PROVIDER="searxng_render"
 RENDER_DISCOVERY="https://ai-writing-office-searxng-pilot.onrender.com/v1/discovery"
@@ -229,7 +231,7 @@ def candidates(provider,data,limit):
         data["verification"]!="discovery_only_not_evidence"):
         raise ValueError("Invalid Render discovery receipt")
     if provider=="crossref":rows=data["message"]["items"]
-    elif provider=="europepmc":rows=data["resultList"]["result"]
+    elif provider=="europepmc":rows=europepmc_rows(data,limit)
     elif provider=="wikipedia":rows=data["query"]["search"]
     else:rows=data["results"]
     if not isinstance(rows,list) or (provider==RENDER_PROVIDER and len(rows)>5):
