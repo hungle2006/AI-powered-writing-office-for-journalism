@@ -53,8 +53,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 15425,
-      "sha1": "59df838837a8c880845cf8557b394fb332afd1ed"
+      "size": 15430,
+      "sha1": "eb919c295e0391d92b9a244c2cf6da9d87de158f"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -643,8 +643,8 @@
     },
     {
       "path": "settings-studio.css",
-      "size": 51189,
-      "sha1": "e4783ec857249561a9d85d7dda567f89eb1d3717"
+      "size": 50819,
+      "sha1": "fb8e7e42f43b7c8b1c155c859983c8d7489cdb04"
     },
     {
       "path": "settings-studio.mjs",
