@@ -1,5 +1,5 @@
 """Bounded, opt-in external inference. Never log prompts or secrets."""
-import json, os, re, hmac, socket, time
+import json, os, re, hmac, socket, ssl, time
 from http.client import HTTPException, HTTPResponse
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
@@ -229,7 +229,9 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
     elif line.startswith(b"data:"):lines.append(line[5:].lstrip(b" "))
     elif line.startswith((b":",b"event:",b"id:",b"retry:")):continue
     else:fail(502,"Định dạng SSE không hợp lệ","invalid_response")
-   if lines:event(b"\n".join(lines))
+   # An SSE frame is committed by its blank line, not by EOF. A
+   # truncated frame cannot supply a terminal signal, usage, or text.
+   if lines:fail(502,"Luồng Gemini kết thúc giữa khung SSE; không tự gửi lại","stream_interrupted",True)
   if reason=="MAX_TOKENS":fail(502,"Gemini chạm giới hạn token; nội dung chưa hoàn chỉnh","token_limit",True)
   if reason!="STOP":fail(502,"Luồng kết thúc trước tín hiệu hoàn tất","stream_interrupted",True)
   if not partial() or not partial().strip():fail(502,"Gemini không trả văn bản","empty_content")
@@ -240,8 +242,14 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
   # Never replay a request after any visible output.
   supported=code in HTTP_ERRORS and code!=402
   fail(code if supported and not parts else 502,"Gemini trả HTTP "+str(code),HTTP_ERRORS[code][0] if supported else "provider_http_error",bool(parts))
- except (TimeoutError,socket.timeout):fail(504,"Hết thời gian chờ Gemini; không tự gửi lại","timeout",True)
- except (URLError,HTTPException,OSError):fail(504,"Luồng Gemini gián đoạn; không tự gửi lại","transport_error",True)
+ except (URLError,HTTPException,OSError) as e:
+  cause=e.reason if isinstance(e,URLError) else e
+  if isinstance(cause,TimeoutError):
+   fail(504,"Hết thời gian chờ Gemini; không tự gửi lại","timeout",True)
+  if diag["http_status"] is None:
+   if isinstance(cause,socket.gaierror):fail(504,"Không phân giải được địa chỉ Gemini; không tự gửi lại","dns_error")
+   if isinstance(cause,ssl.SSLError):fail(504,"Không thiết lập được kết nối TLS với Gemini; không tự gửi lại","tls_error")
+  fail(504,"Luồng Gemini gián đoạn; không tự gửi lại","transport_error",True)
  except (ValueError,TypeError,KeyError,IndexError):fail(502,"Phản hồi Gemini không đúng định dạng","invalid_response")
 def system_prompt(role):
  # Execution instructions can specialize a task without changing the versioned
