@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
+import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -19,6 +20,8 @@ try{
   const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,backgroundEnabled=false,backgroundGrants=0,heldReply=false,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
+  const revisedText='Bản sửa 🧪\r\n\r\n12 người [S1].\u2028Chưa xuất bản.\r\n';
+  const revisedSha=createHash('sha256').update(revisedText).digest('hex');
   const calls=[];let signInAgent=false,linkedRecovery=false,adviceEnabled=false,adviceExecuted=0,repairEnabled=false,repairSaved=0;
   let simulateBootstrap=false,peakReads=0,activeReads=0;
   const bootstrapReads=new Set(['ai_account_decision_status','list','ai_account_harness_list','ai_account_harness_get']);
@@ -56,8 +59,13 @@ try{
    }
    else if(action==='assisted_plan'){assert.equal(d.free,true);assert.deepEqual(d.inputs.values,[2,4]);value={nodes:[{id:'statistics',role:'leo',kind:'tool',tool:'statistics',parameters:{values:[2,4]}}],missing:[]}}
    else if(action==='quality'){
-    assert.equal(d.review_id,'review');assert.equal(d.workflow_id,wf.workflow_id);
-    value={review_id:'review',quality:{gates:[{
+    assert.equal(d.workflow_id,wf.workflow_id);
+    if(d.review_id==='repair_final'){
+     value={workflow_version:wf.version,review_id:'repair_final',draft_id:'repair_final',review_version:2,draft_version:2,
+      quality:{draft_sha256:revisedSha,publication_approved:false,gates:[],issues:[]},evidence_packet:{items:[]}};
+    }else{
+    assert.equal(d.review_id,'review');
+    value={workflow_version:wf.version,review_id:'review',quality:{gates:[{
      name:'Numerical Consistency',status:'WARNING',checked_scope:'Recorded numerical findings',
      not_checked:['Scientific interpretation'],issue_ids:['unknown-issue','issue-evidence','issue-evidence']
     }],issues:[{
@@ -68,6 +76,7 @@ try{
      {evidence_id:'ev-3',source_id:'S3',title:'Đoạn thứ ba',excerpt:'Nguồn ba',excerpt_sha256:'c'},
      {evidence_id:'ev-4',source_id:'S3',title:'Đoạn thứ tư',excerpt:'Nguồn bốn',excerpt_sha256:'d'},
     ]}};
+    }
    }
    else if(action==='delegate'){
     assert.equal(repairEnabled,true);assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);assert.equal(d.free,true);
@@ -485,6 +494,26 @@ try{
   assert.equal(calls.slice(readCount).filter(d=>d.action==='ai_account_harness_delegate').length,1);
   assert.equal(calls.slice(readCount).some(d=>/harness_(step|run_ready|run_bounded|preview)$/.test(d.action)),false);
   assert.equal(wf.nodes.at(-1).attempts,0);
+  wf={...wf,version:wf.version+1,nodes:[...wf.nodes,{task_id:'repair_final',role:'emma',kind:'model',tool:'model',
+   state:'completed',version:2,attempts:1,input:{deps:['assisted_draft','review'],parameters:{},
+    repair:{paragraphs:[{paragraph_id:'p0002',text:'25 người [S1].'}]}},
+   result:{text:revisedText,revision:{result_draft_sha256:revisedSha,unselected_content_preserved:true}},events:[]}]};
+  await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await waitForHarness();
+  await page.locator('#hr-nodes li').filter({hasText:'Emma'}).getByRole('button',{name:'Xem checkpoint'}).click();
+  const draftDownload=page.getByRole('button',{name:'Tải Markdown (.md)',exact:true});
+  assert.equal(await draftDownload.count(),0);
+  await page.getByRole('button',{name:'Mở bảy cổng chất lượng và bản vá theo đoạn'}).click();
+  await draftDownload.waitFor();
+  assert.equal(await draftDownload.isDisabled(),true);
+  const beforeLocalDownload=calls.length;
+  await page.getByLabel('Tôi đã xem bản sửa và muốn tải bản nháp.').check();
+  const [revisedFile]=await Promise.all([page.waitForEvent('download'),draftDownload.click()]);
+  assert.equal(revisedFile.suggestedFilename(),'manuscript-revised-draft.md');
+  assert.equal(await readFile(await revisedFile.path(),'utf8'),revisedText);
+  assert.equal(await draftDownload.isDisabled(),true);
+  assert.equal(calls.length,beforeLocalDownload);
+  await page.locator('#hr-nodes li').filter({hasText:'Eva'}).getByRole('button',{name:'Xem checkpoint'}).click();
+  assert.equal(await draftDownload.count(),0);
   repairEnabled=false;
   // This is one distinct approval for a model suggestion, not for the suggested tool.
   adviceEnabled=true;

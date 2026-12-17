@@ -1,5 +1,5 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
-import {renderQuality,renderRevisionDiff,renderExcerptChoices} from './harness-quality.mjs?v=quality-gate-jump-1';
+import {renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=revision-draft-download-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
 import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel} from './harness-state.mjs?v=workflow-option-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
@@ -337,14 +337,16 @@ function showCitationReview(node,result,isDraft){
  renderRevisionDiff(container,node);
  if((node.tool==='review'||result?.revision)&&node.state==='completed'){
   const shown=current,session=owner,load=deskElement('button','', 'Mở bảy cổng chất lượng và bản vá theo đoạn');load.type='button';
-  const valid=()=>owner===session&&current?.workflow_id===shown.workflow_id&&current.version===shown.version&&current.control==='queued'&&current.nodes.some(n=>n.task_id===node.task_id&&n.version===node.version&&n.state==='completed');
+  const valid=()=>!!owner&&owner===session&&load.isConnected&&current?.workflow_id===shown.workflow_id&&current.version===shown.version&&current.control==='queued'&&current.nodes.some(n=>n.task_id===node.task_id&&n.version===node.version&&n.state==='completed');
   load.onclick=()=>locked(async()=>{
    if(!valid())throw Error('Checkpoint đã thay đổi. Mở lại kết quả.');
    const report=await runtime('quality',{workflow_id:shown.workflow_id,review_id:node.task_id});
+   if(!valid()||report.workflow_version!==shown.version)throw Error('Checkpoint đã thay đổi. Mở lại kết quả.');
    load.disabled=true;
-   renderQuality(container,report,{valid,run:locked,
+   const quality=renderQuality(container,report,{valid,run:locked,
     preview:data=>runtime('repair_preview',{workflow_id:shown.workflow_id,...data}),
     create:async data=>{clearPrepared();const r=await runtime('repair_create',{workflow_id:shown.workflow_id,revision_id:uuid(),...data,consent:true,free:true});if(!r.appended)throw Error('Chưa xác minh đã lưu; đọc lại workflow, không gửi lại.');$('role-context').checked=false;$('use-handoff').checked=false;await refreshCurrent();clearResult();message('Đã lưu bước sửa theo đoạn. Chọn bước mới để xem trước và duyệt gọi AI.');}});
+   if(result?.revision)renderRevisedDraftDownload(quality,node,report,{valid,run:locked,download:saveFile});
   });container.append(load);
  }
  return true;
@@ -599,7 +601,12 @@ for(const name of ['goal','plan','template','query','values','stat-method','stat
 $('memory-list').onchange=()=>{memory=memories.find(m=>m.memory_id===$('memory-list').value)||null;$('memory-title').value=memory?.title||'';$('memory-content').value=memory?.content||'';$('memory-scope').value=memory?.scope||'project';$('memory-agent').value=memory?.agent_id||'';$('memory-id').textContent=memory?'memory_ids: ["'+memory.memory_id+'"] · v'+memory.version:'';$('memory-consent').checked=false;clearPrepared();controls()};
 $('memory-save').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_put',{project_id:project.id,memory_id:memory?.memory_id||uuid(),version:memory?.version||0,scope:$('memory-scope').value,agent_id:$('memory-agent').value||null,title:$('memory-title').value,content:$('memory-content').value,ttl:7*86400,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã lưu ghi nhớ theo dự án. Chưa gửi đến model.')});
 $('memory-delete').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_delete',{project_id:project.id,memory_id:memory.memory_id,version:memory.version,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã xóa ghi nhớ đang chọn; các bản nháp và workflow cũ được giữ nguyên.')});
-$('download').onclick=()=>{if(!download)return;const data=download.content_base64?Uint8Array.from(atob(download.content_base64),c=>c.charCodeAt(0)):download.content;const url=URL.createObjectURL(new Blob([data],{type:download.mime||'text/markdown;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=download.filename||'draft.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+function saveFile(file){
+ const data=file.content_base64?Uint8Array.from(atob(file.content_base64),c=>c.charCodeAt(0)):file.content;
+ const url=URL.createObjectURL(new Blob([data],{type:file.mime||'text/markdown;charset=utf-8'})),a=document.createElement('a');
+ a.href=url;a.download=file.filename||'draft.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('download').onclick=()=>{if(download)saveFile(download)};
 function applyEntry(linked){
  const incoming=entry;entry=null;
  if(linked||!incoming||incoming.owner!==owner||$('goal').value)return;
