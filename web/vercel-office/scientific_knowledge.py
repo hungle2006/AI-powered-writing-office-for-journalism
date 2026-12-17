@@ -11,7 +11,7 @@ import re
 import unicodedata
 from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v9"
+POLICY = "office.knowledge-passage-bm25.v10"
 MAX_PASSAGE = 500
 # Query admission is bounded to 180 Unicode characters by scientific_runtime.
 # Retain complete words across windows so a searchable phrase is not lost at a seam.
@@ -20,14 +20,14 @@ MAX_HITS = 10
 _BLOCK = re.compile(r"[^\n\r]+")
 _NONSPACE = re.compile(r"\S+")
 _WORD = re.compile(r"[^\W_]+")
-# Keep a dash-connected run of numbers together (e.g. 8–12 and ISO dates).
+# Keep dash-connected numbers and explicit ± expressions together.
 # The entire literal retains its original signs, precision and dash spelling.
 _NUMBER = r"[+−-]?(?:\d+(?:[.,/]\d+)*|\.\d+)"
-_DASH = r"[ \t\u00a0\u202f]{0,8}[-−‐‑–][ \t\u00a0\u202f]{0,8}"
+_NUMBER_JOIN = r"[ \t\u00a0\u202f]{0,8}[-−‐‑–±][ \t\u00a0\u202f]{0,8}"
 _NUMERIC_LITERAL = re.compile(
-    rf"(?<![\w.])(?<!\d[,/])(?<![+−-]){_NUMBER}(?:{_DASH}{_NUMBER})*"
+    rf"(?<![\w.])(?<!\d[,/])(?<![+−-]){_NUMBER}(?:{_NUMBER_JOIN}{_NUMBER})*"
 )
-_DASH_JOIN = re.compile(_DASH)
+_JOIN_AT = re.compile(_NUMBER_JOIN)
 _NUMBER_AT = re.compile(_NUMBER)
 _NUMERIC_SUFFIX = re.compile(r"[\w]|[.,/]\d")
 # Bind an explicitly written rate unit to its own complete numeric literal.
@@ -155,11 +155,11 @@ def _literal_spans(text):
         # Reject malformed tails instead of backtracking to a shorter number.
         if start < covered_until or _NUMERIC_SUFFIX.match(text, end):
             continue
-        # A repeated, matching unit can occur on both sides of a dash
-        # (8%–12%). Keep those endpoints together, without rewriting either
+        # A repeated, matching unit can occur on both sides of a range or
+        # uncertainty separator. Keep the literal intact without rewriting either
         # rate spelling or treating different unit categories as equivalent.
         unit = _RATE_UNIT.match(text, end)
-        while unit and (separator := _DASH_JOIN.match(text, unit.end())):
+        while unit and (separator := _JOIN_AT.match(text, unit.end())):
             following = _NUMBER_AT.match(text, separator.end())
             if not following or _NUMERIC_SUFFIX.match(text, following.end()):
                 break
@@ -219,7 +219,7 @@ def retrieve_passages(sources, query):
     count = total_length = 0
     for index, (source_id, title, text) in enumerate(sources):
         title_terms = term_set.intersection(_features(title))
-        # Parse before windowing: neither an endpoint of a split range nor
+        # Parse before windowing: neither part of a split compound nor
         # the "percent" portion of "percent points" is a complete witness.
         number_mentions, rate_mentions = (
             _numeric_mentions(text, exact_numbers, required_rates) if exact_numbers else ({}, {})
