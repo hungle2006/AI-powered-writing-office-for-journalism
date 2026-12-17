@@ -675,6 +675,27 @@ class ScientificRuntimeTests(unittest.TestCase):
         with self.assertRaises(EngineProblem):
             self.invoke("shell")
 
+    def test_docx_export_bytes_and_receipt_do_not_depend_on_wall_clock(self):
+        import base64
+        import hashlib
+        import io
+        import zipfile
+
+        self.project["draft"] = "Tiếng Việt\tSố liệu [S1].\r\nDòng thứ hai.\n"
+        with patch("zipfile.time.time", return_value=1700000000):
+            first = self.invoke("publication", format="docx")
+        with patch("zipfile.time.time", return_value=1800000000):
+            second = self.invoke("publication", format="docx")
+            self.project["draft"] += "Sửa bản thảo."
+            changed = self.invoke("publication", format="docx")
+        self.assertEqual(first, second)
+        self.assertNotEqual(first["sha256"], changed["sha256"])
+        raw = base64.b64decode(first["content_base64"])
+        self.assertEqual(first["sha256"], hashlib.sha256(raw).hexdigest())
+        with zipfile.ZipFile(io.BytesIO(raw)) as doc:
+            self.assertIsNone(doc.testzip())
+            self.assertEqual({p.compress_type for p in doc.infolist()}, {zipfile.ZIP_DEFLATED})
+
     def test_docx_export_preserves_manuscript_text_and_whitespace(self):
         import base64
         import hashlib
