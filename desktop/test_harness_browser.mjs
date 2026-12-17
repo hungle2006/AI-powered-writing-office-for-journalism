@@ -17,7 +17,7 @@ let browser;
 try{
  browser=process.env.OFFICE_CHROMIUM_PATH?await chromium.launch({headless:true,executablePath:process.env.OFFICE_CHROMIUM_PATH,args:['--no-sandbox']}):await webkit.launch({headless:true});
  for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]){
-  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,backgroundEnabled=false,backgroundGrants=0,heldReply=false,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
+  const context=await browser.newContext({viewport});const page=await context.newPage(),errors=[];let executed=0,wf=null,backgroundEnabled=false,backgroundGrants=0,backgroundRequests=0,backgroundFailure=null,heldReply=false,holdRun=false,releaseRun,runStarted=false,nativeEnabled=true,assistedEnabled=true;
   page.on('pageerror',e=>errors.push(e.message));
   const owner='11111111-1111-1111-1111-111111111111',pid='33333333-3333-3333-3333-333333333333';
   const revisedText='Bản sửa 🧪\r\n\r\n12 người [S1].\u2028Chưa xuất bản.\r\n';
@@ -139,6 +139,8 @@ try{
     assert.equal(d.expected_owner,owner);assert.equal(d.consent,true);assert.equal(d.free,true);
     assert.equal(d.input_sha256,'a'.repeat(64));assert.equal(d.job_version,wf.version);
     assert.equal(d.task_id,wf.nodes[0].task_id);assert.equal(d.version,wf.nodes[0].version);
+    backgroundRequests++;
+    if(backgroundFailure)return route.fulfill({status:409,json:{error:backgroundFailure}});
     backgroundGrants++;wf.nodes[0].background_expires_at=1797189600;
     value={recorded:true,dispatched:false,expires_at:1797189600};
    }
@@ -333,15 +335,37 @@ try{
   await page.locator('#hr-append').click();
   await page.locator('#hr-revisions').filter({hasText:'Nguồn bổ sung'}).waitFor();
   assert.equal(executed,3);
-  // A separate exact opt-in queues the step without running it from the tab.
+  // An expired plan clears only the stale preview. It cannot approve or run again.
   backgroundEnabled=true;
-  await plan.click();await page.locator('#hr-template').selectOption('statistics');
-  await page.locator('#hr-goal').fill('Background statistics fixture');
-  await page.locator('#hr-values').fill('3,4,5');await page.locator('#hr-suggest').click();
-  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));
-  await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();
-  await page.locator('#hr-batch:not([disabled])').waitFor();await page.locator('#hr-batch').click();
-  await page.locator('#hr-run-background').waitFor();assert.equal(await page.locator('#hr-run-background').isEnabled(),false);
+  async function prepareBackgroundFixture(goal,showPlan){
+   if(showPlan)await plan.click();
+   await page.locator('#hr-template').selectOption('statistics');
+   await page.locator('#hr-goal').fill(goal);
+   await page.locator('#hr-values').fill('3,4,5');await page.locator('#hr-suggest').click();
+   await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('statistics'));
+   await page.locator('#hr-store-consent').check();await page.locator('#hr-create').click();
+   await page.locator('#hr-batch:not([disabled])').waitFor();await page.locator('#hr-batch').click();
+   await page.locator('#hr-run-background').waitFor();
+   assert.equal(await page.locator('#hr-run-background').isEnabled(),false);
+  }
+  await prepareBackgroundFixture('Expired background fixture',true);
+  const expiredWorkflow=wf.workflow_id;
+  await page.locator('#hr-run-consent').check();
+  backgroundFailure='Workflow changed; preview again before background approval';
+  await page.locator('#hr-run-background').click();
+  await page.locator('#hr-status').filter({hasText:backgroundFailure}).waitFor();
+  assert.equal(await page.locator('#hr-preview-box').isVisible(),true);
+  backgroundFailure='Background approval deadline reached';
+  await page.locator('#hr-run-background').click();
+  await page.locator('#hr-status').filter({hasText:'Tạo kế hoạch mới nếu muốn chạy nền'}).waitFor({timeout:4000});
+  assert.equal(await page.locator('#hr-preview-box').isVisible(),false);
+  assert.equal(await page.locator('#hr-run-consent').isChecked(),false);
+  assert.equal(wf.workflow_id,expiredWorkflow);
+  assert.equal(backgroundRequests,2);assert.equal(backgroundGrants,0);assert.equal(executed,3);
+  // A separately created and exactly confirmed plan still queues without running in the tab.
+  backgroundFailure=null;
+  await prepareBackgroundFixture('Background statistics fixture',true);
+  assert.notEqual(wf.workflow_id,expiredWorkflow);
   await page.locator('#hr-run-consent').check();await page.locator('#hr-run-background').click();
   await page.locator('#hr-nodes').filter({hasText:'Đã duyệt · chờ chạy nền'}).waitFor();
   assert.equal(backgroundGrants,1);assert.equal(executed,3);
