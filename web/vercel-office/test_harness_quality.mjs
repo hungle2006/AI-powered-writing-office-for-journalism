@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderQuality} from './public/harness-quality.mjs';
+import {renderQuality,renderRevisionDiff} from './public/harness-quality.mjs';
 test('scope selection requires a fresh preview and explicit owner approval; quoted evidence is inert',async()=>{
  const nodes=[];
  globalThis.document={createElement(tag){const n={tag,children:[],listeners:{},value:'',append(...v){this.children.push(...v);},replaceChildren(...v){this.children=v;},focus(){document.activeElement=this;},setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.listeners[k]=f;},add(v){this.children.push(v);if(!this.value)this.value=v.value;}};nodes.push(n);return n;}};
@@ -74,5 +74,21 @@ test('revised draft export requires the current checked revision and one local c
   assert.equal(button.disabled,true);
   assert.equal(check.checked,false);
   assert.equal(report.quality.publication_approved,false);
+ }finally{delete globalThis.document;}
+});
+
+test('revision comparison follows server paragraph IDs for BOM and Python-only whitespace',()=>{
+ const make=tag=>({tag,children:[],append(...v){this.children.push(...v);}});
+ globalThis.document={createElement:make};
+ try{
+  // Python paragraphs keeps a BOM and skips NEL / information separators.
+  for(const [prefix,id] of [['\ufeff','p0002'],['\u0085\u001c','p0001']]){
+   const host=make('section'),replacement='Đoạn sửa 🧪 [ev-demo].';
+   renderRevisionDiff(host,{input:{repair:{paragraphs:[{paragraph_id:id,text:'Bản gốc'}]}},
+    result:{text:prefix+'\r\n\r\n'+replacement+'\r\n\r\nĐoạn kế tiếp',
+     revision:{unselected_content_preserved:true}}});
+   const parts=host.children[0].children.filter(n=>n.tag==='pre').map(n=>n.textContent);
+   assert.deepEqual(parts,['Bản gốc',replacement]);
+  }
  }finally{delete globalThis.document;}
 });

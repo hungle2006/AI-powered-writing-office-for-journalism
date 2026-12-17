@@ -13,7 +13,8 @@ export function renderExcerptChoices(host,report,save){
 }
 export function renderRevisionDiff(host,node){
  if(!node.result?.revision||!node.input?.repair)return;
- const box=el('details',undefined,'hr-quality'),parts=node.result.text.split(/\r?\n[ \t]*\r?\n/).filter(x=>x.trim());
+ // Match scientific_revision.paragraphs: Python strip skips NEL and C0 separators, not BOM.
+ const box=el('details',undefined,'hr-quality'),parts=node.result.text.split(/\r?\n[ \t]*\r?\n/).filter(x=>/[^\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/u.test(x));
  box.append(el('summary','Đối chiếu trước và sau · bản gốc được giữ nguyên'));
  for(const p of node.input.repair.paragraphs){const index=Number(p.paragraph_id.slice(1))-1;box.append(el('h4',p.paragraph_id+' · trước'),el('pre',p.text,'hr-quality-excerpt'),el('h4',p.paragraph_id+' · sau'),el('pre',parts[index]??'Chưa đọc được đoạn; cần đối chiếu thủ công.','hr-quality-excerpt'));}
  box.append(el('p','Phần ngoài đoạn đã chọn: '+(node.result.revision.unselected_content_preserved?'đã kiểm tra giữ nguyên':'chưa xác minh')+'. Phương pháp, tóm tắt và kết luận vẫn cần người duyệt.'));host.append(box);
