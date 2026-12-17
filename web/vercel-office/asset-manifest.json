@@ -523,13 +523,13 @@
     },
     {
       "path": "intelligence.html",
-      "size": 12355,
-      "sha1": "e90a8b4350ce540e9bd63425945cebd0837987d9"
+      "size": 12352,
+      "sha1": "1e94fa6e738d739557eaccd38a95116ab784bfed"
     },
     {
       "path": "intelligence.mjs",
-      "size": 25202,
-      "sha1": "2fa72973f5969076cb7308ec6a38205a8aa7b129"
+      "size": 25516,
+      "sha1": "a31db8ac058d67ca63135281142f5583d2e10cc6"
     },
     {
       "path": "live-ai.css",
