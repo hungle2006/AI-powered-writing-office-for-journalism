@@ -477,6 +477,81 @@ class Harness(unittest.TestCase):
    execute_background(OWNER,candidate,scoped,env,lambda:NOW,account,self.adapter)
   self.assertEqual(len(self.invocations),1)
 
+ def test_two_background_model_steps_require_distinct_exact_grants_and_reopen_without_replay(self):
+  from harness_contract import digest
+  from harness_wake import run,verify
+  self.bridge('fixture_model_enable')
+  env={**ENV,'OFFICE_HARNESS_BACKGROUND_ENABLED':'1','OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED':'1',
+       'OFFICE_AI_PROVIDER_QUOTA_ENABLED':'1','OFFICE_HARNESS_WAKE_KEY':'a'*64,'VERCEL_ENV':'production'}
+  self.create([
+    {'id':'draft','role':'mia','kind':'model','instruction':'Write the synthetic closing time.'},
+    {'id':'check','role':'mia','kind':'model','instruction':'Check the closing time in the previous draft.',
+      'deps':['draft']},
+    {'id':'peer','role':'emma','kind':'model','instruction':'Unrelated fixture work.'}])
+  draft_text='Thư viện mẫu đóng cửa lúc 17 giờ.'
+  check_text='Bản nháp giữ đúng giờ đóng cửa 17 giờ.'
+  def provider(slot,key,role,task,mode,*,progress,step_deadline,assisted):
+   self.adapter(slot,key,role,task,mode)  # Assert fixture-only credential and record actual payload.
+   return live_ai.ProviderText(draft_text if len(self.invocations)==1 else check_text,
+        {'provider':'Groq','http_status':200,'code':'complete','usage':{'prompt_tokens':10,'completion_tokens':8}})
+  def invoke(action, token='fixture', **data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+       'consent':True,'free':True,'workflow_id':self.wid,**data},token,self.bridge,env,lambda:NOW,provider)
+  def approval(preview,task_id,**changes):
+   return invoke('background_approve',task_id=task_id,**{
+       'version':preview['version'],'input_sha256':preview['input_sha256'],
+       'job_version':preview['background']['job_version'],**changes})
+  def wake(task_id):
+   scheduled=self.bridge('fixture_scheduled_wake')
+   self.assertTrue(scheduled['sent'])
+   wire=scheduled['request'];body=wire['body'].encode();headers=wire['headers']
+   verify(body,headers['X-Office-Wake-Time'],headers['X-Office-Wake-Signature'],env,NOW)
+   message=json.loads(body)
+   self.assertEqual(message['owner_id'],OWNER)
+   self.assertEqual([c['task_id'] for c in message['candidates']],[task_id])
+   self.assertEqual(run(message,self.bridge,env,lambda:NOW,account),
+                    {'results':[{'status':'completed','dispatched':True}]})
+   self.assertEqual(run(message,self.bridge,env,lambda:NOW,account),
+                    {'results':[{'status':'held','dispatched':False}]})
+  def reopen(token):
+   return {n['task_id']:n for n in invoke('get',token=token)['workflow']['nodes']}
+
+  with patch.object(live_ai,'call_provider',side_effect=provider):
+   with self.assertRaises((account.Problem,EngineProblem)):
+    invoke('preview',task_id='check',version=1)
+   self.assertFalse(self.bridge('fixture_scheduled_wake')['sent'])
+   first=invoke('preview',task_id='draft',version=1)
+   approval(first,'draft')
+   self.assertEqual(self.invocations,[])
+   wake('draft')
+   self.assertFalse(self.bridge('fixture_scheduled_wake')['sent'])
+   initial=reopen('fixture-second')
+   self.assertEqual([initial[k]['attempts'] for k in ('draft','check','peer')],[1,0,0])
+   self.assertEqual(initial['draft']['result']['text'],draft_text)
+   self.assertIsNone(initial['check']['result'])
+   second=invoke('preview',token='fixture-second',task_id='check',version=initial['check']['version'])
+   self.assertNotEqual(second['input_sha256'],first['input_sha256'])
+   self.assertNotEqual(second['preview']['request_id'],first['preview']['request_id'])
+   dep,=second['preview']['context']['dependencies']
+   self.assertEqual((dep['task_id'],dep['result_sha256']),('draft',digest(initial['draft']['result'])))
+   self.assertIn(draft_text,second['preview']['payload']['task'])
+   self.assertNotIn('Unrelated fixture work.',second['preview']['payload']['task'])
+   with self.assertRaises((account.Problem,EngineProblem)):
+    approval(second,'check',input_sha256=first['input_sha256'])
+   self.assertFalse(self.bridge('fixture_scheduled_wake')['sent'])
+   approval(second,'check')
+   wake('check')
+   self.assertFalse(self.bridge('fixture_scheduled_wake')['sent'])
+   with self.assertRaises(account.Problem):
+    reopen('other')
+   final=reopen('fixture-second')
+   self.assertEqual(final,reopen('fixture'))
+   self.assertEqual(final['draft'],initial['draft'])
+   self.assertEqual(final['check']['result']['text'],check_text)
+   self.assertEqual([final[k]['attempts'] for k in ('draft','check','peer')],[1,1,0])
+   self.assertEqual(self.invocations,[('mia',first['preview']['payload']['task']),
+                                      ('mia',second['preview']['payload']['task'])])
+
  def test_malformed_capsule_context_holds_only_its_signed_wake_candidate(self):
   from harness_contract import digest
   from harness_wake import PROTOCOL,run
