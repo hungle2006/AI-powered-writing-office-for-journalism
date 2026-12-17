@@ -7,6 +7,36 @@ For the current P1-B status, see the [background acceptance boundary](P1B_BACKGR
 
 ---
 
+## V1.0 completion tracker · December 17, 2026
+
+Release baseline: `555400d44ab064d42faba81d40d4e1abfaf70302`, Vercel
+`dpl_GHvAQ58KeAbsC86FzcLmXjN4Cd1S` at the canonical domain. The exact [safety](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/50062307837) and [Graphify](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/runs/50062307794) push workflows passed. Deployment readiness and scoped receipts do not satisfy whole-goal acceptance. This V1.0 numbering is current; the older P0–P9 matrix below is historical.
+
+| ID | Goal | Status at baseline | Verified scope and remaining gate |
+| --- | --- | --- | --- |
+| 01 | Scientific Writing Factory | PARTIAL | Historical 4/4 saved-source draft/export and separate 3/5 discovery run; no current complete research, revision, human sign-off and export receipt. |
+| 02 | Mia and provider streaming | PARTIAL | Historical HTTP 200 followed by an in-band failure; cause unconfirmed. The new `CONTINUATION` regression keeps only visible draft text for review and does not make another request. 198 local transport/account/Harness tests passed. Still needs a new approved Free Only run ending with a saved complete draft. |
+| 03 | Multi-step background AI | BLOCKED | One historical model step and two-step fixture are not live multi-step acceptance. Needs Free Only confirmation, separate exact approvals and whole-browser/independent-session recovery. |
+| 04 | Twelve Agents | PARTIAL | 96 role/tool permission combinations tested, not live output and handoff coverage for all roles. |
+| 05 | Native Search | PARTIAL | Narrow approved snapshots and search receipts; #308 fixed snapshot batch held at robots verification. No bypass. |
+| 06 | Scientific Deep Research | PARTIAL | Separate metadata, licensed full text and provenance tested narrowly; no current gap-driven multi-round end-to-end receipt. |
+| 07 | Scientific Review | PARTIAL | Numeric and citation gates available; #365 aligns p-value and citation line numbers. Human scientific review and independent precision/recall evaluation remain. |
+| 08 | Evidence and OCR | PARTIAL | Scoped licensed PMC receipts and OCR/PDF fixtures. Difficult scans, layouts and full publication provenance are not fully verified. |
+| 09 | Citation | PARTIAL | Narrow DOI and excerpt checks; manuscript bibliography, attribution and notices of retraction/correction need full scoped checks. |
+| 10 | Knowledge | PARTIAL | Deterministic retrieval and scoped evidence available; independent ranking metrics and lifecycle/permission acceptance remain. |
+| 11 | Statistics | PARTIAL | 18 choices exposed, with bounded independent reference checks for selected methods; not 18 live or complete acceptance receipts. |
+| 12 | Publication | PARTIAL | Saved-source Markdown and deterministic DOCX receipts; complete current manuscript acceptance, human sign-off and all formats remain. |
+| 13 | Adaptive intelligence | PARTIAL | Scoped skills and evidence-gated repair retention tested; controlled live strategy comparison remains. |
+| 14 | Provider gateway and quota | PARTIAL | Existing gateway, request ledger and Free Only gates; exact current provider/model quota and inference coverage remain. |
+| 15 | Modal Jeeves | BLOCKED | Keep inactive unless authentication and zero-cost compute entitlement are verified; no GPU activation. |
+| 16 | Hybrid workspace and Windows | PARTIAL | Pinned installer verified in disposable Windows CI; no physical-device setup, pairing and session recovery receipt. |
+| 17 | Security, privacy and reliability | PARTIAL | Owner scope, exact approval and recovery contracts have isolated tests. Full defensive release acceptance remains open. |
+| 18 | Harness performance | PARTIAL | Bounded local and historical timing observations; matched live P50/P95 with equivalent quality and output budget still needed. |
+| 19 | Codebase and maintenance | PARTIAL | Production was 63,599 scoped lines including tests at `01b1993`, vs 62,778 at the frozen cleanup baseline. No 50% claim; preserve tests, recovery and rollback. |
+| 20 | UI/UX and final release | PARTIAL | Canonical release and scoped mobile/desktop/Graphify checks verified. The 12-page, 3-engine, 7-width acceptance sweep and other V1.0 gates remain. |
+
+The Gemini parser recognizes an incomplete continuation according to the [Gemini candidate finish reason contract](https://ai.google.dev/api/generate-content). It does not request another generation, expose continuation state or change the approved input/output budget. This does not diagnose or replay the historical failure.
+
 ## P0–P9 delivery matrix · 2026-12-16
 
 Audit baseline, not the latest-release pointer: main

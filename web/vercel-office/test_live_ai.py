@@ -235,6 +235,32 @@ class ProviderTransport(unittest.TestCase):
     self.assertNotIn("private",json.dumps(result))
     self.assertNotIn("partial_text",result)
     self.assertEqual(opener.return_value.open.call_count,1)
+ def test_gemini_continuation_keeps_review_draft_without_sending_again(self):
+  class Response(io.BytesIO):
+   def __enter__(self):return self
+   def __exit__(self,*args):self.close()
+  slot={"provider":"Google Gemini","model":"gemini-3.5-flash-lite","connection":"gemini"}
+  env={**ENV,"OFFICE_AI_KEY_G":"fixture","OFFICE_AI_FREE_CONNECTIONS":json.dumps([
+   {**slot,"key_env":"OFFICE_AI_KEY_G","free_confirmed":True},
+   {**B,"key_env":"OFFICE_AI_KEY_B","free_confirmed":True}])}
+  event={"candidates":[{"finishReason":"CONTINUATION","content":{"parts":[
+   {"text":"hidden-thought","thought":True},{"text":"Bản thảo chưa xong."}]}}],
+   "continuationToken":"opaque-provider-state",
+   "finishMessage":"private-provider-message"}
+  usage={"usageMetadata":{"promptTokenCount":35,"candidatesTokenCount":8}}
+  with patch("live_ai.build_opener") as opener:
+   opener.return_value.open.return_value=Response(b"".join(
+    b"data: "+json.dumps(e).encode()+b"\n\n" for e in (event,usage)))
+   result=execute({**D,"mode":"task","role":"mia","task":"Fixture","primary":slot},env)
+  self.assertEqual(result["status"],"review")
+  self.assertNotIn("text",result)
+  self.assertEqual(result["partial_text"],"Bản thảo chưa xong.")
+  self.assertEqual(result["diagnostic"]["code"],"continuation_required")
+  self.assertEqual(result["diagnostic"]["finish_reason"],"length")
+  self.assertEqual(result["diagnostic"]["usage"],{"prompt_tokens":35,"completion_tokens":8})
+  for secret in ("opaque-provider-state","private-provider-message","hidden-thought"):
+   self.assertNotIn(secret,json.dumps(result))
+  self.assertEqual(opener.return_value.open.call_count,1)
  def test_length_retains_only_visible_partial_and_diagnostics(self):
   with self.assertRaises(Problem) as e:self.call_with_response({"choices":[{"finish_reason":"length","message":{"content":"partial","reasoning_content":"private thought"}}],"usage":{"prompt_tokens":12,"completion_tokens":25,"completion_tokens_details":{"reasoning_tokens":20},"secret":"hidden"}})
   self.assertEqual(e.exception.partial,"partial")

@@ -187,8 +187,8 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
    if new:
     if not isinstance(new,str):fail(502,"Finish reason không hợp lệ","invalid_response")
     if reason and reason!=new:fail(502,"Trạng thái luồng mâu thuẫn","invalid_response")
-    reason=new;diag["finish_reason"]={"STOP":"stop","MAX_TOKENS":"length","SAFETY":"content_filter","RECITATION":"content_filter","BLOCKLIST":"content_filter","PROHIBITED_CONTENT":"content_filter","SPII":"content_filter","MALFORMED_FUNCTION_CALL":"tool_calls","UNEXPECTED_TOOL_CALL":"tool_calls"}.get(new,"unknown")
-    if new not in ("STOP","MAX_TOKENS"):fail(502,"Gemini dừng vì bộ lọc hoặc trạng thái không hỗ trợ","content_filter" if diag["finish_reason"]=="content_filter" else "unknown_finish")
+    reason=new;diag["finish_reason"]={"STOP":"stop","MAX_TOKENS":"length","CONTINUATION":"length","SAFETY":"content_filter","RECITATION":"content_filter","BLOCKLIST":"content_filter","PROHIBITED_CONTENT":"content_filter","SPII":"content_filter","MALFORMED_FUNCTION_CALL":"tool_calls","UNEXPECTED_TOOL_CALL":"tool_calls"}.get(new,"unknown")
+    if new not in ("STOP","MAX_TOKENS","CONTINUATION"):fail(502,"Gemini dừng vì bộ lọc hoặc trạng thái không hỗ trợ","content_filter" if diag["finish_reason"]=="content_filter" else "unknown_finish")
    content=c.get("content",{})
    if not isinstance(content,dict) or not isinstance(content.get("parts",[]),list):fail(502,"Nội dung Gemini không hợp lệ","invalid_response")
    for part in content.get("parts",[]):
@@ -233,6 +233,9 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
    # An SSE frame is committed by its blank line, not by EOF. A
    # truncated frame cannot supply a terminal signal, usage, or text.
    if lines:fail(502,"Luồng Gemini kết thúc giữa khung SSE; không tự gửi lại","stream_interrupted",True)
+  # Gemini can ask for another request at its per-request token cap.
+  # Keep only the visible partial; never read or use its continuation token.
+  if reason=="CONTINUATION":fail(502,"Gemini yêu cầu bước tiếp nối; bản nháp chưa hoàn chỉnh và không tự gửi lại","continuation_required",True)
   if reason=="MAX_TOKENS":fail(502,"Gemini chạm giới hạn token; nội dung chưa hoàn chỉnh","token_limit",True)
   if reason!="STOP":fail(502,"Luồng kết thúc trước tín hiệu hoàn tất","stream_interrupted",True)
   if not partial() or not partial().strip():fail(502,"Gemini không trả văn bản","empty_content")
