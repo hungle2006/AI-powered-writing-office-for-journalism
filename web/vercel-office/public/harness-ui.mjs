@@ -33,6 +33,16 @@ const deskElement=(tag,cls,value)=>{
 const deskAction=(spec,key)=>((spec.parameters??spec.input?.parameters)?.registry==='render_arxiv'?'Tìm bài arXiv qua Render Free':toolNames[spec.tool])||(key===adviceTask?'Tư vấn chọn công cụ':spec.kind==='model'?'Xử lý bằng AI':key);
 const deskStep=(index)=>'Bước '+String(index+1).padStart(2,'0');
 const deskPosition=(index)=>String(index+1).padStart(2,'0');
+function deskOrder(nodes){
+ // The Worker can return rows in task-ID order. Order the view only, never the queue.
+ const pending=[...nodes],ids=new Set(nodes.map(n=>n.task_id)),seen=new Set(),ordered=[];
+ while(pending.length){
+  const i=pending.findIndex(n=>(n.input?.deps||[]).every(id=>!ids.has(id)||seen.has(id)));
+  if(i<0)return [...ordered,...pending]; // Still show every record if dependencies cannot be ordered.
+  const [node]=pending.splice(i,1);seen.add(node.task_id);ordered.push(node);
+ }
+ return ordered;
+}
 function deskDependencies(spec,positions,peers){
  if(!Array.isArray(spec.deps)||!spec.deps.length)return 'Không có phụ thuộc';
  return 'Sau '+spec.deps.map(id=>{
@@ -48,11 +58,10 @@ function backgroundStartDeadline(epoch){
  note.append('Hạn bắt đầu chạy nền: ',time,' (giờ thiết bị). Hạn này không dừng bước đã bắt đầu.');
  return note;
 }
-function deskTimeline(w){
+function deskTimeline(w,positions){
  const list=$('timeline');list.replaceChildren();
  const records=[...(w.events||[]),...w.nodes.flatMap(n=>(n.events||[]).map(e=>({...e,task_id:n.task_id})))].reverse()
   .sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).slice(0,18);
- const positions=new Map(w.nodes.map((n,i)=>[n.task_id,i]));
  for(const e of records){
   const when=Number.isFinite(e.timestamp)&&Math.abs(e.timestamp)<8e12
    ?displayDate.format(new Date(e.timestamp*1000)):'Không rõ thời điểm';
@@ -401,10 +410,10 @@ function render(){
  bar.max=Math.max(1,current.progress.total);bar.value=current.progress.completed;
  $('progress').textContent=current.goal+' · '+stateLabel(current.state)+' · '+current.progress.completed+'/'+current.progress.total+' bước đã hoàn tất kết quả · r'+current.project_revision+(current.execution_policy?.expired?' · Hết hạn bắt đầu bước mới':current.execution_policy?' · Tối đa 8 bước, 3 lần gọi model, không tự gửi lại':'');
  $('events').textContent=JSON.stringify(current.events,null,2);const ready=new Set((current.execution_policy?.expired?[]:readyNodes(current)).map(n=>n.task_id));
- const positions=new Map(current.nodes.map((n,i)=>[n.task_id,i]));
- const peers=new Map(current.nodes.map(n=>[n.task_id,n]));
- deskTimeline(current);
- for(const [index,n] of current.nodes.entries()){
+ const steps=deskOrder(current.nodes),positions=new Map(steps.map((n,i)=>[n.task_id,i]));
+ const peers=new Map(steps.map(n=>[n.task_id,n]));
+ deskTimeline(current,positions);
+ for(const [index,n] of steps.entries()){
   const li=deskElement('li','hr-step-card hr-run-card');
   const step=deskElement('div','hr-run-card-main');
   const detail=deskElement('div','hr-step-detail');
