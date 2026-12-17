@@ -1,6 +1,8 @@
 # P1-B: durable background execution checkpoint
 
-## Current acceptance boundary · 2026-12-16
+<a id="current-acceptance-boundary--2026-12-16"></a>
+
+## Current acceptance boundary · 2026-12-17
 
 This section supersedes status wording in the historical receipts below. It
 does not replace those receipts or change any flags.
@@ -9,27 +11,43 @@ does not replace those receipts or change any flags.
 | --- | --- | --- |
 | Offline background execution | Live: the original Statistics pilot completed after its tab closed and its saved result reopened without re-running. | Do not generalize to models, elapsed-time guarantees or other tools. |
 | One model step | Historical live: one explicitly approved Free-only writing step completed after its tab closed, reported 310 total tokens and reopened read-only. | This was one step in one browser profile, not a two-stage workflow or full browser termination. |
-| Dependent model approval and recovery | Isolated Workerd/D1: [#268](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/268), [#270](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/270), [#291](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/291). Exact grants are independent. After expiry and restart, the second step has zero attempts and no admission until re-preview plus new approval. After a simulated admission, pause/resume can recover one recorded result without replay. | Repeat with real, separately authorized calls after tab/browser closure; verify recovery from a separate device without reusing consent. No inference was performed in these fixtures. |
+| Dependent model execution after tab closure | Live: [two-step Production receipt](#live-two-step-production-receipt--2026-12-17). The first result was reopened in a fresh tab of the same owner profile and used for a separately approved dependent preview. Both task tabs closed before their respective claims; each step completed once. | Whole-browser termination, recovery on another authenticated device and live interruption controls remain open. |
+| Dependent model approval and recovery | Isolated Workerd/D1: [#268](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/268), [#270](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/270), [#291](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/291). Exact grants are independent. After expiry and restart, the second step has zero attempts and no admission until re-preview plus new approval. After a simulated admission, pause/resume can recover one recorded result without replay. | Verify live whole-browser termination and recovery from a separate device without reusing consent. No inference was performed in these fixtures. |
 | Status on tab return | [#292](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/292): canonical release serves the refresh code. Browser fixtures read the active checkpoint once on return, none while hidden or after completion, and never dispatch a step. | A UI read is not an inference or a live background-runtime receipt. |
 
 ### Remaining live gate
 
-1. Save an explicitly authorized synthetic two-step plan on the existing
-   owner account. Saving does not authorize model use.
-2. Preview and obtain separate, exact authorization for step 1. Close the
-   tab before its claim, then record the single claim, admission, outcome,
-   token usage and durable checkpoint. Verify the route remains Free Only.
-3. Reopen read-only; use the actual saved result to preview step 2. Only a
-   new exact authorization can start it. Close the browser before its claim,
-   then recover from another authenticated device. Confirm one admission per
-   authorized step, no replay, and an unchanged first checkpoint.
-4. Verify live independent-session controls and recovery separately. Never
-   resubmit an unknown outcome. Prefer reconciling the original request
-   ledger. Record timing as a measured sample, not an SLA or benchmark.
+1. With fresh exact authorizations, terminate the whole browser before the
+   dependent model claim and recover the workflow on another authenticated
+   device. Compare both saved checkpoints and confirm one admission per step.
+2. Verify live independent-session controls and recovery separately. Never
+   resubmit an unknown outcome. Reconcile the original request ledger.
+   Treat measured sample timings as observations, not a service guarantee.
 
 The Scientific Writing Factory is a separate end-to-end gate. A synthetic
 two-step success cannot establish source-backed draft, review, targeted
 revision, human sign-off or export.
+
+## Live two-step Production receipt · 2026-12-17
+
+The canonical deployment was `dpl_CyDxasB4qKqVrU8ktEfF7VoGNmbo` (READY),
+matching main `ed2bada6e971c3c560e487c49a87ad17ca5c7cf4`. The existing
+Worker Cron and D1 were used. The two payloads were synthetic and each was
+approved separately for Google Gemini `gemini-3.5-flash-lite` under Free Only.
+There was no fallback, replay or third call. The original first checkpoint
+remained saved when the dependent step finished.
+
+| Step | Tab closed (UTC) | Background claim | Provider admission | Durable completion | Input / output | Attempts / admissions |
+| --- | --- | --- | --- | --- | --- | --- |
+| Draft a sentence from a synthetic fact | 14:08:48 | Before admission, after tab close | 14:10:13 | 14:10:20 | 319 / 21 | 1 / 1 |
+| Check the first saved sentence against the same synthetic fact | 14:38:09 | 14:40:08 | 14:40:13 | 14:40:20 | 644 / 26 | 1 / 1 |
+
+Both requests ended with native SSE HTTP 200 and STOP. Total usage was
+963 input and 47 output tokens (1,010 total). The second preview used the
+first saved result, not a new inference or unrelated project data. A fresh
+tab in the same owner browser profile is not an independently authenticated
+session. This receipt is not a real research workflow, whole-browser shutdown,
+cross-device acceptance, historical error diagnosis or performance benchmark.
 
 ## Historical live Production receipt · 2026-12-13
 
