@@ -57,6 +57,34 @@ class ScopedRevision(unittest.TestCase):
         report['citation_audit']['claim_audit']['draft_sha256']='stale'
         self.assertTrue(quality_report(self.draft,report,draft_id='draft',checkpoint_id='review',checkpoint_sha256='a'*64)['limited'])
 
+    def test_review_issue_selects_exact_paragraph_after_unicode_line_breaks(self):
+        for separator in ('\u2028', '\u2029', '\r', '\x85'):
+            with self.subTest(separator=repr(separator)):
+                keep = separator.join(('Tiêu đề 🧪', 'Ghi chú', 'Không sửa đoạn này.'))
+                draft = keep + '\r\n\r\nThe sample contains 25 people [S1].\n\nĐoạn cuối giữ nguyên.'
+                evidence = {'evidence_id': 'S1', 'excerpt': 'The sample contains 24 people.'}
+                audit, trace = review_with_claims(draft, [('S1', 'Source', evidence['excerpt'])])
+                out = quality_report(draft, {'citation_audit': audit, 'numeric_trace': trace},
+                                     draft_id='draft', checkpoint_id='review', checkpoint_sha256='a'*64)
+                issue, = [row for row in out['issues'] if row['reason'] == 'same_wording_different_integer']
+                self.assertEqual(issue['line'], 5)
+                self.assertEqual(issue['paragraph_id'], 'p0002')
+                receipt = scope(draft, draft_id='draft', draft_version=1, review_id='review',
+                                review_version=1, review_sha256='a'*64, issues=out['issues'],
+                                issue_ids=[issue['issue_id']], paragraph_ids=['p0002'],
+                                evidence=[evidence], evidence_ids=['S1'], agent='mia')
+                row, = receipt['paragraphs']
+                self.assertEqual(row['text'], 'The sample contains 25 people [S1].')
+                patch = json.dumps({'schema': 'office.paragraph-patch.v1',
+                                    'expected_draft_sha256': text_hash(draft), 'patches': [
+                    {'paragraph_id': row['paragraph_id'], 'expected_sha256': row['sha256'],
+                     'text': 'The sample contains 24 people [S1].'},
+                ]})
+                revised, proof = apply(draft, receipt, patch)
+                self.assertEqual(revised, draft.replace('25 people', '24 people'))
+                self.assertTrue(proof['unselected_content_preserved'])
+                self.assertFalse(out['publication_approved'])
+
     def test_source_and_number_gates_reference_only_their_saved_issues(self):
         report = {
             'citation_audit': {

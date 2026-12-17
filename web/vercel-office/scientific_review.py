@@ -1,6 +1,7 @@
 """Editorial checks only: a valid citation label is not support for a claim."""
 from datetime import date
 import hashlib
+from itertools import accumulate
 import re
 from scientific_numeric_context import explicit_context, context_mismatches, context_data, witness_bounds
 
@@ -363,12 +364,18 @@ def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256,
                         and claims.get('schema') == 'office.claim-attribution.v1'
                         and claims.get('draft_sha256') == sha)
     limited = not require_complete or any(x.get('truncated') for x in (audit, trace, claims))
+    # Audit receipts number splitlines(); revision spans deliberately preserve
+    # the original text and Markdown paragraph boundaries. Join on offsets.
+    line_offsets = list(accumulate(map(len, draft.splitlines(keepends=True)), initial=0))
     issues = {}
     def add_issue(line, code, refs=()):
         nonlocal limited
-        if type(line) is not int or line < 1:
+        if type(line) is not int or not 1 <= line < len(line_offsets):
             limited = True; return
-        para = next((p for p in parts if p['line'] <= line <= p['line'] + p['text'].count('\n')), None)
+        offset = line_offsets[line - 1]
+        para = next((p for p in parts if p['start'] <= offset < p['end']), None)
+        if para is None:
+            limited = True
         category, agent, severity = ISSUE_ROUTES.get(code, ('unclassified_review', 'hugo', 'HUMAN_REVIEW_REQUIRED'))
         key = digest([sha, checkpoint_id, line, code])
         if len(issues) >= 64 and key not in issues:
