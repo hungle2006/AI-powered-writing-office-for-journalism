@@ -1,5 +1,7 @@
 # AI Writing Office
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Văn phòng AI phục vụ báo chí, nghiên cứu và soạn thảo. **Production:** https://ai-writing-office.vercel.app/
 
 ## Nguồn chuẩn và phạm vi
@@ -44,3 +46,13 @@ Xem thêm [Clean Architecture — 2026-12-07](docs/hybrid/CLEAN_ARCHITECTURE.md)
 ## Bản đồ mã nguồn tự cập nhật cho Agent
 
 Đọc [AGENTS.md](AGENTS.md) và [Graphify agent workflow](docs/hybrid/GRAPHIFY.md) trước khi thêm tính năng hoặc sửa lỗi. [GitHub Actions](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/workflows/graphify-context.yml) tự tạo đồ thị code-only cho commit/PR mới, không gọi AI hay thay đổi Production.
+
+## License / Giấy phép
+
+Original project software and associated documentation for which the maintainer holds licensing rights are licensed under the [MIT License](LICENSE). Third-party code, dependencies, models, fonts, datasets and other assets remain subject to their respective licenses and attribution requirements; the MIT grant does not relicense them or grant rights the maintainer does not hold.
+
+- MakeHuman-derived assets: [asset attribution and CC0 notices](web/vercel-office/public/ATTRIBUTION.md).
+- Open Sans font: [original font license](web/vercel-office/public/fonts/LICENSE-Open-Sans.txt).
+- OCR trained data: [Apache 2.0 license](web/vercel-office/ocr-data/LICENSE).
+
+The license does not grant access to the hosted private workspace, credentials, API keys, user data or private research materials. Dependencies and other third-party material must be used in accordance with their own terms.
