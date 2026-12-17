@@ -18,6 +18,31 @@ export function renderRevisionDiff(host,node){
  for(const p of node.input.repair.paragraphs){const index=Number(p.paragraph_id.slice(1))-1;box.append(el('h4',p.paragraph_id+' · trước'),el('pre',p.text,'hr-quality-excerpt'),el('h4',p.paragraph_id+' · sau'),el('pre',parts[index]??'Chưa đọc được đoạn; cần đối chiếu thủ công.','hr-quality-excerpt'));}
  box.append(el('p','Phần ngoài đoạn đã chọn: '+(node.result.revision.unselected_content_preserved?'đã kiểm tra giữ nguyên':'chưa xác minh')+'. Phương pháp, tóm tắt và kết luận vẫn cần người duyệt.'));host.append(box);
 }
+export function renderRevisedDraftDownload(host,node,report,actions){
+ const text=node.result?.text,sha=node.result?.revision?.result_draft_sha256;
+ if(node.state!=='completed'||typeof text!=='string'||!text.trim()||!(/^[a-f0-9]{64}$/.test(sha))||
+    report.review_id!==node.task_id||report.draft_id!==node.task_id||
+    report.review_version!==node.version||report.draft_version!==node.version||
+    report.quality?.draft_sha256!==sha||report.quality.publication_approved!==false)return;
+ const root=el('div');
+ root.append(el('h3','Tải bản nháp đã sửa'),el('p','Tải đúng nội dung đã lưu. Tệp vẫn là bản nháp, chưa được phê duyệt xuất bản.'));
+ const consent=choose(root,'Tôi đã xem bản sửa và muốn tải bản nháp.','confirmed');
+ const button=el('button','Tải Markdown (.md)');button.type='button';button.disabled=true;
+ consent.onchange=()=>button.disabled=!consent.checked;
+ button.onclick=()=>actions.run(async()=>{
+  if(!consent.checked)return;
+  const ensureCurrent=()=>{if(!actions.valid())throw Error('Checkpoint đã thay đổi. Mở lại bản sửa.');};
+  ensureCurrent();
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)));
+  const actual=Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+  ensureCurrent();
+  if(actual!==sha)throw Error('Checkpoint không khớp nội dung đã rà soát. Mở lại bản sửa.');
+  if(!consent.checked)return;
+  consent.checked=false;button.disabled=true;
+  actions.download({filename:'manuscript-revised-draft.md',mime:'text/markdown;charset=utf-8',content:text});
+ });
+ root.append(button);host.append(root);
+}
 function issueEvidence(refs,targets,aliases){
  if(!Array.isArray(refs)||!refs.length)return null;
  const details=el('details'),list=el('ul');

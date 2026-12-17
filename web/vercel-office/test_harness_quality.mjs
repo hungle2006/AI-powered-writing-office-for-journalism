@@ -30,3 +30,49 @@ test('scope selection requires a fresh preview and explicit owner approval; quot
   assert.equal(nodes.some(n=>n.tag==='script'),false);
  }finally{delete globalThis.document;delete globalThis.Option;}
 });
+
+test('revised draft export requires the current checked revision and one local confirmation',async()=>{
+ const {renderRevisedDraftDownload}=await import('./public/harness-quality.mjs');
+ const {createHash}=await import('node:crypto');
+ const make=tag=>({tag,children:[],append(...v){this.children.push(...v);}});
+ globalThis.document={createElement:make};
+ try{
+  const host=make('section'),files=[];
+  const text='Bản nháp 🧪\r\n\r\n12 quan sát [ev-demo].\u2028Chưa xuất bản.\r\n';
+  const sha=createHash('sha256').update(text).digest('hex');
+  const node={task_id:'repair_1',version:3,state:'completed',result:{text,revision:{result_draft_sha256:sha}}};
+  const report={draft_id:'repair_1',review_id:'repair_1',draft_version:3,review_version:3,
+   quality:{draft_sha256:sha,publication_approved:false}};
+  let current=true;
+  const actions={valid:()=>current,run:fn=>fn(),download:file=>files.push(file)};
+  renderRevisedDraftDownload(host,node,{...report,draft_version:2},actions);
+  renderRevisedDraftDownload(host,node,{...report,quality:{...report.quality,draft_sha256:'0'.repeat(64)}},actions);
+  assert.equal(host.children.length,0);
+  function mount(revision){
+   const view=make('section');
+   renderRevisedDraftDownload(view,revision,report,actions);
+   const check=view.children[0].children.find(n=>n.tag==='label').children[0];
+   const button=view.children[0].children.find(n=>n.tag==='button');
+   return {check,button};
+  }
+  const {check,button}=mount(node);
+  assert.equal(button.disabled,true);
+  await button.onclick();
+  assert.deepEqual(files,[]);
+  check.checked=true;check.onchange();
+  assert.equal(button.disabled,false);
+  current=false;
+  await assert.rejects(button.onclick(),/Checkpoint/);
+  assert.deepEqual(files,[]);
+  current=true;
+  const changed=mount({...node,result:{...node.result,text:text+'Đã đổi.'}});
+  changed.check.checked=true;changed.check.onchange();
+  await assert.rejects(changed.button.onclick(),/Checkpoint/);
+  assert.deepEqual(files,[]);
+  await button.onclick();
+  assert.deepEqual(files,[{filename:'manuscript-revised-draft.md',mime:'text/markdown;charset=utf-8',content:text}]);
+  assert.equal(button.disabled,true);
+  assert.equal(check.checked,false);
+  assert.equal(report.quality.publication_approved,false);
+ }finally{delete globalThis.document;}
+});
