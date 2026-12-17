@@ -405,9 +405,14 @@ try{
    ]},
   }}});
   wf={...wf,state:'completed',control:'completed',progress:{completed:3,total:3},
-   nodes:[{...native,state:'completed'},draft,review]};
+   nodes:[review,draft,{...native,state:'completed',events:[{state:'completed',timestamp:1797300000}]}]};
   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);
   await waitForHarness();await page.locator('#hr-nodes li').filter({hasText:'Eva'}).waitFor();
+  const displayed=await page.locator('#hr-nodes > li .hr-step-detail strong').allTextContents();
+  assert.deepEqual(displayed.map(line=>line.split(' · ')[0]),['Sofia','Mia','Eva']);
+  assert.match(await page.locator('#hr-nodes > li').nth(1).textContent(),/Sau Bước 01/);
+  assert.match(await page.locator('#hr-nodes > li').nth(2).textContent(),/Sau Bước 02/);
+  assert.match(await page.locator('#hr-timeline .hr-event').first().textContent(),/Bước 01/);
   const beforeReading=calls.length;
   await page.locator('#hr-nodes li').filter({hasText:'Sofia'}).getByRole('button',{name:'Xem checkpoint'}).click();
   const excerpts=page.locator('#hr-saved-excerpts');
