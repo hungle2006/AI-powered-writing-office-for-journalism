@@ -110,7 +110,7 @@ def same_statistic(recorded, replayed):
 
 
 _MANUSCRIPT_P = re.compile(
-    r" {0,3}p[ 	]*=[ 	]*((?:[01]\.[0-9]{1,12}|\.[0-9]{1,12}|[1-9](?:\.[0-9]{1,12})?(?=[eE]))"
+    r" {0,3}p[ 	]*=[ 	]*((?:[01]\.[0-9]{1,12}|\.[0-9]{1,12}|[1-9](?:\.[0-9]{1,12})?(?=[eE])|1)"
     r"(?:[eE][+-]?[0-9]{1,3})?)[ 	]+\[stats:([a-zA-Z0-9_-]{1,40})\][ 	]*"
 )
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
@@ -142,7 +142,8 @@ def check_manuscript_p(draft, task_id, value):
         stated = Decimal(match[1])
         if not 0 < stated <= 1 or not -324 <= stated.as_tuple().exponent <= 0:
             continue
-        half_last_place = Decimal('0.5').scaleb(stated.as_tuple().exponent)
+        # The bare upper endpoint is an exact claim, not half a p-unit.
+        half_last_place = Decimal(0) if match[1] == '1' else Decimal('0.5').scaleb(stated.as_tuple().exponent)
         # Allow the half-unit implied by the printed precision, not a fixed tolerance.
         declared.append((line, abs(expected - stated) > half_last_place))
         if len(declared) > 1:
