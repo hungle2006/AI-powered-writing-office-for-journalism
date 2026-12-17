@@ -84,6 +84,14 @@ def _docx_paragraphs(draft):
     )
 
 
+def _write_docx_part(archive, name, xml):
+    # ZIP metadata is not document provenance. Keep repeated exports of the
+    # exact draft reproducible instead of incorporating the server clock.
+    part = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+    part.create_system = 3
+    archive.writestr(part, xml, compress_type=zipfile.ZIP_DEFLATED)
+
+
 def export_draft(draft,fmt):
     require(fmt in ("docx","latex","html","pdf"),"Unsupported export format")
     require(not any(ord(c)<32 and c not in "\n\r\t" or 0xd800<=ord(c)<=0xdfff or ord(c) in (0xfffe,0xffff) for c in draft),"Unsupported document characters")
@@ -118,9 +126,9 @@ def export_draft(draft,fmt):
     else:
         content=_docx_paragraphs(draft)
         out=io.BytesIO()
-        with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as z:
-            z.writestr("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
-            z.writestr("_rels/.rels",'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
-            z.writestr("word/document.xml",'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+content+'<w:sectPr/></w:body></w:document>')
+        with zipfile.ZipFile(out,"w") as z:
+            _write_docx_part(z,"[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+            _write_docx_part(z,"_rels/.rels",'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+            _write_docx_part(z,"word/document.xml",'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+content+'<w:sectPr/></w:body></w:document>')
         raw=out.getvalue();name="manuscript-draft.docx";mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     return {"format":fmt,"filename":name,"mime":mime,"content_base64":base64.b64encode(raw).decode("ascii"),"sha256":hashlib.sha256(raw).hexdigest(),"limitation":"Draft export; basic headings in PDF only. No journal-specific layout, scientific approval or submission."}
