@@ -151,6 +151,7 @@ class ScopedRevision(unittest.TestCase):
 
     def test_repair_learning_replays_exact_patch_and_keeps_semantics_unvalidated(self):
         from scientific_factory import replay_repair
+        from harness_assisted import checkpoint_experience
         from harness_citations import review_draft
         from harness_contract import encoded
         receipt={**self.receipt,'issues':[{'issue_id':'issue-1','paragraph_id':'p0002','reason':'same_wording_different_integer','verification_status':'explicit_lexical_check_only'}]}
@@ -177,6 +178,28 @@ class ScopedRevision(unittest.TestCase):
                 self.assertTrue(validation['contract_valid'])
                 self.assertEqual(validation['resolved_lexical_issue_ids'],[])
                 self.assertFalse(validation['all_selected_lexical_issues_resolved'])
+        richer = {**receipt, 'evidence': [{'evidence_id': 'S1',
+            'excerpt': 'The sample contains 24 people. The reported rate was 12%. '
+                       'In 2024, the count was 42. A meeting took place in 2023.'}]}
+        for added in ('The reported rate was 12 [S1].',
+                      'In 2023, the count was 42 [S1].'):
+            with self.subTest(added=added):
+                candidate = node(richer, 'The sample contains 24 people [S1]. ' + added)
+                validation = replay_repair(workflow, candidate)
+                self.assertTrue(validation['contract_valid'])
+                self.assertFalse(validation['all_selected_lexical_issues_resolved'])
+                candidate.update(state='completed', kind='model', version=2, role='mia')
+                run = {'nodes': [source, candidate], 'workflow_id': 'workflow', 'project_id': 'project'}
+                record = checkpoint_experience(run, 'repair', {'id': 'project'}, 0)
+                self.assertEqual(record['status'], 'candidate')
+                self.assertFalse(record['validation_evidence']['scientific_truth'])
+
+        # A selected failure must also be reproducible on the original with the
+        # exact evidence used in this replay, not only in a different review.
+        no_comparable_failure = {**receipt, 'evidence': [{'evidence_id': 'S1',
+            'excerpt': 'The sample contains 25 people. A meeting took place at noon.'}]}
+        candidate = node(no_comparable_failure, 'A meeting took place at noon [S1].')
+        self.assertFalse(replay_repair(workflow, candidate)['all_selected_lexical_issues_resolved'])
         n['result']['text']+='outside scope'
         with self.assertRaises(EngineProblem):replay_repair(workflow,n)
 

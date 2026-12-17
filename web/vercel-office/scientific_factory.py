@@ -1,5 +1,6 @@
 """Read-only provenance and quality projection of existing Harness checkpoints."""
 import re
+from collections import Counter
 from decimal import Decimal
 
 from harness_contract import require, digest, encoded
@@ -256,9 +257,21 @@ def replay_repair(workflow, node):
     excerpts=[(e['evidence_id'],e.get('title') or '',e['excerpt']) for e in receipt['evidence']]
     audit,trace=review_draft(text,labels,excerpts)
     require(result.get('scientific')=={'citation_audit':audit,'numeric_trace':trace},'Full recheck is missing or differs from replay',409)
-    after=quality_report(text,result['scientific'],draft_id=node['task_id'],checkpoint_id=node['task_id'],checkpoint_sha256=digest(result))
-    unresolved={(i['paragraph_id'],i['reason']) for i in after['issues']}
     changed={p['paragraph_id'] for p in proof['patches'] if p['expected_sha256'] != p['result_sha256']}
+    after=quality_report(text,result['scientific'],draft_id=node['task_id'],checkpoint_id=node['task_id'],checkpoint_sha256=digest(result))
+    # Reproduce the original failure against exactly the same selected evidence;
+    # changing the evidence set alone is not proof the paragraph repair worked.
+    original = source['result']['text']
+    old_audit, old_trace = review_draft(original, labels, excerpts)
+    old_science = {'citation_audit': old_audit, 'numeric_trace': old_trace}
+    before = quality_report(original, old_science, draft_id=source['task_id'],
+                            checkpoint_id=source['task_id'], checkpoint_sha256=digest(source['result']))
+    def issue_key(issue):
+        return issue['paragraph_id'], issue['reason']
+
+    original_failures = {issue_key(i) for i in before['issues']
+                         if i['verification_status'] == 'explicit_lexical_check_only'}
+    outstanding = {issue_key(i) for i in after['issues']}
     missing_support={i['paragraph_id'] for i in after['issues']
                      if i['issue_type'] in {'citation_id','metadata_conflict','missing_source',
                                             'missing_excerpt','unsupported_claim'}
@@ -266,8 +279,16 @@ def replay_repair(workflow, node):
     selected=receipt['issues']
     resolved=[i['issue_id'] for i in selected if i['verification_status']=='explicit_lexical_check_only'
               and i['paragraph_id'] in changed and i['paragraph_id'] not in missing_support
-              and (i['paragraph_id'],i['reason']) not in unresolved]
-    validated=bool(selected) and len(resolved)==len(selected) and not after['limited']
+              and issue_key(i) in original_failures and issue_key(i) not in outstanding]
+
+    def changed_findings(report):
+        # Paragraph identity is stable even when a patch changes line numbers.
+        return Counter((issue_key(i), tuple(i['evidence_references'])) for i in report['issues']
+                       if i['paragraph_id'] in changed)
+
+    regressions = changed_findings(after) - changed_findings(before)
+    validated = (bool(selected) and len(resolved) == len(selected) and not regressions
+                 and not before['limited'] and not after['limited'])
     return {'method':'exact_paragraph_and_lexical_repair_replay','contract_valid':True,
             'selected_issues':len(selected),'resolved_lexical_issue_ids':resolved,'all_selected_lexical_issues_resolved':validated,
             'scientific_truth':False,'ai_calls':0,'network_calls':0,'recheck_sha256':digest(result['scientific']),
