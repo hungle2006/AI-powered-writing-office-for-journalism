@@ -211,7 +211,7 @@ function renderToolAdvice(suggestion){
 async function api(action,data={}){
  const r=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,expected_owner:owner,...data})});
  let value;try{value=await r.json()}catch{throw Error('Phản hồi chưa xác minh; đọc lại workflow, không tự chạy lại.')}
- if(!r.ok){if(r.status===401){$('role-context').checked=false;owner=null;$('workspace').hidden=true;$('login').hidden=false}throw Error(value.error||'HTTP '+r.status)}return value;
+ if(!r.ok){if(r.status===401){$('role-context').checked=false;owner=null;$('workspace').hidden=true;$('login').hidden=false}throw Object.assign(Error(value.error||'HTTP '+r.status),{status:r.status})}return value;
 }
 const runtime=(action,data={})=>api('ai_account_harness_'+action,data);
 function clearPrepared(){preparedSpans={};offlinePreview=false;preparedRoleContext=false;preparedSkills=false;preparedHandoff=false;prepared=[];$('preview-box').hidden=true;$('preview').textContent='';$('preview-summary').replaceChildren();$('run-consent').checked=false;controls()}
@@ -583,7 +583,14 @@ $('run-background').onclick=()=>locked(async()=>{
  if($('run-background').hidden||!approval?.background||!$('run-consent').checked)return;
  const {task_id,version,input_sha256,background:{job_version}}=approval;
  const name=approval.preview.kind==='model'?'AI':'thống kê';
- await runtime('background_approve',{workflow_id:current.workflow_id,task_id,version,input_sha256,job_version,consent:true,free:true,...(preparedRoleContext?{role_context:true}:{})});
+ try{
+  await runtime('background_approve',{workflow_id:current.workflow_id,task_id,version,input_sha256,job_version,consent:true,free:true,...(preparedRoleContext?{role_context:true}:{})});
+ }catch(e){
+  if(e.status!==409||e.message!=='Background approval deadline reached')throw e;
+  clearPrepared();
+  message('Kế hoạch này đã hết hạn duyệt chạy nền. Tạo kế hoạch mới nếu muốn chạy nền. Kết quả đã lưu vẫn được giữ.');
+  return;
+ }
  clearPrepared();await refreshCurrent();channel?.postMessage({type:'changed'});
  message('Đã duyệt bước '+name+' chạy nền. Bạn có thể đóng tab. Xem hạn bắt đầu ở dòng của bước; nếu hết hạn mà chưa chạy, mở lại để xem và duyệt mới.');
 });
