@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from harness_contract import require, digest, encoded
 from scientific_revision import paragraphs, text_hash, scope
-from scientific_review import quality_report
+from scientific_review import quality_report, review_lines
 from scientific_runtime import EngineProblem, run as run_scientific
 
 def evidence_packet(workflow, draft, *, raw=False):
@@ -113,7 +113,6 @@ _MANUSCRIPT_P = re.compile(
     r" {0,3}p[ 	]*=[ 	]*((?:[01]\.[0-9]{1,12}|\.[0-9]{1,12}|[1-9](?:\.[0-9]{1,12})?(?=[eE])|1)"
     r"(?:[eE][+-]?[0-9]{1,3})?)[ 	]+\[stats:([a-zA-Z0-9_-]{1,40})\][ 	]*"
 )
-_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 
 
 def check_manuscript_p(draft, task_id, value):
@@ -121,20 +120,10 @@ def check_manuscript_p(draft, task_id, value):
     if type(value) not in (int, float) or not 0 < value <= 1:
         return None
     expected = Decimal(str(value))
-    text = draft['result']['text']
-    fence = None
     declared = []
-    for line, raw in enumerate(text.split('\n'), 1):
-        raw = raw.rstrip('\r')
-        marker = _FENCE.fullmatch(raw)
-        if marker:
-            run, tail = marker.groups()
-            if fence is None:
-                fence = run
-            elif run[0] == fence[0] and len(run) >= len(fence) and not tail.strip():
-                fence = None
-            continue
-        if fence is not None or len(raw) > 120:
+    # Keep manuscript line references aligned with the citation review.
+    for line, raw in review_lines(draft['result']['text']):
+        if len(raw) > 120:
             continue
         match = _MANUSCRIPT_P.fullmatch(raw)
         if not match or match[2] != task_id:
