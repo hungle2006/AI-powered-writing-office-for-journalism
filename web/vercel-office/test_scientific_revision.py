@@ -291,6 +291,18 @@ class StatisticalGate(unittest.TestCase):
                 self.assertTrue(gate['human_review_required'])
                 self.assertTrue(gate['calculation_receipt']['matches'])
 
+    def test_bound_p_uses_the_same_line_boundaries_as_citation_review(self):
+        for separator in ('\n', '\r\n', '\r', '\u0085', '\u2028', '\u2029'):
+            with self.subTest(separator=repr(separator)):
+                self.manuscript(separator.join((
+                    'Statistics', '~~~text', 'p = 0.125 [stats:stats]', '~~~',
+                    '> p = 0.125 [stats:stats]', 'p = 0.25 [stats:stats]',
+                )))
+                gate = self.gate()
+                self.assertEqual(gate['manuscript_p_check'], {'status': 'WARNING', 'line': 6})
+                self.assertEqual(gate['status'], 'WARNING')
+                self.assertTrue(gate['calculation_receipt']['matches'])
+
     def test_manuscript_does_not_infer_unbound_quoted_or_multiple_values(self):
         for text in ('p = 0.25', 'p = 0.25 [stats:other]', 'p < 0.25 [stats:stats]',
                      'adjusted p = 0.25 [stats:stats]', '> p = 0.25 [stats:stats]',
