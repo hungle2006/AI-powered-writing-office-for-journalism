@@ -318,11 +318,17 @@ function renderTask(t) {
   fact(facts,'Phiên bản checkpoint',display(t.version));
   fact(facts,'Thời điểm ghi nhận',showDate(t.timestamp)||'Chưa ghi nhận');
   fact(facts,'Công cụ',display(t.tool));
-  fact(facts,'Model',display(t.model));
+  if (t.kind === 'model') {
+    fact(facts,'Model trong bản ghi',display(t.model));
+  }
+  body.append(facts);
+  if (t.kind === 'model' && typeof t.model === 'string' && t.model.trim()) {
+    body.append(el('small','Tên model có thể lấy từ cấu hình hoặc kết quả đã lưu; không xác nhận AI đã chạy.','muted model-source-note'));
+  }
   const usage = el('dl',undefined,'facts usage-facts');
   const values = FIELD_LABELS.map(([key,label],i)=>[label,t.usage?.[key]??(i<2?t.usage?.[['input_tokens','output_tokens'][i]]:undefined)]);
   for (const [label,value] of values) fact(usage,label,display(value));
-  body.append(facts,el('h4','Mức sử dụng',undefined),usage);
+  body.append(el('h4','Mức sử dụng',undefined),usage);
   if (t.error_code) {
     const error = el('div',undefined,'task-error');
     error.append(el('strong','Chẩn đoán'),el('code',t.error_code));

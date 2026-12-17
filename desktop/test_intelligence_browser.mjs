@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {chromium,webkit} from 'playwright-core';
 const base=resolve(dirname(fileURLToPath(import.meta.url)),'..'),root=resolve(base,'web/vercel-office/public');
 const profiles=JSON.parse(execFileSync('python',['-c','import json; from agent_workspaces import profiles; print(json.dumps(profiles()))'],{env:{...process.env,PYTHONPATH:resolve(base,'web/vercel-office')},encoding:'utf8'}));
-const tasks=[{agent_id:'leo',workflow_id:'fixture-only',task_id:'stats',state:'completed',version:2,goal:'<img src=x onerror=alert(1)>',usage:{prompt_tokens:0,completion_tokens:0,total_tokens:0}}, {agent_id:'sofia',workflow_id:'fixture-only',task_id:'search',state:'retryable_error',version:3,goal:'Search fixture',error_code:'outcome_unknown'}];
+const tasks=[{agent_id:'leo',workflow_id:'fixture-only',task_id:'stats',kind:'tool',tool:'statistics',state:'completed',version:2,goal:'<img src=x onerror=alert(1)>',usage:{prompt_tokens:0,completion_tokens:0,total_tokens:0}}, {agent_id:'sofia',workflow_id:'fixture-only',task_id:'search',kind:'model',model:'fixture-model',state:'retryable_error',version:3,goal:'Search fixture',error_code:'outcome_unknown'}];
 for(let i=1;i<=8;i++) tasks.push({agent_id:'atlas',workflow_id:'fixture-only',task_id:'atlas-'+i,state:i%2?'queued':'waiting_approval',kind:'tool',tool:'native-search',version:i,timestamp:1797264000,goal:'Công việc Atlas '+i});
 const snapshot={owner_id:'11111111-1111-1111-1111-111111111111',schema:'office.agent-intelligence.v1',as_of:1797264000,profiles,tasks,tools:profiles.flatMap(p=>p.tool_permissions.map(tool_id=>({tool_id,available:true})))};
 for(const tool of snapshot.tools)tool.roles=profiles.filter(p=>p.tool_permissions.includes(tool.tool_id)).map(p=>p.agent_id);
@@ -104,12 +104,16 @@ let browser;try{
  await task.locator('summary').focus();await page.keyboard.press('Enter');
  assert.match(await page.locator('.task-facts').innerText(),/fixture-only/);
  assert.match(await page.locator('.usage-facts').innerText(),/Tổng token\s+0/);
+ assert.doesNotMatch(await page.locator('.task-facts').innerText(),/Model/);
+ assert.equal(await page.locator('.model-source-note').count(),0);
 
  await page.getByRole('button',{name:'Đề xuất kinh nghiệm từ checkpoint'}).click();await page.locator('#experience-preview').filter({hasText:'office.experience.v1'}).waitFor();assert.equal(await page.locator('#experience-save').isEnabled(),false);assert.equal(calls.filter(c=>c.action==='ai_account_harness_experience_save').length,0);await page.locator('#experience-consent').check();await page.locator('#experience-save').click();await page.locator('#experience-status').filter({hasText:'Đã lưu'}).waitFor();assert.equal(calls.at(-1).record_sha256,'a'.repeat(64));assert.equal(calls.at(-1).consent,true);
  await page.locator('#state').selectOption('retryable_error');assert.equal(await page.locator('#tasks article').count(),0);await page.locator('#roster button').filter({hasText:'Sofia'}).click();
  assert.equal(await page.locator('.task-error').isVisible(),false);
  await page.locator('#tasks summary').click();assert.match(await page.locator('.task-error').innerText(),/outcome_unknown/);
  assert.match(await page.locator('.usage-facts').innerText(),/Chưa ghi nhận/);
+ assert.match(await page.locator('.task-facts').innerText(),/Model trong bản ghi\s+fixture-model/);
+ assert.match(await page.locator('.model-source-note').innerText(),/cấu hình hoặc kết quả đã lưu.*không xác nhận AI đã chạy/i);
  await page.locator('#filter').fill('iris');assert.equal(await page.locator('#roster button').count(),1);await page.locator('#filter').fill('');
  for(const width of [1366,1024,768,390,320]){
    await page.setViewportSize({width,height:844});
@@ -121,6 +125,7 @@ let browser;try{
      await page.locator('#agent-select').selectOption('sofia');
      await page.locator('#tasks summary').click();
      assert.equal(await page.locator('.task-error').isVisible(),true);
+     assert.equal(await page.locator('.model-source-note').isVisible(),true);
      assert.match(await page.locator('#tasks summary').innerText(),/Cần kiểm tra trước khi chạy mới/);
      assert.equal(await page.locator('#state').evaluate(select=>select.selectedOptions[0].text),'Cần kiểm tra');
      if(width<=420){
