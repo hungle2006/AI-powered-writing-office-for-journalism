@@ -303,6 +303,32 @@ class StatisticalGate(unittest.TestCase):
                 self.assertEqual(gate['manuscript_p_check']['status'], 'NOT_CHECKED')
                 self.assertEqual(gate['status'], 'HUMAN_REVIEW_REQUIRED')
 
+    def test_exact_upper_boundary_is_checked_and_cannot_hide_a_second_declaration(self):
+        from scientific_runtime import run
+
+        self.manuscript('p = 1 [stats:stats]')
+        self.assertEqual(self.gate()['manuscript_p_check'], {'status': 'WARNING', 'line': 1})
+        self.manuscript('p = 0.125 [stats:stats]\n\np = 1 [stats:stats]')
+        self.assertEqual(self.gate()['manuscript_p_check'],
+                         {'status': 'NOT_CHECKED', 'reason': 'multiple_bound_declarations'})
+
+        self.manuscript('p = 1 [stats:stats]')
+        params = self.stats['input']['parameters']
+        for paired, p_value, status in (
+            ([2, 3, 4, 3], .625, 'WARNING'),
+            ([2, 1, 4, 3], 1, 'MATCHES_REPORTED_PRECISION'),
+        ):
+            with self.subTest(p_value=p_value):
+                params['paired_values'] = paired
+                self.stats['result']['scientific'] = run({'revision': 7}, {
+                    'operation': 'statistics', 'parameters': params,
+                })
+                self.assertEqual(self.stats['result']['scientific']['p_value'], p_value)
+                gate = self.gate()
+                self.assertEqual(gate['manuscript_p_check'], {'status': status, 'line': 1})
+                self.assertEqual(gate['status'], 'WARNING' if status == 'WARNING' else 'HUMAN_REVIEW_REQUIRED')
+                self.assertTrue(gate['human_review_required'])
+
     def test_manuscript_is_never_checked_against_inconsistent_saved_output(self):
         self.manuscript('p = 0.25 [stats:stats]')
         self.stats['result']['scientific']['p_value'] = .25
