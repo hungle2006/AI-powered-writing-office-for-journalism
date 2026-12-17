@@ -12,12 +12,13 @@ MAX_BODY = 2048
 MAX_DRIFT = 60
 HEX = re.compile(r"[0-9a-f]{64}")
 CHECKPOINT_READS = frozenset(("ai_workflow_runtime_get", "get", "ai_workflow_runtime_background_payload"))
-TRANSIENT_READ_STATUS = frozenset((429, 502, 503))
+TRANSIENT_BRIDGE_STATUS = frozenset((429, 502, 503))
 
 
-class CheckpointReadUnavailable(Exception):
-    def __init__(self, status):
+class CheckpointUnavailable(Exception):
+    def __init__(self, status, *, claim=False):
         self.status = status
+        self.claim = claim
 
 
 def verify(raw, stamp, signature, env, now):
@@ -49,7 +50,7 @@ def run(message, bridge, env, clock, account):
                 "Invalid background candidate")
         require((wid, task) not in keys, "Duplicate candidate")
         keys.add((wid, task))
-    out, read_failures = [], []
+    out, unavailable = [], []
     for item in candidates:
         claim_requested = False
 
@@ -60,21 +61,27 @@ def run(message, bridge, env, clock, account):
             try:
                 return bridge("harness_background_scope", owner_id=owner, candidate=item, operation=op, data=data)
             except (EngineProblem, account.Problem) as error:
-                # Only isolate failures of the pre-claim, read-only checks.
-                # Never retry a mutation whose acknowledgment may be lost.
-                if (not claim_requested and op in CHECKPOINT_READS
-                        and error.status in TRANSIENT_READ_STATUS):
-                    raise CheckpointReadUnavailable(error.status) from None
+                # A missing claim acknowledgment may mean the lease was written.
+                # Hold that candidate without retrying or starting work. Other
+                # approved candidates still pass their own independent claims.
+                if error.status in TRANSIENT_BRIDGE_STATUS:
+                    if op == "ai_workflow_runtime_background_claim":
+                        raise CheckpointUnavailable(error.status, claim=True) from None
+                    if not claim_requested and op in CHECKPOINT_READS:
+                        raise CheckpointUnavailable(error.status) from None
                 raise
         try:
             out.append(execute_background(owner, item, scoped, env, clock, account))
-        except CheckpointReadUnavailable as error:
-            read_failures.append(error.status)
+        except CheckpointUnavailable as error:
+            unavailable.append(error)
             out.append({"status": "held", "dispatched": False})
         except (EngineProblem, account.Problem) as error:
             if error.status not in (404, 409):
                 raise
             out.append({"status": "held", "dispatched": False})
-    if read_failures and not any(result["dispatched"] for result in out):
-        raise EngineProblem(read_failures[0], "Background checkpoints unavailable")
+    if unavailable and not any(result["dispatched"] for result in out):
+        error = unavailable[0]
+        message = ("Background claim acknowledgment unavailable" if error.claim
+                   else "Background checkpoints unavailable")
+        raise EngineProblem(error.status, message)
     return {"results": out}
