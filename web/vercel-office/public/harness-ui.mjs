@@ -2,7 +2,7 @@ import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
 import {takeHarnessGoal,workflowCloudLoginHref} from './harness-entry.mjs?v=workflow-return-1';
 import {renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=revision-paragraph-ids-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
-import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure,freeRuntimeRows} from './harness-state.mjs?v=modal-maintenance-1';
+import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure,freeRuntimeRows} from './harness-state.mjs?v=resource-status-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
@@ -680,11 +680,6 @@ async function start(){
  const s=await api('status');owner=s.user?.id||null;
  if(!owner){entry=null;$('login').href=workflowCloudLoginHref(linked);$('login').hidden=false;$('workspace').hidden=true;message('Đăng nhập Google để sử dụng workflow riêng của bạn.');controls();return}
  catalog=await runtime('catalog');
- $('free-runtime-rows').replaceChildren(...freeRuntimeRows(catalog).map(({label,state,detail})=>{
-  const row=deskElement('li');
-  row.append(deskElement('strong','',label),deskElement('span','',state),deskElement('p','',detail));
-  return row;
- }));
  const assisted=$('template').querySelector('option[value=assisted]');
  assisted.disabled=assisted.hidden=!catalog.assisted;
  const adviceOption=$('template').querySelector('option[value='+adviceTask+']');
@@ -707,6 +702,11 @@ async function start(){
  ]);
  if(owner!==session)return;
  decisionStatus=decision;
+ $('free-runtime-rows').replaceChildren(...freeRuntimeRows(catalog,decisionStatus).map(({label,state,detail})=>{
+  const row=deskElement('li');
+  row.append(deskElement('strong','',label),deskElement('span','',state),deskElement('p','',detail));
+  return row;
+ }));
  for(const option of $('engine').options){
   if(option.value==='modal'){
    const maintenance=decisionStatus.modalStatus==='maintenance';
