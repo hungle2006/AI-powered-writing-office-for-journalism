@@ -1,3 +1,4 @@
+import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
 import {renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=revision-paragraph-ids-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
@@ -377,7 +378,12 @@ function showResult(node){
  }else showTechnicalResult(result||{state:node.state,error_code:node.error_code});
  $('events').textContent=JSON.stringify(node.events,null,2);
  $('task-link').hidden=!isDraft||!!node.input.repair;
- download=result?.scientific?.operation==='publication'?result.scientific:null;
+ const selectedWorkflow=current?.workflow_id,selectedOwner=owner;
+ download=node.state==='completed'&&result?.scientific?.operation==='publication'?{
+  file:result.scientific,
+  valid:()=>!!owner&&owner===selectedOwner&&current?.workflow_id===selectedWorkflow&&
+   current.nodes.some(n=>n.task_id===node.task_id&&n.version===node.version&&n.state==='completed'),
+ }:null;
  $('download').hidden=!download;
 }
 function setCurrent(w){if(!current||current.workflow_id!==w.workflow_id||w.version>=current.version)current=w}
@@ -617,12 +623,16 @@ for(const name of ['goal','plan','template','query','values','stat-method','stat
 $('memory-list').onchange=()=>{memory=memories.find(m=>m.memory_id===$('memory-list').value)||null;$('memory-title').value=memory?.title||'';$('memory-content').value=memory?.content||'';$('memory-scope').value=memory?.scope||'project';$('memory-agent').value=memory?.agent_id||'';$('memory-id').textContent=memory?'memory_ids: ["'+memory.memory_id+'"] · v'+memory.version:'';$('memory-consent').checked=false;clearPrepared();controls()};
 $('memory-save').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_put',{project_id:project.id,memory_id:memory?.memory_id||uuid(),version:memory?.version||0,scope:$('memory-scope').value,agent_id:$('memory-agent').value||null,title:$('memory-title').value,content:$('memory-content').value,ttl:7*86400,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã lưu ghi nhớ theo dự án. Chưa gửi đến model.')});
 $('memory-delete').onclick=()=>locked(async()=>{clearPrepared();await runtime('memory_delete',{project_id:project.id,memory_id:memory.memory_id,version:memory.version,consent:true});memory=null;$('memory-consent').checked=false;await loadMemory();message('Đã xóa ghi nhớ đang chọn; các bản nháp và workflow cũ được giữ nguyên.')});
-function saveFile(file){
- const data=file.content_base64?Uint8Array.from(atob(file.content_base64),c=>c.charCodeAt(0)):file.content;
+function saveFile(file,data=file.content){
  const url=URL.createObjectURL(new Blob([data],{type:file.mime||'text/markdown;charset=utf-8'})),a=document.createElement('a');
  a.href=url;a.download=file.filename||'draft.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-$('download').onclick=()=>{if(download)saveFile(download)};
+$('download').onclick=()=>locked(async()=>{
+ const selected=download;if(!selected)return;
+ const bytes=await verifiedPublicationBytes(selected.file);
+ if(download!==selected||!selected.valid())throw Error('Kết quả tải đã thay đổi. Hãy mở lại checkpoint.');
+ saveFile(selected.file,bytes);
+});
 function applyEntry(linked){
  const incoming=entry;entry=null;
  if(linked||!incoming||incoming.owner!==owner||$('goal').value)return;

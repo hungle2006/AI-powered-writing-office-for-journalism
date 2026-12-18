@@ -17,6 +17,10 @@ const ncbiReceipt={title:'Bài nghiên cứu giáo dục mẫu',url:'https://pmc
  retrieval_url:'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&identifier=oai%3Apubmedcentral.nih.gov%3A9992853&metadataPrefix=pmc',
  license_url:'https://creativecommons.org/licenses/by/4.0/',offset:0,end:Array.from(ncbiExcerpt).length,
  raw_sha256:'a'.repeat(64),document_sha256:'b'.repeat(64),excerpt_sha256:createHash('sha256').update(ncbiExcerpt).digest('hex')};
+const publicationText='Tiếng Việt [S1]\r\n\tBản nháp cần duyệt.\n';
+const publicationReceipt={schema:'office.scientific.v1',operation:'publication',project_revision:2,
+ ai_tokens:0,llm_calls:0,network_used:false,format:'markdown',filename:'manuscript-draft.md',
+ content:publicationText,sha256:createHash('sha256').update(publicationText).digest('hex')};
 const independentGroups=[[1,2,3,4,5],[6,7,8,9,10],[11,12,13,14,15]];
 const scientificRanks={schema:'office.scientific.v1',operation:'statistics',project_revision:2,
  ai_tokens:0,llm_calls:0,network_used:false,method:'kruskal_wallis_chi_square_approx',
@@ -60,7 +64,7 @@ try {
   for (const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
     const page = await browser.newPage({viewport});
     const calls = [], errors = [];
-    let signedIn = false, configured = true;
+    let signedIn = false, configured = true, tamperedPublication = true;
     page.on('pageerror', error => errors.push(error.message));
     await page.route(origin + '/api/cloud?google=start', route =>
       route.fulfill({contentType:'text/html',body:'<!doctype html><title>OAuth start fixture</title>'})
@@ -74,6 +78,10 @@ try {
       else if (action === 'list') response = {projects:[fixtureProject]};
       else if (action === 'get') response = {project:fixtureProject};
       else if (action === 'history') response = {revisions:[]};
+      else if (action==='scientific_run'&&body.operation==='publication') {
+        assert.equal(body.parameters.format,'markdown');
+        response=tamperedPublication?{...publicationReceipt,content:publicationText+'changed'}:publicationReceipt;
+      }
       else if (action === 'scientific_run') response = body.operation==='statistics'?(body.parameters.method==='normal_z_power_one_sample'?scientificPower:body.parameters.method==='levene_median'?scientificVariance:scientificRanks):scientificEvidence;
       else if (action === 'search_status') response = {enabled:true,pages:1};
       else if (action === 'search_live_status') response = {enabled:true,storage:'none',ncbi_pmc_read:true,providers:['crossref','europepmc','wikipedia']};
@@ -240,6 +248,20 @@ try {
     assert.deepEqual(calls.filter(x=>x.action==='scientific_run'&&x.operation==='statistics').at(-1),{
       action:'scientific_run',id:fixtureProject.id,revision:2,operation:'statistics',retain:false,
       parameters:{method:'normal_z_power_one_sample',planned_sample_size:25,standardized_effect:0.5,alpha:0.05}});
+    await page.locator('[data-science-tool="publication"]').click();
+    await page.locator('#scientific-format').selectOption('markdown');
+    const dl=page.locator('#scientific-download');
+    let downloads=0;page.on('download',()=>downloads++);
+    await page.locator('#scientific-run').click();
+    await dl.click();
+    await page.locator('#cloud-status').filter({hasText:'Tệp không khớp mã kiểm tra'}).waitFor();
+    assert.equal(downloads,0);
+    tamperedPublication=false;
+    await page.locator('#scientific-run').click();
+    const [file]=await Promise.all([page.waitForEvent('download'),dl.click()]);
+    assert.equal(file.suggestedFilename(),publicationReceipt.filename);
+    assert.deepEqual(await readFile(await file.path()),Buffer.from(publicationText));
+    assert.equal(downloads,1);
     await page.locator('[data-science-tool="evidence"]').click();
     assert.equal(await page.locator('#scientific-power-fields').isVisible(),false);
     await page.locator('#scientific-evidence-mode').selectOption('ncbi');

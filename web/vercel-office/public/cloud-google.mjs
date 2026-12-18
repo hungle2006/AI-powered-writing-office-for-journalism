@@ -1,3 +1,4 @@
+import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
 import {createNativeSearchPanel} from './native-search-panel.mjs?v=read-target-fusion-1';
 import {availablePdfPages,importPdfPages,defaultPdfPages} from './scientific-page-import.mjs';
 import {importOaBlocks} from './scientific-oa-import.mjs';
@@ -221,12 +222,15 @@ $('scientific-run').onclick=()=>act(async()=>{
    :'Hoàn tất công cụ · '+result.ai_tokens+' token AI · chưa xác minh khoa học.';
  }catch(e){$('scientific-status').textContent=e.message;throw e}
 });
-$('scientific-download').onclick=()=>{
- if(!scientificResult||dirty)return;
- const r=scientificResult,bytes=r.content_base64?Uint8Array.from(atob(r.content_base64),c=>c.charCodeAt(0)):r.content??JSON.stringify(r,null,2);
+$('scientific-download').onclick=()=>act(async()=>{
+ const r=scientificResult,owner=sessionOwner,project=current?.id,revision=current?.revision;
+ if(!r||dirty)return;
+ const bytes=r.operation==='publication'?await verifiedPublicationBytes(r):
+  r.content_base64?Uint8Array.from(atob(r.content_base64),c=>c.charCodeAt(0)):r.content??JSON.stringify(r,null,2);
+ if(dirty||r!==scientificResult||sessionOwner!==owner||current?.id!==project||current?.revision!==revision)throw Error('Kết quả tải đã thay đổi. Hãy mở lại kết quả.');
  const url=URL.createObjectURL(new Blob([bytes],{type:r.mime|| (r.content?'text/markdown':'application/json')})),a=document.createElement('a');
  a.href=url;a.download=r.filename||'scientific-result.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-};
+});
 $('scientific-record-list').onchange=scientificControls;
 $('scientific-oa-add').onclick=()=>{
  if(!scientificResult?.document||dirty||busy)return;
