@@ -38,6 +38,8 @@ STATS = {
     "u_statistic", "permutations", "h_statistic", "n_groups", "group_sizes",
     "n_nonzero", "n_zero", "w_statistic", "rank_sum_positive", "rank_sum_negative",
 }
+POWER_INPUTS = {"planned_sample_size", "standardized_effect", "alpha"}
+POWER_FIELDS = POWER_INPUTS | {"method", "power_estimate", "assumed_distribution", "limitation"}
 HIT = {"source_id", "evidence_id", "title", "start", "end", "source_sha256", "text",
        "matched_terms", "relevance"}
 RECORD = {"doi", "title", "url", "authors", "year", "journal", "verification", "openalex_id",
@@ -63,6 +65,24 @@ def _rows(rows, allowed, needed, internal=frozenset()):
              if key not in internal} for row in rows]
 
 
+def _prospective_power(data):
+    from scientific_runtime import EngineProblem
+    from scientific_stats import NORMAL_Z_POWER_DISTRIBUTION, normal_z_power_inputs
+
+    _fields(data, SCIENCE | POWER_FIELDS, POWER_FIELDS)
+    try:
+        normal_z_power_inputs({"method": "normal_z_power_one_sample",
+                               **{key: data[key] for key in POWER_INPUTS}})
+    except EngineProblem as exc:
+        raise EngineProblem(409, "Giả định power dự kiến không hợp lệ; không gọi AI") from exc
+    power = data["power_estimate"]
+    require(type(power) in (int, float) and 0 <= power <= 1
+            and data["assumed_distribution"] == NORMAL_Z_POWER_DISTRIBUTION
+            and isinstance(data["limitation"], str) and bool(data["limitation"].strip()),
+            "Checkpoint power dự kiến không hợp lệ; không gọi AI", 409)
+    return {key: value for key, value in data.items() if key in POWER_FIELDS}
+
+
 def _science(result, tool):
     allowed = {
         "search": {"registry", "response_sha256", "records"},
@@ -85,6 +105,10 @@ def _science(result, tool):
     data = result.get("scientific")
     require(tool in allowed and isinstance(data, dict) and data.get("schema") == "office.scientific.v1"
             and data.get("operation") == tool, "Kết quả công cụ không khớp checkpoint; không gọi AI", 409)
+    if tool == "statistics":
+        from scientific_stats import NORMAL_Z_POWER_METHOD
+        if data.get("method") == NORMAL_Z_POWER_METHOD:
+            return _prospective_power(data)
     _fields(data, SCIENCE | allowed[tool] | {"limitation"}, required[tool] | {"limitation"})
     project = {key: value for key, value in data.items()
                if key not in SCIENCE | {"response_sha256", "sha256"}}

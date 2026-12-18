@@ -161,6 +161,10 @@ def additional_statistics(data):
             "cohen_d":effect, "pooled_sd":pooled,
             "limitation":"Uncorrected pooled-SD standardized mean difference (y minus x); independent groups and a meaningful common variance required. No p-value or causal inference."}
 
+NORMAL_Z_POWER_METHOD = "normal_z_power_one_sample_two_sided"
+NORMAL_Z_POWER_DISTRIBUTION = "one_sample_normal_known_population_sd"
+
+
 def normal_z_power_inputs(data):
     require(set(data) == {"method", "planned_sample_size", "standardized_effect", "alpha"},
             "Provide only planned_sample_size, standardized_effect and alpha")
@@ -179,9 +183,9 @@ def normal_z_power_one_sample(data):
     cutoff = -statistics.NormalDist().inv_cdf(alpha / 2)
     shift = abs(effect) * math.sqrt(size)
     power = (math.erfc((cutoff - shift) / math.sqrt(2)) + math.erfc((cutoff + shift) / math.sqrt(2))) / 2
-    return {"method": "normal_z_power_one_sample_two_sided", "planned_sample_size": size,
+    return {"method": NORMAL_Z_POWER_METHOD, "planned_sample_size": size,
             "standardized_effect": effect, "alpha": alpha, "power_estimate": power,
-            "assumed_distribution": "one_sample_normal_known_population_sd",
+            "assumed_distribution": NORMAL_Z_POWER_DISTRIBUTION,
             "limitation": "Prospective design calculation only for independent normal observations with known population SD. "
                           "The standardized effect is a prespecified mean shift divided by that SD. "
                           "Not observed power, a p-value, a t-test, or evidence of a study result."}
