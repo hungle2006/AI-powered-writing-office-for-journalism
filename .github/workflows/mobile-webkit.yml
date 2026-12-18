@@ -2,9 +2,9 @@ name: Mobile WebKit acceptance
 on:
   push:
     branches: ['main', 'work/**']
-    paths: ['web/vercel-office/public/**', 'web/vercel-office/test_harness_citation_review.mjs', 'desktop/test_mobile_webkit.mjs', 'desktop/test_harness_browser.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/test_cloud_tools_browser.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
+    paths: ['web/vercel-office/public/**', 'web/vercel-office/test_harness_citation_review.mjs', 'desktop/test_mobile_webkit.mjs', 'desktop/test_harness_browser.mjs', 'desktop/test_harness_return_browser.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/test_cloud_tools_browser.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
   pull_request:
-    paths: ['web/vercel-office/public/**', 'web/vercel-office/test_harness_citation_review.mjs', 'desktop/test_mobile_webkit.mjs', 'desktop/test_harness_browser.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/test_cloud_tools_browser.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
+    paths: ['web/vercel-office/public/**', 'web/vercel-office/test_harness_citation_review.mjs', 'desktop/test_mobile_webkit.mjs', 'desktop/test_harness_browser.mjs', 'desktop/test_harness_return_browser.mjs', 'desktop/test_hybrid_workspace.mjs', 'desktop/test_cloud_tools_browser.mjs', 'desktop/package.json', '.github/workflows/mobile-webkit.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,8 @@ jobs:
       - run: node test_intelligence_browser.mjs
         working-directory: desktop
       - run: node test_harness_browser.mjs
+        working-directory: desktop
+      - run: node test_harness_return_browser.mjs
         working-directory: desktop
       - run: |
           mkdir -p "$OFFICE_WRITING_CAPTURE"

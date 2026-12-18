@@ -1,5 +1,5 @@
 import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
-import {takeHarnessGoal} from './harness-entry.mjs?v=1';
+import {takeHarnessGoal,workflowCloudLoginHref} from './harness-entry.mjs?v=workflow-return-1';
 import {renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=revision-paragraph-ids-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
 import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure} from './harness-state.mjs?v=stream-failure-1';
@@ -645,7 +645,7 @@ async function start(){
  if(linked)showPane('run');
  message('Đang kiểm tra phiên và cấu hình…');
  const s=await api('status');owner=s.user?.id||null;
- if(!owner){entry=null;$('login').hidden=false;$('workspace').hidden=true;message('Đăng nhập Google để sử dụng workflow riêng của bạn.');controls();return}
+ if(!owner){entry=null;$('login').href=workflowCloudLoginHref(linked);$('login').hidden=false;$('workspace').hidden=true;message('Đăng nhập Google để sử dụng workflow riêng của bạn.');controls();return}
  catalog=await runtime('catalog');
  const assisted=$('template').querySelector('option[value=assisted]');
  assisted.disabled=assisted.hidden=!catalog.assisted;

@@ -22,3 +22,42 @@ export function takeHarnessGoal(){
   return {owner:d.owner,goal:d.goal};
  }catch{return null}
 }
+
+// The Cloud login callback is fixed. Preserve only a validated, short-lived
+// workflow pointer in the same tab, never a redirect URL or a workflow payload.
+const WORKFLOW_KEY='office.harness-return.v1';
+const WORKFLOW_TTL_MS=15*60*1000;
+const RETURN_FRAGMENT='#resume-workflow=';
+const validWorkflowId=id=>typeof id==='string'&&id.length===36&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+
+export function workflowCloudLoginHref(id){
+ return './cloud.html'+(validWorkflowId(id)?RETURN_FRAGMENT+id:'');
+}
+
+export function captureWorkflowReturn(){
+ if(!location.hash.startsWith(RETURN_FRAGMENT))return;
+ const id=location.hash.slice(RETURN_FRAGMENT.length);
+ try{
+  if(validWorkflowId(id))sessionStorage.setItem(WORKFLOW_KEY,JSON.stringify({id,expires:Date.now()+WORKFLOW_TTL_MS}));
+  else clearWorkflowReturn();
+ }catch{}
+ history.replaceState(history.state,'',location.pathname+location.search);
+}
+
+export function clearWorkflowReturn(){
+ try{sessionStorage.removeItem(WORKFLOW_KEY)}catch{}
+}
+
+export function savedWorkflowHref(){
+ try{
+  const raw=sessionStorage.getItem(WORKFLOW_KEY),now=Date.now();
+  if(!raw)return null;
+  if(raw.length<=110){
+   const {id,expires}=JSON.parse(raw)??{};
+   if(validWorkflowId(id)&&Number.isSafeInteger(expires)&&expires>now&&expires<=now+WORKFLOW_TTL_MS)
+    return './harness.html?workflow='+id;
+  }
+ }catch{}
+ clearWorkflowReturn();
+ return null;
+}

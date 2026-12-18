@@ -25,7 +25,7 @@ test('Cloud controller resets selection on saved result changes and never autosa
  const make=()=>({
   value:'',textContent:'',checked:false,hidden:false,files:[],dataset:{},children:[],
   replaceChildren(...items){this.children=items}, append(...items){this.children.push(...items)},
-  add(...items){this.children.push(...items)},setAttribute(){},removeAttribute(){},focus(){},
+  add(...items){this.children.push(...items)},setAttribute(){},removeAttribute(){},focus(){},addEventListener(){},
  });
  const el=id=>nodes.get(id)||nodes.set(id,make()).get(id);
  const calls=[];
@@ -40,7 +40,8 @@ test('Cloud controller resets selection on saved result changes and never autosa
  const scopeRequests=[];
  const versions=new Map([
   ['document',{getElementById:el,querySelector:()=>make(),querySelectorAll:()=>[],createElement:make}],
-  ['window',{addEventListener(){}}],['Option',class {constructor(text,value){Object.assign(this,{text,value})}}],
+  ['window',{addEventListener(){}}],['location',{hash:''}],
+  ['sessionStorage',{getItem:()=>null,removeItem(){}}],['Option',class {constructor(text,value){Object.assign(this,{text,value})}}],
   ['fetch',async(_url,request)=>{
    const body=JSON.parse(request.body);calls.push(body.action);
    const data={status:{user:{id:'owner'}},list:{projects:[project,scoped]},get:{project:body.id===scoped.id?scoped:project},history:{revisions:[]},scientific_run:{schema:'office.scientific.v1',operation:'knowledge',project_revision:8,ai_tokens:0,...(body.parameters?.source_ids?{source_scope:body.parameters.source_ids}:{})}}[body.action];
@@ -55,6 +56,7 @@ test('Cloud controller resets selection on saved result changes and never autosa
  }
  await import('./public/cloud-google.mjs?ocr-ui-test');
  await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(el('cloud-workflow-return').hidden,true);
  await el('cloud-projects').children[1].onclick();
  assert.equal(el('scientific-knowledge-source-label').hidden,true);
  el('scientific-operation').value='knowledge';el('scientific-operation').oninput();

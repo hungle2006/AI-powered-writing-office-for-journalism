@@ -2,8 +2,25 @@ import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
 import {createNativeSearchPanel} from './native-search-panel.mjs?v=read-target-fusion-1';
 import {availablePdfPages,importPdfPages,defaultPdfPages} from './scientific-page-import.mjs';
 import {importOaBlocks} from './scientific-oa-import.mjs';
+import {captureWorkflowReturn,clearWorkflowReturn,savedWorkflowHref} from './harness-entry.mjs?v=workflow-return-1';
 const $=id=>document.getElementById(id);let sessionOwner=null,current=null,busy=false,dirty=false,scientificResult=null,oaDocument=null;
 const status=s=>{$('cloud-status').textContent=s;};
+captureWorkflowReturn();
+const workflowReturnLink=$('cloud-workflow-return');
+function renderWorkflowReturn(){
+ const href=sessionOwner?savedWorkflowHref():null;
+ workflowReturnLink.hidden=!href;
+ if(href)workflowReturnLink.setAttribute('href',href);
+ else workflowReturnLink.removeAttribute('href');
+}
+workflowReturnLink.addEventListener('click',event=>{
+ const href=sessionOwner?savedWorkflowHref():null;
+ if(!href){event.preventDefault();renderWorkflowReturn();return}
+ clearWorkflowReturn();
+});
+window.addEventListener('hashchange',()=>{captureWorkflowReturn();renderWorkflowReturn()});
+window.addEventListener('pageshow',event=>{if(event.persisted)renderWorkflowReturn()});
+
 async function api(action,data={}){const r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...data})});let d;try{d=await r.json()}catch{throw Error('Chưa kết nối được Cloud. Vui lòng thử lại sau hoặc quay về bàn biên tập.')}if(!r.ok)throw Error(d.error||'Cloud lỗi');return d}
 const nativeSearch=createNativeSearchPanel($,api,()=>busy);
 async function act(fn){if(busy)return;busy=true;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=true);controls();try{await fn()}catch(e){status(e.message)}finally{busy=false;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=false);controls()}}
@@ -42,8 +59,8 @@ function guard(){return !dirty||confirm('Bỏ thay đổi chưa lưu?')}
 function show(p){resetScientific();clearSourceEntry();current=p;renderKnowledgeSources();renderScientificRecords();dirty=false;$('project').hidden=!p;$('cloud-empty').hidden=!!p;for(const b of $('cloud-projects').children)b.setAttribute('aria-current',String(b.dataset.id===p?.id));if(!p){$('events').textContent='';controls();return}for(const k of ['topic','kind','draft'])$(k).value=p[k]||'';$('sources').value=JSON.stringify(p.sources,null,2);$('revision').textContent='Phiên bản '+p.revision+' · '+(projectStatus[p.status]||p.status);$('events').textContent=(p.notes||[]).map(x=>x.agent+' · '+x.message).join('\n');controls()}
 async function list(){const {projects}=await api('list');$('cloud-projects').replaceChildren();$('project-count').textContent=projects.length;$('library-empty').hidden=projects.length>0;$('empty-title').textContent=projects.length?'Chọn một bản thảo':'Bắt đầu bản thảo mới';$('empty-description').textContent=projects.length?'Mở dự án trong thư viện hoặc tạo một bài viết mới.':'Tạo dự án mới hoặc nhập bản nháp từ thiết bị để tiếp tục công việc.';for(const p of projects){const b=document.createElement('button'),name=document.createElement('strong'),meta=document.createElement('small');b.type='button';b.dataset.id=p.id;b.setAttribute('aria-current',String(current?.id===p.id));name.textContent=p.topic||'Chưa đặt tên';b.dataset.projectLabel=name.textContent;meta.textContent=(projectStatus[p.status]||'Bản nháp')+' · v'+p.revision;b.append(name,meta);b.onclick=()=>act(async()=>{if(!guard())return;show((await api('get',{id:p.id})).project);await history();status('Đã tải dự án')});$('cloud-projects').append(b)}filterProjects()}
 async function history(){const box=$('history');box.replaceChildren();if(!current)return;const {revisions}=await api('history',{id:current.id});for(const v of revisions){const b=document.createElement('button');b.textContent='v'+v.revision+' · '+new Date(v.created_at).toLocaleString('vi-VN');b.onclick=()=>act(async()=>{if(!guard())return;clearSourceEntry();const {snapshot}=await api('version',{id:current.id,revision:v.revision});for(const k of ['topic','kind','draft'])$(k).value=snapshot[k]||'';$('sources').value=JSON.stringify(snapshot.sources,null,2);dirty=true;status('Đang xem phiên bản cũ; lưu sẽ tạo phiên bản mới');controls()});box.append(b)}}
-async function auth(user){sessionOwner=user?.id??null;nativeSearch.setUser(user);$('cloud-downloads').hidden=!user;$('auth').hidden=!!user;$('workspace').hidden=!user;$('logout').hidden=!user;document.querySelector('.connection-bar').dataset.connected=String(!!user);$('account').textContent=user?.email||'';if(user){await list();status('Đã kết nối cloud')}else{$('project-filter').value='';$('cloud-projects').replaceChildren();filterProjects();show(null);status('Đăng nhập để quản lý dự án cloud')}}
-$('logout').onclick=()=>act(async()=>{if(!guard())return;await api('logout');await auth(null)});
+async function auth(user){sessionOwner=user?.id??null;renderWorkflowReturn();nativeSearch.setUser(user);$('cloud-downloads').hidden=!user;$('auth').hidden=!!user;$('workspace').hidden=!user;$('logout').hidden=!user;document.querySelector('.connection-bar').dataset.connected=String(!!user);$('account').textContent=user?.email||'';if(user){await list();status('Đã kết nối cloud')}else{$('project-filter').value='';$('cloud-projects').replaceChildren();filterProjects();show(null);status('Đăng nhập để quản lý dự án cloud')}}
+$('logout').onclick=()=>act(async()=>{if(!guard())return;await api('logout');clearWorkflowReturn();await auth(null)});
 $('create').onclick=()=>act(async()=>{if(!guard())return;show((await api('create',{project:{sources:[{title:'',url:'',text:''}]}})).project);await list();await history()});
 $('import').onclick=()=>act(async()=>{if(!guard())return;const p=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');if(!p.length){status('Không có bản nháp trên thiết bị');return}const i=prompt(p.map((x,i)=>(i+1)+'. '+(x.topic||'Chưa đặt tên')).join('\n')+'\nNhập số dự án muốn sao chép');if(i===null)return;const x=p[Number(i)-1];if(!x||!confirm('Sao chép dự án và nguồn tài liệu lên tài khoản cloud hiện tại?'))return;show((await api('create',{project:x})).project);await list();await history();status('Đã sao chép; bản cục bộ không bị xóa')});
 for(const id of ['topic','kind','draft','sources'])$(id).oninput=()=>{dirty=true;controls()};
