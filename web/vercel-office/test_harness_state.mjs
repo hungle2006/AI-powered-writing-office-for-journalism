@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readyNodes,latestByRole,stateLabel,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel} from './public/harness-state.mjs';
+import {describeStreamFailure,readyNodes,latestByRole,stateLabel,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel} from './public/harness-state.mjs';
 test('dependency readiness uses recorded completion, priority and cooperative control',()=>{const n=(id,state,deps=[],priority=0)=>({task_id:id,state,input:{deps,priority}});const wf={control:'queued',nodes:[n('a','computing'),n('b','waiting_dependency',['a']),n('c','queued',[],9),n('d','retryable_error')]};assert.deepEqual(readyNodes(wf).map(n=>n.task_id),['c']);wf.nodes[0].state='completed';assert.deepEqual(readyNodes(wf).map(n=>n.task_id),['c','b']);wf.control='cancelled';assert.deepEqual(readyNodes(wf),[]);assert.match(stateLabel('completed'),/ghi nhận/)});
 test('office states reject invalid snapshots and do not invent progress',()=>{assert.equal(latestByRole({}),null);const t={agent_id:'leo',state:'computing',timestamp:100,task_id:'stats',workflow_id:'fixture',goal:'fixture'};const s={schema:'office.harness-overview.v1',as_of:101,tasks:[t,{...t,state:'completed',timestamp:99}]};assert.equal(latestByRole(s).leo.state,'computing');assert.equal(latestByRole(s).leo.progress,undefined);assert.equal(latestByRole({...s,tasks:[{...t,state:'fake_live'}]}),null)});
 
@@ -121,4 +121,18 @@ test('workflow options distinguish saved controls from opened execution receipts
  assert.equal(workflowOptionLabel(row,{workflow_id:'selected',state:'retryable_error'}),'Fixture · Cần kiểm tra trước khi chạy mới · P0');
  assert.equal(workflowOptionLabel({...row,control:'paused'},null),'Fixture · Tạm dừng · P0');
  assert.equal(workflowOptionLabel({...row,control:'cancelled'},null),'Fixture · Đã dừng · P0');
+});
+
+test('saved Gemini stream failure distinguishes handshake, in-stream code and unknown cause',()=>{
+ const make=diagnostic=>({kind:'model',state:'retryable_error',result:{diagnostic}});
+ const base={provider:'Google Gemini',code:'stream_error',http_status:200};
+ assert.equal(describeStreamFailure(make({...base,stream_error_http_code:503,stream_error_status:'UNAVAILABLE'})),
+  'HTTP 200 chỉ xác nhận đã mở luồng. Gemini báo lỗi trong luồng: HTTP 503 · UNAVAILABLE. Bản nháp chưa hoàn tất; không tự gửi lại.');
+ assert.match(describeStreamFailure(make({...base,stream_error_http_code:429,stream_error_status:'RESOURCE_EXHAUSTED'})),/HTTP 429 · RESOURCE_EXHAUSTED/);
+ assert.match(describeStreamFailure(make(base)),/Biên nhận không có mã lỗi gốc/);
+ assert.doesNotMatch(describeStreamFailure(make({...base,stream_error_http_code:200,stream_error_status:'raw upstream secret'})),/secret|trong luồng: HTTP 200/);
+ assert.equal(describeStreamFailure({...make(base),state:'completed'}),'');
+ assert.equal(describeStreamFailure({...make(base),kind:'tool'}),'');
+ assert.equal(describeStreamFailure(make({...base,code:'timeout'})),'');
+ assert.equal(describeStreamFailure(make({...base,provider:'Groq'})),'');
 });

@@ -93,3 +93,18 @@ export function readyNodes(workflow){
   (depth.get(b.task_id)??0)-(depth.get(a.task_id)??0)||(a.task_id>b.task_id?1:a.task_id<b.task_id?-1:0));
 }
 export function latestByRole(snapshot){if(snapshot?.schema!=='office.harness-overview.v1'||!Number.isSafeInteger(snapshot.as_of)||!Array.isArray(snapshot.tasks)||snapshot.tasks.length>100)return null;const roles=['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'],out={};for(const t of snapshot.tasks){if(!roles.includes(t.agent_id)||!RUNTIME_STATES.includes(t.state)||!Number.isSafeInteger(t.timestamp)||typeof t.task_id!=='string'||typeof t.workflow_id!=='string'||typeof t.goal!=='string')return null;if(!out[t.agent_id]||out[t.agent_id].timestamp<t.timestamp)out[t.agent_id]=t}return out}
+
+const streamStatuses=new Set(['CANCELLED','UNKNOWN','INVALID_ARGUMENT','DEADLINE_EXCEEDED',
+ 'NOT_FOUND','ALREADY_EXISTS','PERMISSION_DENIED','RESOURCE_EXHAUSTED','FAILED_PRECONDITION',
+ 'ABORTED','OUT_OF_RANGE','UNIMPLEMENTED','INTERNAL','UNAVAILABLE','DATA_LOSS','UNAUTHENTICATED']);
+export function describeStreamFailure(node){
+ const d=node?.result?.diagnostic;
+ if(node?.kind!=='model'||node.state==='completed'||d?.provider!=='Google Gemini'||d.code!=='stream_error')return '';
+ const labels=[], code=d.stream_error_http_code;
+ if(Number.isInteger(code)&&code>=400&&code<=599)labels.push('HTTP '+code);
+ if(streamStatuses.has(d.stream_error_status))labels.push(d.stream_error_status);
+ const open=d.http_status===200?'HTTP 200 chỉ xác nhận đã mở luồng. ':'';
+ const error=labels.length?'Gemini báo lỗi trong luồng: '+labels.join(' · ')+'. ':
+  'Gemini trả lỗi trong luồng. Biên nhận không có mã lỗi gốc. ';
+ return open+error+'Bản nháp chưa hoàn tất; không tự gửi lại.';
+}
