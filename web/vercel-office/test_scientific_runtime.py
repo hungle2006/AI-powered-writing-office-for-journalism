@@ -814,6 +814,20 @@ class ScientificRuntimeTests(unittest.TestCase):
             r"Đoạn kết.\par",
         ])
 
+    def test_latex_plain_draft_keeps_indentation_and_field_separation(self):
+        import base64
+
+        self.project["draft"] = "  Nhóm [S1]  n = 25\tTỷ lệ 5%.\nDòng kế."
+        result = self.invoke("publication", format="latex")
+        tex = base64.b64decode(result["content_base64"], validate=True).decode()
+        body = tex.split(r"\begin{document}", 1)[1].split(r"\end{document}", 1)[0]
+        self.assertEqual(body.strip().splitlines(), [
+            r"\hspace*{2\fontdimen2\font}Nhóm [S1]\hspace*{2\fontdimen2\font}n = 25"
+            r"\hspace*{4\fontdimen2\font}Tỷ lệ 5\%.\par",
+            r"Dòng kế.\par",
+        ])
+        self.assertFalse(result["network_used"])
+
     def test_advanced_statistics_and_exports(self):
         import base64,io,zipfile
         self.assertEqual(self.invoke("statistics",method="paired_sign",values=[1,2,3,4],paired_values=[2,3,4,5])["p_value"],0.125)

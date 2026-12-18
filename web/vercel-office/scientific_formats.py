@@ -127,11 +127,18 @@ def export_draft(draft,fmt):
         # TeX folds a single newline into a space. Emit explicit paragraph
         # boundaries and blank-line spacing, without interpreting Markdown.
         lines = draft.replace("\r\n", "\n").replace("\r", "\n").removesuffix("\n").split("\n")
-        body = "\n".join(
-            "".join(mapping.get(c, c) for c in line) + r"\par" if line.strip()
-            else r"\vspace{\baselineskip}"
-            for line in lines
-        )
+        def plain_line(line):
+            if not line.strip():
+                return r"\vspace{\baselineskip}"
+            escaped = "".join(mapping.get(c, c) for c in line.replace("\t", "    "))
+            # TeX collapses whitespace, which removes indentation and can
+            # flatten field separators in preformatted manuscript lines.
+            spaced = re.sub(r"^ +| {2,}",
+                            lambda m: rf"\hspace*{{{len(m[0])}\fontdimen2\font}}",
+                            escaped)
+            return spaced + r"\par"
+
+        body = "\n".join(map(plain_line, lines))
         raw = ("\\documentclass{article}\n\\usepackage{fontspec}\n"
                "\\setlength{\\parindent}{0pt}\n\\begin{document}\n"
                + body + "\n\\end{document}\n").encode()
