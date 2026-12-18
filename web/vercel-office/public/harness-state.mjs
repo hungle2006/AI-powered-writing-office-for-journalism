@@ -109,11 +109,13 @@ export function describeStreamFailure(node){
  return open+error+'Bản nháp chưa hoàn tất; không tự gửi lại.';
 }
 
-// This reflects only the authenticated catalogue, not platform health or quota.
+// Only authenticated configuration and approval state, never platform health or quota.
 // No start/stop, fallback, health check, or billing action is available here.
-export function freeRuntimeRows(catalogue) {
+export function freeRuntimeRows(catalogue,decision) {
+ const clefState=decision?.clefStatus==='approval_expired'?'Hết hạn phê duyệt'
+  :decision?.clefStatus==='ready'&&decision?.clefEnabled===true?'Có phê duyệt Free Only':'Chưa đủ điều kiện';
  return [
-  {label:'Cloudflare Workers / D1', state:catalogue?.enabled===true?'Đã bật điều phối':'Chưa bật điều phối',
+  {label:'Cloudflare chính · Workers / D1', state:catalogue?.enabled===true?'Đã bật điều phối':'Chưa bật điều phối',
    detail:catalogue?.background_model_primary_only===true
     ?'Lưu trạng thái và checkpoint. Bước AI chạy nền vẫn cần duyệt chính xác.'
     :'Lưu trạng thái và checkpoint. Cấu hình hiện tại chưa cho phép bước AI chạy nền.'},
@@ -123,7 +125,13 @@ export function freeRuntimeRows(catalogue) {
    detail:'Không dùng cho các tác vụ hiện tại. Hạn mức và kết quả truy cập chưa được xác minh tại đây.'},
   {label:'Modal Jeeves', state:catalogue?.modal_maintenance===true?'Đang bảo trì':'Không tự dùng trong Free Only',
    detail:catalogue?.modal_maintenance===true?'Không gọi, kiểm tra định kỳ hay tự chuyển tác vụ sang Modal.':'Chỉ tư vấn quyết định khi có phê duyệt riêng. Không phải trình duyệt hoặc đường dự phòng.'},
+  {label:'Cloudflare thứ hai · Clef', state:clefState,
+   detail:'Chỉ tư vấn lập kế hoạch. Không xử lý bản thảo hay thay thế nhà cung cấp AI. Mỗi lượt cần duyệt riêng.'},
   {label:'Northflank', state:'Bản thử nghiệm chưa nối',
-   detail:'Không khởi động từ Harness. Không tự thêm phương thức thanh toán hay tài nguyên.'},
+   detail:'Worker đọc web và kết nối dữ liệu chưa được đưa vào luồng điều phối.'},
+  {label:'Appwrite · Thống kê', state:'Chưa tích hợp',
+   detail:'Harness vẫn dùng công cụ thống kê nội bộ. Không gửi dữ liệu sang Appwrite.'},
+  {label:'Fermyon · Bằng chứng và xếp hạng', state:'Chưa tích hợp',
+   detail:'Harness vẫn dùng các công cụ hiện có. Không chuyển tác vụ sang Fermyon.'},
  ];
 }

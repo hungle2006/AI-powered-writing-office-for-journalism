@@ -43,7 +43,7 @@ try{
    if(d.action==='status')value={user:{id:owner}};
    else if(d.action==='list')value={projects:[{id:pid,topic:'Fixture project',revision:1}]};
    else if(d.action==='get')value={project:{id:pid,revision:1,topic:'Fixture project',sources:[{title:'Nguồn mẫu A'},{title:'Nguồn mẫu B'}]}};
-   else if(d.action==='ai_account_decision_status')value={};
+   else if(d.action==='ai_account_decision_status')value={clefStatus:'approval_expired',clefEnabled:false};
    else if(action==='catalog')value={enabled:true,ncbi_evidence:nativeEnabled,assisted:assistedEnabled,recovery:linkedRecovery,tool_advice:adviceEnabled,role_context:true,tools:[{tool_id:'native_search',available:nativeEnabled},...(repairEnabled?[{tool_id:'evidence',available:true}]:[])],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:repairEnabled&&['sofia','kai'].includes(agent_id)?['knowledge','evidence']:['knowledge']}))};
    else if(action==='assisted_tool_advice_plan'){
     assert.equal(adviceEnabled,true);assert.equal(d.free,true);
@@ -183,7 +183,11 @@ try{
   const beforeResourceDetails=calls.length;
   await page.locator('#hr-free-runtime > summary').click();
   const infra=page.locator('#hr-free-runtime-rows');
-  assert.equal(await infra.locator('li').count(),5);
+  assert.equal(await infra.locator('li').count(),8);
+  for(const [name,state] of [['Clef','Hết hạn phê duyệt'],['Appwrite','Chưa tích hợp'],['Fermyon','Chưa tích hợp']]){
+   const row=infra.locator('li').filter({hasText:name});
+   assert.equal(await row.locator('span').innerText(),state);
+  }
   assert.match(await infra.innerText(),/Render Free.*Chưa bật cho tài khoản/s);
   assert.match(await infra.innerText(),/Modal Jeeves.*Không tự dùng trong Free Only/s);
   assert.equal(await infra.locator('button,a').count(),0);
