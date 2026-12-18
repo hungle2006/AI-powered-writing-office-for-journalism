@@ -1,5 +1,6 @@
 """Bounded PDF text extraction and plain draft exports."""
 import base64,binascii,hashlib,io,json,os,subprocess,sys,zipfile,re,unicodedata
+from datetime import datetime, timezone
 from importlib.util import find_spec
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -107,7 +108,12 @@ def export_draft(draft,fmt):
                 cmap=f.getBestCmap()
                 require(all(c=="\n" or ord(c) in cmap for c in normalized),"PDF font does not cover manuscript characters; use HTML or DOCX")
             pdf=FPDF(format="A4");pdf.set_margins(20,20,20);pdf.set_auto_page_break(True,margin=20)
-            pdf.set_title("Scientific manuscript draft");pdf.add_page();pdf.add_font("OfficeSans",fname=str(font));pdf.set_font("OfficeSans",size=11)
+            pdf.set_title("Scientific manuscript draft")
+            # fpdf2 derives the trailer ID from the creation date. Like DOCX ZIP
+            # timestamps, this fixed metadata is not manuscript provenance.
+            pdf.set_creation_date(datetime(1980, 1, 1, tzinfo=timezone.utc))
+            pdf.set_subject("Reproducible draft; fixed PDF timestamp is not the export date.")
+            pdf.add_page();pdf.add_font("OfficeSans",fname=str(font));pdf.set_font("OfficeSans",size=11)
             for line in normalized.split("\n"):
                 heading=re.match(r"^(#{1,6})\s+(.+)$",line)
                 pdf.set_font("OfficeSans",size=15 if heading and len(heading[1])==1 else 12 if heading else 11)

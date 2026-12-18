@@ -916,6 +916,42 @@ class ScientificRuntimeTests(unittest.TestCase):
             with self.subTest(method=method):
                 self.assertAlmostEqual(self.invoke("statistics",method=method,**params)["p_value"],expected,places=11)
         with self.assertRaises(EngineProblem):self.invoke("statistics",method="chi_square",groups=[[1,1],[1,1]])
+    def test_pdf_export_has_stable_bytes_and_no_real_export_timestamp(self):
+        import base64
+        import hashlib
+        import io
+        from datetime import datetime, timezone
+        from fpdf import FPDF
+        from pypdf import PdfReader
+
+        init = FPDF.__init__
+        instant = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+        def initialize_at_clock(pdf, *args, **kwargs):
+            init(pdf, *args, **kwargs)
+            pdf.set_creation_date(instant)
+
+        draft = "# Methods\nTiếng Việt [S1].\nCỡ mẫu là 42."
+        self.project["draft"] = draft
+        with patch.object(FPDF, "__init__", initialize_at_clock):
+            first = self.invoke("publication", format="pdf")
+            instant = datetime(2026, 12, 31, tzinfo=timezone.utc)
+            second = self.invoke("publication", format="pdf")
+            self.project["draft"] = draft.replace("42", "43")
+            changed = self.invoke("publication", format="pdf")
+        self.assertEqual(first, second)
+        self.assertNotEqual(first["sha256"], changed["sha256"])
+        self.assertFalse(first["network_used"])
+        raw = base64.b64decode(first["content_base64"], validate=True)
+        self.assertEqual(first["sha256"], hashlib.sha256(raw).hexdigest())
+        document = PdfReader(io.BytesIO(raw), strict=True)
+        self.assertIn("not the export date", document.metadata.subject)
+        self.assertEqual(document.metadata.creation_date, datetime(1980, 1, 1, tzinfo=timezone.utc))
+        self.assertEqual(len(document.pages), 1)
+        text = document.pages[0].extract_text()
+        for line in ("Methods", "Tiếng Việt [S1].", "Cỡ mẫu là 42."):
+            self.assertIn(line, text)
+
     def test_pdf_export_real_bytes(self):
         import base64,io
         from pypdf import PdfReader
