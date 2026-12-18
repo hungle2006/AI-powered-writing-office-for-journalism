@@ -12,7 +12,10 @@ class Response(io.BytesIO):
  def __enter__(self):return self
  def __exit__(self,*args):self.close()
 class ModalDecision(unittest.TestCase):
- def setUp(self):self.calls=[];self.reserved=False;self.email=OWNER_EMAIL
+ def setUp(self):
+  self.calls=[];self.reserved=False;self.email=OWNER_EMAIL
+  # Exercise the preserved legacy adapter with only simulated transport.
+  hold=patch.object(engine,"MODAL_MAINTENANCE",False);hold.start();self.addCleanup(hold.stop)
  def bridge(self,action,**kw):
   self.calls.append(action)
   if action=="status":return {"user":{"id":OWNER,"email":self.email}}

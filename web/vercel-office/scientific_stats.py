@@ -192,6 +192,36 @@ def normal_z_power_one_sample(data):
                           "Not observed power, a p-value, a t-test, or evidence of a study result."}
 
 
+def _exact_paired_fit(x, y, method):
+    # Rare large-offset path: retain the exact parsed numbers until final
+    # rounding, including when mean(y) and slope * mean(x) nearly cancel.
+    count = len(x)
+    sum_x = sum_y = sum_xx = sum_yy = sum_xy = 0
+    for a, b in zip(map(Fraction, x), map(Fraction, y)):
+        sum_x += a
+        sum_y += b
+        sum_xx += a * a
+        sum_yy += b * b
+        sum_xy += a * b
+    xx = count * sum_xx - sum_x * sum_x
+    yy = count * sum_yy - sum_y * sum_y
+    xy = count * sum_xy - sum_x * sum_y
+    ratio = xy * xy / (xx * yy)
+    r_squared = float(ratio)
+    if ratio and r_squared < math.ldexp(1.0, -1022):
+        # The square can underflow even when the correlation is representable.
+        exponent = (ratio.numerator.bit_length() - ratio.denominator.bit_length()) // 2
+        r = math.ldexp(math.sqrt(float(ratio * (1 << (-2 * exponent)))), exponent)
+    else:
+        r = math.sqrt(r_squared)
+    result = {"pearson_r": -r if xy < 0 else r}
+    if method == "linear_regression":
+        slope = xy / xx
+        result.update(slope=float(slope), intercept=float((sum_y - slope * sum_x) / count),
+                      r_squared=r_squared)
+    return result
+
+
 def analyze(data):
     method=data.get("method")
     if method == "normal_z_power_one_sample":
@@ -212,11 +242,18 @@ def analyze(data):
     require(method in ("pearson","linear_regression"),"Unknown statistical method")
     require(len(x)>=3 and min(x)!=max(x) and min(y)!=max(y),"At least three nonconstant pairs required")
     try:
-        r=statistics.correlation(x,y)
-        result={"method":method,"n":len(x),"pearson_r":r,"limitation":"Descriptive association only; assumptions, residuals and causal inference not verified."}
-        if method=="linear_regression":
-            fit=statistics.linear_regression(x,y)
-            result.update(slope=fit.slope,intercept=fit.intercept,r_squared=r*r)
+        from scientific_inference import _precision_origin
+        if _precision_origin(min(x), max(x)) or _precision_origin(min(y), max(y)):
+            fit_fields = _exact_paired_fit(x, y, method)
+        else:
+            r = statistics.correlation(x, y)
+            fit_fields = {"pearson_r": r}
+            if method == "linear_regression":
+                fit = statistics.linear_regression(x, y)
+                fit_fields.update(slope=fit.slope, intercept=fit.intercept, r_squared=r*r)
+        result = {"method": method, "n": len(x), "pearson_r": fit_fields.pop("pearson_r"),
+                  "limitation": "Descriptive association only; assumptions, residuals and causal inference not verified."}
+        result.update(fit_fields)
         require(all(math.isfinite(v) for v in result.values() if type(v) in (int,float)),"Numerical range exceeded")
         return result
     except (ArithmeticError,statistics.StatisticsError):

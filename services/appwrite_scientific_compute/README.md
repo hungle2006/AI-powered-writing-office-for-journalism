@@ -11,6 +11,17 @@ From the repository root:
 
 The deterministic archive uses an exact allowlist of canonical checkout modules, copied only into the build artifact. No duplicate statistics sources or dependency install. The script prints the archive SHA-256 and refuses to replace a file. Use `main.py` with [Appwrite's Python Function context contract](https://appwrite.io/docs/products/functions/develop), Python 3.12.
 
+The offline suite also runs the extracted archive in a fresh Python interpreter
+without checkout imports or site packages. All ten signed fixtures go through
+the packaged Function entrypoint; canonical bytes, source fixture and result
+hashes, and `no-store` are compared against local results. The test rejects
+network socket creation. For main `9fd8fbdf238ac731312d5f734d51007011957c45`,
+the local Python 3.12.16 build produced two byte-identical 17,344-byte
+archives; SHA-256:
+`66c496cb7421efc0531fbcf40e0d3e22934ed55922ba9f6438cc4db0caf32c0a`.
+This is package-level verification; it does not prove Appwrite execution,
+forwarded headers, quota, or enablement.
+
 ## Required gates before a private synthetic pilot
 
 1. Use only the already-connected Primary project after verifying the project is Free and has hard-stop behavior. No cross-account allocation. [Free limits](https://appwrite.io/docs/advanced/billing/free) stop execution at the plan limit; builds also consume the [compute allowance](https://appwrite.io/docs/advanced/billing/compute).

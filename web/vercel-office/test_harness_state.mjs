@@ -141,7 +141,7 @@ import {freeRuntimeRows} from './public/harness-state.mjs';
 test('Free Only configuration rows never infer platform health or paid fallback',()=>{
  const live=freeRuntimeRows({enabled:true,render_arxiv:true,background_model_primary_only:true,modalEnabled:true});
  const unknown=freeRuntimeRows({enabled:'true',render_arxiv:1,background_model_primary_only:'yes'});
- assert.equal(live.length,5);
+ assert.equal(live.length,8);
  assert.match(live[0].state,/Đã bật điều phối/);
  assert.match(live[0].detail,/cần duyệt/);
  assert.match(live[1].state,/Đã cấu hình/);
@@ -149,4 +149,21 @@ test('Free Only configuration rows never infer platform health or paid fallback'
  assert.match(unknown[0].detail,/chưa cho phép/);
  assert.deepEqual(live.slice(2),unknown.slice(2));
  assert.ok(live.every(row=>!('url' in row)&&!('dispatch' in row)&&!('remaining' in row)));
+});
+
+test('secondary Clef distinguishes approval from health and candidate services stay disconnected',()=>{
+ const get=(decision)=>freeRuntimeRows({},decision).find(row=>row.label.includes('Clef')).state;
+ assert.equal(get({clefStatus:'approval_expired',clefEnabled:true}),'Hết hạn phê duyệt');
+ assert.equal(get({clefStatus:'ready',clefEnabled:true}),'Có phê duyệt Free Only');
+ for(const decision of [undefined,{clefStatus:'ready'},{clefStatus:'ready',clefEnabled:'true'},{clefEnabled:true},{clefStatus:'unavailable'}])
+  assert.equal(get(decision),'Chưa đủ điều kiện');
+ const rows=freeRuntimeRows({appwrite:true,fermyon:true});
+ for(const name of ['Appwrite','Fermyon'])
+  assert.equal(rows.find(row=>row.label.startsWith(name)).state,'Chưa tích hợp');
+});
+
+test('maintenance is distinct and cannot look like provider health',()=>{
+ const modal=freeRuntimeRows({modal_maintenance:true,modalEnabled:true}).find(row=>row.label==='Modal Jeeves');
+ assert.equal(modal.state,'Đang bảo trì');
+ assert.match(modal.detail,/Không gọi/);
 });

@@ -2,7 +2,7 @@ import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
 import {takeHarnessGoal,workflowCloudLoginHref} from './harness-entry.mjs?v=workflow-return-1';
 import {renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=revision-paragraph-ids-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
-import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure,freeRuntimeRows} from './harness-state.mjs?v=free-runtime-1';
+import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure,freeRuntimeRows} from './harness-state.mjs?v=resource-status-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
@@ -11,7 +11,7 @@ const offlineReady=w=>readyNodes(w).filter(n=>offlineTools.has(n.tool)&&n.attemp
 let offlinePreview=false,recoveryDraft=null,preparedRoleContext=false,preparedSkills=false,preparedHandoff=false;
 const excerptSelections=new Map();let preparedSpans={};
 let owner=null,projects=[],project=null,current=null,prepared=[],busy=false,memories=[],memory=null,download=null,clock=null,catalog=null,decisionStatus=null,controlBusy=false;
-let workflowSummaries=new Map(),pollInFlight=false;
+let workflowSummaries=new Map(),pollInFlight=false,historyWorkflow=null;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('office-harness'):null;
 const message=x=>$('status').textContent=x;
 const paneButtons=[...document.querySelectorAll('[data-hr-pane]')];
@@ -680,11 +680,6 @@ async function start(){
  const s=await api('status');owner=s.user?.id||null;
  if(!owner){entry=null;$('login').href=workflowCloudLoginHref(linked);$('login').hidden=false;$('workspace').hidden=true;message('Đăng nhập Google để sử dụng workflow riêng của bạn.');controls();return}
  catalog=await runtime('catalog');
- $('free-runtime-rows').replaceChildren(...freeRuntimeRows(catalog).map(({label,state,detail})=>{
-  const row=deskElement('li');
-  row.append(deskElement('strong','',label),deskElement('span','',state),deskElement('p','',detail));
-  return row;
- }));
  const assisted=$('template').querySelector('option[value=assisted]');
  assisted.disabled=assisted.hidden=!catalog.assisted;
  const adviceOption=$('template').querySelector('option[value='+adviceTask+']');
@@ -707,7 +702,18 @@ async function start(){
  ]);
  if(owner!==session)return;
  decisionStatus=decision;
- for(const option of $('engine').options)option.disabled=option.value==='modal'?!decisionStatus.modalEnabled:option.value==='clef'?!decisionStatus.clefEnabled:option.value==='reasoning'?!decisionStatus.reasoningConfigured:false;
+ $('free-runtime-rows').replaceChildren(...freeRuntimeRows(catalog,decisionStatus).map(({label,state,detail})=>{
+  const row=deskElement('li');
+  row.append(deskElement('strong','',label),deskElement('span','',state),deskElement('p','',detail));
+  return row;
+ }));
+ for(const option of $('engine').options){
+  if(option.value==='modal'){
+   const maintenance=decisionStatus.modalStatus==='maintenance';
+   option.disabled=maintenance||!decisionStatus.modalEnabled;
+   option.textContent=maintenance?'Modal Jeeves · Đang bảo trì':'Modal Jeeves · Cần quyền GPU';
+  }else option.disabled=option.value==='clef'?!decisionStatus.clefEnabled:option.value==='reasoning'?!decisionStatus.reasoningConfigured:false;
+ }
  $('workspace').hidden=false;$('login').hidden=true;$('catalog').replaceChildren();
  $('memory-agent').replaceChildren(new Option('Mọi nhân sự trong dự án',''));
  for(const r of catalog.roles){const p=document.createElement('p');p.textContent=r.agent_id+' · '+r.tools.join(', ');$('catalog').append(p);$('memory-agent').add(new Option(r.agent_id,r.agent_id))}
@@ -720,5 +726,26 @@ async function start(){
  message('Đã đăng nhập · Các bước AI dùng Free Only.');controls();
 }
 $('refresh').onclick=()=>locked(async()=>{if(!owner)await start();else await refreshCurrent()});
-document.addEventListener('visibilitychange',()=>{clearPrepared();schedulePoll(!document.hidden)});window.addEventListener('pagehide',()=>{clearTimeout(clock);channel?.close();entry=null;owner=null;current=null;prepared=[]});
+document.addEventListener('visibilitychange',()=>{clearPrepared();schedulePoll(!document.hidden)});
+window.addEventListener('pagehide',event=>{
+ // A frozen history entry must not show a cached authenticated workspace
+ // or keep an approval. Retain only its already-open workflow pointer.
+ const id=current?.workflow_id;
+ historyWorkflow=event.persisted&&owner&&typeof id==='string'
+  &&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)?id:null;
+ $('workspace').hidden=true;$('login').hidden=true;
+ message('Đang kiểm tra phiên…');
+ clearTimeout(clock);clock=null;channel?.close();entry=null;owner=null;current=null;
+ clearPrepared();
+});
+window.addEventListener('pageshow',event=>{
+ if(!event.persisted)return;
+ // A fresh document restores the owner check, the read-only checkpoint
+ // and the polling channel; nothing from the old consent is replayed.
+ const target=new URL(location.href);
+ if(historyWorkflow)target.searchParams.set('workflow',historyWorkflow);
+ historyWorkflow=null;
+ if(target.href===location.href)location.reload();
+ else location.replace(target.href);
+});
 start().catch(e=>message(e.message));

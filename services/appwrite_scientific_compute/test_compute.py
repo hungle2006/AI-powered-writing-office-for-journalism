@@ -4,8 +4,10 @@ import hmac
 import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tarfile
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -123,6 +125,67 @@ class Compute(unittest.TestCase):
                 self.assertEqual(info.mode, 0o644)
                 self.assertEqual(info.mtime, 0)
                 self.assertEqual(tar.extractfile(name).read(), Path(path).read_bytes())
+
+
+    def test_extracted_archive_executes_all_fixtures_without_checkout(self):
+        requests = []
+        expected = []
+        for name, fixture in adapter.FIXTURES.items():
+            raw = utf8(body(name))
+            requests.append({"path": adapter.ROUTE, "headers": headers(raw), "body": raw.hex()})
+            wanted = run({"revision": None}, {"operation": "statistics",
+                                              "parameters": fixture["parameters"]}, env={})
+            expected.append((body(name), wanted))
+
+        # A clean interpreter cannot borrow engine modules, site packages or
+        # PYTHONPATH from the checkout. Block socket creation before import.
+        script = '''
+import json
+from pathlib import Path
+import runpy
+import socket
+import sys
+from types import SimpleNamespace
+from unittest.mock import patch
+
+env, now, requests = json.load(sys.stdin)
+root = Path.cwd()
+with patch("socket.socket", side_effect=AssertionError("offline fixture created a socket")):
+    function = runpy.run_path(str(root / "main.py"))["main"]
+    paths = [Path(sys.modules[name].__file__).resolve() for name in
+             ("office_canonical_json", "scientific_runtime", "scientific_search")]
+    assert all(path.parent == root / "engine" for path in paths)
+    with patch.dict("os.environ", env, clear=True), patch("time.time", return_value=now):
+        out = []
+        for req in requests:
+            ctx = SimpleNamespace(
+                req=SimpleNamespace(method="POST", path=req["path"], query_string="",
+                                    headers=req["headers"], body_binary=bytes.fromhex(req["body"])),
+                res=SimpleNamespace(json=lambda *args: args),
+            )
+            out.append(function(ctx))
+    for name in ("scientific_stats", "scientific_inference"):
+        assert Path(sys.modules[name].__file__).resolve().parent == root / "engine"
+print(json.dumps(out))
+'''
+        with tempfile.TemporaryDirectory() as path:
+            with tarfile.open(fileobj=io.BytesIO(build_package.package()), mode="r:gz") as tar:
+                tar.extractall(path, filter="data")
+            completed = subprocess.run(
+                [sys.executable, "-I", "-S", "-B", "-c", script], cwd=path, env={},
+                input=utf8([ENV, NOW, requests]), capture_output=True, timeout=10,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr.decode(errors="replace"))
+        actual = json.loads(completed.stdout)
+        self.assertEqual(len(actual), len(expected))
+        for (receipt, status, response_headers), (req, wanted) in zip(actual, expected):
+            with self.subTest(name=req["fixture"]):
+                self.assertEqual(status, 200)
+                self.assertEqual(response_headers, {"cache-control": "no-store"})
+                self.assertEqual(receipt["requestId"], req["requestId"])
+                self.assertEqual(receipt["inputSha256"], req["inputSha256"])
+                self.assertEqual(receipt["resultSha256"], sha256(wanted))
+                self.assertEqual(utf8(receipt["result"]), utf8(wanted))
 
 
 

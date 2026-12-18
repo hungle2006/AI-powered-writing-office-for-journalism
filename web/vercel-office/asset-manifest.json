@@ -28,8 +28,8 @@
     },
     {
       "path": "agent.html",
-      "size": 24345,
-      "sha1": "49b4049833155705bc527aba7f6b04996c451cf9"
+      "size": 24351,
+      "sha1": "e972bb6140e3a9d97397e52acd2e9d62300b6d22"
     },
     {
       "path": "agent.mjs",
@@ -438,13 +438,13 @@
     },
     {
       "path": "harness-state.mjs",
-      "size": 9104,
-      "sha1": "6c4dccad06e40ec64a41c8c427ab626e3ddee820"
+      "size": 10070,
+      "sha1": "76d4cd10db4d3b212240dee316a738187a3017c8"
     },
     {
       "path": "harness-ui.mjs",
-      "size": 62161,
-      "sha1": "66101de2208819af233344922b71edb4c68c6854"
+      "size": 63294,
+      "sha1": "a3ff751b4940a5e0b6249b7dc91e9154976a026a"
     },
     {
       "path": "harness.css",
@@ -453,8 +453,8 @@
     },
     {
       "path": "harness.html",
-      "size": 27218,
-      "sha1": "e35af52d0b7a7e425a30432a6ce5d77cad153127"
+      "size": 27252,
+      "sha1": "50599c16e89fa8fcb3957d851156d5b9b06ef016"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -958,8 +958,8 @@
     },
     {
       "path": "workflow-ui.mjs",
-      "size": 33113,
-      "sha1": "b2199be5407e3a3f1dd5d4a5f2ddd91eb32f855d"
+      "size": 33237,
+      "sha1": "a26eadd5d86d6cc8ad7e2b0f3ac8d23e84bbbd2c"
     },
     {
       "path": "writing-desk.css",

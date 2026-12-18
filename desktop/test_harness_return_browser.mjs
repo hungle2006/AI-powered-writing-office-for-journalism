@@ -33,7 +33,7 @@ const server = createServer(async (req, res) => {
   if (d.action === 'get' && d.id === project.id) return reply(200,{project});
   if (d.action === 'ai_account_harness_memory_list') return reply(200,{memories:[]});
   if (d.action === 'ai_account_decision_status') return reply(200,{});
-  if (d.action === 'ai_account_harness_list') return reply(200,{workflows:[]});
+  if (d.action === 'ai_account_harness_list') return reply(200,{workflows:[{workflow_id:id,goal:'Workflow fixture 17:00',control:'completed',priority:0}]});
   if (d.action === 'ai_account_harness_catalog') return reply(200,{enabled:true,render_arxiv:true,roles:[],tools:[]});
   if (d.action === 'ai_account_harness_get' && d.workflow_id === id)
    return reply(200,{workflow:{workflow_id:id,project_id:project.id,project_revision:1,goal:'Workflow fixture 17:00',state:'completed',
@@ -92,6 +92,45 @@ try {
  await page.locator('#hr-free-runtime > summary').click();
  assert.match(await page.locator('#hr-free-runtime-rows').innerText(),/Render Free.*Đã cấu hình tìm arXiv/s);
  assert.equal(await page.locator('#hr-free-runtime-rows').locator('a,button').count(),0);
+ // Also recover a workflow chosen from the list, not just an existing
+ // URL containing a workflow ID.
+ await page.goto(origin+'/harness.html');
+ await page.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
+ await page.getByRole('button',{name:'Theo dõi',exact:true}).click();
+ await page.locator('#hr-list').selectOption(id);
+ await page.locator('#hr-progress').filter({hasText:'Workflow fixture 17:00'}).waitFor({state:'visible'});
+ assert.equal(new URL(page.url()).searchParams.has('workflow'),false);
+ // Synthetic lifecycle events exercise the persisted-page handler regardless
+ // of the browser/runner's own back-forward-cache eligibility settings.
+ let beforeRestore=calls.length;
+ assert.equal(await page.evaluate(() => {
+  dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+  return document.querySelector('#hr-workspace').hidden
+    &&!document.querySelector('#hr-run-consent').checked;
+ }),true,'A restored history entry must not expose stale workflow UI');
+ await Promise.all([page.waitForNavigation(),page.evaluate(() =>
+  dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))]);
+ await page.locator('#hr-progress').filter({hasText:'Workflow fixture 17:00'}).waitFor({state:'visible'});
+ await page.locator('#hr-status').filter({hasText:'Đã đăng nhập · Các bước AI dùng Free Only.'}).waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('workflow'),id);
+ const returned=calls.slice(beforeRestore);
+ assert.equal(returned[0].action,'status');
+ assert.equal(returned.filter(c=>c.action==='ai_account_harness_get'&&c.workflow===id&&c.signedIn).length,1);
+
+ // Revocation while the previous page is held in history cannot reuse its
+ // cached owner or inspect any workflow before a fresh session check.
+ await ctx.clearCookies();
+ beforeRestore=calls.length;
+ const loggedOut=page.waitForNavigation();
+ await page.evaluate(() => {
+  dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+  dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+ });
+ await loggedOut;
+ await entry.waitFor({state:'visible'});
+ assert.equal(await page.locator('#hr-workspace').isVisible(),false);
+ assert.deepEqual(calls.slice(beforeRestore).map(c=>[c.action,c.signedIn]),[['status',false]]);
+ await ctx.addCookies([{name:'test-owner',value:'yes',url:origin,httpOnly:true,sameSite:'Lax'}]);
  await page.goto(origin+'/cloud.html');
  assert.equal(await resume.isVisible(),false);
  await page.goto(origin+'/cloud.html#resume-workflow=https://example.invalid/');
