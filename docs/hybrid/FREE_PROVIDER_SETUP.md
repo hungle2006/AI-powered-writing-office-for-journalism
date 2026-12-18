@@ -82,3 +82,22 @@ Triển khai hai phía khi cờ còn tắt; sau phê duyệt mới bật và ch�
 không nhạy cảm có đồng ý riêng. Không cần probe trước khi chạy.
 Rollback: bỏ mốc hết hạn ở một phía để ngừng gửi mới, giữ nguyên vault, bản nháp
 và lịch sử. Không bật Evaluation Mode trong Production.
+
+## Infrastructure boundaries in Harness
+
+The **Hạ tầng Free Only** disclosure reads the existing authenticated Harness
+catalogue. It is not a live health check, quota meter, start/stop control, or
+permission to add instances. Opening it makes no provider request.
+
+- Keep the existing Cloudflare Worker and D1 as the queue and checkpoint store.
+  Browser Run is a separate capability and is not connected to this Harness.
+  See [Workers Free Browser Run limits](https://developers.cloudflare.com/browser-run/limits/).
+- Render Free serves the existing arXiv discovery route under exact query approval.
+  Do not duplicate it or keep it awake artificially. Availability in the catalogue
+  means configured for this owner, not warmed up or guaranteed to have quota.
+  See [Render's Free service limits](https://render.com/docs/free).
+- Modal Jeeves is an independently gated decision advisor; it is not a Free Only
+  browser fallback. A compute credit is not a guarantee of no charges.
+  See [Modal budgets](https://modal.com/docs/guide/budgets).
+- Northflank remains an unconnected browser pilot. Do not activate or add a
+  payment method from this workflow. See [Northflank's payment requirement](https://northflank.com/docs/v1/application/billing/pricing-on-northflank).

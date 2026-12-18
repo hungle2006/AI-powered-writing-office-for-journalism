@@ -180,6 +180,16 @@ try{
   assert.equal(await page.locator('#hr-query').inputValue(),'');
   assert.equal(await page.locator('#hr-project').inputValue(),'');
   assert.equal(await page.locator('#hr-store-consent').isChecked(),false);
+  const beforeResourceDetails=calls.length;
+  await page.locator('#hr-free-runtime > summary').click();
+  const infra=page.locator('#hr-free-runtime-rows');
+  assert.equal(await infra.locator('li').count(),5);
+  assert.match(await infra.innerText(),/Render Free.*Chưa bật cho tài khoản/s);
+  assert.match(await infra.innerText(),/Modal Jeeves.*Không tự dùng trong Free Only/s);
+  assert.equal(await infra.locator('button,a').count(),0);
+  assert.equal(calls.length,beforeResourceDetails);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  await page.locator('#hr-free-runtime > summary').click();
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('office.harness-entry.v1')),null);
   assert.ok(calls.every(d=>!JSON.stringify(d).includes(goal)));
   assert.equal(calls.some(d=>/ai_account_run|harness_(create|step|run_ready|assisted_plan)$/.test(d.action)),false);

@@ -136,3 +136,17 @@ test('saved Gemini stream failure distinguishes handshake, in-stream code and un
  assert.equal(describeStreamFailure(make({...base,code:'timeout'})),'');
  assert.equal(describeStreamFailure(make({...base,provider:'Groq'})),'');
 });
+
+import {freeRuntimeRows} from './public/harness-state.mjs';
+test('Free Only configuration rows never infer platform health or paid fallback',()=>{
+ const live=freeRuntimeRows({enabled:true,render_arxiv:true,background_model_primary_only:true,modalEnabled:true});
+ const unknown=freeRuntimeRows({enabled:'true',render_arxiv:1,background_model_primary_only:'yes'});
+ assert.equal(live.length,5);
+ assert.match(live[0].state,/Đã bật điều phối/);
+ assert.match(live[0].detail,/cần duyệt/);
+ assert.match(live[1].state,/Đã cấu hình/);
+ assert.match(unknown[1].state,/Chưa bật/);
+ assert.match(unknown[0].detail,/chưa cho phép/);
+ assert.deepEqual(live.slice(2),unknown.slice(2));
+ assert.ok(live.every(row=>!('url' in row)&&!('dispatch' in row)&&!('remaining' in row)));
+});

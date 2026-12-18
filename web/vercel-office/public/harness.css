@@ -346,3 +346,14 @@ html body.harness-studio.studio-shell-v2 .harness-steps button[aria-pressed=true
  .harness-studio .harness-form-grid {grid-template-columns:1fr;gap:16px;}
  .harness-studio #hr-priority {max-width:none;}
 }
+
+/* Passive configuration disclosure, not a provider control surface. */
+.harness-free-runtime > summary{cursor:pointer;color:var(--text);padding:10px 0;font-weight:700}
+.harness-free-runtime ul{margin:10px 0 0;padding:0;list-style:none}
+.harness-free-runtime li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0;border-top:1px solid var(--border)}
+.harness-free-runtime li span{color:var(--accent);text-align:right}
+.harness-free-runtime li p{grid-column:1/-1}
+@media(max-width:480px){
+ .harness-free-runtime li{grid-template-columns:1fr}
+ .harness-free-runtime li span{text-align:left}
+}
