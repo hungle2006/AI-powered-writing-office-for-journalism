@@ -731,6 +731,23 @@ class ScientificRuntimeTests(unittest.TestCase):
             "Giữ\u2028dòng\u0085này", "\tMục [S2]\t\t", "", "",
         ])
 
+    def test_latex_export_preserves_line_boundaries_in_compiled_draft(self):
+        import base64
+        import hashlib
+
+        self.project["draft"] = "Cỡ mẫu [S1].\r\nDòng thứ hai 5%.\r\n\r\nĐoạn kết.\r"
+        result = self.invoke("publication", format="latex")
+        raw = base64.b64decode(result["content_base64"], validate=True)
+        self.assertEqual(result["sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertFalse(result["network_used"])
+        body = raw.decode().split(r"\begin{document}", 1)[1].split(r"\end{document}", 1)[0]
+        self.assertEqual(body.strip().splitlines(), [
+            r"Cỡ mẫu [S1].\par",
+            r"Dòng thứ hai 5\%.\par",
+            r"\vspace{\baselineskip}",
+            r"Đoạn kết.\par",
+        ])
+
     def test_advanced_statistics_and_exports(self):
         import base64,io,zipfile
         self.assertEqual(self.invoke("statistics",method="paired_sign",values=[1,2,3,4],paired_values=[2,3,4,5])["p_value"],0.125)
