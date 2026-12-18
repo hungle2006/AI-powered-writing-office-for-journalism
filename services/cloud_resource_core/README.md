@@ -37,4 +37,5 @@ acceptance pass. This branch does not alter Production configuration.
 
 Run `node --test services/cloud_resource_core/core.test.mjs backend/cloudflare/cloud-resource-budget.test.mjs`.
 The SQLite fixture runs two independent connections and a lost-write-ack case;
-it is not a D1 or provider live receipt.
+the Workerd regression suite repeats these checks on a local D1 instance.
+Neither fixture is a Production or provider receipt.

@@ -11,6 +11,7 @@ import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
 import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.mjs';
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
+import {reserveCloudCapacity} from '../../backend/cloudflare/cloud-resource-budget.mjs';
 
 assert.equal(process.argv.length, 3, 'Supply the isolated npm directory (see P1B_BACKGROUND_ACCEPTANCE.md)');
 const local = createRequire(resolve(process.argv[2], 'package.json'));
@@ -21,7 +22,8 @@ const names=['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
  'migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
  'migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql',
  'migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-research-runner-claims.sql',
- 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql','migration-ncbi-pmc-lease.sql'];
+ 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql','migration-ncbi-pmc-lease.sql',
+ 'migration-cloud-resource-budget.sql'];
 const statements=JSON.parse(execFileSync('python',['-c',`
 import json, sqlite3, sys
 from pathlib import Path
@@ -68,6 +70,28 @@ try{
  let db=await mf.getD1Database('DB');
  for(const sql of statements)await db.exec(sql);
  const q=(s,...params)=>db.prepare(s).bind(...params).run();
+ // Exercise the staged helper through the actual local D1 API. These rows
+ // are synthetic, isolated, and do not configure any outbound adapter.
+ await q("INSERT INTO cloud_resource_budget VALUES ('browser','browser_seconds',100,200,150,1,10), ('alternate','browser_seconds',100,200,150,1,10)");
+ const capacity={jobId:'a'.repeat(64),poolId:'browser',nodeId:'browser-one',unit:'browser_seconds',units:6};
+ const capOptions={enabled:true,now:120};
+ const outcomes=await Promise.all([
+     reserveCloudCapacity(db,capacity,capOptions),
+     reserveCloudCapacity(db,{...capacity,jobId:'b'.repeat(64),nodeId:'browser-two'},capOptions),
+ ]);
+ assert.deepEqual(outcomes.sort(),['held','reserved']);
+ const lostAck={
+     prepare:sql=>({bind:(...params)=>({async run(){
+         await q(sql,...params);
+         throw Error('fixture acknowledgement lost');
+     }})}),
+ };
+ const last={...capacity,jobId:'c'.repeat(64),units:4};
+ assert.equal(await reserveCloudCapacity(lostAck,last,capOptions),'unknown');
+ assert.equal(await reserveCloudCapacity(db,{...last,poolId:'alternate'},capOptions),'held');
+ assert.equal(await reserveCloudCapacity(db,{...last,jobId:'d'.repeat(64),units:1},capOptions),'held');
+ assert.equal((await db.prepare('SELECT SUM(units) AS units FROM cloud_resource_reservations').first()).units,10);
+ console.log('PASS staged shared cloud capacity on isolated Workerd D1: exact cap and no alternate dispatch after unknown');
  const liveIndex=await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='workflow_background_live'").first();
  assert.equal(liveIndex.name,'workflow_background_live');
  await q('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)',owner,email,'fixture');
