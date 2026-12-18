@@ -197,6 +197,13 @@ def doaj_item(row):
     }
 
 
+def validate_knowledge_source_ids(ids, available=12):
+    known = {f"S{i}" for i in range(1, min(12, available) + 1)}
+    require(isinstance(ids, list) and 1 <= len(ids) <= 12
+            and all(isinstance(ident, str) and ident in known for ident in ids)
+            and len(set(ids)) == len(ids), "Select unique source IDs from this project revision")
+
+
 def sources(project):
     rows = project.get("sources", [])
     require(isinstance(rows, list) and len(rows) <= 12, "Invalid project sources")
@@ -349,10 +356,7 @@ def run(project, request, *, env=os.environ, ncbi_permit=None):
         scope={}
         if "source_ids" in data:
             ids=data["source_ids"]
-            known={row[0] for row in rows}
-            require(isinstance(ids,list) and 1<=len(ids)<=12 and
-                    all(isinstance(ident,str) and ident in known for ident in ids) and
-                    len(set(ids))==len(ids),"Select unique source IDs from this project revision")
+            validate_knowledge_source_ids(ids, len(rows))
             selected=set(ids)
             # Filter before BM25 corpus statistics and retain revision-local identities and order.
             rows=[row for row in rows if row[0] in selected]
