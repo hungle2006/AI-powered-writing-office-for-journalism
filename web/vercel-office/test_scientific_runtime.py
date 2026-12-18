@@ -265,7 +265,7 @@ class ScientificRuntimeTests(unittest.TestCase):
         nfd = self.invoke("knowledge", query=unicodedata.normalize("NFD",query))
         self.assertEqual(result["matches"],plain["matches"])
         self.assertEqual(result["matches"],nfd["matches"])
-        self.assertEqual(result["retrieval_policy"],"office.knowledge-passage-bm25.v10")
+        self.assertEqual(result["retrieval_policy"],"office.knowledge-passage-bm25.v11")
         self.assertEqual(result["project_revision"],2)
         self.assertFalse(result["network_used"])
         self.assertEqual([h["source_id"] for h in result["matches"]],["S2"])
@@ -282,7 +282,7 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertEqual(hit["evidence_id"],"ev-"+hashlib.sha256(receipt.encode()).hexdigest())
 
     def test_knowledge_search_is_bounded_and_cannot_read_other_project_data(self):
-        sources=[{"title":"Fixture","text":("mẫu quan sát\n"*20).strip()}]
+        sources=[{"title":"Fixture","text":"\n".join("mẫu quan sát " + str(i) for i in range(20))}]
         self.project["sources"]=sources
         self.project["draft"]="secret not in selected sources: canary_secret"
         self.project["scientific_records"]=[{"text":"canary_secret"}]
@@ -333,15 +333,34 @@ class ScientificRuntimeTests(unittest.TestCase):
     def test_knowledge_top_k_preserves_preoptimization_ties_and_corpus_scores(self):
         from scientific_knowledge import retrieve_passages
         sources = [
-            ("S1", "Đất", "đất đai\nđất đai"),
-            ("S2", "Đất", "đất đai\n" * 10),
+            ("S1", "Đất", "đất đai!\nđất đai?"),
+            ("S2", "Đất", "\n".join("đất đai" + chr(0x1f600 + i) for i in range(10))),
             ("S3", "Biển", "phương pháp đánh giá nghiên cứu môi trường"),
         ]
         hits = retrieve_passages(iter(sources), "dat dai")
         self.assertEqual([(h["source_id"], h["start"]) for h in hits],
-                         [("S1", 0), ("S1", 8)] + [("S2", i * 8) for i in range(8)])
+                         [("S1", 0), ("S1", 9)] + [("S2", i * 9) for i in range(8)])
         # The nonmatching passage still affects corpus length and IDF.
         self.assertEqual({h["relevance"] for h in hits}, {0.27381954})
+
+    def test_knowledge_duplicate_passages_do_not_hide_other_evidence(self):
+        repeated = "Đà Nẵng: quan sát được 12 mẫu."
+        different = "Đà Nẵng: quan sát được 24 mẫu."
+        first = "\n".join([repeated] * 15 + [different])
+        self.project["sources"] = [
+            {"title": "Đà Nẵng", "text": first},
+            {"title": "Báo cáo thứ hai", "text": repeated},
+        ]
+        result = self.invoke("knowledge", query="đà nẵng quan sát")
+        self.assertCountEqual([(h["source_id"], h["text"]) for h in result["matches"]],
+                              [("S1", repeated), ("S1", different), ("S2", repeated)])
+        for hit in result["matches"]:
+            source = first if hit["source_id"] == "S1" else repeated
+            self.assertEqual(hit["start"], source.index(hit["text"]))
+            self.assertEqual(hit["text"], source[hit["start"]:hit["end"]])
+        self.assertEqual(len({h["evidence_id"] for h in result["matches"]}), 3)
+        scoped = self.invoke("knowledge", query="đà nẵng quan sát", source_ids=["S2"])
+        self.assertEqual([(h["source_id"], h["text"]) for h in scoped["matches"]], [("S2", repeated)])
 
     def test_knowledge_long_line_preserves_unicode_offsets_and_complete_words(self):
         text = "🙂 " + "nội dung " * 160 + " " + "z"*501 + "  Đà Nẵng đạt 1.03%."
