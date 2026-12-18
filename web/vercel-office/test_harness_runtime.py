@@ -1737,6 +1737,10 @@ class Harness(unittest.TestCase):
   checked=invoke('step',**args,task_id='review',version=r['version'],input_sha256=r['input_sha256'])
   eva=next(n for n in checked['workflow']['nodes'] if n['task_id']=='review')['result']
   self.assertTrue(eva['scientific']['citation_audit']['has_matching_reference'])
+  # The approved evidence scope contains the indexed label only. The S1
+  # project label exists but is not authorized evidence for this review.
+  self.assertTrue(eva['scientific']['checks']['source_reference_present'])
+  self.assertEqual(eva['scientific']['checks']['unknown_source_ids'],['S1'])
   self.assertEqual(eva['scientific']['citation_audit']['warning_lines'],1)
   self.assertEqual(eva['scientific']['numeric_trace']['items'][0]['status'],'literal_match')
   obs=invoke('assisted_observe',**args)

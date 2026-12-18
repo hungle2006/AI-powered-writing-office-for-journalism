@@ -694,9 +694,13 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
                  if env.get('OFFICE_HARNESS_STAT_CACHE_ENABLED')=='1' and node['tool']=='statistics'
                  else scientific_run(effective,request,env=env))
    if review_citations:
-    audit,trace=harness_citations.review_draft(effective.get('draft',''),review_citations,review_excerpts)
-    scientific={**scientific,'citation_audit':audit,'numeric_trace':trace,
-                'checks':{**scientific['checks'],'source_reference_present':audit['has_matching_reference']}}
+    text=effective.get('draft','')
+    audit,trace=harness_citations.review_draft(text,review_citations,review_excerpts)
+    refs=harness_citations.indexed_source_checks(text,review_citations)
+    # Only new review-tool checkpoints use this summary; leave repair replay
+    # bounds and the historic draft receipt format unchanged.
+    scientific={**scientific,'citation_audit':{**audit,'has_matching_reference':refs['source_reference_present']},
+                'numeric_trace':trace,'checks':{**scientific['checks'],**refs}}
    if node['tool'] in ('search','evidence') and not render_search:
     scientific={**scientific,'evidence_packet':{'schema':'office.evidence-packet.v1','project_id':wf['project_id'],'project_revision':p['revision'],'result_sha256':digest(scientific),'source_ids':[x.get('source_id') for x in scientific.get('matches',[])],'verification':'registry_metadata_only' if node['tool']=='search' else 'unverified_exact_source_excerpts'}}
    if node['tool']!='native_search':result.update(scientific=scientific,llm_calls=0,ai_tokens=0,verification='discovery_only_not_evidence' if render_search else 'algorithm_result_requires_review',provider_outcome='completed')

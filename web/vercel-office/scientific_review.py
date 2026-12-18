@@ -98,6 +98,15 @@ def review_lines(draft):
         if line.strip() and not re.match(r"^\s*#{1,6}\s", line):
             yield line_number, line
 
+def source_reference_checks(draft, known_ids, *, references=SOURCE_REF):
+    """Summarize labels from exactly the prose inspected by claim review."""
+    refs = {ident for _, line in review_lines(draft)
+            for ident in reference_ids(line, references)}
+    known = set(known_ids)
+    return {"unknown_source_ids": sorted(refs - known),
+            "source_reference_present": bool(refs & known)}
+
+
 def citation_audit(draft, sources, *, references=SOURCE_REF):
     known, conflicts = source_text_index(sources)
     warnings, count = [], 0
