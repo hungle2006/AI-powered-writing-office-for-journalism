@@ -926,6 +926,28 @@ class Harness(unittest.TestCase):
   with self.assertRaises(account.Problem):self.step('a',p)
   self.assertEqual(self.invocations,[])
 
+ def test_prospective_power_passes_only_its_selected_checkpoint_to_role_preview(self):
+  parameters={'method':'normal_z_power_one_sample','planned_sample_size':25,
+              'standardized_effect':0.5,'alpha':0.05}
+  self.create([
+   {'id':'power','role':'leo','kind':'tool','tool':'statistics','parameters':parameters},
+   {'id':'draft','role':'mia','kind':'model','deps':['power']},
+  ])
+  nodes=self.step('power')['workflow']['nodes']
+  science=next(n for n in nodes if n['task_id']=='power')['result']['scientific']
+  legacy=self.preview('draft')
+  preview=account.dispatch_account({'action':'ai_account_harness_preview','expected_owner':OWNER,
+      'consent':True,'free':True,'role_context':True,'workflow_id':self.wid,'task_id':'draft',
+      'version':legacy['version']},'fixture',self.bridge,{**ENV,'OFFICE_HARNESS_ROLE_CONTEXT_ENABLED':'1'},
+      lambda:NOW,self.adapter)
+  self.assertNotEqual(preview['input_sha256'],legacy['input_sha256'])
+  payload=preview['preview']['payload']['task']
+  for key in ('method','planned_sample_size','standardized_effect','alpha','power_estimate','assumed_distribution','limitation'):
+   self.assertIn(json.dumps(science[key],ensure_ascii=False),payload)
+  self.assertNotIn('"p_value"',payload)
+  self.assertNotIn('"values"',payload)
+  self.assertEqual(self.invocations,[])
+
  def test_role_context_flag_preserves_exact_consent_and_offline_checkpoints(self):
   self.create([
    {'id':'e','role':'sofia','kind':'tool','tool':'evidence','parameters':{'query':'observations'}},
@@ -1870,6 +1892,26 @@ class RoleContextProjection(unittest.TestCase):
    result=self.result('statistics',scientific=stats)
    handoff,_=compile_context(self.context('noah',[(dep,result)]),[dep])
    self.assertEqual(handoff['inputs'][0]['data'],{k:v for k,v in stats.items() if k not in {'schema','operation'}})
+ def test_prospective_power_rejects_partial_or_mixed_checkpoints(self):
+  from harness_profiles import compile_context
+  from scientific_runtime import run
+  dep={'task_id':'s','role':'leo','kind':'tool','tool':'statistics'}
+  science=run({'revision':9},{'operation':'statistics','parameters':{
+      'method':'normal_z_power_one_sample','planned_sample_size':25,'standardized_effect':0.5,'alpha':0.05}})
+  def validate(stats):
+   result=self.result('statistics',scientific=stats)
+   return compile_context(self.context('mia',[(dep,result)]),[dep])[0]['inputs'][0]['data']
+  self.assertEqual(validate(science),{key:science[key] for key in (
+      'method','planned_sample_size','standardized_effect','alpha','power_estimate','assumed_distribution','limitation')})
+  for changes in ({'p_value':0.01},{'n':25},{'method':'paired_t'},{'planned_sample_size':True},
+                  {'standardized_effect':float('nan')},{'alpha':1},{'power_estimate':True},
+                  {'power_estimate':1.1},{'assumed_distribution':'unrecognized'}):
+   with self.subTest(changes=changes),self.assertRaises(EngineProblem) as error:
+    validate({**science,**changes})
+   self.assertEqual(error.exception.status,409)
+  with self.assertRaises(EngineProblem):
+   validate({key:value for key,value in science.items() if key!='assumed_distribution'})
+
  def test_citation_notices_survive_projection_and_malformed_notices_fail_closed(self):
   from harness_profiles import compile_context
   dep={'task_id':'cite','role':'oliver','kind':'tool','tool':'citation'}
