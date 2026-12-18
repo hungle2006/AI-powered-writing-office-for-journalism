@@ -19,7 +19,17 @@ CREATE TABLE IF NOT EXISTS cloud_resource_reservations (
     window_start_s INTEGER NOT NULL,
     node_id TEXT NOT NULL,
     units INTEGER NOT NULL CHECK (units BETWEEN 1 AND 1000000000),
-    reserved_at_s INTEGER NOT NULL
+    reserved_at_s INTEGER NOT NULL,
+    cleanup_receipt_sha256 TEXT UNIQUE,
+    cleanup_at_s INTEGER,
+    CHECK ((cleanup_receipt_sha256 IS NULL AND cleanup_at_s IS NULL)
+        OR (cleanup_receipt_sha256 IS NOT NULL AND cleanup_at_s IS NOT NULL
+            AND length(cleanup_receipt_sha256) = 64 AND cleanup_at_s >= reserved_at_s))
 ) STRICT;
 CREATE INDEX IF NOT EXISTS cloud_resource_reservations_window
     ON cloud_resource_reservations (pool_id, window_start_s);
+-- One outstanding session for a staged Browser Run account, even across UTC
+-- rollover. Only a confirmed cleanup receipt removes the occupancy, not usage.
+CREATE UNIQUE INDEX IF NOT EXISTS cloud_resource_browser_open
+    ON cloud_resource_reservations (pool_id)
+    WHERE pool_id GLOB 'cloudflare-browser-*' AND cleanup_receipt_sha256 IS NULL;

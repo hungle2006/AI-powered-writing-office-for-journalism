@@ -64,3 +64,37 @@ export async function refreshBrowserRunBudget(db, proof, {
     }
     return {status:'unknown'};
 }
+
+
+// This accepts a server-verified terminal receipt, not a caller-supplied
+// browser status. Never wire it to an untrusted API without independently
+// reconciling the exact provider attempt and checking the durable job claim.
+const RECORD_CLEANUP = `
+UPDATE OR IGNORE cloud_resource_reservations
+SET cleanup_receipt_sha256=?1, cleanup_at_s=?2
+WHERE job_id=?3 AND pool_id=?4 AND node_id=?5
+  AND cleanup_receipt_sha256 IS NULL AND reserved_at_s<=?2
+`;
+
+export async function recordBrowserRunCleanup(db, receipt, {
+    enabled = false, expectedAccount, now = Math.floor(Date.now() / 1000),
+} = {}) {
+    const {accountId, jobId, nodeId, status, receiptSha256} = receipt ?? {};
+    if (enabled !== true || typeof expectedAccount !== 'string' || !ACCOUNT.test(expectedAccount)
+        || accountId !== expectedAccount || !['confirmed_closed','confirmed_no_session'].includes(status)
+        || typeof jobId !== 'string' || !/^[a-f0-9]{64}$/.test(jobId)
+        || typeof nodeId !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(nodeId)
+        || typeof receiptSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(receiptSha256)
+        || !Number.isSafeInteger(now) || now < 0) return 'held';
+    try {
+        const reply = await db.prepare(RECORD_CLEANUP)
+            .bind(receiptSha256, now, jobId, 'cloudflare-browser-' + expectedAccount, nodeId).run();
+        if (reply?.success === true) {
+            if (reply.meta?.changes === 1) return 'recorded';
+            if (reply.meta?.changes === 0) return 'held';
+        }
+    } catch {
+        // No assumed release after a dropped acknowledgement.
+    }
+    return 'unknown';
+}

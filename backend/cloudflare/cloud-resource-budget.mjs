@@ -17,7 +17,7 @@ WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
       SELECT SUM(r.units) FROM cloud_resource_reservations AS r
       WHERE r.pool_id = b.pool_id AND r.window_start_s = b.window_start_s
   ), 0)
-ON CONFLICT (job_id) DO NOTHING
+ON CONFLICT DO NOTHING
 `;
 
 export async function reserveCloudCapacity(db, request, {

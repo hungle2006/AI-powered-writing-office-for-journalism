@@ -12,7 +12,7 @@ import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
 import {reserveCloudCapacity} from '../../backend/cloudflare/cloud-resource-budget.mjs';
-import {refreshBrowserRunBudget} from '../../backend/cloudflare/browser-run-budget.mjs';
+import {refreshBrowserRunBudget,recordBrowserRunCleanup} from '../../backend/cloudflare/browser-run-budget.mjs';
 
 assert.equal(process.argv.length, 3, 'Supply the isolated npm directory (see P1B_BACKGROUND_ACCEPTANCE.md)');
 const local = createRequire(resolve(process.argv[2], 'package.json'));
@@ -99,13 +99,23 @@ try{
  const refreshOpts={enabled:true,expectedAccount:fakeAccount,now:day+11};
  const installed=await refreshBrowserRunBudget(db,proof,refreshOpts);
  assert.equal(installed.status,'refreshed');
- const req={...capacity,jobId:'e'.repeat(64),poolId:installed.poolId,units:9};
+ const req={...capacity,jobId:'e'.repeat(64),poolId:installed.poolId,units:8};
+ const next={...req,jobId:'f'.repeat(64),units:1};
  assert.equal(await reserveCloudCapacity(db,req,refreshOpts),'reserved');
  const refreshed={...proof,observedAt:day+11,usedMillis:0};
  assert.equal((await refreshBrowserRunBudget(db,refreshed,refreshOpts)).status,'refreshed');
- assert.equal(await reserveCloudCapacity(db,{...req,jobId:'f'.repeat(64),units:1},refreshOpts),'held');
  assert.equal((await refreshBrowserRunBudget(db,proof,refreshOpts)).status,'held');
- console.log('PASS isolated Workerd D1 Cloudflare Browser Run Free window: newer proof cannot refill capacity');
+ assert.equal(await reserveCloudCapacity(db,next,refreshOpts),'held');
+ const closure={accountId:fakeAccount,nodeId:req.nodeId,jobId:req.jobId,
+     status:'confirmed_closed',receiptSha256:'7'.repeat(64)};
+ assert.equal(await recordBrowserRunCleanup(db,{...closure,status:'unknown'},refreshOpts),'held');
+ assert.equal(await recordBrowserRunCleanup(db,closure,refreshOpts),'recorded');
+ assert.equal(await reserveCloudCapacity(db,next,refreshOpts),'reserved');
+ assert.equal(await recordBrowserRunCleanup(db,{...closure,jobId:next.jobId},refreshOpts),'held');
+ assert.equal(await recordBrowserRunCleanup(db,{...closure,jobId:next.jobId,
+     receiptSha256:'8'.repeat(64)},refreshOpts),'recorded');
+ assert.equal(await reserveCloudCapacity(db,{...req,jobId:'1'.repeat(64),units:1},refreshOpts),'held');
+ console.log('PASS Workerd D1 Browser Run: exclusive occupancy, verified cleanup, no receipt replay or budget refund');
 
  const liveIndex=await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='workflow_background_live'").first();
  assert.equal(liveIndex.name,'workflow_background_live');

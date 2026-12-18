@@ -21,7 +21,14 @@ proof itself. Missing data, active sessions, a paid plan and prior-day
 observations cannot reserve compute. Refreshes may only shrink the same day's
 local limit; reservations are indivisible and cannot span the reset. The next
 day requires a fresh provider proof, not just a local clock change. No binding,
-credentials, browser calls or Production migration are included.
+credentials, browser calls or Production migration are included. One outstanding
+reservation occupies the Browser Run account until a matching, independently
+verified terminal receipt is recorded. This survives UTC rollover. Unknown
+cleanup, incorrect scope and replayed cleanup receipts do not unblock it.
+Recording cleanup releases only the session slot, never the booked seconds.
+The browser adapter still needs to authenticate the provider receipt against
+the exact durable attempt, close the provider session, and enforce acquisition
+rate limits; the ledger cannot infer those facts.
 
 ## Non-AI admission
 
