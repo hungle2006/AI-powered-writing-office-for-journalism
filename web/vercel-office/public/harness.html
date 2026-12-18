@@ -112,6 +112,13 @@
               <label for="hr-query">Truy vấn nguồn hoặc DOI công khai</label>
               <input id="hr-query" maxlength="255" placeholder="Chỉ gửi ra ngoài khi bạn xác nhận truy vấn này" />
             </div>
+            <div id="hr-knowledge-source-field" hidden>
+              <label for="hr-knowledge-source">Phạm vi tra cứu</label>
+              <select id="hr-knowledge-source" aria-describedby="hr-knowledge-source-note">
+                <option value="">Tất cả nguồn đã lưu</option>
+              </select>
+              <p id="hr-knowledge-source-note">Chỉ tra cứu trong dự án đã chọn. Không gửi truy vấn ra ngoài.</p>
+            </div>
             <div id="hr-assist-inputs" hidden>
               <label for="hr-public-followup">Truy vấn công khai vòng 2 (không bắt buộc)</label>
               <input id="hr-public-followup" maxlength="180" placeholder="Chỉ thực hiện sau vòng 1 và xác nhận riêng" aria-describedby="hr-public-followup-note" />
@@ -355,6 +362,6 @@
       </section>
     </main>
     <script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script>
-    <script type="module" src="./harness-ui.mjs?v=sample-variance-1"></script>
+    <script type="module" src="./harness-ui.mjs?v=knowledge-scope-1"></script>
   </body>
 </html>

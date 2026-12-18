@@ -110,12 +110,30 @@ function renderPlan(){
 }
 let planValid=false;
 function setPlan(nodes){$('background-primary').checked=false;$('plan').value=JSON.stringify(nodes,null,2);planValid=renderPlan()}
+function resetKnowledgeSources(sources=[]){
+ const el=$('knowledge-source');
+ el.replaceChildren(new Option('Tất cả nguồn đã lưu',''));
+ for(const [i,row] of sources.entries()){
+  const id='S'+(i+1),title=(typeof row?.title==='string'&&row.title.trim())||'Nguồn chưa đặt tên';
+  el.add(new Option(id+' · '+title,id));
+ }
+}
+function invalidateKnowledgeDraft(scopedOnly){
+ if(!planValid)return;
+ if(JSON.parse($('plan').value).some(n=>n?.tool==='knowledge'&&(!scopedOnly||n.parameters?.source_ids))){
+  setPlan([]);
+  $('store-consent').checked=false;
+  message('Phạm vi nguồn đã đổi. Tạo lại đề xuất trước khi lưu kế hoạch.');
+ }
+}
 function renderTemplate(){
  const value=$('template').value,label=document.querySelector('label[for=hr-query]');
  const internal=['evidence','knowledge','research'].includes(value);
  $('query-field').hidden=!internal&&!['assisted','native_search','search','citation','ncbi_evidence','render_research'].includes(value);
  label.textContent=internal?'Truy vấn nội bộ dự án':value==='ncbi_evidence'?'PMCID công khai (NCBI)':value==='citation'?'DOI công khai':value==='assisted'?'Truy vấn công khai (nếu cần)':'Truy vấn công khai';
  $('query').placeholder=value==='assisted'&&catalog?.ncbi_evidence===true?'Từ khóa, DOI hoặc pmc-ncbi:PMC9992853':internal?'Chỉ tìm trong dự án đã chọn':'Chỉ gửi ra ngoài sau khi bạn xác nhận';
+ $('knowledge-source-field').hidden=value!=='knowledge';
+ $('knowledge-source').disabled=busy||controlBusy||!project?.sources?.length;
  $('values-field').hidden=value!=='statistics';$('format-field').hidden=value!=='publication';$('engine-field').hidden=value!=='model';
  const method=$('stat-method').value,grouped=['anova','chi_square','fisher_exact','kruskal_wallis','levene_median'].includes(method);
  const power=method==='normal_z_power_one_sample';
@@ -255,7 +273,7 @@ function controls(){
 }
 async function locked(fn){if(busy)return;busy=true;controls();const notice=setTimeout(()=>message('Vẫn đang chờ kết quả; yêu cầu không bị hủy và không tự gửi lại.'),12000);try{await fn();channel?.postMessage({type:'changed'})}catch(e){message(e.message)}finally{clearTimeout(notice);busy=false;controls()}}
 function putProjects(r,chosen){projects=r.projects||[];$('project').replaceChildren(new Option('Chọn dự án',''));for(const p of projects)$('project').add(new Option(p.topic+' · r'+p.revision,p.id));$('project').value=chosen||'';}
-async function chooseProject(){clearPrepared();if(current&&current.project_id!==$('project').value){current=null;clearResult();clearRevision();$('list').value='';render()}project=null;memory=null;memories=[];$('memory-list').replaceChildren(new Option('Ghi nhớ mới',''));$('memory-list').onchange();const id=$('project').value;if(!id){$('project-note').textContent='Tạo và lưu dự án trong Cloud trước khi lập kế hoạch.';return}project=(await api('get',{id})).project;$('project-note').textContent='Phiên bản '+project.revision+' · '+(project.sources?.length||0)+' nguồn đã lưu. Khi dữ liệu đổi, cần lập workflow mới.';await loadMemory();controls()}
+async function chooseProject(){clearPrepared();invalidateKnowledgeDraft(true);resetKnowledgeSources();if(current&&current.project_id!==$('project').value){current=null;clearResult();clearRevision();$('list').value='';render()}project=null;memory=null;memories=[];$('memory-list').replaceChildren(new Option('Ghi nhớ mới',''));$('memory-list').onchange();const id=$('project').value;if(!id){$('project-note').textContent='Tạo và lưu dự án trong Cloud trước khi lập kế hoạch.';return}project=(await api('get',{id})).project;resetKnowledgeSources(project.sources);$('project-note').textContent='Phiên bản '+project.revision+' · '+(project.sources?.length||0)+' nguồn đã lưu. Khi dữ liệu đổi, cần lập workflow mới.';await loadMemory();controls()}
 async function loadMemory(){if(!project)return;memories=(await runtime('memory_list',{project_id:project.id})).memories;$('memory-list').replaceChildren(new Option('Ghi nhớ mới',''));for(const m of memories)$('memory-list').add(new Option(m.title+' · '+m.scope,m.memory_id))}
 function putList({workflows}){
  const list=$('list'),chosen=current?.workflow_id||list.value;
@@ -313,6 +331,10 @@ function summarizeResult(node,result){
    .map(([label,key])=>label+': '+scientific[key]);
   if(Array.isArray(scientific.adjusted_p_values))return 'p-value đã hiệu chỉnh: '+scientific.adjusted_p_values.length+' giá trị · xem chi tiết kết quả để đọc đủ.';
   return metrics.join(' · ');
+ }
+ if(node.tool==='knowledge'&&Array.isArray(scientific?.matches)){
+  const scope=Array.isArray(scientific.source_scope)?'Nguồn '+scientific.source_scope.join(', ')+' · ':'';
+  return scope+(scientific.matches.length?'Đã tìm thấy '+scientific.matches.length+' trích đoạn; chưa kiểm chứng nội dung.':'Không tìm thấy trích đoạn phù hợp.');
  }
  if(node.tool==='native_search'&&Array.isArray(result.native_search?.packet?.sources)){
   const count=result.native_search.packet.sources.length;
@@ -540,6 +562,7 @@ function template(){
   }
  }
  if(['native_search','search','evidence','knowledge','research'].includes(value))params.query=query;
+ if(value==='knowledge'&&$('knowledge-source').value)params.source_ids=[$('knowledge-source').value];
  if(value==='citation')params.doi=query;
  if(['native_search','search','citation'].includes(value))params.approved_public_value=query;
  if(value==='publication')params.format=$('format').value;
@@ -572,6 +595,7 @@ $('list').onchange=()=>locked(async()=>{clearPrepared();clearResult();clearRevis
 function clearRevision(){
  for(const key of ['reason','public','private','values'])$('revision-'+key).value='';
 }
+$('knowledge-source').onchange=()=>{clearPrepared();invalidateKnowledgeDraft(false);controls()};
 $('revision-reason').oninput=controls;
 $('append').onclick=()=>locked(async()=>{
  clearPrepared();const r=await runtime('assisted_append',{workflow_id:current.workflow_id,revision_id:uuid(),version:current.version,consent:true,free:true,reason:$('revision-reason').value.trim(),inputs:{public_value:$('revision-public').value.trim(),project_query:$('revision-private').value.trim(),values:numbers($('revision-values').value)}});

@@ -948,6 +948,25 @@ class Harness(unittest.TestCase):
   self.assertNotIn('"values"',payload)
   self.assertEqual(self.invocations,[])
 
+ def test_knowledge_source_scope_binds_preview_and_owned_revision(self):
+  args={'query':'observations','source_ids':['S1']}
+  def step(p):
+   return {'id':'read','role':'kai','kind':'tool','tool':'knowledge','parameters':p}
+  for invalid in ([], ['S2'], ['S1','S1'], ['S01'], ['https://example.invalid']):
+   with self.subTest(invalid=invalid),self.assertRaises(account.Problem):
+    self.create([step({**args,'source_ids':invalid})])
+  self.create([step(args)])
+  prepared=self.preview('read')
+  self.assertEqual(prepared['preview']['parameters'],args)
+  self.assertIsNone(prepared['preview']['payload'])
+  with self.assertRaises(account.Problem):
+   self.step('read',{**prepared,'input_sha256':'0'*64})
+  receipt=self.step('read',prepared)['workflow']['nodes'][0]['result']['scientific']
+  self.assertEqual(receipt['source_scope'],['S1'])
+  self.assertEqual([row['source_id'] for row in receipt['matches']],['S1'])
+  self.assertFalse(receipt['network_used'])
+  self.assertEqual(self.invocations,[])
+
  def test_saved_knowledge_match_and_abstention_reach_compact_preview_without_inference(self):
   from scientific_knowledge import POLICY
   for query,expected in (('observations',True),('unrepresented term',False)):

@@ -443,8 +443,8 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 60690,
-      "sha1": "5e11791eb080b738645ed948b210e92e786cc3f4"
+      "size": 62161,
+      "sha1": "66101de2208819af233344922b71edb4c68c6854"
     },
     {
       "path": "harness.css",
@@ -453,8 +453,8 @@
     },
     {
       "path": "harness.html",
-      "size": 26751,
-      "sha1": "5683c288cde0d9c66c4160da136d9a57432dbcba"
+      "size": 27218,
+      "sha1": "e35af52d0b7a7e425a30432a6ce5d77cad153127"
     },
     {
       "path": "hybrid-analysis-worker.mjs",

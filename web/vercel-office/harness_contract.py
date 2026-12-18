@@ -2,7 +2,7 @@
 import re,uuid
 from office_canonical_json import text as encoded, sha256 as digest
 from agent_registry import ROLE_IDS,ROLE_INSTRUCTIONS
-from scientific_runtime import EngineProblem,descriptive_variance_requested
+from scientific_runtime import EngineProblem,descriptive_variance_requested,validate_knowledge_source_ids
 SCHEMA='office.harness.v1'
 STATES=('idle','planning','queued','waiting_approval','retrieving','researching','reading','analyzing','computing','writing','reviewing','waiting_dependency','paused','retryable_error','failed','cancelled','completed')
 ACTIVE=('retrieving','researching','reading','analyzing','computing','writing','reviewing')
@@ -11,7 +11,7 @@ TOOL_ROLES={
  'citation':('oliver','kai','hugo','iris'),'statistics':('leo','noah','hugo'),
  'knowledge':ROLE_IDS,'review':('atlas','kai','eva','emma','luna','hugo','iris'),
  'publication':('luna','iris')}
-PARAMS={'native_search':{'query','limit','approved_public_value'},'search':{'query','limit','registry','approved_public_value'},'citation':{'doi','approved_public_value'},'evidence':{'query','pmcid','approved_public_value','section_start','section_count','expected_document_sha256','pmc_provider','approved_destination'},'knowledge':{'query'},'statistics':{'method','values','paired_values','x','y','groups','observed','expected','mu','alpha','planned_sample_size','standardized_effect','include_variance'},'review':set(),'publication':{'format'}}
+PARAMS={'native_search':{'query','limit','approved_public_value'},'search':{'query','limit','registry','approved_public_value'},'citation':{'doi','approved_public_value'},'evidence':{'query','pmcid','approved_public_value','section_start','section_count','expected_document_sha256','pmc_provider','approved_destination'},'knowledge':{'query','source_ids'},'statistics':{'method','values','paired_values','x','y','groups','observed','expected','mu','alpha','planned_sample_size','standardized_effect','include_variance'},'review':set(),'publication':{'format'}}
 PHASE={'native_search':'researching','search':'researching','citation':'retrieving','evidence':'reading','knowledge':'retrieving','statistics':'computing','review':'reviewing','publication':'writing'}
 ROLE_PHASE={'atlas':'planning','sofia':'researching','leo':'analyzing','noah':'analyzing','oliver':'reviewing','kai':'reviewing','mia':'writing','eva':'reviewing','emma':'writing','luna':'writing','hugo':'reviewing','iris':'writing'}
 def require(ok,message,status=400):
@@ -38,6 +38,9 @@ def public_tools():
   properties={k:{'type':'array' if k in ('values','paired_values','x','y','groups','observed','expected') else 'integer' if k in ('limit','section_start','section_count','planned_sample_size') else 'number' if k in ('mu','alpha','standardized_effect') else 'string'} for k in sorted(PARAMS[name])}
   required={'native_search':['query','approved_public_value'],'search':['query','approved_public_value'],'citation':['doi','approved_public_value'],'knowledge':['query'],'statistics':['values']}.get(name,[])
   out.append({'tool_id':name,'version':'1','description':'Approved public index snapshots through the existing Native Search gateway; not whole-web or fact verification' if name=='native_search' else 'Existing bounded scientific '+name+' operation; results require review','input_schema':{'type':'object','properties':properties,'additionalProperties':False,'required':required if name!='statistics' else []},'output_schema':{'type':'object','required':['schema','operation','llm_calls','ai_tokens']},'roles':list(roles),'max_input_bytes':20000,'max_output_bytes':64000,'timeout_seconds':12 if name in ('search','citation') else 30 if name=='evidence' else 20,'estimated_ai_tokens':0,'estimated_cost':'no LLM; existing infrastructure usage, not a billing guarantee','confirmation':'exact_preview_and_public_value_for_network','availability':'owner_scoped_native_gateway' if name=='native_search' else 'scientific_runtime','error_policy':'hold; never replay ambiguous network requests'})
+  if name=='knowledge':
+   properties['source_ids']={'type':'array','minItems':1,'maxItems':12,'uniqueItems':True,
+                             'items':{'type':'string','pattern':r'^S(?:[1-9]|1[0-2])$'}}
   if name=='statistics':
    properties['include_variance']={'type':'boolean','description':'Include sample variance (n−1 denominator); descriptive method only.'}
   if name=='evidence':
@@ -54,6 +57,8 @@ def public_tools():
 def parameters(role,tool,data):
  require(tool in TOOL_ROLES and role in TOOL_ROLES[tool],'Agent is not allowed to call this tool',403)
  require(isinstance(data,dict) and set(data)<=PARAMS[tool] and len(encoded(data).encode())<=20000,'Invalid tool parameters')
+ if tool=='knowledge' and 'source_ids' in data:
+  validate_knowledge_source_ids(data['source_ids'])
  if tool=='statistics':
   descriptive_variance_requested(data)
   if data.get('method')=='normal_z_power_one_sample':
