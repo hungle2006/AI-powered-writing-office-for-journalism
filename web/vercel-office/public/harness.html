@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#10182A" />
     <title>Điều phối Harness · AI Writing Office</title>
-    <link rel="stylesheet" href="./harness.css?v=workspace-layout-2" />
+    <link rel="stylesheet" href="./harness.css?v=free-runtime-1" />
     <link rel="stylesheet" href="./office-navigation.css?v=quiet-rail-1" />
 <link rel="stylesheet" href="./studio-shell.css?v=1">
 <link rel="stylesheet" href="./studio-editorial.css?v=4">
@@ -75,6 +75,11 @@
               <h2 id="hr-title-plan" tabindex="-1">Lập kế hoạch</h2>
               <p>Chọn dự án và mục tiêu. Tạo đề xuất không tự chạy các bước.</p>
             </header>
+            <details id="hr-free-runtime" class="harness-free-runtime">
+              <summary>Hạ tầng Free Only</summary>
+              <p>Chỉ hiển thị cấu hình của tài khoản. Không đo máy đang chạy, hạn mức còn lại hay chi phí thực tế.</p>
+              <ul id="hr-free-runtime-rows"></ul>
+            </details>
             <div class="harness-form-grid">
             <div><label for="hr-project">Dự án đã lưu</label>
             <select id="hr-project">
@@ -350,6 +355,6 @@
       </section>
     </main>
     <script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script>
-    <script type="module" src="./harness-ui.mjs?v=crossref-notices-1"></script>
+    <script type="module" src="./harness-ui.mjs?v=free-runtime-1"></script>
   </body>
 </html>

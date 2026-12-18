@@ -34,7 +34,7 @@ const server = createServer(async (req, res) => {
   if (d.action === 'ai_account_harness_memory_list') return reply(200,{memories:[]});
   if (d.action === 'ai_account_decision_status') return reply(200,{});
   if (d.action === 'ai_account_harness_list') return reply(200,{workflows:[]});
-  if (d.action === 'ai_account_harness_catalog') return reply(200,{enabled:true,roles:[],tools:[]});
+  if (d.action === 'ai_account_harness_catalog') return reply(200,{enabled:true,render_arxiv:true,roles:[],tools:[]});
   if (d.action === 'ai_account_harness_get' && d.workflow_id === id)
    return reply(200,{workflow:{workflow_id:id,project_id:project.id,project_revision:1,goal:'Workflow fixture 17:00',state:'completed',
     control:'completed',priority:0,progress:{completed:0,total:0},nodes:[],events:[]}});
@@ -68,6 +68,7 @@ try {
  };
  await page.goto(origin+'/harness.html?workflow='+id);
  await entry.waitFor({state:'visible'});
+ assert.equal(await page.locator('#hr-free-runtime').isVisible(),false);
  assert.equal(await entry.getAttribute('href'),'./cloud.html#resume-workflow='+id);
  await entry.click();
  await page.locator('#google-login').waitFor({state:'visible'});
@@ -87,6 +88,10 @@ try {
  assert.equal(new URL(page.url()).searchParams.get('workflow'),id);
  assert.equal(calls.filter(c=>c.action==='ai_account_harness_get'&&c.workflow===id&&c.signedIn).length,1);
  await page.locator('#hr-progress').filter({hasText:'Workflow fixture 17:00'}).waitFor({state:'visible'});
+ await page.getByRole('button',{name:'Lập kế hoạch',exact:true}).click();
+ await page.locator('#hr-free-runtime > summary').click();
+ assert.match(await page.locator('#hr-free-runtime-rows').innerText(),/Render Free.*Đã cấu hình tìm arXiv/s);
+ assert.equal(await page.locator('#hr-free-runtime-rows').locator('a,button').count(),0);
  await page.goto(origin+'/cloud.html');
  assert.equal(await resume.isVisible(),false);
  await page.goto(origin+'/cloud.html#resume-workflow=https://example.invalid/');

@@ -108,3 +108,22 @@ export function describeStreamFailure(node){
   'Gemini trả lỗi trong luồng. Biên nhận không có mã lỗi gốc. ';
  return open+error+'Bản nháp chưa hoàn tất; không tự gửi lại.';
 }
+
+// This reflects only the authenticated catalogue, not platform health or quota.
+// No start/stop, fallback, health check, or billing action is available here.
+export function freeRuntimeRows(catalogue) {
+ return [
+  {label:'Cloudflare Workers / D1', state:catalogue?.enabled===true?'Đã bật điều phối':'Chưa bật điều phối',
+   detail:catalogue?.background_model_primary_only===true
+    ?'Lưu trạng thái và checkpoint. Bước AI chạy nền vẫn cần duyệt chính xác.'
+    :'Lưu trạng thái và checkpoint. Cấu hình hiện tại chưa cho phép bước AI chạy nền.'},
+  {label:'Render Free', state:catalogue?.render_arxiv===true?'Đã cấu hình tìm arXiv':'Chưa bật cho tài khoản',
+   detail:'Chỉ tìm tài liệu arXiv theo truy vấn đã duyệt. Không mở trình duyệt và không tự chuyển nguồn.'},
+  {label:'Cloudflare Browser Run', state:'Chưa nối vào Harness',
+   detail:'Không dùng cho các tác vụ hiện tại. Hạn mức và kết quả truy cập chưa được xác minh tại đây.'},
+  {label:'Modal Jeeves', state:'Không tự dùng trong Free Only',
+   detail:'Chỉ tư vấn quyết định khi có phê duyệt riêng. Không phải trình duyệt hoặc đường dự phòng.'},
+  {label:'Northflank', state:'Bản thử nghiệm chưa nối',
+   detail:'Không khởi động từ Harness. Không tự thêm phương thức thanh toán hay tài nguyên.'},
+ ];
+}

@@ -438,23 +438,23 @@
     },
     {
       "path": "harness-state.mjs",
-      "size": 7645,
-      "sha1": "953679ab0a623b15e7914390d58c37ba49bb4f31"
+      "size": 9104,
+      "sha1": "6c4dccad06e40ec64a41c8c427ab626e3ddee820"
     },
     {
       "path": "harness-ui.mjs",
-      "size": 60347,
-      "sha1": "ba9a2066de231d1aefa324906015a642a45192b5"
+      "size": 60612,
+      "sha1": "0b46853b38f243e404290f732f125d47f7a2f649"
     },
     {
       "path": "harness.css",
-      "size": 25151,
-      "sha1": "a682dbc0c78e5fe7b58c00ba4df3a5f67d3f081c"
+      "size": 25772,
+      "sha1": "e1959de853f067f6f69b4ca4179c6ff02dcbc55a"
     },
     {
       "path": "harness.html",
-      "size": 26405,
-      "sha1": "37d03149b86d698c75d84077a0f37b450729cbf6"
+      "size": 26748,
+      "sha1": "b5d1561bc9ebd8e27123fdec1f584a440b9d57d5"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
