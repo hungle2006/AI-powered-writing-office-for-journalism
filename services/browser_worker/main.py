@@ -9,21 +9,38 @@ app = FastAPI()
 lock = asyncio.Lock()
 key = os.environ.get("BROWSER_API_KEY", "")
 # Explicit host allowlist; production also requires network-level egress isolation.
-hosts = set(os.environ.get("BROWSER_ALLOWED_HOSTS", "example.com").lower().split(","))
+hosts = {host.strip().lower() for host in os.environ.get("BROWSER_ALLOWED_HOSTS", "").split(",") if host.strip()}
+pilot_configured = (
+    os.environ.get("BROWSER_PILOT_ENABLED") == "1"
+    and len(key) >= 32 and key.isascii() and key.isprintable() and not any(c.isspace() for c in key)
+    and bool(hosts)
+)
+expected_authorization = f"Bearer {key}".encode()
+
+
 def allowed(url):
-    p = urlsplit(url)
-    return p.scheme == "https" and p.hostname in hosts and not p.username and not p.password and p.port in (None, 443)
+    try:
+        p = urlsplit(url)
+        return (
+            p.scheme == "https" and p.hostname in hosts
+            and p.username is None and p.password is None and p.port in (None, 443)
+        )
+    except ValueError:
+        return False
 
 class Request(BaseModel):
     url: str
 
 @app.get("/health")
 async def health():
-    return {"ready": bool(key), "busy": lock.locked()}
+    # This means configuration is present, not that Chromium or its network was verified.
+    return {"ready": pilot_configured, "busy": lock.locked()}
 
 @app.post("/browse")
 async def browse(req: Request, authorization: str = Header(default="")):
-    if not key or not secrets.compare_digest(authorization, "Bearer " + key):
+    if not pilot_configured:
+        raise HTTPException(503, "Browser pilot disabled or not configured")
+    if not secrets.compare_digest(authorization.encode(), expected_authorization):
         raise HTTPException(401)
     if not allowed(req.url):
         raise HTTPException(403, "Host not allowed")
@@ -35,11 +52,7 @@ async def browse(req: Request, authorization: str = Header(default="")):
             try:
                 context = await browser.new_context(service_workers="block", accept_downloads=False)
                 async def route(r):
-                    try:
-                        ok = allowed(r.request.url)
-                    except ValueError:
-                        ok = False
-                    if ok:
+                    if allowed(r.request.url):
                         await r.continue_()
                     else:
                         await r.abort()

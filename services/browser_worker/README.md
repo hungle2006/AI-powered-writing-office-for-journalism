@@ -1,3 +1,19 @@
 # Northflank browser pilot
-Combined service, build context /services/browser_worker, Dockerfile /services/browser_worker/Dockerfile. Port 8080 HTTP. Set BROWSER_API_KEY to a strong secret and BROWSER_ALLOWED_HOSTS to explicit trusted HTTPS hostnames. Start with example.com. GET /health; POST /browse with Authorization: Bearer <secret> and JSON {"url":"https://example.com/"}.
-One browser at a time, closed after each request. Container scaling is NOT implemented; external Harness must control Northflank lifecycle. No paid upgrades. Verify free CPU/RAM, billing, egress isolation, browser sandbox and real smoke test before exposing publicly. No live screen or agent interaction yet. Pilot only; do not deploy to production.
+
+Disabled by default. Keep this service out of Production and do not expose it
+publicly. The Vercel release does not deploy or enable this container.
+
+Only in an isolated test environment, set `BROWSER_PILOT_ENABLED=1`, a randomly
+generated `BROWSER_API_KEY` of at least 32 printable ASCII characters without
+whitespace, and an explicit comma-separated `BROWSER_ALLOWED_HOSTS`.
+`GET /health` reports configuration only, not whether Chromium, isolation or
+egress passed verification. Disabled or incomplete configuration makes
+`POST /browse` unavailable (503) without starting Chromium.
+
+One browser at a time, closed after each request. Container scaling and Harness
+integration are not implemented. Before considering any live integration, verify
+free CPU/RAM, billing, enforced network-level egress isolation, browser sandbox
+and a real smoke test. An application host allowlist is not an isolation boundary.
+
+Run offline HTTP gate checks: `python -m unittest discover -s services/browser_worker`
+with the service requirements and `httpx` installed.
