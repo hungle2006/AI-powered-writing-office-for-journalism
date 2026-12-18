@@ -882,6 +882,19 @@ class ScientificRuntimeTests(unittest.TestCase):
         ])
         self.assertFalse(result["network_used"])
 
+    def test_latex_disables_typographic_replacements_for_literal_manuscripts(self):
+        import base64
+
+        draft = "Dữ liệu: 74--75. \"Trích dẫn\" `` '' [S1], DOI: 10.1234/a--b; & 5%."
+        self.project["draft"] = draft
+        result = self.invoke("publication", format="latex")
+        tex = base64.b64decode(result["content_base64"], validate=True).decode()
+        preamble, body = tex.split(r"\begin{document}", 1)
+        self.assertIn(r"\defaultfontfeatures[\rmfamily]{}", preamble)
+        self.assertIn(r"\setmainfont{Latin Modern Roman}", preamble)
+        self.assertIn(draft.replace("&", r"\&").replace("%", r"\%") + r"\par", body)
+        self.assertFalse(result["network_used"])
+
     def test_advanced_statistics_and_exports(self):
         import base64,io,zipfile
         self.assertEqual(self.invoke("statistics",method="paired_sign",values=[1,2,3,4],paired_values=[2,3,4,5])["p_value"],0.125)
