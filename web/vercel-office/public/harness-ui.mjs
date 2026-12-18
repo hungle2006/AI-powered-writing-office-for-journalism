@@ -1,7 +1,7 @@
 import {takeHarnessGoal} from './harness-entry.mjs?v=1';
 import {renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=revision-paragraph-ids-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
-import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel} from './harness-state.mjs?v=workflow-option-1';
+import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure} from './harness-state.mjs?v=stream-failure-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
@@ -368,7 +368,7 @@ function showResult(node){
  const hasReview=showCitationReview(node,result,isDraft);
  const hasExcerpts=node.state==='completed'&&renderSavedExcerpts($('saved-excerpts-content'),node.tool,result);
  $('saved-excerpts').hidden=!hasExcerpts;
- $('result-summary').textContent=summarizeResult(node,result)||
+ $('result-summary').textContent=describeStreamFailure(node)||summarizeResult(node,result)||
   (hasExcerpts?'Chỉ đối chiếu nguồn đã lưu, chưa kiểm chứng nội dung.':
    node.state==='completed'&&node.tool==='review'&&hasReview
    ?'Đối chiếu đã lưu. Bản nháp vẫn cần người duyệt.':stateLabel(node.state));

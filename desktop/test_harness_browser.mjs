@@ -646,6 +646,22 @@ try{
    }finally{await secondContext.close()}
 
   }
+  // A saved in-stream failure is a read-only diagnostic even though headers were HTTP 200.
+  if(!process.env.HARNESS_PERF_EXPECT_BASELINE){
+   wf={...wf,state:'retryable_error',control:'queued',progress:{completed:0,total:1},
+    nodes:[{task_id:'draft',role:'mia',kind:'model',state:'retryable_error',version:4,attempts:1,error_code:'stream_error',
+     input:{id:'draft',deps:[],priority:0,route:{primary:{provider:'Google Gemini',model:'fixture'}}},events:[],
+     result:{diagnostic:{provider:'Google Gemini',code:'stream_error',http_status:200,stream_error_http_code:503,stream_error_status:'UNAVAILABLE'}}}]};
+   const beforeStream=executed;
+   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await waitForHarness();
+   await page.locator('#hr-nodes').getByRole('button',{name:'Xem checkpoint'}).click();
+   assert.match(await page.locator('#hr-result-summary').innerText(),/HTTP 200 chỉ xác nhận đã mở luồng/);
+   assert.match(await page.locator('#hr-result-summary').innerText(),/HTTP 503 · UNAVAILABLE/);
+   assert.match(await page.locator('#hr-result-summary').innerText(),/không tự gửi lại/);
+   assert.equal(await page.locator('#hr-result-data').isVisible(),false);
+   assert.equal(await page.locator('#hr-nodes').getByRole('button',{name:'Xem dữ liệu bước'}).isEnabled(),false);
+   assert.equal(executed,beforeStream);assert.equal(adviceExecuted,1);
+  }
   assistedEnabled=false;await page.goto(origin+'/harness.html');await waitForHarness();assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
   for(const pane of [plan,follow,memoryPane]){
    await pane.click();
