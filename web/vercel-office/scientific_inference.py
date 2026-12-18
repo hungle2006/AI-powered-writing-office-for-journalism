@@ -141,7 +141,14 @@ def infer(data,sample):
         require(se>0 and math.isfinite(df),"Zero or invalid standard error")
         t=diff/se
         require(math.isfinite(t),"Numerical range exceeded")
-        p=tail_beta(df/2,0.5,1/(1+(t/math.sqrt(df))**2))
+        squared=(t/math.sqrt(df))**2
+        if squared<1e-6:
+            # When t is near zero, 1/(1+squared) loses precision and can
+            # round to exactly 1. Evaluate the complementary beta form at
+            # the small argument instead; preserve the far-tail path.
+            p=1-tail_beta(0.5,df/2,squared/(1+squared))
+        else:
+            p=tail_beta(df/2,0.5,1/(1+squared))
         return finite({"method":method+"_two_sided","mean_difference_y_minus_x":diff,"t":t,"df":df,"p_value":p,"limitation":notice+" No causal conclusion."})
     except (ArithmeticError,statistics.StatisticsError):
         raise EngineProblem(422,"Numerically degenerate sample") from None

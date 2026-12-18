@@ -16,6 +16,13 @@ Baseline: 7a499e1cb98fc05ac37e2cdce0e19532bf8ee217. The existing Statistical Eng
 
 Existing methods are retained: descriptive, paired sign, Pearson, linear regression, paired t, Welch t, ANOVA, chi-square. Cloud and Harness expose explicit method selection; Harness accepts the established paired_values input rather than requiring an unrelated field. The role context compiler preserves Kruskal–Wallis aggregate output and the existing Wilcoxon W, rank sums and pair counts, without raw sample values. All calculations are candidate results subject to scientific review. No algorithm chooses a study design or a test automatically. No output token budget is changed.
 
+For paired and Welch t tests, when the test statistic is near zero, the
+complementary incomplete-beta form uses a small argument instead of rounding
+an argument near one. The far-tail calculation and output schema are unchanged.
+Older saved outputs are not rewritten; offline replay can flag a numerical
+difference for review. Reference: [SciPy paired t test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_rel.html)
+and [SciPy independent Welch t test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_ind.html).
+
 Tests: fixed numerical reference cases, ties, zero cells, invalid/degenerate input, bounded samples, exact-approved Harness execution and context preservation. CI results and live deployment must be checked separately.
 
 Not implemented in this increment: normality testing, logistic regression, bootstrap, meta-analysis, other retrieval algorithms and targeted revision. Existing BM25/validation/coordination functionality should not be duplicated. Require justified use cases, numerical references and existing approval contracts for further additions.

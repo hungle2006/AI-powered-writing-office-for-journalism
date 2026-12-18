@@ -816,6 +816,43 @@ class ScientificRuntimeTests(unittest.TestCase):
             r=self.invoke("search",registry="openalex",query="AI",approved_public_value="AI")
             self.assertEqual(r["records"][0]["year"],2025)
             self.assertNotIn("test-key",str(r))
+    def test_t_tests_preserve_near_one_probability(self):
+        # Independent SciPy ttest_rel and ttest_ind(equal_var=False) fixtures.
+        values = [0.0, 0.0, 0.0, 0.0]
+        cases = [
+            ([-1.0, 1.0, -2.0, 2.0], 1.0),
+            ([-1.0, 1.0, -2.0, 2.00000001], 0.9999999979868315),
+            ([-1.0, 1.0, -2.0, 1.99999999], 0.9999999979868315),
+        ]
+        for method in ("paired_t", "welch_t"):
+            for paired, expected in cases:
+                with self.subTest(method=method, paired=paired):
+                    result = self.invoke("statistics", method=method, values=values,
+                                         paired_values=paired)
+                    self.assertAlmostEqual(result["p_value"], expected, places=14)
+                    self.assertFalse(result["network_used"])
+                    if expected < 1:
+                        self.assertLess(result["p_value"], 1)
+
+    def test_saved_near_one_t_test_mismatch_is_read_only(self):
+        from scientific_factory import reconcile_statistics
+
+        parameters = {"method": "paired_t", "values": [0, 0, 0, 0],
+                      "paired_values": [-1, 1, -2, 2.00000001]}
+        current = self.invoke("statistics", **parameters)
+        saved = {**current, "p_value": 1.0}
+        node = {"task_id": "stats", "kind": "tool", "tool": "statistics",
+                "state": "completed", "version": 1, "input": {"parameters": parameters},
+                "result": {"schema": "office.harness-result.v1",
+                           "provider_outcome": "completed", "scientific": saved}}
+        workflow = {"project_revision": self.project["revision"], "nodes": [node]}
+        draft = {"input": {"deps": ["stats"]}}
+        check = reconcile_statistics(workflow, draft)
+        self.assertEqual(check["status"], "FAIL")
+        self.assertEqual(check["receipt"]["differing_fields"], ["p_value"])
+        self.assertEqual(node["result"]["scientific"]["p_value"], 1.0)
+        self.assertEqual(node["version"], 1)
+
     def test_inference_reference_values(self):
         cases=[
           ("paired_t",{"values":[1,2,3,4,5],"paired_values":[2,4,4,5,8]},0.016130089900092546),
