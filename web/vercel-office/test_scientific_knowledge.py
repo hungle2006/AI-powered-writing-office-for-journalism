@@ -143,6 +143,31 @@ class KnowledgeRelevanceTests(unittest.TestCase):
                 KnowledgePassageTests().assert_receipt(hits[0], exact)
                 self.assertEqual(retrieve_passages([("S2", "", distractor)], query), [])
 
+    def test_scientific_notation_requires_one_complete_literal(self):
+        cases = [
+            ("threshold 1e-6", "Ngưỡng threshold: 1e-6.", "Threshold labels were 1e and 6."),
+            ("estimate −.5E−3", "Estimate was −.5E−3.", "Estimate codes were 5e and 3."),
+            ("response 2.4e+3%", "Response was 2.4e+3 percent.", "Response values: 2% and code 4e and 3."),
+            ("estimate 1e-6 – 2e-6", "Estimate was 1e-6 – 2e-6.", "Estimates: 1e-6 and 2e-6, reported separately."),
+        ]
+        for query, exact, distractor in cases:
+            with self.subTest(query=query):
+                hits = retrieve_passages([("S2", "", distractor), ("S1", "", exact)], query)
+                self.assertEqual([h["source_id"] for h in hits], ["S1"])
+                KnowledgePassageTests().assert_receipt(hits[0], exact)
+
+    def test_rejects_partial_and_malformed_exponent_values(self):
+        for query, text in [
+            ("threshold 1e-6", "Threshold was 1e-60; label 6."),
+            ("threshold 1e-6", "Threshold was 1e-6.5; label 6."),
+            ("threshold 1e-6", "Threshold was 1e-6x; label 6."),
+            ("threshold 6", "Threshold was 1e-6."),
+            ("threshold 1", "Threshold was 1e-6."),
+            ("response 2.4e+3%", "Response was 2.4e+3 percentage points."),
+        ]:
+            with self.subTest(query=query, text=text):
+                self.assertEqual(retrieve_passages([("S1", "", text)], query), [])
+
     def test_unsigned_integer_is_not_a_fragment_of_another_number(self):
         cases = [
             ("temperature 12", "Temperature was 12.", "Temperature was −12."),
