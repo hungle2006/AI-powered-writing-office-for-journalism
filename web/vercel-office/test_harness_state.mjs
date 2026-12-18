@@ -150,3 +150,9 @@ test('Free Only configuration rows never infer platform health or paid fallback'
  assert.deepEqual(live.slice(2),unknown.slice(2));
  assert.ok(live.every(row=>!('url' in row)&&!('dispatch' in row)&&!('remaining' in row)));
 });
+
+test('maintenance is distinct and cannot look like provider health',()=>{
+ const modal=freeRuntimeRows({modal_maintenance:true,modalEnabled:true}).find(row=>row.label==='Modal Jeeves');
+ assert.equal(modal.state,'Đang bảo trì');
+ assert.match(modal.detail,/Không gọi/);
+});

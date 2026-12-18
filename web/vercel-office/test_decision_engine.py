@@ -28,6 +28,30 @@ class Decision(unittest.TestCase):
  def test_legacy_status_reports_disabled_and_modal_model(self):
   r=dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,ENV,lambda:NOW)
   self.assertFalse(r["jevEnabled"]);self.assertEqual(r["model"],engine.modal_decision.MODEL)
+ def test_modal_maintenance_is_read_only_and_precedes_reservation(self):
+  env={"OFFICE_DECISION_SEMANTIC_ENABLED":"1","OFFICE_DECISIONS_ENABLED":"1","OFFICE_HARNESS_ENABLED":"1",
+       "OFFICE_MODAL_ENABLED":"1","OFFICE_MODAL_COST_APPROVED":"1"}
+  def bridge(action,**kw):
+   return {"decisions":[]} if action=="ai_decision_list" else self.bridge(action,**kw)
+  with patch.object(engine.modal_decision,"readiness",return_value="ready") as provider_ready, \
+       patch.object(engine.modal_decision,"decide",return_value=engine.recommendation("standard","modal")) as send, \
+       patch("decision_store.store_context",return_value=None) as reserve:
+   status=dispatch_account({"action":"ai_account_decision_status"},"fixture",bridge,env,lambda:NOW)
+   self.assertEqual(status["modalStatus"],"maintenance")
+   self.assertFalse(status["modalEnabled"])
+   for protocol in (None,engine.PROTOCOL):
+    with self.subTest(protocol=protocol),self.assertRaises(Problem) as denied:
+     self.run_decision(env,engine="modal",modal_consent=True,free=False,save_decision=True,protocol=protocol)
+    self.assertEqual(denied.exception.status,503)
+   catalogue=dispatch_account({"action":"ai_account_harness_catalog"},"fixture",bridge,env,lambda:NOW)
+   self.assertTrue(catalogue["modal_maintenance"])
+   harness={"action":"ai_account_harness_plan","expected_owner":OWNER,"goal":"Viết bài báo khoa học",
+            "engine":"modal","request_id":REQ,"modal_consent":True,"free":False}
+   with self.assertRaises(Problem) as denied:dispatch_account(harness,"fixture",bridge,env,lambda:NOW)
+   self.assertEqual(denied.exception.status,503)
+   provider_ready.assert_not_called();send.assert_not_called();reserve.assert_not_called()
+   self.assertEqual(self.run_decision(env)["source"],"local")
+
  def test_vietnamese_editing_and_citation_cues(self):
   for goal in ("Đổi tiêu đề cho gọn","Rút gọn đoạn mở bài, không cần nghiên cứu thêm","Viết lại lời mở đầu cho gọn","Rewrite this paragraph without further research"):
    with self.subTest(goal=goal):
