@@ -118,7 +118,17 @@ def export_draft(draft,fmt):
         except (OSError,ValueError,RuntimeError):raise EngineProblem(422,"PDF rendering failed; use HTML or DOCX") from None
     elif fmt=="latex":
         mapping={"\\":r"\textbackslash{}", "{":r"\{","}":r"\}","$":r"\$","&":r"\&","#":r"\#","%":r"\%","_":r"\_","^":r"\textasciicircum{}","~":r"\textasciitilde{}"}
-        raw=("\\documentclass{article}\n\\usepackage{fontspec}\n\\begin{document}\n"+"".join(mapping.get(c,c) for c in draft)+"\n\\end{document}\n").encode()
+        # TeX folds a single newline into a space. Emit explicit paragraph
+        # boundaries and blank-line spacing, without interpreting Markdown.
+        lines = draft.replace("\r\n", "\n").replace("\r", "\n").removesuffix("\n").split("\n")
+        body = "\n".join(
+            "".join(mapping.get(c, c) for c in line) + r"\par" if line.strip()
+            else r"\vspace{\baselineskip}"
+            for line in lines
+        )
+        raw = ("\\documentclass{article}\n\\usepackage{fontspec}\n"
+               "\\setlength{\\parindent}{0pt}\n\\begin{document}\n"
+               + body + "\n\\end{document}\n").encode()
         name="manuscript-draft.tex";mime="application/x-tex"
     elif fmt=="html":
         raw=('<!doctype html><html lang="vi"><meta charset="utf-8"><title>Manuscript draft</title><style>body{font:12pt Georgia,serif;margin:2cm}article{white-space:pre-wrap;overflow-wrap:anywhere}</style><article>'+escape(draft)+'</article></html>').encode()
