@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {registry,plan} from './core.mjs';
+const now=100;
+const states={'modal-01':{enabled:true,healthy:true,busy:false},'modal-02':{enabled:true,healthy:true,busy:false},'codespaces-01':{enabled:true,healthy:true,busy:false}};
+const quota={hardStopVerified:true,validUntil:200,remaining:2};
+test('ten nodes, disabled by default',()=>{assert.equal(registry.length,10);assert.equal(plan({capability:'browser'}).status,'wait')});
+test('shared provider quota',()=>{assert.deepEqual(plan({capability:'browser'},states,{modal:quota},now).candidates,['modal-01','modal-02']);assert.equal(plan({capability:'browser',units:3},states,{modal:quota},now).status,'wait')});
+test('stale or unverified quota blocks',()=>{assert.equal(plan({capability:'browser'},states,{modal:{...quota,validUntil:100}},now).status,'wait');assert.equal(plan({capability:'browser'},states,{modal:{...quota,hardStopVerified:false}},now).status,'wait')});
+test('codespaces development only',()=>{assert.equal(plan({capability:'development'},states,{codespaces:quota},now).status,'wait');assert.equal(plan({capability:'development',production:false},states,{codespaces:quota},now).status,'candidate')});
