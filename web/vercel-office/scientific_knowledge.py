@@ -11,7 +11,7 @@ import re
 import unicodedata
 from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v10"
+POLICY = "office.knowledge-passage-bm25.v11"
 MAX_PASSAGE = 500
 # Query admission is bounded to 180 Unicode characters by scientific_runtime.
 # Retain complete words across windows so a searchable phrase is not lost at a seam.
@@ -218,6 +218,7 @@ def retrieve_passages(sources, query):
     doc_freq = Counter()
     count = total_length = 0
     for index, (source_id, title, text) in enumerate(sources):
+        seen_passages = set()
         title_terms = term_set.intersection(_features(title))
         # Parse before windowing: neither part of a split compound nor
         # the "percent" portion of "percent points" is a complete witness.
@@ -240,6 +241,13 @@ def retrieve_passages(sources, query):
                     and _contains_mentions(number_mentions, exact_numbers, start, end)
                     and _contains_mentions(rate_mentions, required_rates, start, end)
                     and not _missing_measurement(passage, term_set, seeking_absence, " ".join(raw_tokens))):
+                # Identical eligible text in one source has the same BM25
+                # score. Keep its earliest valid receipt, not copies that can
+                # crowd out other evidence. Corpus statistics and other source
+                # identities stay unchanged.
+                if passage in seen_passages:
+                    continue
+                seen_passages.add(passage)
                 matches.append((index, source_id, title, title_terms, text, start, end,
                                 len(tokens), matched))
     if not matches:
