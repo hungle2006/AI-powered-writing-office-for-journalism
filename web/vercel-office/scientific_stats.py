@@ -153,7 +153,8 @@ def additional_statistics(data):
         pooled = math.sqrt(math.fsum(((len(x)-1)*statistics.variance(x),
                                      (len(y)-1)*statistics.variance(y)))/(len(x)+len(y)-2))
         require(pooled > 0, "Zero pooled sample deviation")
-        effect = (statistics.mean(y)-statistics.mean(x))/pooled
+        from scientific_inference import independent_mean_difference
+        effect = independent_mean_difference(x, y) / pooled
         require(math.isfinite(effect), "Numerical range exceeded")
     except (ArithmeticError, statistics.StatisticsError):
         require(False, "Numerically degenerate sample")

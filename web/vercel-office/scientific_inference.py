@@ -67,6 +67,14 @@ def _precision_origin(low, high):
     return low if magnitude and high - low <= math.ldexp(magnitude, -26) else 0
 
 
+def independent_mean_difference(x, y):
+    """Return mean(y) minus mean(x) without rounding a shared large offset."""
+    origin = _precision_origin(min(min(x), min(y)), max(max(x), max(y)))
+    if origin:
+        return statistics.mean(v - origin for v in y) - statistics.mean(v - origin for v in x)
+    return statistics.mean(y) - statistics.mean(x)
+
+
 def group_f(groups):
     origin = _precision_origin(min(map(min, groups)), max(map(max, groups)))
     if origin:
@@ -145,7 +153,7 @@ def infer(data,sample):
             diff=statistics.mean(differences);se=statistics.stdev(differences)/math.sqrt(len(x));df=len(x)-1
             notice="Paired t-test assumes independent pairs and approximately normal differences."
         else:
-            diff=statistics.mean(y)-statistics.mean(x)
+            diff=independent_mean_difference(x,y)
             a=statistics.variance(x)/len(x);b=statistics.variance(y)/len(y)
             require(a+b>0,"Zero group variation")
             se=math.sqrt(a+b)
