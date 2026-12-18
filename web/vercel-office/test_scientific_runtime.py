@@ -282,7 +282,7 @@ class ScientificRuntimeTests(unittest.TestCase):
         nfd = self.invoke("knowledge", query=unicodedata.normalize("NFD",query))
         self.assertEqual(result["matches"],plain["matches"])
         self.assertEqual(result["matches"],nfd["matches"])
-        self.assertEqual(result["retrieval_policy"],"office.knowledge-passage-bm25.v11")
+        self.assertEqual(result["retrieval_policy"],"office.knowledge-passage-bm25.v12")
         self.assertEqual(result["project_revision"],2)
         self.assertFalse(result["network_used"])
         self.assertEqual([h["source_id"] for h in result["matches"]],["S2"])

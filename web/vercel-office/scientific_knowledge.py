@@ -11,7 +11,7 @@ import re
 import unicodedata
 from collections import Counter, deque
 
-POLICY = "office.knowledge-passage-bm25.v11"
+POLICY = "office.knowledge-passage-bm25.v12"
 MAX_PASSAGE = 500
 # Query admission is bounded to 180 Unicode characters by scientific_runtime.
 # Retain complete words across windows so a searchable phrase is not lost at a seam.
@@ -21,8 +21,10 @@ _BLOCK = re.compile(r"[^\n\r]+")
 _NONSPACE = re.compile(r"\S+")
 _WORD = re.compile(r"[^\W_]+")
 # Keep dash-connected numbers and explicit ± expressions together.
+# Keep e/E exponents inside the same literal; do not convert numeric spellings.
 # The entire literal retains its original signs, precision and dash spelling.
-_NUMBER = r"[+−-]?(?:\d+(?:[.,/]\d+)*|\.\d+)"
+_EXPONENT = r"(?:\d+(?:[.,]\d+)?|\.\d+)[eE][+−-]?\d+"
+_NUMBER = rf"[+−-]?(?:{_EXPONENT}|\d+(?:[.,/]\d+)*|\.\d+)"
 _NUMBER_JOIN = r"[ \t\u00a0\u202f]{0,8}[-−‐‑–±][ \t\u00a0\u202f]{0,8}"
 _NUMERIC_LITERAL = re.compile(
     rf"(?<![\w.])(?<!\d[,/])(?<![+−-]){_NUMBER}(?:{_NUMBER_JOIN}{_NUMBER})*"
