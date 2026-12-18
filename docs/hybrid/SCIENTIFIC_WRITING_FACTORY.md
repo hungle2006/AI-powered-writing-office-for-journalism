@@ -106,3 +106,15 @@ exposed. An in-stream error still cannot authorize a fallback or retry.
 
 The new regression tests are offline. They do not establish the cause of the
 saved run's earlier in-stream error or constitute a newly approved live test.
+
+
+### Bibliography and claim scope
+
+The deterministic citation review recognizes explicitly headed English and
+Vietnamese bibliography sections, including Iris’s generated **Tài liệu nguồn**.
+Entries under these headings cannot satisfy the required citation in the body or
+become numeric/factual claim receipts. An equal- or higher-level Markdown heading
+ends the section, so appendices can still contain reviewed claims. Unknown or
+ambiguous source labels in the bibliography still produce warnings. This check
+does not validate bibliography completeness, citation styles, or publisher
+metadata. Draft and export bytes are unchanged.
