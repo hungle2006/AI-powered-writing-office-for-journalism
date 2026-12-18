@@ -198,8 +198,8 @@
     },
     {
       "path": "cloud-google.mjs",
-      "size": 28013,
-      "sha1": "864ad65850d8b3d255c5ecb1cfb9bb249d5edd6e"
+      "size": 28411,
+      "sha1": "02090eb869bd4422cad447130ea7838b537c7481"
     },
     {
       "path": "cloud-workspace-base.css",
@@ -223,8 +223,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 29253,
-      "sha1": "23186c2258eca69b5c7dc9a409d29ead148eecaa"
+      "size": 29245,
+      "sha1": "cb2caae616a60aefc90ee202cb4ca251eeeedc5b"
     },
     {
       "path": "cloud.mjs",
@@ -443,8 +443,8 @@
     },
     {
       "path": "harness-ui.mjs",
-      "size": 58956,
-      "sha1": "03dfb9823b826ebd4fd77482f2b80d21f8ed2d14"
+      "size": 59479,
+      "sha1": "8e91d75690e0c382681343b24aa7bafb9fca0f33"
     },
     {
       "path": "harness.css",
@@ -453,8 +453,8 @@
     },
     {
       "path": "harness.html",
-      "size": 26403,
-      "sha1": "1c5631e30651e141b0f70999fee567087e521538"
+      "size": 26404,
+      "sha1": "5657a72fced984824a483bfe924abe00d3130610"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -630,6 +630,11 @@
       "path": "runtime-performance.mjs",
       "size": 4820,
       "sha1": "b5cf250a6e23bf41809457524506967f8f466f76"
+    },
+    {
+      "path": "scientific-download.mjs",
+      "size": 979,
+      "sha1": "5509de1a6eb75121c33965c4f2aa85c147998f6d"
     },
     {
       "path": "scientific-oa-import.mjs",

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {verifiedPublicationBytes} from "./public/scientific-download.mjs";
 import {renderQuality,renderRevisionDiff} from './public/harness-quality.mjs';
 test('scope selection requires a fresh preview and explicit owner approval; quoted evidence is inert',async()=>{
  const nodes=[];
@@ -91,4 +92,20 @@ test('revision comparison follows server paragraph IDs for BOM and Python-only w
    assert.deepEqual(parts,['Bản gốc',replacement]);
   }
  }finally{delete globalThis.document;}
+});
+
+test('publication download verifies exact bytes for text and binary, rejects incomplete or changed receipts',async()=>{
+ const {createHash}=await import('node:crypto');
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const text='Bản thảo [S1]\r\nHai khoảng cách.\t\n\n';
+ const binary=Buffer.from([0,1,127,128,255]);
+ const plain={content:text,sha256:sha(text)};
+ const encoded={content_base64:binary.toString('base64'),sha256:sha(binary)};
+ assert.deepEqual(Buffer.from(await verifiedPublicationBytes(plain)),Buffer.from(text));
+ assert.deepEqual(Buffer.from(await verifiedPublicationBytes(encoded)),binary);
+ await assert.rejects(verifiedPublicationBytes({...plain,content:text+' '}),/không khớp mã kiểm tra/);
+ await assert.rejects(verifiedPublicationBytes({...encoded,content_base64:'!!'}),/dữ liệu tệp/);
+ await assert.rejects(verifiedPublicationBytes({...plain,content_base64:'AA=='}),/dữ liệu tệp/);
+ await assert.rejects(verifiedPublicationBytes({...plain,sha256:''}),/Biên nhận/);
+ await assert.rejects(verifiedPublicationBytes({content:'',sha256:sha('')}),/dữ liệu tệp/);
 });

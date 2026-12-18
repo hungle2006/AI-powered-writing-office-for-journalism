@@ -662,6 +662,28 @@ try{
    assert.equal(await page.locator('#hr-nodes').getByRole('button',{name:'Xem dữ liệu bước'}).isEnabled(),false);
    assert.equal(executed,beforeStream);assert.equal(adviceExecuted,1);
   }
+  if(viewport.width===1440&&!process.env.HARNESS_PERF_EXPECT_BASELINE){
+   const content='Đoạn đã lưu [S1].\r\n\tNhãn bản nháp.\n';
+   const publication={operation:'publication',filename:'manuscript-draft.md',format:'markdown',content,
+    sha256:createHash('sha256').update(content).digest('hex')};
+   const step={task_id:'export',role:'iris',kind:'tool',tool:'publication',state:'completed',version:8,attempts:1,
+    input:{id:'export',deps:[],priority:0},events:[],result:{scientific:{...publication,content:content+'changed'}}};
+   wf={...wf,state:'completed',control:'queued',progress:{completed:1,total:1},nodes:[step]};
+   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await waitForHarness();
+   await page.locator('#hr-nodes').getByRole('button',{name:'Xem checkpoint'}).click();
+   const dl=page.locator('#hr-download');
+   let downloads=0;page.on('download',()=>downloads++);
+   await dl.click();
+   await page.locator('#hr-status').filter({hasText:'Tệp không khớp mã kiểm tra'}).waitFor();
+   assert.equal(downloads,0);
+   step.version++;step.result={scientific:publication};wf.version++;
+   await page.reload();await waitForHarness();
+   await page.locator('#hr-nodes').getByRole('button',{name:'Xem checkpoint'}).click();
+   const [file]=await Promise.all([page.waitForEvent('download'),dl.click()]);
+   assert.equal(file.suggestedFilename(),publication.filename);
+   assert.deepEqual(await readFile(await file.path()),Buffer.from(content));
+   assert.equal(downloads,1);assert.equal(executed,3);assert.equal(adviceExecuted,1);
+  }
   assistedEnabled=false;await page.goto(origin+'/harness.html');await waitForHarness();assert.equal(await page.locator('#hr-template option[value=assisted]').evaluate(el=>el.disabled),true);assert.equal(await page.locator('#hr-offline-batch').isVisible(),false);assert.equal(executed,3);
   for(const pane of [plan,follow,memoryPane]){
    await pane.click();
