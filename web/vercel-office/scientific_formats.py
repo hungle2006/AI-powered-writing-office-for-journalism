@@ -139,7 +139,10 @@ def export_draft(draft,fmt):
             return spaced + r"\par"
 
         body = "\n".join(map(plain_line, lines))
+        # Clear fontspec's TeX punctuation mapping without changing the
+        # default typeface. A DOI's "--" and literal quotes are source text.
         raw = ("\\documentclass{article}\n\\usepackage{fontspec}\n"
+               "\\defaultfontfeatures[\\rmfamily]{}\n\\setmainfont{Latin Modern Roman}\n"
                "\\setlength{\\parindent}{0pt}\n\\begin{document}\n"
                + body + "\n\\end{document}\n").encode()
         name="manuscript-draft.tex";mime="application/x-tex"
