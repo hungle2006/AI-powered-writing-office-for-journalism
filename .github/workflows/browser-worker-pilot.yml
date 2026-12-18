@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - name: Build the existing pilot image
         run: docker build --pull --tag office-browser-worker:ci services/browser_worker
-      - name: Verify default-off startup without browser access
+      - name: Verify sealed inline rendering while HTTP browse remains disabled
         shell: bash
         run: |
           set -euo pipefail

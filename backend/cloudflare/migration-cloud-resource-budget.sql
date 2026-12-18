@@ -33,3 +33,7 @@ CREATE INDEX IF NOT EXISTS cloud_resource_reservations_window
 CREATE UNIQUE INDEX IF NOT EXISTS cloud_resource_browser_open
     ON cloud_resource_reservations (pool_id)
     WHERE pool_id GLOB 'cloudflare-browser-*' AND cleanup_receipt_sha256 IS NULL;
+-- Last confirmed account cleanup paces the next launch across UTC rollover.
+CREATE INDEX IF NOT EXISTS cloud_resource_cleanup_account
+    ON cloud_resource_reservations (pool_id, cleanup_at_s)
+    WHERE cleanup_at_s IS NOT NULL;

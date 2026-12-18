@@ -54,7 +54,9 @@ test('a fresh proof cannot refill reserved capacity or move the account window b
         assert.equal((await refreshBrowserRunBudget(db,refresh,now)).status,'refreshed');
         assert.equal(await reserveCloudCapacity(db,{...req,jobId:'c'.repeat(64),units:21},now),'held');
         assert.equal((await refreshBrowserRunBudget(db,proof,now)).status,'held');
-        assert.equal(await reserveCloudCapacity(db,{...req,jobId:'c'.repeat(64),units:20},now),'reserved');
+        assert.equal(await reserveCloudCapacity(db,next,now),'held');
+        assert.equal(await reserveCloudCapacity(db,next,{...opts,now:day+31}),'held');
+        assert.equal(await reserveCloudCapacity(db,next,{...opts,now:day+32}),'reserved');
         const tomorrow=day+86400;
         assert.equal((await refreshBrowserRunBudget(db,{...proof,observedAt:tomorrow,usedMillis:0},
             {...opts,now:tomorrow})).status,'refreshed');
@@ -66,7 +68,9 @@ test('a fresh proof cannot refill reserved capacity or move the account window b
         assert.equal(await reserveCloudCapacity(db,newJob,tomorrowOpts),'held'); // Receipt replay cannot clear it.
         assert.equal(await recordBrowserRunCleanup(db,{...receipt,jobId:next.jobId,
             receiptSha256:'b'.repeat(64)},tomorrowOpts),'recorded');
-        assert.equal(await reserveCloudCapacity(db,newJob,tomorrowOpts),'reserved');
+        assert.equal(await reserveCloudCapacity(db,newJob,tomorrowOpts),'held');
+        assert.equal(await reserveCloudCapacity(db,newJob,{...tomorrowOpts,now:tomorrow+20}),'held');
+        assert.equal(await reserveCloudCapacity(db,newJob,{...tomorrowOpts,now:tomorrow+21}),'reserved');
         const lateProof={...proof,observedAt:tomorrow-1,usedMillis:0};
         const other='9'.repeat(32);
         const late={...opts,expectedAccount:other,now:tomorrow-1};

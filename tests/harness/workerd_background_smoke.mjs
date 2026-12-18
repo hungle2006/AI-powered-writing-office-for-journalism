@@ -110,12 +110,15 @@ try{
      status:'confirmed_closed',receiptSha256:'7'.repeat(64)};
  assert.equal(await recordBrowserRunCleanup(db,{...closure,status:'unknown'},refreshOpts),'held');
  assert.equal(await recordBrowserRunCleanup(db,closure,refreshOpts),'recorded');
- assert.equal(await reserveCloudCapacity(db,next,refreshOpts),'reserved');
- assert.equal(await recordBrowserRunCleanup(db,{...closure,jobId:next.jobId},refreshOpts),'held');
+ assert.equal(await reserveCloudCapacity(db,next,{...refreshOpts,now:day+31}),'held');
+ const afterCooldown={...refreshOpts,now:day+32};
+ assert.equal(await reserveCloudCapacity(db,next,afterCooldown),'reserved');
+ assert.equal(await recordBrowserRunCleanup(db,{...closure,jobId:next.jobId},afterCooldown),'held');
  assert.equal(await recordBrowserRunCleanup(db,{...closure,jobId:next.jobId,
-     receiptSha256:'8'.repeat(64)},refreshOpts),'recorded');
- assert.equal(await reserveCloudCapacity(db,{...req,jobId:'1'.repeat(64),units:1},refreshOpts),'held');
- console.log('PASS Workerd D1 Browser Run: exclusive occupancy, verified cleanup, no receipt replay or budget refund');
+     receiptSha256:'8'.repeat(64)},afterCooldown),'recorded');
+ assert.equal(await reserveCloudCapacity(db,{...req,jobId:'1'.repeat(64),units:1},
+     {...refreshOpts,now:day+53}),'held');
+ console.log('PASS Workerd D1 Browser Run: exclusive occupancy, verified cleanup, pace and no refund');
 
  const liveIndex=await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='workflow_background_live'").first();
  assert.equal(liveIndex.name,'workflow_background_live');

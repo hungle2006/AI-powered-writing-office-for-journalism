@@ -4,6 +4,9 @@
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 const JOB_ID = /^[a-f0-9]{64}$/;
 const UNITS = new Set(['requests', 'browser_seconds']);
+// Cloudflare Workers Free Browser Sessions permit one launch per 20 real
+// seconds. Our timestamps are floored seconds: add one to cover rounding.
+const BROWSER_CLEANUP_COOLDOWN_S = 21;
 
 const RESERVE = `
 INSERT INTO cloud_resource_reservations
@@ -13,6 +16,11 @@ FROM cloud_resource_budget AS b
 WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
   AND b.window_start_s <= ?6 AND ?6 < b.window_end_s AND ?6 < b.proof_expires_s
   AND (b.unit != 'browser_seconds' OR ?5 <= b.window_end_s - ?6)
+  AND (b.pool_id NOT GLOB 'cloudflare-browser-*' OR NOT EXISTS (
+      SELECT 1 FROM cloud_resource_reservations AS recent
+      WHERE recent.pool_id = b.pool_id AND recent.cleanup_at_s IS NOT NULL
+        AND recent.cleanup_at_s > ?6 - ?7
+  ))
   AND ?5 <= b.limit_units - COALESCE((
       SELECT SUM(r.units) FROM cloud_resource_reservations AS r
       WHERE r.pool_id = b.pool_id AND r.window_start_s = b.window_start_s
@@ -34,7 +42,8 @@ export async function reserveCloudCapacity(db, request, {
     try {
         // One atomic writer statement. A pre-read plus insert would allow two
         // nodes in the same pool to obtain its last units simultaneously.
-        const reply = await db.prepare(RESERVE).bind(jobId, poolId, nodeId, unit, units, now).run();
+        const reply = await db.prepare(RESERVE)
+            .bind(jobId, poolId, nodeId, unit, units, now, BROWSER_CLEANUP_COOLDOWN_S).run();
         if (reply?.success !== true) return 'unknown';
         if (reply.meta?.changes === 1) return 'reserved';
         if (reply.meta?.changes === 0) return 'held';

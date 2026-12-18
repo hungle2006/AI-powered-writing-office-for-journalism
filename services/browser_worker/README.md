@@ -20,6 +20,9 @@ with the service requirements and `httpx` installed.
 
 The **Browser worker pilot safeguards** workflow also builds this image in CI
 and tests it without publishing a port or permitting egress. It checks the
-non-root runtime, installed Chromium binary, disabled health status and HTTP
-503 from the browse endpoint. It does not open a Chromium session or validate
-a hosting provider, public exposure, sandboxing for live browsing, or billing.
+non-root runtime and loopback-only network namespace. It opens Chromium from
+the installed image, renders a fixed inline JavaScript fixture, checks that a
+fresh context does not inherit page state, and closes Chromium. Health stays
+disabled and the browse endpoint returns HTTP 503 both before and after. This
+does not send an external request or validate a hosting provider, public
+exposure, sandboxing for live browsing, or billing.

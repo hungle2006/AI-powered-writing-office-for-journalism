@@ -25,10 +25,14 @@ credentials, browser calls or Production migration are included. One outstanding
 reservation occupies the Browser Run account until a matching, independently
 verified terminal receipt is recorded. This survives UTC rollover. Unknown
 cleanup, incorrect scope and replayed cleanup receipts do not unblock it.
-Recording cleanup releases only the session slot, never the booked seconds.
-The browser adapter still needs to authenticate the provider receipt against
-the exact durable attempt, close the provider session, and enforce acquisition
-rate limits; the ledger cannot infer those facts.
+Confirmed cleanup never refunds booked seconds. A new reservation for the same
+account waits 21 integer seconds from confirmed cleanup across UTC rollover.
+That conservative floor accounts for timestamp rounding and the Free limit of
+one new Browser Session every 20 seconds. It only coordinates this application's
+own jobs, not launches elsewhere in the Cloudflare account. The future browser
+adapter still needs verified provider rate-limit signals, exact durable claim
+binding, one attempt per reservation and confirmed server-side session cleanup.
+A cooldown result must not switch providers or retry an uncertain attempt.
 
 ## Non-AI admission
 

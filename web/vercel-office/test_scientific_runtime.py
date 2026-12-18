@@ -454,6 +454,19 @@ class ScientificRuntimeTests(unittest.TestCase):
     def test_review_and_export(self):
         self.assertEqual(self.invoke("review")["checks"]["unknown_source_ids"],["S9"])
         self.assertEqual(self.invoke("publication")["content"],self.project["draft"])
+    def test_review_summary_uses_the_same_citation_scope_as_claim_audit(self):
+        self.project["sources"].append({"title":"Second", "text":"AI improved scores."})
+        self.project["draft"] = ("# Nhãn minh họa [S8]\nAI improved scores [S1; S2].\n"
+                                 "Một phát biểu [S3, S9].\n```text\n[S7]\n```")
+        result = self.invoke("review")
+        self.assertTrue(result["checks"]["source_reference_present"])
+        self.assertEqual(result["checks"]["unknown_source_ids"], ["S3", "S9"])
+        self.assertTrue(result["requires_human_review"])
+        self.assertEqual([row["source_ids"] for row in result["citation_audit"]["claim_audit"]["claims"]],
+                         [["S1", "S2"], ["S3", "S9"]])
+        self.project["draft"] = "# Ví dụ [S1]\nKhông dẫn nguồn.\n~~~text\n[S2]\n~~~"
+        self.assertFalse(self.invoke("review")["checks"]["source_reference_present"])
+
     def test_editorial_warning_lines_distinguish_missing_labels_and_excerpts(self):
         from scientific_tools import context
         self.project["sources"].append({"title":"Metadata only","text":""})
@@ -800,6 +813,20 @@ class ScientificRuntimeTests(unittest.TestCase):
             r"\vspace{\baselineskip}",
             r"Đoạn kết.\par",
         ])
+
+    def test_latex_plain_draft_keeps_indentation_and_field_separation(self):
+        import base64
+
+        self.project["draft"] = "  Nhóm [S1]  n = 25\tTỷ lệ 5%.\nDòng kế."
+        result = self.invoke("publication", format="latex")
+        tex = base64.b64decode(result["content_base64"], validate=True).decode()
+        body = tex.split(r"\begin{document}", 1)[1].split(r"\end{document}", 1)[0]
+        self.assertEqual(body.strip().splitlines(), [
+            r"\hspace*{2\fontdimen2\font}Nhóm [S1]\hspace*{2\fontdimen2\font}n = 25"
+            r"\hspace*{4\fontdimen2\font}Tỷ lệ 5\%.\par",
+            r"Dòng kế.\par",
+        ])
+        self.assertFalse(result["network_used"])
 
     def test_advanced_statistics_and_exports(self):
         import base64,io,zipfile

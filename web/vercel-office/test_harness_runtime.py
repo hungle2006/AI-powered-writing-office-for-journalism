@@ -1734,9 +1734,19 @@ class Harness(unittest.TestCase):
   r=invoke('preview',**args,task_id='review',version=1)
   self.assertIsNone(r['preview']['payload'])
   self.assertEqual(r['preview']['indexed_excerpt_review'][0]['citation'],good[1:-1])
-  checked=invoke('step',**args,task_id='review',version=r['version'],input_sha256=r['input_sha256'])
+  from scientific_review import review_with_claims
+  with patch('scientific_review.review_with_claims',wraps=review_with_claims) as project_review, \
+       patch('harness_citations.review_with_claims',wraps=review_with_claims) as checkpoint_review:
+   checked=invoke('step',**args,task_id='review',version=r['version'],input_sha256=r['input_sha256'])
+  project_review.assert_not_called()
+  checkpoint_review.assert_called_once()
+  self.assertEqual([row[0] for row in checkpoint_review.call_args.args[1]],[good[1:-1],page[1:-1]])
   eva=next(n for n in checked['workflow']['nodes'] if n['task_id']=='review')['result']
   self.assertTrue(eva['scientific']['citation_audit']['has_matching_reference'])
+  # The approved evidence scope contains the indexed label only. The S1
+  # project label exists but is not authorized evidence for this review.
+  self.assertTrue(eva['scientific']['checks']['source_reference_present'])
+  self.assertEqual(eva['scientific']['checks']['unknown_source_ids'],['S1'])
   self.assertEqual(eva['scientific']['citation_audit']['warning_lines'],1)
   self.assertEqual(eva['scientific']['numeric_trace']['items'][0]['status'],'literal_match')
   obs=invoke('assisted_observe',**args)
