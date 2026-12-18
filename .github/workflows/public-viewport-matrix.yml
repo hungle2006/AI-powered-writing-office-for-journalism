@@ -1,0 +1,38 @@
+name: Public viewport matrix
+on:
+  pull_request:
+    paths:
+      - 'web/vercel-office/public/**'
+      - 'desktop/test_public_viewport_matrix.mjs'
+      - 'desktop/package.json'
+      - '.github/workflows/public-viewport-matrix.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'web/vercel-office/public/**'
+      - 'desktop/test_public_viewport_matrix.mjs'
+      - 'desktop/package.json'
+      - '.github/workflows/public-viewport-matrix.yml'
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --ignore-scripts --omit=optional --no-audit --no-fund --no-package-lock
+        working-directory: desktop
+      - run: npx --no-install playwright-core install --with-deps ${{ matrix.browser }}
+        working-directory: desktop
+      - run: node test_public_viewport_matrix.mjs ${{ matrix.browser }}
+        working-directory: desktop
