@@ -8,14 +8,17 @@ const UNITS = new Set(['requests', 'browser_seconds']);
 // seconds. Our timestamps are floored seconds: add one to cover rounding.
 const BROWSER_CLEANUP_COOLDOWN_S = 21;
 
+// Browser duration must leave a whole-second margin because now is floored.
+// Even valid-looking capacity cannot use observations in this worker's future.
 const RESERVE = `
 INSERT INTO cloud_resource_reservations
     (job_id, pool_id, window_start_s, node_id, units, reserved_at_s)
 SELECT ?1, b.pool_id, b.window_start_s, ?3, ?5, ?6
 FROM cloud_resource_budget AS b
 WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
-  AND b.window_start_s <= ?6 AND ?6 < b.window_end_s AND ?6 < b.proof_expires_s
-  AND (b.unit != 'browser_seconds' OR ?5 <= b.window_end_s - ?6)
+  AND b.window_start_s <= ?6 AND b.proof_observed_s <= ?6
+  AND ?6 < b.window_end_s AND ?6 < b.proof_expires_s
+  AND (b.unit != 'browser_seconds' OR ?5 < b.window_end_s - ?6)
   AND (b.pool_id NOT GLOB 'cloudflare-browser-*' OR NOT EXISTS (
       SELECT 1 FROM cloud_resource_reservations AS recent
       WHERE recent.pool_id = b.pool_id AND recent.cleanup_at_s IS NOT NULL

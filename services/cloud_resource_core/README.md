@@ -20,7 +20,11 @@ for the exact server-pinned Workers Free account. It does not collect that
 proof itself. Missing data, active sessions, a paid plan and prior-day
 observations cannot reserve compute. Refreshes may only shrink the same day's
 local limit; reservations are indivisible and cannot span the reset. The next
-day requires a fresh provider proof, not just a local clock change. No binding,
+day requires a fresh provider proof, not just a local clock change. Admission
+uses one atomic write to reject snapshots observed after the admission clock and
+to leave a whole-second margin before reset, since the clock is floored to
+seconds. The future adapter must still check time again at dispatch and enforce
+the session deadline. No binding,
 credentials, browser calls or Production migration are included. One outstanding
 reservation occupies the Browser Run account until a matching, independently
 verified terminal receipt is recorded. This survives UTC rollover. Unknown

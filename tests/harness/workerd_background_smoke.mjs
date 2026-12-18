@@ -101,6 +101,7 @@ try{
  assert.equal(installed.status,'refreshed');
  const req={...capacity,jobId:'e'.repeat(64),poolId:installed.poolId,units:8};
  const next={...req,jobId:'f'.repeat(64),units:1};
+ assert.equal(await reserveCloudCapacity(db,req,{...refreshOpts,now:day+9}),'held');
  assert.equal(await reserveCloudCapacity(db,req,refreshOpts),'reserved');
  const refreshed={...proof,observedAt:day+11,usedMillis:0};
  assert.equal((await refreshBrowserRunBudget(db,refreshed,refreshOpts)).status,'refreshed');
@@ -118,7 +119,15 @@ try{
      receiptSha256:'8'.repeat(64)},afterCooldown),'recorded');
  assert.equal(await reserveCloudCapacity(db,{...req,jobId:'1'.repeat(64),units:1},
      {...refreshOpts,now:day+53}),'held');
- console.log('PASS Workerd D1 Browser Run: exclusive occupancy, verified cleanup, pace and no refund');
+ const cutoff=day+86400, secondAccount='b'.repeat(32);
+ const nearReset={...refreshOpts,expectedAccount:secondAccount,now:cutoff-2};
+ const late=await refreshBrowserRunBudget(db,{...proof,accountId:secondAccount,
+     observedAt:cutoff-2,usedMillis:0},nearReset);
+ assert.equal(late.status,'refreshed');
+ const lastSession={...req,jobId:'2'.repeat(64),poolId:late.poolId,units:2};
+ assert.equal(await reserveCloudCapacity(db,lastSession,nearReset),'held');
+ assert.equal(await reserveCloudCapacity(db,{...lastSession,units:1},nearReset),'reserved');
+ console.log('PASS Workerd D1 Browser Run: exclusive occupancy, verified cleanup, pace, proof clock and reset margin');
 
  const liveIndex=await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='workflow_background_live'").first();
  assert.equal(liveIndex.name,'workflow_background_live');
