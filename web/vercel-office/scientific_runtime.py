@@ -253,6 +253,15 @@ def retrieve(project, query):
     ]
 
 
+def descriptive_variance_requested(data):
+    """Keep legacy checkpoints reproducible; only new inputs opt into variance."""
+    if "include_variance" not in data:
+        return False
+    require(type(data["include_variance"]) is bool and data.get("method", "descriptive") == "descriptive",
+            "include_variance must be boolean and is only supported for descriptive statistics")
+    return data["include_variance"]
+
+
 def run(project, request, *, env=os.environ, ncbi_permit=None):
     op = request.get("operation")
     require(op in OPERATIONS, "Unknown scientific operation")
@@ -355,6 +364,7 @@ def run(project, request, *, env=os.environ, ncbi_permit=None):
                 "abstention_reason":"no_passage_meets_relevance_policy" if not hits else None,
                 "limitation":"Conservative lexical candidates with bounded bilingual aliases; not semantic embeddings or verified answers. An empty result does not prove the fact is absent."}
     if op=="statistics":
+        include_variance = descriptive_variance_requested(data)
         if data.get("method","descriptive")!="descriptive":
             from scientific_stats import analyze
             return {**base,**analyze(data)}
@@ -363,6 +373,7 @@ def run(project, request, *, env=os.environ, ncbi_permit=None):
             type(v) in (int,float) and abs(v)<=1e100 and math.isfinite(v) for v in values),"Invalid numeric sample")
         return {**base,"n":len(values),"mean":statistics.mean(values),"median":statistics.median(values),
                 "sample_sd":statistics.stdev(values),"min":min(values),"max":max(values),
+                **({"sample_variance": statistics.variance(values)} if include_variance else {}),
                 "limitation":"Descriptive statistics only; no hypothesis test or causal conclusion."}
     draft=project.get("draft","")
     require(isinstance(draft,str) and len(draft)<=220000,"Invalid draft")

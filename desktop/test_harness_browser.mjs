@@ -214,6 +214,12 @@ try{
   await page.locator('#hr-project').selectOption(pid);
   await page.locator('#hr-template').selectOption('statistics');
   await page.locator('#hr-goal').fill('Verify explicit statistical plan');
+  await page.locator('#hr-stat-method').selectOption('descriptive');
+  await page.locator('#hr-values').fill('1, 2, 4');
+  await page.locator('#hr-suggest').click();
+  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('include_variance'));
+  assert.deepEqual(JSON.parse(await page.locator('#hr-plan').inputValue())[0].parameters,
+   {include_variance:true,values:[1,2,4]});
   await page.locator('#hr-stat-method').selectOption('spearman');
   await page.locator('#hr-values').fill('1, 2, 2, 4');
   await page.locator('#hr-stat-second').fill('4, 1, 1, 3');

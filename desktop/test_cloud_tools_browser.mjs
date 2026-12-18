@@ -35,6 +35,8 @@ const varianceGroups=[[0,1,2],[0,2,4],[0,4,8]];
 const scientificVariance={schema:'office.scientific.v1',operation:'statistics',project_revision:2,
  ai_tokens:0,llm_calls:0,network_used:false,method:'levene_median_brown_forsythe',
  f:4/3,df_between:2,df_within:6,p_value:(9/13)**3};
+const scientificDescriptive={schema:'office.scientific.v1',operation:'statistics',project_revision:2,
+ ai_tokens:0,llm_calls:0,network_used:false,n:3,mean:7/3,median:2,sample_sd:Math.sqrt(7/3),sample_variance:7/3,min:1,max:4};
 const scientificPower={schema:'office.scientific.v1',operation:'statistics',project_revision:2,
  ai_tokens:0,llm_calls:0,network_used:false,method:'normal_z_power_one_sample_two_sided',
  planned_sample_size:25,standardized_effect:0.5,alpha:0.05,power_estimate:0.7054180011138002};
@@ -89,7 +91,7 @@ try {
         assert.equal(body.parameters.format,'markdown');
         response=tamperedPublication?{...publicationReceipt,content:publicationText+'changed'}:publicationReceipt;
       }
-      else if (action === 'scientific_run') response = body.operation==='statistics'?(body.parameters.method==='normal_z_power_one_sample'?scientificPower:body.parameters.method==='levene_median'?scientificVariance:scientificRanks):scientificEvidence;
+      else if (action === 'scientific_run') response = body.operation==='statistics'?(body.parameters.method==='descriptive'?scientificDescriptive:body.parameters.method==='normal_z_power_one_sample'?scientificPower:body.parameters.method==='levene_median'?scientificVariance:scientificRanks):scientificEvidence;
       else if (action === 'search_status') response = {enabled:true,pages:1};
       else if (action === 'search_live_status') response = {enabled:true,storage:'none',ncbi_pmc_read:true,providers:['crossref','europepmc','wikipedia']};
       else if (action === 'search_live') response = {schema:'office.live-discovery.v1',query:body.query,storage:'none',providers:[{provider:'wikipedia',status:'ok'}],results:[{title:'Ứng viên kiểm thử',url:'https://vi.wikipedia.org/?curid=123',providers:['wikipedia'],read_target:'wiki:123'},{title:'Bài nghiên cứu giáo dục mẫu',url:'https://europepmc.org/articles/PMC9992853',providers:['europepmc'],read_target:'pmc:PMC9992853'}]};
@@ -237,6 +239,15 @@ try {
     assert.deepEqual(calls.filter(x=>x.action==='scientific_run'&&x.operation==='statistics'),[{
       action:'scientific_run',id:fixtureProject.id,revision:2,operation:'statistics',retain:false,
       parameters:{method:'kruskal_wallis',groups:independentGroups}}]);
+    await page.locator('#scientific-method').selectOption('descriptive');
+    await page.locator('#scientific-values').fill('[1,2,4]');
+    await page.locator('#scientific-run').click();
+    const descriptive=page.locator('#scientific-summary').filter({hasText:'Phương sai mẫu: 2.3333333333333335'});
+    await descriptive.waitFor();
+    assert.match(await descriptive.innerText(),/n − 1/);
+    assert.deepEqual(calls.filter(x=>x.action==='scientific_run'&&x.operation==='statistics').at(-1),{
+      action:'scientific_run',id:fixtureProject.id,revision:2,operation:'statistics',retain:false,
+      parameters:{method:'descriptive',include_variance:true,values:[1,2,4]}});
     await page.locator('#scientific-method').selectOption('levene_median');
     await page.locator('#scientific-groups').fill(JSON.stringify(varianceGroups));
     await page.locator('#scientific-run').click();

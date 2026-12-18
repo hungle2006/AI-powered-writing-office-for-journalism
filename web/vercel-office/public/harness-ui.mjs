@@ -308,7 +308,7 @@ function summarizeResult(node,result){
    return 'Power dự kiến: '+(scientific.power_estimate*100).toLocaleString('vi-VN',{maximumFractionDigits:4})+
     '% · Cỡ mẫu dự kiến: '+scientific.planned_sample_size+' · Không phải kết quả quan sát.';
   }
-  const metrics=[['Số quan sát','n'],['Trung bình','mean'],['Trung vị','median'],['Spearman ρ','spearman_rho'],['Cohen d','cohen_d'],['Mann–Whitney U','u_statistic'],['Wilcoxon W','w_statistic'],['p-value','p_value']]
+  const metrics=[['Số quan sát','n'],['Trung bình','mean'],['Trung vị','median'],['Phương sai mẫu','sample_variance'],['Spearman ρ','spearman_rho'],['Cohen d','cohen_d'],['Mann–Whitney U','u_statistic'],['Wilcoxon W','w_statistic'],['p-value','p_value']]
    .filter(([,key])=>Number.isFinite(scientific[key]))
    .map(([label,key])=>label+': '+scientific[key]);
   if(Array.isArray(scientific.adjusted_p_values))return 'p-value đã hiệu chỉnh: '+scientific.adjusted_p_values.length+' giá trị · xem chi tiết kết quả để đọc đủ.';
@@ -520,7 +520,8 @@ function template(){
  const mapping={native_search:'sofia',statistics:'leo',citation:'oliver',search:'sofia',evidence:'sofia',knowledge:'atlas',review:'eva',publication:'iris'};
  if(value==='statistics'){
   const method=$('stat-method').value;
-  if(method!=='descriptive')params.method=method;
+  if(method==='descriptive')params.include_variance=true;
+  else params.method=method;
   if(method==='normal_z_power_one_sample'){
    const planned_sample_size=$('planned-n').valueAsNumber,standardized_effect=$('planned-effect').valueAsNumber,alpha=$('planned-alpha').valueAsNumber;
    if(!Number.isInteger(planned_sample_size)||planned_sample_size<2||planned_sample_size>100000||!Number.isFinite(standardized_effect)||Math.abs(standardized_effect)>10||!Number.isFinite(alpha)||alpha<.000001||alpha>.2)throw Error('Nhập đúng cỡ mẫu, chênh lệch chuẩn hóa và mức ý nghĩa.');
