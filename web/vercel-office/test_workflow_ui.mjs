@@ -7,7 +7,7 @@ const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8')
 const ids=['workflow-lossless-row','workflow-lossless','workflow-science-record','workflow-science-load','workflow-science-project','workflow-science-operation','workflow-science-query','workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-progress-box','workflow-progress-text','workflow-progress','workflow-run-consent','workflow-next','workflow-preview','workflow-input','decision-local','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent','decision-center','decision-summary','decision-plan','decision-warnings','decision-audit','decision-save','decision-history','decision-history-list','decision-single','decision-reasoning','decision-reasoning-consent','decision-review','decision-review-label','decision-auto','decision-apply'];
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
-function fixture({failure=false,stored=false,disabled=false,clefEnabled=false,modalEnabled=false,modalConfigured=false,decisionOwnerChanged=false,interruption=null,cohereSlot=null,cohereTaskAllowed,providers=["Groq"],testProviders=["Groq","Cohere"],scheduleNotice=taskWaitNotice,delayedStage=null,storedDecision=null,intelligenceResult=null,compactContext=false}={}){
+function fixture({failure=false,stored=false,disabled=false,clefEnabled=false,clefStatus,modalEnabled=false,modalConfigured=false,decisionOwnerChanged=false,interruption=null,cohereSlot=null,cohereTaskAllowed,providers=["Groq"],testProviders=["Groq","Cohere"],scheduleNotice=taskWaitNotice,delayedStage=null,storedDecision=null,intelligenceResult=null,compactContext=false}={}){
  const make=(tag='')=>({tag,children:[],events:{},dataset:{},value:'',checked:false,disabled:false,hidden:false,textContent:'',addEventListener(k,f){this.events[k]=f},setAttribute(k,v){this[k]=v},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c.flatMap(x=>x.tag==='fragment'?x.children:[x])},add(x){this.children.push(x)},get options(){return this.children}});
  const n=Object.fromEntries(ids.map(id=>[id,make()])),calls=[],events={};
  const slot=role=>({provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',has_key:true,approved_until:Math.floor(Date.now()/1000)+3600});
@@ -17,7 +17,7 @@ function fixture({failure=false,stored=false,disabled=false,clefEnabled=false,mo
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let r;
   if(d.action==='ai_account_workflow_list')r={enabled:!disabled,owner_id:owner,compact_context:compactContext,workflows:workflow?[workflow]:[]};
   else if(d.action==='ai_account_vault_list')r={enabled:true,owner_id:owner,providers,testProviders,roles:roles.map(role=>({role,primary:role==="mia"&&cohereSlot==="primary"?{...slot(role),provider:"Cohere",task_allowed:cohereTaskAllowed}:slot(role),revision:1,auto:role==="mia"&&cohereSlot==="fallback",fallback:role==="mia"&&cohereSlot==="fallback"?{...slot(role),provider:"Cohere",connection:"vault-mia-fallback"}:null}))};
-  else if(d.action==='ai_account_decision_status')r={localEnabled:true,semanticEnabled:true,protocol:'office.p11.v2',clefEnabled,modalEnabled,modalConfigured};
+  else if(d.action==='ai_account_decision_status')r={localEnabled:true,semanticEnabled:true,protocol:'office.p11.v2',clefEnabled,clefStatus,modalEnabled,modalConfigured};
   else if(d.action==='ai_account_decision'){assert.equal(opts.signal,undefined);decisionDispatched=true;r={status:'ready',source:d.engine,advisory:true,roles:['atlas','mia','emma'],...(intelligenceResult?{intelligence:intelligenceResult}:{})}}
   else if(d.action==='list')r={projects:[{id:'project-fixture',topic:'Research',revision:2}]};
   else if(d.action==='get')r={project:{id:'project-fixture',revision:2,scientific_records:[{record_id:'record-fixture',operation:'statistics',project_revision:1}]}};
@@ -109,6 +109,17 @@ test('lost response holds unknown, reserved and unverified workflows without res
 test('local decision only suggests roles; no paid GPU dispatch',async()=>{const {n,calls}=fixture();await n['workflow-refresh'].onclick();n['workflow-goal'].value='rewrite';n['workflow-goal'].oninput();assert.equal(n['decision-modal'].disabled,true);await n['decision-local'].onclick();assert.match(n['workflow-cost'].textContent,/3 bước/);assert.equal(n['workflow-create'].disabled,true);assert.deepEqual(calls.filter(x=>x.action==='ai_account_decision').map(x=>x.engine),['local']);assert.ok(!calls.some(x=>x.action==='ai_account_workflow_create'||x.action==='ai_account_workflow_step'))});
 
 test('Clef requires explicit data consent, has no paid consent or auto execution',async()=>{const {n,calls}=fixture({clefEnabled:true});await n['workflow-refresh'].onclick();n['workflow-goal'].value='nghiên cứu';n['workflow-goal'].oninput();assert.equal(n['decision-clef'].disabled,true);n['decision-clef-consent'].checked=true;n['decision-clef-consent'].onchange();assert.equal(n['decision-clef'].disabled,false);await n['decision-clef'].onclick();assert.equal(n['decision-clef-consent'].checked,false);assert.equal(n['workflow-create'].disabled,true);const d=calls.find(x=>x.action==='ai_account_decision');assert.equal(d.engine,'clef');assert.equal(d.free,true);assert.equal(d.clef_consent,true);assert.equal(d.expected_owner,owner);assert.ok(d.request_id);assert.equal(d.paid_consent,undefined);assert.ok(!calls.some(x=>x.action==='ai_account_workflow_create'||x.action==='ai_account_workflow_step'))});
+test('expired Clef permission is explained without dispatch or disabling local advice',async()=>{
+ const {n,calls}=fixture({clefStatus:'approval_expired'});
+ await n['workflow-refresh'].onclick();
+ n['workflow-goal'].value='Nghiên cứu';n['workflow-goal'].oninput();
+ assert.match(n['decision-status'].textContent,/Clef-Flash.*hết hạn/);
+ assert.equal(n['decision-clef-consent'].disabled,true);
+ assert.equal(n['decision-clef'].disabled,true);
+ await n['decision-clef'].onclick();
+ assert.ok(!calls.some(x=>x.action==='ai_account_decision'));
+ assert.equal(n['decision-local'].disabled,false);
+});
 test('Clef disabled does not dispatch, editing goal revokes its consent',async()=>{const {n,calls}=fixture();await n['workflow-refresh'].onclick();n['workflow-goal'].value='goal';n['workflow-goal'].oninput();assert.equal(n['decision-clef'].disabled,true);await n['decision-clef'].onclick();assert.ok(!calls.some(x=>x.action==='ai_account_decision'));const c=fixture({clefEnabled:true});await c.n['workflow-refresh'].onclick();c.n['workflow-goal'].value='goal';c.n['workflow-goal'].oninput();c.n['decision-clef-consent'].checked=true;c.n['decision-clef-consent'].onchange();c.n['workflow-goal'].value='different';c.n['workflow-goal'].oninput();assert.equal(c.n['decision-clef'].disabled,true)});
 
 test('Modal separate GPU consent; no automatic fallback or workflow execution',async()=>{

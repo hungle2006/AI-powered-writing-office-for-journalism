@@ -6,10 +6,10 @@ reserve quota. A planner result is not permission to execute.
 
 | Provider | Existing role / boundary |
 | --- | --- |
-| Cloudflare | Keep the existing Worker and D1 as the owner gateway and single queue. Browser Run is a separate, inactive candidate. |
-| Render | Reuse the existing Free SearXNG deployment for the approved arXiv flow. A second research slot is not provisioned. |
-| Northflank | Lightweight candidate only. No separate queue or assumption of a second available runtime. |
-| Modal | Keep the existing Jeeves configuration separate from future browser candidates. Do not start a Modal browser as a fallback. |
+| Cloudflare | Primary keeps the existing Worker/D1 queue, with Browser Run only an inactive Primary candidate. Second is intelligence advice only; not a queue, browser, or automatic fallback. |
+| Render | Reuse the existing Free SearXNG deployment for the approved arXiv flow. The document slot is unprovisioned. |
+| Northflank | Lightweight HTML reader and metadata connector candidates only. No separate queue or assumption that either runtime is available. |
+| Modal | Both logical slots are in maintenance. Planning never consults Modal health or quota and cannot choose it, even if an old receipt says ready. Existing adapter configuration is unchanged. |
 | GitHub Codespaces | Development and testing only; never a Production job target. |
 
 ## Staged Cloudflare Browser Run Free budget

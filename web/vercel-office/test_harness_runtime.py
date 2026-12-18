@@ -1671,6 +1671,30 @@ class Harness(unittest.TestCase):
                                               'parameters':{'values':[1,2]}}])
   self.assertNotIn('ai_workflow_runtime_create',self.calls)
 
+ def test_native_draft_requires_a_known_citation_in_reviewed_prose(self):
+  from harness_citations import audit_indexed_draft, indexed_source_checks
+  from harness_runtime import model_checkpoint
+  label='[web-'+'a'*24+'-0]'
+  allowed=frozenset({label})
+  for text, in_prose, passes in (
+   ('```md\n24 people '+label+'\n```', False, False),
+   ('~~~\n24 people '+label+'\n~~~\nBody has no citation.', False, False),
+   ('# Heading '+label+'\nBody has no citation.', False, False),
+   ('# Heading\n24 people '+label+'.', True, True),
+   ('# Heading\n````md\n```\n24 people '+label+'\n````\nNo citation here.', False, False),
+   ('```md\nDo not count here '+label+'\n```\n24 people '+label+'.', True, True),
+   ('24 people '+label+'.\n```md\nUnapproved [S1]\n```', True, False),
+  ):
+   with self.subTest(text=text):
+    result={}
+    self.assertEqual(model_checkpoint({'status':'completed','recorded':True,'text':text,
+      'provider':'test','model':'fixture'},result,approved_citations=allowed),('completed',None))
+    self.assertEqual(result['text'],text)
+    self.assertEqual(result['verification'], 'draft_requires_human_review' if passes
+                     else 'draft_requires_citation_review')
+    self.assertIs(indexed_source_checks(text,allowed)['source_reference_present'],in_prose)
+    self.assertIs(audit_indexed_draft(text,allowed)['has_matching_reference'],in_prose)
+
  def test_p1a_native_model_sees_only_exact_excerpt_label_not_page_hash(self):
   from harness_citations import audit_indexed_draft, citations_match
   self.wid=str(uuid.uuid4())

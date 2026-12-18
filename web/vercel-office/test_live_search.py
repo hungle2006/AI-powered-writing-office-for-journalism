@@ -513,6 +513,32 @@ class LiveSearchTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             archive_lookup(url,valid,lambda *a,**k:(b"[]","text/plain","",None))
 
+    def test_static_excerpt_preserves_table_cell_boundaries(self):
+        import hashlib
+        from live_retrieval import static_excerpt
+
+        url = "https://example.org/public"
+        paragraph = "Các giá trị trong bảng sau là số đo riêng, không phải tổng hoặc kết quả gộp."
+        cells = (
+            "<tr><th>Nhóm</th><th>Giá trị</th><th>Đơn vị</th></tr>",
+            "<tr><td>1</td><td><strong>23</strong></td><td>kg</td></tr>",
+            "<tr><td>2</td><td>4<em>.25</em></td><td>m²</td></tr>",
+        )
+        expected = paragraph + "\nNhóm Giá trị Đơn vị\n1 23 kg\n2 4.25 m²"
+        for archived in (False, True):
+            for pretty in (False, True):
+                with self.subTest(archived=archived, pretty=pretty):
+                    rows = "".join(cells)
+                    if pretty:
+                        for cell in ("th", "td"):
+                            rows = rows.replace(f"</{cell}><{cell}>", f"</{cell}> \t<{cell}>")
+                    raw = f"<p>{paragraph}</p><table>{rows}</table>".encode()
+                    result = static_excerpt(url, raw, "text/html", "", "utf-8", archive_access_check=archived)
+                    self.assertEqual(result["excerpt"], expected)
+                    self.assertEqual(result["excerpt_sha256"], hashlib.sha256(expected.encode()).hexdigest())
+                    self.assertEqual(result["raw_sha256"], hashlib.sha256(raw).hexdigest())
+                    self.assertEqual(result["verification"], "retrieved_not_fact_verified")
+
     def test_static_read_publication_metadata_is_declared_and_kept_outside_excerpt(self):
         from live_retrieval import web_read
         import hashlib

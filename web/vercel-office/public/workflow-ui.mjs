@@ -6,7 +6,7 @@ const core=['atlas','sofia','mia','eva','emma'];
 const selected=new Set(core),checks=new Map();
 const legacyProviders=['Groq','Google Gemini','OpenRouter Free'];
 let semanticEnabled=false,losslessAvailable=false;
-let taskProviders=new Set(),testProviders=new Set(),clefEnabled=false,modalEnabled=false,modalConfigured=false,modalStatus='not_configured',localEnabled=false,decisionStoreEnabled=false,decisionSingle=null,reasoningConfigured=false,decisionNeedsReview=false,decisionRequest=null,pendingDecision=null,sessionEpoch=0;
+let taskProviders=new Set(),testProviders=new Set(),clefEnabled=false,clefApprovalExpired=false,modalEnabled=false,modalConfigured=false,modalStatus='not_configured',localEnabled=false,decisionStoreEnabled=false,decisionSingle=null,reasoningConfigured=false,decisionNeedsReview=false,decisionRequest=null,pendingDecision=null,sessionEpoch=0;
 let scientificProjects=new Map();
 let owner=null,enabled=false,busy=false,running=false,prepared=null,rows=new Map(),current=null,createdId=null,createSignature=null;
 const status=s=>$('workflow-status').textContent=s;
@@ -85,7 +85,7 @@ function renderWorkflow(){
  controls();
 }
 function resetDecisionReadiness(){
- localEnabled=false;clefEnabled=false;modalEnabled=false;modalConfigured=false;modalStatus='not_configured';clearDecision();
+ localEnabled=false;clefEnabled=false;clefApprovalExpired=false;modalEnabled=false;modalConfigured=false;modalStatus='not_configured';clearDecision();
 }
 function clearOwner(){scientificProjects.clear();$('workflow-science-project').replaceChildren(new Option('Không sử dụng',''));$('workflow-science-project').value='';$('workflow-science-query').value='';$('workflow-science-record').replaceChildren(new Option('Chọn kết quả',''));
  $('decision-center').hidden=true;$('decision-audit').replaceChildren();
@@ -114,7 +114,7 @@ function reportStep(workflow,requestId,message){
  }else status(message||'Quy trình đã dừng tại bước '+done.role+'. Kiểm tra trạng thái; hệ thống không tự gửi lại.');
  return true;
 }
-function clearDecision(){ pendingDecision=null;$('decision-apply').hidden=true;decisionRequest=null;decisionNeedsReview=false;$('decision-review-label').hidden=true;$('decision-review').checked=false;$('decision-reasoning-consent').checked=false;decisionSingle=null;$('decision-single').hidden=true;$('decision-center').hidden=true; $('decision-clef-consent').checked=false;$('decision-modal-consent').checked=false;$('decision-status').textContent=(clefEnabled?'Clef-Flash đã cấu hình; cần xác nhận gửi mục tiêu.':'Office Intelligence Cloud chưa được cấp quyền Free Only.')+' '+(modalEnabled?'Jeeves Modal đã được cấp quyền GPU; cần xác nhận chi phí mỗi lượt.':modalStatus==='approval_expiry_required'?'Jeeves Modal cần thời hạn phê duyệt GPU hợp lệ.':modalStatus==='cost_approval_required'?'Jeeves Modal cần phê duyệt chi phí GPU.':modalStatus==='production_only'?'Jeeves chỉ hỗ trợ Production.':modalStatus==='owner_unavailable'?'Jeeves chưa được cấp quyền cho phiên này.':modalConfigured?'Jeeves Modal đã có cấu hình nhưng chưa bật.':'Jeeves Modal chưa cấu hình.')+' '+'Gợi ý nội bộ không gọi AI.';}
+function clearDecision(){ pendingDecision=null;$('decision-apply').hidden=true;decisionRequest=null;decisionNeedsReview=false;$('decision-review-label').hidden=true;$('decision-review').checked=false;$('decision-reasoning-consent').checked=false;decisionSingle=null;$('decision-single').hidden=true;$('decision-center').hidden=true; $('decision-clef-consent').checked=false;$('decision-modal-consent').checked=false;$('decision-status').textContent=(clefEnabled?'Clef-Flash đã cấu hình; cần xác nhận gửi mục tiêu.':clefApprovalExpired?'Quyền Free Only của Clef-Flash đã hết hạn. Chưa gửi dữ liệu.':'Office Intelligence Cloud chưa được cấp quyền Free Only.')+' '+(modalEnabled?'Jeeves Modal đã được cấp quyền GPU; cần xác nhận chi phí mỗi lượt.':modalStatus==='approval_expiry_required'?'Jeeves Modal cần thời hạn phê duyệt GPU hợp lệ.':modalStatus==='cost_approval_required'?'Jeeves Modal cần phê duyệt chi phí GPU.':modalStatus==='production_only'?'Jeeves chỉ hỗ trợ Production.':modalStatus==='owner_unavailable'?'Jeeves chưa được cấp quyền cho phiên này.':modalConfigured?'Jeeves Modal đã có cấu hình nhưng chưa bật.':'Jeeves Modal chưa cấu hình.')+' '+'Gợi ý nội bộ không gọi AI.';}
 function renderIntelligence(result){
  const d=result.intelligence;if(!d||d.version!=='office-decision-1.1.0'||!Array.isArray(d.plan?.steps))return;
  decisionNeedsReview=d.needsReview===true;$('decision-review-label').hidden=!decisionNeedsReview;$('decision-review').checked=false;
@@ -192,7 +192,7 @@ async function refresh(){
   owner=idFromSession;
   try{
    const decision=await api('ai_account_decision_status');await verifyOwner(idFromSession,false);
-   localEnabled=decision.localEnabled===true;clefEnabled=decision.clefEnabled===true;modalEnabled=decision.modalEnabled===true;modalConfigured=decision.modalConfigured===true;modalStatus=decision.modalStatus||'not_configured';semanticEnabled=decision.semanticEnabled===true;decisionStoreEnabled=decision.storeEnabled===true;reasoningConfigured=decision.reasoningConfigured===true;
+   localEnabled=decision.localEnabled===true;clefEnabled=decision.clefEnabled===true;clefApprovalExpired=decision.clefStatus==='approval_expired';modalEnabled=decision.modalEnabled===true;modalConfigured=decision.modalConfigured===true;modalStatus=decision.modalStatus||'not_configured';semanticEnabled=decision.semanticEnabled===true;decisionStoreEnabled=decision.storeEnabled===true;reasoningConfigured=decision.reasoningConfigured===true;
   }catch(e){resetDecisionReadiness();if(owner!==idFromSession)throw e}
   clearDecision();
   const list=await api('ai_account_workflow_list');
