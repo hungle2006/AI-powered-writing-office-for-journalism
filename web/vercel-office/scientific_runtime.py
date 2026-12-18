@@ -269,7 +269,9 @@ def descriptive_variance_requested(data):
     return data["include_variance"]
 
 
-def run(project, request, *, env=os.environ, ncbi_permit=None):
+def run(project, request, *, env=os.environ, ncbi_permit=None, scoped_review=None):
+    # Only the trusted Harness calls the optional reviewer after resolving
+    # exact saved evidence. Request JSON cannot supply this callback.
     op = request.get("operation")
     require(op in OPERATIONS, "Unknown scientific operation")
     data = request.get("parameters", {})
@@ -382,10 +384,13 @@ def run(project, request, *, env=os.environ, ncbi_permit=None):
     draft=project.get("draft","")
     require(isinstance(draft,str) and len(draft)<=220000,"Invalid draft")
     if op=="review":
-        from scientific_review import review_with_claims, source_reference_checks
-        rows=sources(project)
-        audit,trace=review_with_claims(draft,rows)
-        references=source_reference_checks(draft,(ident for ident,_,_ in rows))
+        if scoped_review is None:
+            from scientific_review import review_with_claims, source_reference_checks
+            rows=sources(project)
+            audit,trace=review_with_claims(draft,rows)
+            references=source_reference_checks(draft,(ident for ident,_,_ in rows))
+        else:
+            audit,trace,references=scoped_review(draft)
         headings={m.group(1).strip().casefold() for m in re.finditer(r"^#{1,6}\s+(.+)$",draft,re.M)}
         return {**base,"checks":{"nonempty":bool(draft.strip()),**references,"headings":sorted(headings)[:50]},
                 "citation_audit":audit,"numeric_trace":trace,

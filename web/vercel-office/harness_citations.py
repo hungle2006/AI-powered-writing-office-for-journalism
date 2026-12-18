@@ -118,3 +118,10 @@ def review_draft(text, labels, excerpts):
     return ({**audit, "scope": "indexed_excerpt_labels_only",
              "has_matching_reference": any(f"[{ident}]" in labels
                                            for ident in reference_ids(text, REVIEW_REFERENCE))}, trace)
+
+def review_checkpoint(text, labels, excerpts):
+    """Review-tool summary for the exact saved evidence, not the project corpus."""
+    audit, trace = review_draft(text, labels, excerpts)
+    checks = indexed_source_checks(text, labels)
+    audit['has_matching_reference'] = checks['source_reference_present']
+    return audit, trace, checks
