@@ -3,7 +3,7 @@ import re
 
 from harness_contract import require
 from scientific_review import (citation_audit, reference_ids, review_reference_pattern,
-                               review_with_claims, source_reference_checks)
+                               review_lines, review_with_claims, source_reference_checks)
 
 EXCERPT = re.compile(r"web-[a-f0-9]{24}-[0-9]{1,12}")
 REFERENCE = re.compile(r"\[((?:web-[^\]\s]{1,68}|oa-[a-f0-9]{64}|ev-[a-f0-9]{1,64}|PMC[0-9]{1,12}|[a-fA-F0-9]{64}|S[0-9]{1,9}))\]")
@@ -57,17 +57,24 @@ def drafting_context(context, native_ids):
     return {**context, "project": project, "dependencies": projected}, frozenset(citations)
 
 
+def _has_allowed_prose_reference(text, allowed):
+    return any(match[0] in allowed for _, line in review_lines(text)
+               for match in REFERENCE.finditer(line))
+
+
 def citations_match(text, allowed):
     """ID syntax check only; not claim-level evidence verification."""
-    refs = set(m[0] for m in REFERENCE.finditer(text))
-    return bool(refs and refs <= allowed)
+    refs = {m[0] for m in REFERENCE.finditer(text)}
+    # Keep rejecting unexpected labels anywhere. To count as a citation, a
+    # known label must also occur in the prose Eva will actually inspect.
+    return bool(refs and refs <= allowed and _has_allowed_prose_reference(text, allowed))
 
 
 def audit_indexed_draft(text, allowed):
     sources = [(label[1:-1], '', 'validated checkpoint excerpt') for label in sorted(allowed)]
     return {**citation_audit(text, sources, references=REFERENCE),
             "scope": "indexed_excerpt_labels_only",
-            "has_matching_reference": any(m[0] in allowed for m in REFERENCE.finditer(text))}
+            "has_matching_reference": _has_allowed_prose_reference(text, allowed)}
 
 
 def _excerpt_origin(row):
