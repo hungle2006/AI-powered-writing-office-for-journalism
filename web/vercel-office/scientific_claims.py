@@ -36,7 +36,7 @@ def _integer_slot(clause, value_pattern):
 
 def claim_audit(draft, sources, *, references, trace):
     # Import here to avoid a cycle when the structural audit calls this function.
-    from scientific_review import citation_clauses, review_lines, LIST_PREFIX, VALUE, source_text_index
+    from scientific_review import citation_clauses, reference_ids, review_lines, LIST_PREFIX, VALUE, source_text_index
 
     source_index, conflicts = source_text_index(sources)
     clauses, integers, source_digests = {}, {}, {}
@@ -96,7 +96,7 @@ def claim_audit(draft, sources, *, references, trace):
                 continue
             start = line_starts[line_number] + base + offset
             end = start + len(clause)
-            refs = list(dict.fromkeys(references.findall(clause)))
+            refs = list(dict.fromkeys(reference_ids(clause, references)))
             usable = [ident for ident in refs if ident in source_index
                       and source_index[ident].strip() and ident not in conflicts]
             exact, excerpts = [], []

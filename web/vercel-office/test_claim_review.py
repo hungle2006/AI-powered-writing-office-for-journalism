@@ -89,6 +89,53 @@ class ClaimReviewTests(unittest.TestCase):
                 fn += not flag and gold
         self.assertEqual((tp, fp, fn), (12, 0, 0))
 
+    def test_grouped_project_citations_preserve_local_claims_and_evidence(self):
+        first = "Measured 20 kg."
+        second = "Measured 20 people."
+        draft = "1. 🙂 Measured 20 kg. [S1; S2, S1] Another sample had 8 people."
+        audit, trace = review_with_claims(draft, [("S1", "Weight", first),
+                                                  ("S2", "People", second)])
+        claim, uncited = audit["claim_audit"]["claims"]
+        number, later = trace["items"]
+        self.assertEqual(claim["source_ids"], ["S1", "S2"])
+        self.assertEqual(claim["verification_status"], "needs_human_review")
+        self.assertEqual(uncited["source_ids"], [])
+        self.assertEqual(later["status"], "no_cited_excerpt")
+        self.assertEqual(number["context_warnings"], ["different_explicit_unit"])
+        self.assertEqual(draft[number["column_start"]:number["column_end"]], "20")
+        originals = {"S1": first, "S2": second}
+        self.assertEqual({hit["source_id"] for hit in claim["exact_excerpts"]}, set(originals))
+        for hit in claim["exact_excerpts"]:
+            text = originals[hit["source_id"]]
+            self.assertEqual(hit["text"], text[hit["start"]:hit["end"]])
+            self.assertEqual(hit["source_sha256"], hashlib.sha256(text.encode()).hexdigest())
+        self.assertEqual(audit["warnings"], [
+            {"line": 1, "reasons": ["numeric_clause_without_source_id"]}])
+
+    def test_grouped_harness_citations_never_hide_unknown_evidence(self):
+        from harness_citations import citations_match, review_draft
+        scoped = "ev-" + "a" * 64
+        labels = frozenset({"[" + scoped + "]"})
+        draft = f"Measured 20 kg [{scoped}, S9]."
+        audit, trace = review_draft(draft, labels, [(scoped, "Fixture", "Measured 20 kg.")])
+        claim, = audit["claim_audit"]["claims"]
+        self.assertEqual(claim["source_ids"], [scoped, "S9"])
+        self.assertEqual(claim["verification_status"], "unverifiable")
+        self.assertIn("unknown_source_id", claim["reasons"])
+        self.assertTrue(audit["has_matching_reference"])
+        self.assertEqual([item["value"] for item in trace["items"]], ["20"])
+        # The drafting contract still requires exact bracketed labels.
+        self.assertFalse(citations_match(draft, labels))
+
+    def test_grouped_citations_do_not_consume_arrays_or_newlines(self):
+        for draft in ("Measured values [3, 5].", "Measured [S1, unknown].",
+                      "Measured [S1,\nS2].", "Measured [S1, S2x]."):
+            with self.subTest(draft=draft):
+                self.assertTrue(all(not claim["source_ids"] for claim in self.review(draft)["claims"]))
+        claim, = self.review("Measured 20 kg [S1, S1].")["claims"]
+        self.assertEqual(claim["source_ids"], ["S1"])
+        self.assertEqual(claim["review_status"], "pending_human_review")
+
     def test_leading_dot_comparator_is_checked_with_exact_offsets(self):
         source = "🙂 Adjusted p-value ≤ .05."
         draft = "1. 🙂 Adjusted p-value > .05 [S1]."

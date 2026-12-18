@@ -2,10 +2,14 @@
 import re
 
 from harness_contract import require
-from scientific_review import citation_audit, review_with_claims
+from scientific_review import citation_audit, reference_ids, review_reference_pattern, review_with_claims
 
 EXCERPT = re.compile(r"web-[a-f0-9]{24}-[0-9]{1,12}")
 REFERENCE = re.compile(r"\[((?:web-[^\]\s]{1,68}|oa-[a-f0-9]{64}|ev-[a-f0-9]{1,64}|PMC[0-9]{1,12}|[a-fA-F0-9]{64}|S[0-9]{1,9}))\]")
+# Keep dispatch's exact single-label contract; accept grouped labels in review only.
+REVIEW_REFERENCE = review_reference_pattern(
+    r"(?:web-[^\[\]\s,;]{1,68}|oa-[a-f0-9]{64}|ev-[a-f0-9]{1,64}|PMC[0-9]{1,12}|[a-fA-F0-9]{64}|S[0-9]{1,9})"
+)
 INSTRUCTIONS = (
     "\nFor factual claims from indexed excerpts, copy the complete citation string including "
     "brackets, exactly as shown in the citation field. Use only those citations; "
@@ -104,6 +108,7 @@ def evidence_for_draft(workflow, draft_node):
 def review_draft(text, labels, excerpts):
     # Claim attribution must use actual checkpoint excerpts, never the synthetic
     # nonempty placeholder used by the earlier labels-only dispatch check.
-    audit, trace = review_with_claims(text, excerpts, references=REFERENCE)
+    audit, trace = review_with_claims(text, excerpts, references=REVIEW_REFERENCE)
     return ({**audit, "scope": "indexed_excerpt_labels_only",
-             "has_matching_reference": any(m[0] in labels for m in REFERENCE.finditer(text))}, trace)
+             "has_matching_reference": any(f"[{ident}]" in labels
+                                           for ident in reference_ids(text, REVIEW_REFERENCE))}, trace)
