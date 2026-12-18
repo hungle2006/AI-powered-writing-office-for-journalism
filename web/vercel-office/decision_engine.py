@@ -24,7 +24,8 @@ def _dispatch(d,owner,token,bridge,env,clock,account):
  if d["action"]=="ai_account_decision_status":
   now=int(clock())
   modal_status=modal_decision.readiness(env,owner,token,bridge,now)
-  return {"jevEnabled":False,"clefEnabled":atlas_cloud.available(env,owner,token,bridge,now),"modalConfigured":modal_decision.configured(env),"modalEnabled":modal_status=="ready","modalStatus":modal_status,"localEnabled":True,"reasoningConfigured":account.vault_enabled(env),"paid":True,"model":modal_decision.MODEL}
+  clef_status=atlas_cloud.readiness(env,owner,token,bridge,now)
+  return {"jevEnabled":False,"clefEnabled":clef_status=="ready","clefStatus":clef_status,"modalConfigured":modal_decision.configured(env),"modalEnabled":modal_status=="ready","modalStatus":modal_status,"localEnabled":True,"reasoningConfigured":account.vault_enabled(env),"paid":True,"model":modal_decision.MODEL}
  if d.get("protocol")==PROTOCOL and d.get("engine") in ("clef","modal") and env.get("OFFICE_DECISION_SEMANTIC_ENABLED")!="1":raise Problem(503,"Phân tích model có cấu trúc chưa được bật")
  if d.get("protocol") not in (None,PROTOCOL):raise Problem(400,"Phiên bản Decision Engine không được hỗ trợ")
  if d.get("expected_owner")!=owner:raise Problem(409,"Tài khoản đã thay đổi")

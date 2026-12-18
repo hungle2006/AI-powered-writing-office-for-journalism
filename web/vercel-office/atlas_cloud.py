@@ -11,10 +11,15 @@ MODEL="@cf/cloudflare/clef-flash"
 USER_AGENT="AI-Writing-Office/0.21.3 (+https://ai-writing-office.vercel.app/)"
 ENDPOINT=re.compile(r"https://office-ai-cloud\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev/v1/decide")
 HEX=re.compile(r"[0-9a-f]{64}")
-def configuration(env,owner,now):
+def approval_expiry(env,owner):
  if env.get("VERCEL_ENV")!="production" or env.get("OFFICE_INTELLIGENCE_ENABLED")!="1" or env.get("OFFICE_INTELLIGENCE_FREE_CONFIRMED")!="1" or env.get("OFFICE_INTELLIGENCE_OWNER_ID")!=owner:return None
- endpoint,key,expiry=(env.get(k,"") for k in ("OFFICE_INTELLIGENCE_ENDPOINT","OFFICE_INTELLIGENCE_SIGNING_KEY","OFFICE_INTELLIGENCE_APPROVED_UNTIL"))
- if not all(isinstance(s,str) for s in (endpoint,key,expiry)) or not ENDPOINT.fullmatch(endpoint) or not HEX.fullmatch(key) or not re.fullmatch(r"[0-9]{1,12}",expiry) or not now<int(expiry)<=now+31*86400:return None
+ expiry=env.get("OFFICE_INTELLIGENCE_APPROVED_UNTIL","")
+ return int(expiry) if isinstance(expiry,str) and re.fullmatch(r"[0-9]{1,12}",expiry) else None
+def configuration(env,owner,now):
+ expiry=approval_expiry(env,owner)
+ if expiry is None or not now<expiry<=now+31*86400:return None
+ endpoint,key=(env.get(k,"") for k in ("OFFICE_INTELLIGENCE_ENDPOINT","OFFICE_INTELLIGENCE_SIGNING_KEY"))
+ if not all(isinstance(s,str) for s in (endpoint,key)) or not ENDPOINT.fullmatch(endpoint) or not HEX.fullmatch(key):return None
  return endpoint,key
 def verified_owner(bridge,token,owner):
  result=bridge("status",token_hash=token)
@@ -22,6 +27,10 @@ def verified_owner(bridge,token,owner):
  return isinstance(user,dict) and user.get("id")==owner and user.get("email")==OWNER_EMAIL
 def available(env,owner,token,bridge,now):
  return configuration(env,owner,now) is not None and verified_owner(bridge,token,owner)
+def readiness(env,owner,token,bridge,now):
+ expiry=approval_expiry(env,owner)
+ if expiry is not None and 0<expiry<=now and verified_owner(bridge,token,owner):return "approval_expired"
+ return "ready" if available(env,owner,token,bridge,now) else "unavailable"
 def transport(endpoint,key,owner,request_id,goal,now,presets,protocol=None):
  body=json.dumps({"owner_id":owner,"request_id":request_id,"consent":True,"goal":goal,**({"protocol":PROTOCOL} if protocol==PROTOCOL else {})},ensure_ascii=False,separators=(",",":")).encode("utf-8")
  stamp=str(now)

@@ -31,6 +31,22 @@ class Atlas(unittest.TestCase):
    self.email=email
    r=dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,ENV,lambda:NOW)
    self.assertEqual(r["clefEnabled"],expected)
+ def test_status_reports_expired_free_permission_only_to_verified_owner(self):
+  for expiry,email,expected in ((NOW-1,atlas_cloud.OWNER_EMAIL,"approval_expired"),
+                               (NOW,atlas_cloud.OWNER_EMAIL,"approval_expired"),
+                               (NOW+1,atlas_cloud.OWNER_EMAIL,"ready"),
+                               (NOW+31*86400+1,atlas_cloud.OWNER_EMAIL,"unavailable"),
+                               ("not-a-date",atlas_cloud.OWNER_EMAIL,"unavailable"),
+                               (NOW-1,"other@example.com","unavailable")):
+   with self.subTest(expiry=expiry,email=email),patch.object(atlas_cloud,"transport") as send:
+    self.email=email
+    env={**ENV,"OFFICE_INTELLIGENCE_APPROVED_UNTIL":str(expiry)}
+    result=dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,env,lambda:NOW)
+    self.assertEqual(result.get("clefStatus"),expected)
+    self.assertEqual(result["clefEnabled"],expected=="ready")
+    self.assertNotIn(ENV["OFFICE_INTELLIGENCE_ENDPOINT"],str(result))
+    send.assert_not_called()
+
  def test_signed_transport_and_no_retry(self):
   class Response(io.BytesIO):
    def __enter__(self):return self
