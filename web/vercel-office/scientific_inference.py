@@ -58,7 +58,19 @@ def kruskal_wallis(data, sample):
                                  "Omnibus only: no pairwise, causal or study-design conclusion."})
 
 
+def _precision_origin(low, high):
+    # A common large offset is irrelevant to these tests, but rounding a
+    # midpoint in the original coordinates can erase meaningful variation.
+    # Recenter only when the span is tiny relative to the magnitude to
+    # leave ordinary inputs and their recorded checkpoint values unchanged.
+    magnitude = max(abs(low), abs(high))
+    return low if magnitude and high - low <= math.ldexp(magnitude, -26) else 0
+
+
 def group_f(groups):
+    origin = _precision_origin(min(map(min, groups)), max(map(max, groups)))
+    if origin:
+        groups = [[value - origin for value in group] for group in groups]
     n=sum(map(len,groups));k=len(groups);means=[statistics.mean(g) for g in groups]
     grand=math.fsum(len(g)*m for g,m in zip(groups,means))/n
     between=math.fsum(len(g)*(m-grand)**2 for g,m in zip(groups,means))
@@ -80,6 +92,9 @@ def levene_median(data, sample):
     deviations = []
     for group in groups:
         values = sample(group)
+        origin = _precision_origin(min(values), max(values))
+        if origin:
+            values = [value - origin for value in values]
         midpoint = statistics.median(values)
         deviations.append([abs(v - midpoint) for v in values])
     f, d1, d2, _, _ = group_f(deviations)

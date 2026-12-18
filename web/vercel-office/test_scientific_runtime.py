@@ -124,6 +124,24 @@ class ScientificRuntimeTests(unittest.TestCase):
             self.assertFalse(result["network_used"])
             self.assertEqual(result["llm_calls"], 0)
 
+    def test_anova_and_levene_preserve_variation_on_large_common_offsets(self):
+        cases = [
+            ("anova", [[0, 2, 4], [2, 4, 8], [8, 10, 12]], 112 / 13, "eta_squared"),
+            ("levene_median", [[0, 2, 4, 10], [0, 2, 8, 14], [0, 4, 8, 16]], 12 / 23, None),
+        ]
+        for method, groups, f_ratio, effect in cases:
+            expected = self.invoke("statistics", method=method, groups=groups)
+            self.assertAlmostEqual(expected["f"], f_ratio, places=12)
+            for offset in (10 ** 16, -(10 ** 16)):
+                # Every translated observation is still exactly representable.
+                shifted = [[float(offset + value) for value in group] for group in groups]
+                with self.subTest(method=method, offset=offset):
+                    actual = self.invoke("statistics", method=method, groups=shifted)
+                    self.assertAlmostEqual(actual["f"], expected["f"], places=12)
+                    self.assertAlmostEqual(actual["p_value"], expected["p_value"], places=12)
+                    if effect:
+                        self.assertAlmostEqual(actual[effect], expected[effect], places=12)
+
     def test_levene_median_fails_closed_on_invalid_or_undefined_input(self):
         for groups in ([[1,2],[3,4,5]], [[1]*3,[2]*3], [[1,2,False],[1,2,3]],
                        [[1,2,3]], [[1,2,3]]*11, [[1,2,3]*501]*2,
