@@ -169,6 +169,45 @@ class ClaimReviewTests(unittest.TestCase):
         # The drafting contract still requires exact bracketed labels.
         self.assertFalse(citations_match(draft, labels))
 
+    def test_inline_literal_citations_do_not_assign_evidence(self):
+        from harness_citations import citations_match, indexed_source_checks
+        from scientific_review import source_reference_checks
+
+        cases = [
+            r"Measured 20 kg \[S1].",
+            "Measured 20 kg `[S1]`.",
+            "Measured 20 kg ``[S1, S2] and `[S9]``.",
+        ]
+        sources = [("S1", "Fixture", "Measured 20 kg.")]
+        for draft in cases:
+            with self.subTest(draft=draft):
+                audit, trace = review_with_claims(draft, sources)
+                row, = trace["items"]
+                claim, = audit["claim_audit"]["claims"]
+                self.assertEqual(row["status"], "no_cited_excerpt")
+                self.assertEqual(draft[row["column_start"]:row["column_end"]], "20")
+                self.assertEqual(claim["source_ids"], [])
+                self.assertEqual(claim["claim_text"], draft[claim["start"]:claim["end"]])
+                self.assertEqual(source_reference_checks(draft, ["S1"]),
+                                 {"source_reference_present": False, "unknown_source_ids": []})
+
+        label = "[web-" + "a" * 24 + "-1]"
+        allowed = frozenset({label})
+        draft = f"Measured 20 kg `{label}`."
+        self.assertFalse(citations_match(draft, allowed))
+        self.assertFalse(indexed_source_checks(draft, allowed)["source_reference_present"])
+
+    def test_ordinary_citations_adjacent_to_code_and_escapes_remain_usable(self):
+        from scientific_review import source_reference_checks
+
+        for draft in ("Value `example` [S1].", "Value `unclosed [S1].",
+                      r"Value \\[S1].", r"Value \[S9] [S1]."):
+            with self.subTest(draft=draft):
+                self.assertEqual(source_reference_checks(draft, ["S1"]),
+                                 {"source_reference_present": True, "unknown_source_ids": []})
+        _, trace = review_with_claims("Measured `20` kg [S1].", [("S1", "", "Measured 20 kg.")])
+        self.assertEqual(trace["items"][0]["status"], "literal_match")
+
     def test_grouped_citations_do_not_consume_arrays_or_newlines(self):
         for draft in ("Measured values [3, 5].", "Measured [S1, unknown].",
                       "Measured [S1,\nS2].", "Measured [S1, S2x]."):

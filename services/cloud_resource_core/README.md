@@ -117,3 +117,22 @@ release either meter. No Appwrite API is called by this helper.
 
 Official references: [Appwrite Free plan](https://appwrite.io/docs/advanced/billing/free),
 [Appwrite compute and build limits](https://appwrite.io/docs/advanced/billing/compute).
+
+
+### Appwrite observation boundary (staged)
+
+The offline normalizer accepts only the current organization aggregation,
+bound to the organization and aggregation IDs of an already authenticated
+reader and to independently known billing-cycle bounds. Required execution
+and build counters must appear once as numerical observations. Missing,
+duplicated, stale, externally conflicting, project-scoped or non-Free
+inputs are held. The evaluation threshold is 75 minutes from actual
+usage coverage (not the record's update time), bounded by the cycle end.
+This is not a guarantee of metering freshness or a signed quota receipt.
+
+The normalizer does not convert GB-hours to MB-seconds, publish a D1
+budget, confer a dispatch grant, or contact a provider. A Workerd fixture
+uses synthetic execution headroom to seed the existing D1 ledger and
+explicitly proves dispatch remains held with unknown compute. Publishing
+real remaining compute, verifying a hard stop and lifecycle, and authorizing
+an exact private Function execution remain separate gates.

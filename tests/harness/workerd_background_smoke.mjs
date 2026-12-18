@@ -12,6 +12,7 @@ import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
 import {authorizeBoundCloudDispatch,reserveCloudCapacity} from '../../backend/cloudflare/cloud-resource-budget.mjs';
+import {normalizeAppwriteObservation} from '../../services/cloud_resource_core/appwrite-observation.mjs';
 import {refreshBrowserRunBudget,recordBrowserRunCleanup} from '../../backend/cloudflare/browser-run-budget.mjs';
 
 assert.equal(process.argv.length, 3, 'Supply the isolated npm directory (see P1B_BACKGROUND_ACCEPTANCE.md)');
@@ -201,9 +202,29 @@ try{
  console.log('PASS isolated Workerd D1: real Harness claim, exact scope, one grant, cancellation fence, no foreground grant or replay');
  // Two distinct, canonical Harness leases (e.g. two Functions in one Free
  // organization) compete for the same synthetic compute headroom.
+ const syntheticObservation={
+     organizationId:'fixture',
+     plan:{$id:'tier-0',price:0,requiresPaymentMethod:false,usagePerProject:false,executions:750000,GBHours:100},
+     aggregation:{
+         $id:'current',plan:'tier-0',from:new Date(100000).toISOString(),to:new Date(115000).toISOString(),
+         $updatedAt:new Date(116000).toISOString(),usageExecutions:749995,
+         resources:Object.entries({executions:749995,GBHours:99,executionsMBSeconds:11000,
+             buildsMBSeconds:12000,functionsExecutions:749995,functionsExecutionsMBSeconds:11000,
+             functionsBuildsMBSeconds:12000,videosEncodeMBSeconds:0,sandboxesMBSeconds:0})
+             .map(([resourceId,value])=>({resourceId,value})),
+     },
+ };
+ const observation=normalizeAppwriteObservation(syntheticObservation,{
+     expectedOrganizationId:'fixture',expectedAggregationId:'current',windowStartS:100,windowEndS:200,nowS:120,
+ });
+ assert.equal(observation.remainingExecutions,5);
+ // This fixture seeds the D1 ledger; the observation itself confers no right
+ // to write a budget. Compute stays NULL until separately verified in this test.
  await q(`INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,
      proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,compute_limit_mb_s)
-     VALUES ('appwrite-org-fixture','requests',100,200,150,1,5,0,NULL)`);
+     VALUES (?,'requests',?,?,?,1,?,?,NULL)`,
+     observation.poolId,observation.windowStartS,observation.windowEndS,
+     observation.expiresS,observation.remainingExecutions,observation.observedThroughS);
  const firstCompute=await parked(), secondCompute=await parked();
  const operatorRequests=[firstCompute,secondCompute].map(({request},i)=>({
      ...request,poolId:'appwrite-org-fixture',nodeId:'function-fixture-'+i,
@@ -773,6 +794,48 @@ try{
  assert.deepEqual(Object.fromEntries(admissions.results.map(({request_id,n})=>[request_id,n])),{[requestId]:1,[reviewRequestId]:1});
  await pulse();assert.equal(deliveries.length,beforeModel+2,'Both completed stages stay closed without replay');
  console.log('PASS distinct model steps survive cross-session pause/resume and Worker restarts (fixture, no inference)');
+
+ // The restart fixture above uses two pre-existing sessions. Retire both
+ // sessions and go through the signed gateway login contract again. A fresh
+ // session for the same linked subject may read both durable receipts but
+ // must not inherit old request admission or cause another dispatch.
+ const beforeLogout=await reviewWorkflow(ownerToken);
+ const getWith=token_hash=>send({action:'ai_workflow_runtime_get',token_hash,workflow_id:modelId});
+ for(const token_hash of [ownerToken,secondToken]){
+  const logout=await send({action:'logout',token_hash});
+  assert.equal(logout.status,200);
+  assert.deepEqual(await logout.json(),{ok:true});
+ }
+ await mf.dispose();mf=startWorker();db=await mf.getD1Database('DB');worker=await mf.getWorker();
+ const sameCheckpoint=async()=>{
+  const records=await db.prepare('SELECT task_id, state, attempts, result_json, events_json FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? ORDER BY task_id').bind(owner,modelId).all();
+  return records.results;
+ };
+ const beforeFreshRead=await sameCheckpoint();
+ for(const token_hash of [ownerToken,secondToken]){
+  const denied=await getWith(token_hash);
+  assert.equal(denied.status,401);
+  assert.equal(denied.headers.get('Cache-Control'),'no-store');
+  assert.equal((await denied.json()).workflow,undefined);
+ }
+ const freshToken=createHash('sha256').update('fixture-new-device-owner').digest('hex');
+ const freshLogin=(sub,token_hash)=>send({action:'google_login',email,sub,token_hash});
+ const wrongToken=createHash('sha256').update('fixture-unlinked-google-subject').digest('hex');
+ assert.equal((await freshLogin('not-the-linked-subject',wrongToken)).status,403);
+ assert.equal((await getWith(wrongToken)).status,401);
+ const fresh=await freshLogin('isolated-owner-fixture',freshToken);
+ assert.equal(fresh.status,200);
+ assert.equal((await fresh.json()).user.id,owner);
+ const recoveredFresh=await getWith(freshToken);
+ assert.equal(recoveredFresh.status,200);
+ assert.equal(recoveredFresh.headers.get('Cache-Control'),'no-store');
+ assert.deepEqual((await recoveredFresh.json()).workflow,beforeLogout);
+ assert.equal((await getWith(ownerToken)).status,401,'Fresh login must not revive the revoked old session');
+ assert.deepEqual(await sameCheckpoint(),beforeFreshRead,'Fresh login and read must not change either checkpoint');
+ assert.deepEqual((await db.prepare('SELECT request_id, COUNT(*) AS n FROM ai_provider_admissions WHERE owner_id=? AND request_id IN (?,?) GROUP BY request_id')
+  .bind(owner,requestId,reviewRequestId).all()).results,admissions.results);
+ await pulse();assert.equal(deliveries.length,beforeModel+2,'Fresh authentication cannot replay completed work');
+ console.log('PASS revoked sessions denied after Workerd restart; newly authenticated linked subject recovers both exact receipts without checkpoint changes or replay');
 
 
 

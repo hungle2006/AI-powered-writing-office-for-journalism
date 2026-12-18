@@ -123,3 +123,17 @@ misadmission (wrong unit, a unit attached to a different numeral, or a clipped
 passage). Existing authored benchmarks remained 16/16 answerable queries with
 the intended complete excerpt at Top 1 and 0/4 unanswerable queries returning
 hits. These are local fixture results, not production research acceptance.
+
+### v12: exact exponent notation (local regression)
+
+At baseline `c11858d`, a query for `1e-6` could admit a passage containing
+separate tokens `1e` and `6` with no such value. v12 requires the exact
+contiguous e/E literal, including spelling and signs. Existing unit and
+range guards still apply. It does not convert values, support other
+superscript notations, or turn a lexical match into claim verification.
+
+Synthetic comparison: 480 exact positive receipts passed with original
+offsets and source hashes. All 480 split-token controls were rejected
+(400 had matched on v11). 240 ordinary non-exponent outputs were
+byte-identical before and after. No external requests or AI calls for
+this comparison. This is not an authenticated Production quality score.

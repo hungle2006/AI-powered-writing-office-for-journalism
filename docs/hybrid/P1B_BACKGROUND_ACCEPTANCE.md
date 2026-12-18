@@ -15,6 +15,20 @@ does not replace those receipts or change any flags.
 | Dependent model approval and recovery | Isolated Workerd/D1: [#268](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/268), [#270](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/270), [#291](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/291). Exact grants are independent. After expiry and restart, the second step has zero attempts and no admission until re-preview plus new approval. After a simulated admission, pause/resume can recover one recorded result without replay. | Verify live whole-browser termination and recovery from a separate device without reusing consent. No inference was performed in these fixtures. |
 | Status on tab return | [#292](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/pull/292): canonical release serves the refresh code. Browser fixtures read the active checkpoint once on return, none while hidden or after completion, and never dispatch a step. | A UI read is not an inference or a live background-runtime receipt. |
 
+### Fresh-session recovery fixture · 2026-12-19
+
+The isolated Workerd/D1 test retires both pre-existing owner sessions after two
+completed model **fixtures**, restarts the Worker, and confirms the old sessions
+are denied. A mismatched Google subject is denied even for the same allowed
+email. A new session through the signed, linked-subject login contract can
+read the same workflow and both saved receipts without changing their revisions,
+attempts, or results. Each old request still has one admission; Cron produces
+no additional wake. The fixture does not call Google or run inference.
+
+This complements the Harness history-navigation browser fixtures. It is not
+an owner login, a physical-device test, whole-browser termination, or a
+replacement for the remaining live gate.
+
 ### Remaining live gate
 
 1. With fresh exact authorizations, terminate the whole browser before the

@@ -2,7 +2,7 @@
 import re
 
 from harness_contract import require
-from scientific_review import (citation_audit, reference_ids, review_reference_pattern,
+from scientific_review import (citation_audit, review_reference_pattern,
                                review_lines, review_with_claims, source_reference_checks)
 
 EXCERPT = re.compile(r"web-[a-f0-9]{24}-[0-9]{1,12}")
@@ -58,7 +58,7 @@ def drafting_context(context, native_ids):
 
 
 def _has_allowed_prose_reference(text, allowed):
-    return any(match[0] in allowed for _, line in review_lines(text)
+    return any(match[0] in allowed for _, line in review_lines(text, references=REFERENCE)
                for match in REFERENCE.finditer(line))
 
 
@@ -130,8 +130,7 @@ def review_draft(text, labels, excerpts):
     # nonempty placeholder used by the earlier labels-only dispatch check.
     audit, trace = review_with_claims(text, excerpts, references=REVIEW_REFERENCE)
     return ({**audit, "scope": "indexed_excerpt_labels_only",
-             "has_matching_reference": any(f"[{ident}]" in labels
-                                           for ident in reference_ids(text, REVIEW_REFERENCE))}, trace)
+             "has_matching_reference": indexed_source_checks(text, labels)["source_reference_present"]}, trace)
 
 def review_checkpoint(text, labels, excerpts):
     """Review-tool summary for the exact saved evidence, not the project corpus."""

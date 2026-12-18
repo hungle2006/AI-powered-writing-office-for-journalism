@@ -282,7 +282,7 @@ class ScientificRuntimeTests(unittest.TestCase):
         nfd = self.invoke("knowledge", query=unicodedata.normalize("NFD",query))
         self.assertEqual(result["matches"],plain["matches"])
         self.assertEqual(result["matches"],nfd["matches"])
-        self.assertEqual(result["retrieval_policy"],"office.knowledge-passage-bm25.v11")
+        self.assertEqual(result["retrieval_policy"],"office.knowledge-passage-bm25.v12")
         self.assertEqual(result["project_revision"],2)
         self.assertFalse(result["network_used"])
         self.assertEqual([h["source_id"] for h in result["matches"]],["S2"])
@@ -894,6 +894,36 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertIn(r"\setmainfont{Latin Modern Roman}", preamble)
         self.assertIn(draft.replace("&", r"\&").replace("%", r"\%") + r"\par", body)
         self.assertFalse(result["network_used"])
+
+    def test_pearson_and_regression_keep_small_spreads_at_large_offsets(self):
+        base = 10**16
+        # Exact centered moments: Sxx=8, Syy=8/3, Sxy=4. The
+        # unshifted regression intercept is base/2 + 1/3.
+        x, y = [base, base + 2, base + 4], [base, base + 2, base + 2]
+        for method in ("pearson", "linear_regression"):
+            for convert in (int, float):
+                with self.subTest(method=method, input_type=convert.__name__):
+                    result = self.invoke("statistics", method=method,
+                                         values=list(map(convert, x)), paired_values=list(map(convert, y)))
+                    self.assertAlmostEqual(result["pearson_r"], (3/4)**0.5, places=15)
+                    self.assertFalse(result["network_used"])
+                    if method == "linear_regression":
+                        self.assertEqual(result["slope"], 0.5)
+                        self.assertEqual(result["intercept"], 5e15)
+                        self.assertAlmostEqual(result["r_squared"], 0.75, places=15)
+        # This line has slope 1 and a small nonzero original intercept,
+        # despite the huge coordinates.
+        fit = self.invoke("statistics", method="linear_regression",
+                          values=x, paired_values=[value + 2 for value in x])
+        self.assertEqual((fit["slope"], fit["intercept"], fit["r_squared"]), (1, 2, 1))
+
+    def test_pearson_keeps_small_correlation_when_its_square_underflows(self):
+        base, delta = 10**16, 2.0**-560
+        result = self.invoke("statistics", method="linear_regression",
+                             values=[base, base + 2, base + 4, base + 6],
+                             paired_values=[0, 1, 1, delta])
+        self.assertAlmostEqual(result["pearson_r"] / delta, 3 / 20**0.5, places=15)
+        self.assertEqual(result["r_squared"], 0.0)  # Not representable as a float.
 
     def test_advanced_statistics_and_exports(self):
         import base64,io,zipfile
