@@ -13,7 +13,8 @@ from services.local_engine.queue import encoded
 from .research_evidence import verify_packets
 from .tools import prepare_research
 
-PLAN = "office.deep-research-plan.v1"
+LEGACY_PLAN = "office.deep-research-plan.v1"
+PLAN = "office.deep-research-plan.v2"
 ROUND = "office.deep-research-round.v1"
 
 
@@ -32,6 +33,10 @@ def public_query(value):
 
 def prepare(public_queries, *, sources_per_round=2, min_origins=2):
     """Freeze the complete caller-provided query list; never derive it from private drafts."""
+    return _prepare(public_queries, sources_per_round, min_origins, PLAN)
+
+
+def _prepare(public_queries, sources_per_round, min_origins, schema):
     if not isinstance(public_queries, (list, tuple)) or not 1 <= len(public_queries) <= 3:
         raise ValueError("Supply one to three reviewed public queries")
     queries = [public_query(q) for q in public_queries]
@@ -40,7 +45,7 @@ def prepare(public_queries, *, sources_per_round=2, min_origins=2):
     if (type(sources_per_round) is not int or not 1 <= sources_per_round <= 3
             or type(min_origins) is not int or not 1 <= min_origins <= 3):
         raise ValueError("Invalid source or origin budget")
-    plan = {"schema":PLAN, "public_queries":queries, "sources_per_round":sources_per_round,
+    plan = {"schema":schema, "public_queries":queries, "sources_per_round":sources_per_round,
             "min_origins":min_origins, "scope":"local_public_index",
             "ai_calls_allowed":0, "crawl_allowed":False}
     return {"plan":plan, "approval_sha256":digest(plan)}
@@ -50,8 +55,11 @@ def start(queue, gateway, request_key, preview, approved_sha256):
     if not isinstance(preview, dict) or not isinstance(preview.get("plan"), dict):
         raise ValueError("Prepare a research plan first")
     plan = preview["plan"]
-    rebuilt = prepare(plan.get("public_queries"), sources_per_round=plan.get("sources_per_round"),
-                      min_origins=plan.get("min_origins"))
+    schema = plan.get("schema")
+    if schema not in (LEGACY_PLAN, PLAN):
+        raise PermissionError("Unsupported research plan")
+    rebuilt = _prepare(plan.get("public_queries"), plan.get("sources_per_round"),
+                       plan.get("min_origins"), schema)
     if (rebuilt != preview or not isinstance(approved_sha256, str)
             or not hmac.compare_digest(rebuilt["approval_sha256"], approved_sha256)):
         raise PermissionError("Approve the exact public-query plan first")
@@ -63,7 +71,7 @@ def start(queue, gateway, request_key, preview, approved_sha256):
         tasks.append({"id":key, "role":"sofia", "kind":"code", "deps":deps,
                       "input":{"schema":ROUND, "ordinal":i, "query":query, "plan":plan}})
     tasks.append({"id":"verify-report", "role":"sofia", "kind":"code", "deps":[tasks[-1]["id"]],
-                  "input":{"schema":PLAN, "plan":plan, "approval_sha256":approved_sha256}})
+                  "input":{"schema":schema, "plan":plan, "approval_sha256":approved_sha256}})
     return queue.submit(owner, request_key, tasks)
 
 
@@ -71,7 +79,8 @@ def job_context(queue, owner, request_key):
     job = queue.find_request(owner, request_key)
     registered = queue.task_input(owner, job, "verify-report")
     plan = registered.get("plan")
-    if registered.get("schema") != PLAN or not isinstance(plan, dict) or digest(plan) != registered.get("approval_sha256"):
+    if (not isinstance(plan, dict) or plan.get("schema") not in (LEGACY_PLAN, PLAN)
+            or plan["schema"] != registered.get("schema") or digest(plan) != registered.get("approval_sha256")):
         raise PermissionError("Research job unavailable")
     return job, plan
 
@@ -82,21 +91,49 @@ def packets_from(snapshot):
             and task["checkpoint"].get("disposition") == "searched"]
 
 
-def origin_count(sources):
-    # Origin diversity is a stopping heuristic, never independent verification.
-    return len({urlsplit(entry["url"]).hostname for entry in sources})
+def _coverage(sources, schema):
+    bodies_by_host = {}
+    for source in sources:
+        host = urlsplit(source["url"]).hostname
+        bodies_by_host.setdefault(host, set()).add(source["body_sha256"])
+    hosts = len(bodies_by_host)
+    if schema == LEGACY_PLAN:
+        return hosts, hosts
+
+    # Maximum matching keeps both host and exact normalized body distinct.
+    # A mirror remains citeable but cannot count as a second copy for coverage.
+    matched = {}
+
+    def assign(host, visited):
+        for body in sorted(bodies_by_host[host]):
+            if body in visited:
+                continue
+            visited.add(body)
+            if body not in matched or assign(matched[body], visited):
+                matched[body] = host
+                return True
+        return False
+
+    for host in sorted(bodies_by_host):
+        assign(host, set())
+    return hosts, len(matched)
 
 
 def build_report(verification, plan, snapshot):
     found = verification["sources"]
-    origins = origin_count(found)
+    origins, coverage = _coverage(found, plan["schema"])
     conflicts = bool(verification["conflicts"])
-    gap = origins < plan["min_origins"] or conflicts
+    gap = coverage < plan["min_origins"] or conflicts
     citations = "\n".join(f"- [{s['evidence_id']}]: {s['url']}" for s in found)
     note = "Retrieved source candidates only. Review the original excerpts before making any claim."
     if gap:
         note += " The approved search rounds did not resolve the coverage or version gap."
+    coverage_receipt = {}
+    if plan["schema"] == PLAN:
+        coverage_receipt = {"coverage_count":coverage, "coverage_basis":"distinct_host_and_exact_body"}
+        note += " Exact mirrors count once for coverage; coverage is not independent corroboration."
     return {"schema":"office.deep-research-result.v1", "status":"candidate",
+            **coverage_receipt,
             "stop_reason":("conflict_requires_review" if conflicts else
                            "query_budget_exhausted" if gap else "origin_target_met"),
             "gap_requires_review":gap, "rounds_searched":len(packets_from(snapshot)),
@@ -141,7 +178,7 @@ def advance(queue, gateway, engine, request_key):
             if (entry["schema"] != ROUND or entry["plan"] != plan or not 1 <= index <= len(plan["public_queries"])
                     or entry["query"] != plan["public_queries"][index-1] or claim["id"] != f"round-{index:02}"):
                 raise ValueError("Stage does not match the approved plan")
-            if not verification["conflicts"] and origin_count(verification["sources"]) >= plan["min_origins"]:
+            if not verification["conflicts"] and _coverage(verification["sources"], plan["schema"])[1] >= plan["min_origins"]:
                 checkpoint = {"disposition":"skipped", "reason":"origin_target_met", "ai_calls":0}
             else:
                 packet = prepare_research(engine, entry["query"], plan["sources_per_round"])
