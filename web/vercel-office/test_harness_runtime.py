@@ -1685,6 +1685,9 @@ class Harness(unittest.TestCase):
    ('```md\nDo not count here '+label+'\n```\n24 people '+label+'.', True, True),
    ('24 people `wrapped\n'+label+'`', False, False),
    ('24 people ``wrapped\n'+label+'``.\n24 people '+label+'.', True, True),
+   ('24 people.\n## Tài liệu nguồn\n- '+label+' Fixture (2024).', False, False),
+   ('24 people.\n## References\n- '+label+' Fixture.\n## Appendix\n24 people '+label+'.', True, True),
+   ('24 people '+label+'.\n## Bibliography\n- [S1] Unknown.', True, False),
    ('24 people '+label+'.\nExample `wrapped\n[S1]`', True, False),
    ('24 people '+label+'.\n```md\nUnapproved [S1]\n```', True, False),
   ):
