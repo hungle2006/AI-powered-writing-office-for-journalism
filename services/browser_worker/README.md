@@ -1,0 +1,3 @@
+# Northflank browser pilot
+Combined service, build context /services/browser_worker, Dockerfile /services/browser_worker/Dockerfile. Port 8080 HTTP. Set BROWSER_API_KEY to a strong secret and BROWSER_ALLOWED_HOSTS to explicit trusted HTTPS hostnames. Start with example.com. GET /health; POST /browse with Authorization: Bearer <secret> and JSON {"url":"https://example.com/"}.
+One browser at a time, closed after each request. Container scaling is NOT implemented; external Harness must control Northflank lifecycle. No paid upgrades. Verify free CPU/RAM, billing, egress isolation, browser sandbox and real smoke test before exposing publicly. No live screen or agent interaction yet. Pilot only; do not deploy to production.
