@@ -394,6 +394,45 @@ class ScientificRuntimeTests(unittest.TestCase):
             r=self.invoke("search",query="AI",approved_public_value="AI")
             self.assertEqual(len(r["records"]),1)
             self.assertTrue(r["network_used"])
+    def test_citation_keeps_notice_direction_without_another_request(self):
+        item = {"DOI":"10.1234/test", "title":["Synthetic paper"],
+                "updated-by":[{"DOI":"10.1234/NOTICE", "type":"retraction", "source":"retraction-watch"}],
+                "update-to":[{"DOI":"10.1234/earlier", "type":"correction", "source":"publisher"}]}
+        with patch("scientific_runtime.registry", return_value=(item, "a"*64)) as registry:
+            r = self.invoke("citation", doi="10.1234/test", approved_public_value="10.1234/test")
+        registry.assert_called_once_with("/10.1234/test")
+        self.assertEqual(r["editorial_updates"], {"notices":[
+            {"direction":"updated_by", "type":"retraction", "doi":"10.1234/notice", "source":"retraction-watch"},
+            {"direction":"update_to", "type":"correction", "doi":"10.1234/earlier", "source":"publisher"}],
+            "limited":False})
+        self.assertEqual(r["records"][0]["verification"],"registry_metadata_only")
+        self.assertEqual(r["status"],"candidate")
+
+    def test_citation_metadata_only_does_not_certify_absence_of_notices(self):
+        item = {"DOI":"10.1234/test", "title":["Retracted is present only in title"]}
+        with patch("scientific_runtime.registry", return_value=(item, "b"*64)):
+            r = self.invoke("citation", doi="10.1234/test", approved_public_value="10.1234/test")
+        self.assertEqual(r["editorial_updates"], {"notices":[], "limited":False})
+        self.assertIn("does not establish current validity",r["limitation"])
+        self.assertNotIn("is_retracted",r["records"][0])
+
+    def test_citation_bounded_and_malformed_notice_metadata(self):
+        notices = [{"DOI":"https://other.invalid/", "type":"retraction", "source":"unknown",
+                    "label":"<markup>"},
+                   {"DOI":"10.1234/test", "type":"correction", "source":[]},
+                   {"type":"nonstandard-type"}, None, *[{"type":"correction","DOI":f"10.1234/d-{i}"}
+                                                      for i in range(9)]]
+        item={"DOI":"10.1234/test", "title":["Synthetic paper"], "updated-by":notices, "update-to":"invalid"}
+        with patch("scientific_runtime.registry", return_value=(item,"c"*64)) as registry:
+            r=self.invoke("citation", doi="10.1234/test", approved_public_value="10.1234/test")
+            registry.assert_called_once()
+        updates=r["editorial_updates"]
+        self.assertTrue(updates["limited"])
+        self.assertEqual(updates["notices"][0],{"direction":"updated_by","type":"retraction","doi":None,"source":None})
+        self.assertEqual(updates["notices"][1]["type"],"other_update")
+        self.assertLessEqual(len(updates["notices"]),8)
+        self.assertNotIn("markup",str(updates))
+
     def test_citation_mismatch(self):
         with patch("scientific_runtime.registry",return_value=({"DOI":"10.1234/other","title":["Study"]},"a"*64)):
             with self.assertRaises(EngineProblem):

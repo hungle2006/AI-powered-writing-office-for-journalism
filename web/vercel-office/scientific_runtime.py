@@ -90,6 +90,49 @@ def doi(value):
     require(value.isascii() and re.fullmatch(r"10\.\d{4,9}/[^\s<>\"?#\\]+", value) is not None, "Invalid DOI")
     return value.lower()
 
+CROSSREF_NOTICE_TYPES = frozenset({
+    "retraction", "partial_retraction", "withdrawal", "removal",
+    "expression_of_concern", "correction", "erratum", "corrigendum",
+    "addendum", "reinstatement", "clarification", "new_version", "new_edition",
+    "retraction_with_replacement", "other_update",
+})
+CROSSREF_NOTICE_SOURCES = ("publisher", "retraction-watch")
+
+
+def crossref_editorial_updates(item, ident):
+    """Bounded Crossref relations, never a conclusion about current validity."""
+    notices, seen, limited = [], set(), False
+    for key, direction in (("updated-by", "updated_by"), ("update-to", "update_to")):
+        entries = item.get(key, [])
+        if not isinstance(entries, list):
+            limited = True
+            continue
+        limited |= len(entries) > 8
+        for entry in entries[:8]:
+            raw = entry.get("type") if isinstance(entry, dict) else None
+            if not isinstance(raw, str) or not raw.strip() or len(raw) > 80:
+                limited = True
+                continue
+            kind = re.sub(r"[-\s]+", "_", raw.strip().lower())
+            if kind not in CROSSREF_NOTICE_TYPES:
+                kind = "other_update"
+            try:
+                related = doi(entry.get("DOI")) if entry.get("DOI") is not None else None
+            except EngineProblem:
+                related, limited = None, True
+            if related == ident:
+                limited = True
+                continue
+            source = entry.get("source")
+            if source not in CROSSREF_NOTICE_SOURCES:
+                source = None
+            token = (direction, kind, related, source)
+            if token not in seen:
+                seen.add(token)
+                notices.append({"direction":direction, "type":kind, "doi":related, "source":source})
+    return {"notices":notices, "limited":limited}
+
+
 def text_field(value, cap=500):
     return "".join(c for c in value if ord(c)>=32 and not 0xd800<=ord(c)<=0xdfff)[:cap] if isinstance(value,str) else ""
 
@@ -271,10 +314,14 @@ def run(project, request, *, env=os.environ, ncbi_permit=None):
         if op=="citation" and ident not in records:
             raise EngineProblem(502,"Registry DOI mismatch")
         limitation="Metadata only; not full text or support for a claim."
+        editorial = {}
+        if op=="citation":
+            editorial["editorial_updates"] = crossref_editorial_updates(message, ident)
+            limitation+=" No reported update in this response does not establish current validity."
         if service=="europepmc":
             limitation+=" Europe PMC records without a usable DOI are omitted; no publisher or full-text links were followed."
         return {**base,"network_used":True,"registry":service,"response_sha256":digest,
-                "records":list(records.values()),"limitation":limitation}
+                "records":list(records.values()),"limitation":limitation,**editorial}
     if op=="evidence" and "pmc_provider" in data:
         from ncbi_pmc_oai import retrieve_sections
         return {**base,**retrieve_sections(data,env,ncbi_permit)}

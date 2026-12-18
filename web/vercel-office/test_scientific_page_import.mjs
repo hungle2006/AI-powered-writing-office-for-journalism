@@ -35,6 +35,17 @@ test('Cloud controller resets selection on saved result changes and never autosa
     {record_id:'first',operation:'evidence',project_revision:2,created_at:'2026-12-11',result},
     {record_id:'second',operation:'evidence',project_revision:3,created_at:'2026-12-11',result:second},
     {record_id:'stats',operation:'statistics',project_revision:3,created_at:'2026-12-11',result:{count:2}},
+    {record_id:'citation',operation:'citation',project_revision:3,created_at:'2026-12-11',result:{
+     operation:'citation',registry:'crossref',records:[{title:'Synthetic citation'}],
+     editorial_updates:{limited:true,notices:[
+      {direction:'updated_by',type:'retraction',doi:'10.1234/notice',source:'retraction-watch'},
+      {direction:'update_to',type:'correction',doi:'10.1234/another',source:'publisher'},
+     ]}
+    }},
+    {record_id:'citation-none',operation:'citation',project_revision:3,created_at:'2026-12-11',result:{
+     operation:'citation',registry:'crossref',records:[{title:'Synthetic citation with no notices'}],
+     editorial_updates:{limited:false,notices:[]}
+    }},
    ]};
  const scoped={...project,id:'scoped',revision:8,sources:[{title:'Nguồn một',text:'Đà Nẵng'},{title:'Nguồn hai',text:'Đà Nẵng 12 kg'}]};
  const scopeRequests=[];
@@ -78,6 +89,15 @@ test('Cloud controller resets selection on saved result changes and never autosa
  el('scientific-operation').value='evidence';el('scientific-operation').oninput();
  assert.equal(el('scientific-knowledge-source-label').hidden,true);
  const showRecord=id=>{el('scientific-record-list').value=id;el('scientific-record-open').onclick()};
+ const rendered=node=>[node.textContent,...node.children.flatMap(rendered)].join(' ');
+ showRecord('citation');
+ assert.equal(el('scientific-summary').hidden,false);
+ assert.match(rendered(el('scientific-summary')),/Ghi nhận trên tài liệu này: Thu hồi.*Retraction Watch/);
+ assert.match(rendered(el('scientific-summary')),/Thông báo về tài liệu khác: Đính chính/);
+ assert.match(rendered(el('scientific-summary')),/không xác nhận tình trạng hiện tại/i);
+ showRecord('citation-none');
+ assert.match(rendered(el('scientific-summary')),/Không thấy thông báo biên tập trong phản hồi này/);
+ assert.doesNotMatch(rendered(el('scientific-summary')),/Thu hồi/);
  showRecord('first');
  assert.match(el('scientific-page-options').textContent,/1, 2, 3, 4/);
  el('scientific-pages').value='2,4';
