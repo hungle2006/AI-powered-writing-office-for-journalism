@@ -37,7 +37,7 @@ class ClaimReviewTests(unittest.TestCase):
 
         def row(eid, sid, excerpt, title='', *, selected=False):
             return {'evidence_id': eid, 'source_id': sid, 'excerpt': excerpt, 'title': title,
-                    'selection': {'start': 0} if selected else None}
+                    'selection': {'start': 0} if selected else None, 'source_sha256': 'a' * 64}
 
         items = [
             row('ev-a', 'S2', 'Same excerpt.', 'First selected', selected=True),
@@ -54,8 +54,50 @@ class ClaimReviewTests(unittest.TestCase):
             labels, excerpts = evidence_for_draft({}, {'kind': 'model'})
         self.assertEqual(excerpts, [(r['evidence_id'], r['title'], r['excerpt']) for r in items]
                          + [('S1', 'Before S2', 'A full excerpt.'),
-                            ('S2', 'First selected', 'Same excerpt.')])
+                            ('S2', 'Full', 'Same excerpt.')])
         self.assertEqual(labels, frozenset('[' + ident + ']' for ident, _, _ in excerpts))
+
+    def test_document_alias_requires_same_saved_provenance_not_just_same_text(self):
+        from harness_citations import evidence_for_draft, review_checkpoint
+
+        excerpt = "Measured 20 kg."
+        draft = {'kind': 'model', 'task_id': 'draft', 'input': {'deps': ['source_a', 'source_b']}}
+        match = {'evidence_id': 'ev-a', 'source_id': 'S1', 'text': excerpt,
+                 'source_sha256': 'a' * 64, 'start': 0, 'end': len(excerpt)}
+
+        def node(task, row, url):
+            return {'task_id': task, 'kind': 'tool', 'tool': 'evidence', 'state': 'completed',
+                    'version': 1, 'result': {'scientific': {
+                        'document': {'url': url, 'title': 'Example'},
+                        'matches': [row],
+                    }}}
+
+        first_url = 'https://first.invalid/article'
+        for changes, url, expect_alias in [
+                ({}, first_url, True),
+                ({'source_sha256': None}, first_url, False),
+                ({}, 'https://second.invalid/article', False),
+                ({'source_sha256': 'b' * 64}, first_url, False),
+                ({'start': 18, 'end': 18 + len(excerpt)}, first_url, False),
+        ]:
+            with self.subTest(changes=changes, second_url=url):
+                wf = {'project_id': 'test', 'workflow_id': 'test', 'nodes': [
+                    node('source_a', match, first_url),
+                    node('source_b', {**match, 'evidence_id': 'ev-b', **changes}, url),
+                ]}
+                labels, excerpts = evidence_for_draft(wf, draft)
+                self.assertTrue({'[ev-a]', '[ev-b]'} <= labels)
+                self.assertEqual('[S1]' in labels, expect_alias)
+                audit, trace, checks = review_checkpoint('Measured 20 kg [S1].', labels, excerpts)
+                claim, = audit['claim_audit']['claims']
+                self.assertEqual(claim['verification_status'],
+                                 'supported' if expect_alias else 'unverifiable')
+                self.assertEqual(checks['source_reference_present'], expect_alias)
+                self.assertEqual(trace['items'][0]['status'],
+                                 'literal_match' if expect_alias else 'no_cited_excerpt')
+                if not expect_alias:
+                    exact, _, _ = review_checkpoint('Measured 20 kg [ev-b].', labels, excerpts)
+                    self.assertEqual(exact['claim_audit']['claims'][0]['verification_status'], 'supported')
 
     def test_gold_attribution_and_review_boundaries(self):
         # Expected statuses are manually assigned for these controlled excerpts.
