@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS cloud_resource_budget (
     proof_expires_s INTEGER NOT NULL,
     hard_stop_verified INTEGER NOT NULL CHECK (hard_stop_verified IN (0, 1)),
     limit_units INTEGER NOT NULL CHECK (limit_units BETWEEN 0 AND 1000000000),
+    proof_observed_s INTEGER NOT NULL DEFAULT 0 CHECK (proof_observed_s >= 0),
     CHECK (window_start_s >= 0 AND window_start_s < window_end_s),
     CHECK (window_start_s < proof_expires_s AND proof_expires_s <= window_end_s)
 ) STRICT;

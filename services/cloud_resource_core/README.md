@@ -12,6 +12,17 @@ reserve quota. A planner result is not permission to execute.
 | Modal | Keep the existing Jeeves configuration separate from future browser candidates. Do not start a Modal browser as a fallback. |
 | GitHub Codespaces | Development and testing only; never a Production job target. |
 
+## Staged Cloudflare Browser Run Free budget
+
+Cloudflare documents a [600-second limit per UTC day](https://developers.cloudflare.com/browser-run/limits/).
+`browser-run-budget.mjs` requires fresh usage and independent hard-stop proof
+for the exact server-pinned Workers Free account. It does not collect that
+proof itself. Missing data, active sessions, a paid plan and prior-day
+observations cannot reserve compute. Refreshes may only shrink the same day's
+local limit; reservations are indivisible and cannot span the reset. The next
+day requires a fresh provider proof, not just a local clock change. No binding,
+credentials, browser calls or Production migration are included.
+
 ## Non-AI admission
 
 `backend/cloudflare/cloud-resource-budget.mjs` and its staged D1 migration
@@ -35,7 +46,7 @@ and define a retention policy that preserves replay protection. Do not apply
 the migration or provision services until these gates and controlled live
 acceptance pass. This branch does not alter Production configuration.
 
-Run `node --test services/cloud_resource_core/core.test.mjs backend/cloudflare/cloud-resource-budget.test.mjs`.
+Run `node --test services/cloud_resource_core/core.test.mjs backend/cloudflare/cloud-resource-budget.test.mjs backend/cloudflare/browser-run-budget.test.mjs`.
 The SQLite fixture runs two independent connections and a lost-write-ack case;
 the Workerd regression suite repeats these checks on a local D1 instance.
 Neither fixture is a Production or provider receipt.

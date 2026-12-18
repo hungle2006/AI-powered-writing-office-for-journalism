@@ -12,6 +12,7 @@ SELECT ?1, b.pool_id, b.window_start_s, ?3, ?5, ?6
 FROM cloud_resource_budget AS b
 WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
   AND b.window_start_s <= ?6 AND ?6 < b.window_end_s AND ?6 < b.proof_expires_s
+  AND (b.unit != 'browser_seconds' OR ?5 <= b.window_end_s - ?6)
   AND ?5 <= b.limit_units - COALESCE((
       SELECT SUM(r.units) FROM cloud_resource_reservations AS r
       WHERE r.pool_id = b.pool_id AND r.window_start_s = b.window_start_s

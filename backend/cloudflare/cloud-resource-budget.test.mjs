@@ -39,8 +39,8 @@ if (!isMainThread) {
         const db = new DatabaseSync(file);
         t.after(() => db.close());
         db.exec(schema);
-        db.exec(`INSERT INTO ${BALANCE} VALUES ('browser-team','browser_seconds',100,200,150,1,10),
-          ('alternate-team','browser_seconds',100,200,150,1,10)`);
+        db.exec(`INSERT INTO ${BALANCE} VALUES ('browser-team','browser_seconds',100,200,150,1,10,0),
+          ('alternate-team','browser_seconds',100,200,150,1,10,0)`);
         return db;
     }
 

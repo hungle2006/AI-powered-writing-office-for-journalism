@@ -12,6 +12,7 @@ import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
 import {reserveCloudCapacity} from '../../backend/cloudflare/cloud-resource-budget.mjs';
+import {refreshBrowserRunBudget} from '../../backend/cloudflare/browser-run-budget.mjs';
 
 assert.equal(process.argv.length, 3, 'Supply the isolated npm directory (see P1B_BACKGROUND_ACCEPTANCE.md)');
 const local = createRequire(resolve(process.argv[2], 'package.json'));
@@ -72,7 +73,7 @@ try{
  const q=(s,...params)=>db.prepare(s).bind(...params).run();
  // Exercise the staged helper through the actual local D1 API. These rows
  // are synthetic, isolated, and do not configure any outbound adapter.
- await q("INSERT INTO cloud_resource_budget VALUES ('browser','browser_seconds',100,200,150,1,10), ('alternate','browser_seconds',100,200,150,1,10)");
+ await q("INSERT INTO cloud_resource_budget VALUES ('browser','browser_seconds',100,200,150,1,10,0), ('alternate','browser_seconds',100,200,150,1,10,0)");
  const capacity={jobId:'a'.repeat(64),poolId:'browser',nodeId:'browser-one',unit:'browser_seconds',units:6};
  const capOptions={enabled:true,now:120};
  const outcomes=await Promise.all([
@@ -92,6 +93,20 @@ try{
  assert.equal(await reserveCloudCapacity(db,{...last,jobId:'d'.repeat(64),units:1},capOptions),'held');
  assert.equal((await db.prepare('SELECT SUM(units) AS units FROM cloud_resource_reservations').first()).units,10);
  console.log('PASS staged shared cloud capacity on isolated Workerd D1: exact cap and no alternate dispatch after unknown');
+ const fakeAccount='a'.repeat(32), day=86400;
+ const proof={accountId:fakeAccount,plan:'workers_free',hardStopVerified:true,activeSessions:0,
+     observedAt:day+10,usedMillis:590001};
+ const refreshOpts={enabled:true,expectedAccount:fakeAccount,now:day+11};
+ const installed=await refreshBrowserRunBudget(db,proof,refreshOpts);
+ assert.equal(installed.status,'refreshed');
+ const req={...capacity,jobId:'e'.repeat(64),poolId:installed.poolId,units:9};
+ assert.equal(await reserveCloudCapacity(db,req,refreshOpts),'reserved');
+ const refreshed={...proof,observedAt:day+11,usedMillis:0};
+ assert.equal((await refreshBrowserRunBudget(db,refreshed,refreshOpts)).status,'refreshed');
+ assert.equal(await reserveCloudCapacity(db,{...req,jobId:'f'.repeat(64),units:1},refreshOpts),'held');
+ assert.equal((await refreshBrowserRunBudget(db,proof,refreshOpts)).status,'held');
+ console.log('PASS isolated Workerd D1 Cloudflare Browser Run Free window: newer proof cannot refill capacity');
+
  const liveIndex=await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='workflow_background_live'").first();
  assert.equal(liveIndex.name,'workflow_background_live');
  await q('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)',owner,email,'fixture');

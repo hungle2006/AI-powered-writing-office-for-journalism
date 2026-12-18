@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {test} from 'node:test';
+import {refreshBrowserRunBudget,verifiedBrowserRunWindow} from './browser-run-budget.mjs';
+import {reserveCloudCapacity} from './cloud-resource-budget.mjs';
+
+const account = 'a'.repeat(32), poolId = 'cloudflare-browser-' + account;
+const day = 10 * 86400;
+const proof = {accountId:account, plan:'workers_free', hardStopVerified:true,
+    activeSessions:0, usedMillis:550001, observedAt:day+10};
+const opts = {enabled:true, expectedAccount:account, now:day+11};
+
+test('same-day fresh verified Free account only; round usage up and cap at midnight', () => {
+    assert.deepEqual(verifiedBrowserRunWindow(proof, account, opts.now), {
+        poolId, windowStart:day, windowEnd:day+86400, proofExpires:day+70,
+        proofObserved:day+10, limit:49,
+    });
+    for (const fields of [{plan:'workers_paid'}, {accountId:'b'.repeat(32)},
+        {hardStopVerified:false}, {activeSessions:1}, {activeSessions:undefined},
+        {usedMillis:undefined}, {usedMillis:-1}, {observedAt:day+12},
+        {observedAt:day-1}, {observedAt:day-60}]) {
+        assert.equal(verifiedBrowserRunWindow({...proof,...fields}, account, opts.now), null);
+    }
+    const close = day+86400;
+    assert.equal(verifiedBrowserRunWindow({...proof,observedAt:close-5}, account, close-4).proofExpires, close);
+    assert.equal(verifiedBrowserRunWindow({...proof,observedAt:close-1}, account, close), null);
+    assert.equal(verifiedBrowserRunWindow(proof, account, proof.observedAt+60), null);
+    assert.equal(verifiedBrowserRunWindow({...proof,usedMillis:600001}, account, opts.now).limit, 0);
+});
+
+test('a fresh proof cannot refill reserved capacity or move the account window backward', async () => {
+    const sqlite = new DatabaseSync(':memory:');
+    try {
+        sqlite.exec(readFileSync(new URL('./migration-cloud-resource-budget.sql',import.meta.url),'utf8'));
+        const db={prepare:sql=>({bind:(...params)=>({async run(){
+            const bound=Object.fromEntries(params.map((v,i)=>['?'+(i+1),v]));
+            return {success:true,meta:sqlite.prepare(sql).run(bound)};
+        }})})};
+        const req={jobId:'b'.repeat(64),poolId,nodeId:'browser-one',unit:'browser_seconds',units:29};
+        assert.deepEqual(await refreshBrowserRunBudget(db,proof,opts), {status:'refreshed',poolId});
+        assert.equal(await reserveCloudCapacity(db,req,opts),'reserved');
+        const refresh={...proof,observedAt:day+20,usedMillis:500000};
+        const now={...opts,now:day+21};
+        assert.equal((await refreshBrowserRunBudget(db,refresh,now)).status,'refreshed');
+        assert.equal(await reserveCloudCapacity(db,{...req,jobId:'c'.repeat(64),units:21},now),'held');
+        assert.equal((await refreshBrowserRunBudget(db,proof,now)).status,'held');
+        assert.equal(await reserveCloudCapacity(db,{...req,jobId:'c'.repeat(64),units:20},now),'reserved');
+        const tomorrow=day+86400;
+        assert.equal((await refreshBrowserRunBudget(db,{...proof,observedAt:tomorrow,usedMillis:0},
+            {...opts,now:tomorrow})).status,'refreshed');
+        assert.equal((await refreshBrowserRunBudget(db,proof,opts)).status,'held');
+        assert.equal(await reserveCloudCapacity(db,{...req,jobId:'d'.repeat(64),units:600},
+            {...opts,now:tomorrow}),'reserved');
+        const lateProof={...proof,observedAt:tomorrow-1,usedMillis:0};
+        const other='9'.repeat(32);
+        const late={...opts,expectedAccount:other,now:tomorrow-1};
+        const installed=await refreshBrowserRunBudget(db,{...lateProof,accountId:other},late);
+        assert.equal(installed.status,'refreshed');
+        assert.equal(await reserveCloudCapacity(db,{...req,poolId:installed.poolId,
+            jobId:'e'.repeat(64),units:2},late),'held');
+    } finally {sqlite.close();}
+});
+
+test('disabled and unverified are held with no write; dropped write acknowledgement is unknown', async () => {
+    const db={prepare(){assert.fail('unexpected write');}};
+    assert.deepEqual(await refreshBrowserRunBudget(db,proof,{...opts,enabled:false}),{status:'held'});
+    assert.deepEqual(await refreshBrowserRunBudget(db,{...proof,hardStopVerified:false},opts),{status:'held'});
+    const failing={prepare:()=>({bind:()=>({run(){throw new Error('lost ack');}})})};
+    assert.deepEqual(await refreshBrowserRunBudget(failing,proof,opts),{status:'unknown'});
+});
