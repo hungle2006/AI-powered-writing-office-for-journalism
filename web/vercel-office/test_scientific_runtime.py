@@ -142,6 +142,23 @@ class ScientificRuntimeTests(unittest.TestCase):
                     if effect:
                         self.assertAlmostEqual(actual[effect], expected[effect], places=12)
 
+    def test_independent_mean_comparisons_keep_small_difference_on_large_offset(self):
+        # Means 1.5 and 1.75 can round to the same value when calculated
+        # in the original coordinates, even though every input is exact.
+        x, y = [0.0, 2.0, 2.0, 2.0], [1.0, 2.0, 2.0, 2.0]
+        for method in ("cohen_d", "welch_t"):
+            base = self.invoke("statistics", method=method, values=x, paired_values=y)
+            for offset in (float(2**52), -float(2**53)):
+                for first, second, direction in ((x, y, 1), (y, x, -1)):
+                    with self.subTest(method=method, offset=offset, direction=direction):
+                        actual = self.invoke("statistics", method=method,
+                            values=[offset+v for v in first], paired_values=[offset+v for v in second])
+                        for key in (("cohen_d",) if method == "cohen_d"
+                                    else ("mean_difference_y_minus_x", "t")):
+                            self.assertAlmostEqual(actual[key], direction*base[key], places=14)
+                        for key in (("pooled_sd",) if method == "cohen_d" else ("df", "p_value")):
+                            self.assertAlmostEqual(actual[key], base[key], places=14)
+
     def test_levene_median_fails_closed_on_invalid_or_undefined_input(self):
         for groups in ([[1,2],[3,4,5]], [[1]*3,[2]*3], [[1,2,False],[1,2,3]],
                        [[1,2,3]], [[1,2,3]]*11, [[1,2,3]*501]*2,
