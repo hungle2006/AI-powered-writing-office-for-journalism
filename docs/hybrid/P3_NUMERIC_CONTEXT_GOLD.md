@@ -60,3 +60,19 @@ expert Gold annotation and live P3 acceptance remain open.
 - No provider calls, billing changes, new consent scopes or model changes.
 - Existing role-context projection remains fail-closed on unknown reviewer-only
   details. Stored source text, claims and original result provenance are retained.
+
+## Exact e/E notation regression
+
+Baseline `9fd8fbd` could mistake the exponent digits in `p < 1e-6` for
+standalone evidence such as a source's count of 6. The review tokenizer
+now keeps the entire written value and its adjacent comparator. It does
+not normalize letter case, signs, equivalent numeric spellings,
+superscript notation, or units.
+
+In a separate synthetic comparison, 960 exponent receipts retained exact
+draft/source spans and source hashes, and a comparator disagreement was
+reported in each. 960 count-only decoys were rejected as matches
+(720 had matched an exponent fragment before). 240 non-exponent trace
+and citation-audit pairs were byte-identical. The 42-case gold set above
+was unchanged. None of these results is an authenticated Production
+acceptance or a determination of statistical or semantic validity.

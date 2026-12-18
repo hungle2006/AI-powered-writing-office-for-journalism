@@ -25,8 +25,13 @@ NUMBER = re.compile(r"\d")
 # Do not assume dot/comma conventions or convert numeric values between units.
 # Leading-dot decimals are literal spellings, not aliases for zero-prefixed
 # values. Don't recover them from inside identifiers or other numeric tokens.
+# Match a complete e/E exponent before the ordinary decimal alternatives.
+# If a malformed exponent fails its suffix check, do not recover its digits
+# as a separate scalar (for example, "6.5" from "1e-6.5").
 VALUE = re.compile(
-    r"(?:(?<![\w.,])[+−-]?\d+(?:[.,/]\d+)*|(?<![\w.,/+−-])[+−-]?\.\d+)"
+    r"(?<!\d[eE][+−-])(?:"
+    r"(?<![\w.,/])[+−-]?(?:\d+(?:[.,]\d+)?|\.\d+)[eE][+−-]?\d+"
+    r"|(?<![\w.,])[+−-]?\d+(?:[.,/]\d+)*|(?<![\w.,/+−-])[+−-]?\.\d+)"
     r"(?:[ \u00a0]*%)?(?![\w]|[.,/]\d)"
 )
 LIST_PREFIX = re.compile(r"^\s*\d+[.)]\s+")
