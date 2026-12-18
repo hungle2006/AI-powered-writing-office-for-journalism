@@ -11,7 +11,7 @@ const offlineReady=w=>readyNodes(w).filter(n=>offlineTools.has(n.tool)&&n.attemp
 let offlinePreview=false,recoveryDraft=null,preparedRoleContext=false,preparedSkills=false,preparedHandoff=false;
 const excerptSelections=new Map();let preparedSpans={};
 let owner=null,projects=[],project=null,current=null,prepared=[],busy=false,memories=[],memory=null,download=null,clock=null,catalog=null,decisionStatus=null,controlBusy=false;
-let workflowSummaries=new Map(),pollInFlight=false;
+let workflowSummaries=new Map(),pollInFlight=false,historyWorkflow=null;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('office-harness'):null;
 const message=x=>$('status').textContent=x;
 const paneButtons=[...document.querySelectorAll('[data-hr-pane]')];
@@ -726,5 +726,26 @@ async function start(){
  message('Đã đăng nhập · Các bước AI dùng Free Only.');controls();
 }
 $('refresh').onclick=()=>locked(async()=>{if(!owner)await start();else await refreshCurrent()});
-document.addEventListener('visibilitychange',()=>{clearPrepared();schedulePoll(!document.hidden)});window.addEventListener('pagehide',()=>{clearTimeout(clock);channel?.close();entry=null;owner=null;current=null;prepared=[]});
+document.addEventListener('visibilitychange',()=>{clearPrepared();schedulePoll(!document.hidden)});
+window.addEventListener('pagehide',event=>{
+ // A frozen history entry must not show a cached authenticated workspace
+ // or keep an approval. Retain only its already-open workflow pointer.
+ const id=current?.workflow_id;
+ historyWorkflow=event.persisted&&owner&&typeof id==='string'
+  &&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)?id:null;
+ $('workspace').hidden=true;$('login').hidden=true;
+ message('Đang kiểm tra phiên…');
+ clearTimeout(clock);clock=null;channel?.close();entry=null;owner=null;current=null;
+ clearPrepared();
+});
+window.addEventListener('pageshow',event=>{
+ if(!event.persisted)return;
+ // A fresh document restores the owner check, the read-only checkpoint
+ // and the polling channel; nothing from the old consent is replayed.
+ const target=new URL(location.href);
+ if(historyWorkflow)target.searchParams.set('workflow',historyWorkflow);
+ historyWorkflow=null;
+ if(target.href===location.href)location.reload();
+ else location.replace(target.href);
+});
 start().catch(e=>message(e.message));
