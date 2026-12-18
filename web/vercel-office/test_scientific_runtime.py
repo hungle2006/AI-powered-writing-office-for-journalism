@@ -384,6 +384,20 @@ class ScientificRuntimeTests(unittest.TestCase):
         for values in ([True,2],[float("nan"),2],[1],[10**400,2]):
             with self.assertRaises(EngineProblem):
                 self.invoke("statistics",values=values)
+    def test_descriptive_variance_is_opt_in_and_uses_sample_denominator(self):
+        values = [1, 2, 4]
+        old = self.invoke("statistics", values=values)
+        self.assertNotIn("sample_variance", old)
+        self.assertEqual(self.invoke("statistics", values=values, include_variance=False), old)
+        new = self.invoke("statistics", values=values, include_variance=True)
+        self.assertEqual(new.pop("sample_variance"), 7 / 3)
+        self.assertEqual(new, old)
+        self.assertEqual(self.invoke("statistics", values=[3, 3], include_variance=True)["sample_variance"], 0)
+        for options in ({"include_variance": 1}, {"include_variance": None},
+                        {"method": "paired_sign", "include_variance": True}):
+            with self.assertRaisesRegex(EngineProblem, "include_variance"):
+                self.invoke("statistics", values=values, **options)
+
     def test_search_consent_and_dedup(self):
         with patch("scientific_runtime.registry") as registry:
             with self.assertRaises(EngineProblem):

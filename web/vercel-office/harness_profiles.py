@@ -31,7 +31,7 @@ CHECKPOINT = {"evidence_selection", "revision", "handoffs", "skills", "schema", 
 SCIENCE = {"schema", "operation", "llm_calls", "ai_tokens", "network_used", "status",
            "project_revision", "evidence_packet"}
 STATS = {
-    "method", "n", "mean", "median", "sample_sd", "min", "max", "positive", "negative",
+    "method", "n", "mean", "median", "sample_sd", "sample_variance", "min", "max", "positive", "negative",
     "ties", "p_value", "median_difference", "pearson_r", "slope", "intercept", "r_squared",
     "chi_square", "df", "expected", "f", "df_between", "df_within", "eta_squared",
     "mean_difference_y_minus_x", "t", "spearman_rho", "cohen_d", "pooled_sd", "n_x", "n_y", "adjusted_p_values",

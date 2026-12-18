@@ -84,6 +84,14 @@ function presentScientific(result, record){
  const add=(parent,tag,label,className)=>{
   const e=document.createElement(tag);e.textContent=label;if(className)e.className=className;parent.append(e);return e;
  };
+ if(result.operation==='statistics'&&Number.isFinite(result.sample_variance)){
+  add(summary,'small',record?'Kết quả đã lưu':'Thống kê mô tả','science-receipt-label');
+  add(summary,'h4','Phương sai mẫu: '+result.sample_variance);
+  add(summary,'p','Số quan sát: '+result.n+' · Trung bình: '+result.mean+' · Trung vị: '+result.median);
+  add(summary,'p','Độ lệch chuẩn mẫu: '+result.sample_sd+' · Phương sai chia cho n − 1.','science-receipt-note');
+  summary.hidden=false;
+  return;
+ }
  if(result.method==='normal_z_power_one_sample_two_sided'&&Number.isFinite(result.power_estimate)){
   add(summary,'small',record?'Kế hoạch đã lưu':'Tính trước nghiên cứu','science-receipt-label');
   add(summary,'h4','Power dự kiến: '+(result.power_estimate*100).toLocaleString('vi-VN',{maximumFractionDigits:4})+'%');
@@ -242,6 +250,7 @@ $('scientific-run').onclick=()=>act(async()=>{
     if(operation==='knowledge'&&source)p.source_ids=[source];
    }
   }else if(operation==='statistics'){p.method=$('scientific-method').value;
+  if(p.method==='descriptive')p.include_variance=true;
   if(p.method==='normal_z_power_one_sample'){
    const planned_sample_size=$('scientific-planned-n').valueAsNumber,standardized_effect=$('scientific-planned-effect').valueAsNumber,alpha=$('scientific-planned-alpha').valueAsNumber;
    if(!Number.isInteger(planned_sample_size)||planned_sample_size<2||planned_sample_size>100000||!Number.isFinite(standardized_effect)||Math.abs(standardized_effect)>10||!Number.isFinite(alpha)||alpha<.000001||alpha>.2)throw Error('Nhập đúng cỡ mẫu, chênh lệch chuẩn hóa và mức ý nghĩa.');

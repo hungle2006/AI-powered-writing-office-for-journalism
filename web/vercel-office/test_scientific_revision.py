@@ -268,6 +268,20 @@ class StatisticalGate(unittest.TestCase):
             'method': 'descriptive', 'matches': True, 'differing_fields': []})
         self.assertTrue(gate['human_review_required'])
 
+    def test_sample_variance_replays_only_when_requested_and_detects_changed_output(self):
+        from scientific_runtime import run
+        self.assertNotIn('sample_variance', self.stats['result']['scientific'])
+        self.assertEqual(self.gate()['status'], 'HUMAN_REVIEW_REQUIRED')
+        parameters = self.stats['input']['parameters']
+        parameters['include_variance'] = True
+        result = run({'revision': 7}, {'operation': 'statistics', 'parameters': parameters})
+        self.stats['result']['scientific'] = result
+        self.assertIn('sample_variance', result)
+        self.assertEqual(self.gate()['status'], 'HUMAN_REVIEW_REQUIRED')
+        result['sample_variance'] += 1
+        self.assertEqual(self.gate()['calculation_receipt']['differing_fields'], ['sample_variance'])
+        self.assertEqual(self.gate()['status'], 'FAIL')
+
     def manuscript(self, text):
         from scientific_runtime import run
         self.stats['input']['parameters'] = {'method': 'paired_sign',

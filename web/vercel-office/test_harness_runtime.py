@@ -49,6 +49,22 @@ class Harness(unittest.TestCase):
   for action in ('validate','approve','activate'):
    receipt=self.skill(action,skill_id=key,version=1,body_sha256=receipt['body_sha256'])['skill']
   return receipt
+ def test_descriptive_variance_preserves_exact_inputs_and_handoff(self):
+  from harness_contract import public_tools
+  from harness_profiles import _science
+  schema=next(tool['input_schema'] for tool in public_tools() if tool['tool_id']=='statistics')
+  self.assertEqual(schema['properties']['include_variance']['type'],'boolean')
+  parameters={'values':[1,2,4],'include_variance':True}
+  self.create([{'id':'stats','role':'leo','kind':'tool','tool':'statistics','parameters':parameters}])
+  preview=self.preview('stats')
+  self.assertEqual(preview['preview']['parameters'],parameters)
+  with self.assertRaises(account.Problem):
+   self.step('stats',{**preview,'input_sha256':'0'*64})
+  result=self.step('stats',preview)['workflow']['nodes'][0]['result']
+  self.assertEqual(result['scientific']['sample_variance'],7/3)
+  self.assertEqual(_science(result,'statistics')['sample_variance'],7/3)
+  self.assertNotIn('values',_science(result,'statistics'))
+  self.assertEqual(self.invocations,[])
  def test_prospective_power_requires_its_exact_saved_preview_and_no_ai(self):
   parameters={'method':'normal_z_power_one_sample','planned_sample_size':25,
               'standardized_effect':0.5,'alpha':0.05}
