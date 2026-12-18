@@ -127,19 +127,50 @@ def _literal_reference_mask(line, references):
     return "".join((*parts, line[cursor:])) if parts else line
 
 
+# Cross-line inline spans are supported within ordinary prose only. Existing
+# lines with block syntax keep the previous single-line treatment.
+BLOCK_BOUNDARY = re.compile(
+    r"^(?: {4}| {0,3}\t| {0,3}(?:[>|<]|"
+    r"[-+*](?:[ \t]|$)|[0-9]{1,9}[.)](?:[ \t]|$)|"
+    r"(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$|"
+    r"(?:=+|-+)[ \t]*$|\[[^\]\n]+\]:))"
+)
+
+
+def _review_paragraph(lines, references):
+    if len(lines) == 1:
+        number, line = lines[0]
+        yield number, _literal_reference_mask(line, references)
+    elif lines:
+        # Only labels are replaced, with same-length spaces; split back into
+        # the original physical lines so offsets, attribution and receipts stay
+        # anchored to the manuscript instead of to normalized Markdown.
+        block = _literal_reference_mask("\n".join(line for _, line in lines), references)
+        for (number, _), masked in zip(lines, block.split("\n"), strict=True):
+            yield number, masked
+
+
 def review_lines(draft, *, references=SOURCE_REF):
     fence = None
+    paragraph = []
     for line_number, line in enumerate(draft.splitlines(), 1):
         marker = FENCE.match(line)
         if fence:
             if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
                 fence = None
             continue
-        if marker:
-            fence = marker[1]
-            continue
-        if line.strip() and not re.match(r"^\s*#{1,6}\s", line):
-            yield line_number, _literal_reference_mask(line, references)
+        prose = bool(line.strip()) and not re.match(r"^\s*#{1,6}\s", line)
+        if marker or not prose or BLOCK_BOUNDARY.match(line):
+            yield from _review_paragraph(paragraph, references)
+            paragraph.clear()
+            if marker:
+                fence = marker[1]
+            elif prose:
+                yield line_number, _literal_reference_mask(line, references)
+        else:
+            paragraph.append((line_number, line))
+    yield from _review_paragraph(paragraph, references)
+
 
 def source_reference_checks(draft, known_ids, *, references=SOURCE_REF):
     """Summarize labels from exactly the prose inspected by claim review."""

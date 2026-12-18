@@ -197,6 +197,41 @@ class ClaimReviewTests(unittest.TestCase):
         self.assertFalse(citations_match(draft, allowed))
         self.assertFalse(indexed_source_checks(draft, allowed)["source_reference_present"])
 
+    def test_wrapped_inline_code_is_not_a_citation(self):
+        from harness_citations import citations_match, indexed_source_checks
+        from scientific_review import review_lines, source_reference_checks
+
+        sources = [("S1", "Fixture", "Measured 20 kg.")]
+        for newline in ("\n", "\r\n"):
+            draft = newline.join(("🙂 Measured 20 kg `example", "[S1]`.", "Measured 20 kg [S1]."))
+            lines = list(review_lines(draft))
+            self.assertEqual(lines[1], (2, "    `."))
+            audit, trace = review_with_claims(draft, sources)
+            a, b = trace["items"]
+            self.assertEqual((a["line"], a["status"], b["line"], b["status"]),
+                             (1, "no_cited_excerpt", 3, "literal_match"))
+            for item in audit["claim_audit"]["claims"]:
+                self.assertEqual(item["claim_text"], draft[item["start"]:item["end"]])
+            scoped = "[web-" + "a" * 24 + "-1]"
+            allowed = frozenset({scoped})
+            code = newline.join(("Example ``wrapped", scoped + " and a ` tick``."))
+            self.assertFalse(citations_match(code, allowed))
+            self.assertFalse(indexed_source_checks(code, allowed)["source_reference_present"])
+            self.assertTrue(citations_match(code + newline + f"Measured 20 kg {scoped}.", allowed))
+            self.assertEqual(
+                source_reference_checks(newline.join(("Example `wrapped", "[S1; S9]`.")), ["S1"]),
+                {"source_reference_present": False, "unknown_source_ids": []},
+            )
+
+    def test_wrapped_code_does_not_cross_structural_boundaries(self):
+        from scientific_review import source_reference_checks
+
+        for middle in ("", "## Heading", "Quote.\n> Separate.", "---", "- Another item.",
+                       "~~~\nexample\n~~~", "Title\n==="):
+            draft = f"Prose with unmatched `tick\n{middle}\nMeasured 20 kg [S1]. Tick`."
+            with self.subTest(middle=middle):
+                self.assertTrue(source_reference_checks(draft, ["S1"])["source_reference_present"])
+
     def test_ordinary_citations_adjacent_to_code_and_escapes_remain_usable(self):
         from scientific_review import source_reference_checks
 
