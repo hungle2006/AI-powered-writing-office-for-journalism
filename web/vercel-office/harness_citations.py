@@ -70,6 +70,11 @@ def audit_indexed_draft(text, allowed):
             "has_matching_reference": any(m[0] in allowed for m in REFERENCE.finditer(text))}
 
 
+def _excerpt_origin(row):
+    return tuple(row.get(key) for key in
+                 ('source_type', 'source_sha256', 'url', 'doi', 'locator', 'excerpt'))
+
+
 def evidence_for_draft(workflow, draft_node):
     if draft_node["kind"] != "model":
         return frozenset(), []
@@ -77,21 +82,23 @@ def evidence_for_draft(workflow, draft_node):
     packet = evidence_packet(workflow, draft_node)
     if packet['items']:
         excerpts = [(r['evidence_id'], r.get('title') or '', r['excerpt']) for r in packet['items']]
-        # Preserve older document labels only when a single exact saved excerpt
-        # owns that label. Selected subparagraphs always require their scoped ID.
-        by_source, aliases = {}, set()
+        # Only retain an old document label if it resolves to one origin and
+        # range. Identical text alone does not identify a source revision.
+        by_source, full_by_source = {}, {}
         evidence_ids = {ident for ident, _, _ in excerpts}
         for row in packet['items']:
             alias = row.get('source_id')
             if isinstance(alias, str):
                 by_source.setdefault(alias, []).append(row)
                 if not row.get('selection'):
-                    aliases.add(alias)
-        for alias in sorted(aliases - evidence_ids):
+                    full_by_source.setdefault(alias, row)
+        for alias in sorted(full_by_source.keys() - evidence_ids):
+            full = full_by_source[alias]
             candidates = by_source[alias]
-            first = candidates[0]
-            if all(row['excerpt'] == first['excerpt'] for row in candidates):
-                excerpts.append((alias,first.get('title') or '',first['excerpt']))
+            origin = _excerpt_origin(full)
+            if len(candidates) == 1 or (full.get('source_sha256')
+                    and all(_excerpt_origin(row) == origin for row in candidates)):
+                excerpts.append((alias, full.get('title') or '', full['excerpt']))
         return frozenset('['+row[0]+']' for row in excerpts), excerpts
     native_refs = set(draft_node["input"]["deps"])
     inputs = [n for n in workflow["nodes"] if n["task_id"] in native_refs and n["tool"] == "native_search"
