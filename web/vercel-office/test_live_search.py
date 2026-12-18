@@ -23,6 +23,39 @@ class LiveSearchTest(unittest.TestCase):
         self.assertEqual(len(r["results"]),1)
         self.assertEqual(r["results"][0]["providers"],["crossref","europepmc"])
         self.assertEqual(r["providers"][-1]["status"],"http_429")
+    def test_duplicate_doi_does_not_push_down_later_provider_results(self):
+        def run(duplicate):
+            calls = []
+            def transport(url, _headers):
+                calls.append(url)
+                if "crossref" in url:
+                    items = [{"DOI": "10.1234/shared", "title": ["Shared"]}]
+                    if duplicate:
+                        items.append({"DOI": "10.1234/SHARED", "title": ["Duplicate"]})
+                    items.append({"DOI": "10.1234/alpha", "title": ["Alpha"]})
+                    return {"message": {"items": items}}
+                if "ebi.ac.uk" in url:
+                    return {"hitCount": 2, "resultList": {"result": [
+                        {"doi": "10.1234/shared", "title": "Shared", "pmcid": "PMC123"},
+                        {"doi": "10.1234/zeta", "title": "Zeta"},
+                    ]}}
+                return {"query": {"search": []}}
+
+            result = live_search.search("fixture", live_search.configured(ENV), 3, ENV, transport)
+            self.assertEqual(len(calls), 3)
+            self.assertEqual(result["ai_calls"], 0)
+            self.assertEqual(result["storage"], "none")
+            return result["results"]
+
+        ordinary = run(False)
+        self.assertEqual([item["url"] for item in ordinary], [
+            "https://doi.org/10.1234/shared",
+            "https://doi.org/10.1234/alpha",
+            "https://doi.org/10.1234/zeta",
+        ])
+        self.assertEqual(ordinary[0]["read_target"], "pmc:PMC123")
+        self.assertEqual(run(True), ordinary)
+
     def test_discovery_preserves_direct_read_targets_after_url_fusion(self):
         env={**ENV,"OFFICE_LIVE_SEARXNG_FREE_CONFIRMED":"1",
              "OFFICE_LIVE_SEARXNG_ORIGIN":"https://search.example.org"}

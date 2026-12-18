@@ -331,10 +331,10 @@ def search(query,providers,limit,env,transport=get_json):
     read_targets={}
     for _,rows in responses:
         seen=set()
-        for rank,row in enumerate(rows,1):
+        for row in rows:
             key=row["url"]
-            # Duplicates do not add rank weight, but can disclose conflicting
-            # registry IDs. Check every admitted row before skipping a vote.
+            # Only distinct URLs take a rank position. Check every admitted
+            # row for conflicting registry IDs, even when it has no vote.
             if row.get("read_target"):
                 read_targets.setdefault(key,set()).add(row["read_target"])
             if key in seen:continue
@@ -342,7 +342,7 @@ def search(query,providers,limit,env,transport=get_json):
             item=merged.setdefault(key,{"title":row["title"],"url":key,"providers":[],"score":0.0,
                                        "verification":"discovery_only_not_evidence"})
             item["providers"].append(row["provider"])
-            item["score"]+=1/(60+rank)
+            item["score"]+=1/(60+len(seen))
     ranked=sorted(merged.values(),key=lambda x:(-x["score"],x["url"]))[:15]
     for row in ranked:
         row.pop("score")
