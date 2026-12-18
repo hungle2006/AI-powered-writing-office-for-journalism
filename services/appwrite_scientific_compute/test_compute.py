@@ -14,6 +14,7 @@ import build_package
 
 sys.path.insert(0, str(build_package.ROOT / "web/vercel-office"))
 import main as adapter
+from verify_receipt import UnverifiedReceipt, verified_execution
 from office_canonical_json import sha256, utf8
 from scientific_runtime import run
 
@@ -122,6 +123,77 @@ class Compute(unittest.TestCase):
                 self.assertEqual(info.mode, 0o644)
                 self.assertEqual(info.mtime, 0)
                 self.assertEqual(tar.extractfile(name).read(), Path(path).read_bytes())
+
+
+
+class ReceiptVerification(unittest.TestCase):
+    function_id = "fixture-function"
+    deployment_id = "fixture-deployment"
+
+    def make_execution(self, name="descriptive"):
+        req = body(name)
+        raw = utf8(req)
+        status, result = adapter.handle("POST", adapter.ROUTE, "", headers(raw), raw, env=ENV, now=NOW)
+        self.assertEqual(status, 200)
+        outer = {
+            "$id": "execution-alpha", "resourceType": "functions", "resourceId": self.function_id,
+            "trigger": "http", "deploymentId": self.deployment_id, "requestPath": "/v1/parity",
+            "requestMethod": "POST", "status": "completed", "responseStatusCode": 200,
+            "responseBody": utf8(result).decode("utf-8"),
+        }
+        return req, outer, result
+
+    def verify(self, req, outer):
+        if isinstance(outer, dict):
+            outer = utf8(outer)
+        return verified_execution(outer, function_id=self.function_id, deployment_id=self.deployment_id,
+                                  expected_request=req)
+
+    def test_verified_receipts_all_ten_canonical_results(self):
+        for name in adapter.FIXTURES:
+            with self.subTest(name=name), patch("socket.socket.connect", side_effect=AssertionError):
+                req, outer, result = self.make_execution(name)
+                outer["requestHeaders"] = [{"name": "x-office-fixture-signature", "value": "private"}]
+                outer["logs"] = "private"
+                self.assertEqual(self.verify(req, outer), {"providerExecutionId": "execution-alpha", "receipt": result})
+
+    def test_outside_exact_provider_identity_status_or_route(self):
+        req, outer, _ = self.make_execution()
+        for edit in ({"deploymentId": "wrong"}, {"resourceId": "wrong"}, {"resourceType": "sites"},
+                     {"status": "processing"}, {"status": "failed"}, {"trigger": "schedule"}, {"$id": ""},
+                     {"responseStatusCode": 409}, {"responseStatusCode": 200.0},
+                     {"requestPath": "/v1/parity?extra=1"}, {"requestMethod": "GET"},
+                     {"responseBody": ""}):
+            with self.subTest(edit=edit), self.assertRaisesRegex(UnverifiedReceipt, "^unverified_appwrite_fixture_receipt$"):
+                self.verify(req, {**outer, **edit})
+
+    def test_held_on_mismatched_receipt_envelope(self):
+        req, outer, result = self.make_execution()
+        for edit in ({"protocol": "other"}, {"scope": "production"}, {"label": "other"},
+                     {"fixture": "pearson"}, {"requestId": "4"*32}, {"inputSha256": "3"*64},
+                     {"not_expected": "value"}, {"resultSha256": "f"*64}):
+            with self.subTest(edit=edit), self.assertRaises(UnverifiedReceipt):
+                self.verify(req, {**outer, "responseBody": utf8({**result, **edit}).decode()})
+
+    def test_changed_result_and_recomputed_hash_still_rejected(self):
+        req, outer, receipt = self.make_execution()
+        for changes in ({"mean": 5.25}, {"n": 4.0}, {"network_used": True}, {"llm_calls": 1}):
+            with self.subTest(changes=changes), self.assertRaises(UnverifiedReceipt):
+                result = {**receipt["result"], **changes}
+                modified = {**receipt, "result": result, "resultSha256": sha256(result)}
+                self.verify(req, {**outer, "responseBody": utf8(modified).decode()})
+
+    def test_bounded_strict_json_and_expected_request(self):
+        req, outer, receipt = self.make_execution()
+        duplicate_outer = utf8(outer)[:-1] + b',"status":"completed"}'
+        duplicate_inner = utf8(receipt).decode()[:-1] + ',"scope":"synthetic_fixture_only"}'
+        for candidate in (b"{}" + b" "*32768, b"\xff", duplicate_outer, b"[]",
+                          {**outer, "responseBody": "{}" + " "*8192}, {**outer, "responseBody": duplicate_inner}):
+            with self.subTest(kind=type(candidate)), self.assertRaises(UnverifiedReceipt):
+                self.verify(req, candidate)
+        for change in ({"inputSha256": "0"*64}, {"fixture": []}, {"ownerId": "unapproved"}):
+            with self.subTest(change=change), self.assertRaises(UnverifiedReceipt):
+                self.verify({**req, **change}, outer)
 
 
 if __name__ == "__main__":
