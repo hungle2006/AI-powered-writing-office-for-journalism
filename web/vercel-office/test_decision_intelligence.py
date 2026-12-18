@@ -89,7 +89,8 @@ class Intelligence(unittest.TestCase):
                 if action=='ai_quota_reserve':return {'granted':True}
                 if action=='ai_quota_finish':return {'status':kw['status']}
                 raise AssertionError(action)
-            with patch.object(engine.modal_decision,'transport',side_effect=HTTPError('https://fixture',code,'PRIVATE',{},None)) as invoke:
+            with patch.object(engine,'MODAL_MAINTENANCE',False), \
+                 patch.object(engine.modal_decision,'transport',side_effect=HTTPError('https://fixture',code,'PRIVATE',{},None)) as invoke:
                 r=account.dispatch_account({'action':'ai_account_decision','goal':'Research sources','expected_owner':OWNER,'engine':'modal','request_id':REQ,'modal_consent':True},'fixture',bridge,MODAL_ENV,lambda:MODAL_NOW)
                 self.assertEqual(r['status'],'review');self.assertTrue(r['intelligence']['needsReview']);self.assertEqual(r['intelligence']['audit']['source'],'local');self.assertEqual(r['intelligence']['audit']['attemptedSource'],'modal')
                 self.assertEqual(r['intelligence']['metrics']['providerCalls'],1)
