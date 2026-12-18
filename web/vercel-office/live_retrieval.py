@@ -15,7 +15,8 @@ from live_search import safe_url, get_raw, get_json, doi_url, title as bounded_t
 UA="AIWritingOffice"
 HEADERS={"User-Agent":UA+"/1.0 (explicit public source retrieval)","Accept-Encoding":"identity"}
 SKIP={"script","style","noscript","template","svg","nav","header","footer","aside","form","iframe","object"}
-BLOCK={"p","div","article","section","h1","h2","h3","h4","li","br","tr","blockquote"}
+# Preserve cell boundaries even when adjacent tags have no whitespace.
+TEXT_BREAKS=dict.fromkeys(("p","div","article","section","h1","h2","h3","h4","li","br","tr","blockquote"),"\n") | {"td":" ","th":" "}
 
 PUBLICATION_DATE=re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2}))?")
 UNSAFE_BYLINE=re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069<>]")
@@ -58,12 +59,12 @@ class TextPage(HTMLParser):
             self.denied |= bool(set(re.findall(r"[a-z]+",(a.get("content") or "").lower())) & {"noindex","noarchive","none","nosnippet"})
         if tag in SKIP:self.skip.append(tag)
         if tag=="title":self.in_title=True
-        if tag in BLOCK and not self.skip:self.parts.append("\n")
+        if tag in TEXT_BREAKS and not self.skip:self.parts.append(TEXT_BREAKS[tag])
     def handle_endtag(self,tag):
         if tag=="head":self.in_head=False
         if tag in self.skip:del self.skip[len(self.skip)-1-self.skip[::-1].index(tag):]
         if tag=="title":self.in_title=False
-        if tag in BLOCK and not self.skip:self.parts.append("\n")
+        if tag in TEXT_BREAKS and not self.skip:self.parts.append(TEXT_BREAKS[tag])
     def handle_data(self,value):
         if self.in_title:self.titles.append(value)
         elif not self.skip:self.parts.append(value)
