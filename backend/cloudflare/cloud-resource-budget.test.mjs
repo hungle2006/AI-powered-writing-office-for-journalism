@@ -6,7 +6,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
 import {isMainThread, parentPort, Worker, workerData} from 'node:worker_threads';
 
-import {reserveCloudCapacity} from './cloud-resource-budget.mjs';
+import * as capacity from './cloud-resource-budget.mjs';
+const {authorizeBoundCloudDispatch, reserveCloudCapacity} = capacity;
 
 const BALANCE = 'cloud_resource_budget';
 const schema = readFileSync(new URL('./migration-cloud-resource-budget.sql', import.meta.url), 'utf8');
@@ -21,6 +22,11 @@ const wrap = (db, failAfterWrite = false) => ({
                 const {changes} = db.prepare(sql).run(args);
                 if (failAfterWrite) throw Error('lost response');
                 return {success:true, meta:{changes}};
+            }, async first() {
+                const args = Object.fromEntries(params.map((value, i) => ['?' + (i + 1), value]));
+                const row = db.prepare(sql).get(args);
+                if (failAfterWrite) throw Error('lost response');
+                return row ?? null;
             }};
         }};
     },
@@ -88,4 +94,61 @@ if (!isMainThread) {
         assert.equal(await reserveCloudCapacity(wrap(db), first, {...env,now:201}), 'held');
         assert.equal(await reserveCloudCapacity(wrap(db), {...first,jobId:'c'.repeat(64),units:10}, {...env,now:201}), 'reserved');
     });
+    test('an exact dispatch grant is consumed once across parallel calls and fallback', async t => {
+        const db = database(t), d1 = wrap(db);
+        const request = {...first, bindingSha256:'1'.repeat(64), deadlineS:140};
+        const options = {enabled:true, clock:()=>120};
+        assert.equal(await authorizeBoundCloudDispatch(d1, request), 'held');
+        assert.equal(await authorizeBoundCloudDispatch(d1, {...request,bindingSha256:'invalid'}, options), 'held');
+        assert.deepEqual((await Promise.all(Array.from({length:8},
+            () => authorizeBoundCloudDispatch(d1, request, options)))).sort(),
+            ['dispatch_granted', ...Array(7).fill('held')]);
+        assert.equal(await authorizeBoundCloudDispatch(d1,{...request,poolId:'alternate-team',
+            nodeId:'browser-two',bindingSha256:'2'.repeat(64)},options),'held');
+        assert.deepEqual({...db.prepare('SELECT dispatch_binding_sha256,dispatch_granted_at_s FROM cloud_resource_reservations').get()},
+            {dispatch_binding_sha256:request.bindingSha256,dispatch_granted_at_s:120});
+    });
+
+    test('expiry, budget shrink and mismatched binding between acknowledged writes never grant', async t => {
+        const cases = [
+            ['proof expiry',150,160,() => {}],
+            ['approval deadline',135,135,() => {}],
+            ['proof clock ahead',121,140,db => db.exec("UPDATE cloud_resource_budget SET proof_observed_s=122")],
+            ['clock reversal',119,140,() => {}],
+            ['budget shrink',121,140,db => db.exec("UPDATE cloud_resource_budget SET limit_units=5")],
+            ['mismatched binding',121,140,db => db.prepare("UPDATE cloud_resource_reservations SET dispatch_binding_sha256=?").run('2'.repeat(64))],
+            ['reset window',201,250,db => db.exec("UPDATE cloud_resource_budget SET window_start_s=200, window_end_s=300,proof_expires_s=250")],
+        ];
+        for(const [label, at, deadlineS, intervene] of cases){
+            const db=database(t), options={enabled:true,clock:()=>120};
+            const request={...first,bindingSha256:'1'.repeat(64),deadlineS};
+            let reads=0;
+            const result=await authorizeBoundCloudDispatch(wrap(db),request,{...options,clock:()=>{
+                if(++reads===1)return 120;
+                intervene(db);return at;
+            }});
+            assert.equal(result,'held',label);
+            assert.equal(db.prepare('SELECT dispatch_granted_at_s FROM cloud_resource_reservations').get().dispatch_granted_at_s,null,label);
+            assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,options),'held',label);
+        }
+        const db=database(t), request={...first,bindingSha256:'1'.repeat(64),deadlineS:180};
+        const times=[120,121,150]; // Acknowledgement arrived at the proof deadline.
+        assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,{enabled:true,clock:()=>times.shift()}),'held');
+        assert.equal(db.prepare('SELECT dispatch_granted_at_s FROM cloud_resource_reservations').get().dispatch_granted_at_s,121);
+        assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,{enabled:true,clock:()=>121}),'held');
+    });
+
+    test('losing either writer acknowledgement never grants or permits a retry', async t => {
+        const request={...first,bindingSha256:'1'.repeat(64),deadlineS:140};
+        const options={enabled:true,clock:()=>120};
+        for(const loseAt of [1,2]){
+            const db=database(t);let writes=0;
+            const d1={prepare(sql){return wrap(db,++writes===loseAt).prepare(sql)}};
+            assert.equal(await authorizeBoundCloudDispatch(d1,request,options),'unknown');
+            assert.equal(writes,loseAt);
+            assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,options),'held');
+            assert.equal(await authorizeBoundCloudDispatch(wrap(db),{...request,poolId:'alternate-team'},options),'held');
+        }
+    });
+
 }

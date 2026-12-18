@@ -2,7 +2,7 @@ import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
 import {takeHarnessGoal,workflowCloudLoginHref} from './harness-entry.mjs?v=workflow-return-1';
 import {renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=revision-paragraph-ids-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
-import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure,freeRuntimeRows} from './harness-state.mjs?v=free-runtime-1';
+import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure,freeRuntimeRows} from './harness-state.mjs?v=modal-maintenance-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);
@@ -707,7 +707,13 @@ async function start(){
  ]);
  if(owner!==session)return;
  decisionStatus=decision;
- for(const option of $('engine').options)option.disabled=option.value==='modal'?!decisionStatus.modalEnabled:option.value==='clef'?!decisionStatus.clefEnabled:option.value==='reasoning'?!decisionStatus.reasoningConfigured:false;
+ for(const option of $('engine').options){
+  if(option.value==='modal'){
+   const maintenance=decisionStatus.modalStatus==='maintenance';
+   option.disabled=maintenance||!decisionStatus.modalEnabled;
+   option.textContent=maintenance?'Modal Jeeves · Đang bảo trì':'Modal Jeeves · Cần quyền GPU';
+  }else option.disabled=option.value==='clef'?!decisionStatus.clefEnabled:option.value==='reasoning'?!decisionStatus.reasoningConfigured:false;
+ }
  $('workspace').hidden=false;$('login').hidden=true;$('catalog').replaceChildren();
  $('memory-agent').replaceChildren(new Option('Mọi nhân sự trong dự án',''));
  for(const r of catalog.roles){const p=document.createElement('p');p.textContent=r.agent_id+' · '+r.tools.join(', ');$('catalog').append(p);$('memory-agent').add(new Option(r.agent_id,r.agent_id))}

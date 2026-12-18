@@ -6,6 +6,8 @@ from decision_questions import PROTOCOL
 import decision_intelligence
 import atlas_cloud
 import modal_decision
+# Owner-directed operational hold. Re-enable only in a reviewed release.
+MODAL_MAINTENANCE = True
 PRESETS={
  "quick":("atlas","mia","emma"),
  "standard":("atlas","sofia","mia","eva","emma"),
@@ -23,7 +25,7 @@ def _dispatch(d,owner,token,bridge,env,clock,account):
  Problem=account.Problem
  if d["action"]=="ai_account_decision_status":
   now=int(clock())
-  modal_status=modal_decision.readiness(env,owner,token,bridge,now)
+  modal_status="maintenance" if MODAL_MAINTENANCE else modal_decision.readiness(env,owner,token,bridge,now)
   clef_status=atlas_cloud.readiness(env,owner,token,bridge,now)
   return {"jevEnabled":False,"clefEnabled":clef_status=="ready","clefStatus":clef_status,"modalConfigured":modal_decision.configured(env),"modalEnabled":modal_status=="ready","modalStatus":modal_status,"localEnabled":True,"reasoningConfigured":account.vault_enabled(env),"paid":True,"model":modal_decision.MODEL}
  if d.get("protocol")==PROTOCOL and d.get("engine") in ("clef","modal") and env.get("OFFICE_DECISION_SEMANTIC_ENABLED")!="1":raise Problem(503,"Phân tích model có cấu trúc chưa được bật")
@@ -88,6 +90,8 @@ def dispatch(d,owner,token,bridge,env,clock,account):
  goal=goal.strip();d={**d,"goal":goal}
  if d.get("protocol") not in (None,PROTOCOL):raise account.Problem(400,"Phiên bản phân tích không được hỗ trợ")
  if d.get("engine") not in ("auto","local","clef","modal","reasoning"):raise account.Problem(400,"Decision Engine không hợp lệ")
+ if d["engine"]=="modal" and MODAL_MAINTENANCE:
+  raise account.Problem(503,"Modal Jeeves đang bảo trì; không gửi yêu cầu hoặc tự chuyển dịch vụ.")
  from decision_store import store_context,finish
  if d["engine"]=="clef" and (d.get("clef_consent") is not True or d.get("free") is not True):raise account.Problem(400,"Cần xác nhận dữ liệu và Free Only cho Clef")
  if d["engine"]=="modal" and (d.get("modal_consent") is not True or d.get("free") is True):raise account.Problem(400,"Cần xác nhận riêng chi phí Modal")

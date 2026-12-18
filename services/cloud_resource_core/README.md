@@ -65,3 +65,22 @@ Run `node --test services/cloud_resource_core/core.test.mjs backend/cloudflare/c
 The SQLite fixture runs two independent connections and a lost-write-ack case;
 the Workerd regression suite repeats these checks on a local D1 instance.
 Neither fixture is a Production or provider receipt.
+
+
+### Staged one-shot outbound grant
+
+`authorizeBoundCloudDispatch` composes the existing capacity reservation
+with a single compare-and-set grant on the same reservation. An internal
+caller must first hold the authenticated Harness lease and exact approval,
+use the stable job ID across all routes, and bind the complete approved
+outbound operation and body to a SHA-256 digest. The ledger stores the digest,
+not the payload. Before granting, D1 checks the binding, lease/approval
+deadline supplied by the caller, matching capacity window, current proof and
+remaining safe budget. The returned cutoff is checked again after D1 replies.
+Only the acknowledged conditional write within that cutoff yields
+`dispatch_granted`; a read-back, timeout, expired proof or duplicate is never
+a new grant. Neither helper sends an outbound request or reconciles a
+provider result. No provider or existing Harness dispatch path is wired to
+this staged grant; the live adapter must still prove exact scope, pinned
+service identity, result verification and held outcomes. Do not apply this
+schema to Production from this draft.

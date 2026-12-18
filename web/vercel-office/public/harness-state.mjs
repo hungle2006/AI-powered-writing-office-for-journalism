@@ -121,8 +121,8 @@ export function freeRuntimeRows(catalogue) {
    detail:'Chỉ tìm tài liệu arXiv theo truy vấn đã duyệt. Không mở trình duyệt và không tự chuyển nguồn.'},
   {label:'Cloudflare Browser Run', state:'Chưa nối vào Harness',
    detail:'Không dùng cho các tác vụ hiện tại. Hạn mức và kết quả truy cập chưa được xác minh tại đây.'},
-  {label:'Modal Jeeves', state:'Không tự dùng trong Free Only',
-   detail:'Chỉ tư vấn quyết định khi có phê duyệt riêng. Không phải trình duyệt hoặc đường dự phòng.'},
+  {label:'Modal Jeeves', state:catalogue?.modal_maintenance===true?'Đang bảo trì':'Không tự dùng trong Free Only',
+   detail:catalogue?.modal_maintenance===true?'Không gọi, kiểm tra định kỳ hay tự chuyển tác vụ sang Modal.':'Chỉ tư vấn quyết định khi có phê duyệt riêng. Không phải trình duyệt hoặc đường dự phòng.'},
   {label:'Northflank', state:'Bản thử nghiệm chưa nối',
    detail:'Không khởi động từ Harness. Không tự thêm phương thức thanh toán hay tài nguyên.'},
  ];

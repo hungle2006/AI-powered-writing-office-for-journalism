@@ -9,6 +9,7 @@ from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROL
     public_tools,parameters,plan,require,identifier,encoded,digest,approval_batch,fingerprint_valid)
 from scientific_runtime import run as scientific_run,EngineProblem,validate_knowledge_source_ids
 import harness_native
+import decision_engine
 import harness_render
 from search_gateway import Problem as SearchProblem, ncbi_lease
 from ncbi_pmc_oai import FLAG as NCBI_FLAG
@@ -46,7 +47,9 @@ def catalogue(env,owner=None):
          'role_context':env.get(harness_profiles.FLAG)=='1',
          'experience_learning':env.get('OFFICE_HARNESS_EXPERIENCE_DISABLED')!='1',
          'limits':{'tasks':24,'parallel':2,'checkpoint_bytes':64000,'model_input_utf16':6000,'job_retention':'existing owner workflow history; explicit memory TTL 1 minute–30 days'},
-         'native_search':'owner-scoped indexed public snapshots; explicit query approval; no crawl at request time','gpu':'explicit existing Modal decision approval only; never execution fallback'}
+         'modal_maintenance':decision_engine.MODAL_MAINTENANCE,
+         'native_search':'owner-scoped indexed public snapshots; explicit query approval; no crawl at request time',
+         'gpu':'maintenance; no dispatch or fallback' if decision_engine.MODAL_MAINTENANCE else 'explicit existing Modal decision approval only; never execution fallback'}
 
 def propose(goal,decision,tools):
  """A bounded task planner, not a permission or execution decision."""

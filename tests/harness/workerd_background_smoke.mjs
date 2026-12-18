@@ -11,7 +11,7 @@ import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
 import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.mjs';
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
-import {reserveCloudCapacity} from '../../backend/cloudflare/cloud-resource-budget.mjs';
+import {authorizeBoundCloudDispatch,reserveCloudCapacity} from '../../backend/cloudflare/cloud-resource-budget.mjs';
 import {refreshBrowserRunBudget,recordBrowserRunCleanup} from '../../backend/cloudflare/browser-run-budget.mjs';
 
 assert.equal(process.argv.length, 3, 'Supply the isolated npm directory (see P1B_BACKGROUND_ACCEPTANCE.md)');
@@ -93,6 +93,33 @@ try{
  assert.equal(await reserveCloudCapacity(db,{...last,jobId:'d'.repeat(64),units:1},capOptions),'held');
  assert.equal((await db.prepare('SELECT SUM(units) AS units FROM cloud_resource_reservations').first()).units,10);
  console.log('PASS staged shared cloud capacity on isolated Workerd D1: exact cap and no alternate dispatch after unknown');
+ await q("INSERT INTO cloud_resource_budget VALUES ('synthetic-requests','requests',100,200,150,1,4,0)");
+ const bound={jobId:'a1'.repeat(32),poolId:'synthetic-requests',nodeId:'fixture-only',
+     unit:'requests',units:1,bindingSha256:'f1'.repeat(32),deadlineS:140};
+ const fixed={enabled:true,clock:()=>120};
+ const granted=await Promise.all(Array.from({length:8},()=>authorizeBoundCloudDispatch(db,bound,fixed)));
+ assert.deepEqual(granted.sort(),['dispatch_granted',...Array(7).fill('held')]);
+ const lostGrantAck={prepare:sql=>({bind:(...params)=>({
+     run:()=>q(sql,...params),
+     async first(){
+         await db.prepare(sql).bind(...params).first();
+         throw Error('fixture grant acknowledgement lost');
+     },
+ })})};
+ const ambiguous={...bound,jobId:'a2'.repeat(32)};
+ assert.equal(await authorizeBoundCloudDispatch(lostGrantAck,ambiguous,fixed),'unknown');
+ assert.equal(await authorizeBoundCloudDispatch(db,ambiguous,fixed),'held');
+ assert.equal(await authorizeBoundCloudDispatch(db,{...ambiguous,poolId:'alternate'},fixed),'held');
+ const expiring={...bound,jobId:'a3'.repeat(32),deadlineS:121};
+ let read=119;
+ assert.equal(await authorizeBoundCloudDispatch(db,expiring,{enabled:true,clock:()=>++read}),'held');
+ assert.equal((await db.prepare('SELECT dispatch_granted_at_s FROM cloud_resource_reservations WHERE job_id=?')
+     .bind(expiring.jobId).first()).dispatch_granted_at_s,null);
+ const lateGrant={...bound,jobId:'a4'.repeat(32),deadlineS:145};
+ const timed=[120,121,145];
+ assert.equal(await authorizeBoundCloudDispatch(db,lateGrant,{enabled:true,clock:()=>timed.shift()}),'held');
+ assert.equal(await authorizeBoundCloudDispatch(db,lateGrant,fixed),'held');
+ console.log('PASS staged bound dispatch on isolated Workerd D1: one grant, no replay after lost grant acknowledgement, no grant after deadline');
  const fakeAccount='a'.repeat(32), day=86400;
  const proof={accountId:fakeAccount,plan:'workers_free',hardStopVerified:true,activeSessions:0,
      observedAt:day+10,usedMillis:590001};

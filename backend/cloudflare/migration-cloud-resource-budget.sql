@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS cloud_resource_reservations (
     reserved_at_s INTEGER NOT NULL,
     cleanup_receipt_sha256 TEXT UNIQUE,
     cleanup_at_s INTEGER,
+    dispatch_binding_sha256 TEXT CHECK (dispatch_binding_sha256 IS NULL OR (
+        length(dispatch_binding_sha256) = 64 AND dispatch_binding_sha256 NOT GLOB '*[^0-9a-f]*')),
+    dispatch_granted_at_s INTEGER CHECK (dispatch_granted_at_s IS NULL OR (
+        dispatch_binding_sha256 IS NOT NULL AND dispatch_granted_at_s >= reserved_at_s)),
     CHECK ((cleanup_receipt_sha256 IS NULL AND cleanup_at_s IS NULL)
         OR (cleanup_receipt_sha256 IS NOT NULL AND cleanup_at_s IS NOT NULL
             AND length(cleanup_receipt_sha256) = 64 AND cleanup_at_s >= reserved_at_s))
