@@ -1683,6 +1683,9 @@ class Harness(unittest.TestCase):
    ('# Heading\n24 people '+label+'.', True, True),
    ('# Heading\n````md\n```\n24 people '+label+'\n````\nNo citation here.', False, False),
    ('```md\nDo not count here '+label+'\n```\n24 people '+label+'.', True, True),
+   ('24 people `wrapped\n'+label+'`', False, False),
+   ('24 people ``wrapped\n'+label+'``.\n24 people '+label+'.', True, True),
+   ('24 people '+label+'.\nExample `wrapped\n[S1]`', True, False),
    ('24 people '+label+'.\n```md\nUnapproved [S1]\n```', True, False),
   ):
    with self.subTest(text=text):
