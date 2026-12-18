@@ -84,7 +84,45 @@ PERCENT_UNITS = frozenset(("percent", "percentage_points"))
 
 
 
-def review_lines(draft):
+TICK_RUN = re.compile(r"`+")
+BACKSLASH_RUN = re.compile(r"\\+")
+
+
+def _literal_reference_mask(line, references):
+    """Blank literal citation labels, keeping every character offset intact."""
+    if "`" not in line and "\\[" not in line:
+        return line
+    # An odd backslash run escapes one following punctuation character.
+    escaped = {m.end() for m in BACKSLASH_RUN.finditer(line) if len(m[0]) % 2}
+    ticks = list(TICK_RUN.finditer(line))
+    closing, by_length = {}, {}
+    for i in range(len(ticks) - 1, -1, -1):
+        run = ticks[i]
+        length = len(run[0])
+        opening_length = length - (run.start() in escaped)
+        closing[i] = by_length.get(opening_length)
+        by_length[length] = i
+    spans = []
+    i = 0
+    while i < len(ticks):
+        close = closing[i]
+        if close is None:
+            i += 1
+        else:
+            spans.append((ticks[i].end(), ticks[close].start()))
+            i = close + 1
+    parts, cursor, span = [], 0, 0
+    for match in references.finditer(line):
+        start, end = match.span()
+        while span < len(spans) and spans[span][1] <= start:
+            span += 1
+        if start in escaped or (span < len(spans) and spans[span][0] <= start < spans[span][1]):
+            parts.extend((line[cursor:start], " " * (end - start)))
+            cursor = end
+    return "".join((*parts, line[cursor:])) if parts else line
+
+
+def review_lines(draft, *, references=SOURCE_REF):
     fence = None
     for line_number, line in enumerate(draft.splitlines(), 1):
         marker = FENCE.match(line)
@@ -96,11 +134,11 @@ def review_lines(draft):
             fence = marker[1]
             continue
         if line.strip() and not re.match(r"^\s*#{1,6}\s", line):
-            yield line_number, line
+            yield line_number, _literal_reference_mask(line, references)
 
 def source_reference_checks(draft, known_ids, *, references=SOURCE_REF):
     """Summarize labels from exactly the prose inspected by claim review."""
-    refs = {ident for _, line in review_lines(draft)
+    refs = {ident for _, line in review_lines(draft, references=references)
             for ident in reference_ids(line, references)}
     known = set(known_ids)
     return {"unknown_source_ids": sorted(refs - known),
@@ -110,7 +148,7 @@ def source_reference_checks(draft, known_ids, *, references=SOURCE_REF):
 def citation_audit(draft, sources, *, references=SOURCE_REF):
     known, conflicts = source_text_index(sources)
     warnings, count = [], 0
-    for line_number, line in review_lines(draft):
+    for line_number, line in review_lines(draft, references=references):
         refs = set(reference_ids(line, references))
         reasons = []
         if refs - known.keys():
@@ -278,7 +316,7 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
         return source_index[ident]
 
     findings = []
-    for line_number, line in review_lines(draft):
+    for line_number, line in review_lines(draft, references=references):
         marker = LIST_PREFIX.match(line)
         base = marker.end() if marker else 0
         for offset, clause in citation_clauses(line, references):

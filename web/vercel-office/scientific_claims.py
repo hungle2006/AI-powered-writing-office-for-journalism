@@ -82,7 +82,7 @@ def claim_audit(draft, sources, *, references, trace):
     for number, line in enumerate(draft.splitlines(keepends=True), 1):
         line_starts[number] = absolute
         absolute += len(line)
-    for line_number, line in review_lines(draft):
+    for line_number, line in review_lines(draft, references=references):
         prefix = LIST_PREFIX.match(line)
         base = prefix.end() if prefix else 0
         for offset, clause in citation_clauses(line, references):
@@ -158,7 +158,7 @@ def claim_audit(draft, sources, *, references, trace):
                 if not any((w["source_id"], w["start"], w["end"]) == (alt_id, lo, hi) for w in excerpts):
                     excerpts.append(witness(alt_id, lo, hi))
             ident = "claim-" + _digest(f"{draft_hash}:{start}:{end}")
-            claim = {"claim_id": ident, "claim_text": clause, "line": line_number,
+            claim = {"claim_id": ident, "claim_text": draft[start:end], "line": line_number,
                            "start": start, "end": end,
                            "claim_type": "numerical" if VALUE.search(clean) else "textual",
                            "source_ids": refs, "evidence_ids": [x["evidence_id"] for x in excerpts],
