@@ -454,6 +454,19 @@ class ScientificRuntimeTests(unittest.TestCase):
     def test_review_and_export(self):
         self.assertEqual(self.invoke("review")["checks"]["unknown_source_ids"],["S9"])
         self.assertEqual(self.invoke("publication")["content"],self.project["draft"])
+    def test_review_summary_uses_the_same_citation_scope_as_claim_audit(self):
+        self.project["sources"].append({"title":"Second", "text":"AI improved scores."})
+        self.project["draft"] = ("# Nhãn minh họa [S8]\nAI improved scores [S1; S2].\n"
+                                 "Một phát biểu [S3, S9].\n```text\n[S7]\n```")
+        result = self.invoke("review")
+        self.assertTrue(result["checks"]["source_reference_present"])
+        self.assertEqual(result["checks"]["unknown_source_ids"], ["S3", "S9"])
+        self.assertTrue(result["requires_human_review"])
+        self.assertEqual([row["source_ids"] for row in result["citation_audit"]["claim_audit"]["claims"]],
+                         [["S1", "S2"], ["S3", "S9"]])
+        self.project["draft"] = "# Ví dụ [S1]\nKhông dẫn nguồn.\n~~~text\n[S2]\n~~~"
+        self.assertFalse(self.invoke("review")["checks"]["source_reference_present"])
+
     def test_editorial_warning_lines_distinguish_missing_labels_and_excerpts(self):
         from scientific_tools import context
         self.project["sources"].append({"title":"Metadata only","text":""})

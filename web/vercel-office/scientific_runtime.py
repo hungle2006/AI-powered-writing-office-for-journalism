@@ -382,14 +382,12 @@ def run(project, request, *, env=os.environ, ncbi_permit=None):
     draft=project.get("draft","")
     require(isinstance(draft,str) and len(draft)<=220000,"Invalid draft")
     if op=="review":
-        from scientific_review import review_with_claims
+        from scientific_review import review_with_claims, source_reference_checks
         rows=sources(project)
         audit,trace=review_with_claims(draft,rows)
-        ids={ident for ident,_,_ in rows}
-        refs=set(re.findall(r"\[(S\d+)\]",draft))
+        references=source_reference_checks(draft,(ident for ident,_,_ in rows))
         headings={m.group(1).strip().casefold() for m in re.finditer(r"^#{1,6}\s+(.+)$",draft,re.M)}
-        return {**base,"checks":{"nonempty":bool(draft.strip()),"unknown_source_ids":sorted(refs-ids),
-                "source_reference_present":bool(refs & ids),"headings":sorted(headings)[:50]},
+        return {**base,"checks":{"nonempty":bool(draft.strip()),**references,"headings":sorted(headings)[:50]},
                 "citation_audit":audit,"numeric_trace":trace,
                 "requires_human_review":True,"limitation":"Structural checks only; semantic and methodological review pending."}
     require(bool(draft.strip()),"No draft to export")

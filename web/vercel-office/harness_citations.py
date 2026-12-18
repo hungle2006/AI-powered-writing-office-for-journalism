@@ -2,7 +2,8 @@
 import re
 
 from harness_contract import require
-from scientific_review import citation_audit, reference_ids, review_reference_pattern, review_with_claims
+from scientific_review import (citation_audit, reference_ids, review_reference_pattern,
+                               review_with_claims, source_reference_checks)
 
 EXCERPT = re.compile(r"web-[a-f0-9]{24}-[0-9]{1,12}")
 REFERENCE = re.compile(r"\[((?:web-[^\]\s]{1,68}|oa-[a-f0-9]{64}|ev-[a-f0-9]{1,64}|PMC[0-9]{1,12}|[a-fA-F0-9]{64}|S[0-9]{1,9}))\]")
@@ -103,6 +104,11 @@ def evidence_for_draft(workflow, draft_node):
     excerpts = [(item["citation"][1:-1], item["title"], item["excerpt"])
                 for group in projected["dependencies"] for item in group["indexed_excerpts"]]
     return labels, excerpts
+
+
+def indexed_source_checks(text, labels):
+    return source_reference_checks(text, (label[1:-1] for label in labels),
+                                   references=REVIEW_REFERENCE)
 
 
 def review_draft(text, labels, excerpts):
