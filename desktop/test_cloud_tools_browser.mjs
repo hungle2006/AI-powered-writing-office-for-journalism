@@ -17,6 +17,12 @@ const ncbiReceipt={title:'Bài nghiên cứu giáo dục mẫu',url:'https://pmc
  retrieval_url:'https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&identifier=oai%3Apubmedcentral.nih.gov%3A9992853&metadataPrefix=pmc',
  license_url:'https://creativecommons.org/licenses/by/4.0/',offset:0,end:Array.from(ncbiExcerpt).length,
  raw_sha256:'a'.repeat(64),document_sha256:'b'.repeat(64),excerpt_sha256:createHash('sha256').update(ncbiExcerpt).digest('hex')};
+const citationReceipt={schema:'office.scientific.v1',operation:'citation',project_revision:2,
+ registry:'crossref',records:[{title:'Bài thử Crossref',doi:'10.1234/fixture',verification:'registry_metadata_only'}],
+ editorial_updates:{limited:false,notices:[
+  {direction:'updated_by',type:'retraction',doi:'10.1234/notice',source:'retraction-watch'},
+  {direction:'update_to',type:'correction',doi:'10.1234/other',source:'publisher'},
+ ]},llm_calls:0,ai_tokens:0,network_used:true};
 const publicationText='Tiếng Việt [S1]\r\n\tBản nháp cần duyệt.\n';
 const publicationReceipt={schema:'office.scientific.v1',operation:'publication',project_revision:2,
  ai_tokens:0,llm_calls:0,network_used:false,format:'markdown',filename:'manuscript-draft.md',
@@ -78,6 +84,7 @@ try {
       else if (action === 'list') response = {projects:[fixtureProject]};
       else if (action === 'get') response = {project:fixtureProject};
       else if (action === 'history') response = {revisions:[]};
+      else if (action==='scientific_run'&&body.operation==='citation') response=citationReceipt;
       else if (action==='scientific_run'&&body.operation==='publication') {
         assert.equal(body.parameters.format,'markdown');
         response=tamperedPublication?{...publicationReceipt,content:publicationText+'changed'}:publicationReceipt;
@@ -248,6 +255,19 @@ try {
     assert.deepEqual(calls.filter(x=>x.action==='scientific_run'&&x.operation==='statistics').at(-1),{
       action:'scientific_run',id:fixtureProject.id,revision:2,operation:'statistics',retain:false,
       parameters:{method:'normal_z_power_one_sample',planned_sample_size:25,standardized_effect:0.5,alpha:0.05}});
+    await page.locator('[data-science-tool="citation"]').click();
+    await page.locator('#scientific-query').fill('10.1234/fixture');
+    assert.equal(await page.locator('#scientific-run').isEnabled(),false);
+    await page.locator('#scientific-public').check();
+    await page.locator('#scientific-run').click();
+    const notices=page.locator('#scientific-summary').filter({hasText:'Bài thử Crossref'});
+    await notices.waitFor();
+    assert.match(await notices.innerText(),/Ghi nhận trên tài liệu này: Thu hồi.*Retraction Watch/);
+    assert.match(await notices.innerText(),/Thông báo về tài liệu khác: Đính chính/);
+    assert.match(await notices.innerText(),/Không xác nhận tình trạng hiện tại/i);
+    assert.deepEqual(calls.filter(x=>x.action==='scientific_run'&&x.operation==='citation'),[{
+      action:'scientific_run',id:fixtureProject.id,revision:2,operation:'citation',retain:false,
+      parameters:{doi:'10.1234/fixture',approved_public_value:'10.1234/fixture'}}]);
     await page.locator('[data-science-tool="publication"]').click();
     await page.locator('#scientific-format').selectOption('markdown');
     const dl=page.locator('#scientific-download');

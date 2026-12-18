@@ -92,6 +92,29 @@ function presentScientific(result, record){
   summary.hidden=false;
   return;
  }
+ if(result.operation==='citation'&&result.registry==='crossref'&&Array.isArray(result.editorial_updates?.notices)){
+  const {notices,limited}=result.editorial_updates;
+  const labels={retraction:'Thu hồi',partial_retraction:'Thu hồi một phần',withdrawal:'Rút bài',
+   removal:'Gỡ bài',expression_of_concern:'Cảnh báo quan ngại',correction:'Đính chính',
+   erratum:'Đính chính',corrigendum:'Đính chính',addendum:'Bổ sung',reinstatement:'Khôi phục',
+   clarification:'Làm rõ',new_version:'Phiên bản mới',new_edition:'Ấn bản mới',
+   retraction_with_replacement:'Thu hồi và thay thế',other_update:'Cập nhật khác'};
+  add(summary,'small',(record?'Kết quả đã lưu':'Kết quả tra DOI')+' · Crossref','science-receipt-label');
+  add(summary,'h4',result.records?.[0]?.title||'Metadata DOI');
+  if(notices.length){
+   const list=add(summary,'ul','');
+   for(const notice of notices){
+    const direction=notice.direction==='updated_by'?'Ghi nhận trên tài liệu này':'Thông báo về tài liệu khác';
+    const type=labels[notice.type]||labels.other_update;
+    add(list,'li',direction+': '+type+(notice.doi?' · DOI liên quan: '+notice.doi:'')+
+     (notice.source==='retraction-watch'?' · Retraction Watch':notice.source==='publisher'?' · Nhà xuất bản':''));
+   }
+  }else add(summary,'p','Không thấy thông báo biên tập trong phản hồi này.');
+  add(summary,'p',(limited?'Một phần dữ liệu thông báo không đọc được hoặc bị giới hạn. ':'')+
+   'Metadata không xác nhận tình trạng hiện tại hoặc nội dung bài. Kiểm tra thêm từ nhà xuất bản.','science-receipt-note');
+  summary.hidden=false;
+  return;
+ }
  const doc=result.document;
  if(!doc||!Array.isArray(result.matches)||!result.matches.length){technical.open=true;return}
  const ncbi=/^PMC[1-9]\d{0,9}$/.test(doc.pmcid)&&doc.url==='https://pmc.ncbi.nlm.nih.gov/articles/'+doc.pmcid+'/';

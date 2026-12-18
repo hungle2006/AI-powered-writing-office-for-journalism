@@ -52,6 +52,18 @@ asserts the page number, accented text, and exact numeric output.
 | Review | Pair each key claim with a human-reviewed excerpt and contradiction status. | Deliberately swapped citations and unsupported claims must fail the review gate. |
 | Publication | Start with a provenance export and a validated [JATS publishing](https://jats.nlm.nih.gov/publishing/index.html) profile where needed. | Reference order, multilingual text and identifiers survive export; no automatic submission. |
 
+### Crossref editorial notices from an approved DOI lookup
+
+Citation receipts keep a bounded list of Crossref editorial links from the
+same, already approved DOI response. `updated-by` describes a notice about the
+looked-up work; `update-to` describes a different work the looked-up notice is
+about. Provenance distinguishes publisher and Retraction Watch when Crossref
+provides it. Neither a DOI match nor absent or partial notice metadata confirms
+a work's current status. Do not upgrade this to evidence or auto-follow a
+related DOI. The Cloud/Harness displays and checkpoint projection retain this
+distinction. See the [Crossref Retraction Watch API documentation](https://www.crossref.org/documentation/retrieve-metadata/retraction-watch/)
+for the registry field definitions.
+
 ### Numeric trace: Evidence + Review
 
 The manual Review result now locates literal number tokens in the excerpts

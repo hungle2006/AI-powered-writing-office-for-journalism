@@ -66,7 +66,7 @@ def _rows(rows, allowed, needed, internal=frozenset()):
 def _science(result, tool):
     allowed = {
         "search": {"registry", "response_sha256", "records"},
-        "citation": {"registry", "response_sha256", "records"},
+        "citation": {"registry", "response_sha256", "records", "editorial_updates"},
         "evidence": {"matches", "document"},
         "knowledge": {"matches"},
         "statistics": STATS,
@@ -90,6 +90,23 @@ def _science(result, tool):
                if key not in SCIENCE | {"response_sha256", "sha256"}}
     if tool in ("search", "citation"):
         project["records"] = _rows(data["records"], RECORD, {"doi", "title", "verification"})
+        if tool == "citation" and "editorial_updates" in data:
+            from scientific_runtime import CROSSREF_NOTICE_TYPES, CROSSREF_NOTICE_SOURCES, doi, EngineProblem
+            notice_fields = {"direction", "type", "doi", "source"}
+            info = _fields(data["editorial_updates"], {"notices", "limited"}, {"notices", "limited"})
+            require(type(info["limited"]) is bool and isinstance(info["notices"], list)
+                    and len(info["notices"]) <= 16, "Dữ liệu thông báo DOI không hợp lệ; không gọi AI", 409)
+            notices = _rows(info["notices"], notice_fields, notice_fields)
+            for n in notices:
+                try:
+                    safe_doi = n["doi"] is None or doi(n["doi"]) == n["doi"]
+                except EngineProblem:
+                    safe_doi = False
+                require(n["direction"] in ("updated_by", "update_to")
+                        and isinstance(n["type"], str) and n["type"] in CROSSREF_NOTICE_TYPES
+                        and n["source"] in (*CROSSREF_NOTICE_SOURCES, None) and safe_doi,
+                        "Dữ liệu thông báo DOI không hợp lệ; không gọi AI", 409)
+            project["editorial_updates"] = {**info, "notices":notices}
     elif tool in ("evidence", "knowledge"):
         project["matches"] = _rows(data["matches"], HIT, {"source_id", "evidence_id", "text"},
                                    {"source_sha256", "matched_terms", "relevance"})

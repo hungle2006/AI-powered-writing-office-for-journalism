@@ -1854,6 +1854,25 @@ class RoleContextProjection(unittest.TestCase):
    result=self.result('statistics',scientific=stats)
    handoff,_=compile_context(self.context('noah',[(dep,result)]),[dep])
    self.assertEqual(handoff['inputs'][0]['data'],{k:v for k,v in stats.items() if k not in {'schema','operation'}})
+ def test_citation_notices_survive_projection_and_malformed_notices_fail_closed(self):
+  from harness_profiles import compile_context
+  dep={'task_id':'cite','role':'oliver','kind':'tool','tool':'citation'}
+  stats={'schema':'office.scientific.v1','operation':'citation','registry':'crossref',
+         'records':[{'doi':'10.1234/paper','title':'Paper','verification':'registry_metadata_only'}],
+         'limitation':'Metadata only','editorial_updates':{'limited':False,'notices':[
+          {'direction':'updated_by','type':'retraction','doi':'10.1234/notice','source':'publisher'},
+          {'direction':'update_to','type':'correction','doi':None,'source':None},
+         ]}}
+  result=self.result('citation',scientific=stats)
+  handoff,_=compile_context(self.context('eva',[(dep,result)]),[dep])
+  self.assertEqual(handoff['inputs'][0]['data']['editorial_updates'],stats['editorial_updates'])
+  stats['editorial_updates']['notices'][0]['doi']='https://outside.invalid/'
+  with self.assertRaises(EngineProblem):
+   compile_context(self.context('eva',[(dep,result)]),[dep])
+  del stats['editorial_updates']
+  handoff,_=compile_context(self.context('eva',[(dep,result)]),[dep])
+  self.assertNotIn('editorial_updates',handoff['inputs'][0]['data'])
+
  def test_full_model_draft_and_binary_publication_hold(self):
   from harness_profiles import compile_context
   dep={'task_id':'draft','role':'mia','kind':'model','tool':None}

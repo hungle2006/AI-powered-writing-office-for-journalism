@@ -295,6 +295,14 @@ function summarizeResult(node,result){
  if(scientific?.registry==='render_arxiv'&&Array.isArray(scientific.records)){
   return 'arXiv qua Render Free: '+scientific.records.length+' ứng viên · chỉ có tiêu đề và liên kết, chưa đọc hoặc kiểm chứng.';
  }
+ if(node.tool==='citation'&&scientific?.registry==='crossref'&&Array.isArray(scientific.editorial_updates?.notices)){
+  const updates=scientific.editorial_updates;
+  const applied=updates.notices.filter(row=>row.direction==='updated_by');
+  const retractions=applied.filter(row=>['retraction','partial_retraction','retraction_with_replacement'].includes(row.type)).length;
+  return 'Metadata DOI · '+(retractions?'Có thông báo thu hồi liên quan tới tài liệu này.'
+   :updates.notices.length?'Có thông báo biên tập, xem chi tiết để phân biệt tài liệu được cập nhật.':'Không thấy thông báo trong phản hồi này.')+
+   (updates.limited?' Dữ liệu thông báo có giới hạn.':'')+' Không xác nhận tình trạng hiện tại.';
+ }
  if(node.tool==='statistics'&&scientific){
   if(scientific.method==='normal_z_power_one_sample_two_sided'&&Number.isFinite(scientific.power_estimate)){
    return 'Power dự kiến: '+(scientific.power_estimate*100).toLocaleString('vi-VN',{maximumFractionDigits:4})+
