@@ -6,6 +6,11 @@ import {sha256} from './workflow-background-model.mjs';
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 const JOB_ID = /^[a-f0-9]{64}$/;
+const APPWRITE_POOL = /^appwrite-org-[a-z0-9][a-z0-9_-]{0,63}$/;
+// Allow only a 30-second synchronous pilot. Budget 1024 decimal MB each
+// second, conservatively above the documented 512MB Free runtime spec.
+const APPWRITE_RUNTIME_SECONDS = 30;
+const APPWRITE_RUNTIME_MB_S = 1024 * APPWRITE_RUNTIME_SECONDS;
 const UNITS = new Set(['requests', 'browser_seconds']);
 // Cloudflare Workers Free Browser Sessions permit one launch per 20 real
 // seconds. Our timestamps are floored seconds: add one to cover rounding.
@@ -37,8 +42,9 @@ function currentStatisticsClaim(first, now, cutoff) {
 // Even valid-looking capacity cannot use observations in this worker's future.
 const reserveStatement = claimGuard => `
 INSERT INTO cloud_resource_reservations
-    (job_id, pool_id, window_start_s, node_id, units, reserved_at_s, dispatch_binding_sha256)
-SELECT ?1, b.pool_id, b.window_start_s, ?3, ?5, ?6, ?8
+    (job_id, pool_id, window_start_s, node_id, units, reserved_at_s, dispatch_binding_sha256, compute_mb_s)
+SELECT ?1, b.pool_id, b.window_start_s, ?3, ?5, ?6, ?8,
+    CASE WHEN b.pool_id GLOB 'appwrite-org-*' THEN ${APPWRITE_RUNTIME_MB_S} ELSE 0 END
 FROM cloud_resource_budget AS b
 WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
   AND b.window_start_s <= ?6 AND b.proof_observed_s <= ?6
@@ -53,6 +59,13 @@ WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
       SELECT SUM(r.units) FROM cloud_resource_reservations AS r
       WHERE r.pool_id = b.pool_id AND r.window_start_s = b.window_start_s
   ), 0)
+  AND (b.pool_id NOT GLOB 'appwrite-org-*' OR (
+      ?4 = 'requests' AND ?5 = 1 AND ${APPWRITE_RUNTIME_SECONDS} < b.window_end_s - ?6
+      AND ${APPWRITE_RUNTIME_MB_S} <= b.compute_limit_mb_s - COALESCE((
+          SELECT SUM(r.compute_mb_s) FROM cloud_resource_reservations AS r
+          WHERE r.pool_id = b.pool_id AND r.window_start_s = b.window_start_s
+      ), 0)
+  ))
 ${claimGuard}
 ON CONFLICT DO NOTHING
 `;
@@ -72,6 +85,8 @@ async function reserve(db, request, {
         || !UNITS.has(unit) || !Number.isSafeInteger(units) || units < 1 || units > 1_000_000_000
         || (bindingSha256 !== null && (typeof bindingSha256 !== 'string' || !JOB_ID.test(bindingSha256)))
         || !Number.isSafeInteger(now) || now < 0) return 'held';
+
+    if (poolId.startsWith('appwrite') && (!scope || !APPWRITE_POOL.test(poolId))) return 'held';
 
     try {
         // One atomic writer statement. A pre-read plus insert would allow two
@@ -105,6 +120,13 @@ WHERE r.job_id = ?1 AND r.pool_id = ?2 AND r.node_id = ?3
         AND b.window_start_s = r.window_start_s AND b.window_start_s <= ?6
         AND b.proof_observed_s <= ?6 AND ?6 < b.proof_expires_s AND ?6 < b.window_end_s
         AND (b.unit != 'browser_seconds' OR r.units < b.window_end_s - ?6)
+        AND (r.pool_id NOT GLOB 'appwrite-org-*' OR (
+            r.compute_mb_s = ${APPWRITE_RUNTIME_MB_S} AND r.units = 1 AND b.unit = 'requests'
+            AND ${APPWRITE_RUNTIME_SECONDS} < b.window_end_s - ?6
+            AND b.compute_limit_mb_s >= (SELECT SUM(c.compute_mb_s)
+                FROM cloud_resource_reservations AS c
+                WHERE c.pool_id = r.pool_id AND c.window_start_s = b.window_start_s)
+        ))
         AND b.limit_units >= (SELECT SUM(s.units)
             FROM cloud_resource_reservations AS s
             WHERE s.pool_id = b.pool_id AND s.window_start_s = b.window_start_s)
@@ -112,7 +134,8 @@ WHERE r.job_id = ?1 AND r.pool_id = ?2 AND r.node_id = ?3
 ${currentStatisticsClaim(8, '?6', '?7')}
 RETURNING (
     SELECT MIN(?7, b.proof_expires_s, b.window_end_s -
-        CASE WHEN b.unit = 'browser_seconds' THEN cloud_resource_reservations.units ELSE 0 END)
+        CASE WHEN b.unit = 'browser_seconds' THEN cloud_resource_reservations.units
+             WHEN b.pool_id GLOB 'appwrite-org-*' THEN ${APPWRITE_RUNTIME_SECONDS} ELSE 0 END)
     FROM cloud_resource_budget AS b WHERE b.pool_id = cloud_resource_reservations.pool_id
 ) AS deadline_s
 `;

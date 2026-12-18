@@ -94,3 +94,26 @@ for the exact outbound bytes, a pinned service, verified provider quota
 (including Appwrite compute, not only request count), an immediate and
 bounded transport, and validated checkpoints/held outcomes. Do not apply
 this schema to Production from this draft.
+
+### Staged Appwrite organization budget
+
+An internal test pool uses one `appwrite-org-<id>` key per organization, not
+one per project or Function. The same D1 reservation must fit both the
+execution count and the remaining compute allowance for the same billing
+period. A missing compute allowance is not zero usage. The trusted proof
+producer must conservatively account for all projects' usage and builds in
+that organization, including in-flight and unconfirmed work not yet
+reported. No proof producer or Appwrite credential is configured here.
+
+Each one-shot Statistics fixture consumes one execution and reserves
+30,720 decimal MB-seconds (1,024 MB × 30 seconds), above the provider's
+documented 512 MB Free execution memory. The request must also fit before
+the billing period rolls over. This is a conservative application hold,
+not measured provider usage, a billable amount, or permission to build a
+Function. Builds use a different Free specification and draw from the same
+GB-hour pool; provision/build approval and headroom are separate gates.
+Both meters are rechecked before grant. Uncertain or expired grants do not
+release either meter. No Appwrite API is called by this helper.
+
+Official references: [Appwrite Free plan](https://appwrite.io/docs/advanced/billing/free),
+[Appwrite compute and build limits](https://appwrite.io/docs/advanced/billing/compute).

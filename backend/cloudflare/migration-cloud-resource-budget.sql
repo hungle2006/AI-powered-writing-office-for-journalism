@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS cloud_resource_budget (
     hard_stop_verified INTEGER NOT NULL CHECK (hard_stop_verified IN (0, 1)),
     limit_units INTEGER NOT NULL CHECK (limit_units BETWEEN 0 AND 1000000000),
     proof_observed_s INTEGER NOT NULL DEFAULT 0 CHECK (proof_observed_s >= 0),
+    compute_limit_mb_s INTEGER CHECK (compute_limit_mb_s BETWEEN 0 AND 360000000),
+    CHECK (pool_id GLOB 'appwrite-org-*' OR compute_limit_mb_s IS NULL),
     CHECK (window_start_s >= 0 AND window_start_s < window_end_s),
     CHECK (window_start_s < proof_expires_s AND proof_expires_s <= window_end_s)
 ) STRICT;
@@ -20,12 +22,14 @@ CREATE TABLE IF NOT EXISTS cloud_resource_reservations (
     node_id TEXT NOT NULL,
     units INTEGER NOT NULL CHECK (units BETWEEN 1 AND 1000000000),
     reserved_at_s INTEGER NOT NULL,
+    compute_mb_s INTEGER NOT NULL DEFAULT 0 CHECK (compute_mb_s BETWEEN 0 AND 360000000),
     cleanup_receipt_sha256 TEXT UNIQUE,
     cleanup_at_s INTEGER,
     dispatch_binding_sha256 TEXT CHECK (dispatch_binding_sha256 IS NULL OR (
         length(dispatch_binding_sha256) = 64 AND dispatch_binding_sha256 NOT GLOB '*[^0-9a-f]*')),
     dispatch_granted_at_s INTEGER CHECK (dispatch_granted_at_s IS NULL OR (
         dispatch_binding_sha256 IS NOT NULL AND dispatch_granted_at_s >= reserved_at_s)),
+    CHECK (pool_id GLOB 'appwrite-org-*' OR compute_mb_s = 0),
     CHECK ((cleanup_receipt_sha256 IS NULL AND cleanup_at_s IS NULL)
         OR (cleanup_receipt_sha256 IS NOT NULL AND cleanup_at_s IS NOT NULL
             AND length(cleanup_receipt_sha256) = 64 AND cleanup_at_s >= reserved_at_s))

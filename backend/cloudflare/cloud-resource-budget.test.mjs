@@ -46,7 +46,7 @@ if (!isMainThread) {
         const db = new DatabaseSync(file);
         t.after(() => db.close());
         db.exec(schema);
-        db.exec(`INSERT INTO ${BALANCE} VALUES ('browser-team','browser_seconds',100,200,150,1,10,0),
+        db.exec(`INSERT INTO ${BALANCE} (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s) VALUES ('browser-team','browser_seconds',100,200,150,1,10,0),
           ('alternate-team','browser_seconds',100,200,150,1,10,0)`);
         return db;
     }
@@ -98,7 +98,7 @@ if (!isMainThread) {
     function claimed(db, deadlineS=140) {
         const ownerId=randomUUID(), project=randomUUID(), workflowId=randomUUID(), requestId=randomUUID();
         const claim={ownerId,workflowId,taskId:'stat',requestId,version:3,lease:'3'.repeat(64),inputSha256:'4'.repeat(64)};
-        db.exec(`INSERT INTO cloud_resource_budget VALUES ('stat-pool','requests',100,200,150,1,10,0),
+        db.exec(`INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s) VALUES ('stat-pool','requests',100,200,150,1,10,0),
           ('alternate-stat','requests',100,200,150,1,10,0)`);
         for (const file of ['schema','migration-ai-workflows','migration-workflow-runtime','migration-workflow-background'])
             db.exec(readFileSync(new URL('./'+file+'.sql', import.meta.url),'utf8'));
@@ -179,6 +179,45 @@ if (!isMainThread) {
         assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,{enabled:true,clock:()=>times.shift()}),'held');
         assert.equal(db.prepare('SELECT dispatch_granted_at_s FROM cloud_resource_reservations').get().dispatch_granted_at_s,121);
         assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,{enabled:true,clock:()=>121}),'held');
+    });
+
+    function appwriteBudget(db, compute=null, expires=149, end=200, executions=3) {
+        db.prepare(`INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,
+            proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,compute_limit_mb_s)
+            VALUES('appwrite-org-fixture','requests',100,?,?,1,?,110,?)`).run(end,expires,executions,compute);
+    }
+
+    test('Appwrite runs require both meters and cannot use the unscoped capacity helper', async t => {
+        for(const [compute, executions, end] of [[null,3,200],[30719,3,200],[30720,0,200],[30720,3,150]]){
+            const db=database(t), request={...claimed(db),poolId:'appwrite-org-fixture',units:1};
+            appwriteBudget(db,compute,149,end,executions);
+            assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,{enabled:true,clock:()=>120}),'held');
+            assert.equal(db.prepare('SELECT COUNT(*) n FROM cloud_resource_reservations').get().n,0);
+        }
+        const db=database(t), request={...claimed(db),poolId:'appwrite-org-fixture',units:1};
+        appwriteBudget(db,30720);
+        const opt={enabled:true,clock:()=>120};
+        assert.equal(await reserveCloudCapacity(wrap(db),{...request,jobId:'e'.repeat(64)},env),'held');
+        assert.equal(await authorizeBoundCloudDispatch(wrap(db),{...request,units:2},opt),'held');
+        assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,opt),'dispatch_granted');
+        assert.deepEqual({...db.prepare('SELECT units,compute_mb_s FROM cloud_resource_reservations').get()},
+            {units:1,compute_mb_s:30720});
+        assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,opt),'held');
+    });
+
+    test('Appwrite compute is checked again at grant, with a cutoff for remaining runtime', async t => {
+        for(const [label, change, times, end, expiry] of [
+            ['lowered compute', "UPDATE cloud_resource_budget SET compute_limit_mb_s=30719 WHERE pool_id='appwrite-org-fixture'", [120,121],200,149],
+            ['late ack at period margin', null, [120,121,130],160,149],
+        ]){
+            const db=database(t), request={...claimed(db),poolId:'appwrite-org-fixture',units:1};
+            appwriteBudget(db,30720,expiry,end);
+            let count=0;
+            const d1={prepare(sql){if(++count===2&&change)db.exec(change);return wrap(db).prepare(sql)}};
+            assert.equal(await authorizeBoundCloudDispatch(d1,request,{enabled:true,clock:()=>times.shift()}),'held',label);
+            assert.equal(db.prepare('SELECT compute_mb_s FROM cloud_resource_reservations').get().compute_mb_s,30720);
+            assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,{enabled:true,clock:()=>121}),'held');
+        }
     });
 
     test('losing either writer acknowledgement never grants or permits a retry', async t => {
