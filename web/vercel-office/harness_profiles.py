@@ -83,6 +83,42 @@ def _prospective_power(data):
     return {key: value for key, value in data.items() if key in POWER_FIELDS}
 
 
+KNOWLEDGE_RECEIPT = {"retrieval_policy", "abstained", "abstention_reason"}
+KNOWLEDGE_INTERNAL = {"source_sha256", "matched_terms", "relevance", "query_coverage"}
+SOURCE_ID = re.compile(r"S(?:[1-9]|1[0-2])")
+
+
+def _knowledge(data):
+    from scientific_knowledge import MAX_HITS, MAX_PASSAGE, POLICY
+
+    required = KNOWLEDGE_RECEIPT | {"matches", "limitation"}
+    _fields(data, SCIENCE | required | {"source_scope"}, required)
+    matches = data["matches"]
+    require(data["retrieval_policy"] == POLICY and isinstance(matches, list) and len(matches) <= MAX_HITS
+            and type(data["abstained"]) is bool and data["abstained"] == (not matches)
+            and data["abstention_reason"] == (None if matches else "no_passage_meets_relevance_policy")
+            and isinstance(data["limitation"], str) and bool(data["limitation"].strip()),
+            "Checkpoint truy xuất tri thức không hợp lệ; không gọi AI", 409)
+    scope = data.get("source_scope")
+    if "source_scope" in data:
+        require(isinstance(scope, list) and 1 <= len(scope) <= 12
+                and all(isinstance(value, str) and SOURCE_ID.fullmatch(value) for value in scope)
+                and len(set(scope)) == len(scope), "Phạm vi nguồn tri thức không hợp lệ; không gọi AI", 409)
+    fields = HIT - KNOWLEDGE_INTERNAL
+    excerpts = _rows(matches, HIT | KNOWLEDGE_INTERNAL, fields, KNOWLEDGE_INTERNAL)
+    for row in excerpts:
+        ident, start, end = row["source_id"], row["start"], row["end"]
+        require(isinstance(ident, str) and SOURCE_ID.fullmatch(ident)
+                and (scope is None or ident in scope)
+                and isinstance(row["evidence_id"], str) and re.fullmatch(r"ev-[a-f0-9]{64}", row["evidence_id"])
+                and isinstance(row["title"], str) and isinstance(row["text"], str)
+                and type(start) is int and type(end) is int and 0 <= start < end <= 10000
+                and end - start == len(row["text"]) <= MAX_PASSAGE,
+                "Trích đoạn tri thức ngoài phạm vi hoặc không hợp lệ; không gọi AI", 409)
+    return {**{key: value for key, value in data.items() if key in required - {"matches"} | {"source_scope"}},
+            "matches": excerpts}
+
+
 def _science(result, tool):
     allowed = {
         "search": {"registry", "response_sha256", "records"},
@@ -105,6 +141,8 @@ def _science(result, tool):
     data = result.get("scientific")
     require(tool in allowed and isinstance(data, dict) and data.get("schema") == "office.scientific.v1"
             and data.get("operation") == tool, "Kết quả công cụ không khớp checkpoint; không gọi AI", 409)
+    if tool == "knowledge" and (KNOWLEDGE_RECEIPT | {"source_scope"}) & data.keys():
+        return _knowledge(data)
     if tool == "statistics":
         from scientific_stats import NORMAL_Z_POWER_METHOD
         if data.get("method") == NORMAL_Z_POWER_METHOD:

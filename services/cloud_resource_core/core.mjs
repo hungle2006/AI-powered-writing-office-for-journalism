@@ -1,8 +1,8 @@
 // Pure planning layer; no network calls or provisioning.
 const providers = {
   modal: [['browser'], ['browser','computer-use']],
-  northflank: [['queue'], ['html']],
-  cloudflare: [['html'], ['browser']],
+  northflank: [['html'], ['html']],
+  cloudflare: [['queue','html'], ['browser']],
   render: [['search'], ['research']],
   codespaces: [['development'], ['test']]
 };

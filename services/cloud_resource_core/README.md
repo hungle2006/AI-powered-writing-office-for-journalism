@@ -1,2 +1,40 @@
-# Cloud resource core (phase 1)
-Pure candidate planner for ten logical nodes. No network calls, provisioning, credentials or production integration. All nodes fail closed until explicit health and verified provider-side spending hard stop plus fresh shared quota are supplied. Candidate lists are alternatives, not concurrent reservations. Before execution implement atomic durable quota reservations, adapter authentication, lifecycle and idempotency; never retry ambiguous side effects. Codespaces development/testing only. Northflank lightweight roles due to 256 MB observed allocation. Run node --test services/cloud_resource_core/core.test.mjs. No provider quota values assumed. Do not enable production until real acceptance.
+# Cloud resource orchestration (staged)
+
+`core.mjs` is a pure candidate planner for ten **logical slots**, not ten
+servers. It does not start a provider, send a query, make a model call, or
+reserve quota. A planner result is not permission to execute.
+
+| Provider | Existing role / boundary |
+| --- | --- |
+| Cloudflare | Keep the existing Worker and D1 as the owner gateway and single queue. Browser Run is a separate, inactive candidate. |
+| Render | Reuse the existing Free SearXNG deployment for the approved arXiv flow. A second research slot is not provisioned. |
+| Northflank | Lightweight candidate only. No separate queue or assumption of a second available runtime. |
+| Modal | Keep the existing Jeeves configuration separate from future browser candidates. Do not start a Modal browser as a fallback. |
+| GitHub Codespaces | Development and testing only; never a Production job target. |
+
+## Non-AI admission
+
+`backend/cloudflare/cloud-resource-budget.mjs` and its staged D1 migration
+provide atomic, provider-pool capacity accounting. All nodes sharing an actual
+account budget must map to the same pool and units. A single conditional write
+prevents concurrent nodes from both consuming the last capacity. The admission
+ledger is not a job queue, not an AI token budget, and stores no queries, URLs,
+documents, credentials, or outputs. Its job IDs are opaque server-side digests.
+
+Admission is off by default. `reserved` means one known durable reservation,
+**not** a request dispatch, billing assurance, or instruction to use a provider.
+`held` must not dispatch. `unknown` also must not dispatch, release, switch
+provider or retry. The durable job ID must survive retries and route changes;
+a new ID cannot be issued to bypass a held or uncertain receipt. There is no
+automatic refund, release, quota refresh, expiry deletion, or schema activation.
+
+Before wiring this to a live adapter: verify actual zero-cost hard stops, derive
+pool/units on the server, validate monotonic provider windows, bind the same
+exact approval and durable job claim to dispatch, reconcile unknown outcomes,
+and define a retention policy that preserves replay protection. Do not apply
+the migration or provision services until these gates and controlled live
+acceptance pass. This branch does not alter Production configuration.
+
+Run `node --test services/cloud_resource_core/core.test.mjs backend/cloudflare/cloud-resource-budget.test.mjs`.
+The SQLite fixture runs two independent connections and a lost-write-ack case;
+it is not a D1 or provider live receipt.

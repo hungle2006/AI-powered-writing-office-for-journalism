@@ -5,7 +5,21 @@ from itertools import accumulate
 import re
 from scientific_numeric_context import explicit_context, context_mismatches, context_data, witness_bounds
 
-SOURCE_REF = re.compile(r"\[(S\d+)\]")
+REFERENCE_SEPARATOR = re.compile(r"[ \t]*[,;][ \t]*")
+
+
+def review_reference_pattern(label):
+    """Match an entire citation so separators inside it never split a clause."""
+    separator = REFERENCE_SEPARATOR.pattern
+    return re.compile(rf"\[({label}(?:{separator}{label})*)\]")
+
+
+SOURCE_REF = review_reference_pattern(r"S\d+")
+
+
+def reference_ids(text, references):
+    for match in references.finditer(text):
+        yield from REFERENCE_SEPARATOR.split(match[1])
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 NUMBER = re.compile(r"\d")
 # Do not assume dot/comma conventions or convert numeric values between units.
@@ -88,7 +102,7 @@ def citation_audit(draft, sources, *, references=SOURCE_REF):
     known, conflicts = source_text_index(sources)
     warnings, count = [], 0
     for line_number, line in review_lines(draft):
-        refs = set(references.findall(line))
+        refs = set(reference_ids(line, references))
         reasons = []
         if refs - known.keys():
             reasons.append("unknown_source_id")
@@ -259,7 +273,7 @@ def numeric_trace(draft, sources, *, references=SOURCE_REF):
         marker = LIST_PREFIX.match(line)
         base = marker.end() if marker else 0
         for offset, clause in citation_clauses(line, references):
-            refs = list(dict.fromkeys(references.findall(clause)))
+            refs = list(dict.fromkeys(reference_ids(clause, references)))
             cited = [ref for ref in refs if ref in digests and texts[ref].strip()]
             # Replace labels with spaces to avoid gluing neighboring values.
             prose = references.sub(lambda m: " " * len(m[0]), clause)

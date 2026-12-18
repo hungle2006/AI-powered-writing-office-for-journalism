@@ -42,7 +42,7 @@ try{
    const action=d.action.replace('ai_account_harness_','');
    if(d.action==='status')value={user:{id:owner}};
    else if(d.action==='list')value={projects:[{id:pid,topic:'Fixture project',revision:1}]};
-   else if(d.action==='get')value={project:{id:pid,revision:1,topic:'Fixture project',sources:[]}};
+   else if(d.action==='get')value={project:{id:pid,revision:1,topic:'Fixture project',sources:[{title:'Nguồn mẫu A'},{title:'Nguồn mẫu B'}]}};
    else if(d.action==='ai_account_decision_status')value={};
    else if(action==='catalog')value={enabled:true,ncbi_evidence:nativeEnabled,assisted:assistedEnabled,recovery:linkedRecovery,tool_advice:adviceEnabled,role_context:true,tools:[{tool_id:'native_search',available:nativeEnabled},...(repairEnabled?[{tool_id:'evidence',available:true}]:[])],roles:['atlas','sofia','leo','oliver','mia','noah','eva','kai','emma','luna','hugo','iris'].map(agent_id=>({agent_id,tools:repairEnabled&&['sofia','kai'].includes(agent_id)?['knowledge','evidence']:['knowledge']}))};
    else if(action==='assisted_tool_advice_plan'){
@@ -212,7 +212,22 @@ try{
   await plan.click();
   if(process.env.HARNESS_SHOTS)await page.screenshot({path:process.env.HARNESS_SHOTS+'/plan-'+viewport.width+'.png'});
   await page.locator('#hr-project').selectOption(pid);
+  await page.locator('#hr-project-note').filter({hasText:'2 nguồn đã lưu'}).waitFor();
+  await page.locator('#hr-template').selectOption('knowledge');
+  await page.locator('#hr-goal').fill('Verify source-scoped saved retrieval');
+  await page.locator('#hr-query').fill('observations');
+  await page.locator('#hr-knowledge-source').selectOption('S2');
+  await page.locator('#hr-suggest').click();
+  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('source_ids'));
+  assert.deepEqual(JSON.parse(await page.locator('#hr-plan').inputValue())[0].parameters,
+   {query:'observations',source_ids:['S2']});
+  await page.locator('#hr-knowledge-source').selectOption('');
+  assert.deepEqual(JSON.parse(await page.locator('#hr-plan').inputValue()),[]);
+  await page.locator('#hr-suggest').click();
+  await page.waitForFunction(()=>document.getElementById('hr-plan').value.includes('observations'));
+  assert.deepEqual(JSON.parse(await page.locator('#hr-plan').inputValue())[0].parameters,{query:'observations'});
   await page.locator('#hr-template').selectOption('statistics');
+  assert.equal(await page.locator('#hr-knowledge-source').isVisible(),false);
   await page.locator('#hr-goal').fill('Verify explicit statistical plan');
   await page.locator('#hr-stat-method').selectOption('descriptive');
   await page.locator('#hr-values').fill('1, 2, 4');

@@ -7,7 +7,7 @@ import os,time,secrets,uuid,json,contextvars
 from concurrent.futures import ThreadPoolExecutor
 from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROLE_PHASE,
     public_tools,parameters,plan,require,identifier,encoded,digest,approval_batch,fingerprint_valid)
-from scientific_runtime import run as scientific_run,EngineProblem
+from scientific_runtime import run as scientific_run,EngineProblem,validate_knowledge_source_ids
 import harness_native
 import harness_render
 from search_gateway import Problem as SearchProblem, ncbi_lease
@@ -363,6 +363,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   nodes=plan(d.get('nodes'),wid,owner)
   if any(n['tool']=='native_search' for n in nodes):harness_native.destination(owner,env)
   for n in nodes:
+   if n['tool']=='knowledge' and 'source_ids' in n['parameters']:
+    validate_knowledge_source_ids(n['parameters']['source_ids'],len(p.get('sources',[])))
    if harness_render.selected(n['tool'],n['parameters']):harness_render.disclose(owner,n['parameters'],env)
   model_nodes=[n for n in nodes if n['kind']=='model']
   mode=d.get('execution_mode')
@@ -523,6 +525,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
               for n in deps),'Chưa có trích đoạn nguồn; chọn truy vấn khác và lập kế hoạch mới',409)
  p=scoped_project_checkpoint(call,wf) if background else call('get',id=wf['project_id'])['project']
  require(p['revision']==wf['project_revision'] and digest(project_snapshot(p))==wf['project_sha256'],'Project changed; create a new plan instead of mixing revisions',409)
+ if node['tool']=='knowledge' and 'source_ids' in spec['parameters']:
+  validate_knowledge_source_ids(spec['parameters']['source_ids'],len(p.get('sources',[])))
  for dep in deps:
   if dep['kind']=='model':
    saved=call('ai_task_get',request_id=dep['request_id']).get('task')

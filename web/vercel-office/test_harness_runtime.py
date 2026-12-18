@@ -948,6 +948,57 @@ class Harness(unittest.TestCase):
   self.assertNotIn('"values"',payload)
   self.assertEqual(self.invocations,[])
 
+ def test_knowledge_source_scope_binds_preview_and_owned_revision(self):
+  args={'query':'observations','source_ids':['S1']}
+  def step(p):
+   return {'id':'read','role':'kai','kind':'tool','tool':'knowledge','parameters':p}
+  for invalid in ([], ['S2'], ['S1','S1'], ['S01'], ['https://example.invalid']):
+   with self.subTest(invalid=invalid),self.assertRaises(account.Problem):
+    self.create([step({**args,'source_ids':invalid})])
+  self.create([step(args)])
+  prepared=self.preview('read')
+  self.assertEqual(prepared['preview']['parameters'],args)
+  self.assertIsNone(prepared['preview']['payload'])
+  with self.assertRaises(account.Problem):
+   self.step('read',{**prepared,'input_sha256':'0'*64})
+  receipt=self.step('read',prepared)['workflow']['nodes'][0]['result']['scientific']
+  self.assertEqual(receipt['source_scope'],['S1'])
+  self.assertEqual([row['source_id'] for row in receipt['matches']],['S1'])
+  self.assertFalse(receipt['network_used'])
+  self.assertEqual(self.invocations,[])
+
+ def test_saved_knowledge_match_and_abstention_reach_compact_preview_without_inference(self):
+  from scientific_knowledge import POLICY
+  for query,expected in (('observations',True),('unrepresented term',False)):
+   with self.subTest(query=query):
+    self.create([
+     {'id':'read','role':'kai','kind':'tool','tool':'knowledge','parameters':{'query':query}},
+     {'id':'draft','role':'mia','kind':'model','deps':['read']},
+    ])
+    nodes=self.step('read')['workflow']['nodes']
+    checkpoint=next(n for n in nodes if n['task_id']=='read')['result']['scientific']
+    self.assertEqual(bool(checkpoint['matches']),expected)
+    self.assertFalse(checkpoint['network_used'])
+    version=next(n for n in nodes if n['task_id']=='draft')['version']
+    prepared=account.dispatch_account({'action':'ai_account_harness_preview','expected_owner':OWNER,
+        'consent':True,'free':True,'role_context':True,'workflow_id':self.wid,'task_id':'draft',
+        'version':version},'fixture',self.bridge,{**ENV,'OFFICE_HARNESS_ROLE_CONTEXT_ENABLED':'1'},
+        lambda:NOW,self.adapter)
+    preview=prepared['preview']
+    payload=preview['payload']['task']
+    self.assertIn(POLICY,payload)
+    self.assertEqual(preview['context_metrics']['selected_evidence_count'],int(expected))
+    if expected:
+     hit=checkpoint['matches'][0]
+     self.assertIn(hit['text'],payload)
+     self.assertIn(hit['evidence_id'],payload)
+     self.assertNotIn(hit['source_sha256'],payload)
+    else:
+     self.assertIn('no_passage_meets_relevance_policy',payload)
+     self.assertNotIn('"citation_ids"',payload)
+    self.assertNotIn('"query_coverage"',payload)
+    self.assertEqual(self.invocations,[])
+
  def test_role_context_flag_preserves_exact_consent_and_offline_checkpoints(self):
   self.create([
    {'id':'e','role':'sofia','kind':'tool','tool':'evidence','parameters':{'query':'observations'}},
@@ -1879,6 +1930,28 @@ class RoleContextProjection(unittest.TestCase):
    compile_context(self.context('noah',[(dep,result)]),[dep])
   with self.assertRaises(EngineProblem):
    compile_context(self.context('noah',[(dep,result)]),[])
+
+ def test_knowledge_scope_and_abstention_cannot_contradict_selected_excerpts(self):
+  from harness_profiles import compile_context
+  from scientific_runtime import run
+  dep={'task_id':'read','kind':'tool','tool':'knowledge','role':'kai'}
+  project={'revision':9,'sources':[{'title':'Hidden fixture','text':'Observations: 999 people.'},
+                                  {'title':'Selected fixture','text':'Observations: 12 people.'}]}
+  result=run(project,{'operation':'knowledge','parameters':{'query':'observations','source_ids':['S2']}})
+  def project_receipt(r):
+   return compile_context(self.context('mia',[(dep,self.result('knowledge',scientific=r))]),[dep])[0]
+  handoff=project_receipt(result)
+  data=handoff['inputs'][0]['data']
+  self.assertEqual(data['source_scope'],['S2'])
+  self.assertEqual(data['matches'],[{k:v for k,v in result['matches'][0].items()
+      if k not in {'query_coverage','matched_terms','relevance','source_sha256'}}])
+  self.assertNotIn('S1',handoff['citation_ids'])
+  self.assertNotIn('999',json.dumps(data))
+  for changes in ({'source_scope':['S1']},{'source_scope':['S2','S2']},{'abstained':True},
+                  {'abstention_reason':'no_passage_meets_relevance_policy'},{'matches':[]},{'raw_corpus':'no'}):
+   with self.subTest(changes=changes),self.assertRaises(EngineProblem) as error:
+    project_receipt({**result,**changes})
+   self.assertEqual(error.exception.status,409)
 
  def test_new_statistics_fields_survive_role_context(self):
   from harness_profiles import compile_context
