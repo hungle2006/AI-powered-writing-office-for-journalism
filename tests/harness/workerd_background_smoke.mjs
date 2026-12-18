@@ -93,33 +93,6 @@ try{
  assert.equal(await reserveCloudCapacity(db,{...last,jobId:'d'.repeat(64),units:1},capOptions),'held');
  assert.equal((await db.prepare('SELECT SUM(units) AS units FROM cloud_resource_reservations').first()).units,10);
  console.log('PASS staged shared cloud capacity on isolated Workerd D1: exact cap and no alternate dispatch after unknown');
- await q("INSERT INTO cloud_resource_budget VALUES ('synthetic-requests','requests',100,200,150,1,4,0)");
- const bound={jobId:'a1'.repeat(32),poolId:'synthetic-requests',nodeId:'fixture-only',
-     unit:'requests',units:1,bindingSha256:'f1'.repeat(32),deadlineS:140};
- const fixed={enabled:true,clock:()=>120};
- const granted=await Promise.all(Array.from({length:8},()=>authorizeBoundCloudDispatch(db,bound,fixed)));
- assert.deepEqual(granted.sort(),['dispatch_granted',...Array(7).fill('held')]);
- const lostGrantAck={prepare:sql=>({bind:(...params)=>({
-     run:()=>q(sql,...params),
-     async first(){
-         await db.prepare(sql).bind(...params).first();
-         throw Error('fixture grant acknowledgement lost');
-     },
- })})};
- const ambiguous={...bound,jobId:'a2'.repeat(32)};
- assert.equal(await authorizeBoundCloudDispatch(lostGrantAck,ambiguous,fixed),'unknown');
- assert.equal(await authorizeBoundCloudDispatch(db,ambiguous,fixed),'held');
- assert.equal(await authorizeBoundCloudDispatch(db,{...ambiguous,poolId:'alternate'},fixed),'held');
- const expiring={...bound,jobId:'a3'.repeat(32),deadlineS:121};
- let read=119;
- assert.equal(await authorizeBoundCloudDispatch(db,expiring,{enabled:true,clock:()=>++read}),'held');
- assert.equal((await db.prepare('SELECT dispatch_granted_at_s FROM cloud_resource_reservations WHERE job_id=?')
-     .bind(expiring.jobId).first()).dispatch_granted_at_s,null);
- const lateGrant={...bound,jobId:'a4'.repeat(32),deadlineS:145};
- const timed=[120,121,145];
- assert.equal(await authorizeBoundCloudDispatch(db,lateGrant,{enabled:true,clock:()=>timed.shift()}),'held');
- assert.equal(await authorizeBoundCloudDispatch(db,lateGrant,fixed),'held');
- console.log('PASS staged bound dispatch on isolated Workerd D1: one grant, no replay after lost grant acknowledgement, no grant after deadline');
  const fakeAccount='a'.repeat(32), day=86400;
  const proof={accountId:fakeAccount,plan:'workers_free',hardStopVerified:true,activeSessions:0,
      observedAt:day+10,usedMillis:590001};
@@ -162,6 +135,70 @@ try{
  await q('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)',other,'other@example.invalid','fixture');
  await q('INSERT INTO office_google_accounts VALUES(?,?)',owner,'isolated-owner-fixture');
  await q("INSERT INTO projects(id,owner_id,payload) VALUES(?,?,'{}')",project,owner);
+ // Use the existing runtime to write the exact approval and lease for each
+ // synthetic task. The resource helper never installs or calls a provider.
+ await q("INSERT INTO cloud_resource_budget VALUES ('synthetic-requests','requests',100,200,150,1,10,0)");
+ const parked=async (foreground=false)=>{
+     const workflowId=randomUUID(),requestId=randomUUID(),inputSha256='5'.repeat(64),lease='6'.repeat(64);
+     const call=(action,params={},at=110)=>runtimeAction(db,env,owner,{
+         action:'ai_workflow_runtime_'+action,workflow_id:workflowId,...params,
+     },at);
+     await call('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),goal:'Isolated resource fixture',
+         priority:0,nodes:[{id:'stat',request_id:requestId,role:'leo',kind:'tool',tool:'statistics',
+             deps:[],parameters:{values:[2,4,6]},instruction:'',memory_ids:[],priority:0}]},100);
+     const prepared=await call('prepare',{task_id:'stat',version:1,input_sha256:inputSha256});
+     const exact={task_id:'stat',version:prepared.version,input_sha256:inputSha256};
+     await call('background_grant',{...exact,job_version:1,protocol:'office.harness-background.v1',free:true,consent:true});
+     assert.equal((await call(foreground?'claim':'background_claim',{...exact,phase:'computing',lease})).granted,true);
+     const claim={ownerId:owner,workflowId,taskId:'stat',requestId,version:prepared.version+1,lease,inputSha256};
+     return {call,request:{poolId:'synthetic-requests',nodeId:'fixture-only',unit:'requests',units:1,
+         bindingSha256:'f1'.repeat(32),deadlineS:140,claim},
+         finish:()=>call('finish',{task_id:'stat',lease,state:'failed',result:{error:'fixture_no_dispatch'}},130)};
+ };
+ const fixed={enabled:true,clock:()=>120};
+ const current=await parked();
+ const bound=current.request;
+ for(const scope of [{ownerId:other},{version:bound.claim.version+1},{lease:'7'.repeat(64)},{inputSha256:'7'.repeat(64)}]){
+     assert.equal(await authorizeBoundCloudDispatch(db,{...bound,claim:{...bound.claim,...scope}},fixed),'held');
+ }
+ const granted=await Promise.all(Array.from({length:8},()=>authorizeBoundCloudDispatch(db,bound,fixed)));
+ assert.deepEqual(granted.sort(),['dispatch_granted',...Array(7).fill('held')]);
+ await current.finish();
+ const lostGrantAck={prepare:sql=>({bind:(...params)=>({
+     run:()=>q(sql,...params),
+     async first(){
+         await db.prepare(sql).bind(...params).first();
+         throw Error('fixture grant acknowledgement lost');
+     },
+ })})};
+ const ambiguous=await parked();
+ assert.equal(await authorizeBoundCloudDispatch(lostGrantAck,ambiguous.request,fixed),'unknown');
+ assert.equal(await authorizeBoundCloudDispatch(db,ambiguous.request,fixed),'held');
+ assert.equal(await authorizeBoundCloudDispatch(db,{...ambiguous.request,poolId:'alternate'},fixed),'held');
+ await ambiguous.finish();
+ const ended=await parked();
+ const timed=[120,121,140];
+ assert.equal(await authorizeBoundCloudDispatch(db,ended.request,{enabled:true,clock:()=>timed.shift()}),'held');
+ assert.equal(await authorizeBoundCloudDispatch(db,ended.request,fixed),'held');
+ await ended.finish();
+ const stale=await parked();
+ const cancelledAfterReservation={prepare:sql=>({bind:(...params)=>({
+     async run(){
+         const reply=await q(sql,...params);
+         await q("UPDATE ai_workflow_runtime_jobs SET control='cancelled' WHERE owner_id=? AND workflow_id=?",
+             owner,stale.request.claim.workflowId);
+         return reply;
+     },
+     first:()=>db.prepare(sql).bind(...params).first(),
+ })})};
+ assert.equal(await authorizeBoundCloudDispatch(cancelledAfterReservation,stale.request,fixed),'held');
+ await stale.finish();
+ const foreground=await parked(true);
+ assert.equal(await authorizeBoundCloudDispatch(db,foreground.request,fixed),'held');
+ await foreground.finish();
+ const slots=await db.prepare("SELECT COUNT(*) AS count, COUNT(dispatch_granted_at_s) AS consumed FROM cloud_resource_reservations WHERE pool_id='synthetic-requests'").first();
+ assert.deepEqual(slots,{count:4,consumed:3});
+ console.log('PASS isolated Workerd D1: real Harness claim, exact scope, one grant, cancellation fence, no foreground grant or replay');
  let worker=await mf.getWorker();
  const pulse=async()=>assert.equal((await worker.scheduled({cron:'*/5 * * * *'})).outcome,'ok');
  await pulse(); assert.equal(deliveries.length,0);

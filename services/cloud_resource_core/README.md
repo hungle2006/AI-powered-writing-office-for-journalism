@@ -69,18 +69,28 @@ Neither fixture is a Production or provider receipt.
 
 ### Staged one-shot outbound grant
 
-`authorizeBoundCloudDispatch` composes the existing capacity reservation
-with a single compare-and-set grant on the same reservation. An internal
-caller must first hold the authenticated Harness lease and exact approval,
-use the stable job ID across all routes, and bind the complete approved
-outbound operation and body to a SHA-256 digest. The ledger stores the digest,
-not the payload. Before granting, D1 checks the binding, lease/approval
-deadline supplied by the caller, matching capacity window, current proof and
-remaining safe budget. The returned cutoff is checked again after D1 replies.
-Only the acknowledged conditional write within that cutoff yields
-`dispatch_granted`; a read-back, timeout, expired proof or duplicate is never
-a new grant. Neither helper sends an outbound request or reconciles a
-provider result. No provider or existing Harness dispatch path is wired to
-this staged grant; the live adapter must still prove exact scope, pinned
-service identity, result verification and held outcomes. Do not apply this
-schema to Production from this draft.
+`authorizeBoundCloudDispatch` is staged for already-claimed background
+Statistics and request-unit capacity only. The trusted caller supplies exact
+scope and the SHA-256 of the admitted outbound operation/body. Both capacity
+reservation and the later one-shot grant check the current owner, workflow,
+task, request, lease, prepared-input digest, and version in the same SQL
+write as the effect. The existing Harness must still report an unexpired
+background approval and a matching project revision, with the job queued
+and the node computing. Foreground claims are ineligible. A server-derived
+job key stays stable across provider or lease changes; only hashes are
+stored in the capacity ledger, never task bodies or lease tokens.
+
+Both writers fail closed on stale scope. The second writer also validates
+current proof and remaining safe budget; its cutoff is checked after D1
+replies. Only an acknowledged conditional write within that cutoff yields
+`dispatch_granted`. A read-back, dropped response, expired grant, or duplicate
+cannot grant again or authorize fallback. A cancellation before the grant
+write prevents the grant; a cancellation after grant is not an instant
+remote cancellation.
+
+The helper does not call any provider, reconcile results, or change the
+canonical Harness route. A future adapter still needs explicit permission
+for the exact outbound bytes, a pinned service, verified provider quota
+(including Appwrite compute, not only request count), an immediate and
+bounded transport, and validated checkpoints/held outcomes. Do not apply
+this schema to Production from this draft.

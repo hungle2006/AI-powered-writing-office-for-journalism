@@ -1,6 +1,9 @@
 // Staged admission for non-AI capacity only; never starts or retries a provider.
 // Caller must resolve the pool from trusted server config, hold the exact job
 // approval and a durable execution claim, and use the same job ID on all routes.
+import {sha256} from './workflow-background-model.mjs';
+
+const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 const JOB_ID = /^[a-f0-9]{64}$/;
 const UNITS = new Set(['requests', 'browser_seconds']);
@@ -8,9 +11,31 @@ const UNITS = new Set(['requests', 'browser_seconds']);
 // seconds. Our timestamps are floored seconds: add one to cover rounding.
 const BROWSER_CLEANUP_COOLDOWN_S = 21;
 
+// Fixed SQL, never supplied by a caller. The existing durable background approval,
+// exact claim, and unchanged project must still match in the same writer statement.
+function currentStatisticsClaim(first, now, cutoff) {
+    const [owner, workflow, task, request, version, lease, input] =
+        Array.from({length:7}, (_, index) => '?' + (first + index));
+    return `AND EXISTS (
+      SELECT 1 FROM ai_workflow_runtime_nodes n
+      JOIN ai_workflow_runtime_jobs j USING(owner_id,workflow_id)
+      JOIN projects p ON p.id=j.project_id AND p.owner_id=j.owner_id AND p.revision=j.project_revision
+      JOIN ai_workflow_background_grants g ON g.owner_id=n.owner_id AND g.workflow_id=n.workflow_id AND g.task_id=n.task_id
+      WHERE n.owner_id = ${owner} AND n.workflow_id = ${workflow} AND n.task_id = ${task}
+        AND n.request_id = ${request} AND n.version = ${version} AND n.lease = ${lease}
+        AND n.prepared_sha256 = ${input} AND n.kind = 'tool' AND n.tool = 'statistics'
+        AND n.state = 'computing' AND n.result_json IS NULL AND n.attempts = 1 AND j.control = 'queued'
+        AND json_extract(n.events_json,'$[#-1].dispatch') = 'background'
+        AND json_extract(n.events_json,'$[#-1].claim_version') = n.version
+        AND g.node_version = n.version-1 AND g.job_version = j.version
+        AND g.input_sha256 = n.prepared_sha256 AND g.approved_at <= ${now}
+        AND ${cutoff} <= MIN(n.expires_at, g.expires_at)
+    )`;
+}
+
 // Browser duration must leave a whole-second margin because now is floored.
 // Even valid-looking capacity cannot use observations in this worker's future.
-const RESERVE = `
+const reserveStatement = claimGuard => `
 INSERT INTO cloud_resource_reservations
     (job_id, pool_id, window_start_s, node_id, units, reserved_at_s, dispatch_binding_sha256)
 SELECT ?1, b.pool_id, b.window_start_s, ?3, ?5, ?6, ?8
@@ -28,12 +53,17 @@ WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
       SELECT SUM(r.units) FROM cloud_resource_reservations AS r
       WHERE r.pool_id = b.pool_id AND r.window_start_s = b.window_start_s
   ), 0)
+${claimGuard}
 ON CONFLICT DO NOTHING
 `;
 
-export async function reserveCloudCapacity(db, request, {
+export function reserveCloudCapacity(db, request, options) {
+    return reserve(db, request, options, null);
+}
+
+async function reserve(db, request, {
     enabled = false, now = Math.floor(Date.now() / 1000),
-} = {}) {
+} = {}, scope) {
     if (enabled !== true) return 'held';
     const {jobId, poolId, nodeId, unit, units, bindingSha256 = null} = request ?? {};
     if (typeof jobId !== 'string' || !JOB_ID.test(jobId)
@@ -46,8 +76,9 @@ export async function reserveCloudCapacity(db, request, {
     try {
         // One atomic writer statement. A pre-read plus insert would allow two
         // nodes in the same pool to obtain its last units simultaneously.
-        const reply = await db.prepare(RESERVE)
-            .bind(jobId, poolId, nodeId, unit, units, now, BROWSER_CLEANUP_COOLDOWN_S, bindingSha256).run();
+        const reply = await db.prepare(reserveStatement(scope ? currentStatisticsClaim(10, '?6', '?9') : ''))
+            .bind(jobId, poolId, nodeId, unit, units, now, BROWSER_CLEANUP_COOLDOWN_S, bindingSha256,
+                ...(scope ? [scope.deadlineS, ...scope.claim] : [])).run();
         if (reply?.success !== true) return 'unknown';
         if (reply.meta?.changes === 1) return 'reserved';
         if (reply.meta?.changes === 0) return 'held';
@@ -78,6 +109,7 @@ WHERE r.job_id = ?1 AND r.pool_id = ?2 AND r.node_id = ?3
             FROM cloud_resource_reservations AS s
             WHERE s.pool_id = b.pool_id AND s.window_start_s = b.window_start_s)
   )
+${currentStatisticsClaim(8, '?6', '?7')}
 RETURNING (
     SELECT MIN(?7, b.proof_expires_s, b.window_end_s -
         CASE WHEN b.unit = 'browser_seconds' THEN cloud_resource_reservations.units ELSE 0 END)
@@ -85,28 +117,36 @@ RETURNING (
 ) AS deadline_s
 `;
 
-// Internal-only seam. A future caller must supply the stable existing Harness
-// job ID, authenticated lease/approval deadline, and SHA-256 over the exact
-// approved operation and payload. It must send only those bytes immediately
-// after this grant; it must not derive an ID or reclaim a grant after a fault.
+// Internal-only, staged Statistics admission. No provider, endpoint, Appwrite
+// configuration, or dispatch. The trusted caller supplies authenticated scope;
+// this function validates it against the authoritative existing D1 claim.
 export async function authorizeBoundCloudDispatch(db, request, {
     enabled = false, clock = () => Math.floor(Date.now() / 1000),
 } = {}) {
     if (enabled !== true || typeof clock !== 'function') return 'held';
-    const candidate = {...request};
-    const {jobId, poolId, nodeId, unit, bindingSha256, deadlineS} = candidate;
-    if (typeof bindingSha256 !== 'string' || !JOB_ID.test(bindingSha256)
+    const {poolId, nodeId, unit, units, bindingSha256, deadlineS, claim: raw} = request ?? {};
+    const {ownerId, workflowId, taskId, requestId, version, lease, inputSha256} = raw ?? {};
+    if (unit !== 'requests' || ![ownerId, workflowId, requestId].every(v => typeof v === 'string' && UUID.test(v))
+        || typeof taskId !== 'string' || !/^[a-zA-Z0-9_-]{1,40}$/.test(taskId)
+        || !Number.isSafeInteger(version) || version < 2
+        || ![lease,inputSha256,bindingSha256].every(v => typeof v === 'string' && JOB_ID.test(v))
         || !Number.isSafeInteger(deadlineS) || deadlineS <= 0) return 'held';
 
     try {
+        // Do not let a new provider, new lease, or changed bytes create another
+        // execution key for the same canonical workflow request.
+        const jobId = await sha256(JSON.stringify(['office.resource-statistics.v1', ownerId, workflowId, taskId, requestId]));
+        const exactBinding = await sha256(JSON.stringify(['office.resource-dispatch.v1', inputSha256, bindingSha256, poolId, nodeId, unit, units]));
+        const claim = [ownerId, workflowId, taskId, requestId, version, lease, inputSha256];
         const reservedAt = clock();
         if (!Number.isSafeInteger(reservedAt) || reservedAt < 0 || deadlineS <= reservedAt) return 'held';
-        const result = await reserveCloudCapacity(db, candidate, {enabled, now:reservedAt});
+        const result = await reserve(db, {jobId, poolId, nodeId, unit, units, bindingSha256:exactBinding},
+            {enabled, now:reservedAt}, {claim, deadlineS});
         if (result !== 'reserved') return result;
         const now = clock();
         if (!Number.isSafeInteger(now) || now < reservedAt || deadlineS <= now) return 'held';
         const reply = await db.prepare(GRANT_DISPATCH)
-            .bind(jobId, poolId, nodeId, unit, bindingSha256, now, deadlineS).first();
+            .bind(jobId, poolId, nodeId, unit, exactBinding, now, deadlineS, ...claim).first();
         if (reply === null) return 'held';
         if (!Number.isSafeInteger(reply?.deadline_s) || reply.deadline_s <= now) return 'unknown';
         const acknowledgedAt = clock();
