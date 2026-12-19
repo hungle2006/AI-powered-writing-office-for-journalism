@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {assessModalPrimaryBootstrap as assess, assessModalSharedBootstrap as assessPair} from './modal-primary-bootstrap.mjs';
+import {assessModalPrimaryBootstrap as assess, assessModalSharedBootstrap as assessPair,
+    assessModalIndependentBootstrap as assessIndependent} from './modal-primary-bootstrap.mjs';
 
 const pin={nodeId:'modal-01',workspaceSlug:'hungle2006',workspaceId:'fixture-workspace',environment:'main',
     appName:'office-browser-01',artifactSha256:'a'.repeat(64)};
@@ -67,4 +68,28 @@ test('02 uses the identical requirements on one shared budget and starts only af
         {status:'held',reason:'scope_unverified',nodeId:'modal-02'});
     assert.equal(assessPair({...pair,secondary:{...pair.secondary,pin:{...second,appName:'office-browser-01'}}}).reason,
         'workspace_app_pin_required');
+});
+
+
+test('independent slot uses only its owner-pinned workspace and never borrows quota',()=>{
+    const second={workspaceSlug:'fixture-secondary',workspaceId:'fixture-workspace-02',environment:'qa'};
+    const operatorPolicy={mode:'two_independent_fixed_slots',crossWorkspaceFallback:false,
+        primary:{workspaceSlug:pin.workspaceSlug,workspaceId:pin.workspaceId,environment:'main'},secondary:second};
+    const secondPin={...pin,...second,nodeId:'modal-02',appName:'office-browser-02'};
+    const approval={...time,...secondPin,purpose:'fixed_inline_fixture'};
+    const identity={...time,...second,nodeId:'modal-02',credentialBindingVerified:true};
+    const isolated={pin:secondPin,operatorPolicy,approval,identity,scope:{...scope,...secondPin},
+        billing:{...billing,workspaceId:second.workspaceId},bounds:{...bounds,workspaceId:second.workspaceId},nowS:140};
+    assert.deepEqual(assessIndependent(isolated),{status:'preflight_only',nodeId:'modal-02',maxOutstanding:1,
+        validUntilS:290,bookCents:6,poolId:'modal-workspace-fixture-workspace-02',crossWorkspaceFallback:false});
+    assert.equal(assessIndependent({...isolated,billing}).reason,'free_only_unverified');
+    assert.equal(assessIndependent({...isolated,billing:{...isolated.billing,unmeteredUpperCents:2},backup:{billing}}).reason,'quota_exhausted');
+    assert.equal(assessIndependent({...isolated,operatorPolicy:{...operatorPolicy,crossWorkspaceFallback:true}}).reason,'independent_policy_unverified');
+    assert.equal(assessIndependent({...isolated,operatorPolicy:{...operatorPolicy,secondary:{...second,workspaceId:pin.workspaceId}}}).reason,
+        'independent_policy_unverified');
+    assert.equal(assessIndependent({...isolated,approval:{...approval,workspaceId:pin.workspaceId}}).reason,'independent_assignment_mismatch');
+    assert.equal(assessIndependent({...isolated,identity:{...identity,workspaceSlug:pin.workspaceSlug}}).reason,'independent_identity_unverified');
+    assert.equal(assessIndependent({...isolated,identity:{...identity,validUntilS:275}}).reason,'window_too_short');
+    assert.equal(assessIndependent({...isolated,approval:{...approval,nodeId:'modal-01'}}).reason,'exact_slot_approval_required');
+    assert.equal(assessIndependent({...isolated,bounds:{...bounds}}).reason,'cost_unbounded');
 });

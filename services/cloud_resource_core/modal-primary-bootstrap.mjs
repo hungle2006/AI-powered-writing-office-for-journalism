@@ -1,6 +1,7 @@
 // Staged, offline only. Pre-deploy evidence is separate from a live receipt.
 // No provider client, serving import, credential lookup, or reservation here.
 const REF = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,127}$/;
+const SLUG = /^[a-z0-9][a-z0-9_-]{0,127}$/;
 const SHA = /^[a-f0-9]{64}$/;
 const MAX_AGE_S = 300;
 const APPS = Object.freeze({'modal-01':'office-browser-01','modal-02':'office-browser-02'});
@@ -11,9 +12,9 @@ const current = (proof, now) => [proof?.observedS,proof?.validUntilS,now].every(
     && proof.observedS <= now && now - proof.observedS < MAX_AGE_S && proof.validUntilS > now;
 const hold = reason => ({status:'held',reason});
 
-function assessModalBootstrap({pin, scope, billing, bounds, nowS} = {}) {
-    if (!Object.hasOwn(APPS,pin?.nodeId) || pin.workspaceSlug !== 'hungle2006'
-        || !match(pin.workspaceId, REF) || pin.environment !== 'main'
+function assessModalBootstrap({pin, scope, billing, bounds, nowS} = {}, expected = {workspaceSlug:'hungle2006',environment:'main'}) {
+    if (!Object.hasOwn(APPS,pin?.nodeId) || pin.workspaceSlug !== expected.workspaceSlug
+        || !match(pin.workspaceId, REF) || pin.environment !== expected.environment
         || pin.appName !== APPS[pin.nodeId] || !match(pin.artifactSha256, SHA))
         return hold('workspace_app_pin_required');
     // The operator must verify role and exact no-egress recipe separately.
@@ -81,4 +82,42 @@ export function assessModalSharedBootstrap({primary,secondary,billing,pairProof,
         - billing.unmeteredUpperCents < cents) return hold('pair_quota_exhausted');
     return {status:'preflight_only',poolId:'modal-workspace-'+workspaceId,validUntilS,bookCents:cents,
         maxOutstanding:1,order:['modal-01','modal-02'],requireConfirmedCleanup:true};
+}
+
+
+// An independent workspace is an explicit, fixed assignment, never a
+// backup when another workspace runs out of credits or a dispatch is unknown.
+// This helper evaluates just the one owner-approved route and its one billing
+// observation. It cannot trigger jobs or expose credentials.
+export function assessModalIndependentBootstrap({
+    operatorPolicy, approval, pin, identity, scope, billing, bounds, nowS,
+} = {}) {
+    const selected=approval?.nodeId;
+    if (!Object.hasOwn(APPS,selected) || selected !== pin?.nodeId
+        || approval.purpose !== 'fixed_inline_fixture' || !current(approval,nowS))
+        return hold('exact_slot_approval_required');
+    const first=operatorPolicy?.primary;
+    const second=operatorPolicy?.secondary;
+    const validPin = v => match(v?.workspaceSlug,SLUG) && match(v?.workspaceId,REF) && match(v?.environment,SLUG);
+    if (!validPin(first) || !validPin(second)
+        || first.workspaceSlug !== 'hungle2006' || first.environment !== 'main'
+        || first.workspaceSlug === second.workspaceSlug || first.workspaceId === second.workspaceId
+        || operatorPolicy.mode !== 'two_independent_fixed_slots' || operatorPolicy.crossWorkspaceFallback !== false)
+        return hold('independent_policy_unverified');
+    const target=selected === 'modal-01' ? first : second;
+    if (pin.workspaceSlug !== target.workspaceSlug || pin.workspaceId !== target.workspaceId
+        || pin.environment !== target.environment || pin.appName !== APPS[selected]
+        || approval.workspaceId !== target.workspaceId || approval.environment !== target.environment
+        || approval.appName !== pin.appName || approval.artifactSha256 !== pin.artifactSha256)
+        return hold('independent_assignment_mismatch');
+    if (!current(identity,nowS) || identity.nodeId !== selected || identity.workspaceSlug !== target.workspaceSlug
+        || identity.workspaceId !== target.workspaceId || identity.environment !== target.environment
+        || identity.credentialBindingVerified !== true)
+        return hold('independent_identity_unverified');
+    const {seconds,...result}=assessModalBootstrap({pin,scope,billing,bounds,nowS},target);
+    if (result.status !== 'preflight_only') return result;
+    const validUntilS=Math.min(result.validUntilS,approval.validUntilS,identity.validUntilS,
+        approval.observedS+MAX_AGE_S,identity.observedS+MAX_AGE_S);
+    if(validUntilS-nowS <= seconds) return hold('window_too_short');
+    return {...result,validUntilS,poolId:'modal-workspace-'+target.workspaceId,crossWorkspaceFallback:false};
 }
