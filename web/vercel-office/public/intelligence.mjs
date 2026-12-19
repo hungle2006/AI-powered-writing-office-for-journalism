@@ -39,7 +39,7 @@ function clearExperience() {
   $('experience-consent').disabled = true;
   $('experience-save').disabled = true;
 }
-async function api(body,current = () => true){const r=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!current())return null;if(!r.ok){if([401,403].includes(r.status)){clear();$('auth').hidden=false;$('status').textContent=d.error||'Cần đăng nhập';}throw Error(d.error||'Không đọc được dữ liệu');}return d;}
+async function api(body,current = () => true){const r=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let d;try{d=await r.json();if(!d||typeof d!=='object'||Array.isArray(d))throw Error('Invalid response')}catch{if(!current())return null;if([401,403].includes(r.status)){clear();$('auth').hidden=false;$('status').textContent='Cần đăng nhập';throw Error('Cần đăng nhập')}throw Error('Máy chủ chưa trả dữ liệu hợp lệ.')}if(!current())return null;if(!r.ok){if([401,403].includes(r.status)){clear();$('auth').hidden=false;$('status').textContent=d.error||'Cần đăng nhập';}throw Error(d.error||'Không đọc được dữ liệu');}return d;}
 
 async function prepareExperience(t, host) {
   clearExperience();
