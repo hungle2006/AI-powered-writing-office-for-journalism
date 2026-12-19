@@ -64,6 +64,34 @@ if (!isMainThread) {
         assert.equal(db.prepare('SELECT COUNT(*) n FROM cloud_resource_reservations').get().n, 0);
     });
 
+    test('staged migration preserves a populated office and can be reapplied', t => {
+        const db=new DatabaseSync(':memory:');
+        t.after(()=>db.close());
+        db.exec('PRAGMA foreign_keys=ON');
+        for(const file of ['schema','migration-ai-workflows','migration-workflow-runtime','migration-workflow-background']){
+            db.exec(readFileSync(new URL('./'+file+'.sql',import.meta.url),'utf8'));
+        }
+        const owner=randomUUID(),project=randomUUID(),workflow=randomUUID(),request=randomUUID();
+        db.prepare("INSERT INTO users(id,email,password_hash) VALUES(?,'fixture@example.invalid','fixture')").run(owner);
+        db.prepare('INSERT INTO projects(id,owner_id,payload) VALUES(?,?,?)')
+            .run(project,owner,'{"draft":"Bản gốc 🧪"}');
+        db.prepare("INSERT INTO ai_workflows VALUES(?,?,'Saved office','{}',90)").run(owner,workflow);
+        db.prepare(`INSERT INTO ai_workflow_runtime_jobs(owner_id,workflow_id,project_id,project_revision,project_sha256,updated_at)
+                     VALUES(?,?,?,1,?,100)`).run(owner,workflow,project,'b'.repeat(64));
+        db.prepare(`INSERT INTO ai_workflow_runtime_nodes(owner_id,workflow_id,task_id,request_id,role,kind,tool,
+                     deps_json,input_json,state,result_json,updated_at,attempts)
+                     VALUES(?,?,'stat',?,'leo','tool','statistics','[]','{}','completed',?,100,1)`)
+            .run(owner,workflow,request,'{"scientific":{"mean":3.25}}');
+        const snapshot=()=>JSON.stringify(['users','projects','ai_workflows','ai_workflow_runtime_jobs',
+            'ai_workflow_runtime_nodes','ai_workflow_background_grants'].map(table=>db.prepare('SELECT * FROM '+table).all()));
+        const before=snapshot();
+        db.exec(schema);db.exec(schema);
+        assert.equal(snapshot(),before);
+        assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cloud_resource_budget').get().n,0);
+        assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cloud_resource_reservations').get().n,0);
+        assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+    });
+
     test('fresh pools are paused and resume needs exact generation and trusted proof', async t => {
         const db=database(t), d1=wrap(db), poolId='new-pool';
         db.exec("INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s) VALUES ('new-pool','browser_seconds',100,200,150,1,10,110)");

@@ -12,6 +12,7 @@ import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
 import {authorizeBoundCloudDispatch,reserveCloudCapacity,setCloudResourcePaused} from '../../backend/cloudflare/cloud-resource-budget.mjs';
+import {authorizePlannedAppwrite} from '../../backend/cloudflare/resource-route-admission.mjs';
 import {normalizeAppwriteObservation} from '../../services/cloud_resource_core/appwrite-observation.mjs';
 import {refreshBrowserRunBudget,recordBrowserRunCleanup} from '../../backend/cloudflare/browser-run-budget.mjs';
 
@@ -250,14 +251,34 @@ try{
  const observeOnly={poolId:observation.poolId,paused:false,expectedEpoch:0};
  assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'held');
  const firstCompute=await parked(), secondCompute=await parked();
- const operatorRequests=[firstCompute,secondCompute].map(({request},i)=>({
-     ...request,poolId:'appwrite-org-fixture',nodeId:'function-fixture-'+i,
+ const operatorRequests=[firstCompute,secondCompute].map(({request})=>({
+     ...request,poolId:'appwrite-org-fixture',nodeId:'appwrite-01',
  }));
  assert.equal(await authorizeBoundCloudDispatch(db,operatorRequests[0],fixed),'held');
  await q("UPDATE cloud_resource_budget SET compute_limit_mb_s=30720 WHERE pool_id='appwrite-org-fixture'");
  assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'resumed');
- const computeGrants=await Promise.all(operatorRequests.map(request=>authorizeBoundCloudDispatch(db,request,fixed)));
- assert.deepEqual(computeGrants.sort(),['dispatch_granted','held']);
+ {
+  const accountScope='fixture',deploymentId='fixture-function-deployment',poolId='appwrite-org-fixture',
+      approved={nodeId:'appwrite-01',accountScope,deploymentId,poolId,unit:'requests',units:1};
+  const health={accountScope,deploymentId,enabled:true,healthy:true,busy:false,observedAt:119000,validUntil:140000};
+  const proof2={accountScope,provider:'appwrite',unit:'requests',freeEntitled:true,hardStopVerified:true,
+      paused:false,observedAt:119000,validUntil:149000,resetAt:200000,remaining:5,computeRemainingMbSeconds:30720};
+  const planning={pins:{'appwrite-01':{accountScope,deploymentId,poolId}},states:{'appwrite-01':health},quotas:{[poolId]:proof2}};
+  const boundOptions={...fixed,planning,approved};
+  const noD1={prepare(){assert.fail('ineligible route touched D1')}};
+  for(const options of [
+      {...boundOptions,approved:{...approved,deploymentId:'new-deployment'}},
+      {...boundOptions,planning:{...planning,states:{'appwrite-01':{...health,validUntil:120000}}}},
+      {...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,accountScope:'other-org'}}}},
+      {...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,validUntil:120001}}}},
+  ]){
+      assert.equal(await authorizePlannedAppwrite(noD1,operatorRequests[0],options),'held');
+  }
+  const computeGrants=await Promise.all(operatorRequests.map(request=>authorizePlannedAppwrite(db,request,boundOptions)));
+  assert.deepEqual(computeGrants.sort(),['dispatch_granted','held']);
+  assert.equal(await authorizePlannedAppwrite(db,operatorRequests[0],boundOptions),'held');
+  console.log('PASS routed Appwrite admission: mismatched or expired observations make no D1 writes; one exact grant only');
+ }
  const computeLedger=await db.prepare(`SELECT SUM(units) AS executions,SUM(compute_mb_s) AS compute,COUNT(*) AS count
      FROM cloud_resource_reservations WHERE pool_id='appwrite-org-fixture'`).first();
  assert.deepEqual(computeLedger,{executions:1,compute:30720,count:1});

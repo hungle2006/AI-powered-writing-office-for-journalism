@@ -2,15 +2,13 @@
 // Caller must resolve the pool from trusted server config, hold the exact job
 // approval and a durable execution claim, and use the same job ID on all routes.
 import {sha256} from './workflow-background-model.mjs';
+import {APPWRITE_PILOT_SECONDS as APPWRITE_RUNTIME_SECONDS,
+    APPWRITE_PILOT_MB_SECONDS as APPWRITE_RUNTIME_MB_S} from '../../services/cloud_resource_core/core.mjs';
 
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 const JOB_ID = /^[a-f0-9]{64}$/;
 const APPWRITE_POOL = /^appwrite-org-[a-z0-9][a-z0-9_-]{0,63}$/;
-// Allow only a 30-second synchronous pilot. Budget 1024 decimal MB each
-// second, conservatively above the documented 512MB Free runtime spec.
-const APPWRITE_RUNTIME_SECONDS = 30;
-const APPWRITE_RUNTIME_MB_S = 1024 * APPWRITE_RUNTIME_SECONDS;
 const UNITS = new Set(['requests', 'browser_seconds']);
 // Cloudflare Workers Free Browser Sessions permit one launch per 20 real
 // seconds. Our timestamps are floored seconds: add one to cover rounding.

@@ -1,76 +1,113 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {registry, plan} from './core.mjs';
+import {registry, plan, APPWRITE_PILOT_MB_SECONDS} from './core.mjs';
 
-const now = 100;
-const ready = {enabled: true, healthy: true, busy: false};
-const quota = {hardStopVerified: true, validUntil: 200, remaining: 2};
+const now = 600_000;
+const report = {enabled:true,healthy:true,busy:false,observedAt:now-1,validUntil:now+60_000};
 
-test('ten logical slots, disabled by default', () => {
-  assert.equal(registry.length, 10);
-  assert.deepEqual(plan({capability: 'browser'}), {status: 'wait', candidates: []});
+function config(nodeId, unit = 'requests', accountScope = 'slot-' + nodeId) {
+  const provider = registry.find(node => node.id === nodeId).provider;
+  const poolId = provider === 'appwrite' ? 'appwrite-org-' + accountScope : nodeId + '-pool';
+  const deploymentId = nodeId + '-deployment';
+  const pin = {accountScope, poolId, deploymentId};
+  return {
+    pins:{[nodeId]:pin},
+    states:{[nodeId]:{...report,accountScope,deploymentId}},
+    quotas:{[poolId]:{...report,accountScope,provider,unit,paused:false,freeEntitled:true,hardStopVerified:true,
+      resetAt:now+120_000,remaining:120,computeRemainingMbSeconds:APPWRITE_PILOT_MB_SECONDS}},
+    now
+  };
+}
+
+const plans = (...xs) => Object.fromEntries(['pins','states','quotas'].map(key=>[key,Object.assign({},...xs.map(row=>row[key]))]).concat([['now',now]]));
+const browser = {capability:'browser',unit:'browser_seconds'};
+const stats = {capability:'statistics'};
+const approval = (nodeId, cfg, unit='requests', units=1) => ({nodeId,...cfg.pins[nodeId],unit,units});
+
+test('logical slots are not actual services or entitlement',()=>{
+  assert.equal(registry.length,14);
+  assert.deepEqual(plan(browser,{now}).candidates,[]);
+  assert.equal(plan(stats,{now}).status,'wait');
 });
 
-test('Modal maintenance excludes ready receipts, including in development', () => {
-  const modal = registry.filter(node => node.provider === 'modal');
-  assert.equal(modal.length, 2);
-  assert.ok(modal.every(node => node.maintenance === true));
-  const states = {'modal-01': ready, 'modal-02': ready};
-  for (const production of [true, false]) {
-    for (const capability of ['browser', 'computer-use']) {
-      assert.deepEqual(plan({capability, production}, states, {modal: quota}, now), {status: 'wait', candidates: []});
-    }
+test('Modal maintenance never reads pin, health or quota, even for an approved-looking route',()=>{
+  const trap = obj=>new Proxy(obj,{get(target,key){
+    assert.ok(!String(key).startsWith('modal'),'maintenance evidence was consulted');
+    return target[key];
+  },getOwnPropertyDescriptor(target,key){
+    assert.ok(!String(key).startsWith('modal'),'maintenance presence was consulted');
+    return Object.getOwnPropertyDescriptor(target,key);
+  }});
+  const fixture=config('cloudflare-01','browser_seconds');
+  const tools={...fixture,pins:trap(fixture.pins),states:trap(fixture.states),quotas:trap(fixture.quotas)};
+  assert.deepEqual(plan(browser,tools).candidates,['cloudflare-01']);
+  for(const production of [true,false]){
+    const blocked=plan({...browser,production,approved:{nodeId:'modal-01'}},tools);
+    assert.deepEqual(blocked.held,[{nodeId:'modal-01',reason:'maintenance'}]);
+    assert.equal(blocked.status,'wait');
   }
 });
 
-test('planning never reads Modal state or quota during maintenance', () => {
-  const states = new Proxy({'cloudflare-01': ready}, {
-    get(target, key) {
-      assert.ok(!String(key).startsWith('modal-'), 'maintenance state was consulted');
-      return target[key];
-    }
-  });
-  const quotas = new Proxy({cloudflare: quota}, {
-    get(target, key) {
-      assert.notEqual(key, 'modal', 'maintenance quota was consulted');
-      return target[key];
-    }
-  });
-  assert.deepEqual(plan({capability: 'browser'}, states, quotas, now).candidates, ['cloudflare-01']);
-  assert.deepEqual(plan({capability: 'computer-use'}, states, quotas, now), {status: 'wait', candidates: []});
+test('Cloudflare Primary continues queue/browser, Secondary intelligence only',()=>{
+  const a=config('cloudflare-01','browser_seconds'),b=config('cloudflare-02');
+  assert.deepEqual(plan(browser,plans(a,b)).candidates,['cloudflare-01']);
+  assert.deepEqual(plan({capability:'queue'},plans(config('cloudflare-01'),b)).candidates,['cloudflare-01']);
+  assert.deepEqual(plan({capability:'intelligence'},plans(a,b)).candidates,['cloudflare-02']);
+  assert.deepEqual(plan({capability:'browser'},a).candidates,[]); // requests are not browser seconds
 });
 
-test('Cloudflare Second does not replace the Primary queue or browser', () => {
-  const states = {'cloudflare-01': ready, 'cloudflare-02': ready};
-  const quotas = {cloudflare: quota};
-  assert.deepEqual(plan({capability: 'queue'}, states, quotas, now).candidates, ['cloudflare-01']);
-  assert.deepEqual(plan({capability: 'browser'}, states, quotas, now).candidates, ['cloudflare-01']);
-  assert.deepEqual(plan({capability: 'intelligence'}, states, quotas, now).candidates, ['cloudflare-02']);
-  assert.equal(plan({capability: 'browser'}, {'cloudflare-02': ready}, quotas, now).status, 'wait');
-});
-
-test('Render and Northflank roles are distinct candidates, not additional dispatchers', () => {
-  const states = {'render-01': ready, 'render-02': ready, 'northflank-01': ready, 'northflank-02': ready};
-  const quotas = {render: quota, northflank: quota};
-  assert.deepEqual(plan({capability: 'search'}, states, quotas, now).candidates, ['render-01']);
-  assert.deepEqual(plan({capability: 'document'}, states, quotas, now).candidates, ['render-02']);
-  assert.deepEqual(plan({capability: 'html'}, states, quotas, now).candidates, ['northflank-01']);
-  assert.deepEqual(plan({capability: 'metadata'}, states, quotas, now).candidates, ['northflank-02']);
-  assert.equal(plan({capability: 'research'}, states, quotas, now).status, 'wait');
-});
-
-test('stale, unverified or insufficient quota and maintenance state block', () => {
-  const q = {'cloudflare-01': ready};
-  for (const limited of [{...quota, validUntil: now}, {...quota, hardStopVerified: false}, {...quota, remaining: 1}]) {
-    assert.equal(plan({capability: 'browser', units: 2}, q, {cloudflare: limited}, now).status, 'wait');
+test('render and northflank stay distinct, codespaces is never Production compute',()=>{
+  const all=plans(...['render-01','render-02','northflank-01','northflank-02','codespaces-01','codespaces-02'].map(node=>config(node)));
+  for(const [capability,node] of [['search','render-01'],['document','render-02'],['html','northflank-01'],
+                                  ['metadata','northflank-02']]){
+    assert.deepEqual(plan({capability},all).candidates,[node]);
   }
-  const maintenance = {'cloudflare-01': {...ready, maintenance: true}};
-  assert.equal(plan({capability: 'browser'}, maintenance, {cloudflare: quota}, now).status, 'wait');
+  assert.equal(plan({capability:'development'},all).status,'wait');
+  assert.deepEqual(plan({capability:'test',production:false},all).candidates,['codespaces-02']);
 });
 
-test('Codespaces is development only', () => {
-  const states = {'codespaces-01': ready, 'codespaces-02': ready};
-  assert.equal(plan({capability: 'development'}, states, {codespaces: quota}, now).status, 'wait');
-  assert.deepEqual(plan({capability: 'development', production: false}, states, {codespaces: quota}, now).candidates, ['codespaces-01']);
-  assert.deepEqual(plan({capability: 'test', production: false}, states, {codespaces: quota}, now).candidates, ['codespaces-02']);
+test('local capability wins without even inspecting cloud evidence',()=>{
+  const good=config('local-01'), c=config('appwrite-01');
+  const trap = source=>new Proxy(source,{getOwnPropertyDescriptor(target,key){
+    assert.ok(!String(key).startsWith('appwrite'),'unexpected cloud read');
+    return Object.getOwnPropertyDescriptor(target,key);
+  }});
+  const fixture=plans(good,c);
+  assert.deepEqual(plan(stats,{...fixture,pins:trap(fixture.pins),states:trap(fixture.states),quotas:trap(fixture.quotas)}).candidates,
+    ['local-01']);
+  const remote=approval('appwrite-01',c);
+  assert.deepEqual(plan({...stats,approved:remote},fixture).candidates,['appwrite-01']);
+  const stale={...c,states:{'appwrite-01':{...c.states['appwrite-01'],healthy:false}}};
+  // A previously approved cloud attempt is held, never rerouted to Local.
+  assert.equal(plan({...stats,approved:remote},plans(good,stale)).status,'wait');
+});
+
+test('observation must be fresh for the exact account and deployment',()=>{
+  const node='render-01', f=config(node), capability='search';
+  for(const change of [{accountScope:'other'},{deploymentId:'old'},{observedAt:now+1},
+    {observedAt:now-300001},{validUntil:now},{busy:true},{enabled:false},{maintenance:true}]){
+    const o={...f,states:{[node]:{...f.states[node],...change}}};
+    assert.equal(plan({capability},o).status,'wait');
+  }
+  for(const change of [{unit:'browser_seconds'},{provider:'other'},{accountScope:'other'},
+    {freeEntitled:false},{hardStopVerified:false},{paused:true},{paused:undefined},{remaining:0},
+    {resetAt:now},{observedAt:now+1},{validUntil:now+140000}]){
+    const pool=f.pins[node].poolId;
+    assert.equal(plan({capability},{...f,quotas:{[pool]:{...f.quotas[pool],...change}}}).status,'wait');
+  }
+  assert.equal(plan({capability},{...f,quotas:{render:f.quotas[f.pins[node].poolId]}}).status,'wait');
+});
+
+test('Appwrite requires a pinned org pool, both meters, and an exact selected route',()=>{
+  const node='appwrite-01', f=config(node), pool=f.pins[node].poolId;
+  const ok=approval(node,f);
+  assert.deepEqual(plan({...stats,approved:ok},f).candidates,[node]);
+  for(const change of [{deploymentId:'other'},{accountScope:'other'},{poolId:'other'},{unit:'browser_seconds'},{units:2}]){
+    assert.equal(plan({...stats,approved:{...ok,...change}},f).status,'wait');
+  }
+  for(const change of [{computeRemainingMbSeconds:undefined},{computeRemainingMbSeconds:APPWRITE_PILOT_MB_SECONDS-1},
+                       {resetAt:now+30_000,validUntil:now+30_000}]){
+    assert.equal(plan(stats,{...f,quotas:{[pool]:{...f.quotas[pool],...change}}}).status,'wait');
+  }
+  assert.equal(plan({...stats,units:2},f).status,'wait');
 });

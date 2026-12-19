@@ -1,11 +1,14 @@
 # Cloud resource orchestration (staged)
 
-`core.mjs` is a pure candidate planner for ten **logical slots**, not ten
+`core.mjs` is a pure candidate planner for 14 **logical slots**, not ten
 servers. It does not start a provider, send a query, make a model call, or
 reserve quota. A planner result is not permission to execute.
 
 | Provider | Existing role / boundary |
 | --- | --- |
+| Local Engine | Prefer an explicitly paired, fresh, enabled local observation; do not inspect cloud if it can serve the capability. |
+| Appwrite | One staged statistics candidate; never route without verified organization-wide execution and compute. |
+| Fermyon | Pure citation/knowledge candidates only; no entitlement or deployment assumed. |
 | Cloudflare | Primary keeps the existing Worker/D1 queue, with Browser Run only an inactive Primary candidate. Second is intelligence advice only; not a queue, browser, or automatic fallback. |
 | Render | Reuse the existing Free SearXNG deployment for the approved arXiv flow. The document slot is unprovisioned. |
 | Northflank | Lightweight HTML reader and metadata connector candidates only. No separate queue or assumption that either runtime is available. |
@@ -154,3 +157,33 @@ their original receipt and hold policy. No refund, alternate dispatch,
 replay, new key, or Production migration is performed. Appwrite Server SDK
 credentials must also be revoked or expired to stop their use at the
 provider; a disabled Function is not a complete provider-side kill switch.
+
+### Staged route → durable admission
+
+The candidate planner accepts only server-pinned account and deployment
+identities plus fresh health and matching Free quota observations. A
+provider-wide balance does not authorize an account or the wrong unit. Split
+providers are never polled by this pure function. If the task already has an
+approved route, only that exact node, account, deployment, pool, unit and
+size are considered; an unavailable route is held rather than switched.
+Appwrite requires one execution and the conservative compute allowance for
+the same organization, with room left before reset.
+
+The internal `authorizePlannedAppwrite` helper is separate from the serving
+Worker's entry point. It takes an already verified owner route supplied by
+the trusted caller, clamps the durable grant deadline to the health and
+quota evidence, binds the exact account/deployment and wire digest, then
+uses the existing atomic D1 admission with the same Harness lease and
+checkpoint. A missing, changed, or stale proof touches no D1 ledger; a
+paused pool still fails the write even if the observed snapshot was ready.
+A provider call must additionally use the same pinned credentials, route,
+bytes and hard deadlines. No call, fallback, retries, token, Function,
+resource flag, endpoint, migration application or deployment is included.
+The Workerd tests use hand-built observations and a disposable D1 only.
+
+The additive migration test starts with an existing synthetic owner, draft,
+workflow and saved Statistics checkpoint. Reapplying the SQL in disposable
+SQLite leaves those rows identical and creates no budget or reservation.
+The rollback posture is to keep the old Worker and leave the additive
+ledger untouched; migration application on Production is a separate explicit
+decision, not part of an application release.
