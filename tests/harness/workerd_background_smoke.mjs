@@ -288,6 +288,9 @@ try{
       [{...operatorRequests[0],bindingSha256:'8'.repeat(64)},boundOptions],
       [{...operatorRequests[0],deadlineS:141},boundOptions],
       [operatorRequests[0],{...boundOptions,approved:{...approved,maxDurationS:16}}],
+      // Fifteen seconds on the floored clock is not a full fifteen-second budget.
+      [operatorRequests[0],{...boundOptions,clock:()=>125}],
+      [operatorRequests[0],{...boundOptions,planning:{...planning,states:{[nodeId]:{...health,validUntil:135999}}}}],
       [operatorRequests[0],{...boundOptions,planning:{...planning,states:{[nodeId]:{...health,validUntil:120000}}}}],
       [operatorRequests[0],{...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,accountScope:'other-org'}}}}],
       [operatorRequests[0],{...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,validUntil:120001}}}}],

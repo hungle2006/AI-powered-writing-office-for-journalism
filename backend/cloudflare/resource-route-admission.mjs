@@ -56,7 +56,9 @@ export async function boundedAppwriteRequest(request, {
         const quota = planning.quotas[approved.poolId];
         deadlineS = Math.min(request.deadlineS, Math.floor(health.validUntil / 1000),
             Math.floor(health.observedAt / 1000) + MAX_HEALTH_AGE_MS / 1000, Math.floor(quota.validUntil / 1000));
-        if (deadlineS <= time) return null;
+        // Reserve enough time for the exact approved execution, not just
+        // enough to start it. The strict boundary covers second rounding.
+        if (deadlineS - time <= approved.maxDurationS) return null;
         // The observed provider deployment/account also becomes part of the
         // D1 grant binding; a current packet cannot stand in for a new route.
         routeBinding = await sha256(JSON.stringify(['office.resource-route.v1', approved.accountScope,
@@ -64,5 +66,5 @@ export async function boundedAppwriteRequest(request, {
     } catch {
         return null; // No accounting write or outbound request has happened.
     }
-    return {...request,bindingSha256:routeBinding,deadlineS};
+    return {...request,bindingSha256:routeBinding,deadlineS,minRunS:approved.maxDurationS};
 }

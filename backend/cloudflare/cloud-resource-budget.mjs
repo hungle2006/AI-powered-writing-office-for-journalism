@@ -195,7 +195,7 @@ UPDATE cloud_resource_reservations AS r
 SET dispatch_granted_at_s = ?6
 WHERE r.job_id = ?1 AND r.pool_id = ?2 AND r.node_id = ?3
   AND r.dispatch_binding_sha256 = ?5 AND r.dispatch_granted_at_s IS NULL
-  AND r.cleanup_at_s IS NULL AND r.reserved_at_s <= ?6 AND ?6 < ?7
+  AND r.cleanup_at_s IS NULL AND r.reserved_at_s <= ?6 AND ?15 < ?7 - ?6
   AND EXISTS (
       SELECT 1 FROM cloud_resource_budget AS b
       WHERE b.pool_id = r.pool_id AND b.unit = ?4 AND b.hard_stop_verified = 1
@@ -206,6 +206,7 @@ WHERE r.job_id = ?1 AND r.pool_id = ?2 AND r.node_id = ?3
         AND (r.pool_id NOT GLOB 'appwrite-org-*' OR (
             r.compute_mb_s = ${APPWRITE_RUNTIME_MB_S} AND r.units = 1 AND b.unit = 'requests'
             AND ${APPWRITE_RUNTIME_SECONDS} < b.window_end_s - ?6
+            AND ?15 < b.proof_expires_s - ?6
             AND b.compute_limit_mb_s >= (SELECT SUM(c.compute_mb_s)
                 FROM cloud_resource_reservations AS c
                 WHERE c.pool_id = r.pool_id AND c.window_start_s = b.window_start_s)
@@ -218,7 +219,7 @@ ${currentStatisticsClaim(8, '?6', '?7')}
 RETURNING (
     SELECT MIN(?7, b.proof_expires_s, b.window_end_s -
         CASE WHEN b.unit = 'browser_seconds' THEN cloud_resource_reservations.units
-             WHEN b.pool_id GLOB 'appwrite-org-*' THEN ${APPWRITE_RUNTIME_SECONDS} ELSE 0 END)
+             WHEN b.pool_id GLOB 'appwrite-org-*' THEN ${APPWRITE_RUNTIME_SECONDS} - ?15 ELSE 0 END)
     FROM cloud_resource_budget AS b WHERE b.pool_id = cloud_resource_reservations.pool_id
 ) AS deadline_s
 `;
@@ -237,12 +238,12 @@ export async function authorizeBoundCloudDispatch(db, request, options) {
 export async function authorizePlannedAppwrite(db, request, options = {}) {
     if (options.enabled !== true) return 'held';
     const bound = await boundedAppwriteRequest(request,options);
-    return bound ? authorizeBoundDispatch(db,bound,options) : 'held';
+    return bound ? authorizeBoundDispatch(db,bound,options,bound.minRunS) : 'held';
 }
 
 async function authorizeBoundDispatch(db, request, {
     enabled = false, clock = () => Math.floor(Date.now() / 1000),
-} = {}) {
+} = {}, minRunS = 0) {
     if (enabled !== true || typeof clock !== 'function') return 'held';
     const {poolId, nodeId, unit, units, bindingSha256, deadlineS, claim: raw} = request ?? {};
     const {ownerId, workflowId, taskId, requestId, version, lease, inputSha256} = raw ?? {};
@@ -259,18 +260,20 @@ async function authorizeBoundDispatch(db, request, {
         const exactBinding = await sha256(JSON.stringify(['office.resource-dispatch.v1', inputSha256, bindingSha256, poolId, nodeId, unit, units]));
         const claim = [ownerId, workflowId, taskId, requestId, version, lease, inputSha256];
         const reservedAt = clock();
-        if (!Number.isSafeInteger(reservedAt) || reservedAt < 0 || deadlineS <= reservedAt) return 'held';
+        if (!Number.isSafeInteger(reservedAt) || reservedAt < 0 || deadlineS - reservedAt <= minRunS) return 'held';
         const result = await reserve(db, {jobId, poolId, nodeId, unit, units, bindingSha256:exactBinding},
             {enabled, now:reservedAt}, {claim, deadlineS});
         if (result !== 'reserved') return result;
         const now = clock();
-        if (!Number.isSafeInteger(now) || now < reservedAt || deadlineS <= now) return 'held';
+        if (!Number.isSafeInteger(now) || now < reservedAt || deadlineS - now <= minRunS) return 'held';
         const reply = await db.prepare(GRANT_DISPATCH)
-            .bind(jobId, poolId, nodeId, unit, exactBinding, now, deadlineS, ...claim).first();
+            .bind(jobId, poolId, nodeId, unit, exactBinding, now, deadlineS, ...claim, minRunS).first();
         if (reply === null) return 'held';
         if (!Number.isSafeInteger(reply?.deadline_s) || reply.deadline_s <= now) return 'unknown';
+        // The returned deadline plus this headroom check preserves both the
+        // full-cycle 30-second accounting margin and the approved run window.
         const acknowledgedAt = clock();
-        return Number.isSafeInteger(acknowledgedAt) && now <= acknowledgedAt && acknowledgedAt < reply.deadline_s
+        return Number.isSafeInteger(acknowledgedAt) && now <= acknowledgedAt && reply.deadline_s - acknowledgedAt > minRunS
             ? 'dispatch_granted' : 'held';
     } catch {
         // No provider has been contacted here. Do not infer that an unknown
