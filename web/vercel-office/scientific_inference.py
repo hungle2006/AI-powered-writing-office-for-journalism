@@ -75,6 +75,46 @@ def independent_mean_difference(x, y):
     return statistics.mean(y) - statistics.mean(x)
 
 
+def scaled_independent_spreads(x, y):
+    """Work in a common power-of-two unit without discarding subgroup spread."""
+    x_origin, y_origin = min(x), min(y)
+    span = max(max(x) - x_origin, max(y) - y_origin)
+    if span == 0:
+        return None
+    exponent = math.frexp(span)[1]
+    x_units = [math.ldexp(value - x_origin, -exponent) for value in x]
+    y_units = [math.ldexp(value - y_origin, -exponent) for value in y]
+    # Restore each group's origin when comparing means. Centering each group
+    # separately avoids losing its spread even when the two origins differ.
+    difference = math.fsum((math.ldexp(y_origin - x_origin, -exponent),
+                            statistics.mean(y_units), -statistics.mean(x_units)))
+    return x_units, y_units, difference, exponent
+
+
+def welch_components(x, y):
+    a = statistics.variance(x) / len(x)
+    b = statistics.variance(y) / len(y)
+    exponent = 0
+    magnitude = max(a, b)
+    if not math.ldexp(1.0, -480) <= magnitude <= math.ldexp(1.0, 480):
+        # Welch degrees of freedom square the variance terms again. Enter
+        # common-scale coordinates well before binary64 subnormal rounding
+        # or overflow; keep the established path for ordinary receipts.
+        scaled = scaled_independent_spreads(x, y)
+        require(scaled is not None, "Zero group variation")
+        xs, ys, difference, exponent = scaled
+        a = statistics.variance(xs) / len(xs)
+        b = statistics.variance(ys) / len(ys)
+    else:
+        difference = independent_mean_difference(x, y)
+    combined = a + b
+    require(combined > 0, "Zero group variation")
+    denominator = a*a/(len(x)-1) + b*b/(len(y)-1)
+    require(denominator > 0, "Numerically degenerate variance")
+    mean_difference = math.ldexp(difference, exponent) if exponent else difference
+    return mean_difference, difference / math.sqrt(combined), combined**2 / denominator
+
+
 def group_f(groups):
     origin = _precision_origin(min(map(min, groups)), max(map(max, groups)))
     if origin:
@@ -151,19 +191,13 @@ def infer(data,sample):
             require(len(x)==len(y),"Paired samples must have equal length")
             differences=[b-a for a,b in zip(x,y)]
             diff=statistics.mean(differences);se=statistics.stdev(differences)/math.sqrt(len(x));df=len(x)-1
+            require(se>0,"Zero or invalid standard error")
+            t=diff/se
             notice="Paired t-test assumes independent pairs and approximately normal differences."
         else:
-            diff=independent_mean_difference(x,y)
-            a=statistics.variance(x)/len(x);b=statistics.variance(y)/len(y)
-            require(a+b>0,"Zero group variation")
-            se=math.sqrt(a+b)
-            denom=a*a/(len(x)-1)+b*b/(len(y)-1)
-            require(denom>0,"Numerically degenerate variance")
-            df=(a+b)**2/denom
+            diff,t,df=welch_components(x,y)
             notice="Welch t-test assumes independent groups and approximately normal sampling distributions."
-        require(se>0 and math.isfinite(df),"Zero or invalid standard error")
-        t=diff/se
-        require(math.isfinite(t),"Numerical range exceeded")
+        require(math.isfinite(t) and math.isfinite(df),"Numerical range exceeded")
         squared=(t/math.sqrt(df))**2
         if squared<1e-6:
             # When t is near zero, 1/(1+squared) loses precision and can
