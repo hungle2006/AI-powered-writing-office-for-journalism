@@ -91,7 +91,7 @@ def main():
     if len(raw) > maximum:
         raise ValueError()
     result = scan(raw, int(start), reader) if mode == "ocr" else read_text(raw, reader)
-    if not (result["pages"] if mode == "ocr" else result):
+    if mode == "text" and not result:
         raise ValueError()
     sys.stdout.write(json.dumps(result, ensure_ascii=True))
 

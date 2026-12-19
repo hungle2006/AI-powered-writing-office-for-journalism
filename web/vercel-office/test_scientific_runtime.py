@@ -1195,6 +1195,39 @@ class ScientificRuntimeTests(unittest.TestCase):
         self.assertIsNone(final["next_page"])
         with self.assertRaises(EngineProblem):
             self.invoke("evidence",pdf_base64=encoded,pdf_ocr=True,ocr_page_start=6)
+    def test_image_only_pdf_ocr_continues_past_empty_batch(self):
+        import base64, hashlib, io, os
+        from PIL import Image, ImageDraw, ImageFont
+        if os.name != "posix":
+            self.skipTest("POSIX worker only")
+        pdf = io.BytesIO()
+        with Image.new("RGB", (1000, 1200), "white") as blank, blank.copy() as text:
+            ImageDraw.Draw(text).text((80, 100), "Kết quả: 24 người",
+                                      font=ImageFont.load_default(size=54), fill="black")
+            blank.save(pdf, "PDF", resolution=130, save_all=True,
+                       append_images=[blank] * 3 + [text] + [blank] * 4)
+        raw = pdf.getvalue()
+        encoded = base64.b64encode(raw).decode()
+        def ocr(start):
+            return self.invoke("evidence", pdf_base64=encoded, pdf_ocr=True, ocr_page_start=start)
+
+        first = ocr(1)
+        self.assertEqual((first["first_page"], first["last_page"], first["next_page"]), (1, 4, 5))
+        self.assertEqual(first["pages"], [])
+        self.assertEqual(first["source_sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertFalse(first["network_used"])
+        self.assertEqual(first["ai_tokens"], 0)
+        middle = ocr(first["next_page"])
+        self.assertEqual((middle["first_page"], middle["last_page"], middle["next_page"]), (5, 8, 9))
+        self.assertEqual([x["page"] for x in middle["pages"]], [5])
+        self.assertIn("24", middle["pages"][0]["text"])
+        end = ocr(middle["next_page"])
+        self.assertEqual((end["first_page"], end["last_page"], end["next_page"]), (9, 9, None))
+        self.assertEqual(end["pages"], [])
+        with self.assertRaises(EngineProblem) as error:
+            ocr(10)
+        self.assertEqual(error.exception.status, 422)
+
     def test_role_context_permissions(self):
         from scientific_tools import context,ROLE_TOOLS
         self.assertEqual(len(ROLE_TOOLS),12)
