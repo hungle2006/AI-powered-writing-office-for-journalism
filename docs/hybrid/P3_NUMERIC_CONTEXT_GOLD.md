@@ -76,3 +76,19 @@ reported in each. 960 count-only decoys were rejected as matches
 and citation-audit pairs were byte-identical. The 42-case gold set above
 was unchanged. None of these results is an authenticated Production
 acceptance or a determination of statistical or semantic validity.
+
+### Formatted count prefixes
+
+A labelled sample size or denominator followed by a split number (for example,
+`1 000`), a spaced fraction (`1 / 200`), or a percent or per-mille sign
+cannot provide an exact integer cue. Eva no longer treats that prefix as a
+sample size of one when comparing an adjacent outcome. This is conservative
+abstention for those context fields, not a parser for formatted counts or full
+claim verification. Whole, unambiguous cues, original source offsets/hashes,
+and the 42-case historical warning-set report are unchanged.
+
+Local paired fixtures: 300 formatted-prefix comparisons removed the false
+context warning while preserving the cited witness and SHA-256. All 200
+ordinary comparisons kept the full serialized review unchanged. These
+author-written fixtures do not establish real-world accuracy or authenticate
+a result on the owner's project.
