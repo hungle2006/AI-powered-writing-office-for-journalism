@@ -157,3 +157,20 @@ test('a shorter exact Appwrite approval does not need the full default proof win
   for(const maxDurationS of [0,15.5,16,31])
     assert.equal(plan({...stats,approved:{...selected,maxDurationS}},opts).status,'wait');
 });
+
+test('known-duration jobs hold when health expires before quota',()=>{
+  for (const [node,task,duration,reason] of [
+    ['cloudflare-01',{...browser,units:7},7_000,'window_too_short'],
+    ['appwrite-01',stats,30_000,'compute_unverified'],
+  ]) {
+    const f=config(node,task.unit);
+    const approved={...task,approved:approval(node,f,task.unit,task.units)};
+    const check=(validUntil,observedAt=now-1)=>plan(approved,
+      {...f,states:{[node]:{...f.states[node],validUntil,observedAt}}});
+    assert.deepEqual(check(now+duration-1).held,[{nodeId:node,reason}]);
+    assert.deepEqual(check(now+duration).held,[{nodeId:node,reason}]);
+    assert.deepEqual(check(now+duration+1).candidates,[node]);
+    assert.deepEqual(check(now+duration+5,now-300_000+duration).held,[{nodeId:node,reason}]);
+    assert.deepEqual(check(now+duration+5,now-299_999+duration).candidates,[node]);
+  }
+});

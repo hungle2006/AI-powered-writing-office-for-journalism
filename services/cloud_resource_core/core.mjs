@@ -50,7 +50,8 @@ function heldReason(node, pin, state, quotas, approved, unit, units, now) {
       || quota.validUntil > quota.resetAt || !Number.isSafeInteger(quota.remaining) || quota.remaining < 0) {
     return 'capacity_unverified';
   }
-  const proofRemainingMs = Math.min(quota.validUntil, quota.observedAt + MAX_QUOTA_AGE_MS) - now;
+  const proofRemainingMs = Math.min(quota.validUntil, quota.observedAt + MAX_QUOTA_AGE_MS,
+    state.validUntil, state.observedAt + MAX_HEALTH_AGE_MS) - now;
   if (quota.paused !== false) return 'pool_paused';
   if (quota.remaining < units) return 'quota_exhausted';
   // Do not advertise a candidate whose proof expires during the requested run.
