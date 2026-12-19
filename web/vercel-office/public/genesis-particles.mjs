@@ -57,9 +57,26 @@ function cloud(sampler,n,seed=0x4fc237a9){
   let gain=Math.pow(Math.max(.004,lum),.25)/Math.max(.004,lum);
   bv[k+12]=clamp(Math.round(bytes[b+4]*gain),0,255);bv[k+13]=clamp(Math.round(bytes[b+5]*gain),0,255);bv[k+14]=clamp(Math.round(bytes[b+6]*gain),0,255);bv[k+15]=code;bv[k+16]=bytes[b+10];bv[k+17]=bytes[b+11];
  }
+ // Only actual nucleus samples may become EVA. The hand, bridging filaments
+ // and procedural silk/orbits never receive a portrait index. The 16-bit
+ // index fits the two padding bytes already present in each 20-byte point.
+ markEvaParticles(buffer);
  return buffer;
 }
 
+export function markEvaParticles(buffer){
+ const bytes=new Uint8Array(buffer),view=new DataView(buffer);let ordinal=0;
+ for(let i=0;i<bytes.length/20;i++){
+  const k=i*20,decor=i%71===17||i%113===31||i%167===43;
+  if(!decor&&bytes[k+15]<128&&bytes[k+16]>=224){
+   view.setUint16(k+18,1+ordinal%65535,true);ordinal++;
+  }else view.setUint16(k+18,0,true);
+ }
+ return ordinal;
+}
+
+export const GENESIS_EVA_EXIT_MS=2800;
+export function exitPreludeMs(intro){return intro>=9.4?0:Math.round(350+550*(1-clamp(intro/9.4,0,1)));}
 
 const VERT=`#version 300 es
 precision highp float;
@@ -67,6 +84,7 @@ precision highp int;
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec4 aData;
 layout(location=2) in vec2 aIntro;
+layout(location=3) in float aEva;
 uniform vec2 uViewport,uRot;
 uniform vec4 uTrail[4];
 uniform float uTime,uDpr,uDensity,uIntensity,uZoom,uPulse,uExposure,uIntro,uExit,uFocus,uCount;
@@ -305,20 +323,43 @@ void main(){
   magic=.72;glow=.70;auraAlpha=.28+.44*pow(.5+.5*sin(uTime*1.7+a*2.),2.);
   spectral=mix(vec3(.47,.36,.95),vec3(1.,.35,.78),.5+.5*sin(a+p.x*2.-uTime*.55));
  }
- float noaBlend=0.;
+ // Phase 1: the hands ungrip, curl slightly and withdraw along their own
+ // forearms. The ball stays in place until withdrawal is nearly complete.
+ // Phase 2: nucleus particles alone move into the existing EVA portrait.
+ float noaBlend=0.,portraitLight=0.;
  if(uExit>0.){
-   float m=ease5(.04,.92,uExit);
-   uint stride=uint(max(1.,floor(uCount/66000.)));
-   if(uNoaCount>0 && ident%stride==0u){
-    int index=int((ident/stride)%uint(uNoaCount));
-    vec3 target=(texelFetch(uNoaTexture,ivec2(index%256,index/256),0).rgb*255.-128.)/118.*1.19;
-    float angle=seed*6.2831853+3.*m;
-    vec3 arc=vec3(cos(angle),sin(angle),sin(angle*2.))*sin(3.14159265*m)*(.11+.15*seed);
-    p=mix(p,target,m)+arc;
-    opacity=mix(opacity,.85,m);noaBlend=m;
+   float withdraw=ease5(0.,.38,uExit);
+   float morph=ease5(.38,.84,uExit);
+   float handSide=silk?step(.5,random(ident+1729u)):side;
+   float dir=handSide*2.-1.;
+   float belongsCore=(aEva>0.||orbit||charge)?1.:0.;
+   if(stream>.5)belongsCore=smoothstep(.40,.90,progress);
+   if(silk)belongsCore=0.;
+   if(aEva>0.&&uNoaCount>0){
+    int index=int(mod(aEva-1.,float(uNoaCount)));
+    vec4 portrait=texelFetch(uNoaTexture,ivec2(index%256,index/256),0);
+    vec3 target=(portrait.rgb*255.-128.)/118.*1.33;
+    // A slight, deterministic depth variation keeps repeated sample points airy.
+    target.xy+=.003*vec2(cos(seed*6.2831853),sin(seed*6.2831853));
+    float curl=dir*(1.25+seed*1.25)*sin(3.14159265*morph);
+    vec3 origin=p;
+    origin.xy=center+rot2(curl)*(p.xy-center);
+    vec3 arc=vec3(-dir*.13,.14,.10*sin(seed*6.2831853))*sin(3.14159265*morph);
+    p=mix(origin,target,morph)+arc;
+    opacity=mix(opacity,.96,morph);
+    noaBlend=morph;portraitLight=portrait.a;
    }else{
-    p.xy+=normalize(p.xy+vec2(.001))*m*.78;
-    opacity*=1.-ease5(.07,.73,uExit);
+    // Hand/arm geometry bends back through the wrist as it slides off screen.
+    vec2 wrist=mix(vec2(-1.02,-.45),vec2(1.13,-.46),handSide);
+    vec2 back=wrist+rot2(dir*.24*withdraw)*(p.xy-wrist)
+      +vec2(dir*(1.05*withdraw+.25*withdraw*withdraw),-.38*withdraw);
+    back.y+=.10*sin(3.14159265*withdraw);
+    // Non-portrait core sparks spiral inward and dissolve during the same morph.
+    vec2 inward=center+rot2(dir*1.8*morph)*(p.xy-center)*(1.-.82*morph);
+    p.xy=mix(back,inward,belongsCore);
+    p.z+=.06*withdraw*(1.-belongsCore);
+    opacity*=mix(1.-ease5(.12,.38,uExit),1.-ease5(.42,.85,uExit),belongsCore);
+    if(stream>.5)opacity*=1.-ease5(.04,.35,uExit);
    }
  }
  mat3 camera=ry(uRot.x*(1.-noaBlend))*rx(uRot.y*(1.-noaBlend));
@@ -338,7 +379,7 @@ void main(){
   displacement+=(direction*.045+tan*.050)*force/vec2(ar,1.);
  }
  float moveLength=length(displacement*vec2(ar,1.));
- clip+=displacement*min(1.,.060/(moveLength+.00001))*live;
+ clip+=displacement*min(1.,.060/(moveLength+.00001))*live*(1.-ease5(0.,.18,uExit));
  gl_Position=vec4(clip,0.,1.);
  float flicker=.88+.12*sin(uTime*(1.2+seed*1.5)+seed*135.);
  float star=step(.9975,seed);
@@ -376,14 +417,16 @@ void main(){
  // Bigger rare particles have a soft aura, not uniformly larger point sizes.
  float shimmer=pow(.5+.5*sin(uTime*2.1+seed*180.),4.);
  alpha*=1.+.12*aurora*(1.-magic)+.48*focused;
- alpha=mix(alpha,.28*uExposure*opacity,noaBlend);
+ // Normalize repeated portrait samples across all adaptive particle tiers.
+ float portraitAlpha=(.20+.38*portraitLight)*(196608./uCount);
+ alpha=mix(alpha,portraitAlpha*opacity,noaBlend);
  vGlow=max(glow,star*.72);
  vColor=color;vAlpha=alpha;
  float point=(.86+.22*pow(seed,5.)+star*1.00)*uDpr*uDensity;
  if(stream>.5)point=(.65+.25*energyWave+star*.60)*uDpr*uDensity;
  point=mix(point,(1.12+.68*shimmer+star*.8)*uDpr*uDensity,magic);
  if(star>.5)point+=.65*uDpr;
- gl_PointSize=clamp(mix(point,1.5*uDpr,noaBlend),1.,5.);
+ gl_PointSize=clamp(mix(point,1.55*uDpr,noaBlend),1.,5.);
 }`;
 const FRAG=`#version 300 es
 precision highp float;
@@ -399,7 +442,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
  const tiers=[196608,393216,786432,1572864,MAX_PARTICLES];
  const mobile=()=>innerWidth<=680||matchMedia('(pointer: coarse)').matches;
  let gl,program,vao,buffer,texture,uniforms,allocated=0,count=0,noaCount=0,sampler=null,assetLoading=false;
- let frame=0,last=0,drawAt=0,measureAt=0,frames=0,slow=0,visible=true,ready=false,disposed=false,exitAt=null;
+ let frame=0,last=0,drawAt=0,measureAt=0,frames=0,slow=0,visible=true,ready=false,disposed=false,exitAt=null,exitRequestedAt=null,exitIntro=0,staticExit=false;
  let intro=0,time=0,focus=-1,hover=-1,energy=0,target=[0,0],rotation=[0,0],trail=Array.from({length:4},()=>[0,0,0,0]),lastPointer=0,dpr=1;
  const trailData=new Float32Array(16);
  const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;last=drawAt=measureAt=frames=0;};
@@ -408,6 +451,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
  function fallback(reason){
   ready=false;stop();poster.hidden=false;canvas.hidden=true;loading.hidden=true;
   stage.dataset.genesis='poster';stage.dataset.particles='0';window.__genesisDiagnostics={renderer:'Poster',particles:0,maxParticles:MAX_PARTICLES,agents:12,engines:7,layers:7};status('Đã sẵn sàng. Có thể mở workspace.');
+  if(exitRequestedAt!==null){staticExit=true;stage.dataset.handoff='fallback'}
   if(reason)console.warn('AI Genesis fallback:',reason);
  }
  function shader(type,src){
@@ -425,6 +469,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);
   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,20,12);
   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.UNSIGNED_BYTE,true,20,16);
+  gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,1,gl.UNSIGNED_SHORT,false,20,18);
   if(buffer)gl.deleteBuffer(buffer);buffer=next;allocated=amount;switchCount(amount);
  }
  function switchCount(n){count=n;stage.dataset.particles=String(n);window.__genesisDiagnostics={renderer:'WebGL2',particles:n,maxParticles:MAX_PARTICLES,phase:intro,noaReady:noaCount>0,agents:12,engines:7,layers:7};}
@@ -467,7 +512,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
   schedule();
  }
  async function load(){
-  if(ready||assetLoading||disposed||reduced.matches||!visible)return;
+  if(ready||assetLoading||disposed||staticExit||reduced.matches||!visible)return;
   assetLoading=true;loading.hidden=false;stage.dataset.genesis='loading';stage.dataset.genesisAttempted='true';
   try{
    if(typeof DecompressionStream!=='function')throw new Error('DecompressionStream unavailable');
@@ -475,7 +520,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
    if(!response.ok)throw new Error('Particle data: HTTP '+response.status);
    const data=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
    if(data.length!==7101036&&data.length!==1800000)throw new Error('Invalid particle data length');
-   sampler=createSampler(data);if(disposed||reduced.matches){fallback();return;}
+   sampler=createSampler(data);if(disposed||staticExit||reduced.matches){fallback();return;}
    initGPU();
   }catch(e){fallback(e);}finally{assetLoading=false;loading.hidden=true;}
  }
@@ -484,10 +529,17 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
   const minFrame=mobile()?32:16;
   if(drawAt&&now-drawAt<minFrame&&!reduced.matches){schedule();return;}
   const delta=last?Math.min(.25,(now-last)/1000):.016;last=now;drawAt=now;
-  if(reduced.matches)intro=9.4;else{intro=Math.min(9.4,intro+delta);time+=Math.min(.05,delta);}
+  if(reduced.matches)intro=9.4;
+  else{
+   if(exitRequestedAt!==null){
+    const prelude=exitAt-exitRequestedAt;
+    intro=prelude<=0?9.4:exitIntro+(9.4-exitIntro)*smooth(0,prelude,now-exitRequestedAt);
+   }else intro=Math.min(9.4,intro+delta);
+   time+=Math.min(.05,delta);
+  }
   energy*=Math.exp(-delta*2.6);for(const p of trail)p[2]*=Math.exp(-delta*3.2);
   const ease=1-Math.exp(-delta*4.8);rotation[0]+=(target[0]-rotation[0])*ease;rotation[1]+=(target[1]-rotation[1])*ease;
-  const exiting=exitAt===null?0:clamp((now-exitAt)/1090,0,1);
+  const exiting=exitAt===null?0:clamp((now-exitAt)/GENESIS_EVA_EXIT_MS,0,1);
   gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.useProgram(program);gl.bindVertexArray(vao);
   const uni=(k,v)=>gl.uniform1f(uniforms[k],v);
   gl.uniform2f(uniforms.uViewport,canvas.width,canvas.height);gl.uniform2f(uniforms.uRot,...rotation);
@@ -501,7 +553,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
   gl.uniform1i(uniforms.uNoaCount,noaCount);gl.uniform1i(uniforms.uNoaTexture,0);
   gl.drawArrays(gl.POINTS,0,count);
   poster.hidden=true;loading.hidden=true;
-  Object.assign(window.__genesisDiagnostics,{particles:count,phase:intro,noaReady:noaCount>0,exit:exiting,focus:hover>=0?hover:focus});
+  Object.assign(window.__genesisDiagnostics,{particles:count,phase:intro,noaReady:noaCount>0,exit:exiting,exitPhase:exitRequestedAt===null?'idle':now<exitAt?'forming-core':exiting<.38?'withdrawing':exiting<.84?'morphing-eva':'eva-ready',focus:hover>=0?hover:focus});
   if(!measureAt)measureAt=now;
   frames++;
   if(now-measureAt>1250){const fps=frames*1000/(now-measureAt);slow=fps<23?slow+1:0;measureAt=now;frames=0;if(slow>=2&&count>196608&&!exiting){switchCount(tiers[Math.max(0,tiers.indexOf(count)-1)]);slow=0;}}
@@ -522,7 +574,12 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else{load();schedule()}});
  reduced.addEventListener('change',()=>{if(reduced.matches){if(ready){intro=9.4;stop();schedule()}else fallback();}else{if(ready)schedule();else load();}});
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('WebGL context lost')});
- canvas.addEventListener('webglcontextrestored',()=>{try{if(sampler&&!disposed&&!reduced.matches)initGPU()}catch(e){fallback(e);}});
+ canvas.addEventListener('webglcontextrestored',()=>{try{if(sampler&&!disposed&&!staticExit&&!reduced.matches)initGPU()}catch(e){fallback(e);}});
  if(reduced.matches)fallback();else load();
- return {select(index){focus=index;energy=.75;schedule();},hover(index){hover=index;schedule();},exit(){exitAt=performance.now();schedule();},reset(){exitAt=null;target=[0,0];energy=0;resize();schedule();},dispose(){disposed=true;stop();ro.disconnect();io.disconnect();if(gl&&!gl.isContextLost()){if(buffer)gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao);if(texture)gl.deleteTexture(texture);if(program)gl.deleteProgram(program);}}};
+ return {select(index){focus=index;energy=.75;schedule();},hover(index){hover=index;schedule();},exit(){
+  exitRequestedAt=performance.now();exitIntro=intro;target=[0,0];energy=0;
+  if(!ready||!noaCount||!visible){staticExit=true;stop();stage.dataset.handoff='fallback';return 0;}
+  const prelude=exitPreludeMs(intro);exitAt=exitRequestedAt+prelude;
+  stage.dataset.handoff='animated';schedule();return prelude+GENESIS_EVA_EXIT_MS;
+ },reset(){exitAt=exitRequestedAt=null;staticExit=false;target=[0,0];energy=0;delete stage.dataset.handoff;load();resize();schedule();},dispose(){disposed=true;stop();ro.disconnect();io.disconnect();if(gl&&!gl.isContextLost()){if(buffer)gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao);if(texture)gl.deleteTexture(texture);if(program)gl.deleteProgram(program);}}};
 }

@@ -106,7 +106,7 @@ try{
      const genesis=await page.evaluate(()=>window.__genesisDiagnostics);
      if(genesis.renderer==='WebGL2'){
       assert.ok(genesis.particles>=196608&&genesis.particles<=2359296);
-      await page.waitForFunction(()=>window.__genesisDiagnostics?.phase>.1,{},{timeout:30000});
+      await page.waitForFunction(()=>window.__genesisDiagnostics?.phase>.1&&window.__genesisDiagnostics?.noaReady,{},{timeout:30000});
       assert.ok(await page.locator('#scene').isVisible());
       animated=true;
      }else{
@@ -123,6 +123,7 @@ try{
      await page.locator('#start').click({noWaitAfter:true});
      if(viewport.width===1440&&animated){
       await page.waitForFunction(()=>getComputedStyle(document.querySelector('#start')).animationName==='start-zoom');
+      assert.equal(await page.locator('#scene-space').getAttribute('data-handoff'),'animated');
      }
      await page.waitForURL('**/index.html#dashboard',{waitUntil:'commit'});
      await page.locator('#start-handoff[data-state=loading]').waitFor({state:'visible'});

@@ -23,7 +23,7 @@
 .floor[aria-pressed=true]{background-color:rgba(255,255,255,.08);border-left-color:#fff;color:#fff}
 .floor[aria-pressed=true] :is(.num,small){color:#fff}
 .floor[aria-pressed=true] .dot{background-color:#fff;border-color:#fff;box-shadow:0 0 5px rgba(255,255,255,.30)}
-.foot{position:absolute;bottom:0;left:0;right:0;padding:22px 4.2vw;display:flex;align-items:end;justify-content:space-between;gap:12px}.stats{display:flex;gap:24px}.stat{display:flex;flex-direction:column;gap:4px}.stat b{font-size:18px;font-weight:500;letter-spacing:-.04em}.stat span,.hint{color:#a0b2a4;font:12px/1.4 system-ui,sans-serif;letter-spacing:.015em}.hint{position:absolute;left:56%;transform:translateX(-50%);white-space:nowrap}.loader{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:5;background:#09100e;transition:opacity .6s}.loader.hide{opacity:0}.load-ring{width:118px;height:118px;border:1px dotted #536c55;border-radius:50%;display:grid;place-content:center;text-align:center;position:relative}.load-ring:before{content:'';position:absolute;inset:-1px;border-radius:50%;border:1px solid transparent;border-top-color:#c8e3c0;border-right-color:#c8e3c0;transform:rotate(35deg)}.load-ring b{font:28px var(--mono);color:#d9e9d1}.load-ring span{font:11px var(--mono);letter-spacing:.07em;color:#a5bca5;margin-top:8px}.fallback{display:none;position:absolute;left:54%;top:47%;transform:translate(-50%,-50%);font:12px var(--mono);color:#a1b49f;text-align:center;max-width:200px;line-height:1.7}.fallback.show{display:block}.hero,.architecture,.foot,.top{transition:opacity .32s cubic-bezier(.2,.7,.2,1)}.leaving :is(.hero,.architecture,.foot,.top){opacity:0;pointer-events:none}.leaving .hero>*{opacity:0;translate:0 -8px;transition:opacity .42s ease,translate .52s cubic-bezier(.2,.7,.2,1)}.leaving .hero{transition-delay:.25s}.leaving .hero .start{translate:0 0;animation:start-zoom .52s cubic-bezier(.22,.8,.25,1) both;transition:none;transform-origin:center}.leaving .hero h1{transition-delay:.035s}@keyframes start-zoom{0%{transform:scale(1.035);opacity:1}42%{transform:scale(1.095);opacity:1;background:#ffd0e4;box-shadow:0 8px 36px #f1a9ce55}60%{transform:scale(1.095);opacity:1}100%{transform:scale(1.12);opacity:0}}.leaving .hero .intro{transition-delay:.07s}.leaving .architecture{transition-delay:.06s}@media(prefers-reduced-motion:no-preference){.hero h1{animation:reveal-title .8s cubic-bezier(.2,.75,.2,1) both}.hero .intro{animation:reveal-title .65s .12s both}@keyframes reveal-title{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}}.scene-space{display:none}.floor:not([aria-pressed=true]):active{background-color:rgba(255,255,255,.06)}.screenreader{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.foot{position:absolute;bottom:0;left:0;right:0;padding:22px 4.2vw;display:flex;align-items:end;justify-content:space-between;gap:12px}.stats{display:flex;gap:24px}.stat{display:flex;flex-direction:column;gap:4px}.stat b{font-size:18px;font-weight:500;letter-spacing:-.04em}.stat span,.hint{color:#a0b2a4;font:12px/1.4 system-ui,sans-serif;letter-spacing:.015em}.hint{position:absolute;left:56%;transform:translateX(-50%);white-space:nowrap}.hero,.architecture,.foot,.top{transition:opacity .32s cubic-bezier(.2,.7,.2,1)}.leaving :is(.hero,.architecture,.foot,.top){opacity:0;pointer-events:none}.leaving .hero>*{opacity:0;translate:0 -8px;transition:opacity .42s ease,translate .52s cubic-bezier(.2,.7,.2,1)}.leaving .hero{transition-delay:.25s}.leaving .hero .start{translate:0 0;animation:start-zoom .52s cubic-bezier(.22,.8,.25,1) both;transition:none;transform-origin:center}.leaving .hero h1{transition-delay:.035s}@keyframes start-zoom{0%{transform:scale(1.035);opacity:1}42%{transform:scale(1.095);opacity:1;background:#ffd0e4;box-shadow:0 8px 36px #f1a9ce55}60%{transform:scale(1.095);opacity:1}100%{transform:scale(1.12);opacity:0}}.leaving .hero .intro{transition-delay:.07s}.leaving .architecture{transition-delay:.06s}@media(prefers-reduced-motion:no-preference){.hero h1{animation:reveal-title .8s cubic-bezier(.2,.75,.2,1) both}.hero .intro{animation:reveal-title .65s .12s both}@keyframes reveal-title{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}}.scene-space{display:none}.floor:not([aria-pressed=true]):active{background-color:rgba(255,255,255,.06)}.screenreader{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(min-width:1500px){.hero{max-width:520px}.architecture{max-width:340px}}@media(max-width:900px){.hero{width:35%}h1{font-size:clamp(37px,5vw,64px)}.architecture{width:23%}.floor small{font-size:11px}.floor{padding:8px 6px}.intro{font-size:13px}.stats{gap:16px}.hint{display:none}}@media(max-width:680px){
 body{overflow:auto}.shell{display:flex;flex-direction:column;min-height:100svh;height:auto;padding:18px 6vw 20px}
 .top,.hero,.architecture,.foot{position:relative;inset:auto;transform:none;width:100%;max-width:none}
@@ -33,7 +33,7 @@ body{overflow:auto}.shell{display:flex;flex-direction:column;min-height:100svh;h
 .scene-space{display:block;height:clamp(268px,38svh,380px);margin-block:3px 10px}
 .architecture{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
 .arch-title{grid-column:1/-1;margin-bottom:6px;font-size:12px}.floor{min-height:56px;padding:8px 5px;grid-template-columns:22px minmax(0,1fr) 8px;gap:4px}.floor strong{font-size:12px}.floor small{font-size:11px;line-height:1.4}.floor:first-of-type{border-top:0}
-.foot{padding:15px 0 0;margin-top:7px;border-top:1px solid var(--line)}.stats{gap:20px}.stat b{font-size:16px}.stat span{font-size:12px}.fallback{left:50%;top:50%}
+.foot{padding:15px 0 0;margin-top:7px;border-top:1px solid var(--line)}.stats{gap:20px}.stat b{font-size:16px}.stat span{font-size:12px}
 }@media(min-width:681px) and (max-height:650px){body{overflow:auto}.shell{min-height:620px}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
 </style><style>
 :root{--bg:#000;--ink:#f3ecf4;--muted:#a69aa6;--line:#b99bb72c}
@@ -46,8 +46,11 @@ body{overflow:auto}.shell{display:flex;flex-direction:column;min-height:100svh;h
 .hero h1{font-size:clamp(36px,4.25vw,69px)}
 .architecture{width:20%;max-width:300px}
 .scene-space{display:block;position:absolute;left:calc(4.2vw + min(25%, 390px) + 8px);right:calc(4.2vw + min(20%, 300px) + 8px);top:12%;bottom:10%;overflow:hidden;isolation:isolate;z-index:0;pointer-events:auto}
-.scene-space canvas,.genesis-poster{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;z-index:0}
+.scene-space canvas,.genesis-poster,.eva-poster{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;z-index:0}
 .genesis-poster{pointer-events:none;visibility:hidden}
+.eva-poster{pointer-events:none;visibility:hidden;opacity:0;transition:opacity .65s ease,visibility .65s}
+.scene-space[data-handoff=fallback] .eva-poster{visibility:visible;opacity:1}
+.scene-space[data-handoff=fallback] :is(canvas,.genesis-poster,.genesis-loading){visibility:hidden;opacity:0}
 .scene-space[data-genesis=poster] .genesis-poster{visibility:visible}
 @media(prefers-reduced-motion:reduce){.genesis-poster{visibility:visible}}
 .scene-space [hidden]{display:none!important}
@@ -61,14 +64,14 @@ body{overflow:auto}.shell{display:flex;flex-direction:column;min-height:100svh;h
 </style></head>
 <body><main class="shell" id="shell"><div class="grain"></div><header class="top"><div class="brand"><div class="mark"><svg width="19" height="21" viewBox="0 0 20 22" fill="none" aria-hidden="true"><path d="M10 1 18 5.5 18 15 10 20 2 15 2 5.5 10 1Z M2 5.5 10 10 18 5.5 M10 10V20 M6 3.5 14 8" stroke="#c0d8bf" stroke-width="1.1"/></svg></div>AI Writing Office</div></header>
 <section class="hero"><h1>Write with <span>intelligence.</span></h1><p class="intro">Một không gian nghiên cứu và viết khoa học, nơi các AI Agent, bằng chứng và công cụ phối hợp thành một hệ thống.</p><button class="start" id="start">START <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></section>
-<div class="scene-space" id="scene-space" aria-label="AI Genesis — hai bàn tay ánh sáng hình thành lõi AI"><img class="genesis-poster" id="genesis-poster" src="./genesis-poster.webp" alt="" width="1008" height="630"><canvas id="scene" aria-hidden="true" hidden></canvas><span id="genesis-loading" class="genesis-loading" hidden>Đang hội tụ hạt…</span></div><aside class="architecture" aria-label="Các tầng kiến trúc"><div class="arch-title"><span>System architecture</span><span>7 layers</span></div><div id="floors" style="display:contents"></div></aside>
+<div class="scene-space" id="scene-space" aria-label="AI Genesis — hai bàn tay ánh sáng hình thành lõi AI"><img class="genesis-poster" id="genesis-poster" src="./genesis-poster.webp" alt="" width="1008" height="630"><canvas id="scene" aria-hidden="true" hidden></canvas><img class="eva-poster" src="./genesis-eva.webp" alt="" width="720" height="702"><span id="genesis-loading" class="genesis-loading" hidden>Đang hội tụ hạt…</span></div><aside class="architecture" aria-label="Các tầng kiến trúc"><div class="arch-title"><span>System architecture</span><span>7 layers</span></div><div id="floors" style="display:contents"></div></aside>
 <footer class="foot"><div class="stats"><div class="stat"><b>12</b><span>AI agents</span></div><div class="stat"><b>07</b><span>Scientific engines</span></div></div><span class="hint">Di chuyển chuột · Chọn một tầng</span></footer><div class="screenreader" id="status" aria-live="polite"></div></main>
 <noscript><style>.start{display:none}.genesis-poster{visibility:visible}</style><a href="./index.html#dashboard" style="position:fixed;bottom:24px;left:24px;z-index:20;color:#f3b6d2">START — vào Tổng quan</a></noscript>
 <script type="module">
 const DASHBOARD_URL='./index.html#dashboard';
 const layers=[['Foundation','Hạ tầng · bảo mật · lưu trữ'],['AI Gateway','Provider · Free Only · quota'],['Agent Harness','Lập lịch · hàng đợi · runtime'],['Decision Center','Điều phối 12 AI Agent'],['Scientific Engines','7 bộ máy nghiên cứu'],['Editorial Office','Viết · phản biện · kiểm chứng'],['Publication','Báo cáo · trích dẫn · xuất bản']];
 const shell=document.getElementById('shell'),start=document.getElementById('start'),status=document.getElementById('status'),stage=document.getElementById('scene-space');
-const motionPreference=matchMedia('(prefers-reduced-motion: reduce)'),EXIT_MS=1180;
+const motionPreference=matchMedia('(prefers-reduced-motion: reduce)'),FALLBACK_EXIT_MS=1180;
 let selected=-1,hover=-1,leaving=false,navTimer=0,scene=null;
 const buttons=[];
 layers.slice().reverse().forEach((item,index)=>{
@@ -80,9 +83,12 @@ layers.slice().reverse().forEach((item,index)=>{
  buttons[i]=b;document.getElementById('floors').append(b);
 });
 function enterDashboard(){try{sessionStorage.setItem('office-start-handoff',String(Date.now()));location.assign(DASHBOARD_URL)}catch{location.assign('./index.html?entry=start#dashboard')}}
-function go(){if(leaving)return;leaving=true;start.disabled=true;status.textContent='Đang mở không gian làm việc';if(motionPreference.matches){enterDashboard();return}shell.classList.add('leaving');scene?.exit();navTimer=setTimeout(enterDashboard,EXIT_MS);}
+function go(){if(leaving)return;leaving=true;start.disabled=true;status.textContent='Đang mở không gian làm việc';if(motionPreference.matches){enterDashboard();return}shell.classList.add('leaving');
+ const duration=scene?.exit()||0;
+ if(!duration)stage.dataset.handoff='fallback';
+ navTimer=setTimeout(enterDashboard,duration?duration+160:FALLBACK_EXIT_MS);}
 start.addEventListener('click',go);
-window.addEventListener('pageshow',event=>{if(!event.persisted&&!leaving)return;clearTimeout(navTimer);leaving=false;start.disabled=false;shell.classList.remove('leaving');status.textContent='';scene?.reset()});
+window.addEventListener('pageshow',event=>{if(!event.persisted&&!leaving)return;clearTimeout(navTimer);leaving=false;start.disabled=false;shell.classList.remove('leaving');status.textContent='';delete stage.dataset.handoff;scene?.reset()});
 window.addEventListener('pagehide',event=>{if(!event.persisted)scene?.dispose()});
 // Import after the controls have been bound: slow/failing artwork cannot delay entry.
 import('./genesis-particles.mjs').then(({mountGenesis})=>{

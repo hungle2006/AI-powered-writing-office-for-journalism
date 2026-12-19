@@ -392,6 +392,11 @@
       "sha1": "c4555a7e345d7ae0c26ac08be17933667756a4f8"
     },
     {
+      "path": "genesis-eva.webp",
+      "size": 47136,
+      "sha1": "a4d80f448c80984815f506e99a0410e9edfa30b9"
+    },
+    {
       "path": "genesis-full.bin",
       "size": 4750562,
       "sha1": "f4103d6a43079e358e60f6b647a30b08930dc6e3"
@@ -403,8 +408,8 @@
     },
     {
       "path": "genesis-particles.mjs",
-      "size": 31886,
-      "sha1": "b02b5dbc58e7f77a831ca7ae98c1db4981bff44d"
+      "size": 35146,
+      "sha1": "c5d6244369b6cc9d21218bb902101d1a8b9986a7"
     },
     {
       "path": "genesis-poster.webp",
@@ -718,8 +723,8 @@
     },
     {
       "path": "start.html",
-      "size": 16534,
-      "sha1": "c5bd90f7e394290f3afc345cabcec23a9a2cba60"
+      "size": 16200,
+      "sha1": "a72f7af6362d4b8f84ccc2c254f2cf3c39a1aee5"
     },
     {
       "path": "start.js",
