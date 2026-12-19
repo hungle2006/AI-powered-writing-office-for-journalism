@@ -125,6 +125,8 @@ export function freeRuntimeRows(catalogue,decision) {
    detail:'Không dùng cho các tác vụ hiện tại. Hạn mức và kết quả truy cập chưa được xác minh tại đây.'},
   {label:'Modal Jeeves', state:catalogue?.modal_maintenance===true?'Đang bảo trì':'Không tự dùng trong Free Only',
    detail:catalogue?.modal_maintenance===true?'Không gọi, kiểm tra định kỳ hay tự chuyển tác vụ sang Modal.':'Chỉ tư vấn quyết định khi có phê duyệt riêng. Không phải trình duyệt hoặc đường dự phòng.'},
+  {label:'Modal · 2 Browser Worker', state:'Chưa nối vào Harness',
+   detail:'Tách riêng với Jeeves. Không định tuyến tác vụ qua hai worker này.'},
   {label:'Cloudflare thứ hai · Clef', state:clefState,
    detail:'Chỉ tư vấn lập kế hoạch. Không xử lý bản thảo hay thay thế nhà cung cấp AI. Mỗi lượt cần duyệt riêng.'},
   {label:'Northflank', state:'Bản thử nghiệm chưa nối',

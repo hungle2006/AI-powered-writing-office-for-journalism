@@ -183,8 +183,8 @@ try{
   const beforeResourceDetails=calls.length;
   await page.locator('#hr-free-runtime > summary').click();
   const infra=page.locator('#hr-free-runtime-rows');
-  assert.equal(await infra.locator('li').count(),8);
-  for(const [name,state] of [['Clef','Hết hạn phê duyệt'],['Appwrite','Chưa tích hợp'],['Fermyon','Chưa tích hợp']]){
+  assert.equal(await infra.locator('li').count(),9);
+  for(const [name,state] of [['Modal · 2 Browser Worker','Chưa nối vào Harness'],['Clef','Hết hạn phê duyệt'],['Appwrite','Chưa tích hợp'],['Fermyon','Chưa tích hợp']]){
    const row=infra.locator('li').filter({hasText:name});
    assert.equal(await row.locator('span').innerText(),state);
   }
