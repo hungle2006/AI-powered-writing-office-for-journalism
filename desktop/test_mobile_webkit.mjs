@@ -162,7 +162,8 @@ try{
     }
     assert.equal(surfaceHierarchy.support.fill,'rgb(28, 40, 56)');
     assert.match(surfaceHierarchy.hero.image,/linear-gradient/);
-    assert.match(surfaceHierarchy.hero.image,/rgb\(53, 59, 85\)/);
+    assert.match(surfaceHierarchy.hero.image,/rgb\(31, 44, 69\)/,'neutral navy raised surface');
+    assert.match(surfaceHierarchy.hero.image,/rgb\(27, 39, 64\)/,'neutral navy lower surface');
     assert.equal(surfaceHierarchy.primary.fill,'rgb(255, 255, 255)');
     assert.equal(surfaceHierarchy.primary.color,'rgb(20, 27, 40)');
     assert.equal(surfaceHierarchy.secondary.fill,'rgb(20, 31, 51)');
