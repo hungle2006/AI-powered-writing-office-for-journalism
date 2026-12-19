@@ -377,9 +377,29 @@
       "sha1": "d5039771a96df843404cd31073c21766c14facbc"
     },
     {
+      "path": "fonts/LICENSE-Newsreader.txt",
+      "size": 4520,
+      "sha1": "c0b8df4b9fea7d90dc6a1ebc00eca1d08ad5c346"
+    },
+    {
       "path": "fonts/LICENSE-Open-Sans.txt",
       "size": 12390,
       "sha1": "1b8e9d2142b47e7ce2e2f7294b46158f65676a80"
+    },
+    {
+      "path": "fonts/newsreader-latin-500.woff2",
+      "size": 23624,
+      "sha1": "632d97222e3ec5b6a449f05af5d198ff1ac5243c"
+    },
+    {
+      "path": "fonts/newsreader-latin-ext-500.woff2",
+      "size": 15068,
+      "sha1": "38390478d9f342a11aa3019347b3551d365533bc"
+    },
+    {
+      "path": "fonts/newsreader-vietnamese-500.woff2",
+      "size": 5436,
+      "sha1": "bd97ac74fa3c215fcc0a1eb899c0b5fdb11f9310"
     },
     {
       "path": "fonts/studio-sans-400.woff2",
@@ -723,8 +743,8 @@
     },
     {
       "path": "start.html",
-      "size": 16374,
-      "sha1": "892cd468c189f2ad75444cd8ccf9b87cd55cb3a9"
+      "size": 14536,
+      "sha1": "badf276fc7c46c0fe420ff9d089246158f006181"
     },
     {
       "path": "start.js",
