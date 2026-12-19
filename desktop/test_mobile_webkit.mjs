@@ -32,30 +32,26 @@ try{
     await page.goto(origin+'/start.html',{waitUntil:'load'});
     assert.equal(await page.getByRole('heading',{name:'Write with intelligence.',exact:true}).count(),1);
     assert.equal(await page.locator('.top-meta').count(),0);
-    assert.deepEqual(await page.locator('.stats .stat b').allTextContents(),['12','07']);
+    assert.deepEqual(await page.locator('.edition dd').allTextContents(),['12','7']);
     assert.equal(await page.locator('#dashboard-tab, #motion, video').count(),0);
     const floors=page.locator('#floors .floor');
     assert.equal(await floors.count(),7);
-    const layerStyle=el=>{const c=getComputedStyle(el),dot=getComputedStyle(el.querySelector('.dot'));return {surface:c.backgroundColor,accent:c.borderLeftColor,accentWidth:c.borderLeftWidth,cursor:c.cursor,dot:dot.backgroundColor,dotBorder:dot.borderColor}};
+    const layerStyle=el=>{const c=getComputedStyle(el);return {surface:c.backgroundColor,accent:c.borderTopColor,accentWidth:c.borderTopWidth,cursor:c.cursor,ink:c.color}};
     const inactive=await floors.first().evaluate(layerStyle);
     assert.equal(inactive.surface,'rgba(0, 0, 0, 0)');
-    assert.equal(inactive.dot,'rgba(0, 0, 0, 0)');
-    assert.equal(inactive.dotBorder,'rgba(255, 255, 255, 0.3)');
-    assert.equal(inactive.accentWidth,'2px');
+    assert.equal(inactive.accentWidth,'1px');
     assert.equal(inactive.cursor,'pointer');
     if(viewport.width===1440&&await page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches)){
      await floors.first().hover();
      const hover=await floors.first().evaluate(layerStyle);
-     assert.equal(hover.surface,'rgba(255, 255, 255, 0.04)');
-     assert.equal(hover.accent,'rgba(255, 255, 255, 0.3)');
-     assert.equal(hover.dot,'rgba(0, 0, 0, 0)');
+     assert.equal(hover.surface,'rgba(0, 0, 0, 0)');
+     assert.equal(hover.accent,'rgba(255, 255, 255, 0.4)');
     }
     await floors.first().click();
     assert.equal(await floors.first().getAttribute('aria-pressed'),'true');
     const selectedStyle=await floors.first().evaluate(layerStyle);
-    assert.equal(selectedStyle.surface,'rgba(255, 255, 255, 0.08)');
     assert.equal(selectedStyle.accent,'rgb(255, 255, 255)');
-    assert.equal(selectedStyle.dot,'rgb(255, 255, 255)');
+    assert.equal(selectedStyle.ink,'rgb(255, 255, 255)');
     await floors.nth(1).click();
     assert.equal(await floors.first().getAttribute('aria-pressed'),'false');
     assert.equal(await floors.nth(1).getAttribute('aria-pressed'),'true');
@@ -77,6 +73,7 @@ try{
       sceneRight:document.querySelector('#scene-space').getBoundingClientRect().right,
       heroRight:hero.right,panelLeft:panel.left,
       heroBottom:hero.bottom, panelTop:panel.top,
+      ledeTop:document.querySelector('.lede').getBoundingClientRect().top,
       renderer:window.__genesisDiagnostics?.renderer??'unavailable',
       particles:window.__genesisDiagnostics?.particles,
       maxParticles:window.__genesisDiagnostics?.maxParticles,
@@ -90,8 +87,7 @@ try{
     assert.deepEqual(undersized,[],'functional typography must be at least 11px');
     if(viewport.width<=680)assert.ok(start.heroBottom<=start.sceneTop && start.sceneBottom<=start.panelTop,'mobile Genesis fits between intro and architecture');
     if(viewport.width>=1024){
-     assert.ok(start.desktopGap>=100,'leave room for Genesis');
-     assert.ok(start.heroRight<=start.sceneLeft&&start.sceneRight<=start.panelLeft,'Genesis cannot cover the hero or layer controls');
+     assert.ok(start.sceneBottom<=start.ledeTop&&start.sceneBottom<=start.panelTop,'Genesis cannot cover the intro, Start or the layer strip');
     }
     assert.equal(start.renderer,'Poster','reduced motion uses the static Genesis image');
     assert.equal(start.particles,0,'reduced motion does not allocate the particles');
