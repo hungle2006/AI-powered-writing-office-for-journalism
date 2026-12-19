@@ -1,6 +1,6 @@
 import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
 import {takeHarnessGoal,workflowCloudLoginHref} from './harness-entry.mjs?v=workflow-return-1';
-import {renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=revision-paragraph-ids-1';
+import {createQualityAccess,renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=archived-quality-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
 import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure,freeRuntimeRows} from './harness-state.mjs?v=resource-status-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
@@ -376,17 +376,17 @@ function showCitationReview(node,result,isDraft){
  $('citation-review').hidden=false;
  renderRevisionDiff(container,node);
  if((node.tool==='review'||result?.revision)&&node.state==='completed'){
-  const shown=current,session=owner,load=deskElement('button','', 'Mở bảy cổng chất lượng và bản vá theo đoạn');load.type='button';
-  const valid=()=>!!owner&&owner===session&&load.isConnected&&current?.workflow_id===shown.workflow_id&&current.version===shown.version&&current.control==='queued'&&current.nodes.some(n=>n.task_id===node.task_id&&n.version===node.version&&n.state==='completed');
+  const shown=current,session=owner,load=deskElement('button','', 'Mở bảy cổng chất lượng');load.type='button';
+  const access=createQualityAccess(shown,node,session,()=>({current,owner,controlBusy}),()=>load.isConnected);
   load.onclick=()=>locked(async()=>{
-   if(!valid())throw Error('Checkpoint đã thay đổi. Mở lại kết quả.');
+   if(!access.read())throw Error('Checkpoint đã thay đổi. Mở lại kết quả.');
    const report=await runtime('quality',{workflow_id:shown.workflow_id,review_id:node.task_id});
-   if(!valid()||report.workflow_version!==shown.version)throw Error('Checkpoint đã thay đổi. Mở lại kết quả.');
+   if(!access.read()||report.workflow_version!==shown.version)throw Error('Checkpoint đã thay đổi. Mở lại kết quả.');
    load.disabled=true;
-   const quality=renderQuality(container,report,{valid,run:locked,
+   const quality=renderQuality(container,report,{valid:access.write,run:locked,
     preview:data=>runtime('repair_preview',{workflow_id:shown.workflow_id,...data}),
-    create:async data=>{clearPrepared();const r=await runtime('repair_create',{workflow_id:shown.workflow_id,revision_id:uuid(),...data,consent:true,free:true});if(!r.appended)throw Error('Chưa xác minh đã lưu; đọc lại workflow, không gửi lại.');$('role-context').checked=false;$('use-handoff').checked=false;await refreshCurrent();clearResult();message('Đã lưu bước sửa theo đoạn. Chọn bước mới để xem trước và duyệt gọi AI.');}});
-   if(result?.revision)renderRevisedDraftDownload(quality,node,report,{valid,run:locked,download:saveFile});
+    create:async data=>{clearPrepared();const r=await runtime('repair_create',{workflow_id:shown.workflow_id,revision_id:uuid(),...data,consent:true,free:true});if(!r.appended)throw Error('Chưa xác minh đã lưu; đọc lại workflow, không gửi lại.');$('role-context').checked=false;$('use-handoff').checked=false;await refreshCurrent();clearResult();message('Đã lưu bước sửa theo đoạn. Chọn bước mới để xem trước và duyệt gọi AI.');}},{readOnly:!access.write()});
+   if(result?.revision)renderRevisedDraftDownload(quality,node,report,{valid:access.read,run:locked,download:saveFile});
   });container.append(load);
  }
  return true;

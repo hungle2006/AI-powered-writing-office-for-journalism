@@ -1357,6 +1357,24 @@ class Harness(unittest.TestCase):
   self.assertEqual(node['result']['text'],original.replace('25 observations','12 observations'))
   self.assertEqual(len(self.invocations),4)
 
+  # Pause/cancel must not hide this exact saved repair or grant another repair.
+  report=self.api('quality',workflow_id=self.wid,review_id=task)
+  for command,control in [('pause','paused'),('cancel','cancelled')]:
+   before=self.api('get',workflow_id=self.wid)['workflow']
+   self.api('control',workflow_id=self.wid,command=command,version=before['version'])
+   held=self.api('get',workflow_id=self.wid)['workflow']
+   self.assertEqual(held['control'],control)
+   count=len(self.calls)
+   reopened=self.api('quality',workflow_id=self.wid,review_id=task)
+   self.assertEqual(reopened,{**report,'workflow_version':held['version']})
+   for action in ('repair_preview','repair_create'):
+    with self.assertRaisesRegex(account.Problem,'Workflow is read-only') as blocked:
+     self.api(action,**data)
+    self.assertEqual(blocked.exception.status,409)
+   self.assertEqual(self.calls[count:],['status','ai_workflow_runtime_get']*3)
+   self.assertEqual(self.api('get',workflow_id=self.wid)['workflow'],held)
+   self.assertEqual(len(self.invocations),4)
+
  def native_env(self):
   return {**ENV,'OFFICE_SEARCH_ENABLED':'1','OFFICE_SEARCH_OWNERS':OWNER,'OFFICE_SEARCH_TRANSPORT':'workers-dev','OFFICE_SEARCH_URL':'https://ai-writing-office-native-search.fixture.workers.dev','OFFICE_SEARCH_TOKEN':'fixture-token-only-never-expose-1234567890'}
  def native_api(self,action,**data):
