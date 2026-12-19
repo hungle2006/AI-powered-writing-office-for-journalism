@@ -49,7 +49,7 @@ jobs:
       - run: python -m unittest discover -s web/vercel-office -p test_claim_review.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_revision.py -v
       - run: node --test backend/cloudflare/workflow-revisions.test.mjs
-      - run: node --test services/cloud_resource_core/core.test.mjs services/cloud_resource_core/appwrite-observation.test.mjs backend/cloudflare/cloud-resource-budget.test.mjs backend/cloudflare/browser-run-budget.test.mjs
+      - run: node --test services/cloud_resource_core/*.test.mjs backend/cloudflare/cloud-resource-budget.test.mjs backend/cloudflare/browser-run-budget.test.mjs
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_numeric_context.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_search.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_fulltext.py -v

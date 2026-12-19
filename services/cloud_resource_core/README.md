@@ -216,3 +216,23 @@ The Workerd fixture calls this writer before consuming the one eligible
 reservation through the bound Harness route. Neither the writer nor the
 fixtures deploy a Function, request provider credentials, change live config,
 or apply the staged migration.
+
+### Existing Modal deployments: read-only preflight, not admission
+
+`modal-preflight.mjs` checks independently verified workspace, app and deployment
+identity, a private browser-only route (never Jeeves), CPU, one container with
+one input, zero warm containers, bounded runtime and no automatic retries.
+It distinguishes Starter credits from a separately verified **$0 net spend
+limit** using [Modal's budget model](https://modal.com/docs/guide/budgets).
+Both browser candidates in one Workspace share a logical pool. The function
+compares a conservatively rounded upper cost per run, including load/idle
+and any relevant egress, with applicable credits and workspace usage remaining,
+after separately bounded unmetered consumption. A workspace is not considered
+eligible merely because a user can access its dashboard.
+
+The result is **preflight-only**, not a D1 reservation, deployment receipt or
+network authorization. It does not read credentials, contact a browser app,
+merge queues, or change the serving planner's inactive Modal routes. The live
+adapter still requires attested provider inputs, existing Harness approval,
+atomic shared-pool admission and terminal receipt handling. No extra accounts
+are created or used to enlarge a free allowance.
