@@ -8,7 +8,7 @@ import {randomUUID} from 'node:crypto';
 import {isMainThread, parentPort, Worker, workerData} from 'node:worker_threads';
 
 import * as capacity from './cloud-resource-budget.mjs';
-const {authorizeBoundCloudDispatch, reserveCloudCapacity} = capacity;
+const {authorizeBoundCloudDispatch, reserveCloudCapacity, setCloudResourcePaused} = capacity;
 
 const BALANCE = 'cloud_resource_budget';
 const schema = readFileSync(new URL('./migration-cloud-resource-budget.sql', import.meta.url), 'utf8');
@@ -46,8 +46,8 @@ if (!isMainThread) {
         const db = new DatabaseSync(file);
         t.after(() => db.close());
         db.exec(schema);
-        db.exec(`INSERT INTO ${BALANCE} (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s) VALUES ('browser-team','browser_seconds',100,200,150,1,10,0),
-          ('alternate-team','browser_seconds',100,200,150,1,10,0)`);
+        db.exec(`INSERT INTO ${BALANCE} (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,admission_paused) VALUES ('browser-team','browser_seconds',100,200,150,1,10,0,0),
+          ('alternate-team','browser_seconds',100,200,150,1,10,0,0)`);
         return db;
     }
 
@@ -62,6 +62,27 @@ if (!isMainThread) {
         db.exec(`UPDATE ${BALANCE} SET hard_stop_verified = 0`);
         assert.equal(await reserveCloudCapacity(d1, first, env), 'held');
         assert.equal(db.prepare('SELECT COUNT(*) n FROM cloud_resource_reservations').get().n, 0);
+    });
+
+    test('fresh pools are paused and resume needs exact generation and trusted proof', async t => {
+        const db=database(t), d1=wrap(db), poolId='new-pool';
+        db.exec("INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s) VALUES ('new-pool','browser_seconds',100,200,150,1,10,110)");
+        const req={...first,poolId};
+        assert.equal(await reserveCloudCapacity(d1,req,env),'held');
+        const cmd={poolId,paused:false,expectedEpoch:0};
+        assert.equal(await setCloudResourcePaused(d1,cmd),'held');
+        assert.equal(await setCloudResourcePaused(d1,{...cmd,expectedEpoch:1},env),'held');
+        assert.equal(await setCloudResourcePaused(d1,cmd,{...env,now:109}),'held');
+        assert.equal(await setCloudResourcePaused(d1,cmd,{...env,now:150}),'held');
+        assert.equal(await setCloudResourcePaused(d1,cmd,env),'resumed');
+        assert.equal(await setCloudResourcePaused(d1,{...cmd,paused:true},env),'held');
+        assert.equal(await reserveCloudCapacity(d1,req,env),'reserved');
+        assert.equal(await setCloudResourcePaused(wrap(db,true),{...cmd,paused:true,expectedEpoch:1},env),'unknown');
+        assert.equal(await reserveCloudCapacity(d1,{...second,poolId},env),'held');
+        assert.equal(await setCloudResourcePaused(d1,{...cmd,paused:true,expectedEpoch:1},env),'held');
+        assert.equal(await reserveCloudCapacity(d1,second,env),'reserved'); // Other pool untouched.
+        assert.deepEqual({...db.prepare("SELECT admission_paused,admission_epoch FROM cloud_resource_budget WHERE pool_id='new-pool'").get()},
+            {admission_paused:1,admission_epoch:2});
     });
 
     test('two independent execution connections cannot oversubscribe one shared provider pool', async t => {
@@ -98,8 +119,8 @@ if (!isMainThread) {
     function claimed(db, deadlineS=140) {
         const ownerId=randomUUID(), project=randomUUID(), workflowId=randomUUID(), requestId=randomUUID();
         const claim={ownerId,workflowId,taskId:'stat',requestId,version:3,lease:'3'.repeat(64),inputSha256:'4'.repeat(64)};
-        db.exec(`INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s) VALUES ('stat-pool','requests',100,200,150,1,10,0),
-          ('alternate-stat','requests',100,200,150,1,10,0)`);
+        db.exec(`INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,admission_paused) VALUES ('stat-pool','requests',100,200,150,1,10,0,0),
+          ('alternate-stat','requests',100,200,150,1,10,0,0)`);
         for (const file of ['schema','migration-ai-workflows','migration-workflow-runtime','migration-workflow-background'])
             db.exec(readFileSync(new URL('./'+file+'.sql', import.meta.url),'utf8'));
         db.prepare("INSERT INTO users(id,email,password_hash) VALUES(?,'fixture@example.invalid','fixture')").run(ownerId);
@@ -181,10 +202,31 @@ if (!isMainThread) {
         assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,{enabled:true,clock:()=>121}),'held');
     });
 
+    test('pause blocks a committed reservation even after an immediate verified resume', async t => {
+        for(const resumed of [false,true]){
+            const db=database(t), d1=wrap(db), request=claimed(db);
+            let write=0;
+            const between={prepare(sql){const p=d1.prepare(sql);if(++write!==1)return p;
+                return {bind(...params){return {async run(){
+                    const receipt=await p.bind(...params).run();
+                    const control={poolId:request.poolId,paused:true,expectedEpoch:0};
+                    assert.equal(await setCloudResourcePaused(d1,control,env),'paused');
+                    if(resumed)assert.equal(await setCloudResourcePaused(d1,{...control,paused:false,expectedEpoch:1},env),'resumed');
+                    return receipt;
+                }}}};
+            }};
+            assert.equal(await authorizeBoundCloudDispatch(between,request,{enabled:true,clock:()=>120}),'held');
+            assert.deepEqual({...db.prepare('SELECT admission_epoch,dispatch_granted_at_s,units FROM cloud_resource_reservations').get()},
+                {admission_epoch:0,dispatch_granted_at_s:null,units:6});
+            assert.equal(await authorizeBoundCloudDispatch(d1,request,{enabled:true,clock:()=>120}),'held');
+            assert.equal(await authorizeBoundCloudDispatch(d1,{...request,poolId:'alternate-stat'},{enabled:true,clock:()=>120}),'held');
+        }
+    });
+
     function appwriteBudget(db, compute=null, expires=149, end=200, executions=3) {
         db.prepare(`INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,
-            proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,compute_limit_mb_s)
-            VALUES('appwrite-org-fixture','requests',100,?,?,1,?,110,?)`).run(end,expires,executions,compute);
+            proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,compute_limit_mb_s,admission_paused)
+            VALUES('appwrite-org-fixture','requests',100,?,?,1,?,110,?,0)`).run(end,expires,executions,compute);
     }
 
     test('Appwrite runs require both meters and cannot use the unscoped capacity helper', async t => {

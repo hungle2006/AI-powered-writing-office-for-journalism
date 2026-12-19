@@ -11,7 +11,7 @@ import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
 import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.mjs';
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
-import {authorizeBoundCloudDispatch,reserveCloudCapacity} from '../../backend/cloudflare/cloud-resource-budget.mjs';
+import {authorizeBoundCloudDispatch,reserveCloudCapacity,setCloudResourcePaused} from '../../backend/cloudflare/cloud-resource-budget.mjs';
 import {normalizeAppwriteObservation} from '../../services/cloud_resource_core/appwrite-observation.mjs';
 import {refreshBrowserRunBudget,recordBrowserRunCleanup} from '../../backend/cloudflare/browser-run-budget.mjs';
 
@@ -74,7 +74,7 @@ try{
  const q=(s,...params)=>db.prepare(s).bind(...params).run();
  // Exercise the staged helper through the actual local D1 API. These rows
  // are synthetic, isolated, and do not configure any outbound adapter.
- await q("INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s) VALUES ('browser','browser_seconds',100,200,150,1,10,0), ('alternate','browser_seconds',100,200,150,1,10,0)");
+ await q("INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,admission_paused) VALUES ('browser','browser_seconds',100,200,150,1,10,0,0), ('alternate','browser_seconds',100,200,150,1,10,0,0)");
  const capacity={jobId:'a'.repeat(64),poolId:'browser',nodeId:'browser-one',unit:'browser_seconds',units:6};
  const capOptions={enabled:true,now:120};
  const outcomes=await Promise.all([
@@ -103,6 +103,8 @@ try{
  const req={...capacity,jobId:'e'.repeat(64),poolId:installed.poolId,units:8};
  const next={...req,jobId:'f'.repeat(64),units:1};
  assert.equal(await reserveCloudCapacity(db,req,{...refreshOpts,now:day+9}),'held');
+ assert.equal(await reserveCloudCapacity(db,req,refreshOpts),'held');
+ assert.equal(await setCloudResourcePaused(db,{poolId:installed.poolId,paused:false,expectedEpoch:0},refreshOpts),'resumed');
  assert.equal(await reserveCloudCapacity(db,req,refreshOpts),'reserved');
  const refreshed={...proof,observedAt:day+11,usedMillis:0};
  assert.equal((await refreshBrowserRunBudget(db,refreshed,refreshOpts)).status,'refreshed');
@@ -125,6 +127,7 @@ try{
  const late=await refreshBrowserRunBudget(db,{...proof,accountId:secondAccount,
      observedAt:cutoff-2,usedMillis:0},nearReset);
  assert.equal(late.status,'refreshed');
+ assert.equal(await setCloudResourcePaused(db,{poolId:late.poolId,paused:false,expectedEpoch:0},nearReset),'resumed');
  const lastSession={...req,jobId:'2'.repeat(64),poolId:late.poolId,units:2};
  assert.equal(await reserveCloudCapacity(db,lastSession,nearReset),'held');
  assert.equal(await reserveCloudCapacity(db,{...lastSession,units:1},nearReset),'reserved');
@@ -138,7 +141,7 @@ try{
  await q("INSERT INTO projects(id,owner_id,payload) VALUES(?,?,'{}')",project,owner);
  // Use the existing runtime to write the exact approval and lease for each
  // synthetic task. The resource helper never installs or calls a provider.
- await q("INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s) VALUES ('synthetic-requests','requests',100,200,150,1,10,0)");
+ await q("INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,admission_paused) VALUES ('synthetic-requests','requests',100,200,150,1,10,0,0)");
  const parked=async (foreground=false)=>{
      const workflowId=randomUUID(),requestId=randomUUID(),inputSha256='5'.repeat(64),lease='6'.repeat(64);
      const call=(action,params={},at=110)=>runtimeAction(db,env,owner,{
@@ -199,6 +202,25 @@ try{
  await foreground.finish();
  const slots=await db.prepare("SELECT COUNT(*) AS count, COUNT(dispatch_granted_at_s) AS consumed FROM cloud_resource_reservations WHERE pool_id='synthetic-requests'").first();
  assert.deepEqual(slots,{count:4,consumed:3});
+ const stopped=await parked();
+ await q("UPDATE cloud_resource_budget SET limit_units=20 WHERE pool_id='synthetic-requests'");
+ const pauseNow={poolId:stopped.request.poolId,paused:true,expectedEpoch:0};
+ let reserveAck=false;
+ const pausedBetween={
+     prepare(sql) {const p=db.prepare(sql); if(reserveAck)return p;
+        return {bind(...params){return {async run(){
+            const r=await p.bind(...params).run();
+            reserveAck=true;
+            assert.equal(await setCloudResourcePaused(db,pauseNow,capOptions),'paused');
+            assert.equal(await setCloudResourcePaused(db,{...pauseNow,paused:false,expectedEpoch:1},capOptions),'resumed');
+            return r;
+        }}}};
+     },
+ };
+ assert.equal(await authorizeBoundCloudDispatch(pausedBetween,stopped.request,fixed),'held');
+ assert.equal(await authorizeBoundCloudDispatch(db,stopped.request,fixed),'held');
+ await stopped.finish();
+ console.log('PASS isolated Workerd D1: pool pause and resume block prior reservation without refund or replay');
  console.log('PASS isolated Workerd D1: real Harness claim, exact scope, one grant, cancellation fence, no foreground grant or replay');
  // Two distinct, canonical Harness leases (e.g. two Functions in one Free
  // organization) compete for the same synthetic compute headroom.
@@ -225,12 +247,15 @@ try{
      VALUES (?,'requests',?,?,?,1,?,?,NULL)`,
      observation.poolId,observation.windowStartS,observation.windowEndS,
      observation.expiresS,observation.remainingExecutions,observation.observedThroughS);
+ const observeOnly={poolId:observation.poolId,paused:false,expectedEpoch:0};
+ assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'held');
  const firstCompute=await parked(), secondCompute=await parked();
  const operatorRequests=[firstCompute,secondCompute].map(({request},i)=>({
      ...request,poolId:'appwrite-org-fixture',nodeId:'function-fixture-'+i,
  }));
  assert.equal(await authorizeBoundCloudDispatch(db,operatorRequests[0],fixed),'held');
  await q("UPDATE cloud_resource_budget SET compute_limit_mb_s=30720 WHERE pool_id='appwrite-org-fixture'");
+ assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'resumed');
  const computeGrants=await Promise.all(operatorRequests.map(request=>authorizeBoundCloudDispatch(db,request,fixed)));
  assert.deepEqual(computeGrants.sort(),['dispatch_granted','held']);
  const computeLedger=await db.prepare(`SELECT SUM(units) AS executions,SUM(compute_mb_s) AS compute,COUNT(*) AS count

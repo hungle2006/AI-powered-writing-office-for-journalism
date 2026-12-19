@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
 import {refreshBrowserRunBudget,recordBrowserRunCleanup,verifiedBrowserRunWindow} from './browser-run-budget.mjs';
-import {reserveCloudCapacity} from './cloud-resource-budget.mjs';
+import {reserveCloudCapacity,setCloudResourcePaused} from './cloud-resource-budget.mjs';
 
 const account = 'a'.repeat(32), poolId = 'cloudflare-browser-' + account;
 const day = 10 * 86400;
@@ -43,6 +43,8 @@ test('a fresh proof cannot refill reserved capacity or move the account window b
     const db = localD1(t);
     const req={jobId:'b'.repeat(64),poolId,nodeId:'browser-one',unit:'browser_seconds',units:29};
     assert.deepEqual(await refreshBrowserRunBudget(db,proof,opts), {status:'refreshed',poolId});
+    assert.equal(await reserveCloudCapacity(db,req,opts),'held');
+    assert.equal(await setCloudResourcePaused(db,{poolId,paused:false,expectedEpoch:0},opts),'resumed');
     assert.equal(await reserveCloudCapacity(db,req,opts),'reserved');
     const next={...req,jobId:'c'.repeat(64),units:20};
     const receipt={accountId:account,jobId:req.jobId,nodeId:req.nodeId,
@@ -80,6 +82,7 @@ test('a fresh proof cannot refill reserved capacity or move the account window b
     const late={...opts,expectedAccount:other,now:tomorrow-2};
     const installed=await refreshBrowserRunBudget(db,{...lateProof,accountId:other},late);
     assert.equal(installed.status,'refreshed');
+    assert.equal(await setCloudResourcePaused(db,{poolId:installed.poolId,paused:false,expectedEpoch:0},late),'resumed');
     const crossing={...req,poolId:installed.poolId,jobId:'e'.repeat(64),units:2};
     // Two floored seconds remaining can be less than two real seconds.
     assert.equal(await reserveCloudCapacity(db,crossing,late),'held');
@@ -92,8 +95,23 @@ test('reserve rejects proof observed later than the admission clock', async t =>
     const db = localD1(t);
     assert.equal((await refreshBrowserRunBudget(db,proof,opts)).status,'refreshed');
     const req={jobId:'a'.repeat(64),poolId,nodeId:'browser-one',unit:'browser_seconds',units:1};
+    assert.equal(await setCloudResourcePaused(db,{poolId,paused:false,expectedEpoch:0},opts),'resumed');
     assert.equal(await reserveCloudCapacity(db,req,{...opts,now:day+9}),'held');
     assert.equal(await reserveCloudCapacity(db,req,{...opts,now:day+10}),'reserved');
+});
+
+test('refresh and UTC rollover cannot undo a pause', async t => {
+    const db=localD1(t), cmd={poolId,paused:false,expectedEpoch:0};
+    assert.equal((await refreshBrowserRunBudget(db,proof,opts)).status,'refreshed');
+    assert.equal(await setCloudResourcePaused(db,cmd,opts),'resumed');
+    assert.equal(await setCloudResourcePaused(db,{...cmd,paused:true,expectedEpoch:1},opts),'paused');
+    const midnight=day+86400, clock={...opts,now:midnight};
+    assert.equal((await refreshBrowserRunBudget(db,{...proof,observedAt:midnight,usedMillis:0},clock)).status,'refreshed');
+    const req={jobId:'7'.repeat(64),poolId,nodeId:'browser-one',unit:'browser_seconds',units:1};
+    assert.equal(await reserveCloudCapacity(db,req,clock),'held');
+    assert.equal(await setCloudResourcePaused(db,{...cmd,expectedEpoch:1},clock),'held');
+    assert.equal(await setCloudResourcePaused(db,{...cmd,expectedEpoch:2},clock),'resumed');
+    assert.equal(await reserveCloudCapacity(db,req,clock),'reserved');
 });
 
 test('disabled and unverified are held with no write; dropped write acknowledgement is unknown', async () => {

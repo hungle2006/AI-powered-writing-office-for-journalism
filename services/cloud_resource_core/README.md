@@ -136,3 +136,21 @@ uses synthetic execution headroom to seed the existing D1 ledger and
 explicitly proves dispatch remains held with unknown compute. Publishing
 real remaining compute, verifying a hard stop and lifecycle, and authorizing
 an exact private Function execution remain separate gates.
+
+### Staged pool pause control
+
+New budget rows start paused, even after a verified quota refresh. The
+internal `setCloudResourcePaused` helper applies a compare-and-set on the
+server-pinned pool and expected policy generation. Resume requires current
+hard-stop/usage metadata; Appwrite additionally needs a compute limit.
+No HTTP route or owner control is wired by this candidate.
+
+Both atomic reservation and one-shot grant check the pool state. The grant
+also requires the original reservation generation. A pause followed
+immediately by a valid resume does not revive a pre-pause reservation.
+Quota refresh and cycle rollover do not unpause the pool. A pause is not
+a remote provider cancellation: already-issued attempts remain subject to
+their original receipt and hold policy. No refund, alternate dispatch,
+replay, new key, or Production migration is performed. Appwrite Server SDK
+credentials must also be revoked or expired to stop their use at the
+provider; a disabled Function is not a complete provider-side kill switch.

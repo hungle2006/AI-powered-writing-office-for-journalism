@@ -42,11 +42,12 @@ function currentStatisticsClaim(first, now, cutoff) {
 // Even valid-looking capacity cannot use observations in this worker's future.
 const reserveStatement = claimGuard => `
 INSERT INTO cloud_resource_reservations
-    (job_id, pool_id, window_start_s, node_id, units, reserved_at_s, dispatch_binding_sha256, compute_mb_s)
-SELECT ?1, b.pool_id, b.window_start_s, ?3, ?5, ?6, ?8,
+    (job_id, pool_id, window_start_s, node_id, units, reserved_at_s, admission_epoch, dispatch_binding_sha256, compute_mb_s)
+SELECT ?1, b.pool_id, b.window_start_s, ?3, ?5, ?6, b.admission_epoch, ?8,
     CASE WHEN b.pool_id GLOB 'appwrite-org-*' THEN ${APPWRITE_RUNTIME_MB_S} ELSE 0 END
 FROM cloud_resource_budget AS b
 WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
+  AND b.admission_paused = 0
   AND b.window_start_s <= ?6 AND b.proof_observed_s <= ?6
   AND ?6 < b.window_end_s AND ?6 < b.proof_expires_s
   AND (b.unit != 'browser_seconds' OR ?5 < b.window_end_s - ?6)
@@ -69,6 +70,36 @@ WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
 ${claimGuard}
 ON CONFLICT DO NOTHING
 `;
+
+// Internal pool control, not a provider RPC or authorization endpoint. The
+// caller must validate operator authority and a server-pinned pool before use.
+// A budget refresh cannot unpause a pool or revalidate a prior reservation.
+export async function setCloudResourcePaused(db, request, {
+    enabled = false, now = Math.floor(Date.now() / 1000),
+} = {}) {
+    if (enabled !== true) return 'held';
+    const {poolId, paused, expectedEpoch} = request ?? {};
+    if (typeof poolId !== 'string' || !TOKEN.test(poolId) || typeof paused !== 'boolean'
+        || !Number.isSafeInteger(expectedEpoch) || expectedEpoch < 0 || expectedEpoch >= Number.MAX_SAFE_INTEGER
+        || !Number.isSafeInteger(now) || now < 0) return 'held';
+    try {
+        const reply = await db.prepare(`
+UPDATE cloud_resource_budget
+SET admission_paused = ?2, admission_epoch = admission_epoch + 1
+WHERE pool_id = ?1 AND admission_epoch = ?3 AND admission_paused != ?2
+  AND (?2 = 1 OR (hard_stop_verified = 1 AND limit_units > 0
+    AND window_start_s <= ?4 AND proof_observed_s <= ?4
+    AND ?4 < proof_expires_s AND ?4 < window_end_s
+    AND (pool_id NOT GLOB 'appwrite-org-*' OR compute_limit_mb_s >= ${APPWRITE_RUNTIME_MB_S})))
+`).bind(poolId, Number(paused), expectedEpoch, now).run();
+        if (reply?.success === true && reply.meta?.changes === 1) return paused ? 'paused' : 'resumed';
+        if (reply?.success === true && reply.meta?.changes === 0) return 'held';
+    } catch {
+        // The write may already be committed. A timeout is not permission
+        // to unpause, to use another pool, or to change a saved grant.
+    }
+    return 'unknown';
+}
 
 export function reserveCloudCapacity(db, request, options) {
     return reserve(db, request, options, null);
@@ -117,6 +148,7 @@ WHERE r.job_id = ?1 AND r.pool_id = ?2 AND r.node_id = ?3
   AND EXISTS (
       SELECT 1 FROM cloud_resource_budget AS b
       WHERE b.pool_id = r.pool_id AND b.unit = ?4 AND b.hard_stop_verified = 1
+        AND b.admission_paused = 0 AND b.admission_epoch = r.admission_epoch
         AND b.window_start_s = r.window_start_s AND b.window_start_s <= ?6
         AND b.proof_observed_s <= ?6 AND ?6 < b.proof_expires_s AND ?6 < b.window_end_s
         AND (b.unit != 'browser_seconds' OR r.units < b.window_end_s - ?6)
