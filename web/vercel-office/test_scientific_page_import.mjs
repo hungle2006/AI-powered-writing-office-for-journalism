@@ -55,7 +55,7 @@ test('Cloud controller resets selection on saved result changes and never autosa
   ['sessionStorage',{getItem:()=>null,removeItem(){}}],['Option',class {constructor(text,value){Object.assign(this,{text,value})}}],
   ['fetch',async(_url,request)=>{
    const body=JSON.parse(request.body);calls.push(body.action);
-   const data={status:{user:{id:'owner'}},list:{projects:[project,scoped]},get:{project:body.id===scoped.id?scoped:project},history:{revisions:[]},scientific_run:{schema:'office.scientific.v1',operation:'knowledge',project_revision:8,ai_tokens:0,...(body.parameters?.source_ids?{source_scope:body.parameters.source_ids}:{})}}[body.action];
+   const data={status:{user:{id:'owner'}},list:{projects:[project,scoped]},get:{project:body.id===scoped.id?scoped:project},history:{revisions:[]},scientific_run:body.operation==='evidence'?{...result,schema:'office.scientific.v1',operation:'evidence',project_revision:3,pages:[],first_page:1,last_page:4,total_pages:5,next_page:5,ai_tokens:0}:{schema:'office.scientific.v1',operation:'knowledge',project_revision:8,ai_tokens:0,...(body.parameters?.source_ids?{source_scope:body.parameters.source_ids}:{})}}[body.action];
    assert.ok(data,'Unexpected request '+body.action);
    if(body.action==='scientific_run')scopeRequests.push(body);
    return {ok:true,json:async()=>data};
@@ -106,6 +106,18 @@ test('Cloud controller resets selection on saved result changes and never autosa
  showRecord('stats');
  assert.equal(el('scientific-page-label').hidden,true);
  assert.equal(el('scientific-pages').value,'');
+ el('scientific-pdf').files=[new Blob(['%PDF-fixture'])];
+ el('scientific-ocr').checked=true;
+ el('scientific-ocr-start').valueAsNumber=1;
+ await el('scientific-run').onclick();
+ assert.match(el('scientific-status').textContent,/lượt sau bắt đầu từ trang 5.*không nhận dạng được văn bản/);
+ assert.equal(el('scientific-pages').value,'');
+ assert.equal(el('scientific-add-page').disabled,true);
+ assert.equal(scopeRequests.length,3);
+ assert.deepEqual(scopeRequests[2].parameters,{pdf_ocr:true,ocr_page_start:1,pdf_base64:btoa('%PDF-fixture')});
+ assert.equal(scopeRequests[2].retain,false);
+ el('scientific-pdf').files=[];
+ el('scientific-ocr').checked=false;
  showRecord('first');
  el('scientific-pages').value='2,4';el('scientific-pages').oninput();
  el('scientific-add-page').onclick();
@@ -115,5 +127,5 @@ test('Cloud controller resets selection on saved result changes and never autosa
  assert.match(el('scientific-status').textContent,/Đã thêm 2 trang/);
  assert.equal(el('scientific-add-page').disabled,true);
  assert.equal(el('approve').disabled,true);
- assert.deepEqual(calls,['status','list','get','history','scientific_run','scientific_run','get','history']);
+ assert.deepEqual(calls,['status','list','get','history','scientific_run','scientific_run','get','history','scientific_run']);
 });
