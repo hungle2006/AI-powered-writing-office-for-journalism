@@ -1,0 +1,8 @@
+**
+!web/
+!web/vercel-office/
+!web/vercel-office/scientific_pdf_worker.py
+!services/
+!services/document_worker/
+!services/document_worker/Dockerfile
+!services/document_worker/main.py

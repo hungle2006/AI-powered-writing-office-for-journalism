@@ -61,6 +61,7 @@ try{
     assert.equal(await floors.nth(1).getAttribute('aria-pressed'),'true');
     await floors.nth(1).press('Enter');
     assert.equal(await floors.nth(1).getAttribute('aria-pressed'),'false');
+    await page.locator('#scene-space[data-genesis=poster]').waitFor();
     const start=await page.evaluate(()=>{
      const hero=document.querySelector('.hero').getBoundingClientRect();
      const panel=document.querySelector('.architecture').getBoundingClientRect();
@@ -70,12 +71,15 @@ try{
       cta:document.querySelector('#start').getBoundingClientRect().height,
       ctaColor:getComputedStyle(document.querySelector('#start')).backgroundColor,
       pink:getComputedStyle(document.querySelector('.hero h1 span')).color,
-      towerTop:document.querySelector('#scene-space').getBoundingClientRect().top,
-      towerBottom:document.querySelector('#scene-space').getBoundingClientRect().bottom,
+      sceneTop:document.querySelector('#scene-space').getBoundingClientRect().top,
+      sceneBottom:document.querySelector('#scene-space').getBoundingClientRect().bottom,
+      sceneLeft:document.querySelector('#scene-space').getBoundingClientRect().left,
+      sceneRight:document.querySelector('#scene-space').getBoundingClientRect().right,
+      heroRight:hero.right,panelLeft:panel.left,
       heroBottom:hero.bottom, panelTop:panel.top,
-      renderer:window.__towerDiagnostics?.renderer??'unavailable',
-      palette:window.__towerDiagnostics?.palette,
-      introSeconds:window.__towerDiagnostics?.introMotionSeconds,
+      renderer:window.__genesisDiagnostics?.renderer??'unavailable',
+      particles:window.__genesisDiagnostics?.particles,
+      maxParticles:window.__genesisDiagnostics?.maxParticles,
      };
     });
     assert.ok(start.overflow<=2&&start.cta>=(viewport.width<=680?40:44));
@@ -84,23 +88,31 @@ try{
     assert.equal(await page.locator('.hero .eyebrow,.hero .micro').count(),0,'no redundant hero labels');
     const undersized=await page.evaluate(()=>[...document.querySelectorAll('.arch-title span,.floor .num,.floor strong,.floor small,.stat span,.hint,.load-ring span')].filter(el=>el.getClientRects().length&&parseFloat(getComputedStyle(el).fontSize)<11).map(el=>el.textContent));
     assert.deepEqual(undersized,[],'functional typography must be at least 11px');
-    if(viewport.width<=680)assert.ok(start.heroBottom<=start.towerTop && start.towerBottom<=start.panelTop,'mobile tower fits between intro and floors');
-    if(viewport.width>=1024)assert.ok(start.desktopGap>=100,'leave room for the tower, not overlapping cards');
-    if(start.renderer!=='unavailable'){
-     assert.equal(start.palette,'powder-pink');
-     assert.ok(start.introSeconds<5,'without a pause button, automatic ambient motion is brief');
+    if(viewport.width<=680)assert.ok(start.heroBottom<=start.sceneTop && start.sceneBottom<=start.panelTop,'mobile Genesis fits between intro and architecture');
+    if(viewport.width>=1024){
+     assert.ok(start.desktopGap>=100,'leave room for Genesis');
+     assert.ok(start.heroRight<=start.sceneLeft&&start.sceneRight<=start.panelLeft,'Genesis cannot cover the hero or layer controls');
     }
-    if(viewport.width===1440&&start.renderer!=='unavailable'){
+    assert.equal(start.renderer,'Poster','reduced motion uses the static Genesis image');
+    assert.equal(start.particles,0,'reduced motion does not allocate the particles');
+    assert.equal(start.maxParticles,2359296);
+    assert.ok(await page.locator('#genesis-poster').evaluate(el=>el.complete&&el.naturalWidth>0),'poster is loaded');
+    let animated=false;
+    if(viewport.width===1440){
      await page.emulateMedia({reducedMotion:'no-preference'});
-     await page.mouse.move(390,440);
-     await page.waitForFunction(()=>window.__towerDiagnostics?.yaw<.30);
-     await page.mouse.move(1110,440);
-     await page.waitForFunction(()=>window.__towerDiagnostics?.yaw>.65);
-     await page.waitForTimeout(1800);
-     const idle=await page.evaluate(()=>({...window.__towerDiagnostics}));
-     await page.waitForFunction(t=>window.__towerDiagnostics?.orbitTime>t+.12,idle.orbitTime);
-     const after=await page.evaluate(()=>({...window.__towerDiagnostics}));
-     assert.ok(Math.abs(after.yaw-idle.yaw)<.02,'tower retains pointer angle while bright particles orbit');
+     await page.waitForFunction(()=>['WebGL2','Poster'].includes(window.__genesisDiagnostics?.renderer)
+      &&document.querySelector('#scene-space').dataset.genesisAttempted==='true'
+      &&document.querySelector('#scene-space').dataset.genesis!=='loading',{},{timeout:60000});
+     const genesis=await page.evaluate(()=>window.__genesisDiagnostics);
+     if(genesis.renderer==='WebGL2'){
+      assert.ok(genesis.particles>=196608&&genesis.particles<=2359296);
+      await page.waitForFunction(()=>window.__genesisDiagnostics?.phase>.1&&window.__genesisDiagnostics?.noaReady,{},{timeout:30000});
+      assert.ok(await page.locator('#scene').isVisible());
+      animated=true;
+     }else{
+      assert.equal(genesis.particles,0);
+      assert.ok(await page.locator('#genesis-poster').isVisible(),'WebGL failure retains artwork');
+     }
     }
     if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});
     let unlock;
@@ -109,8 +121,9 @@ try{
     await page.route('**/glassy-ui.mjs?*',holdDashboard);
     try{
      await page.locator('#start').click({noWaitAfter:true});
-     if(viewport.width===1440&&start.renderer!=='unavailable'){
+     if(viewport.width===1440&&animated){
       await page.waitForFunction(()=>getComputedStyle(document.querySelector('#start')).animationName==='start-zoom');
+      assert.equal(await page.locator('#scene-space').getAttribute('data-handoff'),'animated');
      }
      await page.waitForURL('**/index.html#dashboard',{waitUntil:'commit'});
      await page.locator('#start-handoff[data-state=loading]').waitFor({state:'visible'});

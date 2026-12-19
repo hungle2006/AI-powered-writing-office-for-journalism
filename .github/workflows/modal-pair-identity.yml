@@ -1,0 +1,44 @@
+name: Modal pair identity (read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: office-modal-pair-identity
+  cancel-in-progress: false
+jobs:
+  identity:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'hungle2006/AI-powered-writing-office-for-journalism' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install the audited read-only CLI
+        run: >-
+          python -m pip --isolated install --disable-pip-version-check --no-cache-dir
+          --index-url https://pypi.org/simple --only-binary=:all: --no-deps --require-hashes
+          -r services/browser_worker/requirements-modal-identity.lock
+      - name: Check only token identity and rotation
+        shell: bash
+        env:
+          MODAL_TOKEN_ID_01: ${{ secrets.MODAL_TOKEN_ID_01 }}
+          MODAL_TOKEN_SECRET_01: ${{ secrets.MODAL_TOKEN_SECRET_01 }}
+          MODAL_TOKEN_ID_02: ${{ secrets.MODAL_TOKEN_ID_02 }}
+          MODAL_TOKEN_SECRET_02: ${{ secrets.MODAL_TOKEN_SECRET_02 }}
+        run: |
+          if [[ "$(date -u +%s)" -ge "$(date -u -d '2026-12-20T13:40:00Z' +%s)" ]]; then
+            echo 'HELD: verification window expired.'
+            exit 2
+          fi
+          python -I services/browser_worker/modal_identity.py --not-before 2026-12-19T03:00:00Z

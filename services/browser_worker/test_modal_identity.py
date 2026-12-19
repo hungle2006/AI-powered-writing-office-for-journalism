@@ -2,7 +2,11 @@ from datetime import datetime
 from subprocess import CompletedProcess, TimeoutExpired
 import unittest
 
-from modal_identity import verify_pair
+from modal_identity import check_pair
+
+
+def verify_pair(*args, **kwargs):
+    return check_pair(*args, **kwargs) == 'verified'
 
 NOW = datetime.fromisoformat("2026-12-19T15:00:00Z")
 CUTOFF = datetime.fromisoformat("2026-12-19T13:00:00Z")
@@ -75,3 +79,33 @@ class ModalIdentityTests(unittest.TestCase):
                 PAIRS["MODAL_TOKEN_ID_01"]: err,
             }, calls=calls)))
             self.assertEqual(len(calls), 1)
+
+    def test_diagnostics_distinguish_preflight_and_slot_failures(self):
+        for updates, expected in (
+            ({"MODAL_TOKEN_SECRET_02": ""}, "missing_credentials_02"),
+            ({"MODAL_TOKEN_SECRET_02": " wrong "}, "credential_format_02"),
+            ({"MODAL_TOKEN_ID_02": PAIRS["MODAL_TOKEN_ID_01"]}, "duplicate_token_id"),
+            ({"MODAL_TOKEN_SECRET_02": PAIRS["MODAL_TOKEN_SECRET_01"]}, "duplicate_token_secret"),
+        ):
+            calls = []
+            self.assertEqual(check_pair({**PAIRS, **updates}, CUTOFF, NOW, run=fake({}, calls=calls)), expected)
+            self.assertEqual(calls, [])
+        for options, expected in (
+            ({"timeout": True}, "cli_timeout_01"),
+            ({"code": 1}, "cli_unsuccessful_01"),
+            ({"replace": [("hungle2006", "other")]}, "workspace_not_expected_01"),
+            ({"replace": [("13:01:00", "12:59:59")]}, "creation_outside_window_01"),
+            ({"replace": [("13:01:00 UTC", "13:01:00 ICT")]}, "creation_unavailable_01"),
+            ({"replace": [("Workspace: ", "Other: ")]}, "unexpected_reply_01"),
+        ):
+            calls = []
+            self.assertEqual(check_pair(PAIRS, CUTOFF, NOW, run=fake({
+                PAIRS["MODAL_TOKEN_ID_01"]: options,
+            }, calls=calls)), expected)
+            self.assertEqual(len(calls), 1)
+
+    def test_bad_response_never_copies_identity_text_into_report(self):
+        token = PAIRS["MODAL_TOKEN_ID_01"]
+        scenario = {"replace": [("Workspace: hungle2006", "Workspace: " + PAIRS["MODAL_TOKEN_SECRET_02"])]}
+        self.assertEqual(check_pair(PAIRS, CUTOFF, NOW, run=fake({token: scenario})),
+                         "workspace_not_expected_01")

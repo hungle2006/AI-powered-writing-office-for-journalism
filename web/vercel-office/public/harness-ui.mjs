@@ -2,7 +2,7 @@ import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
 import {takeHarnessGoal,workflowCloudLoginHref} from './harness-entry.mjs?v=workflow-return-1';
 import {createQualityAccess,renderQuality,renderRevisionDiff,renderRevisedDraftDownload,renderExcerptChoices} from './harness-quality.mjs?v=archived-quality-1';
 import {checkDraftCitations,renderDraftCitations,renderCheckpointReview,renderSavedExcerpts} from './harness-citation-review.mjs?v=repair-triage-2';
-import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure,freeRuntimeRows} from './harness-state.mjs?v=resource-status-1';
+import {stateLabel,readyNodes,missingDraftEvidence,hasProgressingNodes,hasCurrentBackgroundClaim,samePollView,workflowOptionLabel,describeStreamFailure,freeRuntimeRows} from './harness-state.mjs?v=modal-browser-status-1';
 const $=id=>document.getElementById('hr-'+id),uuid=()=>crypto.randomUUID();
 let entry=takeHarnessGoal();
 const offlineTools=new Set(['statistics','evidence','knowledge','review']);

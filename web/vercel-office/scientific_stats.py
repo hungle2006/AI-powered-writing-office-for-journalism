@@ -205,8 +205,18 @@ def normal_z_power_one_sample(data):
                           "Not observed power, a p-value, a t-test, or evidence of a study result."}
 
 
+def _paired_fit_needs_exact(values):
+    from scientific_inference import _precision_origin
+
+    low, high = min(values), max(values)
+    # correlation() multiplies the two sums of centered squares. Leave
+    # headroom for this product and up to 10,000 observations per axis.
+    _, exponent = math.frexp(high - low)
+    return not -240 <= exponent <= 240 or bool(_precision_origin(low, high))
+
+
 def _exact_paired_fit(x, y, method):
-    # Rare large-offset path: retain the exact parsed numbers until final
+    # Rare large-offset or extreme-scale path: retain parsed numbers until final
     # rounding, including when mean(y) and slope * mean(x) nearly cancel.
     count = len(x)
     sum_x = sum_y = sum_xx = sum_yy = sum_xy = 0
@@ -255,8 +265,7 @@ def analyze(data):
     require(method in ("pearson","linear_regression"),"Unknown statistical method")
     require(len(x)>=3 and min(x)!=max(x) and min(y)!=max(y),"At least three nonconstant pairs required")
     try:
-        from scientific_inference import _precision_origin
-        if _precision_origin(min(x), max(x)) or _precision_origin(min(y), max(y)):
+        if _paired_fit_needs_exact(x) or _paired_fit_needs_exact(y):
             fit_fields = _exact_paired_fit(x, y, method)
         else:
             r = statistics.correlation(x, y)

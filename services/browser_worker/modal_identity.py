@@ -11,7 +11,7 @@ import tempfile
 MAX_OUTPUT = 16_384
 TOKEN_ID = re.compile(r"ak-[A-Za-z0-9_-]{8,128}")
 TOKEN_SECRET = re.compile(r"as-[A-Za-z0-9_-]{8,128}")
-WORKSPACE_LINE = re.compile(r"hungle2006 \(([A-Za-z0-9_-]{4,128})\)")
+WORKSPACE_LINE = re.compile(r"([A-Za-z0-9_-]{1,128}) \(([A-Za-z0-9_-]{4,128})\)")
 CREATED_LINE = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC")
 
 
@@ -22,31 +22,43 @@ def _single(output, label):
 
 def _identity(output, token_id, not_before, now):
     if len(output) > MAX_OUTPUT:
-        return None
+        return None, "unexpected_reply"
     match = WORKSPACE_LINE.fullmatch(_single(output, "Workspace:"))
+    returned_id = _single(output, "Token:")
+    if not match or not TOKEN_ID.fullmatch(returned_id):
+        return None, "unexpected_reply"
+    if match[1] != "hungle2006":
+        return None, "workspace_not_expected"
+    if returned_id != token_id:
+        return None, "token_identity_mismatch"
     created = _single(output, "Created at:")
-    if not match or _single(output, "Token:") != token_id or not CREATED_LINE.fullmatch(created):
-        return None
+    if not CREATED_LINE.fullmatch(created):
+        return None, "creation_unavailable"
     try:
         instant = datetime.strptime(created, "%Y-%m-%d %H:%M:%S UTC").replace(tzinfo=timezone.utc)
     except ValueError:
-        return None
-    return match[1] if not_before <= instant <= now else None
+        return None, "creation_unavailable"
+    return (match[2], "verified") if not_before <= instant <= now else (None, "creation_outside_window")
 
 
-def verify_pair(source, not_before, now, *, run=subprocess.run):
-    """Return only success/failure; CLI output and all credential fields stay private."""
+def check_pair(source, not_before, now, *, run=subprocess.run):
+    """Return a bounded diagnostic code; never include CLI output or credentials."""
     if any(stamp.tzinfo is None for stamp in (not_before, now)) or not_before > now:
-        return False
+        return "invalid_time_window"
     pairs = [(source.get(f"MODAL_TOKEN_ID_{i:02d}", ""), source.get(f"MODAL_TOKEN_SECRET_{i:02d}", ""))
              for i in (1, 2)]
-    if not all(TOKEN_ID.fullmatch(key) and TOKEN_SECRET.fullmatch(secret) for key, secret in pairs):
-        return False
-    if pairs[0][0] == pairs[1][0] or pairs[0][1] == pairs[1][1]:
-        return False
+    for slot, (key, secret) in enumerate(pairs, 1):
+        if not key or not secret:
+            return f"missing_credentials_{slot:02d}"
+        if not TOKEN_ID.fullmatch(key) or not TOKEN_SECRET.fullmatch(secret):
+            return f"credential_format_{slot:02d}"
+    if pairs[0][0] == pairs[1][0]:
+        return "duplicate_token_id"
+    if pairs[0][1] == pairs[1][1]:
+        return "duplicate_token_secret"
     identities = []
-    try:
-        for key, secret in pairs:
+    for slot, (key, secret) in enumerate(pairs, 1):
+        try:
             with tempfile.TemporaryDirectory(prefix="modal-identity-") as isolated:
                 env = {
                     "HOME": isolated, "MODAL_CONFIG_PATH": os.path.join(isolated, "absent.toml"),
@@ -57,14 +69,19 @@ def verify_pair(source, not_before, now, *, run=subprocess.run):
                 result = run([sys.executable, "-I", "-m", "modal", "token", "info"],
                              env=env, cwd=isolated, stdin=subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20)
-            identity = (None if result.returncode else
-                        _identity(result.stdout.decode("utf-8"), key, not_before, now))
+            if result.returncode:
+                return f"cli_unsuccessful_{slot:02d}"
+            identity, reason = _identity(result.stdout.decode("utf-8"), key, not_before, now)
             if identity is None:
-                return False
+                return f"{reason}_{slot:02d}"
             identities.append(identity)
-    except (OSError, UnicodeError, subprocess.SubprocessError):
-        return False
-    return identities[0] == identities[1]
+        except subprocess.TimeoutExpired:
+            return f"cli_timeout_{slot:02d}"
+        except UnicodeError:
+            return f"unexpected_reply_{slot:02d}"
+        except (OSError, subprocess.SubprocessError):
+            return f"cli_unavailable_{slot:02d}"
+    return "verified" if identities[0] == identities[1] else "workspace_ids_differ"
 
 
 def main():
@@ -78,10 +95,12 @@ def main():
     except ValueError:
         print("HELD: invalid UTC credential creation cutoff.")
         return 2
-    ok = verify_pair(os.environ, cutoff, datetime.now(timezone.utc))
-    print("PASS: two distinct recent credentials for the pinned Modal workspace."
-          if ok else "HELD: Modal credential pair not verified.")
-    return 0 if ok else 2
+    result = check_pair(os.environ, cutoff, datetime.now(timezone.utc))
+    if result == "verified":
+        print("PASS: two distinct recent credentials for the pinned Modal workspace.")
+        return 0
+    print(f"HELD: {result}")
+    return 2
 
 
 if __name__ == "__main__":
