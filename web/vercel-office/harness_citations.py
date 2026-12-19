@@ -19,20 +19,19 @@ INSTRUCTIONS = (
 )
 
 
-def drafting_context(context, native_ids):
-    """Projection for P1-A drafting only. Leave durable packets and receipts untouched."""
-    projected = []
-    citations = {}
-    for dependency in context["dependencies"]:
-        if dependency["task_id"] not in native_ids:
-            projected.append(dependency)
+def collect_native_excerpts(dependencies, native_ids, *, require_each=False):
+    """Resolve selected packets once, keeping the first copy and later pointers."""
+    by_task, citations = {}, {}
+    for dependency in dependencies:
+        task = dependency["task_id"]
+        if task not in native_ids:
             continue
         native = dependency["result"].get("native_search")
         packet = native.get("packet") if isinstance(native, dict) else None
         require(isinstance(packet, dict) and native.get("schema") == "office.harness-native.v1"
                 and packet.get("schema") == "office.web-evidence.v1"
                 and isinstance(packet.get("sources"), list), "Invalid Native Search checkpoint", 409)
-        excerpts = []
+        excerpts, duplicates = [], {}
         for item in packet["sources"]:
             require(isinstance(item, dict) and isinstance(item.get("evidence_id"), str)
                     and EXCERPT.fullmatch(item["evidence_id"])
@@ -42,19 +41,37 @@ def drafting_context(context, native_ids):
                     "Invalid excerpt in Native Search checkpoint", 409)
             label = "[" + item["evidence_id"] + "]"
             prior = (item.get("id"), item.get("body_sha256"), item["excerpt"], item["url"], item["title"])
-            require(label not in citations or citations[label] == prior,
-                    "Conflicting Native Search excerpts", 409)
             if label in citations:
+                original, original_task = citations[label]
+                require(original == prior, "Conflicting Native Search excerpts", 409)
+                if task != original_task:
+                    duplicates[label] = None
                 continue
-            citations[label] = prior
+            citations[label] = prior, task
             # No URLs, snapshot hashes, packet digests or provenance identifiers in the prompt.
             # Those remain in the saved checkpoint and review UI.
             excerpts.append({"citation": label, "title": item["title"], "excerpt": item["excerpt"]})
-        if excerpts:
-            projected.append({"indexed_excerpts": excerpts})
+        if require_each:
+            require(bool(excerpts or duplicates), "Native Search không có đoạn trích để soạn nháp", 409)
+        by_task[task] = {"indexed_excerpts": excerpts}
+        if duplicates:
+            by_task[task]["duplicate_citations"] = list(duplicates)
     require(bool(citations), "Native Search không có đoạn trích để soạn nháp", 409)
+    return by_task, frozenset(citations)
+
+
+def drafting_context(context, native_ids):
+    """Projection for P1-A drafting only. Leave durable packets and receipts untouched."""
+    by_task, citations = collect_native_excerpts(context["dependencies"], native_ids)
+    projected = []
+    for dep in context["dependencies"]:
+        task = dep["task_id"]
+        if task not in native_ids:
+            projected.append(dep)
+        elif excerpts := by_task[task]["indexed_excerpts"]:
+            projected.append({"indexed_excerpts": excerpts})
     project = {key: value for key, value in context["project"].items() if key != "source_ids"}
-    return {**context, "project": project, "dependencies": projected}, frozenset(citations)
+    return {**context, "project": project, "dependencies": projected}, citations
 
 
 def _has_allowed_prose_reference(text, allowed):

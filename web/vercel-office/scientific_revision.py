@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 from harness_contract import require, digest, encoded
+from manuscript_chars import supported as supported_manuscript
 
 SCHEMA = 'office.scoped-revision.v1'
 PATCH = 'office.paragraph-patch.v1'
@@ -97,7 +98,7 @@ def apply(draft, receipt, response):
         key, text = row['paragraph_id'], row['text']
         require(isinstance(key,str) and key in allowed and key not in seen and row['expected_sha256'] == allowed[key]['sha256'], 'Patch outside approved scope', 422)
         require(isinstance(text, str) and text.strip() and not re.search(r'\r?\n[ \t]*\r?\n', text)
-                and not any(0xd800 <= ord(c) <= 0xdfff or c == '\x00' for c in text), 'Invalid replacement paragraph', 422)
+                and supported_manuscript(text), 'Invalid replacement paragraph', 422)
         source = allowed[key]
         require(text_hash(draft[source['start']:source['end']]) == source['sha256'], 'Original paragraph changed', 409)
         replacements.append((source['start'], source['end'], text)); seen.add(key)

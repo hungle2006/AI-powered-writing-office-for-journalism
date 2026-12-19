@@ -9,6 +9,7 @@ from office_canonical_json import sha256, utf8
 from scientific_runtime import EngineProblem, run
 
 MAX_EXECUTION_BYTES = 32 * 1024
+MAX_SYNC_DURATION_S = 30
 RESOURCE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,35}")
 REQUEST_FIELDS = {"protocol", "fixture", "requestId", "inputSha256"}
 RECEIPT_FIELDS = REQUEST_FIELDS | {"scope", "label", "resultSha256", "result"}
@@ -33,14 +34,17 @@ def parse_object(raw, limit):
     return value
 
 
-def verified_execution(raw, *, function_id, deployment_id, expected_request):
+def verified_execution(raw, *, function_id, deployment_id, expected_request, max_duration_s):
     """Return only a locally verified receipt, or raise without network or retry.
 
     raw must come from the already authenticated Create Execution request, not
     arbitrary sources. The central caller binds one attempt and does not log
-    provider envelopes; this verifier does not implement transport or admission.
+    provider envelopes. The time limit comes from the exact approved provider
+    budget, not from the response or client. Measured duration is observation,
+    not a billing receipt, refund, or authority to dispatch.
     """
     try:
+        expect(type(max_duration_s) is int and 1 <= max_duration_s <= MAX_SYNC_DURATION_S)
         expect(all(isinstance(i, str) and RESOURCE_ID.fullmatch(i) for i in (function_id, deployment_id)))
         expect(type(expected_request) is dict and set(expected_request) == REQUEST_FIELDS)
         name, request_id = expected_request["fixture"], expected_request["requestId"]
@@ -57,6 +61,10 @@ def verified_execution(raw, *, function_id, deployment_id, expected_request):
                and execution.get("requestPath") == ROUTE and execution.get("requestMethod") == "POST")
         status = execution.get("responseStatusCode")
         expect(execution.get("status") == "completed" and type(status) is int and status == 200)
+        # The provider API specifies seconds. A successful body without a
+        # bounded, finite duration does not satisfy the pilot contract.
+        duration = execution.get("duration")
+        expect(type(duration) in (int, float) and 0 <= duration <= max_duration_s)
         body = execution.get("responseBody")
         expect(isinstance(body, str) and 0 < len(body) <= MAX_RESULT_BYTES)
         receipt = parse_object(body.encode("utf-8"), MAX_RESULT_BYTES)
@@ -71,4 +79,4 @@ def verified_execution(raw, *, function_id, deployment_id, expected_request):
         expect(result_bytes == utf8(canonical))
     except (ValueError, TypeError, RecursionError, ArithmeticError, EngineProblem):
         raise UnverifiedReceipt() from None
-    return {"providerExecutionId": execution_id, "receipt": receipt}
+    return {"providerExecutionId": execution_id, "providerDurationSeconds": duration, "receipt": receipt}

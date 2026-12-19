@@ -15,7 +15,7 @@ The offline suite also runs the extracted archive in a fresh Python interpreter
 without checkout imports or site packages. All ten signed fixtures go through
 the packaged Function entrypoint; canonical bytes, source fixture and result
 hashes, and `no-store` are compared against local results. The test rejects
-network socket creation. For main `c864d4c392dbd4435e50d4a4065a425c00d580a1`,
+network socket creation. For main `2450b472f20b55d0b8d72b3e69f3409bf6783b78`,
 the local Python 3.12.16 build produced two byte-identical 17,953-byte
 archives; SHA-256:
 `702c6e83223eb15fdd3b0dbd4454e3cbe26b05b0ab5f3b18a01813e7a76e881e`.
@@ -37,3 +37,13 @@ Use the [Create Execution server API](https://appwrite.io/docs/references/cloud/
 The [execution guide](https://appwrite.io/docs/products/functions/execute) documents a 30-second synchronous API timeout and states that response bodies are not saved for subsequent asynchronous reads. `verify_receipt.verified_execution` checks the bounded [execution envelope](https://appwrite.io/docs/references/cloud/models/execution) against pinned function and deployment IDs, exact inner method/path, and the completed HTTP 200 status. It verifies receipt scope and identity, compares the result hash, then compares canonical bytes against the local computation. No raw execution envelope, echoed request headers, or logs are returned by the verifier. The API's synchronous wrapper can include custom request headers; never put secrets other than the short-lived HMAC in inner headers and never log the wrapper.
 
 A lost response or failed check leaves the outcome held: read metadata if available without starting another execution, and do not treat metadata as a result. No automatic retry, failover, publication, storage or new provider authorization follows a receipt. Actual regional forwarding of the signed bytes/custom headers, the wrapper shape, private unauthenticated rejection, pinned-digest install, and durable caller handling still require a controlled Appwrite pilot. CI only verifies the offline contract.
+
+### Bounded execution duration
+
+The [execution model](https://appwrite.io/docs/references/cloud/models/execution)
+reports duration in seconds. The verifier requires that value to be finite,
+non-negative and no larger than the trusted caller's exact approved timeout
+(never above the 30-second synchronous ceiling). It returns only the
+verified fixture, ID and duration, not headers, logs or the full envelope.
+Duration is timing evidence only: it does not measure cost, issue/refund
+capacity or prove that an execution was the only account-wide usage.

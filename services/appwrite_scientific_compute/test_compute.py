@@ -202,15 +202,15 @@ class ReceiptVerification(unittest.TestCase):
             "$id": "execution-alpha", "resourceType": "functions", "resourceId": self.function_id,
             "trigger": "http", "deploymentId": self.deployment_id, "requestPath": "/v1/parity",
             "requestMethod": "POST", "status": "completed", "responseStatusCode": 200,
-            "responseBody": utf8(result).decode("utf-8"),
+            "responseBody": utf8(result).decode("utf-8"), "duration": 0.05,
         }
         return req, outer, result
 
-    def verify(self, req, outer):
+    def verify(self, req, outer, max_duration_s=15):
         if isinstance(outer, dict):
             outer = utf8(outer)
         return verified_execution(outer, function_id=self.function_id, deployment_id=self.deployment_id,
-                                  expected_request=req)
+                                  expected_request=req, max_duration_s=max_duration_s)
 
     def test_verified_receipts_all_ten_canonical_results(self):
         for name in adapter.FIXTURES:
@@ -218,7 +218,7 @@ class ReceiptVerification(unittest.TestCase):
                 req, outer, result = self.make_execution(name)
                 outer["requestHeaders"] = [{"name": "x-office-fixture-signature", "value": "private"}]
                 outer["logs"] = "private"
-                self.assertEqual(self.verify(req, outer), {"providerExecutionId": "execution-alpha", "receipt": result})
+                self.assertEqual(self.verify(req, outer), {"providerExecutionId": "execution-alpha", "providerDurationSeconds": 0.05, "receipt": result})
 
     def test_outside_exact_provider_identity_status_or_route(self):
         req, outer, _ = self.make_execution()
@@ -229,6 +229,22 @@ class ReceiptVerification(unittest.TestCase):
                      {"responseBody": ""}):
             with self.subTest(edit=edit), self.assertRaisesRegex(UnverifiedReceipt, "^unverified_appwrite_fixture_receipt$"):
                 self.verify(req, {**outer, **edit})
+
+    def test_duration_is_required_and_bound_to_exact_approved_budget(self):
+        req, outer, _ = self.make_execution()
+        for duration in (None, True, "0.05", -0.001, 15.001, 30.001):
+            with self.subTest(duration=duration), self.assertRaises(UnverifiedReceipt):
+                self.verify(req, {**outer, "duration": duration})
+        for limit in (True, 0, 15.0, 31, "15"):
+            with self.subTest(limit=limit), self.assertRaises(UnverifiedReceipt):
+                self.verify(req, outer, max_duration_s=limit)
+        body = utf8(outer)
+        for invalid in (b"NaN", b"Infinity", b"1e309"):
+            with self.subTest(invalid=invalid), self.assertRaises(UnverifiedReceipt):
+                self.verify(req, body.replace(b'"duration":0.05', b'"duration":' + invalid))
+        self.assertEqual(self.verify(req, {**outer, "duration": 0})["providerDurationSeconds"], 0)
+        self.assertEqual(self.verify(req, {**outer, "duration": 15})["providerDurationSeconds"], 15)
+        self.assertEqual(self.verify(req, {**outer, "duration": 30}, 30)["providerDurationSeconds"], 30)
 
     def test_held_on_mismatched_receipt_envelope(self):
         req, outer, result = self.make_execution()

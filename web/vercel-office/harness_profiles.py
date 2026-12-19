@@ -8,7 +8,7 @@ import re
 from types import MappingProxyType
 
 from harness_context import SCHEMA, exact_groups
-from harness_citations import drafting_context
+from harness_citations import collect_native_excerpts
 from harness_contract import encoded, require
 
 FLAG = "OFFICE_HARNESS_ROLE_CONTEXT_ENABLED"
@@ -201,7 +201,7 @@ def _science(result, tool):
     return project
 
 
-def _dependency(dep, node):
+def _dependency(dep, node, native_excerpts):
     result = dep["result"]
     require(isinstance(result, dict) and result.get("schema") == "office.harness-result.v1",
             "Checkpoint không hợp lệ; không gọi AI", 409)
@@ -216,12 +216,10 @@ def _dependency(dep, node):
     require(node["kind"] == "tool", "Loại checkpoint không được hỗ trợ; không gọi AI", 409)
     if node["tool"] == "native_search":
         _fields(result, CHECKPOINT | {"native_search"}, {"native_search"})
-        # Resolve the actual saved packet; an artifact ID alone is never a
-        # model-readable source. Reuse the established excerpt validation and
-        # exact citation contract rather than sending the full storage receipt.
-        projected, _ = drafting_context({"project": {}, "dependencies": [dep]}, {dep["task_id"]})
+        # A duplicate citation resolves to full text in an earlier selected
+        # input; no model-side artifact lookup or independent source is implied.
         return {**label, "kind": "native_search", "data": {
-            "indexed_excerpts": projected["dependencies"][0]["indexed_excerpts"],
+            **native_excerpts[dep["task_id"]],
             "limitation": "Indexed excerpts retrieved, not independently fact verified.",
         }}
     _fields(result, CHECKPOINT | {"scientific"}, {"scientific"})
@@ -236,12 +234,10 @@ def compile_context(context, nodes, *, excerpt_ids_only=False):
     require(set(producers) == {dep["task_id"] for dep in context["dependencies"]},
             "Checkpoint phụ thuộc không khớp", 409)
     native_ids = {key for key, node in producers.items() if node.get("tool") == "native_search"}
-    if native_ids:
-        # Validate the selected packets together so a conflicting evidence ID
-        # cannot cross two separately valid predecessor checkpoints.
-        drafting_context(context, native_ids)
+    native_excerpts, _ = (collect_native_excerpts(context["dependencies"], native_ids, require_each=True)
+                          if native_ids else ({}, frozenset()))
     handoff = {"v": 1, "profile": role, "focus": PROFILES[role], "goal": context["goal"],
-               "inputs": [_dependency(dep, producers[dep["task_id"]]) for dep in context["dependencies"]]}
+               "inputs": [_dependency(dep, producers[dep["task_id"]], native_excerpts) for dep in context["dependencies"]]}
     project = context["project"]
     instruction = context["instruction"]
     topic = project.get("topic")
