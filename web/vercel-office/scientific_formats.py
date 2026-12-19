@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from importlib.util import find_spec
 from pathlib import Path
 from xml.sax.saxutils import escape
+from manuscript_chars import supported as supported_manuscript
 from scientific_runtime import require,EngineProblem
 PDF_OCR_LIMIT = 2_000_000
 
@@ -95,7 +96,7 @@ def _write_docx_part(archive, name, xml):
 
 def export_draft(draft,fmt):
     require(fmt in ("docx","latex","html","pdf"),"Unsupported export format")
-    require(not any(ord(c)<32 and c not in "\n\r\t" or 0xd800<=ord(c)<=0xdfff or ord(c) in (0xfffe,0xffff) for c in draft),"Unsupported document characters")
+    require(supported_manuscript(draft),"Unsupported document characters")
     if fmt=="pdf":
         require(len(draft)<=50000,"PDF text exceeds 50,000 characters")
         from fpdf import FPDF

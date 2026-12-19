@@ -11,6 +11,14 @@ test('Unicode offsets preserve unselected UTF-8 text and Windows separators',asy
  for(const change of [{paragraph_id:'p0001'},{expected_sha256:'0'.repeat(64)},{text:'two\n\nparagraphs'},{text:'bad\ud800'}]){
   await assert.rejects(applyRevision(text,receipt,JSON.stringify({...patch,patches:[{...patch.patches[0],...change}]})));
  }
+ for (const ch of ['\x01','\b','\x0b','\x0c','\x1f','\uFFFE','\uFFFF']) {
+  await assert.rejects(applyRevision(text,receipt,JSON.stringify({...patch,
+   patches:[{...patch.patches[0],text:'24'+ch+' people [S1].'}]})),/Patch outside approved paragraph/);
+ }
+ const supported='24\tpeople [S1].\r\nGhi chú 🧪';
+ const unchanged=await applyRevision(text,receipt,JSON.stringify({...patch,
+  patches:[{...patch.patches[0],text:supported}]}));
+ assert.equal(unchanged.text,text.replace(parts[1].text,supported));
  await assert.rejects(applyRevision(text+'stale',receipt,JSON.stringify(patch)));
 });
 test('strict JSON rejects duplicate keys, fenced output and trailing material',()=>{

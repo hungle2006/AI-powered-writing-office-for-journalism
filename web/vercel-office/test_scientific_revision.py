@@ -28,6 +28,25 @@ class ScopedRevision(unittest.TestCase):
         with self.assertRaises(EngineProblem):apply(self.draft+'changed',self.receipt,self.patch())
         raw=json.loads(self.patch());raw['expected_draft_sha256']='0'*64
         with self.assertRaises(EngineProblem):apply(self.draft,self.receipt,json.dumps(raw))
+    def test_revision_refuses_characters_that_break_publication(self):
+        for char in ('\x01', '\b', '\x0b', '\x0c', '\x1f', '\ufffe', '\uffff'):
+            with self.subTest(codepoint=ord(char)):
+                proposed = 'The sample contains 24' + char + ' people [S1].'
+                with self.assertRaises(EngineProblem) as raised:
+                    apply(self.draft, self.receipt, self.patch(text=proposed))
+                self.assertEqual(raised.exception.status, 422)
+
+    def test_revision_preserves_supported_whitespace_for_export(self):
+        from scientific_formats import export_draft
+        proposed = 'The sample contains\t24 people [S1].\r\nGhi chú: đơn vị giữ nguyên. 🧪'
+        revised, proof = apply(self.draft, self.receipt, self.patch(text=proposed))
+        self.assertEqual(revised, self.draft.replace(self.rows[1]['text'], proposed))
+        self.assertEqual(proof['result_draft_sha256'], text_hash(revised))
+        self.assertTrue(proof['unselected_content_preserved'])
+        for fmt in ('docx', 'latex', 'html'):
+            with self.subTest(fmt=fmt):
+                self.assertIn('content_base64', export_draft(revised, fmt))
+
     def test_duplicate_and_malformed_patch_refused(self):
         raw=json.loads(self.patch());raw['patches']*=2
         for response in (json.dumps(raw),'not json','[]','```json\n'+self.patch()+'\n```'):
