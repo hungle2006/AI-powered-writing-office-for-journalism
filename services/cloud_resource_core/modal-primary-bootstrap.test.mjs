@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {assessModalPrimaryBootstrap as assess} from './modal-primary-bootstrap.mjs';
+import {assessModalPrimaryBootstrap as assess, assessModalSharedBootstrap as assessPair} from './modal-primary-bootstrap.mjs';
 
 const pin={nodeId:'modal-01',workspaceSlug:'hungle2006',workspaceId:'fixture-workspace',environment:'main',
     appName:'office-browser-01',artifactSha256:'a'.repeat(64)};
@@ -43,4 +43,28 @@ test('a build without independent cost/time bounds cannot start',()=>{
         assert.equal(assess({...input,bounds:bad}).reason,'cost_unbounded');
     assert.equal(assess({...input,bounds:{...bounds,validUntilS:275}}).reason,'window_too_short');
     assert.equal(assess({...input,bounds:{...bounds,validUntilS:276}}).status,'preflight_only');
+});
+
+
+test('02 uses the identical requirements on one shared budget and starts only after 01 clears',()=>{
+    const phaseBudget=phases.map(phase=>({...phase,secondsUpper:phase.secondsUpper/5}));
+    const second={...pin,nodeId:'modal-02',appName:'office-browser-02',artifactSha256:'b'.repeat(64)};
+    const pair={
+        primary:{pin,scope,bounds:{...bounds,phases:phaseBudget}},
+        secondary:{pin:second,scope:{...scope,...second},bounds:{...bounds,artifactSha256:second.artifactSha256,phases:phaseBudget}},
+        billing:{...billing,applicableCreditsRemainingCents:13,workspaceUsageRemainingCents:13},
+        pairProof:{...time,workspaceId:pin.workspaceId,distinctCredentialPairsVerified:true},nowS:140,
+    };
+    assert.deepEqual(assessPair(pair),{status:'preflight_only',poolId:'modal-workspace-fixture-workspace',
+        validUntilS:290,bookCents:12,maxOutstanding:1,order:['modal-01','modal-02'],requireConfirmedCleanup:true});
+    // Each app individually fits six cents. The pair must not count the
+    // same six cents twice, even with a separate billing object on slot 02.
+    assert.equal(assessPair({...pair,billing,secondary:{...pair.secondary,billing:pair.billing}}).reason,'pair_quota_exhausted');
+    assert.equal(assessPair({...pair,secondary:{...pair.secondary,pin:{...second,workspaceId:'other'}}}).reason,'pair_workspace_mismatch');
+    assert.equal(assessPair({...pair,pairProof:{...pair.pairProof,distinctCredentialPairsVerified:false}}).reason,'pair_identity_unverified');
+    assert.equal(assessPair({...pair,pairProof:{...pair.pairProof,validUntilS:194}}).reason,'pair_window_too_short');
+    assert.deepEqual(assessPair({...pair,secondary:{...pair.secondary,scope:{...pair.secondary.scope,role:'viewer'}}}),
+        {status:'held',reason:'scope_unverified',nodeId:'modal-02'});
+    assert.equal(assessPair({...pair,secondary:{...pair.secondary,pin:{...second,appName:'office-browser-01'}}}).reason,
+        'workspace_app_pin_required');
 });

@@ -3,6 +3,7 @@
 const REF = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,127}$/;
 const SHA = /^[a-f0-9]{64}$/;
 const MAX_AGE_S = 300;
+const APPS = Object.freeze({'modal-01':'office-browser-01','modal-02':'office-browser-02'});
 const PHASES = ['build_or_pull','startup','probe','cleanup'];
 const safe = n => Number.isSafeInteger(n) && n >= 0;
 const match = (v, pattern) => typeof v === 'string' && pattern.test(v);
@@ -10,11 +11,11 @@ const current = (proof, now) => [proof?.observedS,proof?.validUntilS,now].every(
     && proof.observedS <= now && now - proof.observedS < MAX_AGE_S && proof.validUntilS > now;
 const hold = reason => ({status:'held',reason});
 
-export function assessModalPrimaryBootstrap({pin, scope, billing, bounds, nowS} = {}) {
-    if (pin?.nodeId !== 'modal-01' || pin.workspaceSlug !== 'hungle2006'
+function assessModalBootstrap({pin, scope, billing, bounds, nowS} = {}) {
+    if (!Object.hasOwn(APPS,pin?.nodeId) || pin.workspaceSlug !== 'hungle2006'
         || !match(pin.workspaceId, REF) || pin.environment !== 'main'
-        || pin.appName !== 'office-browser-01' || !match(pin.artifactSha256, SHA))
-        return hold('primary_pin_required');
+        || pin.appName !== APPS[pin.nodeId] || !match(pin.artifactSha256, SHA))
+        return hold('workspace_app_pin_required');
     // The operator must verify role and exact no-egress recipe separately.
     if (!current(scope,nowS) || scope.workspaceId !== pin.workspaceId
         || scope.environment !== pin.environment || scope.appName !== pin.appName
@@ -49,5 +50,35 @@ export function assessModalPrimaryBootstrap({pin, scope, billing, bounds, nowS} 
     if (Math.min(billing.applicableCreditsRemainingCents,billing.workspaceUsageRemainingCents)
         - billing.unmeteredUpperCents < cents) return hold('quota_exhausted');
     // Passing is not a grant, a deployment, or permission to retry.
-    return {status:'preflight_only',nodeId:pin.nodeId,maxOutstanding:1,validUntilS,bookCents:cents};
+    return {status:'preflight_only',nodeId:pin.nodeId,maxOutstanding:1,validUntilS,bookCents:cents,seconds};
+}
+
+
+export function assessModalPrimaryBootstrap(input = {}) {
+    if (input.pin?.nodeId !== 'modal-01') return hold('primary_pin_required');
+    const {seconds, ...result}=assessModalBootstrap(input);
+    return result.reason === 'workspace_app_pin_required' ? hold('primary_pin_required') : result;
+}
+
+// A paired commissioning review takes one workspace snapshot, not separate
+// self-reported credits. The first attempt needs terminal cleanup before the
+// second; the caller still needs a persisted single-slot grant for each.
+export function assessModalSharedBootstrap({primary,secondary,billing,pairProof,nowS} = {}) {
+    if (primary?.pin?.nodeId !== 'modal-01' || secondary?.pin?.nodeId !== 'modal-02'
+        || primary.pin.workspaceId !== secondary.pin.workspaceId)
+        return hold('pair_workspace_mismatch');
+    const workspaceId=primary.pin.workspaceId;
+    if (!current(pairProof,nowS) || pairProof.workspaceId !== workspaceId
+        || pairProof.distinctCredentialPairsVerified !== true) return hold('pair_identity_unverified');
+    const results=[primary,secondary].map(input=>assessModalBootstrap({...input,billing,nowS}));
+    for(const [i,r] of results.entries())if(r.status !== 'preflight_only')
+        return {...r,nodeId:i === 0 ? 'modal-01' : 'modal-02'};
+    const validUntilS=Math.min(pairProof.validUntilS,pairProof.observedS+MAX_AGE_S,...results.map(r=>r.validUntilS));
+    const seconds=results[0].seconds+results[1].seconds;
+    const cents=results[0].bookCents+results[1].bookCents;
+    if (!safe(seconds) || validUntilS-nowS <= seconds) return hold('pair_window_too_short');
+    if (!safe(cents) || Math.min(billing.applicableCreditsRemainingCents,billing.workspaceUsageRemainingCents)
+        - billing.unmeteredUpperCents < cents) return hold('pair_quota_exhausted');
+    return {status:'preflight_only',poolId:'modal-workspace-'+workspaceId,validUntilS,bookCents:cents,
+        maxOutstanding:1,order:['modal-01','modal-02'],requireConfirmedCleanup:true};
 }
