@@ -15,7 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - run: docker build -f services/document_worker/Dockerfile -t office-document-worker:test .
       - run: test "$(docker inspect -f '{{.Config.User}}' office-document-worker:test)" = '65532:65532'
       - run: python3 services/document_worker/smoke.py office-document-worker:test
