@@ -137,6 +137,34 @@ class NumericContextTests(unittest.TestCase):
                 self.assertEqual(witness["text"], source[witness["start"]:witness["end"]])
                 self.assertEqual(witness["source_sha256"], hashlib.sha256(source.encode()).hexdigest())
 
+    def test_formatted_count_prefix_is_not_an_exact_context_cue(self):
+        from scientific_numeric_context import explicit_context
+        for label in ("sample size: 1", "mẫu số: 1"):
+            for suffix in (" 000", "\u00a0000", "\u202f000", "\u2009000", "'000", "’000",
+                           " / 200", "\u202f⁄\u202f200", " / .5", "%", "\u00a0‰"):
+                with self.subTest(label=label, suffix=suffix):
+                    prefix = "20% " + label
+                    self.assertEqual(explicit_context(prefix + suffix, 0, len(prefix), 0, 3),
+                                     (None, None, None))
+
+    def test_formatted_counts_do_not_manufacture_a_false_mismatch(self):
+        cases = (("Cỡ mẫu: 1\u202f000", "Cỡ mẫu: 1000", "nearby_sample_size"),
+                 ("mẫu số: 1 / 200", "mẫu số: 200", "nearby_denominator"))
+        for ambiguous, plain, key in cases:
+            for claim, source in ((ambiguous, plain), (plain, ambiguous)):
+                with self.subTest(claim=claim, source=source):
+                    draft = claim + ", tỷ lệ 20% [S1]."
+                    source += ", tỷ lệ 20%."
+                    row = next(x for x in numeric_trace(draft, [("S1", "Fixture", source)])["items"]
+                               if x["value"] == "20%")
+                    match, = row["matches"]
+                    self.assertNotIn(key, row if claim == ambiguous else match)
+                    self.assertNotIn("different_explicit_" + key.removeprefix("nearby_"),
+                                     row.get("context_warnings", []))
+                    self.assertEqual(row["status"], "literal_match")
+                    self.assertEqual(match["text"], source[match["start"]:match["end"]])
+                    self.assertEqual(match["source_sha256"], hashlib.sha256(source.encode()).hexdigest())
+
     def test_only_the_exact_count_can_extend_its_witness(self):
         from scientific_numeric_context import witness_bounds
         misleading = "sample size: 120–150"
@@ -153,7 +181,7 @@ class NumericContextTests(unittest.TestCase):
                     (context.SAMPLE_SIZE, None), (context.DENOMINATOR, None))
         tokens = ("study population: women", "population: women and girls", "đối tượng: trẻ em",
                   "cỡ mẫu: 72", "sample size: 6", "n=32", "Mẫu số: 36", "denominator=10",
-                  "years", "  ", "\t" * 100, ".", ";", "\r\n", "/25", ",99", ".099", "0", "é")
+                  "years", "  ", "\t" * 100, ".", ";", "\r\n", "/25", ",99", ".099", "0", "é", "n=1\u202f000", "n=1 / 200", "mẫu số: 10 ‰")
         rng = Random(412)
         for _ in range(160):
             text = "20% " + " ".join(rng.choices(tokens, k=9))
@@ -170,8 +198,10 @@ class NumericContextTests(unittest.TestCase):
                             break
                         a, b = item.span(1)
                         if item.end() <= right and not (a < hi and lo < b):
-                            value = " ".join(item[1].casefold().split())
-                            values.add(vocabulary[value] if vocabulary else value)
+                            # Full-suffix reference: no bounded regex endpos.
+                            value = context._cue_value(text, item, population=vocabulary is not None)
+                            if value is not None:
+                                values.add(value)
                     expected.append(next(iter(values)) if len(values) == 1 else None)
                 self.assertEqual(context.explicit_context(text, left, right, lo, hi), tuple(expected))
 
