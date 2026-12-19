@@ -20,3 +20,23 @@ The implementation uses ordinary Python/JavaScript, not these packages or their 
 ## Limits and next acceptance gate
 
 Other dependency types and the old sequential workflow retain their existing contracts. This is not 12-Agent projection, generic artifact retrieval, durable successor lineage, model-driven calls, or background execution. The next gate is measured provider A/B quality on the same pinned source and model, then role-specific review for additional dependency types. See [TOKEN_BENCHMARK.md](TOKEN_BENCHMARK.md).
+
+## Exact duplicate Native Search excerpts in role-context handoffs
+
+When the same saved excerpt ID, source identity, body digest, URL, title and
+verbatim text occur in more than one approved Native Search checkpoint,
+the first selected dependency supplies the text. Later dependencies keep their
+task/agent context and reference that exact citation in `duplicate_citations`.
+A repeated citation is not another source. Distinct IDs and their text remain
+separate, conflicting evidence under one ID still blocks the projection, and
+a genuinely empty selected Native Search checkpoint is not treated as a repeat.
+Full checkpoints and exact approval remain unchanged.
+
+In a local paired fixture with three selected checkpoints returning the same
+three Vietnamese excerpts, the request message decreased from 10,099 to 4,587
+UTF-8 bytes (7,797 to 3,797 UTF-16 code units). A separate SQLite Harness fixture
+reproduced the old 6,000-unit budget failure and completed after the fix with
+one mock model call, no additional search, and the same three complete excerpts.
+240 no-duplicate comparisons were byte-identical; 180 duplicate cases retained
+all unique citations and pointers. These are synthetic measurements, not
+provider token usage, live output quality, or a new input allowance.
