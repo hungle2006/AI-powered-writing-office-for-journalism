@@ -1,6 +1,7 @@
 """Tests import the real pinned SDK but perform no provider calls."""
 
 import os
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -8,6 +9,21 @@ import modal_browser_pair as pair
 
 
 class ModalBrowserPair(unittest.TestCase):
+    def test_build_commands_have_a_finite_budget_and_do_not_repeat_after_failure(self):
+        with patch("subprocess.run") as proc:
+            pair._install_chromium(pair.PLAYWRIGHT_VERSION)
+        checks=[call.kwargs for call in proc.call_args_list]
+        self.assertEqual([opts["timeout"] for opts in checks],[75,155])
+        self.assertLess(sum(opts["timeout"] for opts in checks),pair.BUILD_STEP_TIMEOUT_S)
+        self.assertTrue(all(opts["check"] and opts["stdin"]==subprocess.DEVNULL for opts in checks))
+        self.assertIn("playwright==1.52.0",proc.call_args_list[0].args[0])
+        self.assertEqual(proc.call_args_list[1].args[0][-3:],["install","--with-deps","chromium"])
+        for error in (subprocess.TimeoutExpired(["fixture"],75),subprocess.CalledProcessError(1,["fixture"])):
+            with patch("subprocess.run",side_effect=error) as failure:
+                with self.assertRaises(type(error)):
+                    pair._install_chromium(pair.PLAYWRIGHT_VERSION)
+                self.assertEqual(failure.call_count,1)
+
     def test_distinct_private_apps_use_same_bounded_cpu_profile(self):
         self.assertEqual((pair.app_01.name, pair.app_02.name), ("office-browser-01", "office-browser-02"))
         self.assertIs(pair.probe_01.app, pair.app_01)

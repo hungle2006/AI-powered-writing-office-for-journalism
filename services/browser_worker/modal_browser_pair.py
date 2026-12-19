@@ -5,17 +5,19 @@ from pathlib import Path
 import modal
 
 from browser_fixture import render_inline_fixture
+from modal_browser_build import BUILD_STEP_TIMEOUT_S, PLAYWRIGHT_VERSION, _install_chromium
 
 PROJECT_DIR = Path(__file__).resolve().parent
-PLAYWRIGHT_VERSION = "1.52.0"
-
-# Bake only the two reviewed modules. Do not mount the repository, home,
+# Bake only the three reviewed modules. Do not mount the repository, home,
 # credentials, research data, or a volume into either function.
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install(f"playwright=={PLAYWRIGHT_VERSION}")
-    .env({"PLAYWRIGHT_BROWSERS_PATH": "/ms-playwright"})
-    .run_commands("python -m playwright install --with-deps chromium")
+    .env({"PLAYWRIGHT_BROWSERS_PATH": "/ms-playwright", "PYTHONPATH": "/root"})
+    .add_local_file(PROJECT_DIR / "modal_browser_build.py", "/root/modal_browser_build.py", copy=True)
+    # This bounds the install function, not the registry import, queue,
+    # deployment, or total bill. The operator preflight still checks those.
+    .run_function(_install_chromium, args=(PLAYWRIGHT_VERSION,), cpu=1.0, memory=1024,
+                  timeout=BUILD_STEP_TIMEOUT_S, include_source=False)
     .add_local_file(PROJECT_DIR / "browser_fixture.py", "/root/browser_fixture.py", copy=True)
     .add_local_file(PROJECT_DIR / "modal_browser_pair.py", "/root/modal_browser_pair.py", copy=True)
 )
