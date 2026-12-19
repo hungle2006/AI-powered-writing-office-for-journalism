@@ -141,7 +141,7 @@ import {freeRuntimeRows} from './public/harness-state.mjs';
 test('Free Only configuration rows never infer platform health or paid fallback',()=>{
  const live=freeRuntimeRows({enabled:true,render_arxiv:true,background_model_primary_only:true,modalEnabled:true});
  const unknown=freeRuntimeRows({enabled:'true',render_arxiv:1,background_model_primary_only:'yes'});
- assert.equal(live.length,8);
+ assert.equal(live.length,9);
  assert.match(live[0].state,/Đã bật điều phối/);
  assert.match(live[0].detail,/cần duyệt/);
  assert.match(live[1].state,/Đã cấu hình/);
@@ -166,4 +166,14 @@ test('maintenance is distinct and cannot look like provider health',()=>{
  const modal=freeRuntimeRows({modal_maintenance:true,modalEnabled:true}).find(row=>row.label==='Modal Jeeves');
  assert.equal(modal.state,'Đang bảo trì');
  assert.match(modal.detail,/Không gọi/);
+});
+
+test('Modal Browser Workers are distinct from Jeeves and never inferred active',()=>{
+ for(const catalogue of [{}, {modal_maintenance:true,modalEnabled:true,modal_browser_ready:true}]){
+  const rows=freeRuntimeRows(catalogue,{modalStatus:'ready',modalEnabled:true});
+  const browser=rows.find(row=>row.label==='Modal · 2 Browser Worker');
+  assert.equal(browser?.state,'Chưa nối vào Harness');
+  assert.match(browser.detail,/Không định tuyến/);
+  assert.notEqual(rows.find(row=>row.label==='Modal Jeeves').state,browser.state);
+ }
 });

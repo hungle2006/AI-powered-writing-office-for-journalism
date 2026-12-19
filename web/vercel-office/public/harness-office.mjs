@@ -3,7 +3,7 @@ import {hasCurrentClaim,isExecutionPhase,setOfficeMotion} from './office-harness
 const list=document.getElementById('agents'),drawer=document.getElementById('team-drawer'),panel=document.getElementById('office-panel');
 const section=document.createElement('section');section.className='office-task-panel';section.setAttribute('aria-label','Unified Harness');
 const title=document.createElement('strong'),refresh=document.createElement('button'),status=document.createElement('p'),detail=document.createElement('p'),link=document.createElement('a');
-title.textContent='UNIFIED HARNESS';refresh.textContent='Đọc trạng thái';refresh.type='button';status.setAttribute('role','status');link.href='./harness.html';link.textContent='Kế hoạch và checkpoint →';
+title.textContent='Unified Harness';refresh.textContent='Đọc trạng thái';refresh.type='button';status.setAttribute('role','status');link.href='./harness.html';link.textContent='Kế hoạch và checkpoint →';
 section.append(title,refresh,status,detail,link);document.querySelector('.office-task-panel').after(section);
 const initial='Chưa đọc checkpoint.';
 status.textContent=initial;

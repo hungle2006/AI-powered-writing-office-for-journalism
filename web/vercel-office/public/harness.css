@@ -14,7 +14,7 @@
 .harness-studio{
   --page:#101827;--surface:#172438;--input:#101b2b;--border:#455b76;
   --text:#f0f4fc;--muted:#c0cde1;--accent:#ffb9a4;--focus:#83ece3;--radius:16px;
-  margin:0;min-width:0;color:var(--text);background:radial-gradient(ellipse at 75% 0%,#26324a,var(--page) 56%) fixed;
+  margin:0;min-width:0;color:var(--text);background:linear-gradient(180deg,#121b2e 0%,var(--page) 100%);
   font:16px/1.5 system-ui,-apple-system,sans-serif;color-scheme:dark
 }
 .harness-studio *, .harness-studio *::before, .harness-studio *::after{box-sizing:border-box}

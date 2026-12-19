@@ -165,7 +165,7 @@ function renderMap() {
     if (!edges.length) arrow.classList.add("inactive");
     return arrow;
   });
-  focus.append(element("span", "ĐANG XEM", "eyebrow"), element("strong", current[0]),
+  focus.append(element("span", "Đang xem", "eyebrow"), element("strong", current[0]),
     element("small", current[1].split("/").pop()));
   $("map").replaceChildren(mapLane(incoming, true), arrows[0], focus, arrows[1], mapLane(outgoing, false));
   $("map-limit").textContent = direct.length
@@ -219,7 +219,11 @@ async function load() {
       method:"POST",credentials:"same-origin",cache:"no-store",
       headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"graphify_snapshot"})
     });
-    const data = await res.json();
+    let data;
+    try { data = await res.json(); if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Invalid response"); } catch {
+      if (res.status === 401 || res.status === 403) $("auth").hidden = false;
+      throw Error(res.status === 401 || res.status === 403 ? "Cần đăng nhập" : "Máy chủ chưa trả dữ liệu hợp lệ.");
+    }
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) $("auth").hidden = false;
       throw Error(data.error || "Không tải được Graphify.");

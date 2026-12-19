@@ -953,6 +953,24 @@ class ScientificRuntimeTests(unittest.TestCase):
                           values=x, paired_values=[value + 2 for value in x])
         self.assertEqual((fit["slope"], fit["intercept"], fit["r_squared"]), (1, 2, 1))
 
+    def test_pearson_and_regression_are_stable_across_extreme_scales(self):
+        from math import ldexp
+
+        # Centered moments: Sxx=8, Syy=8/3, Sxy=4 before scaling.
+        for x_exp, y_exp in ((260, 260), (-600, -600), (-600, 0), (0, -600), (0, 0)):
+            for direction in (-1, 1):
+                x = [ldexp(v, x_exp) for v in (2, 4, 6)]
+                y = [direction * ldexp(v, y_exp) for v in (4, 6, 6)]
+                for method in ("pearson", "linear_regression"):
+                    with self.subTest(method=method, x_exp=x_exp, y_exp=y_exp, direction=direction):
+                        result = self.invoke("statistics", method=method, values=x, paired_values=y)
+                        self.assertAlmostEqual(result["pearson_r"], direction * (3/4)**0.5, places=15)
+                        self.assertFalse(result["network_used"])
+                        if method == "linear_regression":
+                            self.assertAlmostEqual(ldexp(result["slope"], x_exp-y_exp), direction/2, places=15)
+                            self.assertAlmostEqual(ldexp(result["intercept"], -y_exp), direction*10/3, places=14)
+                            self.assertAlmostEqual(result["r_squared"], .75, places=15)
+
     def test_pearson_keeps_small_correlation_when_its_square_underflows(self):
         base, delta = 10**16, 2.0**-560
         result = self.invoke("statistics", method="linear_regression",

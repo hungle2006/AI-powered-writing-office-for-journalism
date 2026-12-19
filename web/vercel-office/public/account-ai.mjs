@@ -16,7 +16,7 @@ async function post(data){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),data.action==='ai_account_run'?195000:12000);
  try{
   const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal});
-  const j=await r.json();if(!r.ok)throw Error(j.error||'Cloud chưa sẵn sàng');return j;
+  let j;try{j=await r.json();if(!j||typeof j!=='object'||Array.isArray(j))throw Error('Invalid response')}catch(e){if(e.name==='AbortError')throw e;throw Error('Máy chủ chưa trả dữ liệu hợp lệ.')}if(!r.ok)throw Error(j.error||'Cloud chưa sẵn sàng');return j;
  }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ; có thể kiểm tra trạng thái hoặc chủ động gửi lượt mới.');throw e}
  finally{clearTimeout(timeout)}
 }
