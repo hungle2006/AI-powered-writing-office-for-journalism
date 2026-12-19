@@ -1063,6 +1063,50 @@ class Harness(unittest.TestCase):
   self.assertEqual(self.invocations,[('mia',payload)])
 
 
+ def test_repeated_native_checkpoints_no_longer_overflow_role_context(self):
+  import hashlib
+  from search_gateway import encoded as packet_bytes
+  env={**self.native_env(),'OFFICE_HARNESS_ROLE_CONTEXT_ENABLED':'1'}
+  self.wid=str(uuid.uuid4())
+  def invoke(action,**data):
+   return account.dispatch_account({'action':'ai_account_harness_'+action,
+       'expected_owner':OWNER,'consent':True,'free':True,'workflow_id':self.wid,**data},
+       'fixture',self.bridge,env,lambda:NOW,self.adapter)
+  task_ids=['first','second','third']
+  invoke('create',project_id=PID,project_revision=1,goal='Review repeated checkpoint excerpts',nodes=[
+    *[{'id':key,'role':'sofia','kind':'tool','tool':'native_search','parameters':{
+     'query':'example domain','approved_public_value':'example domain','limit':3}} for key in task_ids],
+    {'id':'draft','role':'mia','kind':'model','deps':task_ids}])
+  packet=self.native_packet()['packet']
+  sample=packet['sources'][0]
+  excerpts=[{**sample,'id':label*64,'evidence_id':'web-'+label*24+'-0',
+       'url':'https://example.org/'+label,'title':'Fixture '+label,
+       'excerpt':'Quan sát mô phỏng. '*34+'Dữ kiện '+label+': CI 95%, −1,25%.'}
+      for label in 'abc']
+  packet['sources']=excerpts
+  with patch('search_gateway.upstream',return_value={'packet':packet,
+       'sha256':hashlib.sha256(packet_bytes(packet)).hexdigest()}) as search:
+   for key in task_ids:
+    p=invoke('preview',task_id=key,version=1)
+    self.assertEqual(invoke('step',task_id=key,version=p['version'],input_sha256=p['input_sha256'])['status'],'completed')
+   p=invoke('preview',task_id='draft',version=1,role_context=True)
+   body=p['preview']['payload']['task']
+   messages=json.JSONDecoder().raw_decode(body[body.index('{'):])[0]
+   self.assertEqual([x['excerpt'] for x in messages['inputs'][0]['data']['indexed_excerpts']],
+                    [row['excerpt'] for row in excerpts])
+   for item in messages['inputs'][1:]:
+    self.assertEqual(item['data']['indexed_excerpts'],[])
+    self.assertEqual(item['data']['duplicate_citations'],['['+row['evidence_id']+']' for row in excerpts])
+   self.assertEqual(p['preview']['context_metrics']['selected_evidence_count'],3)
+   self.assertEqual(search.call_count,3)
+   self.assertEqual(self.invocations,[])
+   self.assertEqual(len(p['preview']['context']['dependencies']),3)
+   self.assertEqual(invoke('step',task_id='draft',version=p['version'],
+                         input_sha256=p['input_sha256'],role_context=True)['status'],'completed')
+   self.assertEqual(self.invocations,[('mia',body)])
+   self.assertEqual(search.call_count,3)
+
+
  def test_tool_advisor_is_single_explicit_free_call_with_no_tool_effect(self):
   from harness_tool_advice import FLAG,TASK
   wid=str(uuid.uuid4())
@@ -2201,6 +2245,36 @@ class RoleContextProjection(unittest.TestCase):
     self.assertEqual(projected['inputs'][1]['data']['mean'],4)
     self.assertEqual(metrics['selected_evidence_count'],1)
     self.assertEqual(json.dumps(context),snapshot)
+
+ def test_role_context_sends_one_exact_excerpt_with_a_pointer_from_other_rounds(self):
+  from copy import deepcopy
+  from harness_profiles import compile_context
+  from harness_contract import encoded
+  one={'task_id':'first','role':'sofia','kind':'tool','tool':'native_search'}
+  two={**one,'task_id':'second'}
+  a={'evidence_id':'web-'+'a'*24+'-0','title':'Nguồn A',
+     'excerpt':'Năm 2024: −1,25%; CI 95%; DOI 10.1234/fixture.',
+     'url':'https://example.org/a','verification':'retrieved_not_fact_verified'}
+  b={**a,'evidence_id':'web-'+'b'*24+'-0','url':'https://example.org/b','title':'Nguồn B'}
+  def result(items):
+   return self.result('native_search',native_search={'schema':'office.harness-native.v1',
+      'packet':{'schema':'office.web-evidence.v1','sources':items}})
+  for role in ROLE_IDS:
+   with self.subTest(role=role):
+    context=self.context(role,[(one,result([a])),(two,result([deepcopy(a),a,b]))])
+    snapshot=encoded(context)
+    out,counts=compile_context(context,[one,two])
+    first,second=out['inputs']
+    self.assertEqual(first['data']['indexed_excerpts'],[{'citation':'['+a['evidence_id']+']',
+       'title':a['title'],'excerpt':a['excerpt']}])
+    self.assertEqual(second['data']['duplicate_citations'],['['+a['evidence_id']+']'])
+    self.assertEqual(second['data']['indexed_excerpts'],[{'citation':'['+b['evidence_id']+']',
+       'title':b['title'],'excerpt':b['excerpt']}])
+    self.assertEqual(out['citation_ids'],[a['evidence_id'],b['evidence_id']])
+    self.assertEqual(counts['selected_evidence_count'],2)
+    self.assertEqual(encoded(context),snapshot)
+  with self.assertRaises(EngineProblem):
+   compile_context(self.context('mia',[(one,result([a])),(two,result([]))]),[one,two])
 
  def test_conflicting_native_artifacts_and_missing_excerpts_block_projection(self):
   from copy import deepcopy
