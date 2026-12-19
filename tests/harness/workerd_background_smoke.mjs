@@ -20,25 +20,28 @@ const local = createRequire(resolve(process.argv[2], 'package.json'));
 assert.equal(local('miniflare/package.json').version, '5.20261208.1');
 const {Miniflare} = local('miniflare');
 const dir=fileURLToPath(new URL('../../backend/cloudflare',import.meta.url));
+const capacitySchema='migration-cloud-resource-budget.sql';
 const names=['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
  'migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
  'migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql',
  'migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-research-runner-claims.sql',
  'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql','migration-ncbi-pmc-lease.sql',
- 'migration-cloud-resource-budget.sql'];
-const statements=JSON.parse(execFileSync('python',['-c',`
+ capacitySchema];
+const migrations=JSON.parse(execFileSync('python',['-c',`
 import json, sqlite3, sys
 from pathlib import Path
-out=[]
+out={}
 for path in sys.argv[1:]:
+    statements=[]
     stmt=''
     for line in Path(path).read_text().splitlines():
         if line.lstrip().startswith('--'): continue
         stmt += line + '\\n'
         if sqlite3.complete_statement(stmt):
-            out.append(' '.join(stmt.splitlines()))
+            statements.append(' '.join(stmt.splitlines()))
             stmt=''
     assert not stmt.strip(), path
+    out[Path(path).name]=statements
 print(json.dumps(out))
 `,...names.map(n=>dir+'/'+n)],{encoding:'utf8'}));
 const owner=randomUUID(),other=randomUUID(),project=randomUUID(),wid=randomUUID(),email='owner@example.invalid';
@@ -70,7 +73,7 @@ let mf;
 try{
  mf=startWorker();
  let db=await mf.getD1Database('DB');
- for(const sql of statements)await db.exec(sql);
+ for(const name of names)for(const sql of migrations[name])await db.exec(sql);
  const q=(s,...params)=>db.prepare(s).bind(...params).run();
  // Exercise the staged helper through the actual local D1 API. These rows
  // are synthetic, isolated, and do not configure any outbound adapter.
@@ -521,9 +524,30 @@ try{
  assert.equal((await recovery('background_claim',unknownClaim)).granted,true);
  await recovery('control',{command:'pause',version:1},now+1);
 
+ // Reapplying the additive schema must retain used quota and replay fences,
+ // including while the serving Worker is rolled back without schema drops.
+ const retainedState=async database=>({
+  pools:(await database.prepare('SELECT * FROM cloud_resource_budget ORDER BY pool_id').all()).results,
+  reservations:(await database.prepare('SELECT * FROM cloud_resource_reservations ORDER BY job_id').all()).results,
+  nodes:(await database.prepare('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? ORDER BY task_id')
+   .bind(owner,recoveryId).all()).results,
+ });
+ const retained=await retainedState(db);
+ assert.ok(retained.pools.some(row=>row.pool_id==='appwrite-org-fixture'));
+ assert.ok(retained.reservations.some(row=>row.dispatch_granted_at_s!==null));
+ assert.ok(retained.reservations.some(row=>row.cleanup_receipt_sha256!==null));
+ assert.ok(retained.nodes.some(row=>row.task_id==='saved'&&row.result_json));
+ assert.ok(retained.nodes.some(row=>row.task_id==='unknown'&&row.lease===unknownClaim.lease));
+ for(let i=0;i<2;i++){
+  for(const sql of migrations[capacitySchema])await db.exec(sql);
+  assert.deepEqual(await retainedState(db),retained);
+ }
+
  await mf.dispose();
  mf=startWorker();
  db=await mf.getD1Database('DB');
+ assert.deepEqual(await retainedState(db),retained);
+ console.log('PASS existing quota, dispatch/cleanup receipts and workflow checkpoint survive additive migration replay and Worker restart');
  assert.deepEqual(await runnerClaim(secondToken),{claimed:false},'Worker restart must not lose the dispatch guard');
  assert.deepEqual((await journalCall('get',secondToken)).checkpoint,{...reopenedUnknown,dispatch_state:'run_known',upstream_run_id:42});
  assert.deepEqual(await recoverRunner(),{checkpoint:{dispatch_state:'run_known',upstream_run_id:42,
