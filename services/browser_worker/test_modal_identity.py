@@ -2,7 +2,7 @@ from datetime import datetime
 from subprocess import CompletedProcess, TimeoutExpired
 import unittest
 
-from modal_identity import check_pair
+from modal_identity import check_configured_secondary, check_independent_slot, check_pair
 
 
 def verify_pair(*args, **kwargs):
@@ -38,6 +38,49 @@ def fake(records, *, calls=None):
 
 
 class ModalIdentityTests(unittest.TestCase):
+    def test_independent_slot_looks_up_only_its_pinned_pair(self):
+        class Source(dict):
+            def get(self, key, default=None):
+                self_key = ("MODAL_TOKEN_ID_02", "MODAL_TOKEN_SECRET_02")
+                assert key in self_key, "unselected credential was read"
+                return super().get(key, default)
+
+        args = dict(expected_slug="secondary-fixture", expected_id="workspace-y",
+                    not_before=CUTOFF, now=NOW)
+        second = PAIRS["MODAL_TOKEN_ID_02"]
+        records = {second: {"replace": [("hungle2006 (workspace-x)", "secondary-fixture (workspace-y)")]}}
+        calls = []
+        run = fake(records, calls=calls)
+        self.assertEqual(check_independent_slot(Source(PAIRS), "02", **args, run=run), "verified")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(check_independent_slot(Source(PAIRS), "02", **{**args, "expected_id": "workspace-z"}, run=run),
+                         "workspace_not_expected_02")
+        self.assertEqual(len(calls), 2)
+        for bad in ({"expected_slug": "hungle2006"}, {"expected_id": ""}, {"expected_slug": "https://invalid"}):
+            self.assertEqual(check_independent_slot(Source(PAIRS), "02", **{**args, **bad}, run=run),
+                             "invalid_independent_pin")
+        self.assertEqual(len(calls), 2)
+
+    def test_configured_secondary_is_slug_only_and_has_no_primary_secret_access(self):
+        class Source(dict):
+            def get(self, key, default=None):
+                assert key in {"MODAL_TARGET_02", "MODAL_TOKEN_ID_02", "MODAL_TOKEN_SECRET_02"}
+                return super().get(key, default)
+
+        source = Source({**PAIRS, "MODAL_TARGET_02": "secondary-fixture/main"})
+        second = PAIRS["MODAL_TOKEN_ID_02"]
+        records = {second: {"replace": [("hungle2006 (workspace-x)", "secondary-fixture (workspace-y)")]}}
+        calls = []
+        run = fake(records, calls=calls)
+        self.assertEqual(check_configured_secondary(source, CUTOFF, NOW, run=run), "secondary_target_slug_verified")
+        self.assertEqual(len(calls), 1)
+        for target in ("", "hungle2006/main", "secondary-fixture/other", "https://modal.com/apps/secondary-fixture/main"):
+            self.assertEqual(check_configured_secondary(Source({**source, "MODAL_TARGET_02": target}), CUTOFF, NOW, run=run),
+                             "invalid_secondary_target")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(check_configured_secondary(source, CUTOFF, NOW, run=fake({}, calls=calls)),
+                         "workspace_not_expected_02")
+
     def test_pair_matches_distinct_tokens_and_one_workspace(self):
         calls = []
         self.assertTrue(verify_pair(PAIRS, CUTOFF, NOW, run=fake({}, calls=calls)))

@@ -1,6 +1,14 @@
 name: Modal pair identity (read-only)
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Read-only identity scope
+        type: choice
+        default: shared_pair
+        options:
+          - shared_pair
+          - secondary_target
 permissions:
   contents: read
 concurrency:
@@ -30,6 +38,7 @@ jobs:
           --index-url https://pypi.org/simple --only-binary=:all: --no-deps --require-hashes
           -r services/browser_worker/requirements-modal-identity.lock
       - name: Check only token identity and rotation
+        if: inputs.mode == 'shared_pair'
         shell: bash
         env:
           MODAL_TOKEN_ID_01: ${{ secrets.MODAL_TOKEN_ID_01 }}
@@ -42,3 +51,16 @@ jobs:
             exit 2
           fi
           python -I services/browser_worker/modal_identity.py --not-before 2026-12-19T03:00:00Z
+      - name: Check only the independently configured slot 02 slug
+        if: inputs.mode == 'secondary_target'
+        shell: bash
+        env:
+          MODAL_TARGET_02: ${{ vars.MODAL_TARGET_02 }}
+          MODAL_TOKEN_ID_02: ${{ secrets.MODAL_TOKEN_ID_02 }}
+          MODAL_TOKEN_SECRET_02: ${{ secrets.MODAL_TOKEN_SECRET_02 }}
+        run: |
+          if [[ "$(date -u +%s)" -ge "$(date -u -d '2026-12-20T13:40:00Z' +%s)" ]]; then
+            echo 'HELD: verification window expired.'
+            exit 2
+          fi
+          python -I services/browser_worker/modal_identity.py --not-before 2026-12-19T03:00:00Z --secondary-target-only
