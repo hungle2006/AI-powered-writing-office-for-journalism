@@ -29,14 +29,14 @@ DENOMINATOR = re.compile(
 )
 
 
-# A range or an uncertainty does not establish an exact sample count.
-# Test the unchanged source suffix, even when it extends beyond the cue window.
-_GAP = r"[ \t\u00a0\u202f]"
+# A range, fraction, uncertainty, or formatted number does not establish an
+# exact integer cue. Test the real suffix even beyond the local cue window;
+# e.g. we must never infer sample size 1 from "1 000". Do not normalize it.
+_GAP = r"[ \t\u00a0\u2009\u202f]"
 _COUNT_CONTINUATION = re.compile(
-    rf"(?:{_GAP}*(?:[-−‐‑–—±]|\+/-){_GAP}*|{_GAP}+(?:to|through|đến|tới){_GAP}+)"
-    r"[+−-]?(?:[0-9]|\.[0-9])", re.I,
+    rf"(?:(?:{_GAP}*(?:[-−‐‑–—±/⁄∕]|\+/-){_GAP}*|{_GAP}+(?:to|through|đến|tới){_GAP}+)"
+    rf"[+−-]?(?:[0-9]|\.[0-9])|{_GAP}+[0-9]|['’][0-9]|{_GAP}*[%‰‱])", re.I,
 )
-
 
 def _cue_value(text, match, *, population):
     value = " ".join(match[1].casefold().split())
