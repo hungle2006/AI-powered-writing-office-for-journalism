@@ -524,7 +524,7 @@ try{
   review.result.scientific.citation_audit={warning_lines:1,warnings:[{line:1,reasons:['numeric_line_without_source_id']}]};
   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await waitForHarness();
   await page.locator('#hr-nodes li').filter({hasText:'Eva'}).getByRole('button',{name:'Xem checkpoint'}).click();
-  await page.getByRole('button',{name:'Mở bảy cổng chất lượng và bản vá theo đoạn'}).click();
+  await page.getByRole('button',{name:'Mở bảy cổng chất lượng',exact:true}).click();
   const quality=page.getByRole('heading',{name:'Bảy cổng chất lượng'}).locator('..');
   const beforeGateJump=calls.length;
   await quality.getByRole('button',{name:'Đến vấn đề',exact:true}).press('Enter');
@@ -566,7 +566,7 @@ try{
   await page.locator('#hr-nodes li').filter({hasText:'Emma'}).getByRole('button',{name:'Xem checkpoint'}).click();
   const draftDownload=page.getByRole('button',{name:'Tải Markdown (.md)',exact:true});
   assert.equal(await draftDownload.count(),0);
-  await page.getByRole('button',{name:'Mở bảy cổng chất lượng và bản vá theo đoạn'}).click();
+  await page.getByRole('button',{name:'Mở bảy cổng chất lượng',exact:true}).click();
   await draftDownload.waitFor();
   assert.equal(await draftDownload.isDisabled(),true);
   const beforeLocalDownload=calls.length;
@@ -578,6 +578,22 @@ try{
   assert.equal(calls.length,beforeLocalDownload);
   await page.locator('#hr-nodes li').filter({hasText:'Eva'}).getByRole('button',{name:'Xem checkpoint'}).click();
   assert.equal(await draftDownload.count(),0);
+  for(const mode of ['paused','cancelled','expired']){
+   wf={...wf,version:wf.version+1,control:mode==='expired'?'queued':mode,state:mode==='expired'?'completed':mode,
+    execution_policy:{...wf.execution_policy,expired:mode==='expired'}};
+   await page.goto(origin+'/harness.html?workflow='+wf.workflow_id);await waitForHarness();
+   await page.locator('#hr-nodes li').filter({hasText:'Emma'}).getByRole('button',{name:'Xem checkpoint'}).click();
+   const readCount=calls.length;
+   await page.getByRole('button',{name:'Mở bảy cổng chất lượng',exact:true}).click();
+   await page.getByText('Chỉ đọc. Workflow không nhận bước sửa mới; kết quả đã lưu vẫn xem được.',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'Lưu bước sửa vào Harness'}).count(),0);
+   assert.equal(await draftDownload.isDisabled(),true);
+   await page.getByLabel('Tôi đã xem bản sửa và muốn tải bản nháp.').check();
+   const [archivedFile]=await Promise.all([page.waitForEvent('download'),draftDownload.click()]);
+   assert.equal(await readFile(await archivedFile.path(),'utf8'),revisedText);
+   assert.deepEqual(calls.slice(readCount).map(d=>d.action),['ai_account_harness_quality']);
+   assert.equal(await draftDownload.isDisabled(),true);
+  }
   repairEnabled=false;
   // This is one distinct approval for a model suggestion, not for the suggested tool.
   adviceEnabled=true;

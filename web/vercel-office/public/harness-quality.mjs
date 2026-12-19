@@ -1,6 +1,15 @@
 // Owner review of server-bound issues and paragraph scope in the existing desk.
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const choose=(host,text,value)=>{const label=el('label',undefined,'hr-quality-choice'),input=el('input');input.type='checkbox';input.value=value;label.append(input,el('span',text));host.append(label);return input;};
+export function createQualityAccess(shown,node,session,live,connected){
+ const matches=({current,owner})=>!!owner&&owner===session&&connected()&&
+  current?.workflow_id===shown.workflow_id&&current.version===shown.version&&
+  current.nodes.some(n=>n.task_id===node.task_id&&n.version===node.version&&n.state==='completed');
+ return {read:()=>matches(live()),write:()=>{
+  const state=live();
+  return matches(state)&&!state.controlBusy&&state.current.control==='queued'&&!state.current.execution_policy?.expired;
+ }};
+}
 export function renderExcerptChoices(host,report,save){
  const root=el('section',undefined,'hr-quality'),inputs=[];
  root.append(el('h3','Chọn nguyên đoạn nguồn cho model'),el('p','Chọn tối đa 4 đoạn liên quan. Checkpoint nguồn giữ nguyên đầy đủ; chỉ những đoạn được chọn sẽ vào ngữ cảnh model. Chưa gọi AI.'));
@@ -60,20 +69,21 @@ function issueEvidence(refs,targets,aliases){
  }
  return details;
 }
-export function renderQuality(host,report,actions){
+export function renderQuality(host,report,actions,{readOnly=false}={}){
  const root=el('section',undefined,'hr-quality'),status=el('p','Chưa phê duyệt xuất bản. Khớp đoạn trích không xác minh ý nghĩa khoa học.');
  root.append(el('h3','Bảy cổng chất lượng'),status);
  const gates=el('ul',undefined,'hr-quality-gates');
  root.append(gates);
- root.append(el('h3','Chọn vấn đề cần sửa'));
+ root.append(el('h3',readOnly?'Vấn đề đã ghi nhận':'Chọn vấn đề cần sửa'));
  const issues=el('div'),issueInputs=[],targets=new Map(),aliases=new Map(),issueRows=[],issueTargets=new Map();
  for(const row of report.quality.issues){
-  const box=el('div'),input=choose(box,row.severity+' · '+row.assigned_agent+' · '+row.reason+' · dòng '+row.line+' · '+(row.paragraph_id||'chưa định vị'),row.issue_id);
-  input.disabled=!row.paragraph_id;
-  if(input.disabled){box.tabIndex=-1;box.setAttribute('role','group');box.setAttribute('aria-label',row.reason+' · dòng '+row.line);}
-  issueTargets.set(row.issue_id,input.disabled?box:input);
+  const box=el('div'),text=row.severity+' · '+row.assigned_agent+' · '+row.reason+' · dòng '+row.line+' · '+(row.paragraph_id||'chưa định vị');
+  const input=readOnly?null:choose(box,text,row.issue_id);
+  if(input){input.disabled=!row.paragraph_id;issueInputs.push(input);}
+  else box.append(el('p',text));
+  if(!input||input.disabled){box.tabIndex=-1;box.setAttribute('role','group');box.setAttribute('aria-label',row.reason+' · dòng '+row.line);}
+  issueTargets.set(row.issue_id,input&&!input.disabled?input:box);
   issues.append(box);
-  issueInputs.push(input);
   issueRows.push({row,box});
  }
  for(const g of report.quality.gates){
@@ -89,8 +99,8 @@ export function renderQuality(host,report,actions){
   gates.append(item);
  }
  root.append(issues);
- if(!issueInputs.length)root.append(el('p','Chưa có vấn đề định vị được để tạo bản vá. Những mục cần người duyệt vẫn giữ nguyên.'));
- root.append(el('h3','Chọn bằng chứng đã lưu'));
+ if(!issueRows.length)root.append(el('p','Chưa có vấn đề định vị được để tạo bản vá. Những mục cần người duyệt vẫn giữ nguyên.'));
+ root.append(el('h3',readOnly?'Bằng chứng đã lưu':'Chọn bằng chứng đã lưu'));
  const evidence=el('div'),evidenceInputs=[];
  for(const row of report.evidence_packet.items){
   const details=el('details'),summary=el('summary',row.title||row.evidence_id),target={details,summary};
@@ -98,13 +108,17 @@ export function renderQuality(host,report,actions){
   if(row.source_id&&!row.selection)aliases.set(row.source_id,aliases.has(row.source_id)?null:target);
   details.append(summary,el('pre',row.excerpt,'hr-quality-excerpt'),el('small','SHA đoạn trích: '+row.excerpt_sha256+' · DOI: '+(row.doi||'chưa có')+' · nghĩa khoa học: chưa kiểm tra'));
   evidence.append(details);
-  evidenceInputs.push(choose(evidence,'Dùng đoạn trích '+row.evidence_id,row.evidence_id));
+  if(!readOnly)evidenceInputs.push(choose(evidence,'Dùng đoạn trích '+row.evidence_id,row.evidence_id));
  }
  for(const {row,box} of issueRows){
   const detail=issueEvidence(row.evidence_references,targets,aliases);
   if(detail)box.append(detail);
  }
  root.append(evidence);
+ if(readOnly){
+  root.append(el('p','Chỉ đọc. Workflow không nhận bước sửa mới; kết quả đã lưu vẫn xem được.'));
+  host.append(root);return root;
+ }
  const label=el('label','Người sửa '),agent=el('select');for(const name of ['mia','emma'])agent.add(new Option(name.charAt(0).toUpperCase()+name.slice(1),name));label.append(agent);root.append(label);
  const preview=el('button','Xem phạm vi bản vá'),out=el('div'),consent=choose(root,'Tôi duyệt đúng các đoạn và bằng chứng đang hiển thị để lưu bước sửa; chưa gọi AI.','approved'),save=el('button','Lưu bước sửa vào Harness');preview.type=save.type='button';save.disabled=true;consent.disabled=true;
  let receipt=null;
@@ -115,7 +129,9 @@ export function renderQuality(host,report,actions){
   if(!actions.valid())throw Error('Checkpoint đã thay đổi. Mở lại kết quả.');
   const selected=issueInputs.filter(x=>x.checked).map(x=>x.value),rows=report.quality.issues.filter(x=>selected.includes(x.issue_id));
   const data={review_id:report.review_id,agent_id:agent.value,issue_ids:selected,paragraph_ids:[...new Set(rows.map(x=>x.paragraph_id))],evidence_ids:evidenceInputs.filter(x=>x.checked).map(x=>x.value)};
-  receipt={...await actions.preview(data),data};
+  const scoped=await actions.preview(data);
+  if(!actions.valid())throw Error('Checkpoint đã thay đổi. Mở lại kết quả.');
+  receipt={...scoped,data};
   for(const p of receipt.scope.paragraphs)out.append(el('h4',p.paragraph_id+' · SHA '+p.sha256),el('pre',p.text,'hr-quality-excerpt'));
   out.append(el('p','SHA bản nháp: '+receipt.scope.expected_draft_sha256),el('p','Sau khi lưu, dùng Xem trước và duyệt bước như các bước khác. Bản gốc được giữ nguyên; nội dung ngoài đoạn đã duyệt phải giữ nguyên.'));
   consent.disabled=false;

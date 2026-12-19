@@ -25,8 +25,13 @@ NUMBER = re.compile(r"\d")
 # Do not assume dot/comma conventions or convert numeric values between units.
 # Leading-dot decimals are literal spellings, not aliases for zero-prefixed
 # values. Don't recover them from inside identifiers or other numeric tokens.
+# Match a complete e/E exponent before the ordinary decimal alternatives.
+# If a malformed exponent fails its suffix check, do not recover its digits
+# as a separate scalar (for example, "6.5" from "1e-6.5").
 VALUE = re.compile(
-    r"(?:(?<![\w.,])[+−-]?\d+(?:[.,/]\d+)*|(?<![\w.,/+−-])[+−-]?\.\d+)"
+    r"(?<!\d[eE][+−-])(?:"
+    r"(?<![\w.,/])[+−-]?(?:\d+(?:[.,]\d+)?|\.\d+)[eE][+−-]?\d+"
+    r"|(?<![\w.,])[+−-]?\d+(?:[.,/]\d+)*|(?<![\w.,/+−-])[+−-]?\.\d+)"
     r"(?:[ \u00a0]*%)?(?![\w]|[.,/]\d)"
 )
 LIST_PREFIX = re.compile(r"^\s*\d+[.)]\s+")
@@ -122,47 +127,108 @@ def _literal_reference_mask(line, references):
     return "".join((*parts, line[cursor:])) if parts else line
 
 
-def review_lines(draft, *, references=SOURCE_REF):
-    fence = None
+# Cross-line inline spans are supported within ordinary prose only. Existing
+# lines with block syntax keep the previous single-line treatment.
+BLOCK_BOUNDARY = re.compile(
+    r"^(?: {4}| {0,3}\t| {0,3}(?:[>|<]|"
+    r"[-+*](?:[ \t]|$)|[0-9]{1,9}[.)](?:[ \t]|$)|"
+    r"(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$|"
+    r"(?:=+|-+)[ \t]*$|\[[^\]\n]+\]:))"
+)
+
+
+def _review_paragraph(lines, references, bibliography):
+    if len(lines) == 1:
+        number, line = lines[0]
+        yield number, _literal_reference_mask(line, references), bibliography
+    elif lines:
+        # Only labels are replaced, with same-length spaces; split back into
+        # the original physical lines so offsets, attribution and receipts stay
+        # anchored to the manuscript instead of to normalized Markdown.
+        block = _literal_reference_mask("\n".join(line for _, line in lines), references)
+        for (number, _), masked in zip(lines, block.split("\n"), strict=True):
+            yield number, masked, bibliography
+
+
+ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*)|$)")
+CLOSING_HEADING = re.compile(r"[ \t]+#+[ \t]*$")
+BIBLIOGRAPHY_TITLES = frozenset({
+    "references", "bibliography", "tài liệu tham khảo", "danh mục tài liệu tham khảo",
+    "tài liệu nguồn",  # Iris's existing generated section heading.
+})
+
+
+def _scoped_review_lines(draft, references):
+    fence = bibliography_level = None
+    paragraph = []
     for line_number, line in enumerate(draft.splitlines(), 1):
         marker = FENCE.match(line)
         if fence:
             if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
                 fence = None
             continue
-        if marker:
-            fence = marker[1]
-            continue
-        if line.strip() and not re.match(r"^\s*#{1,6}\s", line):
-            yield line_number, _literal_reference_mask(line, references)
+        heading = ATX_HEADING.match(line)
+        prose = bool(line.strip()) and not (heading or re.match(r"^\s*#{1,6}\s", line))
+        bibliography = bibliography_level is not None
+        if marker or not prose or BLOCK_BOUNDARY.match(line):
+            yield from _review_paragraph(paragraph, references, bibliography)
+            paragraph.clear()
+            if marker:
+                fence = marker[1]
+            elif heading:
+                level = len(heading[1])
+                content = CLOSING_HEADING.sub("", heading[2] or "")
+                title = " ".join(content.split()).rstrip(":：").rstrip().casefold()
+                if bibliography and level <= bibliography_level:
+                    bibliography_level = None
+                if bibliography_level is None and title in BIBLIOGRAPHY_TITLES:
+                    bibliography_level = level
+            elif prose:
+                yield line_number, _literal_reference_mask(line, references), bibliography
+        else:
+            paragraph.append((line_number, line))
+    yield from _review_paragraph(paragraph, references, bibliography_level is not None)
+
+
+def review_lines(draft, *, references=SOURCE_REF):
+    """Yield only potential claim text, with original physical lines and offsets."""
+    for line_number, line, bibliography in _scoped_review_lines(draft, references):
+        if not bibliography:
+            yield line_number, line
+
 
 def source_reference_checks(draft, known_ids, *, references=SOURCE_REF):
-    """Summarize labels from exactly the prose inspected by claim review."""
-    refs = {ident for _, line in review_lines(draft, references=references)
-            for ident in reference_ids(line, references)}
+    """A bibliography can contain unknown labels but cannot support body claims."""
     known = set(known_ids)
-    return {"unknown_source_ids": sorted(refs - known),
-            "source_reference_present": bool(refs & known)}
+    unknown, present = set(), False
+    for _, line, bibliography in _scoped_review_lines(draft, references):
+        for ident in reference_ids(line, references):
+            if ident not in known:
+                unknown.add(ident)
+            elif not bibliography:
+                present = True
+    return {"unknown_source_ids": sorted(unknown), "source_reference_present": present}
 
 
 def citation_audit(draft, sources, *, references=SOURCE_REF):
     known, conflicts = source_text_index(sources)
     warnings, count = [], 0
-    for line_number, line in review_lines(draft, references=references):
+    for line_number, line, bibliography in _scoped_review_lines(draft, references):
         refs = set(reference_ids(line, references))
         reasons = []
         if refs - known.keys():
             reasons.append("unknown_source_id")
         if refs & conflicts:
             reasons.append("conflicting_source_identity")
-        if any(not known[ref].strip() for ref in (refs & known.keys()) - conflicts):
-            reasons.append("source_missing_excerpt")
-        if not refs:
-            if NUMBER.search(LIST_PREFIX.sub("", line)):
-                reasons.append("numeric_line_without_source_id")
-        elif any(not references.search(clause) and VALUE.search(clause)
-                 for _, clause in citation_clauses(line, references)):
-            reasons.append("numeric_clause_without_source_id")
+        if not bibliography:
+            if any(not known[ref].strip() for ref in (refs & known.keys()) - conflicts):
+                reasons.append("source_missing_excerpt")
+            if not refs:
+                if NUMBER.search(LIST_PREFIX.sub("", line)):
+                    reasons.append("numeric_line_without_source_id")
+            elif any(not references.search(clause) and VALUE.search(clause)
+                     for _, clause in citation_clauses(line, references)):
+                reasons.append("numeric_clause_without_source_id")
         if reasons:
             count += 1
             if len(warnings) < 30:

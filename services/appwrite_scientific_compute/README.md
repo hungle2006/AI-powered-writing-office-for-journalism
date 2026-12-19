@@ -15,10 +15,10 @@ The offline suite also runs the extracted archive in a fresh Python interpreter
 without checkout imports or site packages. All ten signed fixtures go through
 the packaged Function entrypoint; canonical bytes, source fixture and result
 hashes, and `no-store` are compared against local results. The test rejects
-network socket creation. For main `9fd8fbdf238ac731312d5f734d51007011957c45`,
-the local Python 3.12.16 build produced two byte-identical 17,344-byte
+network socket creation. For main `c864d4c392dbd4435e50d4a4065a425c00d580a1`,
+the local Python 3.12.16 build produced two byte-identical 17,953-byte
 archives; SHA-256:
-`66c496cb7421efc0531fbcf40e0d3e22934ed55922ba9f6438cc4db0caf32c0a`.
+`702c6e83223eb15fdd3b0dbd4454e3cbe26b05b0ab5f3b18a01813e7a76e881e`.
 This is package-level verification; it does not prove Appwrite execution,
 forwarded headers, quota, or enablement.
 

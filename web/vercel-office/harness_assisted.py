@@ -11,6 +11,7 @@ from scientific_runtime import EngineProblem, doi
 from scientific_fulltext import identifier as pmc_identifier
 from ncbi_pmc_oai import DESTINATION as PMC_DESTINATION
 from harness_citations import evidence_for_draft, review_draft
+from harness_native import saved_excerpt_keys
 from harness_tool_advice import TASK as ADVICE_TASK
 
 SCHEMA = 'office.harness-assisted.v1'
@@ -312,12 +313,26 @@ def observe(wf):
                         and params.get('pmc_provider') == 'ncbi'
                         and params.get('approved_destination') == PMC_DESTINATION)):
                 linked_followups.append(by_id[followup_id])
+    provenance_conflict = False
+    if bounded:
+        saved_nodes = {node['task_id']:node for node in wf['nodes']}
+        for followup in linked_followups:
+            if followup['tool'] != 'native_search' or followup['state'] != 'completed':
+                continue
+            original = saved_excerpt_keys(saved_nodes[first_id])
+            later = saved_excerpt_keys(saved_nodes[followup['task_id']])
+            if original and later:
+                if any(ident in original and original[ident] != value for ident, value in later.items()):
+                    followup['missing'].append('conflicting_indexed_excerpt')
+                    provenance_conflict = True
+                elif later.keys() <= original.keys():
+                    followup['missing'].append('repeated_indexed_excerpt')
     viable_followup = any(
         set(gaps) <= {first_id, followup['task_id']} and (
             followup['state'] in ('queued', 'waiting_dependency', 'waiting_approval') or
             any(o['state'] == 'completed' and o['task_id'] not in gaps for o in (first, followup))
         ) for followup in linked_followups)
-    action = ('pause' if wf['control'] != 'queued' or (wf.get('execution_policy') or {}).get('expired') or
+    action = ('pause' if provenance_conflict or wf['control'] != 'queued' or (wf.get('execution_policy') or {}).get('expired') or
               any(o['state'] in ('failed', 'retryable_error') for o in observations) else
               'evaluate_result' if any(o['state'] in ACTIVE for o in observations) else
               'propose_plan_update' if gaps and not viable_followup else

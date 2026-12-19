@@ -308,6 +308,8 @@ def dispatch(d,owner,token,bridge,env,clock,adapter,account,*,background=False):
   require(not background and token is not None,'Scientific revision requires owner session',403)
   wf=call('ai_workflow_runtime_get',workflow_id=wid)['workflow']
   if action=='quality':return factory.review_snapshot(wf,d.get('review_id'))
+  require(wf.get('control')=='queued' and (wf.get('execution_policy') or {}).get('expired') is not True,
+          'Workflow is read-only; a new paragraph revision is unavailable',409)
   require(call('ai_workflow_runtime_capabilities').get('revision_protocol')==revisions.SCHEMA,
           'Scoped revision is not enabled on the Worker',503)
   receipt=factory.revision_scope(wf,d);sha=digest(receipt)

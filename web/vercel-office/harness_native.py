@@ -48,3 +48,29 @@ def execute(owner, parameters, token, bridge, account, env):
             'packet': response['packet'], 'sha256': response['sha256'],
             'scope': 'approved indexed public snapshots only; not a whole-web search',
             'verification': 'retrieved_not_fact_verified', 'llm_calls': 0, 'ai_tokens': 0}
+
+
+def saved_excerpt_keys(node):
+    """Validated saved identities only; never read an index or external URL."""
+    if node.get('state') != 'completed' or node.get('kind') != 'tool' or node.get('tool') != 'native_search':
+        return None
+    params = (node.get('input') or {}).get('parameters') or {}
+    result = (node.get('result') or {}).get('native_search')
+    if not isinstance(result, dict) or result.get('schema') != 'office.harness-native.v1':
+        return None
+    query, limit = params.get('query'), params.get('limit', 1)
+    if not isinstance(query, str) or type(limit) is not int or not 1 <= limit <= 3:
+        return None
+    try:
+        validated = search_gateway.validate('search_research',
+            {key:result[key] for key in ('packet','sha256')}, {'query':query.strip(),'limit':limit})
+    except (KeyError, ValueError, TypeError, RecursionError):
+        return None
+    keys = {}
+    for row in validated['packet']['sources']:
+        evidence_id = row['evidence_id']
+        value = tuple(row[key] for key in ('id','body_sha256','offset','excerpt','url','title'))
+        if not row['excerpt'].strip() or (evidence_id in keys and keys[evidence_id] != value):
+            return None
+        keys[evidence_id] = value
+    return keys

@@ -39,6 +39,39 @@ class NumericContextTests(unittest.TestCase):
         self.assertEqual(claim["verification_status"], "needs_human_review")
         self.assertIn("explicit_numeric_context_mismatch", claim["reasons"])
 
+    def test_exponent_receipts_keep_complete_value_and_comparator(self):
+        for draft_number, source_number, qualifier in [
+            ("p < 1e-6", "p = 1e-6", {"quantity": "p_value", "comparator": "<"}),
+            ("p hiệu chỉnh ≤ .5E−3", "adjusted p > .5E−3",
+             {"quantity": "adjusted_p_value", "comparator": "≤"}),
+        ]:
+            with self.subTest(draft_number=draft_number):
+                draft = "🙂 Kết quả " + draft_number + " [S1]."
+                source = "Biên bản: " + source_number + "."
+                value = draft_number.split()[-1]
+                row, = numeric_trace(draft, [("S1", "", source)])["items"]
+                self.assertEqual(row["value"], value)
+                self.assertEqual(row["status"], "numeric_context_requires_review")
+                self.assertEqual(row["context_warnings"], ["different_statistical_comparator"])
+                self.assertEqual(row["statistical_qualifier"], qualifier)
+                self.assertEqual(draft[row["column_start"]:row["column_end"]], value)
+                hit, = row["matches"]
+                self.assertEqual(source[hit["value_start"]:hit["value_end"]], value)
+                self.assertEqual(hit["text"], source[hit["start"]:hit["end"]])
+                self.assertEqual(hit["source_sha256"], hashlib.sha256(source.encode()).hexdigest())
+
+    def test_exponent_does_not_use_a_different_value_or_fragment_as_evidence(self):
+        for source in ["Sample contained 6 participants.", "p = 1e-60.",
+                       "p = 1E-6.", "p = 1e-6.5."]:
+            with self.subTest(source=source):
+                row, = numeric_trace("p = 1e-6 [S1].", [("S1", "", source)])["items"]
+                self.assertEqual(row["value"], "1e-6")
+                self.assertEqual(row["status"], "not_found_in_cited_excerpts")
+                self.assertEqual(row["matches"], [])
+        self.assertEqual(list(number_anchors("p = 1e-6.5 or 1e-6suffix.")), [])
+        row, = numeric_trace("Sai số là −.5E+2% [S1].", [("S1", "", "Sai số là −.5E+2%")])["items"]
+        self.assertEqual((row["value"], row["status"]), ("−.5E+2%", "literal_match"))
+
     def test_repeated_outcomes_do_not_hide_cohort_mismatch(self):
         source = "Population: adults, response 20%. Population: children, response 20%."
         row, = numeric_trace("Population: adults, response 20% [S1].", [("S1", "", source)])["items"]
