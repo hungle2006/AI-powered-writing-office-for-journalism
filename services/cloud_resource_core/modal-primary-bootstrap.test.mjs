@@ -93,3 +93,37 @@ test('independent slot uses only its owner-pinned workspace and never borrows qu
     assert.equal(assessIndependent({...isolated,approval:{...approval,nodeId:'modal-01'}}).reason,'exact_slot_approval_required');
     assert.equal(assessIndependent({...isolated,bounds:{...bounds}}).reason,'cost_unbounded');
 });
+
+test('315-second cold build holds; a verified prebuilt image is separately pinned and time-bounded',()=>{
+    const fresh={observedS:100,validUntilS:500};
+    const nowS=100;
+    const operatorPolicy={mode:'two_independent_fixed_slots',crossWorkspaceFallback:false,
+        primary:pin,secondary:{workspaceSlug:'fixture-secondary',workspaceId:'fixture-workspace-02',environment:'main'}};
+    const approval={...pin,...fresh,purpose:'fixed_inline_fixture'};
+    const identity={...pin,...fresh,credentialBindingVerified:true};
+    const cold={pin,operatorPolicy,approval,identity,scope:{...scope,...fresh},nowS,
+        billing:{...billing,...fresh,cycleEndS:600},
+        bounds:{...bounds,...fresh,phases:[{...phases[0],secondsUpper:240},...phases.slice(1)]}};
+    assert.deepEqual(assessIndependent(cold),{status:'held',reason:'window_too_short'});
+
+    const imageId='im-Fixture1234';
+    const reuse={...cold,pin:{...pin,imageMode:'prebuilt',imageId},approval:{...approval,imageId},
+        scope:{...cold.scope,imageId},
+        bounds:{...cold.bounds,imageId,phases:[{...phases[0],name:'reuse_image',secondsUpper:5},...phases.slice(1)]},
+        prebuilt:{...fresh,workspaceId:pin.workspaceId,environment:pin.environment,imageId,
+            artifactSha256:pin.artifactSha256,state:'ready',provisioningClosed:true,reuseWithoutBuildVerified:true}};
+    assert.deepEqual(assessIndependent(reuse),{status:'preflight_only',nodeId:pin.nodeId,maxOutstanding:1,
+        validUntilS:400,bookCents:6,poolId:'modal-workspace-fixture-workspace',crossWorkspaceFallback:false,imageId});
+    for (const patch of [{imageId:'im-Another1234'},{workspaceId:'another-workspace'},{environment:'qa'},
+        {artifactSha256:'a'.repeat(63)+'b'},{observedS:99,validUntilS:99},{state:'building'},
+        {provisioningClosed:false},{reuseWithoutBuildVerified:false}])
+        assert.equal(assessIndependent({...reuse,prebuilt:{...reuse.prebuilt,...patch}}).reason,'prebuilt_image_unverified');
+    assert.equal(assessIndependent({...reuse,prebuilt:undefined}).reason,'prebuilt_image_unverified');
+    assert.equal(assessIndependent({...reuse,approval:{...reuse.approval,imageId:undefined}}).reason,'prebuilt_image_unverified');
+    assert.equal(assessIndependent({...reuse,scope:{...reuse.scope,imageId:undefined}}).reason,'prebuilt_image_unverified');
+    assert.equal(assessIndependent({...reuse,bounds:{...reuse.bounds,imageId:undefined}}).reason,'prebuilt_image_unverified');
+    assert.equal(assessIndependent({...reuse,bounds:{...cold.bounds,imageId}}).reason,'cost_unbounded');
+    assert.equal(assessIndependent({...reuse,prebuilt:{...reuse.prebuilt,validUntilS:180}}).reason,'window_too_short');
+    assert.equal(assessIndependent({...reuse,prebuilt:{...reuse.prebuilt,validUntilS:181}}).validUntilS,181);
+    assert.equal(assessIndependent({...cold,bounds:reuse.bounds}).reason,'prebuilt_image_unverified');
+});

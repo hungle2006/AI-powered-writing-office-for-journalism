@@ -4,15 +4,17 @@ const REF = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,127}$/;
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,127}$/;
 const SHA = /^[a-f0-9]{64}$/;
 const MAX_AGE_S = 300;
+const IMAGE_ID = /^im-[a-zA-Z0-9]{8,64}$/;
 const APPS = Object.freeze({'modal-01':'office-browser-01','modal-02':'office-browser-02'});
 const PHASES = ['build_or_pull','startup','probe','cleanup'];
+const REUSE_PHASES = ['reuse_image',...PHASES.slice(1)];
 const safe = n => Number.isSafeInteger(n) && n >= 0;
 const match = (v, pattern) => typeof v === 'string' && pattern.test(v);
 const current = (proof, now) => [proof?.observedS,proof?.validUntilS,now].every(safe)
     && proof.observedS <= now && now - proof.observedS < MAX_AGE_S && proof.validUntilS > now;
 const hold = reason => ({status:'held',reason});
 
-function assessModalBootstrap({pin, scope, billing, bounds, nowS} = {}, expected = {workspaceSlug:'hungle2006',environment:'main'}) {
+function assessModalBootstrap({pin, scope, billing, bounds, nowS} = {}, expected = {workspaceSlug:'hungle2006',environment:'main'}, phases = PHASES) {
     if (!Object.hasOwn(APPS,pin?.nodeId) || pin.workspaceSlug !== expected.workspaceSlug
         || !match(pin.workspaceId, REF) || pin.environment !== expected.environment
         || pin.appName !== APPS[pin.nodeId] || !match(pin.artifactSha256, SHA))
@@ -35,12 +37,12 @@ function assessModalBootstrap({pin, scope, billing, bounds, nowS} = {}, expected
         return hold('free_only_unverified');
     if (!current(bounds,nowS) || bounds.workspaceId !== pin.workspaceId
         || bounds.artifactSha256 !== pin.artifactSha256 || bounds.upperBoundVerified !== true
-        || !Array.isArray(bounds.phases) || bounds.phases.length !== PHASES.length)
+        || !Array.isArray(bounds.phases) || bounds.phases.length !== phases.length)
         return hold('cost_unbounded');
 
     let cents=0, seconds=0;
     for (const [i, phase] of bounds.phases.entries()){
-        if (phase?.name !== PHASES[i] || !safe(phase.centsUpper) || !safe(phase.secondsUpper)
+        if (phase?.name !== phases[i] || !safe(phase.centsUpper) || !safe(phase.secondsUpper)
             || phase.secondsUpper === 0) return hold('cost_unbounded');
         cents += phase.centsUpper;
         seconds += phase.secondsUpper;
@@ -90,7 +92,7 @@ export function assessModalSharedBootstrap({primary,secondary,billing,pairProof,
 // This helper evaluates just the one owner-approved route and its one billing
 // observation. It cannot trigger jobs or expose credentials.
 export function assessModalIndependentBootstrap({
-    operatorPolicy, approval, pin, identity, scope, billing, bounds, nowS,
+    operatorPolicy, approval, pin, identity, scope, billing, bounds, prebuilt, nowS,
 } = {}) {
     const selected=approval?.nodeId;
     if (!Object.hasOwn(APPS,selected) || selected !== pin?.nodeId
@@ -114,10 +116,28 @@ export function assessModalIndependentBootstrap({
         || identity.workspaceId !== target.workspaceId || identity.environment !== target.environment
         || identity.credentialBindingVerified !== true)
         return hold('independent_identity_unverified');
-    const {seconds,...result}=assessModalBootstrap({pin,scope,billing,bounds,nowS},target);
+    let phases=PHASES, imageDeadline=Infinity;
+    if (pin.imageMode === 'prebuilt') {
+        // A separately provisioned, reviewed image can shorten this attempt,
+        // but its original import/build evidence is never inferred here.
+        if (!match(pin.imageId,IMAGE_ID) || approval.imageId !== pin.imageId
+            || scope?.imageId !== pin.imageId || bounds?.imageId !== pin.imageId
+            || !current(prebuilt,nowS) || prebuilt.imageId !== pin.imageId
+            || prebuilt.workspaceId !== pin.workspaceId || prebuilt.environment !== pin.environment
+            || prebuilt.artifactSha256 !== pin.artifactSha256 || prebuilt.state !== 'ready'
+            || prebuilt.provisioningClosed !== true || prebuilt.reuseWithoutBuildVerified !== true)
+            return hold('prebuilt_image_unverified');
+        phases=REUSE_PHASES;
+        imageDeadline=Math.min(prebuilt.validUntilS,prebuilt.observedS+MAX_AGE_S);
+    } else if (pin.imageMode !== undefined || pin.imageId !== undefined || approval.imageId !== undefined
+        || scope?.imageId !== undefined || bounds?.imageId !== undefined || prebuilt !== undefined) {
+        return hold('prebuilt_image_unverified');
+    }
+    const {seconds,...result}=assessModalBootstrap({pin,scope,billing,bounds,nowS},target,phases);
     if (result.status !== 'preflight_only') return result;
     const validUntilS=Math.min(result.validUntilS,approval.validUntilS,identity.validUntilS,
-        approval.observedS+MAX_AGE_S,identity.observedS+MAX_AGE_S);
+        approval.observedS+MAX_AGE_S,identity.observedS+MAX_AGE_S,imageDeadline);
     if(validUntilS-nowS <= seconds) return hold('window_too_short');
-    return {...result,validUntilS,poolId:'modal-workspace-'+target.workspaceId,crossWorkspaceFallback:false};
+    return {...result,validUntilS,poolId:'modal-workspace-'+target.workspaceId,crossWorkspaceFallback:false,
+        ...(pin.imageMode === 'prebuilt' ? {imageId:pin.imageId} : {})};
 }
