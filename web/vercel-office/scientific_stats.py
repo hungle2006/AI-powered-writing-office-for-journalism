@@ -150,11 +150,24 @@ def additional_statistics(data):
                 "limitation":"Descriptive rank association with average ranks for ties. No significance test or causal inference; observations must be appropriately paired."}
     # Pooled sample SD, independent groups; effect direction is y minus x.
     try:
-        pooled = math.sqrt(math.fsum(((len(x)-1)*statistics.variance(x),
-                                     (len(y)-1)*statistics.variance(y)))/(len(x)+len(y)-2))
-        require(pooled > 0, "Zero pooled sample deviation")
-        from scientific_inference import independent_mean_difference
-        effect = independent_mean_difference(x, y) / pooled
+        from scientific_inference import independent_mean_difference, scaled_independent_spreads
+
+        def pooled_variance(first, second):
+            return math.fsum(((len(first)-1)*statistics.variance(first),
+                              (len(second)-1)*statistics.variance(second))) / (len(first)+len(second)-2)
+
+        variance = pooled_variance(x, y)
+        if variance < math.ldexp(1.0, -1000):
+            scaled = scaled_independent_spreads(x, y)
+            require(scaled is not None, "Zero pooled sample deviation")
+            first, second, difference, exponent = scaled
+            deviation = math.sqrt(pooled_variance(first, second))
+            effect = difference / deviation
+            pooled = math.ldexp(deviation, exponent)
+            require(pooled > 0, "Pooled sample deviation is below the output range")
+        else:
+            pooled = math.sqrt(variance)
+            effect = independent_mean_difference(x, y) / pooled
         require(math.isfinite(effect), "Numerical range exceeded")
     except (ArithmeticError, statistics.StatisticsError):
         require(False, "Numerically degenerate sample")

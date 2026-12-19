@@ -159,6 +159,42 @@ class ScientificRuntimeTests(unittest.TestCase):
                         for key in (("pooled_sd",) if method == "cohen_d" else ("df", "p_value")):
                             self.assertAlmostEqual(actual[key], base[key], places=14)
 
+    def test_independent_statistics_preserve_extreme_unit_rescaling(self):
+        import math
+        # The smaller fixtures underflow when variances are represented in the
+        # input units; the largest overflow when Welch squares those variances.
+        for x, y in (([0, 2, 4], [4, 6, 8]), ([2, 2, 2], [-4, 0, 2, 10])):
+            for method in ("welch_t", "cohen_d"):
+                base = self.invoke("statistics", method=method, values=x, paired_values=y)
+                for exponent in (-1074, -1000, -550, -300, 275, 320):
+                    with self.subTest(method=method, exponent=exponent, x=x, y=y):
+                        result = self.invoke("statistics", method=method,
+                            values=[math.ldexp(v, exponent) for v in x],
+                            paired_values=[math.ldexp(v, exponent) for v in y])
+                        keys = ("t", "df", "p_value") if method == "welch_t" else ("cohen_d",)
+                        for key in keys:
+                            self.assertAlmostEqual(result[key], base[key], places=13)
+                        # Unit-bearing output is rounded to binary64 on rescale,
+                        # including the smallest subnormal values.
+                        dimensional = "mean_difference_y_minus_x" if method == "welch_t" else "pooled_sd"
+                        expected = math.ldexp(base[dimensional], exponent)
+                        self.assertLessEqual(abs(result[dimensional] - expected), 4 * math.ulp(expected))
+                        self.assertFalse(result["network_used"])
+
+    def test_ordinary_welch_keeps_integer_mean_difference_in_receipt(self):
+        result = self.invoke("statistics", method="welch_t",
+                             values=[1, 2, 3], paired_values=[3, 4, 5])
+        self.assertIs(type(result["mean_difference_y_minus_x"]), int)
+        self.assertEqual(result["mean_difference_y_minus_x"], 2)
+
+    def test_independent_statistics_still_reject_constant_groups_at_tiny_scale(self):
+        import math
+        unit = math.ldexp(1, -1074)
+        for method in ("welch_t", "cohen_d"):
+            with self.subTest(method=method), self.assertRaises(EngineProblem) as error:
+                self.invoke("statistics", method=method, values=[unit, unit], paired_values=[2 * unit, 2 * unit])
+            self.assertEqual(error.exception.status, 400)
+
     def test_levene_median_fails_closed_on_invalid_or_undefined_input(self):
         for groups in ([[1,2],[3,4,5]], [[1]*3,[2]*3], [[1,2,False],[1,2,3]],
                        [[1,2,3]], [[1,2,3]]*11, [[1,2,3]*501]*2,
