@@ -244,10 +244,10 @@ try{
  assert.equal(observation.remainingExecutions,5);
  const context={expectedOrganizationId:'fixture',expectedAggregationId:'current',
      windowStartS:100,windowEndS:200,nowS:120};
- const policy={organizationId:'fixture',maxExecutions:4,maxComputeMbSeconds:30720};
+ const policy={organizationId:'fixture',maxExecutions:4,maxComputeMbSeconds:61440};
  const verifiedBound={organizationId:'fixture',aggregationId:'current',windowStartS:100,windowEndS:200,
      observedThroughS:observation.observedThroughS,validUntilS:149,hardStopVerified:true,meterUnitsVerified:true,
-     executionsUpper:749996,computeUpperMbSeconds:359969280};
+     executionsUpper:749996,computeUpperMbSeconds:359938560};
  const observeOnly={poolId:observation.poolId,paused:false,expectedEpoch:0};
  assert.equal(await refreshAppwriteBudget(db,syntheticObservation,{enabled:true,context,policy}),'held');
  assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'held');
@@ -255,7 +255,7 @@ try{
  assert.equal(await refreshAppwriteBudget(db,syntheticObservation,{enabled:true,context,policy,bound:verifiedBound}),'held');
  const stagedLimit=await db.prepare(`SELECT limit_units,compute_limit_mb_s,admission_paused
      FROM cloud_resource_budget WHERE pool_id='appwrite-org-fixture'`).first();
- assert.deepEqual(stagedLimit,{limit_units:4,compute_limit_mb_s:30720,admission_paused:1});
+ assert.deepEqual(stagedLimit,{limit_units:4,compute_limit_mb_s:61440,admission_paused:1});
  const trustedRoute={nodeId:'appwrite-01',accountScope:'fixture',functionId:'fixture-function',
      deploymentId:'fixture-function-deployment',poolId:'appwrite-org-fixture',unit:'requests',units:1,maxDurationS:15};
  const wrapRoute=(workflowId,requestId)=>JSON.stringify([owner,{schema:'office.harness.v1',kind:'tool',tool:'statistics',
@@ -263,18 +263,40 @@ try{
      execution_route:{schema:'office.appwrite-route.v1',node_id:trustedRoute.nodeId,pool_id:trustedRoute.poolId,
          account_scope:trustedRoute.accountScope,function_id:trustedRoute.functionId,deployment_id:trustedRoute.deploymentId,
          wire_sha256:'f1'.repeat(32),deadline_s:140,max_duration_s:trustedRoute.maxDurationS,unit:'requests',units:1}}]);
- const firstCompute=await parked(false,wrapRoute), secondCompute=await parked(false,wrapRoute);
- const operatorRequests=[firstCompute,secondCompute].map(({request})=>({
-     ...request,poolId:trustedRoute.poolId,nodeId:trustedRoute.nodeId,
- }));
- assert.equal(await authorizeBoundCloudDispatch(db,operatorRequests[0],fixed),'held');
+ const toOperatorRequest=({request})=>({...request,poolId:trustedRoute.poolId,nodeId:trustedRoute.nodeId});
+ const lateCompute=await parked(false,wrapRoute);
+ const lateRequest=toOperatorRequest(lateCompute);
+ assert.equal(await authorizeBoundCloudDispatch(db,lateRequest,fixed),'held');
  assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'resumed');
  {
   const approved=trustedRoute, {nodeId,accountScope,poolId,deploymentId,functionId}=approved;
   const health={accountScope,deploymentId,enabled:true,healthy:true,busy:false,observedAt:119000,validUntil:140000};
   const proof2={accountScope,provider:'appwrite',unit:'requests',freeEntitled:true,hardStopVerified:true,
-      paused:false,observedAt:119000,validUntil:149000,resetAt:200000,remaining:4,computeRemainingMbSeconds:30720};
+      paused:false,observedAt:119000,validUntil:149000,resetAt:200000,remaining:4,computeRemainingMbSeconds:61440};
   const planning={pins:{[nodeId]:{accountScope,deploymentId,poolId,functionId}},states:{[nodeId]:health},quotas:{[poolId]:proof2}};
+  // Delay only the acknowledgement of a real D1 grant, not the SQL write.
+  // The last fifteen floored seconds are not enough; the recorded grant is
+  // irreversible, so another attempt with the same claim must also hold.
+  let grantFinished=false;
+  const laggedDb={prepare(sql) {
+      const stmt=db.prepare(sql);
+      if (!sql.includes('SET dispatch_granted_at_s')) return stmt;
+      return {bind(...args) { return {async first() {
+          const row=await stmt.bind(...args).first();
+          assert.equal(row?.deadline_s,140);
+          grantFinished=true;
+          return row;
+      }}; }};
+  }};
+  const lateOptions={...fixed,planning,approved,approvedPreview:lateCompute.approvedPreview};
+  assert.equal(await authorizePlannedAppwrite(laggedDb,lateRequest,
+      {...lateOptions,clock:()=>grantFinished ? 125 : 120}),'held');
+  assert.equal(grantFinished,true);
+  assert.equal(await authorizePlannedAppwrite(db,lateRequest,lateOptions),'held');
+  console.log('PASS Appwrite late D1 acknowledgement burns one reservation and grants no dispatch');
+  await lateCompute.finish();
+  const firstCompute=await parked(false,wrapRoute), secondCompute=await parked(false,wrapRoute);
+  const operatorRequests=[firstCompute,secondCompute].map(toOperatorRequest);
   const boundOptions={...fixed,planning,approved,approvedPreview:firstCompute.approvedPreview};
   let unexpectedD1=0;
   const noD1={prepare(){unexpectedD1++;throw Error('ineligible route touched D1')}};
@@ -307,13 +329,13 @@ try{
        {...boundOptions,approvedPreview:[firstCompute,secondCompute][i].approvedPreview})));
   assert.deepEqual(computeGrants.sort(),['dispatch_granted','held']);
   assert.equal(await authorizePlannedAppwrite(db,operatorRequests[0],boundOptions),'held');
+  await firstCompute.finish();
+  await secondCompute.finish();
   console.log('PASS routed Appwrite admission: exact owner preview binds Function/deployment, wire bytes and deadline; no replay');
  }
  const computeLedger=await db.prepare(`SELECT SUM(units) AS executions,SUM(compute_mb_s) AS compute,COUNT(*) AS count
      FROM cloud_resource_reservations WHERE pool_id='appwrite-org-fixture'`).first();
- assert.deepEqual(computeLedger,{executions:1,compute:30720,count:1});
- await firstCompute.finish();
- await secondCompute.finish();
+ assert.deepEqual(computeLedger,{executions:2,compute:61440,count:2});
  console.log('PASS isolated Workerd D1: Appwrite-shaped organization budget requires both verified meters and does not oversubscribe compute');
  let worker=await mf.getWorker();
  const pulse=async()=>assert.equal((await worker.scheduled({cron:'*/5 * * * *'})).outcome,'ok');
