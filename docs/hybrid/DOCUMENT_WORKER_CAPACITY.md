@@ -43,3 +43,13 @@ Before commissioning: measure whole-service peak memory and bounded CPU, verify
 one job at a time, authenticated exact input, ephemeral cleanup, and the
 workspace's actual spending/quota controls. Do not send real documents to an
 unverified provider. Retain the current deterministic fallback.
+
+## Text-only execution artifact (not a hosting service)
+
+The separate offline image packages the existing parser as a non-root,
+single-use stdin job. It has no port, accepts no paths or URLs, and cannot
+select OCR or extra Python roots. CI runs it read-only with networking
+disabled, one CPU and a 512 MiB container limit. That checks the test
+container, not a provider. Never deploy this as a Render web service or
+treat it as authorization to move documents. OCR and any authenticated
+provider transport remain separate.
