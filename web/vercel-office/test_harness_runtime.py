@@ -1375,6 +1375,49 @@ class Harness(unittest.TestCase):
    self.assertEqual(self.api('get',workflow_id=self.wid)['workflow'],held)
    self.assertEqual(len(self.invocations),4)
 
+ def test_scoped_revision_nonexportable_patch_fails_on_finish_and_recovery(self):
+  from scientific_revision import text_hash
+  self.create([{'id':'source','role':'kai','kind':'tool','tool':'evidence','parameters':{'query':'sample'}},
+               {'id':'draft','role':'mia','kind':'model','instruction':'Write a fixture draft','deps':['source']},
+               {'id':'review','role':'eva','kind':'tool','tool':'review','deps':['draft']}])
+  original='Title 🧪\r\n\r\nA sample contained 25 observations [S1].\r\n\r\nConclusion unchanged.\r\n'
+  def adapter(slot,key,role,task,mode):
+   self.invocations.append((role,task))
+   if 'office.paragraph-patch.v1' in task:
+    data=json.JSONDecoder().raw_decode(task[task.index('{'):])[0];part=data['paragraphs'][0]
+    replacement=part['text'].replace('25 observations','12 observations')
+    replacement+='\x0b'
+    text=json.dumps({'schema':'office.paragraph-patch.v1','expected_draft_sha256':data['expected_draft_sha256'],
+      'patches':[{'paragraph_id':part['paragraph_id'],'expected_sha256':part['sha256'],'text':replacement}]})
+   else:text=original
+   return live_ai.ProviderText(text,{'provider':'Groq','http_status':200,'code':'complete','usage':{'prompt_tokens':10,'completion_tokens':8}})
+  self.adapter=adapter
+  self.step('source')
+  source=self.api('get',workflow_id=self.wid)['workflow']['nodes']
+  evidence_id=next(n for n in source if n['task_id']=='source')['result']['scientific']['matches'][0]['evidence_id']
+  original=original.replace('[S1]','['+evidence_id+']')
+  self.step('draft');self.step('review')
+  report=self.api('quality',workflow_id=self.wid,review_id='review')
+  issue=next(i for i in report['quality']['issues'] if i['paragraph_id']=='p0002' and i['severity']=='FAIL')
+  evidence=report['evidence_packet']['items'][0]
+  data={'workflow_id':self.wid,'review_id':'review','agent_id':'mia','issue_ids':[issue['issue_id']],
+        'paragraph_ids':['p0002'],'evidence_ids':[evidence['evidence_id']]}
+  for dropped_finish,expected in ((False,'http_422'),(True,'invalid_or_stale_patch')):
+   preview=self.api('repair_preview',**data)
+   saved=self.api('repair_create',**data,version=preview['workflow_version'],revision_id=str(uuid.uuid4()),scope_sha256=preview['scope_sha256'])
+   task=saved['receipt']['task_id'];p=self.preview(task)
+   self.lose_finish=dropped_finish
+   before=len(self.invocations)
+   self.step(task,p)
+   actual=self.api('get',workflow_id=self.wid)['workflow']
+   broken=next(n for n in actual['nodes'] if n['task_id']==task)
+   self.assertEqual((broken['state'],broken['attempts'],broken['result']['error']),('failed',1,expected))
+   self.assertNotIn('text',broken['result'])
+   self.assertNotIn('revision',broken['result'])
+   self.assertEqual(next(n for n in actual['nodes'] if n['task_id']=='draft')['result']['text'],original)
+   with self.assertRaises(account.Problem):self.step(task,p)
+   self.assertEqual(len(self.invocations),before+1)
+
  def native_env(self):
   return {**ENV,'OFFICE_SEARCH_ENABLED':'1','OFFICE_SEARCH_OWNERS':OWNER,'OFFICE_SEARCH_TRANSPORT':'workers-dev','OFFICE_SEARCH_URL':'https://ai-writing-office-native-search.fixture.workers.dev','OFFICE_SEARCH_TOKEN':'fixture-token-only-never-expose-1234567890'}
  def native_api(self,action,**data):

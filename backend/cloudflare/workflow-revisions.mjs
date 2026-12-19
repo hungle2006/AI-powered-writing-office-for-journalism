@@ -5,6 +5,9 @@ const fail=message=>{throw Object.assign(new Error(message),{status:409});};
 const need=(ok,message)=>{if(!ok)fail(message);};
 const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
 export const revisionDigest=x=>sha256(JSON.stringify(canonical(x)));
+// Same publication character policy as manuscript_chars.py. Unicode mode
+// rejects lone surrogates, not valid astral symbols such as emoji.
+const UNSUPPORTED_MANUSCRIPT = /[\x00-\x08\x0b\x0c\x0e-\x1f\uD800-\uDFFF\uFFFE\uFFFF]/u;
 const keys=(x,names)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===names.length&&names.every(k=>Object.hasOwn(x,k));
 export async function paragraphRows(text){
  need(typeof text==='string'&&text.trim()&&new TextEncoder().encode(text).length<=64000,'Draft unavailable');
@@ -95,7 +98,7 @@ export async function applyRevision(text,receipt,raw){
  for(const change of patch.patches){const p=all.find(p=>p.paragraph_id===change.paragraph_id);
   need(keys(change,['paragraph_id','expected_sha256','text'])&&p&&allowed.has(p.paragraph_id)&&!seen.has(p.paragraph_id)
    &&p.sha256===change.expected_sha256&&typeof change.text==='string'&&change.text.trim()
-   &&!(/\r?\n[ \t]*\r?\n|\u0000|[\uD800-\uDFFF]/u.test(change.text)),'Patch outside approved paragraph');
+   &&!/\r?\n[ \t]*\r?\n/.test(change.text)&&!UNSUPPORTED_MANUSCRIPT.test(change.text),'Patch outside approved paragraph');
   seen.add(p.paragraph_id);replacements.push({...p,replacement:change.text});
  }
  let cursor=0,output='';for(const p of replacements.sort((a,b)=>a.start-b.start)){output+=text.slice(cursor,p.start)+p.replacement;cursor=p.end;}output+=text.slice(cursor);
