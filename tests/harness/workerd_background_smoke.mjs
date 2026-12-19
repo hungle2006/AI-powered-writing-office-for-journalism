@@ -11,7 +11,7 @@ import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
 import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.mjs';
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
-import {authorizeBoundCloudDispatch,reserveCloudCapacity,setCloudResourcePaused,authorizePlannedAppwrite} from '../../backend/cloudflare/cloud-resource-budget.mjs';
+import {authorizeBoundCloudDispatch,reserveCloudCapacity,setCloudResourcePaused,authorizePlannedAppwrite,refreshAppwriteBudget} from '../../backend/cloudflare/cloud-resource-budget.mjs';
 import {normalizeAppwriteObservation} from '../../services/cloud_resource_core/appwrite-observation.mjs';
 import {refreshBrowserRunBudget,recordBrowserRunCleanup} from '../../backend/cloudflare/browser-run-budget.mjs';
 
@@ -242,15 +242,20 @@ try{
      expectedOrganizationId:'fixture',expectedAggregationId:'current',windowStartS:100,windowEndS:200,nowS:120,
  });
  assert.equal(observation.remainingExecutions,5);
- // This fixture seeds the D1 ledger; the observation itself confers no right
- // to write a budget. Compute stays NULL until separately verified in this test.
- await q(`INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,
-     proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,compute_limit_mb_s)
-     VALUES (?,'requests',?,?,?,1,?,?,NULL)`,
-     observation.poolId,observation.windowStartS,observation.windowEndS,
-     observation.expiresS,observation.remainingExecutions,observation.observedThroughS);
+ const context={expectedOrganizationId:'fixture',expectedAggregationId:'current',
+     windowStartS:100,windowEndS:200,nowS:120};
+ const policy={organizationId:'fixture',maxExecutions:4,maxComputeMbSeconds:30720};
+ const verifiedBound={organizationId:'fixture',aggregationId:'current',windowStartS:100,windowEndS:200,
+     observedThroughS:observation.observedThroughS,validUntilS:149,hardStopVerified:true,meterUnitsVerified:true,
+     executionsUpper:749996,computeUpperMbSeconds:359969280};
  const observeOnly={poolId:observation.poolId,paused:false,expectedEpoch:0};
+ assert.equal(await refreshAppwriteBudget(db,syntheticObservation,{enabled:true,context,policy}),'held');
  assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'held');
+ assert.equal(await refreshAppwriteBudget(db,syntheticObservation,{enabled:true,context,policy,bound:verifiedBound}),'refreshed');
+ assert.equal(await refreshAppwriteBudget(db,syntheticObservation,{enabled:true,context,policy,bound:verifiedBound}),'held');
+ const stagedLimit=await db.prepare(`SELECT limit_units,compute_limit_mb_s,admission_paused
+     FROM cloud_resource_budget WHERE pool_id='appwrite-org-fixture'`).first();
+ assert.deepEqual(stagedLimit,{limit_units:4,compute_limit_mb_s:30720,admission_paused:1});
  const trustedRoute={nodeId:'appwrite-01',accountScope:'fixture',functionId:'fixture-function',
      deploymentId:'fixture-function-deployment',poolId:'appwrite-org-fixture',unit:'requests',units:1,maxDurationS:15};
  const wrapRoute=(workflowId,requestId)=>JSON.stringify([owner,{schema:'office.harness.v1',kind:'tool',tool:'statistics',
@@ -263,13 +268,12 @@ try{
      ...request,poolId:trustedRoute.poolId,nodeId:trustedRoute.nodeId,
  }));
  assert.equal(await authorizeBoundCloudDispatch(db,operatorRequests[0],fixed),'held');
- await q("UPDATE cloud_resource_budget SET compute_limit_mb_s=30720 WHERE pool_id='appwrite-org-fixture'");
  assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'resumed');
  {
   const approved=trustedRoute, {nodeId,accountScope,poolId,deploymentId,functionId}=approved;
   const health={accountScope,deploymentId,enabled:true,healthy:true,busy:false,observedAt:119000,validUntil:140000};
   const proof2={accountScope,provider:'appwrite',unit:'requests',freeEntitled:true,hardStopVerified:true,
-      paused:false,observedAt:119000,validUntil:149000,resetAt:200000,remaining:5,computeRemainingMbSeconds:30720};
+      paused:false,observedAt:119000,validUntil:149000,resetAt:200000,remaining:4,computeRemainingMbSeconds:30720};
   const planning={pins:{[nodeId]:{accountScope,deploymentId,poolId,functionId}},states:{[nodeId]:health},quotas:{[poolId]:proof2}};
   const boundOptions={...fixed,planning,approved,approvedPreview:firstCompute.approvedPreview};
   let unexpectedD1=0;

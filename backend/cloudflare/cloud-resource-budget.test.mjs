@@ -9,7 +9,7 @@ import {isMainThread, parentPort, Worker, workerData} from 'node:worker_threads'
 
 import * as capacity from './cloud-resource-budget.mjs';
 import {sha256} from './workflow-background-model.mjs';
-const {authorizeBoundCloudDispatch, authorizePlannedAppwrite, reserveCloudCapacity, setCloudResourcePaused} = capacity;
+const {authorizeBoundCloudDispatch, authorizePlannedAppwrite, reserveCloudCapacity, setCloudResourcePaused, refreshAppwriteBudget} = capacity;
 
 const BALANCE = 'cloud_resource_budget';
 const schema = readFileSync(new URL('./migration-cloud-resource-budget.sql', import.meta.url), 'utf8');
@@ -112,6 +112,47 @@ if (!isMainThread) {
         assert.equal(await reserveCloudCapacity(d1,second,env),'reserved'); // Other pool untouched.
         assert.deepEqual({...db.prepare("SELECT admission_paused,admission_epoch FROM cloud_resource_budget WHERE pool_id='new-pool'").get()},
             {admission_paused:1,admission_epoch:2});
+    });
+
+    test('Appwrite ceilings require independent bounds, never refill in-cycle and re-pause on rollover', async t => {
+        const db=database(t), d1=wrap(db), poolId='appwrite-org-fixture';
+        const current=()=>({...db.prepare(`SELECT window_start_s,limit_units,compute_limit_mb_s,admission_paused,
+            admission_epoch FROM cloud_resource_budget WHERE pool_id=?`).get(poolId)});
+        const utc=s=>new Date(s*1000).toISOString();
+        const record=(start,end,at,upper,mb)=>({
+            source:{organizationId:'fixture',plan:{$id:'tier-0',price:0,requiresPaymentMethod:false,
+                usagePerProject:false,executions:750000,GBHours:100},aggregation:{$id:'record',plan:'tier-0',
+                from:utc(start),to:utc(at),$updatedAt:utc(at),usageExecutions:10,
+                resources:Object.entries({executions:10,GBHours:1,executionsMBSeconds:1000,buildsMBSeconds:2000,
+                    functionsExecutions:10,functionsExecutionsMBSeconds:1000,functionsBuildsMBSeconds:2000,
+                    videosEncodeMBSeconds:0,sandboxesMBSeconds:0}).map(([resourceId,value])=>({resourceId,value}))}},
+            options:{enabled:true,context:{expectedOrganizationId:'fixture',expectedAggregationId:'record',
+                windowStartS:start,windowEndS:end,nowS:at+1},
+                policy:{organizationId:'fixture',maxExecutions:4,maxComputeMbSeconds:100000},
+                bound:{organizationId:'fixture',aggregationId:'record',windowStartS:start,windowEndS:end,
+                    observedThroughS:at,validUntilS:at+2,hardStopVerified:true,meterUnitsVerified:true,
+                    executionsUpper:upper,computeUpperMbSeconds:mb}}
+        });
+        const write=({source,options},adapter=d1)=>refreshAppwriteBudget(adapter,source,options);
+        const first=record(100,200,119,749998,359930000);
+        for(const bad of [{hardStopVerified:false},{meterUnitsVerified:false},{computeUpperMbSeconds:3599999},
+            {executionsUpper:9},{aggregationId:'other'},{observedThroughS:118},{validUntilS:120}]){
+            const options={...first.options,bound:{...first.options.bound,...bad}};
+            assert.equal(await write({...first,options},{prepare(){assert.fail('unproved bound touches D1');}}),'held');
+        }
+        assert.equal(await write(first),'refreshed');
+        assert.deepEqual(current(),{window_start_s:100,limit_units:2,compute_limit_mb_s:70000,admission_paused:1,admission_epoch:0});
+        assert.equal(await setCloudResourcePaused(d1,{poolId,paused:false,expectedEpoch:0},env),'resumed');
+        assert.equal(await write(record(100,200,121,749999,359969280)),'refreshed');
+        assert.equal(await write(record(100,200,122,10,3600000)),'refreshed');
+        assert.deepEqual(current(),{window_start_s:100,limit_units:1,compute_limit_mb_s:30720,admission_paused:0,admission_epoch:1});
+        assert.equal(await write(record(101,201,123,10,3600000)),'held'); // Overlapping cycle.
+        assert.equal(await write(first),'held'); // A stale receipt cannot overwrite a newer one.
+        const next=record(200,300,219,10,3600000);
+        assert.equal(await write(next,wrap(db,true)),'unknown');
+        assert.deepEqual(current(),{window_start_s:200,limit_units:4,compute_limit_mb_s:100000,admission_paused:1,admission_epoch:2});
+        assert.equal(await write(next),'held'); // Readback/replay cannot convert a lost ack into success.
+        assert.equal(await setCloudResourcePaused(d1,{poolId,paused:false,expectedEpoch:1},{...env,now:220}),'held');
     });
 
     test('two independent execution connections cannot oversubscribe one shared provider pool', async t => {

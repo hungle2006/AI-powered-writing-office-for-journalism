@@ -111,3 +111,15 @@ test('Appwrite requires a pinned org pool, both meters, and an exact selected ro
   }
   assert.equal(plan({...stats,units:2},f).status,'wait');
 });
+
+test('scheduler distinguishes quota backpressure from pause, invalid evidence and too-short windows',()=>{
+  const node='cloudflare-01', f=config(node,'browser_seconds'), pool=f.pins[node].poolId;
+  const normal=f.quotas[pool];
+  const reason=(unitPatch,work=browser)=>plan(work,{...f,quotas:{[pool]:{...normal,...unitPatch}}})
+    .held.find(item=>item.nodeId===node)?.reason;
+  assert.equal(reason({remaining:1},{...browser,units:2}),'quota_exhausted');
+  assert.equal(reason({paused:true}),'pool_paused');
+  assert.equal(reason({hardStopVerified:false}),'capacity_unverified');
+  assert.equal(reason({resetAt:now+2000,validUntil:now+1999},{...browser,units:2}),'window_too_short');
+  assert.equal(reason({resetAt:now+3000,validUntil:now+2999},{...browser,units:2}),undefined);
+});

@@ -3,6 +3,8 @@
 const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const FREE_EXECUTIONS = 750_000;
 const FREE_GB_HOURS = 100;
+const MB_SECONDS_PER_GB_HOUR = 3_600_000;
+const FREE_COMPUTE_MB_SECONDS = FREE_GB_HOURS * MB_SECONDS_PER_GB_HOUR;
 const MAX_AGE_S = 75 * 60; // draft evaluation threshold, not a billing guarantee
 const METRICS = new Set([
     'executions', 'GBHours', 'executionsMBSeconds', 'buildsMBSeconds',
@@ -70,4 +72,36 @@ export function normalizeAppwriteObservation(source, context) {
         videoMbSeconds: at('videosEncodeMBSeconds'),
         sandboxMbSeconds: at('sandboxesMBSeconds'),
     };
+}
+
+
+// Require a separate verified upper bound on usage through its own short
+// validity horizon (including lag, external jobs, and unconfirmed builds).
+// A zero-valued aggregate alone cannot produce capacity. This function does
+// not collect or attest the bound and is not a public admission endpoint.
+export function verifiedAppwriteBudget(source, context, bound, policy) {
+    const observed = normalizeAppwriteObservation(source, context);
+    if (!observed || bound?.hardStopVerified !== true || bound.meterUnitsVerified !== true
+        || bound.organizationId !== context.expectedOrganizationId
+        || bound.aggregationId !== context.expectedAggregationId
+        || bound.windowStartS !== observed.windowStartS || bound.windowEndS !== observed.windowEndS
+        || bound.observedThroughS !== observed.observedThroughS
+        || !count(bound.validUntilS) || bound.validUntilS <= context.nowS
+        || ![bound.executionsUpper, bound.computeUpperMbSeconds,
+            policy?.maxExecutions, policy?.maxComputeMbSeconds].every(count)
+        || policy.organizationId !== context.expectedOrganizationId
+        || policy.maxExecutions > FREE_EXECUTIONS || policy.maxComputeMbSeconds > FREE_COMPUTE_MB_SECONDS)
+        return null;
+
+    const rawCompute = observed.executionMbSeconds + observed.buildMbSeconds
+        + observed.videoMbSeconds + observed.sandboxMbSeconds;
+    const reportedCompute = Math.ceil(observed.reportedGbHours * MB_SECONDS_PER_GB_HOUR);
+    const executionFloor = FREE_EXECUTIONS - observed.remainingExecutions;
+    if (!count(rawCompute) || !count(reportedCompute)
+        || bound.computeUpperMbSeconds < Math.max(rawCompute, reportedCompute)
+        || bound.executionsUpper < executionFloor) return null;
+
+    return {...observed, expiresS:Math.min(observed.expiresS, bound.validUntilS),
+        executions:Math.min(policy.maxExecutions, Math.max(0, FREE_EXECUTIONS - bound.executionsUpper)),
+        computeMbSeconds:Math.min(policy.maxComputeMbSeconds, Math.max(0, FREE_COMPUTE_MB_SECONDS - bound.computeUpperMbSeconds))};
 }

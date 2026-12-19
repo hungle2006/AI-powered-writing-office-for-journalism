@@ -192,3 +192,27 @@ SQLite leaves those rows identical and creates no budget or reservation.
 The rollback posture is to keep the old Worker and leave the additive
 ledger untouched; migration application on Production is a separate explicit
 decision, not part of an application release.
+
+### Guarded refresh of a staged Appwrite pool
+
+The ledger writer accepts a validated organization observation only alongside
+an independent, expiring upper bound on execution and compute usage, including
+reporting lag, external activity and unconfirmed builds. The bound must cover
+the exact organization, aggregation and cycle and must not fall below any
+reported usage. No reader or automated attestor is configured. A read-only
+console observation, even one reporting zero use, is not sufficient.
+
+For each meter the write uses the lesser of the operator's cap and the unused
+provider allowance after that upper bound. Local reservations then consume the
+shared pool atomically. Same-cycle refreshes can only lower (never refill)
+either ceiling, and stale or overlapping windows cannot replace the current
+one. A fresh disjoint cycle invalidates the old pause generation and starts
+paused. An unknown write is not an authorization or an excuse to re-dispatch.
+Scheduling distinguishes a paused pool, exhausted quota, unverifiable capacity,
+and too little time before reset. It leaves approval and dispatch with the
+existing Harness and retains local-first and no automatic provider switching.
+
+The Workerd fixture calls this writer before consuming the one eligible
+reservation through the bound Harness route. Neither the writer nor the
+fixtures deploy a Function, request provider credentials, change live config,
+or apply the staged migration.

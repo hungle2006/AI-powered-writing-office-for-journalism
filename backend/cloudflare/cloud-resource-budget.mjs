@@ -1,6 +1,7 @@
 // Staged admission for non-AI capacity only; never starts or retries a provider.
 // Caller must resolve the pool from trusted server config, hold the exact job
 // approval and a durable execution claim, and use the same job ID on all routes.
+import {verifiedAppwriteBudget} from '../../services/cloud_resource_core/appwrite-observation.mjs';
 import {sha256} from './workflow-background-model.mjs';
 import {boundedAppwriteRequest} from './resource-route-admission.mjs';
 import {APPWRITE_PILOT_SECONDS as APPWRITE_RUNTIME_SECONDS,
@@ -69,6 +70,57 @@ WHERE b.pool_id = ?2 AND b.unit = ?4 AND b.hard_stop_verified = 1
 ${claimGuard}
 ON CONFLICT DO NOTHING
 `;
+
+// Same-window observations may only decrease either ceiling. The existing
+// ledger also subtracts all local reservations, even if provider usage may
+// already include them. Replacing a cycle is only possible after rollover
+// and requires a new operator resume; pre-rollover controls are invalidated.
+const REFRESH_APPWRITE = `
+INSERT INTO cloud_resource_budget
+    (pool_id, unit, window_start_s, window_end_s, proof_expires_s,
+     hard_stop_verified, limit_units, proof_observed_s, compute_limit_mb_s)
+VALUES (?1, 'requests', ?2, ?3, ?4, 1, ?5, ?6, ?7)
+ON CONFLICT (pool_id) DO UPDATE SET
+    window_start_s=excluded.window_start_s, window_end_s=excluded.window_end_s,
+    proof_observed_s=excluded.proof_observed_s, proof_expires_s=excluded.proof_expires_s,
+    hard_stop_verified=excluded.hard_stop_verified,
+    limit_units=CASE WHEN excluded.window_start_s = cloud_resource_budget.window_start_s
+        THEN MIN(cloud_resource_budget.limit_units, excluded.limit_units)
+        ELSE excluded.limit_units END,
+    compute_limit_mb_s=CASE WHEN excluded.window_start_s = cloud_resource_budget.window_start_s
+        THEN MIN(COALESCE(cloud_resource_budget.compute_limit_mb_s, excluded.compute_limit_mb_s), excluded.compute_limit_mb_s)
+        ELSE excluded.compute_limit_mb_s END,
+    admission_paused=CASE WHEN excluded.window_start_s = cloud_resource_budget.window_start_s
+        THEN cloud_resource_budget.admission_paused ELSE 1 END,
+    admission_epoch=cloud_resource_budget.admission_epoch +
+        (excluded.window_start_s != cloud_resource_budget.window_start_s)
+WHERE cloud_resource_budget.unit = 'requests'
+  AND excluded.proof_observed_s > cloud_resource_budget.proof_observed_s
+  AND ((excluded.window_start_s = cloud_resource_budget.window_start_s
+        AND excluded.window_end_s = cloud_resource_budget.window_end_s)
+       OR (excluded.window_start_s >= cloud_resource_budget.window_end_s
+           AND cloud_resource_budget.admission_epoch < 9007199254740991))
+`;
+
+// Staged, internal only. This writes a ceiling, never a dispatch permission.
+// The independent policy and bound must come from trusted server inputs.
+export async function refreshAppwriteBudget(db, source, {
+    enabled = false, context, bound, policy,
+} = {}) {
+    if (enabled !== true) return 'held';
+    const record = verifiedAppwriteBudget(source, context, bound, policy);
+    if (!record) return 'held';
+    const {poolId, windowStartS, windowEndS, observedThroughS, expiresS, executions, computeMbSeconds} = record;
+    try {
+        const reply = await db.prepare(REFRESH_APPWRITE)
+            .bind(poolId, windowStartS, windowEndS, expiresS, executions, observedThroughS, computeMbSeconds).run();
+        if (reply?.success === true && reply.meta?.changes === 1) return 'refreshed';
+        if (reply?.success === true && reply.meta?.changes === 0) return 'held';
+    } catch {
+        // An uncertain acknowledgement cannot be used to resume or dispatch.
+    }
+    return 'unknown';
+}
 
 // Internal pool control, not a provider RPC or authorization endpoint. The
 // caller must validate operator authority and a server-pinned pool before use.

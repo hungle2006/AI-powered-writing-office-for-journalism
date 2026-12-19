@@ -45,10 +45,16 @@ function heldReason(node, pin, state, quotas, approved, unit, units, now) {
   const quota = owns(quotas, pin.poolId);
   if (!fresh(quota, now) || quota.accountScope !== pin.accountScope || quota.provider !== node.provider
       || quota.unit !== unit || quota.freeEntitled !== true || quota.hardStopVerified !== true
-      || quota.paused !== false || !Number.isSafeInteger(quota.resetAt) || quota.resetAt <= now
-      || quota.validUntil > quota.resetAt || !Number.isSafeInteger(quota.remaining) || quota.remaining < units) {
+      || !Number.isSafeInteger(quota.resetAt) || quota.resetAt <= now
+      || quota.validUntil > quota.resetAt || !Number.isSafeInteger(quota.remaining) || quota.remaining < 0) {
     return 'capacity_unverified';
   }
+  if (quota.paused !== false) return 'pool_paused';
+  if (quota.remaining < units) return 'quota_exhausted';
+  // Refuse tasks already too long for the current window; D1 repeats this
+  // check with its own clock because capacity may change after planning.
+  if (unit === 'browser_seconds' && units >= Math.floor((quota.resetAt - now) / 1000))
+    return 'window_too_short';
   if (node.provider === 'appwrite' && (pin.poolId !== 'appwrite-org-' + pin.accountScope
       || unit !== 'requests' || units !== 1 || quota.resetAt - now <= APPWRITE_PILOT_SECONDS * 1000
       || !Number.isSafeInteger(quota.computeRemainingMbSeconds)
