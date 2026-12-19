@@ -169,7 +169,9 @@ function assistStatus(value){
 }
 const observationLabels={retrieved_unverified:'Đã truy xuất, chưa kiểm chứng',metadata_only:'Chỉ có dữ liệu mô tả tài liệu',
  tool_suggestion_advisory_only:'Chỉ tư vấn, chưa chạy công cụ',computed_statistics:'Đã tính thống kê',unreviewed_draft:'Bản nháp chờ duyệt',unreviewed_output:'Kết quả chờ người duyệt',no_result:'Chưa có kết quả'};
-const gapLabels={no_matching_evidence:'Không có trích đoạn phù hợp',no_matching_metadata:'Không có hồ sơ phù hợp',
+const gapLabels={repeated_indexed_excerpt:'Vòng 2 chỉ lặp trích đoạn đã lưu; không bổ sung nguồn mới',
+ conflicting_indexed_excerpt:'Cùng mã trích đoạn nhưng bản ghi nguồn khác nhau; cần đối chiếu trước khi viết',
+ no_matching_evidence:'Không có trích đoạn phù hợp',no_matching_metadata:'Không có hồ sơ phù hợp',
  human_review_required:'Cần người duyệt',indexed_checkpoint_requires_review:'Cần xem lại trích đoạn đã lưu',
  excerpt_citation_review_required:'Cần đối chiếu lại trích dẫn',read_checkpoint_no_replay:'Xem lỗi đã lưu, không tự chạy lại'};
 function renderObservations(rows){
