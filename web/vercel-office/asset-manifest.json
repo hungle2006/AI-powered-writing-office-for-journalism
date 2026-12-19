@@ -392,6 +392,26 @@
       "sha1": "c4555a7e345d7ae0c26ac08be17933667756a4f8"
     },
     {
+      "path": "genesis-full.bin",
+      "size": 4750562,
+      "sha1": "f4103d6a43079e358e60f6b647a30b08930dc6e3"
+    },
+    {
+      "path": "genesis-lite.bin",
+      "size": 1252139,
+      "sha1": "84bb0ccf47b412de00ae074b038c5d6058a4b226"
+    },
+    {
+      "path": "genesis-particles.mjs",
+      "size": 31848,
+      "sha1": "3244c6efddfa46df81b4290809af6867c778b8d3"
+    },
+    {
+      "path": "genesis-poster.webp",
+      "size": 93866,
+      "sha1": "361a94755b3a0974e58a9ed23663b8fc253853df"
+    },
+    {
       "path": "glassy-studio.css",
       "size": 180524,
       "sha1": "d99939b72d1fca22d437a89663452d03580c1594"
@@ -698,8 +718,8 @@
     },
     {
       "path": "start.html",
-      "size": 29258,
-      "sha1": "2b3d7492555c010fe51a0af4813a9754d69b3e67"
+      "size": 16136,
+      "sha1": "a14b9b99daaed88c782520e10c6b0c3d72fb9fad"
     },
     {
       "path": "start.js",
