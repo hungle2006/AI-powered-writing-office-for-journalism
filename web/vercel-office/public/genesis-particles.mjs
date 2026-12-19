@@ -468,7 +468,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
  }
  async function load(){
   if(ready||assetLoading||disposed||reduced.matches||!visible)return;
-  assetLoading=true;loading.hidden=false;stage.dataset.genesis='loading';
+  assetLoading=true;loading.hidden=false;stage.dataset.genesis='loading';stage.dataset.genesisAttempted='true';
   try{
    if(typeof DecompressionStream!=='function')throw new Error('DecompressionStream unavailable');
    const response=await fetch(new URL(mobile()?'./genesis-lite.bin':'./genesis-full.bin',import.meta.url));

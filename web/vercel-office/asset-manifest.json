@@ -403,8 +403,8 @@
     },
     {
       "path": "genesis-particles.mjs",
-      "size": 31848,
-      "sha1": "3244c6efddfa46df81b4290809af6867c778b8d3"
+      "size": 31886,
+      "sha1": "b02b5dbc58e7f77a831ca7ae98c1db4981bff44d"
     },
     {
       "path": "genesis-poster.webp",
@@ -718,8 +718,8 @@
     },
     {
       "path": "start.html",
-      "size": 16136,
-      "sha1": "a14b9b99daaed88c782520e10c6b0c3d72fb9fad"
+      "size": 16534,
+      "sha1": "c5bd90f7e394290f3afc345cabcec23a9a2cba60"
     },
     {
       "path": "start.js",
