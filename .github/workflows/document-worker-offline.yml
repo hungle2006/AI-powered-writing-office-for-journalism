@@ -1,0 +1,21 @@
+name: Document Worker offline container
+on:
+  pull_request:
+    paths: &worker_paths
+      - 'services/document_worker/**'
+      - 'web/vercel-office/scientific_pdf_worker.py'
+      - '.github/workflows/document-worker-offline.yml'
+  push:
+    branches: [main]
+    paths: *worker_paths
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f services/document_worker/Dockerfile -t office-document-worker:test .
+      - run: test "$(docker inspect -f '{{.Config.User}}' office-document-worker:test)" = '65532:65532'
+      - run: python3 services/document_worker/smoke.py office-document-worker:test
