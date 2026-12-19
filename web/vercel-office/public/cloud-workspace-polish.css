@@ -123,10 +123,9 @@ html body.mirror-cloud.cloud-refined [hidden] { display:none!important; }
 .cloud-entry-story,.cloud-entry-form {min-width:0;padding:clamp(18px,3.6vw,42px)}
 .cloud-entry-story {
  display:grid;align-content:center;gap:16px;
- background:radial-gradient(ellipse at 40% 36%,#405281 0,transparent 67%),linear-gradient(145deg,#302d51,#1b3546);
+ background:linear-gradient(180deg,#1f2c45 0%,#1b2740 100%);
  border-inline-end:1px solid #556786;
 }
-.cloud-entry-label {display:block;color:#c6c6ff;font-size:.75rem;line-height:1.4;letter-spacing:.13em;font-weight:750}
 .cloud-entry-art {display:block;width:min(100%,320px);height:auto;margin-inline:auto}
 .cloud-entry-story h2 {margin:0;color:#f0f4ff;font-size:clamp(1.5rem,2.3vw,2.05rem);line-height:1.16;letter-spacing:-.035em;text-wrap:balance}
 html body.cloud-refined .cloud-entry :is(.cloud-entry-story p,.cloud-entry-intro) {

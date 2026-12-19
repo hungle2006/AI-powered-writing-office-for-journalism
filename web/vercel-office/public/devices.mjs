@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);let busy=false,clearTimer;
 async function post(action,args={}){
- const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...args})});const j=await r.json();if(!r.ok)throw Error(j.error||'Cloud chưa sẵn sàng');return j;
+ const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...args})});let j;try{j=await r.json();if(!j||typeof j!=='object'||Array.isArray(j))throw Error('Invalid response')}catch{throw Error('Máy chủ chưa trả dữ liệu hợp lệ')}if(!r.ok)throw Error(j.error||'Cloud chưa sẵn sàng');return j;
 }
 function clearCode(){clearTimeout(clearTimer);$('pair-code').value=''}
 function controls(){for(const id of ['device-create','device-refresh'])$(id).disabled=busy}

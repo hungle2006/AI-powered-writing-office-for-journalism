@@ -36,9 +36,6 @@ body.studio-shell-v2 {
 }
 .studio-shell-v2 .editorial-shortcuts :is(strong,small) {display:block;overflow-wrap:anywhere;}
 .studio-shell-v2 .editorial-shortcuts small {margin-top:3px;color:var(--studio-muted);font-size:12px;}
-html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .welcome-card {
-  border-inline-start-color:var(--editorial-mark)!important;
-}
 html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #dashboard-explore {
   background:#141f33!important;border-color:#657792!important;color:#e1eafb!important;
 }
@@ -157,3 +154,23 @@ html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .calendar-
  }
  html body.settings-studio .settings-people-list {scrollbar-gutter:auto}
 }
+
+/* Craft floor for every shell page. The global navigation is deliberately left alone.
+   Type: tight tracking only on display sizes, nothing under 12px.
+   Depth: surface steps and hairlines; no coloured glow, no blur behind static cards. */
+html body.studio-shell-v2 :is(h1,h2,h3,h4) {letter-spacing:0!important;}
+html body.studio-shell-v2.editorial-studio .welcome-card h3 {letter-spacing:-.02em!important;}
+html body.studio-shell-v2 :is(.calendar-week small,.dashboard-heading-links small,#writing-source-count,
+ .tag,.stats small,.person-label small,#agent-status,.connection-caption,
+ #people-caption,#vault-badge),
+html body.studio-shell-v2.hybrid-workspace footer {font-size:12px!important;letter-spacing:0!important;}
+html body.studio-shell-v2 :is(.eyebrow,.entry-kicker,.native-search-tag,.mobile-scene-label,.campus-label,
+ .decision-result-heading span,.cloud-graphify-copy small):not(.office-global-header *) {
+  letter-spacing:0!important;text-transform:none!important;
+}
+html body.studio-shell-v2 :is(.settings-save,.person-avatar,.hero-actions button,button.primary,.btn.primary,
+ #dashboard-write,.connection-bar) {box-shadow:none!important;}
+html body.studio-shell-v2 :is(.today-card,.dashboard-stats article,.projects,.prepare-pane,.draft-pane,
+ .panel,.connection-bar) {-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+html body.studio-shell-v2 #downloads-auth {border-inline-start-width:1px!important;}
+html body.studio-shell-v2 :is(button,.btn,.primary-link):active:not(:disabled) {transform:scale(.98);}

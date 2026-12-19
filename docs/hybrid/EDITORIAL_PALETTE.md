@@ -5,3 +5,7 @@ Baseline: 3be2534b28a1010a8b9038f853c338aa5f6adfef. All 8 HTML pages share publi
 ## Office scene background follow-up
 
 The transparent WebGL canvas retains its original lighting, camera, meshes and renderer. Static violet and teal edge glows and a brighter slate-blue center are painted behind it, with a darker night variant and two-layer mobile variant. No added runtime JS, texture, shader, animation or blur. The real WebGL smoke test asserts day/night CSS and returns to day before testing render suspension.
+
+## Neutral ramp follow-up — 2026-12-19
+
+Baseline: 99aa007. Panel and page surfaces no longer run hue to hue (violet, warm, teal, blue). `editorial-palette.css` now defines one ink-navy ramp: `--surface-card`, `--surface-raised`, `--hairline` and `--hairline-strong`; the remaining gradients are tone steps inside that neutral, so the palette test's gradient assertions still hold. Colour stays in the coral accent, semantic states and the 3D stage backdrop, which is unchanged. Intelligence, Graphify, Harness and the Cloud entry story follow the same ramp in their own stylesheets. Uppercase tracked kickers outside the global navigation were removed or set in sentence case. The global navigation was not touched. The supplied patch reported asset, unit, navigation, palette and Chromium checks. The integration preserves the START label and the Genesis → EVA renderer, and re-pins changed files against the current manifest. The final revision is subject to repository CI; signed-in and physical GPU verification are separate.
