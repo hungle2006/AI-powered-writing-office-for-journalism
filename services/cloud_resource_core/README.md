@@ -219,6 +219,13 @@ or apply the staged migration.
 
 ### Existing Modal deployments: read-only preflight, not admission
 
+The preflight requires independently verified startup and execution timeouts.
+The remaining window must cover cold start, execution and scale-down, with a
+whole-second margin. A nominal receipt expiry cannot extend either observation
+past its freshness limit. This validates time only; a separately verified
+worst-case cost must still include all billable phases.
+
+
 `modal-preflight.mjs` checks independently verified workspace, app and deployment
 identity, a private browser-only route (never Jeeves), CPU, one container with
 one input, zero warm containers, bounded runtime and no automatic retries.

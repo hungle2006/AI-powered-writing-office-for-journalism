@@ -26,6 +26,7 @@ export function assessModalBrowser({pin, deployment, billing, worstCaseCents, no
         || deployment.isDecider !== false || deployment.gpu !== false
         || deployment.minContainers !== 0 || deployment.maxContainers !== 1
         || deployment.maxConcurrentInputs !== 1 || deployment.automaticRetries !== 0
+        || !safe(deployment.startupTimeoutS) || deployment.startupTimeoutS < 1 || deployment.startupTimeoutS > MAX_RUNTIME_S
         || !safe(deployment.timeoutS) || deployment.timeoutS < 1 || deployment.timeoutS > MAX_RUNTIME_S
         || !safe(deployment.scaledownS) || deployment.scaledownS > MAX_SCALEDOWN_S)
         return {status:'held', reason:'deployment_unverified'};
@@ -43,9 +44,11 @@ export function assessModalBrowser({pin, deployment, billing, worstCaseCents, no
         return {status:'held', reason:'free_only_unverified'};
     const remaining = Math.min(billing.applicableCreditsRemainingCents, billing.workspaceUsageRemainingCents)
         - billing.unmeteredUpperCents;
-    const validUntilS = Math.min(deployment.validUntilS, billing.validUntilS, billing.cycleEndS);
-    // Leave a complete second for integer timestamp rounding.
-    if (validUntilS - nowS <= deployment.timeoutS + deployment.scaledownS)
+    const validUntilS = Math.min(deployment.validUntilS, billing.validUntilS, billing.cycleEndS,
+        deployment.observedS + MAX_SNAPSHOT_AGE_S, billing.observedS + MAX_SNAPSHOT_AGE_S);
+    // Cold start has its own timeout. Keep every phase inside both fresh
+    // receipts, with one complete second for integer timestamp rounding.
+    if (validUntilS - nowS <= deployment.startupTimeoutS + deployment.timeoutS + deployment.scaledownS)
         return {status:'held', reason:'window_too_short'};
     if (remaining < worstCaseCents) return {status:'held', reason:'quota_exhausted'};
     return {status:'preflight_only', poolId:'modal-workspace-' + pin.workspaceId,
