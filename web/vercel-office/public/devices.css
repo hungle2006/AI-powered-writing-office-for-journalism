@@ -1,1 +1,10 @@
-.device-card{border:1px solid #465771;border-radius:12px;background:#0d1627;padding:12px;margin:10px 0}.device-card p{margin:4px 0}.device-card button{margin-top:4px}#device-list{max-height:55vh;overflow:auto}#pair-code{font-family:monospace}.hybrid-device-link a{color:#ffb19a}
+/* Hybrid devices: device list and pairing code. Shared surfaces live in evidence-review.css. */
+#pair-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em}
+#device-list{max-height:55vh;overflow:auto}
+#device-list:empty{display:none}
+.device-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;margin:12px 0 0;padding:12px 14px;border:1px solid #465771;border-radius:var(--radius-md,12px);background:#0d1627}
+.device-card strong{overflow-wrap:anywhere}
+.device-card p{grid-column:1;margin:0;font-size:13px}
+.device-card button{grid-column:2;grid-row:1/span 2;min-height:40px;margin:0;border-color:#ffb4b466;background:transparent;color:var(--studio-danger,#ffb4b4)}
+.device-card button:hover:enabled{background:#ffb4b414;filter:none}
+#device-list+p{margin-top:14px;font-size:13px}

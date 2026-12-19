@@ -26,7 +26,7 @@ async function api(action,data={}){
  const controller=isLiveTask?null:new AbortController(),timeout=controller?setTimeout(()=>controller.abort(),action==='ai_account_run'?195000:12000):null;
  try{
   const response=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:controller?.signal});
-  const result=await response.json();if(!response.ok){const e=new Error(result.error||'Không kết nối được');e.status=response.status;throw e}return result;
+  let result;try{result=await response.json();if(!result||typeof result!=='object'||Array.isArray(result))throw Error('Invalid response')}catch(e){if(e.name==='AbortError')throw e;const invalid=new Error('Máy chủ chưa trả dữ liệu hợp lệ.');invalid.status=response.status;throw invalid}if(!response.ok){const e=new Error(result.error||'Không kết nối được');e.status=response.status;throw e}return result;
  }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ; có thể kiểm tra trạng thái hoặc chủ động gửi lượt mới.');throw e}
  finally{if(timeout!==null)clearTimeout(timeout)}
 }

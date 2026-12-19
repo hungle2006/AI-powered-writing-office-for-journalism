@@ -36,7 +36,6 @@
     <button id="reload" type="button" class="quiet">Tải lại bản đồ</button>
   </div>
   <section id="auth" class="panel auth" hidden>
-    <p class="eyebrow">KHÔNG GIAN RIÊNG</p>
     <h2>Đăng nhập để mở bản đồ</h2>
     <p class="muted">Chỉ tài khoản chủ sở hữu có thể xem dữ liệu Graphify.</p>
     <a class="primary" href="./cloud.html">Đăng nhập Cloud <span aria-hidden="true">→</span></a>
@@ -75,7 +74,7 @@
           <a href="#search">Đến ô tìm kiếm <span aria-hidden="true">→</span></a>
         </div>
         <div id="selection" hidden>
-          <div class="selected-card"><p class="eyebrow">ĐANG XEM</p><h3 id="selected-name"></h3><div id="selected"></div><a class="return-search" href="#search">↑ Về ô tìm kiếm</a></div>
+          <div class="selected-card"><p class="eyebrow">Đang xem</p><h3 id="selected-name"></h3><div id="selected"></div><a class="return-search" href="#search">↑ Về ô tìm kiếm</a></div>
           <div class="view-switch" role="group" aria-label="Cách xem liên kết">
             <button id="show-list" type="button" aria-pressed="true" aria-controls="list-view">Danh sách</button>
             <button id="show-map" type="button" aria-pressed="false" aria-controls="map-view">Sơ đồ</button>
@@ -85,7 +84,7 @@
             <button id="more-neighbors" type="button" hidden>Xem thêm liên kết</button>
           </div>
           <div id="map-view" hidden>
-            <div class="map-intro"><div><p class="eyebrow">QUAN HỆ TRỰC TIẾP</p><h3>Bản đồ liên kết</h3></div><p>Chọn một thẻ để lần theo liên kết.</p></div>
+            <div class="map-intro"><div><p class="eyebrow">Quan hệ trực tiếp</p><h3>Bản đồ liên kết</h3></div><p>Chọn một thẻ để lần theo liên kết.</p></div>
             <div id="map" role="group" aria-label="Sơ đồ liên kết trực tiếp"></div>
             <div class="legend"><span><i></i>Trích xuất từ mã</span><span><i></i>Suy ra, cần đối chiếu</span></div>
             <p id="map-limit" class="muted"></p>
