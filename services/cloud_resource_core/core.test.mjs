@@ -123,3 +123,37 @@ test('scheduler distinguishes quota backpressure from pause, invalid evidence an
   assert.equal(reason({resetAt:now+2000,validUntil:now+1999},{...browser,units:2}),'window_too_short');
   assert.equal(reason({resetAt:now+3000,validUntil:now+2999},{...browser,units:2}),undefined);
 });
+
+test('a distant expiry cannot make a stale quota observation fresh',()=>{
+  const node='render-01', f=config(node), pool=f.pins[node].poolId;
+  const reason=(age)=>plan({capability:'search'},
+    {...f,quotas:{[pool]:{...f.quotas[pool],observedAt:now-age}}});
+  assert.deepEqual(reason(300_000).candidates,[node]);
+  assert.deepEqual(reason(300_001).held,[{nodeId:node,reason:'capacity_unverified'}]);
+});
+
+test('known-duration candidates need proof valid past the full runtime',()=>{
+  for(const [node,task,duration,expected] of [
+    ['cloudflare-01',{...browser,units:7},7_000,'window_too_short'],
+    ['appwrite-01',stats,30_000,'compute_unverified'],
+  ]){
+    const f=config(node,task.unit), pool=f.pins[node].poolId;
+    const scoped={...task,approved:approval(node,f,task.unit,task.units)};
+    const result=(remaining,age=1)=>plan(scoped,
+      {...f,quotas:{[pool]:{...f.quotas[pool],validUntil:now+remaining,observedAt:now-age}}});
+    assert.deepEqual(result(duration).held,[{nodeId:node,reason:expected}]);
+    assert.deepEqual(result(duration-1).held,[{nodeId:node,reason:expected}]);
+    assert.deepEqual(result(duration+1).candidates,[node]);
+    assert.deepEqual(result(duration+5,300_000-duration).held,[{nodeId:node,reason:expected}]);
+    assert.deepEqual(result(duration+5,299_999-duration).candidates,[node]);
+  }
+});
+
+test('a shorter exact Appwrite approval does not need the full default proof window',()=>{
+  const node='appwrite-01', f=config(node), pool=f.pins[node].poolId;
+  const opts={...f,quotas:{[pool]:{...f.quotas[pool],validUntil:now+15_001}}};
+  const selected=approval(node,f);
+  assert.deepEqual(plan({...stats,approved:{...selected,maxDurationS:15}},opts).candidates,[node]);
+  for(const maxDurationS of [0,15.5,16,31])
+    assert.equal(plan({...stats,approved:{...selected,maxDurationS}},opts).status,'wait');
+});

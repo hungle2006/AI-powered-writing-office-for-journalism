@@ -1,6 +1,6 @@
 // Staged bridge only; not imported by the serving Worker. The caller loads
 // operator-pinned provider observations and the exact owner-approved route.
-import {plan, MAX_HEALTH_AGE_MS, APPWRITE_PILOT_SECONDS} from '../../services/cloud_resource_core/core.mjs';
+import {plan, MAX_HEALTH_AGE_MS, MAX_QUOTA_AGE_MS, APPWRITE_PILOT_SECONDS} from '../../services/cloud_resource_core/core.mjs';
 import {sha256} from './workflow-background-model.mjs';
 import {strictPatchJSON} from './workflow-revisions.mjs';
 
@@ -55,7 +55,8 @@ export async function boundedAppwriteRequest(request, {
         const health = planning.states[approved.nodeId];
         const quota = planning.quotas[approved.poolId];
         deadlineS = Math.min(request.deadlineS, Math.floor(health.validUntil / 1000),
-            Math.floor(health.observedAt / 1000) + MAX_HEALTH_AGE_MS / 1000, Math.floor(quota.validUntil / 1000));
+            Math.floor(health.observedAt / 1000) + MAX_HEALTH_AGE_MS / 1000, Math.floor(quota.validUntil / 1000),
+            Math.floor(quota.observedAt / 1000) + MAX_QUOTA_AGE_MS / 1000);
         // Reserve enough time for the exact approved execution, not just
         // enough to start it. The strict boundary covers second rounding.
         if (deadlineS - time <= approved.maxDurationS) return null;

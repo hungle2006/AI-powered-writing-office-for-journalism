@@ -23,6 +23,7 @@ const validKey = x => typeof x === 'string' && KEY.test(x);
 export const MAX_HEALTH_AGE_MS = 5 * 60 * 1000;
 export const APPWRITE_PILOT_SECONDS = 30;
 export const APPWRITE_PILOT_MB_SECONDS = APPWRITE_PILOT_SECONDS * 1024;
+export const MAX_QUOTA_AGE_MS = 5 * 60 * 1000;
 const UNITS = new Set(['requests', 'browser_seconds']);
 const owns = (map, key) => map != null && Object.hasOwn(map, key) ? map[key] : null;
 
@@ -43,20 +44,25 @@ function heldReason(node, pin, state, quotas, approved, unit, units, now) {
   if (state.enabled !== true || state.healthy !== true || state.busy !== false) return 'unavailable';
   if (node.provider === 'local') return null;
   const quota = owns(quotas, pin.poolId);
-  if (!fresh(quota, now) || quota.accountScope !== pin.accountScope || quota.provider !== node.provider
+  if (!fresh(quota, now, MAX_QUOTA_AGE_MS) || quota.accountScope !== pin.accountScope || quota.provider !== node.provider
       || quota.unit !== unit || quota.freeEntitled !== true || quota.hardStopVerified !== true
       || !Number.isSafeInteger(quota.resetAt) || quota.resetAt <= now
       || quota.validUntil > quota.resetAt || !Number.isSafeInteger(quota.remaining) || quota.remaining < 0) {
     return 'capacity_unverified';
   }
+  const proofRemainingMs = Math.min(quota.validUntil, quota.observedAt + MAX_QUOTA_AGE_MS) - now;
   if (quota.paused !== false) return 'pool_paused';
   if (quota.remaining < units) return 'quota_exhausted';
-  // Refuse tasks already too long for the current window; D1 repeats this
-  // check with its own clock because capacity may change after planning.
-  if (unit === 'browser_seconds' && units >= Math.floor((quota.resetAt - now) / 1000))
+  // Do not advertise a candidate whose proof expires during the requested run.
+  // D1 and the adapter must still verify the window before dispatch.
+  if (unit === 'browser_seconds' && (units >= Math.floor((quota.resetAt - now) / 1000)
+      || units >= proofRemainingMs / 1000))
     return 'window_too_short';
+  const approvedSeconds = approved?.maxDurationS ?? APPWRITE_PILOT_SECONDS;
   if (node.provider === 'appwrite' && (pin.poolId !== 'appwrite-org-' + pin.accountScope
       || unit !== 'requests' || units !== 1 || quota.resetAt - now <= APPWRITE_PILOT_SECONDS * 1000
+      || !Number.isSafeInteger(approvedSeconds) || approvedSeconds < 1 || approvedSeconds > APPWRITE_PILOT_SECONDS
+      || proofRemainingMs <= approvedSeconds * 1000
       || !Number.isSafeInteger(quota.computeRemainingMbSeconds)
       || quota.computeRemainingMbSeconds < APPWRITE_PILOT_MB_SECONDS)) return 'compute_unverified';
   return null;
