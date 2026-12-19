@@ -1,6 +1,8 @@
+@font-face{font-family:Studio;src:url('./fonts/studio-sans-400.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Studio;src:url('./fonts/studio-sans-600.woff2') format('woff2');font-weight:500 900;font-display:swap}
 :root {
   color-scheme: dark;
-  font: 16px/1.52 system-ui, -apple-system, sans-serif;
+  font: 16px/1.52 Studio, system-ui, -apple-system, sans-serif;
   color: #f1effa;
   background: #0e1422;
   --panel: #182133;
@@ -16,7 +18,7 @@
 html,body{scrollbar-width:none;-ms-overflow-style:none}
 html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
 [hidden] { display: none !important; }
-body { margin: 0; background: linear-gradient(145deg,#252638 0%,#10182a 48%,#1b3039 100%); min-height:100vh; }
+body { margin: 0; background: linear-gradient(180deg,#121b2e 0%,#10182a 100%); min-height:100vh; }
 a { color: var(--violet); text-underline-offset: .21em; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, input, select, textarea {
@@ -70,12 +72,12 @@ svg { display: block; }
 main { padding-block: clamp(.8rem,2vw,1.25rem) 3rem; }
 .hero {
   display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
-  padding: clamp(1.2rem, 3vw, 2.15rem); border: 1px solid #576081; border-radius: 1.4rem;
-  background: linear-gradient(110deg,#302e46,#303950 62%,#263c45);
+  padding: clamp(1.2rem, 3vw, 2.15rem); border: 1px solid #e8eefc33; border-radius: 1.25rem;
+  background: linear-gradient(180deg,#1f2c45 0%,#1b2740 100%);
   box-shadow: none;
 }
-.eyebrow { color: var(--violet); font-size: .71rem; font-weight: 750; letter-spacing: .14em; }
 h1 { font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.1; letter-spacing: -.045em; margin-block: .32rem .65rem; }
+.eyebrow { margin: 0 0 .25rem; color: var(--muted); font-size: .75rem; font-weight: 600; }
 .hero p:not(.eyebrow) { max-width: 55ch; color: #dce1f1; }
 .hero > div:first-child { min-width: 0; }
 .hero-portrait { position: relative; flex: 0 0 clamp(9rem, 18vw, 13rem); aspect-ratio: 5 / 4; overflow: hidden; pointer-events: none; background-image: radial-gradient(circle,#b8b8f52d 1px,transparent 1.4px); background-position: center; background-size: 16px 16px; mask-image: radial-gradient(ellipse,black 56%,transparent 98%); }

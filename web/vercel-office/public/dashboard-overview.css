@@ -40,24 +40,16 @@
   align-items: center;
   gap: clamp(8px, 1vw, 16px) !important;
   padding: clamp(24px, 3vw, 48px) !important;
-  border: 1px solid #9299ba85 !important;
-  background: linear-gradient(125deg, #302e46 0%, #353b55 58%, #2c334b 100%) !important;
+  border: 1px solid #e8eefc33 !important;
+  background: linear-gradient(180deg, #1f2c45 0%, #1b2740 100%) !important;
 }
 #office-panel .overview-rev .welcome-card::after { content: none; }
-#office-panel .overview-rev .hero-label {
-  color: #ffccb9 !important;
-  background: #ffc1a815 !important;
-  border-color: #ffc1a84a !important;
-  border-radius: 7px !important;
-  font-size: 10px !important;
-  letter-spacing: .14em;
-}
 #office-panel .overview-rev .welcome-card h3 {
   max-width: 16ch;
   color: var(--overview-ink) !important;
   font-size: clamp(28px, 3.2vw, 51px) !important;
   line-height: 1.12 !important;
-  margin: 14px 0 10px !important;
+  margin: 0 0 12px !important;
   text-wrap: balance;
 }
 #office-panel .overview-rev .welcome-card p { color: var(--overview-muted) !important; }
@@ -222,7 +214,7 @@
   #office-panel .overview-rev .dashboard-shortcut .shortcut-icon { width:30px; height:30px; border-radius:8px; }
   #office-panel .overview-rev .dashboard-shortcut .shortcut-icon svg { width:18px; height:18px; }
   #office-panel .overview-rev .dashboard-shortcut strong { font-size:13px !important; }
-  #office-panel .overview-rev .dashboard-shortcut small { font-size:10px !important; }
+  #office-panel .overview-rev .dashboard-shortcut small { font-size:11px !important; }
   #office-panel .overview-rev .dashboard-shortcut .shortcut-arrow svg { width:14px; height:14px; }
 }
 @media(max-width:350px) {
@@ -275,7 +267,7 @@ html body.studio-shell-v2.editorial-studio > header.office-global-header .toprig
 
 /* Editorial polish: restrained directional color, no page-level glow. */
 html body.studio-shell-v2.editorial-studio[data-office-palette="office"][data-v24-view="dashboard"] {
-  background: linear-gradient(145deg, #252638 0%, #101827 48%, #1b3039 100%) !important;
+  background: linear-gradient(180deg, #121b2e 0%, #101827 100%) !important;
   background-attachment: scroll !important;
 }
 html body.studio-shell-v2.editorial-studio[data-office-palette="office"][data-v24-view="dashboard"]::before,
@@ -304,9 +296,6 @@ html body.studio-shell-v2.editorial-studio > header.office-global-header .about-
 html body.studio-shell-v2.editorial-studio > header.office-global-header .about-menu > .menu-card > h3::after { content: none !important; }
 
 /* Three-tier surface hierarchy: paint only; preserve all existing layout. */
-html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-panel .overview-rev .welcome-card {
-  border-inline-start-color: #a5accd !important;
-}
 html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-panel .overview-rev #dashboard-write {
   background: #fff !important; border-color: #fff !important; color: #141b28 !important;
 }
