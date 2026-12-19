@@ -49,7 +49,7 @@ def extract_pdf(encoded, *, ocr=False, page_start=1):
             raise ValueError()
         data = json.loads(p.stdout)
         pages = data["pages"] if ocr else data
-        if not isinstance(pages, list) or not 1 <= len(pages) <= (4 if ocr else 100):
+        if not isinstance(pages, list) or not ((0 <= len(pages) <= 4) if ocr else (1 <= len(pages) <= 100)):
             raise ValueError()
         if any(not isinstance(x,dict) or type(x.get("page")) is not int or not 1 <= x["page"] <= 100
                or not isinstance(x.get("text"),str) for x in pages):

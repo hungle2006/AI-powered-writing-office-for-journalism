@@ -1357,6 +1357,24 @@ class Harness(unittest.TestCase):
   self.assertEqual(node['result']['text'],original.replace('25 observations','12 observations'))
   self.assertEqual(len(self.invocations),4)
 
+  # Pause/cancel must not hide this exact saved repair or grant another repair.
+  report=self.api('quality',workflow_id=self.wid,review_id=task)
+  for command,control in [('pause','paused'),('cancel','cancelled')]:
+   before=self.api('get',workflow_id=self.wid)['workflow']
+   self.api('control',workflow_id=self.wid,command=command,version=before['version'])
+   held=self.api('get',workflow_id=self.wid)['workflow']
+   self.assertEqual(held['control'],control)
+   count=len(self.calls)
+   reopened=self.api('quality',workflow_id=self.wid,review_id=task)
+   self.assertEqual(reopened,{**report,'workflow_version':held['version']})
+   for action in ('repair_preview','repair_create'):
+    with self.assertRaisesRegex(account.Problem,'Workflow is read-only') as blocked:
+     self.api(action,**data)
+    self.assertEqual(blocked.exception.status,409)
+   self.assertEqual(self.calls[count:],['status','ai_workflow_runtime_get']*3)
+   self.assertEqual(self.api('get',workflow_id=self.wid)['workflow'],held)
+   self.assertEqual(len(self.invocations),4)
+
  def native_env(self):
   return {**ENV,'OFFICE_SEARCH_ENABLED':'1','OFFICE_SEARCH_OWNERS':OWNER,'OFFICE_SEARCH_TRANSPORT':'workers-dev','OFFICE_SEARCH_URL':'https://ai-writing-office-native-search.fixture.workers.dev','OFFICE_SEARCH_TOKEN':'fixture-token-only-never-expose-1234567890'}
  def native_api(self,action,**data):
@@ -1509,6 +1527,67 @@ class Harness(unittest.TestCase):
    self.assertEqual(self.invocations,[])
    for _ in range(2):invoke('get')
    self.assertEqual(network.call_count,2)
+
+ def test_assisted_native_rounds_distinguish_repeat_and_conflict_without_replay(self):
+  import hashlib
+  import search_gateway
+  first='dân số Việt Nam 2024';second='tuổi thọ Việt Nam 2024'
+  goal='Nghiên cứu dân số và tuổi thọ Việt Nam năm 2024'
+  env={**self.native_env(),'OFFICE_HARNESS_ASSISTED_ENABLED':'1'}
+  plan=self.assisted('plan',goal=goal,native=True,inputs={'public_value':first,
+      'public_followup':second,'write_draft':True})['nodes']
+  def packet(query,change=None):
+   p=self.native_packet()['packet'];p['query']=query
+   if change:p['sources'][0].update(change)
+   return {'packet':p,'sha256':hashlib.sha256(search_gateway.encoded(p)).hexdigest()}
+  for change,warn in (
+       (None,'repeated_indexed_excerpt'),
+       ({'excerpt':'Different saved content using the same identity.'},'conflicting_indexed_excerpt'),
+       ({'id':'d'*64,'evidence_id':'web-'+'d'*24+'-0','body_sha256':'e'*64},None),
+  ):
+   with self.subTest(warning=warn):
+    wid=str(uuid.uuid4())
+    def invoke(action,**data):
+     return account.dispatch_account({'action':'ai_account_harness_'+action,'expected_owner':OWNER,
+          'consent':True,'free':True,'workflow_id':wid,**data},'fixture',self.bridge,env,lambda:NOW,self.adapter)
+    invoke('create',project_id=PID,project_revision=1,goal=goal,execution_mode='assisted',nodes=plan)
+    with patch('search_gateway.upstream',side_effect=[packet(first),packet(second,change)]) as network:
+     for task in ('native_search','native_search_followup'):
+      approved=invoke('preview',task_id=task,version=1)
+      completed=invoke('step',task_id=task,version=approved['version'],input_sha256=approved['input_sha256'])
+      self.assertEqual(completed['status'],'completed')
+     saved=invoke('get')['workflow']
+     for _ in range(2):
+      report=invoke('assisted_observe')
+      row=next(r for r in report['observations'] if r['task_id']=='native_search_followup')
+      self.assertEqual(row['missing'],[warn] if warn else [])
+      self.assertEqual(report['missing_source_tasks'],[])
+      self.assertEqual(report['next_action'],'pause' if warn=='conflicting_indexed_excerpt' else 'request_approval')
+      self.assertFalse(report['execution'])
+     self.assertEqual(invoke('get')['workflow'],saved)
+     if warn=='conflicting_indexed_excerpt':
+      with self.assertRaises(account.Problem):invoke('preview',task_id='assisted_draft',version=1)
+     elif warn=='repeated_indexed_excerpt':
+      draft=invoke('preview',task_id='assisted_draft',version=1)['preview']['payload']['task']
+      self.assertEqual(draft.count('[web-'+'a'*24+'-0]'),1)
+     self.assertEqual(network.call_count,2)
+     self.assertEqual(self.invocations,[])
+
+ def test_saved_native_excerpt_identity_requires_matching_packet_and_query(self):
+  from copy import deepcopy
+  from harness_native import saved_excerpt_keys
+  native={'schema':'office.harness-native.v1',**self.native_packet()}
+  node={'state':'completed','kind':'tool','tool':'native_search','result':{'native_search':native},
+    'input':{'parameters':{'query':'example domain','limit':1}}}
+  self.assertEqual(list(saved_excerpt_keys(node)),['web-'+'a'*24+'-0'])
+  for change in ('hash','query','shape','state'):
+   candidate=deepcopy(node)
+   if change=='hash':candidate['result']['native_search']['sha256']='0'*64
+   if change=='query':candidate['input']['parameters']['query']='different query'
+   if change=='shape':candidate['result']['native_search']['packet']=None
+   if change=='state':candidate['state']='waiting_approval'
+   with self.subTest(change=change):
+    self.assertIsNone(saved_excerpt_keys(candidate))
 
  def test_assisted_two_round_empty_results_hold_or_continue_without_replay(self):
   import hashlib
@@ -1683,6 +1762,12 @@ class Harness(unittest.TestCase):
    ('# Heading\n24 people '+label+'.', True, True),
    ('# Heading\n````md\n```\n24 people '+label+'\n````\nNo citation here.', False, False),
    ('```md\nDo not count here '+label+'\n```\n24 people '+label+'.', True, True),
+   ('24 people `wrapped\n'+label+'`', False, False),
+   ('24 people ``wrapped\n'+label+'``.\n24 people '+label+'.', True, True),
+   ('24 people.\n## Tài liệu nguồn\n- '+label+' Fixture (2024).', False, False),
+   ('24 people.\n## References\n- '+label+' Fixture.\n## Appendix\n24 people '+label+'.', True, True),
+   ('24 people '+label+'.\n## Bibliography\n- [S1] Unknown.', True, False),
+   ('24 people '+label+'.\nExample `wrapped\n[S1]`', True, False),
    ('24 people '+label+'.\n```md\nUnapproved [S1]\n```', True, False),
   ):
    with self.subTest(text=text):

@@ -129,3 +129,15 @@ exact NCBI request. It does not pick a PMCID, change providers, approve the
 request, or run the read automatically. The NCBI excerpt still requires
 review before drafting. The regression exercises both steps with controlled
 responses, not a new live query or Production research receipt.
+
+## Reopening the two Native Search rounds
+
+Assisted observation revalidates the two saved Native Search packet receipts
+before comparing exact excerpt identities. If the second round contains only
+the same excerpts, it is shown as repeated evidence, not another source. If an
+excerpt ID is reused with different saved source material or provenance, the
+advisory tells the owner to pause and investigate; the existing draft preview
+also rejects that inconsistent handoff. A distinct ID is not proof of
+independent corroboration, and an unsupported or incomplete receipt is not
+compared. No third query, retry, model call, or checkpoint edit follows from
+reading this observation.

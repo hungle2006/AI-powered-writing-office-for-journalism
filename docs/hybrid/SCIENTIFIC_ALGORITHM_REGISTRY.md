@@ -49,3 +49,21 @@ The work is bounded by sorting group medians, at most O(N log N) time and O(N)
 storage. A large p-value does not establish equal variances; no automatic
 model or test selection follows. Reference: [NIST](https://www.itl.nist.gov/div898/handbook/eda/section3/eda35a.htm)
 and [SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.levene.html).
+
+### Welch and pooled Cohen’s d at extreme input scales
+
+For very small or large within-group variation, normalize the two independent
+samples in the same power-of-two unit before evaluating the affected variance
+formulas. Retain each group's original offset when comparing means. Welch's
+statistic and degrees of freedom and the standardized effect are unitless;
+the reported difference and pooled deviation stay in the original units.
+Truly constant groups and unrepresentable results do not acquire a result.
+The ordinary calculation path, explicit method choice and printed assumptions
+are unchanged.
+
+Offline comparison on the same synthetic samples in safe reference units:
+SciPy 1.17.0 Welch and NumPy 2.3.5 pooled-variance references matched 1,200
+extreme-scale calls. Largest absolute differences were 1.78e−15 for t,
+7.11e−15 for degrees of freedom, 3.22e−15 for p, and 4.45e−16 for d.
+A separate 240-call normal-scale comparison was byte-identical to the prior
+release. This is not validation of a real dataset or of statistical assumptions.

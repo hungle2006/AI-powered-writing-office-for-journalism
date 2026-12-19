@@ -109,3 +109,52 @@ test('publication download verifies exact bytes for text and binary, rejects inc
  await assert.rejects(verifiedPublicationBytes({...plain,sha256:''}),/Biên nhận/);
  await assert.rejects(verifiedPublicationBytes({content:'',sha256:sha('')}),/dữ liệu tệp/);
 });
+
+test('saved quality access keeps archived results readable and repair mutations fenced',async()=>{
+ const {createQualityAccess}=await import('./public/harness-quality.mjs');
+ assert.equal(typeof createQualityAccess,'function');
+ const node={task_id:'repair_1',version:3,state:'completed'};
+ for(const policy of [{control:'paused'}, {control:'cancelled'}, {control:'queued',execution_policy:{expired:true}}, {control:'queued'}]){
+  const shown={workflow_id:'flow',version:5,nodes:[node],...policy};
+  const live={current:shown,owner:'session',controlBusy:false};let connected=true;
+  const access=createQualityAccess(shown,node,'session',()=>live,()=>connected);
+  assert.equal(access.read(),true);
+  assert.equal(access.write(),policy.control==='queued'&&!policy.execution_policy?.expired);
+  live.controlBusy=true;assert.equal(access.write(),false);live.controlBusy=false;
+  live.current={...shown,version:6};assert.equal(access.read(),false);assert.equal(access.write(),false);
+  live.current={...shown,nodes:[{...node,state:'running'}]};assert.equal(access.read(),false);
+  live.current=shown;live.owner='other';assert.equal(access.read(),false);
+  live.owner='session';connected=false;assert.equal(access.read(),false);
+ }
+});
+
+test('read-only quality shows issues and evidence without repair actions, and still exports the confirmed revision',async()=>{
+ const {renderRevisedDraftDownload}=await import('./public/harness-quality.mjs');
+ const {createHash}=await import('node:crypto');
+ const all=[],make=tag=>{const n={tag,children:[],append(...v){this.children.push(...v);},
+  setAttribute(k,v){this[k]=v;},focus(){document.activeElement=this;}};all.push(n);return n;};
+ globalThis.document={createElement:make};
+ try{
+  const text='Bản nháp đã sửa 🧪\r\n\r\n12 quan sát.\r\n';
+  const sha=createHash('sha256').update(text).digest('hex');
+  const node={task_id:'repair_1',version:3,state:'completed',result:{text,revision:{result_draft_sha256:sha}}};
+  const report={draft_id:node.task_id,review_id:node.task_id,draft_version:3,review_version:3,
+   quality:{draft_sha256:sha,publication_approved:false,gates:[{name:'Nguồn',status:'WARNING',checked_scope:'literal',
+   not_checked:[],issue_ids:['issue']}],issues:[{issue_id:'issue',line:2,reason:'nguồn',paragraph_id:'p0001',
+   assigned_agent:'eva',severity:'WARNING',evidence_references:['ev-1']}]},
+   evidence_packet:{items:[{evidence_id:'ev-1',excerpt:'Đoạn đã lưu.',excerpt_sha256:'x'}]}};
+  const denied=()=>assert.fail('read-only view performed a write');
+  const host=make('section'),root=renderQuality(host,report,{valid:denied,run:denied,preview:denied,create:denied},{readOnly:true});
+  assert.equal(all.some(x=>x.textContent==='Đoạn đã lưu.'),true);
+  assert.equal(all.some(x=>x.tag==='input'||x.tag==='select'),false);
+  assert.equal(all.some(x=>x.textContent==='Lưu bước sửa vào Harness'),false);
+  all.find(x=>x.textContent==='Đến vấn đề').onclick();
+  assert.equal(document.activeElement.role,'group');
+  const files=[];
+  renderRevisedDraftDownload(root,node,report,{valid:()=>true,run:fn=>fn(),download:file=>files.push(file)});
+  const check=all.find(x=>x.type==='checkbox'),button=all.find(x=>x.textContent==='Tải Markdown (.md)');
+  await button.onclick();assert.equal(files.length,0);
+  check.checked=true;check.onchange();await button.onclick();
+  assert.equal(files.length,1);assert.equal(files[0].content,text);assert.equal(check.checked,false);
+ }finally{delete globalThis.document;}
+});

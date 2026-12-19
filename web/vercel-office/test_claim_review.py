@@ -197,6 +197,86 @@ class ClaimReviewTests(unittest.TestCase):
         self.assertFalse(citations_match(draft, allowed))
         self.assertFalse(indexed_source_checks(draft, allowed)["source_reference_present"])
 
+    def test_wrapped_inline_code_is_not_a_citation(self):
+        from harness_citations import citations_match, indexed_source_checks
+        from scientific_review import review_lines, source_reference_checks
+
+        sources = [("S1", "Fixture", "Measured 20 kg.")]
+        for newline in ("\n", "\r\n"):
+            draft = newline.join(("🙂 Measured 20 kg `example", "[S1]`.", "Measured 20 kg [S1]."))
+            lines = list(review_lines(draft))
+            self.assertEqual(lines[1], (2, "    `."))
+            audit, trace = review_with_claims(draft, sources)
+            a, b = trace["items"]
+            self.assertEqual((a["line"], a["status"], b["line"], b["status"]),
+                             (1, "no_cited_excerpt", 3, "literal_match"))
+            for item in audit["claim_audit"]["claims"]:
+                self.assertEqual(item["claim_text"], draft[item["start"]:item["end"]])
+            scoped = "[web-" + "a" * 24 + "-1]"
+            allowed = frozenset({scoped})
+            code = newline.join(("Example ``wrapped", scoped + " and a ` tick``."))
+            self.assertFalse(citations_match(code, allowed))
+            self.assertFalse(indexed_source_checks(code, allowed)["source_reference_present"])
+            self.assertTrue(citations_match(code + newline + f"Measured 20 kg {scoped}.", allowed))
+            self.assertEqual(
+                source_reference_checks(newline.join(("Example `wrapped", "[S1; S9]`.")), ["S1"]),
+                {"source_reference_present": False, "unknown_source_ids": []},
+            )
+
+    def test_wrapped_code_does_not_cross_structural_boundaries(self):
+        from scientific_review import source_reference_checks
+
+        for middle in ("", "## Heading", "Quote.\n> Separate.", "---", "- Another item.",
+                       "~~~\nexample\n~~~", "Title\n==="):
+            draft = f"Prose with unmatched `tick\n{middle}\nMeasured 20 kg [S1]. Tick`."
+            with self.subTest(middle=middle):
+                self.assertTrue(source_reference_checks(draft, ["S1"])["source_reference_present"])
+
+    def test_bibliography_is_not_a_citation_for_body_claims(self):
+        from harness_citations import audit_indexed_draft, citations_match
+        from scientific_review import source_reference_checks
+
+        sources = [("S1", "Fixture", "Measured 20 kg."), ("S2", "Metadata only", "")]
+        draft = ("Measured 20 kg.\r\n## Tài liệu nguồn ###\r\n"
+                 "- [S1] Fixture (2024), volume 2.\r\n"
+                 "### Other entries\r\n- [S2] Metadata only.\r\n"
+                 "- [S9] Unknown.\r\n"
+                 "```md\r\n## Appendix\r\n[S8]\r\n```\r\n"
+                 "- [S1] Another bibliography entry.\r\n")
+        check = source_reference_checks(draft, ["S1", "S2"])
+        self.assertEqual(check, {"source_reference_present": False, "unknown_source_ids": ["S9"]})
+        audit, trace = review_with_claims(draft, sources)
+        row, = trace["items"]
+        self.assertEqual((row["line"], row["value"], row["status"]), (1, "20", "no_cited_excerpt"))
+        self.assertEqual(audit["warnings"], [{"line": 1, "reasons": ["numeric_line_without_source_id"]},
+                                              {"line": 6, "reasons": ["unknown_source_id"]}])
+        claim, = audit["claim_audit"]["claims"]
+        self.assertEqual(claim["source_ids"], [])
+        self.assertEqual(draft[claim["start"]:claim["end"]], claim["claim_text"])
+
+        # A genuine appendix starts at the bibliography's heading level.
+        appendix = draft + "## Appendix\r\nMeasured 20 kg [S1]."
+        audit, trace = review_with_claims(appendix, sources)
+        self.assertTrue(source_reference_checks(appendix, ["S1", "S2"])["source_reference_present"])
+        self.assertEqual(trace["items"][-1]["status"], "literal_match")
+        restored = audit["claim_audit"]["claims"][-1]
+        self.assertEqual(appendix[restored["start"]:restored["end"]], restored["claim_text"])
+
+        label = "[web-" + "a" * 24 + "-1]"
+        index_draft = f"Measured 20 kg.\n## References:\n- {label} Fixture."
+        allowed = frozenset({label})
+        self.assertFalse(citations_match(index_draft, allowed))
+        self.assertFalse(audit_indexed_draft(index_draft, allowed)["has_matching_reference"])
+        self.assertTrue(citations_match(index_draft + f"\n## Appendix\n20 kg {label}.", allowed))
+
+    def test_only_exact_bibliography_titles_open_the_section(self):
+        from scientific_review import source_reference_checks
+        for heading in ("## References and findings", "## Data sources", "    ## References",
+                        "See references:", "```md\n## References\n```"):
+            with self.subTest(heading=heading):
+                draft = heading + "\nMeasured 20 kg [S1]."
+                self.assertTrue(source_reference_checks(draft, ["S1"])["source_reference_present"])
+
     def test_ordinary_citations_adjacent_to_code_and_escapes_remain_usable(self):
         from scientific_review import source_reference_checks
 

@@ -266,7 +266,8 @@ $('scientific-run').onclick=()=>act(async()=>{
   $('scientific-status').textContent=result.extraction_method==='ocr'
    ?'Đã OCR trang '+result.first_page+'–'+result.last_page+' / '+result.total_pages+
     (result.next_page?' · lượt sau bắt đầu từ trang '+result.next_page:'')+
-    ' · đối chiếu số liệu và dấu tiếng Việt trước khi lưu.'
+    (result.pages.length?' · đối chiếu số liệu và dấu tiếng Việt trước khi lưu.'
+     :' · không nhận dạng được văn bản trong lượt này; chưa có trích đoạn để thêm.')
    :result.document?'Đã đọc đoạn '+result.document.first_block+'–'+result.document.last_block+' / '+result.document.total_blocks+(result.document.next_block?' · lượt sau từ đoạn '+result.document.next_block:'')+' · trích xuất chưa kiểm chứng nhận định.'
    :'Hoàn tất công cụ · '+result.ai_tokens+' token AI · chưa xác minh khoa học.';
  }catch(e){$('scientific-status').textContent=e.message;throw e}
