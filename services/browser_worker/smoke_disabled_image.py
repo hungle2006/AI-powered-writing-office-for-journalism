@@ -9,6 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
 from playwright.sync_api import sync_playwright
+from browser_fixture import render_inline_fixture
 
 
 def check_disabled_http():
