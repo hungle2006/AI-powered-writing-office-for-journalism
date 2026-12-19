@@ -11,8 +11,7 @@ import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
 import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.mjs';
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
-import {authorizeBoundCloudDispatch,reserveCloudCapacity,setCloudResourcePaused} from '../../backend/cloudflare/cloud-resource-budget.mjs';
-import {authorizePlannedAppwrite} from '../../backend/cloudflare/resource-route-admission.mjs';
+import {authorizeBoundCloudDispatch,reserveCloudCapacity,setCloudResourcePaused,authorizePlannedAppwrite} from '../../backend/cloudflare/cloud-resource-budget.mjs';
 import {normalizeAppwriteObservation} from '../../services/cloud_resource_core/appwrite-observation.mjs';
 import {refreshBrowserRunBudget,recordBrowserRunCleanup} from '../../backend/cloudflare/browser-run-budget.mjs';
 
@@ -143,8 +142,10 @@ try{
  // Use the existing runtime to write the exact approval and lease for each
  // synthetic task. The resource helper never installs or calls a provider.
  await q("INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,admission_paused) VALUES ('synthetic-requests','requests',100,200,150,1,10,0,0)");
- const parked=async (foreground=false)=>{
-     const workflowId=randomUUID(),requestId=randomUUID(),inputSha256='5'.repeat(64),lease='6'.repeat(64);
+ const parked=async (foreground=false,approveRoute=null)=>{
+     const workflowId=randomUUID(),requestId=randomUUID(),lease='6'.repeat(64);
+     const approvedPreview=approveRoute===null?null:await approveRoute(workflowId,requestId);
+     const inputSha256=approvedPreview===null?'5'.repeat(64):await sha256(approvedPreview);
      const call=(action,params={},at=110)=>runtimeAction(db,env,owner,{
          action:'ai_workflow_runtime_'+action,workflow_id:workflowId,...params,
      },at);
@@ -156,7 +157,7 @@ try{
      await call('background_grant',{...exact,job_version:1,protocol:'office.harness-background.v1',free:true,consent:true});
      assert.equal((await call(foreground?'claim':'background_claim',{...exact,phase:'computing',lease})).granted,true);
      const claim={ownerId:owner,workflowId,taskId:'stat',requestId,version:prepared.version+1,lease,inputSha256};
-     return {call,request:{poolId:'synthetic-requests',nodeId:'fixture-only',unit:'requests',units:1,
+     return {call,approvedPreview,request:{poolId:'synthetic-requests',nodeId:'fixture-only',unit:'requests',units:1,
          bindingSha256:'f1'.repeat(32),deadlineS:140,claim},
          finish:()=>call('finish',{task_id:'stat',lease,state:'failed',result:{error:'fixture_no_dispatch'}},130)};
  };
@@ -250,34 +251,56 @@ try{
      observation.expiresS,observation.remainingExecutions,observation.observedThroughS);
  const observeOnly={poolId:observation.poolId,paused:false,expectedEpoch:0};
  assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'held');
- const firstCompute=await parked(), secondCompute=await parked();
+ const trustedRoute={nodeId:'appwrite-01',accountScope:'fixture',functionId:'fixture-function',
+     deploymentId:'fixture-function-deployment',poolId:'appwrite-org-fixture',unit:'requests',units:1,maxDurationS:15};
+ const wrapRoute=(workflowId,requestId)=>JSON.stringify([owner,{schema:'office.harness.v1',kind:'tool',tool:'statistics',
+     workflow_id:workflowId,task_id:'stat',request_id:requestId,goal:'Thử Unicode 🧪',
+     execution_route:{schema:'office.appwrite-route.v1',node_id:trustedRoute.nodeId,pool_id:trustedRoute.poolId,
+         account_scope:trustedRoute.accountScope,function_id:trustedRoute.functionId,deployment_id:trustedRoute.deploymentId,
+         wire_sha256:'f1'.repeat(32),deadline_s:140,max_duration_s:trustedRoute.maxDurationS,unit:'requests',units:1}}]);
+ const firstCompute=await parked(false,wrapRoute), secondCompute=await parked(false,wrapRoute);
  const operatorRequests=[firstCompute,secondCompute].map(({request})=>({
-     ...request,poolId:'appwrite-org-fixture',nodeId:'appwrite-01',
+     ...request,poolId:trustedRoute.poolId,nodeId:trustedRoute.nodeId,
  }));
  assert.equal(await authorizeBoundCloudDispatch(db,operatorRequests[0],fixed),'held');
  await q("UPDATE cloud_resource_budget SET compute_limit_mb_s=30720 WHERE pool_id='appwrite-org-fixture'");
  assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'resumed');
  {
-  const accountScope='fixture',deploymentId='fixture-function-deployment',poolId='appwrite-org-fixture',
-      approved={nodeId:'appwrite-01',accountScope,deploymentId,poolId,unit:'requests',units:1};
+  const approved=trustedRoute, {nodeId,accountScope,poolId,deploymentId,functionId}=approved;
   const health={accountScope,deploymentId,enabled:true,healthy:true,busy:false,observedAt:119000,validUntil:140000};
   const proof2={accountScope,provider:'appwrite',unit:'requests',freeEntitled:true,hardStopVerified:true,
       paused:false,observedAt:119000,validUntil:149000,resetAt:200000,remaining:5,computeRemainingMbSeconds:30720};
-  const planning={pins:{'appwrite-01':{accountScope,deploymentId,poolId}},states:{'appwrite-01':health},quotas:{[poolId]:proof2}};
-  const boundOptions={...fixed,planning,approved};
-  const noD1={prepare(){assert.fail('ineligible route touched D1')}};
-  for(const options of [
-      {...boundOptions,approved:{...approved,deploymentId:'new-deployment'}},
-      {...boundOptions,planning:{...planning,states:{'appwrite-01':{...health,validUntil:120000}}}},
-      {...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,accountScope:'other-org'}}}},
-      {...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,validUntil:120001}}}},
+  const planning={pins:{[nodeId]:{accountScope,deploymentId,poolId,functionId}},states:{[nodeId]:health},quotas:{[poolId]:proof2}};
+  const boundOptions={...fixed,planning,approved,approvedPreview:firstCompute.approvedPreview};
+  let unexpectedD1=0;
+  const noD1={prepare(){unexpectedD1++;throw Error('ineligible route touched D1')}};
+  for(const [request,options] of [
+      [operatorRequests[0],{...boundOptions,approvedPreview:undefined}],
+      [operatorRequests[0],{...boundOptions,approvedPreview:secondCompute.approvedPreview}],
+      [operatorRequests[0],{...boundOptions,approvedPreview:firstCompute.approvedPreview.replace('Thử','Edited')}],
+      [operatorRequests[0],{...boundOptions,approved:{...approved,deploymentId:'new-deployment'}}],
+      [operatorRequests[0],{...boundOptions,approved:{...approved,functionId:'different-function'},
+         planning:{...planning,pins:{[nodeId]:{...planning.pins[nodeId],functionId:'different-function'}}}}],
+      [{...operatorRequests[0],bindingSha256:'8'.repeat(64)},boundOptions],
+      [{...operatorRequests[0],deadlineS:141},boundOptions],
+      [operatorRequests[0],{...boundOptions,approved:{...approved,maxDurationS:16}}],
+      [operatorRequests[0],{...boundOptions,planning:{...planning,states:{[nodeId]:{...health,validUntil:120000}}}}],
+      [operatorRequests[0],{...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,accountScope:'other-org'}}}}],
+      [operatorRequests[0],{...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,validUntil:120001}}}}],
   ]){
-      assert.equal(await authorizePlannedAppwrite(noD1,operatorRequests[0],options),'held');
+      assert.equal(await authorizePlannedAppwrite(noD1,request,options),'held');
   }
-  const computeGrants=await Promise.all(operatorRequests.map(request=>authorizePlannedAppwrite(db,request,boundOptions)));
+  assert.equal(await authorizeBoundCloudDispatch(noD1,operatorRequests[0],fixed),'held');
+  assert.equal(await authorizeBoundCloudDispatch(noD1,{...operatorRequests[0],poolId:'synthetic-requests'},fixed),'held');
+  assert.equal(unexpectedD1,0);
+  // Exact bytes without a matching owner grant or lease cannot write.
+  const forged={...operatorRequests[0],claim:{...operatorRequests[0].claim,lease:'8'.repeat(64)}};
+  assert.equal(await authorizePlannedAppwrite(db,forged,boundOptions),'held');
+  const computeGrants=await Promise.all(operatorRequests.map((request,i)=>authorizePlannedAppwrite(db,request,
+       {...boundOptions,approvedPreview:[firstCompute,secondCompute][i].approvedPreview})));
   assert.deepEqual(computeGrants.sort(),['dispatch_granted','held']);
   assert.equal(await authorizePlannedAppwrite(db,operatorRequests[0],boundOptions),'held');
-  console.log('PASS routed Appwrite admission: mismatched or expired observations make no D1 writes; one exact grant only');
+  console.log('PASS routed Appwrite admission: exact owner preview binds Function/deployment, wire bytes and deadline; no replay');
  }
  const computeLedger=await db.prepare(`SELECT SUM(units) AS executions,SUM(compute_mb_s) AS compute,COUNT(*) AS count
      FROM cloud_resource_reservations WHERE pool_id='appwrite-org-fixture'`).first();

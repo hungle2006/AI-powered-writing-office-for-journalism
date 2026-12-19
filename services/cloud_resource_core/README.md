@@ -170,12 +170,17 @@ Appwrite requires one execution and the conservative compute allowance for
 the same organization, with room left before reset.
 
 The internal `authorizePlannedAppwrite` helper is separate from the serving
-Worker's entry point. It takes an already verified owner route supplied by
-the trusted caller, clamps the durable grant deadline to the health and
-quota evidence, binds the exact account/deployment and wire digest, then
-uses the existing atomic D1 admission with the same Harness lease and
-checkpoint. A missing, changed, or stale proof touches no D1 ledger; a
-paused pool still fails the write even if the observed snapshot was ready.
+Worker's entry point. The trusted caller provides the exact serialized
+`[owner, preview]` already bound by the Harness prepared digest and grant.
+The preview must carry the same owner/workflow/task/request, pinned account,
+Function and deployment, wire digest, deadline, meter units and approved
+execution time bound. It is not reserialized by the Worker. The helper
+clamps the grant to current health/quota evidence and uses the existing
+D1 lease and one-shot admission. The generic writer rejects Appwrite
+pools and nodes; a scope mistake does not fall through to a grant.
+A missing or changed preview makes no D1 write; a paused pool still fails
+the atomic write even if the snapshot was ready. The Production preview
+UI, credential and transport are not wired by this draft.
 A provider call must additionally use the same pinned credentials, route,
 bytes and hard deadlines. No call, fallback, retries, token, Function,
 resource flag, endpoint, migration application or deployment is included.

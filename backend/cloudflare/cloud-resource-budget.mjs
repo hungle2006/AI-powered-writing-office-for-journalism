@@ -2,6 +2,7 @@
 // Caller must resolve the pool from trusted server config, hold the exact job
 // approval and a durable execution claim, and use the same job ID on all routes.
 import {sha256} from './workflow-background-model.mjs';
+import {boundedAppwriteRequest} from './resource-route-admission.mjs';
 import {APPWRITE_PILOT_SECONDS as APPWRITE_RUNTIME_SECONDS,
     APPWRITE_PILOT_MB_SECONDS as APPWRITE_RUNTIME_MB_S} from '../../services/cloud_resource_core/core.mjs';
 
@@ -173,7 +174,21 @@ RETURNING (
 // Internal-only, staged Statistics admission. No provider, endpoint, Appwrite
 // configuration, or dispatch. The trusted caller supplies authenticated scope;
 // this function validates it against the authoritative existing D1 claim.
-export async function authorizeBoundCloudDispatch(db, request, {
+export async function authorizeBoundCloudDispatch(db, request, options) {
+    // Appwrite requires the owner-preview binding below. The generic route
+    // must not authorize it just because the original job lease still fits.
+    if (typeof request?.poolId !== 'string' || request.poolId.startsWith('appwrite')
+        || (typeof request.nodeId === 'string' && request.nodeId.startsWith('appwrite'))) return 'held';
+    return authorizeBoundDispatch(db,request,options);
+}
+
+export async function authorizePlannedAppwrite(db, request, options = {}) {
+    if (options.enabled !== true) return 'held';
+    const bound = await boundedAppwriteRequest(request,options);
+    return bound ? authorizeBoundDispatch(db,bound,options) : 'held';
+}
+
+async function authorizeBoundDispatch(db, request, {
     enabled = false, clock = () => Math.floor(Date.now() / 1000),
 } = {}) {
     if (enabled !== true || typeof clock !== 'function') return 'held';

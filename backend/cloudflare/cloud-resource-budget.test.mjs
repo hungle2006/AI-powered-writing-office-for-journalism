@@ -8,7 +8,8 @@ import {randomUUID} from 'node:crypto';
 import {isMainThread, parentPort, Worker, workerData} from 'node:worker_threads';
 
 import * as capacity from './cloud-resource-budget.mjs';
-const {authorizeBoundCloudDispatch, reserveCloudCapacity, setCloudResourcePaused} = capacity;
+import {sha256} from './workflow-background-model.mjs';
+const {authorizeBoundCloudDispatch, authorizePlannedAppwrite, reserveCloudCapacity, setCloudResourcePaused} = capacity;
 
 const BALANCE = 'cloud_resource_budget';
 const schema = readFileSync(new URL('./migration-cloud-resource-budget.sql', import.meta.url), 'utf8');
@@ -257,36 +258,63 @@ if (!isMainThread) {
             VALUES('appwrite-org-fixture','requests',100,?,?,1,?,110,?,0)`).run(end,expires,executions,compute);
     }
 
+    async function approvedAppwrite(db, request, clock=()=>120) {
+        const approved={nodeId:'appwrite-01',poolId:'appwrite-org-fixture',accountScope:'fixture',
+            functionId:'fixture-function',deploymentId:'fixture-deployment',unit:'requests',units:1,maxDurationS:15};
+        const {nodeId,poolId,accountScope,functionId,deploymentId}=approved;
+        const {ownerId,workflowId,taskId,requestId}=request.claim;
+        // Exact serialized owner traffic is represented locally, never sent.
+        const approvedPreview=JSON.stringify([ownerId,{schema:'office.harness.v1',kind:'tool',tool:'statistics',
+            workflow_id:workflowId,task_id:taskId,request_id:requestId,
+            execution_route:{schema:'office.appwrite-route.v1',node_id:nodeId,pool_id:poolId,account_scope:accountScope,
+                function_id:functionId,deployment_id:deploymentId,wire_sha256:request.bindingSha256,
+                deadline_s:request.deadlineS,max_duration_s:approved.maxDurationS,unit:'requests',units:1}}]);
+        const hash=await sha256(approvedPreview);
+        const bound={...request,nodeId,poolId,claim:{...request.claim,inputSha256:hash}};
+        db.prepare('UPDATE ai_workflow_runtime_nodes SET prepared_sha256=? WHERE owner_id=? AND workflow_id=? AND task_id=?')
+            .run(hash,ownerId,workflowId,taskId);
+        db.prepare('UPDATE ai_workflow_background_grants SET input_sha256=? WHERE owner_id=? AND workflow_id=? AND task_id=?')
+            .run(hash,ownerId,workflowId,taskId);
+        const planning={pins:{[nodeId]:{accountScope,poolId,functionId,deploymentId}},
+            states:{[nodeId]:{accountScope,deploymentId,enabled:true,healthy:true,busy:false,observedAt:119000,validUntil:149000}},
+            quotas:{[poolId]:{accountScope,provider:'appwrite',unit:'requests',paused:false,freeEntitled:true,hardStopVerified:true,
+                observedAt:119000,validUntil:149000,resetAt:200000,remaining:3,computeRemainingMbSeconds:30720}}};
+        return {request:bound,options:{enabled:true,clock,approved,approvedPreview,planning}};
+    }
+
     test('Appwrite runs require both meters and cannot use the unscoped capacity helper', async t => {
         for(const [compute, executions, end] of [[null,3,200],[30719,3,200],[30720,0,200],[30720,3,150]]){
             const db=database(t), request={...claimed(db),poolId:'appwrite-org-fixture',units:1};
             appwriteBudget(db,compute,149,end,executions);
-            assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,{enabled:true,clock:()=>120}),'held');
+            const ready=await approvedAppwrite(db,request);
+            assert.equal(await authorizePlannedAppwrite(wrap(db),ready.request,ready.options),'held');
             assert.equal(db.prepare('SELECT COUNT(*) n FROM cloud_resource_reservations').get().n,0);
         }
         const db=database(t), request={...claimed(db),poolId:'appwrite-org-fixture',units:1};
         appwriteBudget(db,30720);
-        const opt={enabled:true,clock:()=>120};
+        const ready=await approvedAppwrite(db,request);
         assert.equal(await reserveCloudCapacity(wrap(db),{...request,jobId:'e'.repeat(64)},env),'held');
-        assert.equal(await authorizeBoundCloudDispatch(wrap(db),{...request,units:2},opt),'held');
-        assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,opt),'dispatch_granted');
+        assert.equal(await authorizeBoundCloudDispatch({prepare(){assert.fail('generic Appwrite touched D1');}},ready.request,ready.options),'held');
+        assert.equal(await authorizePlannedAppwrite(wrap(db),{...ready.request,units:2},ready.options),'held');
+        assert.equal(await authorizePlannedAppwrite(wrap(db),ready.request,ready.options),'dispatch_granted');
         assert.deepEqual({...db.prepare('SELECT units,compute_mb_s FROM cloud_resource_reservations').get()},
             {units:1,compute_mb_s:30720});
-        assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,opt),'held');
+        assert.equal(await authorizePlannedAppwrite(wrap(db),ready.request,ready.options),'held');
     });
 
     test('Appwrite compute is checked again at grant, with a cutoff for remaining runtime', async t => {
         for(const [label, change, times, end, expiry] of [
-            ['lowered compute', "UPDATE cloud_resource_budget SET compute_limit_mb_s=30719 WHERE pool_id='appwrite-org-fixture'", [120,121],200,149],
-            ['late ack at period margin', null, [120,121,130],160,149],
+            ['lowered compute', "UPDATE cloud_resource_budget SET compute_limit_mb_s=30719 WHERE pool_id='appwrite-org-fixture'", [120,120,121],200,149],
+            ['late ack at period margin', null, [120,120,121,130],160,149],
         ]){
             const db=database(t), request={...claimed(db),poolId:'appwrite-org-fixture',units:1};
             appwriteBudget(db,30720,expiry,end);
             let count=0;
             const d1={prepare(sql){if(++count===2&&change)db.exec(change);return wrap(db).prepare(sql)}};
-            assert.equal(await authorizeBoundCloudDispatch(d1,request,{enabled:true,clock:()=>times.shift()}),'held',label);
+            const ready=await approvedAppwrite(db,request,()=>times.shift());
+            assert.equal(await authorizePlannedAppwrite(d1,ready.request,ready.options),'held',label);
             assert.equal(db.prepare('SELECT compute_mb_s FROM cloud_resource_reservations').get().compute_mb_s,30720);
-            assert.equal(await authorizeBoundCloudDispatch(wrap(db),request,{enabled:true,clock:()=>121}),'held');
+            assert.equal(await authorizePlannedAppwrite(wrap(db),ready.request,{...ready.options,clock:()=>121}),'held');
         }
     });
 
