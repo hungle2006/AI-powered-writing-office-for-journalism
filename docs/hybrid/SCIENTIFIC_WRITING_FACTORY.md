@@ -118,3 +118,18 @@ ends the section, so appendices can still contain reviewed claims. Unknown or
 ambiguous source labels in the bibliography still produce warnings. This check
 does not validate bibliography completeness, citation styles, or publisher
 metadata. Draft and export bytes are unchanged.
+
+### Read-only recovery of a saved revision
+
+Pausing, cancelling, or expiring a workflow stops new paragraph repair actions;
+it does not hide an existing completed quality report or its saved evidence.
+The owner can reopen the same revision and explicitly download its
+hash-checked Markdown draft. The download is local and does not approve
+publication. The app rechecks the owner, workflow and node versions after
+reading the quality report and after verifying the file. Read-only views offer
+no repair controls; paused, cancelled and expired workflows also reject repair
+requests at the gateway before any vault lookup or append. The existing Worker
+claim and version checks still govern writes.
+
+Coverage: isolated SQLite/Worker gateway and browser-controller fixtures, not
+a new owner-account, physical-device, model or live source test.
