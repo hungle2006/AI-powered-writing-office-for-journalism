@@ -51,3 +51,25 @@ export function assessModalBrowser({pin, deployment, billing, worstCaseCents, no
     return {status:'preflight_only', poolId:'modal-workspace-' + pin.workspaceId,
         validUntilS, bookCents:worstCaseCents};
 }
+
+// Commission a configured pair as one unit, without authorizing execution.
+// Distinct slots cannot alias the same deployed app or gain a second credit
+// pool. A separate workspace needs a separate explicitly approved policy.
+export function assessModalBrowserPair({primary, secondary, billing, nowS} = {}) {
+    if (primary?.pin?.nodeId !== 'modal-01' || secondary?.pin?.nodeId !== 'modal-02')
+        return {status:'held', reason:'pair_slots_unverified'};
+    if (!billing || primary.pin.workspaceId !== secondary.pin.workspaceId
+        || billing.workspaceId !== primary.pin.workspaceId)
+        return {status:'held', reason:'workspace_mismatch'};
+    if (primary.pin.appId === secondary.pin.appId || primary.pin.deploymentId === secondary.pin.deploymentId)
+        return {status:'held', reason:'duplicate_deployment'};
+
+    const results = [primary, secondary].map(input => assessModalBrowser({...input,billing,nowS}));
+    const index = results.findIndex(x => x.status !== 'preflight_only');
+    if (index !== -1) return {...results[index],nodeId:index === 0 ? 'modal-01' : 'modal-02'};
+    // Offer the more conservative single-attempt ceiling; the serving
+    // admission layer will still have to enforce one claim for the pool.
+    return {status:'preflight_only', poolId:results[0].poolId, maxOutstanding:1,
+        validUntilS:Math.min(...results.map(r=>r.validUntilS)),
+        bookCents:Math.max(...results.map(r=>r.bookCents))};
+}

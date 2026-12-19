@@ -38,3 +38,19 @@ test('credits or a startup plan alone are not a zero-cost receipt; insufficient 
     assert.equal(assessModalBrowser({...valid,billing:{...b,unmeteredUpperCents:3}}).reason,'quota_exhausted');
     assert.equal(assessModalBrowser({...valid,billing:{...b,validUntilS:200}}).reason,'window_too_short');
 });
+
+test('pair validates distinct deployments, binds one workspace limit and exposes at most one slot', async()=>{
+    const {assessModalBrowserPair} = await import('./modal-preflight.mjs');
+    const next={...pin,nodeId:'modal-02',appId:'browser-b',deploymentId:'version-b'};
+    const secondary={pin:next,deployment:{...d,...next,validUntilS:225},worstCaseCents:8};
+    // A caller cannot smuggle in a different billing snapshot per candidate.
+    const pair={primary:valid,secondary:{...secondary,billing:{...b,netSpendLimitCents:1}},billing:b,nowS:170};
+    assert.deepEqual(assessModalBrowserPair(pair),{status:'preflight_only',poolId:'modal-workspace-fixture-workspace',
+        maxOutstanding:1,validUntilS:225,bookCents:10});
+    assert.equal(assessModalBrowserPair({...pair,secondary:{...secondary,pin:{...next,appId:pin.appId}}}).reason,'duplicate_deployment');
+    assert.equal(assessModalBrowserPair({...pair,secondary:{...secondary,pin:{...next,workspaceId:'other'}}}).reason,'workspace_mismatch');
+    assert.equal(assessModalBrowserPair({...pair,primary:secondary}).reason,'pair_slots_unverified');
+    assert.equal(assessModalBrowserPair({...pair,secondary:{...secondary,worstCaseCents:11}}).reason,'quota_exhausted');
+    assert.deepEqual(assessModalBrowserPair({...pair,secondary:{...secondary,deployment:{...secondary.deployment,ready:false}}}),
+        {status:'held',reason:'deployment_unverified',nodeId:'modal-02'});
+});

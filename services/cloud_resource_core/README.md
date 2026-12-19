@@ -236,3 +236,18 @@ merge queues, or change the serving planner's inactive Modal routes. The live
 adapter still requires attested provider inputs, existing Harness approval,
 atomic shared-pool admission and terminal receipt handling. No extra accounts
 are created or used to enlarge a free allowance.
+
+For a pair, `assessModalBrowserPair` also rejects duplicate Apps/deployments
+and any attempt to combine credits from different workspaces. A validated
+pair provides one pool, one outstanding capacity recommendation, the
+earliest evidence expiry and the larger single-run booking estimate. The
+planner still cannot dispatch; this is not a cross-account fallback or a
+provider-side limit.
+
+For a future **manual and reviewed** CI commissioning run, repository Actions
+secret names already used by the operator can be mapped independently:
+`MODAL_TOKEN_ID_01` / `MODAL_TOKEN_SECRET_01` for the first slot and
+`MODAL_TOKEN_ID_02` / `MODAL_TOKEN_SECRET_02` for the second. The paired
+preflight and normal PR checks do not inject these credentials. Secret
+presence is not evidence of token rotation, workspace identity, deployment,
+permission scope or a provider-enforced net spend limit.
