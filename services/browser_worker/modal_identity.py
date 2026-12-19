@@ -105,6 +105,26 @@ def check_independent_slot(source, slot, *, expected_slug, expected_id, not_befo
         or (slot == "01") != (expected_slug == "hungle2006")
     ):
         return "invalid_independent_pin"
+    return _check_slot(source, slot, expected_slug, expected_id, not_before, now, run)
+
+
+def check_configured_secondary(source, not_before, now, *, run=subprocess.run):
+    """Check only that the existing 02 credential names the exact approved workspace.
+
+    The result is slug-only metadata, not durable workspace ID, environment
+    permission, billing evidence, or authority to build/work.
+    """
+    target = source.get("MODAL_TARGET_02", "")
+    if not isinstance(target, str):
+        return "invalid_secondary_target"
+    parsed = re.fullmatch(r"([a-z0-9][a-z0-9_-]{0,127})/main", target)
+    if parsed is None or parsed[1] == "hungle2006":
+        return "invalid_secondary_target"
+    result = _check_slot(source, "02", parsed[1], None, not_before, now, run)
+    return "secondary_target_slug_verified" if result == "verified" else result
+
+
+def _check_slot(source, slot, expected_slug, expected_id, not_before, now, run):
     if any(stamp.tzinfo is None for stamp in (not_before, now)) or not_before > now:
         return "invalid_time_window"
     key = source.get(f"MODAL_TOKEN_ID_{slot}", "")
@@ -121,6 +141,7 @@ def check_independent_slot(source, slot, *, expected_slug, expected_id, not_befo
 def main():
     parser = argparse.ArgumentParser(description="Read-only Modal pair identity check")
     parser.add_argument("--not-before", required=True, metavar="UTC_ISO_TIMESTAMP")
+    parser.add_argument("--secondary-target-only", action="store_true")
     options = parser.parse_args()
     try:
         if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", options.not_before):
@@ -129,7 +150,11 @@ def main():
     except ValueError:
         print("HELD: invalid UTC credential creation cutoff.")
         return 2
-    result = check_pair(os.environ, cutoff, datetime.now(timezone.utc))
+    check = check_configured_secondary if options.secondary_target_only else check_pair
+    result = check(os.environ, cutoff, datetime.now(timezone.utc))
+    if result == "secondary_target_slug_verified":
+        print("PASS: slot 02 matches the configured workspace slug; no deploy or billing verified.")
+        return 0
     if result == "verified":
         print("PASS: two distinct recent credentials for the pinned Modal workspace.")
         return 0
