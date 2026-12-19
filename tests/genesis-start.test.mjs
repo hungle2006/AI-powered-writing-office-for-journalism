@@ -24,7 +24,8 @@ function fixture({reduced=false,storageError=false,scene=null}={}){
 test('seven layers remain keyboard-accessible and toggle selection',()=>{
  const {els}=fixture();const buttons=els.floors.children;
  assert.equal(buttons.length,7);assert.ok(buttons.every(b=>b.type==='button'&&b.attrs['aria-pressed']==='false'));
- buttons[0].listeners.click();assert.equal(buttons[0].attrs['aria-pressed'],'true');assert.match(els.status.textContent,/Publication/);
+ buttons[0].listeners.click();assert.equal(buttons[0].attrs['aria-pressed'],'true');assert.match(els.status.textContent,/Foundation/);
+ buttons[6].listeners.click();assert.match(els.status.textContent,/Publication/);buttons[6].listeners.click();buttons[0].listeners.click();
  buttons[1].listeners.click();assert.equal(buttons[0].attrs['aria-pressed'],'false');assert.equal(buttons[1].attrs['aria-pressed'],'true');
  buttons[1].listeners.click();assert.ok(buttons.every(b=>b.attrs['aria-pressed']==='false'));
 });
