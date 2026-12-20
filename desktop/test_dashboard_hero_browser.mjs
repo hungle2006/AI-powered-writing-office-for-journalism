@@ -88,6 +88,31 @@ try {
       }
     } finally { await context.close(); }
   }
+  for (const [width,height] of [[390,844],[1366,768]]) {
+    const context = await browser.newContext({ viewport:{width,height}, reducedMotion:'no-preference',serviceWorkers:'block' });
+    try {
+      await context.route('**/*',(route)=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+      const page=await context.newPage();
+      await page.addInitScript(()=>{
+        const observer=new MutationObserver(()=>{
+          const overlay=document.querySelector('#start-handoff[data-state=ready]');
+          if(!overlay||overlay.hidden)return;
+          const button=document.querySelector('#dashboard-write'),r=button.getBoundingClientRect();
+          const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+          window.__officeFadeInput={inert:button.closest('main').inert,overlayHit:overlay.contains(hit)};
+          observer.disconnect();
+        });
+        observer.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['data-state']});
+      });
+      await page.goto(origin+'/index.html?entry=start#dashboard',{waitUntil:'domcontentloaded'});
+      await page.locator('#start-handoff').waitFor({state:'hidden',timeout:6000});
+      assert.deepEqual(await page.evaluate(()=>window.__officeFadeInput),{inert:true,overlayHit:true},
+        'the handoff must capture pointers until Dashboard is no longer inert');
+      await page.locator('#dashboard-write').click();
+      await page.locator('#writing-panel').waitFor();
+      console.log('HANDOFF_POINTER PASS '+JSON.stringify({width,height}));
+    } finally { await context.close(); }
+  }
   console.log(`Dashboard hero: Chromium ${browser.version()} ${sizes.length}/${sizes.length} viewports`);
 } finally {
   await browser?.close();

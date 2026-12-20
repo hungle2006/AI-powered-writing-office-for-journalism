@@ -355,7 +355,8 @@ html[data-entry-loading] #start-handoff[hidden]{display:flex!important}
  gap:16px;padding:20px;background:#101713;color:#e7eee7;opacity:1;
  transition:opacity .32s ease;overscroll-behavior:contain;text-align:center;
 }
-#start-handoff[data-state=ready]{opacity:0;pointer-events:none}
+/* Keep the fade layer hit-testable until the Dashboard is no longer inert. */
+#start-handoff[data-state=ready]{opacity:0}
 #entry-portrait{position:relative;width:min(88vw,72svh,540px);aspect-ratio:5/4;flex:none;animation:eva-entry-pulse 1.65s ease-in-out infinite}
 #entry-portrait #overview-noa{display:block;position:absolute;inset:0;width:100%;height:100%;margin:0}
 #entry-status{font:400 14px/1.5 system-ui,sans-serif;color:#bdcec4;margin:0;max-width:32ch;text-wrap:balance}
