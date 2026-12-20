@@ -218,13 +218,13 @@
     },
     {
       "path": "cloud.css",
-      "size": 2121,
-      "sha1": "54b298450e7952ae99c83ca5a66eab146d2d372c"
+      "size": 2469,
+      "sha1": "79b2990034e4ee3940a8f93e0398c5514f09554a"
     },
     {
       "path": "cloud.html",
-      "size": 29808,
-      "sha1": "72f73aa224576e2404cb281f092c7ad3b5f91e65"
+      "size": 32422,
+      "sha1": "a6d04c33804cbc272cf96a81585a3730cb3f8a5b"
     },
     {
       "path": "cloud.mjs",

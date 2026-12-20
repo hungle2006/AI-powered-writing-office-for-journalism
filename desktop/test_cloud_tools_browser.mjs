@@ -123,6 +123,21 @@ try {
     const login = page.getByRole('link',{name:'Tiếp tục với Google'});
     const guestGithub = page.locator('#github-login');
     const ownerOptions = page.locator('#cloud-session-sign-ins');
+    async function assertProviderPair(pair) {
+      const buttons=await pair.locator('a:visible').evaluateAll(links=>links.map(link=>{
+        const box=link.getBoundingClientRect(), label=link.querySelector('.cloud-sign-in-label');
+        const logo=link.querySelector('.cloud-sign-in-icon svg');
+        return {x:box.x,y:box.y,width:box.width,height:box.height,hasIcon:!!logo?.querySelector('path'),
+          iconWidth:logo?.getBoundingClientRect().width,iconHidden:logo?.getAttribute('aria-hidden'),
+          labelFits:!!label&&label.getBoundingClientRect().height<=parseFloat(getComputedStyle(label).lineHeight)+1,
+          sharedStyle:link.classList.contains('cloud-sign-in-button'),label:label?.textContent};
+      }));
+      assert.deepEqual(buttons.map(b=>b.label),['Google','GitHub']);
+      const [g,h]=buttons;
+      assert.ok(g.hasIcon&&h.hasIcon&&g.iconHidden==='true'&&h.iconHidden==='true'&&g.iconWidth===h.iconWidth);
+      assert.ok(g.labelFits&&h.labelFits&&Math.abs(g.height-h.height)<1&&Math.abs(g.width-h.width)<1);
+      assert.ok(Math.abs(g.y-h.y)<1&&g.x+g.width<=h.x&&g.sharedStyle&&h.sharedStyle,JSON.stringify(buttons));
+    }
     const harness = page.locator('.cloud-entry-harness');
     const back = page.getByRole('link',{name:'Quay lại văn phòng 3D'});
     const auth = page.locator('#auth');
@@ -134,6 +149,7 @@ try {
     assert.equal(await harness.getAttribute('href'),'./harness.html');
     assert.equal(await guestGithub.getAttribute('href'),'/api/github-login?start=1');
     assert.equal(await ownerOptions.isVisible(),false);
+    await assertProviderPair(page.locator('.cloud-entry-sign-ins'));
     for (const control of [login,guestGithub,harness,back]) {
       await control.scrollIntoViewIfNeeded();
       assert.ok(await control.evaluate(el => {
@@ -175,6 +191,7 @@ try {
     assert.equal(await sessionGoogle.getAttribute('href'),'/api/cloud?google=start');
     assert.equal(await sessionGithub.getAttribute('href'),'/api/github-login?start=1');
     await sessionGoogle.scrollIntoViewIfNeeded();
+    await assertProviderPair(ownerOptions.locator('.cloud-sign-in-pair'));
     const [g,h] = await Promise.all([sessionGoogle.boundingBox(),sessionGithub.boundingBox()]);
     assert.ok(g&&h&&g.height>=44&&h.height>=44&&Math.abs(g.y-h.y)<2&&g.x+g.width<=h.x+1,
       'Both account actions must be reachable and side by side even at 320 px');

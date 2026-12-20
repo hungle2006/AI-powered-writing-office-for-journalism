@@ -1,12 +1,16 @@
 .cloud{max-width:1150px;margin:24px auto;padding:16px}.cloud [hidden]{display:none!important}.cloud-grid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,3fr);gap:24px}.cloud section,.cloud aside{padding:16px;min-width:0}.cloud label{display:block;margin:12px 0}.cloud input,.cloud textarea,.cloud select{display:block;width:100%;box-sizing:border-box;margin-top:6px}.cloud-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}.cloud button{margin:3px}.cloud pre{white-space:pre-wrap;overflow-wrap:anywhere}.cloud-link{color:inherit;padding:8px;text-decoration:underline}@media(max-width:800px){.cloud-grid{grid-template-columns:1fr}.cloud{margin:8px auto}.cloud section,.cloud aside{padding:10px}}
-/* Account choices stay alongside one another without disturbing the workspace. */
-.cloud-sign-in-pair{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;min-width:0}
-.cloud-entry-sign-ins>a{flex:1 1 0;min-width:0}
-html body.cloud-refined .cloud-entry-sign-ins #google-login{margin-top:0}
-.cloud-session-sign-ins{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:9px 14px;border:1px solid var(--studio-line,#374766);border-radius:12px;background:var(--studio-surface,#141f37);color:var(--studio-text,#f2f5ff);font-size:.88rem}
-.cloud-sign-in-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid var(--studio-line,#536787);border-radius:10px;background:var(--studio-surface,#17243c);color:var(--studio-text,#f2f5ff);font-weight:700;text-decoration:none;text-align:center;line-height:1.35;box-sizing:border-box}
-.cloud-entry-sign-ins .cloud-sign-in-secondary{min-height:52px}
-.cloud-sign-in-secondary:hover{border-color:var(--studio-accent,#f7a8d2)}
-.cloud-sign-in-secondary:focus-visible{outline:2px solid var(--studio-accent,#f7a8d2);outline-offset:2px}
-.cloud-session-sign-ins .cloud-sign-in-secondary{min-width:88px}
-@media(max-width:420px){.cloud-session-sign-ins .cloud-sign-in-pair{flex:1 1 100%}.cloud-session-sign-ins .cloud-sign-in-secondary{flex:1 1 0}}
+/* Matching provider buttons, on the login card and inside the Cloud session. */
+.cloud-sign-in-pair{display:flex;align-items:stretch;gap:8px;min-width:0}
+.cloud-sign-in-pair>a{flex:1 1 0;min-width:0}
+.cloud-session-sign-ins{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:9px 14px;border:1px solid #374766;border-radius:12px;background:#141f37;color:#f2f5ff;font-size:.88rem}
+.cloud-session-sign-ins .cloud-sign-in-pair{flex:0 1 248px}
+html body.cloud-refined .cloud-sign-in-pair .cloud-sign-in-button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;box-sizing:border-box;padding:7px 10px;border:1px solid #53637f;border-radius:11px;background:#1b2a43;color:#f2f5ff!important;font-size:.875rem;font-weight:650;line-height:1.25;text-decoration:none!important;transition:background-color .16s ease,border-color .16s ease}
+html body.cloud-refined .cloud-entry-sign-ins .cloud-sign-in-button{min-height:50px}
+.cloud-sign-in-icon{display:grid;place-items:center;flex:0 0 25px;height:25px;color:#f4f7ff;border-radius:6px;background:#111d31}
+.cloud-sign-in-icon svg{display:block;flex-shrink:0}
+.cloud-sign-in-label{white-space:nowrap}
+html body.cloud-refined .cloud-sign-in-pair .cloud-sign-in-button:hover{background:#253754;border-color:#8296ba}
+html body.cloud-refined .cloud-sign-in-pair .cloud-sign-in-button:focus-visible{outline:2px solid #f7a8d2;outline-offset:2px}
+.cloud-sign-in-button[aria-disabled="true"]{opacity:.48;pointer-events:none}
+@media(max-width:420px){.cloud-session-sign-ins .cloud-sign-in-pair{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){html body.cloud-refined .cloud-sign-in-pair .cloud-sign-in-button{transition:none}}
