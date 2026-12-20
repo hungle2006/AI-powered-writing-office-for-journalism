@@ -53,8 +53,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 16213,
-      "sha1": "ba91769c50d4d8c75bf78977e90254f2d666a9ef"
+      "size": 19137,
+      "sha1": "d86dfcb51e89517cddccddf1cbbee096ecf8c443"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -503,8 +503,8 @@
     },
     {
       "path": "harness.css",
-      "size": 27100,
-      "sha1": "d553a1cf5cf8aabdd71f106537b4eb337c1847a0"
+      "size": 26810,
+      "sha1": "af01409477a94ef604b2bdc8221ed89491ecc54d"
     },
     {
       "path": "harness.html",
@@ -653,8 +653,8 @@
     },
     {
       "path": "office-navigation.css",
-      "size": 24003,
-      "sha1": "38e35b141dada794c565c43e5bfd4ab7aa10b151"
+      "size": 24082,
+      "sha1": "a00e06cd2fc5422ba6ae6020c255f4c9a3281cbf"
     },
     {
       "path": "office-task-state.mjs",
@@ -723,8 +723,8 @@
     },
     {
       "path": "settings-studio.mjs",
-      "size": 14066,
-      "sha1": "b2b5088da5915f2caf34add3406d2b1267e07938"
+      "size": 13504,
+      "sha1": "efa3d098b4176c5d27ec7c1eabfd39a0202f34ef"
     },
     {
       "path": "skill-registry.mjs",

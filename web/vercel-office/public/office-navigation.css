@@ -126,7 +126,8 @@ html body[data-office-palette] > header.office-global-header{
 html body[data-office-palette] > header.office-global-header > #office-global-nav{
   display:grid!important;
   grid-template-columns:repeat(8,minmax(0,1fr))!important;
-  grid-template-rows:auto!important;
+  /* Reserve the existing 59px enhanced cell on the wide rail. */
+  grid-template-rows:minmax(59px,auto)!important;
   grid-auto-flow:row!important;
   grid-auto-rows:auto!important;
   align-items:stretch!important;justify-items:stretch!important;align-content:center!important;

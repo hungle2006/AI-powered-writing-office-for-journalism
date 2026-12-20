@@ -157,6 +157,31 @@ try{
    else if(action==='get')value={workflow:wf};else throw Error('Unexpected fixture action '+d.action);
    await route.fulfill({contentType:'application/json',body:JSON.stringify(value)});
   };
+  if(viewport.width===1440){
+   // Hold the synthetic session response until the initial toolbar has painted.
+   let releaseStatus;
+   const decision=new Promise(resolve=>{releaseStatus=resolve;});
+   const deny=async route=>{await decision;return route.fulfill({status:401,json:{error:'Cần đăng nhập'}})};
+   const measure=()=>page.locator('.harness-toolbar').evaluate(el=>{
+    const nav=el.querySelector('.coordination-nav').getBoundingClientRect();
+    const status=el.querySelector('.harness-status').getBoundingClientRect();
+    return {x:status.left-nav.left,y:status.top-nav.bottom,navWidth:nav.width};
+   });
+   await page.route('**/api/cloud',deny);
+   try{
+    await page.goto(origin+'/harness.html');
+    await page.locator('#hr-status').filter({hasText:'Đang kiểm tra phiên và cấu hình'}).waitFor();
+    const pending=await measure();
+    assert.equal(await page.locator('#hr-login').isVisible(),false);
+    assert.equal(await page.locator('#hr-workspace').isVisible(),false);
+    releaseStatus();
+    await page.locator('#hr-login').waitFor();
+    const denied=await measure();
+    assert.ok(Math.abs(pending.x)<=1&&Math.abs(denied.x)<=1&&pending.y>=0,'session status must expand below the navigation without moving sideways');
+    assert.ok(Math.abs(pending.y-denied.y)<=1&&Math.abs(pending.navWidth-denied.navWidth)<=1,'settling the session must not move the toolbar');
+    assert.equal(await page.locator('#hr-workspace').isVisible(),false);
+   }finally{releaseStatus();await page.unroute('**/api/cloud',deny);}
+  }
   await page.route('**/api/cloud',cloudFixture);
   await page.goto(origin+'/agent.html');
   assert.equal(await page.locator('#plan-in-harness').isVisible(),false);

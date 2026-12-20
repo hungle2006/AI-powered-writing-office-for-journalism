@@ -1,5 +1,7 @@
 // Account-bound configuration. No browser key persistence, no auto-save.
-const people=[['Atlas','Giám đốc'],['Sofia','Nghiên cứu'],['Leo','Xử lý dữ liệu'],['Oliver','Trích dẫn'],['Mia','Viết nội dung'],['Noah','Phân tích'],['Eva','Kiểm chứng'],['Kai','Xác minh nguồn'],['Emma','Biên tập'],['Luna','Định dạng'],['Hugo','Kiểm định'],['Iris','Xuất bản']];
+// Use the visible initial roster as the single source for the settings page.
+const personRows=[...document.querySelectorAll('#people > .person-button')];
+const people=personRows.map(row=>[row.querySelector('strong').textContent,row.querySelector('small').textContent]);
 const legacy=['Groq','Google Gemini','OpenRouter Free'];
 const providers=[...legacy,'Cloudflare Workers AI','Cohere','SambaNova','Z.ai','Mistral AI','NVIDIA NIM'];
 const hints={'Groq':'openai/gpt-oss-120b','Google Gemini':'Nhập model được cấp quyền trong AI Studio','OpenRouter Free':'openrouter/free hoặc model :free','Cloudflare Workers AI':'ACCOUNT_ID/@cf/openai/gpt-oss-20b','Cohere':'Model Command được cấp quyền (thử nghiệm)','SambaNova':'Model ID từ SambaCloud','Z.ai':'glm-4.7-flash','Mistral AI':'Model ID (chỉ entitlement đã xác minh)','NVIDIA NIM':'Model ID tại build.nvidia.com (thử nghiệm)'};
@@ -78,10 +80,8 @@ function list(){
  people.forEach(([name,r],index)=>{
   if(!searchKey([name,r].join(' ')).includes(query))return;
   matches+=1;
-  const b=document.createElement('button');b.type='button';b.className='person-button';b.dataset.index=String(index);b.disabled=busy;b.setAttribute('aria-pressed',String(index===selected));
-  const initials=document.createElement('span');initials.className='person-initials';initials.textContent=name.slice(0,2).toUpperCase();
-  const label=document.createElement('span');label.className='person-label';label.append(Object.assign(document.createElement('strong'),{textContent:name}),Object.assign(document.createElement('small'),{textContent:r}));
-  const ready=document.createElement('span');ready.className='person-ready';b.append(initials,label,ready);
+  const b=personRows[index].cloneNode(true);
+  b.dataset.index=String(index);b.disabled=busy;b.setAttribute('aria-pressed',String(index===selected));
   b.onclick=()=>{if(busy)return;selected=index;simulated=false;render();notify()};fragment.append(b);
  });
  if(!matches)fragment.append(Object.assign(document.createElement('p'),{className:'no-people',textContent:'Không tìm thấy nhân sự. Thử tên hoặc vai trò khác.'}));

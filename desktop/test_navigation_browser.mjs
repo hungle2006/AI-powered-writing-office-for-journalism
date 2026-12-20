@@ -12,7 +12,7 @@ try{
  for(const viewport of [{width:1530,height:864},{width:1366,height:900},{width:1024,height:768},{width:844,height:390},{width:801,height:800},{width:800,height:800},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:320,height:568}]){
   const page=await browser.newPage({viewport});
   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for nav QA'}));
-  if(viewport.width===390){
+  if([390,801,1366].includes(viewport.width)){
    const moduleRoute='**/office-navigation-motion.mjs?*';
    let upgrade;
    const held=new Promise(resolve=>upgrade=resolve);
@@ -27,7 +27,9 @@ try{
     await page.goto(origin+'/index.html?rail-first-paint#dashboard',{waitUntil:'commit'});
     await page.waitForFunction(()=>{
      const nav=document.getElementById('office-global-nav');
-     return !!document.getElementById('office-panel')&&nav&&getComputedStyle(nav).gridAutoFlow==='column';
+     const styles=[...document.styleSheets].some(sheet=>sheet.href&&new URL(sheet.href).pathname.endsWith('/office-navigation.css'));
+     const flow=innerWidth<=800?'column':'row';
+     return styles&&!!document.getElementById('office-panel')&&nav&&getComputedStyle(nav).gridAutoFlow===flow;
     });
     before=await measure();
     assert.equal(before.ready,false,'test must sample the pre-enhancement rail');
@@ -36,9 +38,9 @@ try{
    const after=await measure();
    await page.unroute(moduleRoute);
    for(const key of ['railHeight','headerBottom','panelTop']){
-    assert.ok(Math.abs(before[key]-after[key])<=1,'compact nav enhancement moved '+key+' '+JSON.stringify({before,after}));
+    assert.ok(Math.abs(before[key]-after[key])<=1,'nav enhancement moved '+key+' '+JSON.stringify({before,after}));
    }
-   console.log('NAV_FOOTPRINT PASS '+JSON.stringify({before,after}));
+   console.log('NAV_FOOTPRINT PASS '+JSON.stringify({width:viewport.width,before,after}));
   }
   let sharedNav,defaultOffset;
   for(const [path,active] of routes){
