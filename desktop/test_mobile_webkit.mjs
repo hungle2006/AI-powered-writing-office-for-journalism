@@ -126,8 +126,14 @@ try{
       assert.ok(await page.locator('#genesis-poster').isVisible(),'WebGL failure retains artwork');
      }
      await page.mouse.move(400,420);
+     // Record actual intermediate viewport positions, not a synthetic end-only jump.
+     await page.evaluate(()=>{window.__startGlideTrace=[];const track=()=>{const s=document.querySelector('.office-screen');if(s)window.__startGlideTrace.push({p:Number(s.dataset.sceneProgress),state:s.dataset.sceneTravel,y:scrollY})};window.addEventListener('scroll',track,{passive:true});});
      await page.mouse.wheel(0,48);
      await page.waitForFunction(()=>Math.abs(document.querySelector('#lumen').getBoundingClientRect().top)<=2,{},{timeout:15000});
+     await page.waitForFunction(()=>document.querySelector('.office-screen')?.dataset.sceneTravel==='idle');
+     const glide=await page.evaluate(()=>({trace:window.__startGlideTrace,progress:document.querySelector('.office-screen').dataset.sceneProgress,opacity:getComputedStyle(document.querySelector('.hero h1')).opacity}));
+     assert.ok(glide.trace.some(s=>s.y>4&&s.y<viewport.height-4),'one wheel passes through intermediate positions');
+     assert.equal(glide.progress,'1.000');assert.equal(glide.opacity,'1');
      await page.waitForFunction(()=>document.querySelector('#lumen')?.dataset.lumenProgress==='1.000');
      assert.ok(await page.evaluate(()=>document.querySelector('.architecture').getBoundingClientRect().bottom<=innerHeight+1),'one small scroll lands on all seven layers');
      // Absolute look-at, independent of movement history.

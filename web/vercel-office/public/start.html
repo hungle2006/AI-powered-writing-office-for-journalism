@@ -2,17 +2,17 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#000000"><title>AI Writing Office — Start</title>
-<link rel="preload" href="./fonts/inter-lumen-400.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="./fonts/inter-lumen-500.woff" as="font" type="font/woff" crossorigin>
 <script src="./start.js?v=1"></script>
 <style>
 /* Start — an uninterrupted fullscreen Genesis followed by a portrait-led office entrance. */
-@font-face{font-family:Inter;src:url('./fonts/inter-lumen-400.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:Inter;src:url('./fonts/inter-lumen-500.woff') format('woff');font-weight:400;font-display:swap}
 @font-face{font-family:'Editorial Studio Sans';src:url('./fonts/studio-sans-400.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:'Editorial Studio Sans';src:url('./fonts/studio-sans-600.woff2') format('woff2');font-weight:500 900;font-display:swap}
 :root{color-scheme:dark;--bg:#000;--ink:#f3ecf4;--muted:#ad9eaf;--line:#b99bb72c;--rose:#f1a9ce;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--edge:clamp(20px,4.2vw,64px);--hero-bottom:clamp(20px,3.6vh,40px);--ease:cubic-bezier(.22,.8,.25,1)}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:Inter,'Editorial Studio Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
-html{scroll-behavior:smooth}
+html{scroll-behavior:auto}
 body{overflow-x:clip}
 button{font:inherit;cursor:pointer}
 button:focus-visible,a:focus-visible{outline:2px solid #ffd0e4;outline-offset:4px}
@@ -96,10 +96,17 @@ h1.typing:not(.typing-accent) span{display:inline}
 .leaving .architecture{transition-delay:.06s}
 .leaving .start svg{transform:translateX(6px)}
 .leaving .scene-space{transition:opacity .3s ease}
+/* The art, copy and architecture share the actual scroll position. Keep their
+   layout reserved throughout; only opacity and visual offset change. */
 @media(prefers-reduced-motion:no-preference){
- .hero h1{animation:reveal .8s cubic-bezier(.2,.75,.2,1) both}
- .hero .lede{animation:reveal .65s .12s both}
- @keyframes reveal{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+ .shell:not(.leaving) .office-screen[data-scene-motion] .top{--arrival:var(--enter-masthead,1)}
+ .shell:not(.leaving) .office-screen[data-scene-motion] h1{--arrival:var(--enter-title,1)}
+ .shell:not(.leaving) .office-screen[data-scene-motion] .intro{--arrival:var(--enter-description,1)}
+ .shell:not(.leaving) .office-screen[data-scene-motion] .start{--arrival:var(--enter-action,1)}
+ .shell:not(.leaving) .office-screen[data-scene-motion] .architecture{--arrival:var(--enter-architecture,1)}
+ .shell:not(.leaving) .office-screen[data-scene-motion] :is(.top,h1,.intro,.start,.architecture){opacity:var(--arrival,1);translate:0 calc((1 - var(--arrival,1)) * 14px)}
+ .shell:not(.leaving) .office-screen[data-scene-motion] :is(.top,.architecture){transition:none}
+ .shell:not(.leaving) .office-screen[data-scene-motion] :is(.top,h1,.intro,.start,.architecture):focus-within{opacity:1;translate:0}
 }
 @media(prefers-reduced-motion:reduce){
  html{scroll-behavior:auto}
@@ -185,7 +192,7 @@ layers.forEach((item,i)=>{
  buttons[i]=b;document.getElementById('floors').append(b);
 });
 function enterDashboard(){try{sessionStorage.setItem('office-start-handoff',String(Date.now()));location.assign(DASHBOARD_URL)}catch{location.assign('./index.html?entry=start#dashboard')}}
-function go(){if(leaving)return;leaving=true;start.disabled=true;status.textContent='Đang mở không gian làm việc';if(motionPreference.matches){enterDashboard();return}shell.classList.add('leaving');lumen?.pause(true);
+function go(){if(leaving)return;leaving=true;navigation?.cancel();start.disabled=true;status.textContent='Đang mở không gian làm việc';if(motionPreference.matches){enterDashboard();return}shell.classList.add('leaving');lumen?.pause(true);
  const duration=scene?.exit()||0;
  if(!duration)stage.dataset.handoff='fallback';
  navTimer=setTimeout(enterDashboard,duration?duration+160:FALLBACK_EXIT_MS);}
@@ -194,18 +201,18 @@ document.getElementById('start-explore')?.addEventListener('click',event=>{
  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button>0)return;
  const panel=document.getElementById('lumen');if(!panel)return;
  // Keep exploration inside the same history entry so Back returns to Start.
- event.preventDefault();panel.scrollIntoView({behavior:motionPreference.matches?'auto':'smooth'});
+ event.preventDefault();if(navigation)navigation.go(1);else panel.scrollIntoView({behavior:motionPreference.matches?'auto':'smooth'});
 });
 window.addEventListener('pageshow',event=>{if(!event.persisted&&!leaving)return;clearTimeout(navTimer);leaving=false;start.disabled=false;shell.classList.remove('leaving');status.textContent='';delete stage.dataset.handoff;scene?.reset();lumen?.pause(false)});
 window.addEventListener('pagehide',event=>{if(!event.persisted){unloaded=true;scene?.dispose();lumen?.dispose();navigation?.dispose()}});
 // Import after the controls have been bound: slow/failing artwork cannot delay entry.
-import('./start-navigation.mjs?v=lumen-4').then(({mountStartNavigation})=>{if(!unloaded)navigation=mountStartNavigation({panel:document.getElementById('lumen'),reduced:motionPreference,disabled:()=>leaving})}).catch(()=>{});
-import('./genesis-particles.mjs?v=lumen-4').then(({mountGenesis})=>{
+import('./start-navigation.mjs?v=lumen-5').then(({mountStartNavigation})=>{if(!unloaded)navigation=mountStartNavigation({panel:document.getElementById('lumen'),reduced:motionPreference,disabled:()=>leaving})}).catch(()=>{});
+import('./genesis-particles.mjs?v=lumen-5').then(({mountGenesis})=>{
  if(leaving||unloaded)return;
  scene=mountGenesis({canvas:document.getElementById('scene'),stage,figure:document.getElementById('lumen-figure'),panel:document.getElementById('lumen'),poster:document.getElementById('genesis-poster'),loading:document.getElementById('genesis-loading'),onStatus:message=>{if(!leaving&&selected<0)status.textContent=message;lumen?.refresh()}});
  scene.descent(descent,...gaze);if(selected>=0)scene.select(selected);if(hover>=0)scene.hover(hover);
 }).catch(()=>{stage.dataset.genesis='poster';document.getElementById('genesis-loading').hidden=true;});
-import('./start-lumen.mjs?v=lumen-4').then(({mountLumen})=>{
+import('./start-lumen.mjs?v=lumen-5').then(({mountLumen})=>{
  if(leaving||unloaded)return;
  lumen=mountLumen({canvas:document.getElementById('lumen-canvas'),stage,panel:document.getElementById('lumen'),box:document.getElementById('lumen-figure'),
   core:()=>scene?.corePosition(),gpu:()=>scene?.isGPU()??false,onDescent:(value,yaw,pitch,scrub)=>{descent=value;gaze=[yaw,pitch,scrub];scene?.descent(value,yaw,pitch,scrub)}});

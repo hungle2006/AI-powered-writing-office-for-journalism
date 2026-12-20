@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import {markEvaParticles,genesisFraming,exitPreludeMs,GENESIS_EVA_EXIT_MS} from '../web/vercel-office/public/genesis-particles.mjs';
 import {lumenPoints,lumenScroll,lumenGaze,lumenPose,lumenTexture,lumenFrame,LUMEN_SAMPLES} from '../web/vercel-office/public/start-lumen.mjs';
 import {portraitRows,portraitSample,portraitLookAt,portraitRig,portraitPitch,PORTRAIT_NEUTRAL,PORTRAIT_FRAMES,PORTRAIT_ROWS} from '../web/vercel-office/public/start-portrait.mjs';
-import {sceneDirection,mountStartNavigation} from '../web/vercel-office/public/start-navigation.mjs';
+import {sceneDirection,mountStartNavigation,glideEase,glideDuration,sceneReveal} from '../web/vercel-office/public/start-navigation.mjs';
 import {noaPoints} from '../web/vercel-office/public/noa-point-data.mjs';
 const root=new URL('../web/vercel-office/public/',import.meta.url);
 const html=readFileSync(new URL('start.html',root),'utf8');
@@ -22,7 +22,7 @@ function fixture({reduced=false,storageError=false,scene=null}={}){
  const nav=[],handoff=[],timers=[];
  const context={fakeScene:scene,document:{getElementById:id=>els[id],createElement:()=>new Element()},window:new Element(),matchMedia:()=>({matches:reduced}),location:{assign:url=>nav.push(url)},sessionStorage:{setItem:(key,value)=>{if(storageError)throw Error('unavailable');handoff.push([key,value]);}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},Date,Promise};
  // Simulate an unresolved renderer import, e.g. a slow network: Start cannot depend on it.
- vm.runInNewContext(source.replace("import('./genesis-particles.mjs?v=lumen-4')",scene?"Promise.resolve({mountGenesis:()=>({descent(){},...fakeScene})})":"new Promise(()=>{})").replace("import('./start-lumen.mjs?v=lumen-4')","new Promise(()=>{})").replace("import('./start-navigation.mjs?v=lumen-4')","new Promise(()=>{})"),context);
+ vm.runInNewContext(source.replace("import('./genesis-particles.mjs?v=lumen-5')",scene?"Promise.resolve({mountGenesis:()=>({descent(){},...fakeScene})})":"new Promise(()=>{})").replace("import('./start-lumen.mjs?v=lumen-5')","new Promise(()=>{})").replace("import('./start-navigation.mjs?v=lumen-5')","new Promise(()=>{})"),context);
  return {els,nav,handoff,timers,context};
 }
 test('seven layers remain keyboard-accessible and toggle selection',()=>{
@@ -222,4 +222,45 @@ test('one wheel gesture snaps only at the Genesis to office boundary',()=>{
  assert.equal(sceneDirection(768,768,-20),0);
  assert.equal(sceneDirection(768,768,1),0);
  assert.match(html,/class="office-screen"/);
+});
+
+test('cinematic glide is bounded, monotonic, and settles with zero edge velocity',()=>{
+ assert.equal(glideEase(-1),0);assert.equal(glideEase(2),1);
+ assert.ok(Math.abs(glideEase(.5)-.5)<1e-8);
+ assert.ok(glideEase(.01)<.0003&&1-glideEase(.99)<.0003);
+ let previous=-1;
+ for(let t=0;t<=1;t+=.01){const p=glideEase(t);assert.ok(p>=previous&&p>=0&&p<=1);previous=p}
+ assert.equal(glideDuration(768,768),1180);
+ assert.ok(glideDuration(192,768)<glideDuration(768,768));
+});
+test('headline, intro, action and architecture enter in order without changing layout',()=>{
+ const first=sceneReveal(0),middle=sceneReveal(.58),last=sceneReveal(1);
+ assert.ok(Object.values(first).every(v=>v===0));
+ assert.ok(Object.values(last).every(v=>v===1));
+ assert.ok(middle.masthead>middle.title&&middle.title>middle.description&&middle.description>middle.action&&middle.action>middle.architecture);
+ assert.match(html,/--enter-title/);assert.match(html,/--enter-architecture/);
+ assert.match(html,/navigation\.go\(1\)/);
+});
+
+test('wheel glide can reverse without a discontinuity and leaves lower content native',()=>{
+ let clock=0,scrollY=0,serial=0;
+ const frames=new Map(),events={},office={dataset:{},style:{setProperty(){}}};
+ const panel={parentElement:office,getBoundingClientRect:()=>({top:768-scrollY})};
+ const window={get scrollY(){return scrollY},scrollTo({top}){scrollY=top},addEventListener(name,fn){events[name]=fn}};
+ const context={window,innerHeight:768,document:{hidden:false,documentElement:{scrollHeight:1536}},performance:{now:()=>clock},AbortController,
+  requestAnimationFrame(fn){frames.set(++serial,fn);return serial},cancelAnimationFrame(id){frames.delete(id)}};
+ const source=readFileSync(new URL('start-navigation.mjs',root),'utf8').replace(/export /g,'');
+ const mount=vm.runInNewContext(source+';mountStartNavigation',context);
+ const controller=mount({panel,reduced:{matches:false,addEventListener(){}}});
+ const wheel=delta=>{let prevented=false;events.wheel({deltaY:delta,deltaX:0,deltaMode:0,cancelable:true,preventDefault(){prevented=true}});return prevented};
+ const step=ms=>{clock+=ms;const callbacks=[...frames];frames.clear();for(const [,fn] of callbacks)fn(clock)};
+ assert.equal(wheel(48),true);assert.equal(office.dataset.sceneTravel,'forward');
+ step(350);assert.ok(scrollY>100&&scrollY<768);
+ const before=scrollY;assert.equal(wheel(-48),true);assert.equal(office.dataset.sceneTravel,'backward');assert.equal(scrollY,before);
+ step(250);assert.ok(scrollY<before&&scrollY>0);
+ step(1180);assert.equal(scrollY,0);assert.equal(office.dataset.sceneTravel,'idle');
+ clock+=300;assert.equal(wheel(48),true);step(350);assert.equal(wheel(48),true);
+ step(1180);assert.equal(scrollY,768);assert.equal(office.dataset.sceneProgress,'1.000');
+ clock+=300;assert.equal(wheel(48),false);
+ controller.dispose();
 });
