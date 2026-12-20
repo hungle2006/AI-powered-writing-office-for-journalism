@@ -140,7 +140,9 @@
  const overlay=document.getElementById('start-handoff'),portrait=document.getElementById('entry-portrait'),canvas=document.getElementById('overview-noa'),status=document.getElementById('entry-status'),retry=document.getElementById('entry-retry'),proceed=document.getElementById('entry-continue');
  const home=canvas.parentElement,locked=[...document.body.children].filter(el=>el!==overlay&&el.tagName!=='SCRIPT').map(el=>[el,el.inert]);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const actions=['dashboard-write','dashboard-explore'].map(id=>document.getElementById(id)).map(el=>[el,el.disabled]);
  locked.forEach(([el])=>{el.inert=true});
+ actions.forEach(([el])=>{el.disabled=true});
  portrait.append(canvas);overlay.hidden=false;
  let domReady=false,fontsReady=false,finished=false,expired=false,portraitReadyBy=null;
  const coreReady=()=>domReady&&fontsReady&&document.body.dataset.v24View==='dashboard'&&document.querySelector('#dashboard-tab[aria-pressed=true]')&&document.getElementById('dashboard-date').textContent.trim()&&typeof document.getElementById('dashboard-write').onclick==='function'&&typeof document.getElementById('new-project').onclick==='function';
@@ -151,6 +153,7 @@
   const restore=()=>{
    home.append(canvas);overlay.hidden=true;delete root.dataset.entryLoading;
    locked.forEach(([el,was])=>{el.inert=was});
+   actions.forEach(([el,was])=>{el.disabled=was});
   };
   if(reduced.matches)restore();else setTimeout(restore,320);
  }

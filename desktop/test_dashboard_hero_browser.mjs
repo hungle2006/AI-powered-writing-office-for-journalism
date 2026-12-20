@@ -99,15 +99,16 @@ try {
           if(!overlay||overlay.hidden)return;
           const button=document.querySelector('#dashboard-write'),r=button.getBoundingClientRect();
           const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-          window.__officeFadeInput={inert:button.closest('main').inert,overlayHit:overlay.contains(hit)};
+          window.__officeFadeInput={inert:button.closest('main').inert,overlayHit:overlay.contains(hit),registeredDisabled:button.disabled};
           observer.disconnect();
         });
         observer.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['data-state']});
       });
       await page.goto(origin+'/index.html?entry=start#dashboard',{waitUntil:'domcontentloaded'});
       await page.locator('#start-handoff').waitFor({state:'hidden',timeout:6000});
-      assert.deepEqual(await page.evaluate(()=>window.__officeFadeInput),{inert:true,overlayHit:true},
-        'the handoff must capture pointers until Dashboard is no longer inert');
+      assert.deepEqual(await page.evaluate(()=>window.__officeFadeInput),{inert:true,overlayHit:true,registeredDisabled:true},
+        'the handoff must capture pointers and expose the CTA as disabled until Dashboard unlocks');
+      assert.equal(await page.locator('#dashboard-write').isEnabled(),true);
       await page.locator('#dashboard-write').click();
       await page.locator('#writing-panel').waitFor();
       console.log('HANDOFF_POINTER PASS '+JSON.stringify({width,height}));
