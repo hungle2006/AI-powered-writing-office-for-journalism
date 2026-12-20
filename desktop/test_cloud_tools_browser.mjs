@@ -85,7 +85,11 @@ try {
       calls.push(body);
       const action = body.action;
       let response;
-      if (action === 'status') response = {configured,googleLoginEnabled:configured,githubLoginEnabled:githubReady,scientificNcbiFulltextEnabled:signedIn,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null};
+      if (action === 'status') response = {configured,googleLoginEnabled:configured,githubLoginEnabled:githubReady,scientificNcbiFulltextEnabled:signedIn,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null,...(signedIn?{githubRepository:{default_repository:'hungle2006/office-fixture',install_url:null}}:{})};
+      else if (action === 'github_repository_read') {
+        assert.equal(body.repository,'hungle2006/office-fixture');
+        response={repository:body.repository,path:body.path,branch:'main',access:'public_read_only',...(body.path?{kind:'file',text:'# Fixture\n<img src=invalid>'}:{kind:'directory',items:[{name:'README.md',path:'README.md',kind:'file'}]})};
+      }
       else if (action === 'list'&&savedVersion&&refreshFailure==='list') return route.fulfill({status:503,json:{error:'Fixture: list unavailable'}});
       else if (action === 'list') response = {projects:[savedVersion||fixtureProject]};
       else if (action === 'get') response = {project:savedVersion||fixtureProject};
@@ -197,6 +201,18 @@ try {
       'Both account actions must be reachable and side by side even at 320 px');
     assert.ok(await ownerOptions.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     assert.equal(calls.filter(x=>x.action==='logout').length,0,'Provider options must preserve the current session when rendered');
+    const githubCount=calls.length;
+    await page.locator('#github-repository-panel > summary').click();
+    assert.equal(await page.locator('#github-install').isVisible(),false);
+    assert.equal(calls.length,githubCount,'No automatic GitHub read on opening controls');
+    await page.locator('#github-repository-open').click();
+    await page.getByRole('button',{name:'README.md',exact:true}).click();
+    await page.locator('#github-file-view').waitFor();
+    assert.equal(await page.locator('#github-file-view').textContent(),'# Fixture\n<img src=invalid>');
+    assert.equal(await page.locator('#github-file-view img').count(),0,'Render repository text, never HTML');
+    assert.match(await page.locator('#github-repository-status').textContent(),/kho công khai/);
+    assert.deepEqual(calls.slice(githubCount).map(x=>[x.action,x.path]),[['github_repository_read',''],['github_repository_read','README.md']]);
+    await page.locator('#github-repository-panel > summary').click();
     const cloudPolish=await page.evaluate(()=>{
       const css=s=>getComputedStyle(document.querySelector(s)),library=css('.cloud-library');
       return {kickers:document.querySelectorAll('.workspace-heading .eyebrow,.library-heading .eyebrow,.empty-inner .eyebrow').length,

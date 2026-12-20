@@ -1,3 +1,4 @@
+import {mountGitHubRepository} from './github-repository.mjs?v=1';
 import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
 import {createNativeSearchPanel} from './native-search-panel.mjs?v=read-target-fusion-1';
 import {availablePdfPages,importPdfPages,defaultPdfPages} from './scientific-page-import.mjs';
@@ -24,7 +25,7 @@ window.addEventListener('pageshow',event=>{if(event.persisted)renderWorkflowRetu
 let connectionIssue='';
 const connectionBadge=()=>document.querySelector('.connection-bar');
 const currentOwnerRequest=(owner,action)=>Boolean(owner&&owner===sessionOwner&&action!=='status'&&action!=='logout');
-const readCloudActions=new Set(['status','get','list','history','version','search_live_status']);
+const readCloudActions=new Set(['status','get','list','history','version','search_live_status','github_repository_read']);
 function connectionFailure(owner,action,message,uncertain,advise=uncertain){
  const sameOwner=currentOwnerRequest(owner,action);
  const next=advise&&action!=='status'
@@ -56,6 +57,7 @@ async function api(action,data={}){
  return d;
 }
 const nativeSearch=createNativeSearchPanel($,api,()=>busy);
+const githubRepository=mountGitHubRepository($,api);
 async function act(fn){if(busy)return;busy=true;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=true);controls();try{await fn()}catch(e){status(e.message)}finally{busy=false;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=false);controls()}}
 function controls(){scientificControls();nativeSearch.controls();updateSourceEntry();for(const id of ['topic','kind','draft','sources'])$(id).disabled=busy;$('empty-create').disabled=busy;$('empty-import').disabled=busy;for(const id of ['save','run','approve','reject','export','delete'])$(id).disabled=busy||!current;for(const id of ['run','approve','reject','export'])$(id).disabled||=dirty;for(const id of ['approve','reject'])$(id).disabled||=current?.status!=='awaiting_approval';$('export').disabled||=current?.status!=='approved'}
 const projectStatus={draft:'Bản nháp',awaiting_approval:'Chờ duyệt',approved:'Đã duyệt',rejected:'Cần chỉnh sửa'};
@@ -103,7 +105,7 @@ function renderLoginOptions(user){
  $('cloud-session-github').hidden=!loginOptions.github;
  $('cloud-session-sign-ins').hidden=!user||!(loginOptions.google||loginOptions.github);
 }
-async function auth(user){sessionOwner=user?.id??null;renderLoginOptions(user);renderWorkflowReturn();nativeSearch.setUser(user);$('cloud-downloads').hidden=!user;$('auth').hidden=!!user;$('workspace').hidden=!user;$('logout').hidden=!user;document.querySelector('.connection-bar').dataset.connected=String(!!user);$('account').textContent=user?.email||'';if(user){await list();status('Đã kết nối cloud')}else{$('project-filter').value='';$('cloud-projects').replaceChildren();filterProjects();show(null);status('Đăng nhập để quản lý dự án cloud')}}
+async function auth(user,githubConfig=null){githubRepository.reset(user?githubConfig:null);sessionOwner=user?.id??null;renderLoginOptions(user);renderWorkflowReturn();nativeSearch.setUser(user);$('cloud-downloads').hidden=!user;$('auth').hidden=!!user;$('workspace').hidden=!user;$('logout').hidden=!user;document.querySelector('.connection-bar').dataset.connected=String(!!user);$('account').textContent=user?.email||'';if(user){await list();status('Đã kết nối cloud')}else{$('project-filter').value='';$('cloud-projects').replaceChildren();filterProjects();show(null);status('Đăng nhập để quản lý dự án cloud')}}
 $('logout').onclick=()=>act(async()=>{if(!guard())return;await api('logout');clearWorkflowReturn();await auth(null)});
 $('create').onclick=()=>act(async()=>{if(!guard())return;show((await api('create',{project:{sources:[{title:'',url:'',text:''}]}})).project);await list();await history()});
 $('import').onclick=()=>act(async()=>{if(!guard())return;const p=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');if(!p.length){status('Không có bản nháp trên thiết bị');return}const i=prompt(p.map((x,i)=>(i+1)+'. '+(x.topic||'Chưa đặt tên')).join('\n')+'\nNhập số dự án muốn sao chép');if(i===null)return;const x=p[Number(i)-1];if(!x||!confirm('Sao chép dự án và nguồn tài liệu lên tài khoản cloud hiện tại?'))return;show((await api('create',{project:x})).project);await list();await history();status('Đã sao chép; bản cục bộ không bị xóa')});
@@ -369,4 +371,4 @@ $('scientific-add-page').onclick=()=>{
 
 $('empty-create').onclick=()=>$('create').click();$('empty-import').onclick=()=>$('import').click();
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-act(async()=>{const r=await api('status');const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);const oa=$('scientific-oa-option');oa.hidden=oa.disabled=!(r.user&&r.scientificOaFulltextEnabled===true);const ncbi=$('scientific-ncbi-option');ncbi.hidden=ncbi.disabled=!(r.user&&r.scientificNcbiFulltextEnabled===true);loginOptions={google:(r.googleLoginEnabled??r.configured)===true,github:r.githubLoginEnabled===true};await auth(r.user);if(!r.user&&!loginOptions.google)status('Đăng nhập Google chưa được cấu hình');const loginParams=new URLSearchParams(location.search),gh=loginParams.get('github_auth'),err=loginParams.get('auth_error');if(gh){status(gh==='unavailable'?'Đăng nhập GitHub chưa sẵn sàng. Bạn vẫn có thể dùng Google.':'Không hoàn tất đăng nhập GitHub hoặc tài khoản chưa được liên kết.');window.history.replaceState(null,'',location.pathname);}if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}});
+act(async()=>{const r=await api('status');const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);const oa=$('scientific-oa-option');oa.hidden=oa.disabled=!(r.user&&r.scientificOaFulltextEnabled===true);const ncbi=$('scientific-ncbi-option');ncbi.hidden=ncbi.disabled=!(r.user&&r.scientificNcbiFulltextEnabled===true);loginOptions={google:(r.googleLoginEnabled??r.configured)===true,github:r.githubLoginEnabled===true};await auth(r.user,r.githubRepository);if(!r.user&&!loginOptions.google)status('Đăng nhập Google chưa được cấu hình');const loginParams=new URLSearchParams(location.search),gh=loginParams.get('github_auth'),err=loginParams.get('auth_error');if(gh){status(gh==='unavailable'?'Đăng nhập GitHub chưa sẵn sàng. Bạn vẫn có thể dùng Google.':'Không hoàn tất đăng nhập GitHub hoặc tài khoản chưa được liên kết.');window.history.replaceState(null,'',location.pathname);}if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}});

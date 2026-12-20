@@ -34,30 +34,30 @@ html body.mirror-cloud.cloud-refined #cloud-downloads a {
  text-decoration:none!important;font-size:.78rem!important;font-weight:700!important;text-align:center;
 }
 html body.mirror-cloud.cloud-refined #cloud-downloads a:hover {background:#3c5679!important}
-.cloud-refined #native-search-panel {
+.cloud-refined :is(#native-search-panel,#github-repository-panel) {
  min-width:0;margin:0;padding:0;border:1px solid var(--tools-edge);border-radius:14px;
  background:#172437;color:var(--tools-text);
 }
-.cloud-refined #native-search-panel .native-search-summary {
+.cloud-refined :is(#native-search-panel,#github-repository-panel) .native-search-summary {
  list-style:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;
  min-height:74px;padding:12px 14px;background:linear-gradient(105deg,#233451,#1b2d42);border-radius:13px;
  border:0;margin:0;line-height:1.3;cursor:pointer;
 }
-.cloud-refined #native-search-panel .native-search-summary::marker {content:""}
-.cloud-refined #native-search-panel .native-search-summary::-webkit-details-marker {display:none}
-.cloud-refined #native-search-panel[open] .native-search-summary {border-radius:13px 13px 0 0}
-.cloud-refined #native-search-panel .native-search-summary:hover {background:#2a3d58}
+.cloud-refined :is(#native-search-panel,#github-repository-panel) .native-search-summary::marker {content:""}
+.cloud-refined :is(#native-search-panel,#github-repository-panel) .native-search-summary::-webkit-details-marker {display:none}
+.cloud-refined :is(#native-search-panel,#github-repository-panel)[open] .native-search-summary {border-radius:13px 13px 0 0}
+.cloud-refined :is(#native-search-panel,#github-repository-panel) .native-search-summary:hover {background:#2a3d58}
 html body.mirror-cloud.cloud-refined #workspace .native-search-summary:focus-visible {outline-offset:-4px}
 .native-search-heading {display:grid;gap:4px}
 .native-search-heading strong {font-size:1rem;font-weight:730;color:var(--tools-text)}
 .native-search-heading>span {font-size:.8rem;color:var(--tools-muted)}
 .native-search-tag {padding:4px 7px;border:1px solid #548797;border-radius:7px;color:#a9e9e2;font-size:.64rem;line-height:1.25;letter-spacing:.06em;font-weight:750;text-align:center}
 .native-search-chevron {display:block;width:21px;height:21px;color:#b9d4f9}
-#native-search-panel[open] .native-search-chevron {transform:rotate(180deg)}
+:is(#native-search-panel,#github-repository-panel)[open] .native-search-chevron {transform:rotate(180deg)}
 .native-search-body {display:grid;gap:12px;padding:14px;border-top:1px solid var(--tools-edge)}
-#native-search-panel :is(.native-search-note,#native-search-status) {margin:0;color:var(--tools-muted);font-size:.86rem;line-height:1.45;overflow-wrap:anywhere}
+:is(#native-search-panel,#github-repository-panel) :is(.native-search-note,#native-search-status) {margin:0;color:var(--tools-muted);font-size:.86rem;line-height:1.45;overflow-wrap:anywhere}
 .native-search-connection {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
-.cloud-refined #native-search-panel button {min-height:44px;margin:0;padding:8px 12px;font-weight:660;font-size:.84rem}
+.cloud-refined :is(#native-search-panel,#github-repository-panel) button {min-height:44px;margin:0;padding:8px 12px;font-weight:660;font-size:.84rem}
 #native-search-form {display:grid;gap:9px;justify-items:start;border-top:1px solid var(--tools-edge);padding-top:12px}
 #native-search-form label {margin:0;font-size:.86rem;line-height:1.5}
 #native-search-form .native-search-field {font-weight:700;color:var(--tools-text)}
@@ -72,7 +72,7 @@ html body.mirror-cloud.cloud-refined #workspace .native-search-summary:focus-vis
  .cloud-refined .cloud-tools {grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:540px) {
- .cloud-refined #native-search-panel .native-search-summary {grid-template-columns:auto minmax(0,1fr) auto;gap:9px;padding-inline:11px}
+ .cloud-refined :is(#native-search-panel,#github-repository-panel) .native-search-summary {grid-template-columns:auto minmax(0,1fr) auto;gap:9px;padding-inline:11px}
  .native-search-tag,.cloud-refined .connection-caption {display:none}
 }
 html body.mirror-cloud.cloud-refined .cloud #workspace .cloud-grid { display:grid!important;grid-template-columns:clamp(230px,20vw,290px) minmax(0,1fr)!important;grid-template-rows:auto!important;gap:12px!important;align-items:stretch!important;flex:1 0 auto!important;min-width:0!important;min-height:clamp(350px,calc(100dvh - 300px),700px)!important;height:auto!important;overflow:visible!important; }

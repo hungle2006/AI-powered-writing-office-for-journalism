@@ -14,3 +14,17 @@ html body.cloud-refined .cloud-sign-in-pair .cloud-sign-in-button:focus-visible{
 .cloud-sign-in-button[aria-disabled="true"]{opacity:.48;pointer-events:none}
 @media(max-width:420px){.cloud-session-sign-ins .cloud-sign-in-pair{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){html body.cloud-refined .cloud-sign-in-pair .cloud-sign-in-button{transition:none}}
+
+.cloud-refined .cloud-tools #github-repository-panel{grid-column:1/-1}
+/* Read-only repository tools: remain within the existing Cloud disclosure. */
+#github-repository-form {
+  display:flex;flex-wrap:wrap;gap:8px;align-items:end;min-width:0;
+}
+#github-repository-form label {flex:1 1 100%}
+#github-repository-form input {min-width:0;flex:1 1 210px}
+#github-repository-panel :is(button, #github-install) {min-height:44px}
+#github-repository-result, #github-path-list {min-width:0}
+#github-path-list {display:grid;gap:4px;padding:0;list-style:none}
+#github-path-list:empty {display:none}
+#github-path-list button {text-align:start;max-width:100%;overflow-wrap:anywhere}
+#github-file-view {max-height:380px;padding:12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}

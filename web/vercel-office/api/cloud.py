@@ -111,6 +111,13 @@ def editable(d):
   clean.append(x)
  if len(json.dumps(clean,ensure_ascii=False).encode())>220000:raise Problem(400,"Nguồn quá lớn")
  return {"topic":topic,"kind":kind,"draft":draft,"sources":clean,"notes":[],"checks":[],"status":"draft"}
+def github_repository_environment(h,owner):
+ # Private installation credentials are strictly canonical Production + pinned Cloud owner.
+ if (owner and os.getenv("VERCEL_ENV")=="production" and h.headers.get("Host")==PUBLIC_HOST
+     and owner==os.getenv("OFFICE_GITHUB_REPO_CLOUD_OWNER_ID")):
+  return os.environ
+ return {}
+
 def github_login_available(h):
  from github_identity import config
  if not config(os.environ,h.headers.get("Host","")):return False
@@ -130,7 +137,12 @@ def dispatch(h,d):
    from scientific_fulltext import enabled as fulltext_enabled
    from ncbi_pmc_oai import FLAG as ncbi_flag
    state=bridge("status",token_hash=t)
-   return {**health,**state,"googleLoginEnabled":oauth_start_available(h),**({"githubLoginEnabled":True} if github_login_available(h) else {}),"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
+   owner=state.get("user")
+   reader={}
+   if isinstance(owner,dict) and owner.get("id"):
+    from github_repository import describe as github_description
+    reader={"githubRepository":github_description(github_repository_environment(h,owner["id"]))}
+   return {**health,**state,**reader,"googleLoginEnabled":oauth_start_available(h),**({"githubLoginEnabled":True} if github_login_available(h) else {}),"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
   except Problem as e:
    if e.status==401:h.clear_session();return {**health,"configured":oauth_start_available(h),"user":None,**({"githubLoginEnabled":True} if github_login_available(h) else {})}
    raise
@@ -149,6 +161,12 @@ def dispatch(h,d):
  if isinstance(action,str) and action.startswith("ai_account_harness_"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
+ if action=="github_repository_read":
+  try:owner=owner_for(bridge,t)
+  except AccountProblem as e:raise Problem(e.status,str(e)) from None
+  from github_repository import inspect as github_read, GitHubProblem
+  try:return github_read(d,github_repository_environment(h,owner))
+  except GitHubProblem as e:return {"githubError":str(e),"githubStatus":e.status}
  if action in ("scientific_run","scientific_record_delete"):
   if os.getenv("OFFICE_SCIENTIFIC_ENABLED")!="1":raise Problem(503,"Scientific Runtime chưa bật")
   from scientific_runtime import run as scientific_run,EngineProblem,doaj_enabled
