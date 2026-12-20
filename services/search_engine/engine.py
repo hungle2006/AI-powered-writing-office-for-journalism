@@ -2,12 +2,13 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
+import math
 import re
 import sqlite3
 import time
 import unicodedata
 from pathlib import Path
-from urllib.parse import urlsplit, urljoin
+from urllib.parse import urlsplit, urljoin, urlunsplit, quote, unquote
 from urllib.robotparser import RobotFileParser
 from xml.etree.ElementTree import ParseError
 from .fetch import canonical, fetch, FetchError, UA
@@ -26,6 +27,59 @@ def terms(query):
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
+
+def robots_path(value):
+    return quote(unquote(value)) or "/"
+
+class Robots(RobotFileParser):
+    """Stdlib parser plus RFC 9309 groups: exact product token (else "*"), merged groups, longest match.
+
+    Older stdlib parsers use substring agents, the first "*" group and first-match rules;
+    a URL must pass both decisions, so neither can loosen robots.txt."""
+    def parse(self,lines):
+        lines=list(lines)
+        self.rfc_groups=[]
+        group=None
+        for line in lines:
+            key,sep,value=line.split("#",1)[0].partition(":")
+            key,value=key.strip().lower(),value.strip()
+            if not sep:
+                continue
+            if key=="user-agent":
+                if group is None or group["closed"]:
+                    group={"agents":set(),"rules":[],"delay":None,"closed":False}
+                    self.rfc_groups.append(group)
+                group["agents"].add(value.lower())
+            elif group is not None and key in ("allow","disallow","crawl-delay","request-rate"):
+                group["closed"]=True
+                if key in ("allow","disallow") and value:
+                    group["rules"].append((robots_path(value),key=="allow"))
+                elif key=="crawl-delay":
+                    # The stdlib keeps only integer delays; a fractional one must not fall back to 1 s.
+                    try:
+                        delay=float(value)
+                    except ValueError:
+                        continue
+                    if math.isfinite(delay) and delay>=0:
+                        group["delay"]=delay
+        super().parse(lines)
+    def _rfc_groups(self,useragent):
+        token=useragent.split("/")[0].strip().lower()
+        groups=getattr(self,"rfc_groups",[])
+        return [g for g in groups if token in g["agents"]] or [g for g in groups if "*" in g["agents"]]
+    def can_fetch(self,useragent,url):
+        if not super().can_fetch(useragent,url):
+            return False
+        p=urlsplit(url)
+        target=robots_path(urlunsplit(("","",p.path,p.query,"")))
+        if target=="/robots.txt":
+            return True
+        matches=[(len(path),allow) for g in self._rfc_groups(useragent) for path,allow in g["rules"] if target.startswith(path)]
+        # Longest rule wins; on an equal-length tie the least restrictive (allow) rule wins.
+        return not matches or max(matches)[1]
+    def crawl_delay(self,useragent):
+        delays=[d for d in (super().crawl_delay(useragent),*(g["delay"] for g in self._rfc_groups(useragent))) if d is not None]
+        return max(delays) if delays else None
 
 class Engine:
     def __init__(self,path,readonly=False):
@@ -67,7 +121,7 @@ class Engine:
         if root not in cache:
             self._pace(p.hostname,1,sleep,clock)
             status,_,raw,*_=transport(root+"/robots.txt")
-            robot=RobotFileParser()
+            robot=Robots()
             robot.set_url(root+"/robots.txt")
             if status in (404,410):
                 robot.parse(["User-agent: *","Disallow:"])
@@ -172,6 +226,8 @@ class Engine:
                     state,reason="done","noindex" if noindex else "ok"
             except (ValueError,OSError,RuntimeError,ParseError) as exc:
                 state,reason="error",exc.code if isinstance(exc,FetchError) else type(exc).__name__
+                if reason=="robots_http_429":
+                    blocked_hosts.add(host)
                 failures[reason]=failures.get(reason,0)+1
                 stats["errors"]+=1
             with self.db:
