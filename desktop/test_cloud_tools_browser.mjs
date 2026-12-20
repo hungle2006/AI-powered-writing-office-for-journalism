@@ -72,7 +72,7 @@ try {
   for (const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
     const page = await browser.newPage({viewport});
     const calls = [], errors = [];
-    let signedIn = false, configured = true, tamperedPublication = true, searchStatusError = null, loseSaveResponse = false;
+    let signedIn = false, configured = true, tamperedPublication = true, searchStatusError = null, loseSaveResponse = false, refreshFailure = null, savedVersion = null;
     page.on('pageerror', error => errors.push(error.message));
     await page.route(origin + '/api/cloud?google=start', route =>
       route.fulfill({contentType:'text/html',body:'<!doctype html><title>OAuth start fixture</title>'})
@@ -83,10 +83,16 @@ try {
       const action = body.action;
       let response;
       if (action === 'status') response = {configured,scientificNcbiFulltextEnabled:signedIn,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null};
-      else if (action === 'list') response = {projects:[fixtureProject]};
-      else if (action === 'get') response = {project:fixtureProject};
-      else if (action === 'history') response = {revisions:[]};
+      else if (action === 'list'&&savedVersion&&refreshFailure==='list') return route.fulfill({status:503,json:{error:'Fixture: list unavailable'}});
+      else if (action === 'list') response = {projects:[savedVersion||fixtureProject]};
+      else if (action === 'get') response = {project:savedVersion||fixtureProject};
+      else if (action === 'history'&&savedVersion&&refreshFailure==='history') return route.abort('internetdisconnected');
+      else if (action === 'history') response = {revisions:savedVersion?[{revision:savedVersion.revision,created_at:'2026-12-20T00:00:00Z'}]:[]};
       else if (action === 'save'&&loseSaveResponse) return route.abort('internetdisconnected');
+      else if (action === 'save') {
+        savedVersion={...fixtureProject,...body.project,revision:body.revision+1};
+        response={project:savedVersion};
+      }
       else if (action==='scientific_run'&&body.operation==='citation') response=citationReceipt;
       else if (action==='scientific_run'&&body.operation==='publication') {
         assert.equal(body.parameters.format,'markdown');
@@ -381,7 +387,34 @@ try {
     assert.equal(await badge.getAttribute('data-connected'),'unknown');
     assert.equal(await page.locator('#draft').inputValue(),unsaved);
     assert.deepEqual(calls.slice(beforeSave).map(x=>x.action),['save']);
+    const revision=page.locator('#revision'), cloudStatus=page.locator('#cloud-status');
+    assert.match(await revision.textContent(),new RegExp('Phiên bản '+fixtureProject.revision+'\\b'));
     loseSaveResponse=false;
+    let nextRev=fixtureProject.revision;
+    for(const [readFailure,actions,notice] of [
+      [null,['save','list','history'],null],
+      ['list',['save','list'],/Chưa cập nhật được danh sách/],
+      [null,['save','list','history'],null],
+      ['history',['save','list','history'],/Chưa cập nhật được lịch sử/],
+    ]){
+      refreshFailure=readFailure;
+      if(readFailure)assert.equal(await page.locator('#history button').count(),1,'failure starts with visible old history');
+      const text=unsaved+' · '+(++nextRev);
+      await page.locator('#draft').fill(text);
+      const begin=calls.length;
+      await page.locator('#save').click();
+      await page.waitForFunction(() => !document.getElementById('save').disabled);
+      assert.match(await revision.textContent(),new RegExp('Phiên bản '+nextRev+'\\b'));
+      assert.equal(await page.locator('#draft').inputValue(),text);
+      const message=await cloudStatus.textContent();
+      assert.match(message,new RegExp('Đã lưu phiên bản '+nextRev+'\\b'), 'acknowledged revision must be reported even if refresh fails');
+      assert.doesNotMatch(message,/Chưa xác minh được kết quả/);
+      if(notice)assert.match(message,notice);
+      assert.equal(await page.locator('#history button').count(),notice?0:1);
+      assert.equal(await badge.getAttribute('data-connected'),notice?'unknown':'true');
+      assert.deepEqual(calls.slice(begin).map(x=>x.action),actions);
+    }
+    refreshFailure=null;
     await page.reload();
     await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
     await page.locator('#logout').click();

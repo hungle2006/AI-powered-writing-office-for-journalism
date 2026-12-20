@@ -24,7 +24,7 @@ window.addEventListener('pageshow',event=>{if(event.persisted)renderWorkflowRetu
 let connectionIssue='';
 const connectionBadge=()=>document.querySelector('.connection-bar');
 const currentOwnerRequest=(owner,action)=>Boolean(owner&&owner===sessionOwner&&action!=='status'&&action!=='logout');
-const readCloudActions=new Set(['status','get','list','search_live_status']);
+const readCloudActions=new Set(['status','get','list','history','version','search_live_status']);
 function connectionFailure(owner,action,message,uncertain,advise=uncertain){
  const sameOwner=currentOwnerRequest(owner,action);
  const next=advise&&action!=='status'
@@ -97,7 +97,21 @@ $('logout').onclick=()=>act(async()=>{if(!guard())return;await api('logout');cle
 $('create').onclick=()=>act(async()=>{if(!guard())return;show((await api('create',{project:{sources:[{title:'',url:'',text:''}]}})).project);await list();await history()});
 $('import').onclick=()=>act(async()=>{if(!guard())return;const p=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');if(!p.length){status('Không có bản nháp trên thiết bị');return}const i=prompt(p.map((x,i)=>(i+1)+'. '+(x.topic||'Chưa đặt tên')).join('\n')+'\nNhập số dự án muốn sao chép');if(i===null)return;const x=p[Number(i)-1];if(!x||!confirm('Sao chép dự án và nguồn tài liệu lên tài khoản cloud hiện tại?'))return;show((await api('create',{project:x})).project);await list();await history();status('Đã sao chép; bản cục bộ không bị xóa')});
 for(const id of ['topic','kind','draft','sources'])$(id).oninput=()=>{dirty=true;controls()};
-$('save').onclick=()=>act(async()=>{if(sourceFields.some(id=>$(id).value.trim()))throw Error('Thêm nguồn đang nhập vào bản nháp trước khi lưu phiên bản.');let sources;try{sources=JSON.parse($('sources').value)}catch{throw Error('JSON nguồn không hợp lệ')}show((await api('save',{id:current.id,revision:current.revision,project:{topic:$('topic').value,kind:$('kind').value,draft:$('draft').value,sources}})).project);await list();await history();status('Đã lưu phiên bản mới')});
+$('save').onclick=()=>act(async()=>{
+ if(sourceFields.some(id=>$(id).value.trim()))throw Error('Thêm nguồn đang nhập vào bản nháp trước khi lưu phiên bản.');
+ let sources;try{sources=JSON.parse($('sources').value)}catch{throw Error('JSON nguồn không hợp lệ')}
+ const {project}=await api('save',{id:current.id,revision:current.revision,project:{topic:$('topic').value,kind:$('kind').value,draft:$('draft').value,sources}});
+ show(project);
+ const saved='Đã lưu phiên bản '+project.revision+'.';
+ // Do not let failures from the later read-only refresh erase a confirmed save.
+ status(saved);
+ $('history').replaceChildren();
+ try{await list()}
+ catch{status(saved+' Chưa cập nhật được danh sách và lịch sử.');return}
+ try{await history()}
+ catch{$('history').replaceChildren();status(saved+' Chưa cập nhật được lịch sử.');return}
+ status(saved);
+});
 for(const action of ['run','approve','reject'])$(action).onclick=()=>act(async()=>{if(dirty)throw Error('Lưu thay đổi trước');show((await api(action,{id:current.id,revision:current.revision})).project);await list();await history();status('Đã cập nhật · '+current.status)});
 $('delete').onclick=()=>act(async()=>{if(!current||!confirm('Xóa dự án cloud và lịch sử của nó?'))return;await api('delete',{id:current.id,revision:current.revision});show(null);await list();$('history').replaceChildren();status('Đã xóa dự án')});
 $('export').onclick=()=>{if(dirty||current?.status!=='approved')return;const a=document.createElement('a');const url=URL.createObjectURL(new Blob([current.draft],{type:'text/markdown;charset=utf-8'}));a.href=url;a.download='ban-thao-'+current.id.slice(0,8)+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
