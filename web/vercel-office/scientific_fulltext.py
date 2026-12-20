@@ -6,9 +6,12 @@ CC BY and CC0 with an explicit canonical license URI. No text is marked verified
 """
 from datetime import datetime, timezone
 import hashlib
+from http.client import HTTPException
 import json
 import os
 import re
+import socket
+import ssl
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, ProxyHandler
 from urllib.error import HTTPError, URLError
@@ -19,6 +22,7 @@ import scientific_search
 
 FLAG = "OFFICE_SCIENTIFIC_OA_FULLTEXT_ENABLED"
 MAX_BYTES = 2_000_000
+XML_IDLE_SECONDS = 20
 MAX_TEXT = 600_000
 CHUNK_CHARACTERS = 8_000
 FIRST_CONTENT = re.compile(r"\S")
@@ -66,17 +70,25 @@ def fulltext_url(pmcid):
 def fetch_xml(pmcid):
     request = Request(fulltext_url(pmcid), headers={"Accept": "application/xml", "Accept-Encoding": "identity",
                       "User-Agent": "AIWritingOffice/1.0 (explicit single-article OA retrieval)"})
+    phase = "connection or response headers"
     try:
-        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=8) as response:
+        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=XML_IDLE_SECONDS) as response:
             media = response.headers.get_content_type()
             require(media in ("application/xml", "text/xml", "application/jats+xml"), "Full-text API did not return XML")
             require(response.headers.get("Content-Encoding", "identity").lower() == "identity", "Unsupported full-text encoding")
+            phase = "response body"
             raw = response.read(MAX_BYTES + 1)
     except HTTPError as error:
         status = error.code if error.code in (404, 429) else 502
-        raise EngineProblem(status, "Open-access full text unavailable; no retry or publisher fallback") from None
-    except (URLError, TimeoutError, OSError):
-        raise EngineProblem(503, "Full-text API unavailable; no retry") from None
+        upstream = f" (HTTP {error.code})" if type(error.code) is int and 300 <= error.code <= 599 else ""
+        raise EngineProblem(status, "Open-access full text unavailable"+upstream+"; no retry or publisher fallback") from None
+    except (URLError, OSError, HTTPException) as error:
+        reason = error.reason if isinstance(error, URLError) else error
+        detail = ("DNS unavailable" if isinstance(reason, socket.gaierror) else
+                  "TLS failed" if isinstance(reason, ssl.SSLError) else
+                  f"timed out during {phase}" if isinstance(reason, TimeoutError) else
+                  f"connection failed during {phase}")
+        raise EngineProblem(503, "Full-text API "+detail+"; no retry") from None
     require(0 < len(raw) <= MAX_BYTES, "Full-text XML exceeds the 2 MB retrieval limit")
     return raw
 
