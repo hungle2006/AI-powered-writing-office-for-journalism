@@ -72,7 +72,7 @@ try {
   for (const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
     const page = await browser.newPage({viewport});
     const calls = [], errors = [];
-    let signedIn = false, configured = true, tamperedPublication = true, searchStatusError = null;
+    let signedIn = false, configured = true, tamperedPublication = true, searchStatusError = null, loseSaveResponse = false;
     page.on('pageerror', error => errors.push(error.message));
     await page.route(origin + '/api/cloud?google=start', route =>
       route.fulfill({contentType:'text/html',body:'<!doctype html><title>OAuth start fixture</title>'})
@@ -86,6 +86,7 @@ try {
       else if (action === 'list') response = {projects:[fixtureProject]};
       else if (action === 'get') response = {project:fixtureProject};
       else if (action === 'history') response = {revisions:[]};
+      else if (action === 'save'&&loseSaveResponse) return route.abort('internetdisconnected');
       else if (action==='scientific_run'&&body.operation==='citation') response=citationReceipt;
       else if (action==='scientific_run'&&body.operation==='publication') {
         assert.equal(body.parameters.format,'markdown');
@@ -373,6 +374,14 @@ try {
     assert.equal(await badge.getAttribute('data-connected'),'true');
     assert.equal(await page.locator('#draft').inputValue(),unsaved);
     assert.deepEqual(calls.slice(recoveryCount),[{action:'search_live_status'}]);
+    loseSaveResponse=true;
+    const beforeSave=calls.length;
+    await page.locator('#save').click();
+    await page.locator('#cloud-status').filter({hasText:/Chưa xác minh được kết quả. Kiểm tra trạng thái trước khi thực hiện lại/}).waitFor({timeout:5000});
+    assert.equal(await badge.getAttribute('data-connected'),'unknown');
+    assert.equal(await page.locator('#draft').inputValue(),unsaved);
+    assert.deepEqual(calls.slice(beforeSave).map(x=>x.action),['save']);
+    loseSaveResponse=false;
     await page.reload();
     await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
     await page.locator('#logout').click();

@@ -24,9 +24,13 @@ window.addEventListener('pageshow',event=>{if(event.persisted)renderWorkflowRetu
 let connectionIssue='';
 const connectionBadge=()=>document.querySelector('.connection-bar');
 const currentOwnerRequest=(owner,action)=>Boolean(owner&&owner===sessionOwner&&action!=='status'&&action!=='logout');
-function connectionFailure(owner,action,message,uncertain){
+const readCloudActions=new Set(['status','get','list','search_live_status']);
+function connectionFailure(owner,action,message,uncertain,advise=uncertain){
  const sameOwner=currentOwnerRequest(owner,action);
- const copy=message+(sameOwner&&dirty?' Thay đổi chưa lưu vẫn ở trong tab này.':'');
+ const next=advise&&action!=='status'
+  ?(readCloudActions.has(action)?' Kiểm tra lại khi có kết nối.':' Chưa xác minh được kết quả. Kiểm tra trạng thái trước khi thực hiện lại.')
+  :'';
+ const copy=message+next+(sameOwner&&dirty?' Thay đổi chưa lưu vẫn ở trong tab này.':'');
  if(sameOwner){
   if(uncertain)connectionBadge().dataset.connected='unknown';
   connectionIssue=copy;status(copy);
@@ -36,13 +40,13 @@ function connectionFailure(owner,action,message,uncertain){
 async function api(action,data={}){
  const owner=sessionOwner;let r;
  try{r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...data})})}
- catch{throw connectionFailure(owner,action,'Không kết nối được Cloud. Hãy kiểm tra mạng rồi thử lại.',true)}
+ catch{throw connectionFailure(owner,action,'Không kết nối được Cloud.',true)}
  if(r.status===401&&currentOwnerRequest(owner,action))
-  throw connectionFailure(owner,action,'Phiên Cloud không còn được xác thực. Hãy giữ lại nội dung chưa lưu trước khi tải lại.',true);
+  throw connectionFailure(owner,action,'Phiên Cloud không còn được xác thực. Hãy giữ lại nội dung chưa lưu trước khi tải lại.',true,false);
  if(r.status===403&&currentOwnerRequest(owner,action))
-  throw connectionFailure(owner,action,'Tài khoản không được phép thực hiện thao tác này.',false);
- if(r.status>=500)throw connectionFailure(owner,action,'Cloud chưa phản hồi ổn định. Hãy thử lại sau.',true);
- let d;try{d=await r.json()}catch{throw connectionFailure(owner,action,'Chưa xác minh được phản hồi từ Cloud. Hãy thử lại sau.',true)}
+  throw connectionFailure(owner,action,'Thao tác này không được phép.',false);
+ if(r.status>=500)throw connectionFailure(owner,action,'Cloud chưa phản hồi ổn định.',true);
+ let d;try{d=await r.json()}catch{throw connectionFailure(owner,action,'Chưa xác minh được phản hồi từ Cloud.',true)}
  if(!r.ok)throw Error(d.error||'Cloud lỗi');
  if(currentOwnerRequest(owner,action)){
   if(connectionBadge().dataset.connected==='unknown')connectionBadge().dataset.connected='true';
