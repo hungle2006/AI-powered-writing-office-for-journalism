@@ -482,7 +482,7 @@ void main(){
   vec2 nucleus=uStageBox.xy+vec2(-.02,.28-uFraming.y)*vec2(fit/ar,fit)*uStageBox.zw;
   vec2 control=mix(nucleus,uBustBox.xy,.48)+vec2(.09*sin(seed*29.),.04*cos(seed*23.));
   vec2 direct=mix(globalClip,bust.clip,descent);
-  globalClip=mix(direct,control,.95*arc)+vec2(.075*sin(seed*31.+descent*7.),-.05)*arc;
+  globalClip=mix(direct,control,.63*arc)+vec2(.075*sin(seed*31.+descent*7.),-.05)*arc;
   morphLight=arc;
  }
  gl_Position=vec4(mix(globalClip,portraitClip,noaBlend),0.,1.);
@@ -528,7 +528,7 @@ void main(){
  vGlow=max(glow,star*.72);
  if(descent>0.){
   color=mix(color,bust.color,descent*(1.-noaBlend));
-  alpha=mix(alpha,bust.alpha*opacity,descent*(1.-noaBlend))*(1.+.85*morphLight);
+  alpha=mix(alpha,bust.alpha*opacity,descent*(1.-noaBlend))*(1.-.61*morphLight);
  }
  vColor=color;vAlpha=alpha;
  float point=(.86+.22*pow(seed,5.)+star*1.00)*uDpr*uDensity;
