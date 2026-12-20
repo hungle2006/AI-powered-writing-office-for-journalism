@@ -4,6 +4,7 @@ Distribution tails evaluated with mpmath, checked against independent reference
 fixtures. Does not infer the study design or verify statistical assumptions.
 """
 from collections import Counter
+from fractions import Fraction
 import math,statistics
 from scientific_runtime import require,EngineProblem
 
@@ -138,13 +139,20 @@ def levene_median(data, sample):
             "Levene requires at least three observations per group")
     require(sum(map(len, groups)) <= 3000, "Levene sample budget exceeded")
     deviations = []
+    constant = True
     for group in groups:
         values = sample(group)
+        if constant:
+            # Rounding the float midpoint can turn exactly equal deviations
+            # (e.g. 0.1, 0.1, 0.3, 0.3) into spurious within-group variation.
+            centre = statistics.median(map(Fraction, values))
+            constant = len({abs(Fraction(v) - centre) for v in values}) == 1
         origin = _precision_origin(min(values), max(values))
         if origin:
             values = [value - origin for value in values]
         midpoint = statistics.median(values)
         deviations.append([abs(v - midpoint) for v in values])
+    require(not constant, "Zero within-group variation")
     f, d1, d2, _, _ = group_f(deviations)
     return finite({"method": "levene_median_brown_forsythe", "f": f,
                    "df_between": d1, "df_within": d2,
@@ -190,6 +198,9 @@ def infer(data,sample):
         if method=="paired_t":
             require(len(x)==len(y),"Paired samples must have equal length")
             differences=[b-a for a,b in zip(x,y)]
+            # As in the signed-rank test, compare typed decimal differences:
+            # binary subtraction can give equal differences a spurious spread.
+            require(len({Fraction(str(b))-Fraction(str(a)) for a,b in zip(x,y)})>1,"Zero or invalid standard error")
             diff=statistics.mean(differences);se=statistics.stdev(differences)/math.sqrt(len(x));df=len(x)-1
             require(se>0,"Zero or invalid standard error")
             t=diff/se

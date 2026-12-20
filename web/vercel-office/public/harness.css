@@ -3,17 +3,17 @@
 .agent-coordination-intro .coordination-nav{margin:0}
 .coordination-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 20px}
 .coordination-nav>a{min-width:0;display:grid;gap:3px;align-content:center;padding:12px 16px;border:1px solid #536580;border-radius:13px;background:#172538;color:#edf4ff;text-decoration:none;line-height:1.35}
-.coordination-nav>a[aria-current=page]{border-color:#e7a694;background:#3a2a35}
-.coordination-nav>a:hover{border-color:#ffbeaa;background:#29334b;text-decoration:none}
+.coordination-nav>a[aria-current=page]{border-color:#e794bf;background:#3a2a35}
+.coordination-nav>a:hover{border-color:#f3b6d6;background:#29334b;text-decoration:none}
 .coordination-nav>a:focus-visible{outline:2px solid #83ece3;outline-offset:2px}
 .coordination-nav strong{font-size:.97rem;color:#fff}
-.coordination-nav strong span{color:#ffbba6}
+.coordination-nav strong span{color:#f3b2d4}
 .coordination-nav a>span{font-size:.79rem;color:#c6d3e5}
 @media(max-width:380px){.coordination-nav>a{padding:10px}.coordination-nav a>span{font-size:.74rem}}
 
 .harness-studio{
   --page:#101827;--surface:#172438;--input:#101b2b;--border:#455b76;
-  --text:#f0f4fc;--muted:#c0cde1;--accent:#ffb9a4;--focus:#83ece3;--radius:16px;
+  --text:#f0f4fc;--muted:#c0cde1;--accent:#f2b1d3;--focus:#83ece3;--radius:16px;
   margin:0;min-width:0;color:var(--text);background:linear-gradient(180deg,#121b2e 0%,var(--page) 100%);
   font:16px/1.5 system-ui,-apple-system,sans-serif;color-scheme:dark
 }
@@ -37,7 +37,6 @@
 .harness-workspace{display:grid;grid-template-columns:210px minmax(0,1fr);gap:16px;align-items:start}
 .harness-steps{position:sticky;top:12px;display:grid;gap:7px}
 .harness-studio .harness-steps button{display:flex;align-items:center;gap:9px;text-align:left}
-.harness-steps button span{font-size:.72rem;font-weight:800;color:var(--accent)}
 .harness-studio .harness-steps [aria-pressed=true],.harness-studio .harness-steps [aria-pressed=true]:hover{border-color:var(--accent);background:#3a2a35}
 .harness-card{min-width:0;padding:clamp(15px,3vw,30px);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:0 18px 36px #0002;overflow-wrap:anywhere}
 .harness-card h2{font-size:1.4rem;line-height:1.2;margin:0 0 6px}
@@ -49,12 +48,13 @@
 .harness-card textarea{resize:vertical}
 .harness-check{display:flex;align-items:flex-start;gap:10px;font-size:.87rem;margin:15px 0;padding:8px 0;border-radius:0;background:transparent}
 .harness-check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent);flex:none}
-.harness-studio button{min-height:44px;padding:10px 13px;border:1px solid #657d9b;border-radius:9px;background:#23354c;color:var(--text);cursor:pointer;font:680 .84rem/1.3 system-ui,sans-serif}
-.harness-studio button:hover:not(:disabled){border-color:#b5cde8;background:#344e6b}
-.harness-studio button:disabled{opacity:.55;cursor:not-allowed}
-.harness-studio .harness-primary{background:var(--accent);border-color:var(--accent);color:#281b22}
-.harness-studio .harness-primary:hover:not(:disabled){background:#ffd3c5;border-color:#ffd3c5}
-.harness-studio .harness-danger{color:#ffd1c4;border-color:#be7f7a;background:#442936}
+.harness-studio button{min-height:44px;padding:10px 13px;border:1px solid #657d9b;border-radius:12px;background:transparent;color:var(--text);cursor:pointer;font:680 .84rem/1.3 system-ui,sans-serif}
+.harness-studio button:hover:not(:disabled){border-color:#b5cde8;background:#ffffff0d}
+.harness-studio button:disabled{opacity:.45;cursor:not-allowed}
+.harness-studio .harness-primary{background:var(--studio-primary,#fff);border-color:var(--studio-primary,#fff);color:var(--studio-primary-ink,#141b28);border-radius:12px}
+.harness-studio .harness-primary:hover:not(:disabled){background:var(--studio-primary-hover,#e9eef7);border-color:var(--studio-primary-hover,#e9eef7)}
+.harness-studio .harness-danger{color:var(--studio-danger,#ffb4b4);border-color:#ffb4b499;background:transparent}
+.harness-studio .harness-danger:hover:not(:disabled){border-color:var(--studio-danger,#ffb4b4);background:#ffb4b414}
 #hr-suggest,#hr-download,#hr-append{margin-top:12px}
 #hr-project-note,#hr-progress{margin-top:7px}
 #hr-memory-project{margin-bottom:12px}
@@ -72,7 +72,7 @@
 .harness-card li small{color:var(--muted)}
 #hr-progress-bar{width:100%;height:11px;margin:11px 0;accent-color:var(--focus)}
 #hr-plan{font:.84rem/1.6 ui-monospace,monospace}
-#hr-preview-box{border-color:#d49d8c}
+#hr-preview-box{border-color:#6983a3}
 #hr-result-summary{font-weight:670}
 .harness-card .harness-prose{font:inherit;line-height:1.65}
 :is(#hr-citation-review,.harness-result-panel){padding:16px 0;border:0;border-top:1px solid var(--border);background:transparent;border-radius:0}
@@ -156,14 +156,14 @@
 .harness-card .hr-run-card{display:block}
 .hr-step-index{
  display:grid;width:29px;height:29px;place-items:center;border-radius:7px;
- border:1px solid #6f6899;background:#342d53;color:#e1d9ff;font:750 .72rem/1 system-ui,sans-serif
+ border:1px solid var(--desk-outline);background:var(--desk-raised);color:var(--text);font:600 .75rem/1 system-ui,sans-serif
 }
 .hr-step-detail strong{font-size:.91rem;line-height:1.4}
 .hr-step-detail small{font-size:.8rem;margin-top:3px;line-height:1.35}
 .harness-card .hr-error-note{color:var(--desk-warning)}
 .hr-pill{
  align-self:start;padding:4px 8px;border:1px solid #536b8b;border-radius:7px;
- background:#253a53;color:#e3eeff;font-size:.73rem;font-weight:700;line-height:1.35
+ background:#253a53;color:#e3eeff;font-size:.75rem;font-weight:600;line-height:1.35
 }
 .hr-pill[data-tone=done]{color:var(--desk-success);background:#183937;border-color:#4e8279}
 .hr-pill[data-tone=approval]{color:#ffe5b5;background:#43351e;border-color:#9e8052}
@@ -171,7 +171,7 @@
 .harness-card .hr-step-actions{margin:8px 0 0;padding-inline-start:38px}
 .harness-card .hr-step-actions button{margin:0}
 #hr-preview-box{background:transparent}
-#hr-preview-box summary{color:#ffcebf}
+#hr-preview-box summary{color:var(--text)}
 #hr-preview-box pre,#hr-result,#hr-result-data{overscroll-behavior:contain}
 #hr-result,#hr-result-data,#hr-events{margin-block:10px 12px}
 #hr-result-summary{margin-bottom:12px}
@@ -202,9 +202,9 @@
 }
 :is(.agent-studio,.harness-studio) .coordination-nav>a:hover {background:#283b55;border-color:#667f9f;}
 :is(.agent-studio,.harness-studio) .coordination-nav>a[aria-current="page"] {
- background:#ffb6a41e;border-color:var(--studio-accent,#ffad92);
+ background:#f2b1d31e;border-color:var(--studio-accent,#f1a9ce);
 }
-:is(.agent-studio,.harness-studio) .coordination-nav a[aria-current="page"] strong {color:#ffd2c4;}
+:is(.agent-studio,.harness-studio) .coordination-nav a[aria-current="page"] strong {color:#f7cce2;}
 :is(.agent-studio,.harness-studio) .coordination-nav a>span,
 :is(.agent-studio,.harness-studio) .coordination-nav strong>span {display:none;}
 :is(.agent-studio,.harness-studio) .coordination-nav a strong {font-size:.875rem;color:var(--studio-ink,#edf4ff);}
@@ -226,30 +226,42 @@
 .harness-studio .harness-steps {top:var(--studio-sticky-offset,12px);}
 .harness-status {min-width:0;}
 .harness-status:has(#hr-login:not([hidden])) {
- width:min(100%,900px);margin:clamp(14px,4vh,36px) auto 20px;padding:16px;
- display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;
+ width:min(100%,900px);margin:clamp(14px,4vh,36px) auto 20px;padding:clamp(20px,3vw,32px);
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 24px;align-items:center;
+ border:1px solid var(--studio-hairline-strong,#e8eefc33);border-radius:16px;background:var(--studio-surface,#172438);
 }
-.harness-login-badge {display:none;}
-.harness-status:has(#hr-login:not([hidden])) .harness-login-badge,.agent-studio[data-agent-auth="required"] #agent-status {
+.harness-login-scope {display:none;}
+.agent-studio[data-agent-auth="required"] #agent-status {
  display:inline-flex;justify-self:start;gap:7px;align-items:center;min-height:32px;padding:5px 9px;
- background:#312938!important;color:#ffdfd5!important;border:1px solid #886b80!important;
- border-radius:8px;font-size:.75rem;font-weight:650;line-height:1.35;
+ background:transparent!important;color:var(--studio-muted,#bfcee2)!important;border:1px solid var(--studio-hairline-strong,#e8eefc33)!important;
+ border-radius:8px;font-size:.75rem;font-weight:600;line-height:1.35;
 }
-.harness-login-badge::before,.agent-studio[data-agent-auth="required"] #agent-status::before {
- content:"";width:6px;height:6px;flex:none;border-radius:50%;background:var(--studio-accent,#ffad92)!important;
+.agent-studio[data-agent-auth="required"] #agent-status::before {
+ content:"";width:6px;height:6px;flex:none;border-radius:50%;background:var(--studio-muted,#bfcee2)!important;
 }
-.harness-status:has(#hr-login:not([hidden])) p {grid-column:1;}
+.harness-status:has(#hr-login:not([hidden])) p {grid-column:1;margin:0;max-width:56ch;color:var(--text);font-size:1rem;line-height:1.5;}
 .harness-status:has(#hr-login:not([hidden])) #hr-login {
- grid-column:2;grid-row:1 / 3;justify-content:center;
- padding:8px 12px;border:1px solid var(--studio-accent,#ffad92);border-radius:8px;
- background:var(--studio-accent,#ffad92);color:var(--studio-ink-on-accent,#2d1a17);text-decoration:none;
+ grid-column:2;grid-row:1;justify-content:center;gap:6px;
+ padding:10px 16px;border:1px solid var(--studio-primary,#fff);border-radius:12px;
+ background:var(--studio-primary,#fff);color:var(--studio-primary-ink,#141b28);font-weight:600;text-decoration:none;
 }
+.harness-status:has(#hr-login:not([hidden])) #hr-login:hover {background:var(--studio-primary-hover,#e9eef7);border-color:var(--studio-primary-hover,#e9eef7);}
+.harness-status:has(#hr-login:not([hidden])) .harness-login-scope {
+ grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 24px;
+ margin:12px 0 0;padding:20px 0 0;list-style:none;border-top:1px solid var(--studio-hairline,#e8eefc1f);
+}
+.harness-login-scope li {display:grid;gap:4px;min-width:0;}
+.harness-login-scope strong {color:var(--text);font-size:.875rem;font-weight:600;}
+.harness-login-scope span {color:var(--muted);font-size:.8125rem;line-height:1.5;}
 @media(max-width:600px) {
  .harness-studio .harness-shell {width:calc(100% - 24px);padding-top:var(--page-top-offset,16px);}
  .harness-studio .harness-heading {display:flex;align-items:flex-start;gap:8px;}
  .harness-studio .harness-refresh {padding-inline:7px;flex:0 0 auto;}
  .harness-status:has(#hr-login:not([hidden])) {grid-template-columns:minmax(0,1fr);margin-top:8px;}
- .harness-status:has(#hr-login:not([hidden])) #hr-login {grid-column:1;grid-row:auto;}
+ .harness-status:has(#hr-login:not([hidden])) #hr-login {grid-column:1;grid-row:auto;width:100%;}
+ .harness-status:has(#hr-login:not([hidden])) .harness-login-scope {grid-template-columns:minmax(0,1fr);gap:0;padding-top:4px;}
+ .harness-login-scope li {padding:12px 0;}
+ .harness-login-scope li+li {border-top:1px solid var(--studio-hairline,#e8eefc1f);}
 }
 
 
@@ -295,7 +307,7 @@ html body.harness-studio.studio-shell-v2 .harness-shell {
  margin-inline:auto;padding-block:clamp(24px,3vw,40px) 48px;
 }
 .harness-studio .harness-heading {margin-bottom:22px;align-items:center;gap:16px;}
-.harness-studio .harness-heading h1 {font-size:clamp(26px,2.6vw,36px);font-weight:720;letter-spacing:-.035em;}
+.harness-studio .harness-heading h1 {font-size:clamp(26px,2.6vw,36px);font-weight:600;letter-spacing:0;}
 .harness-studio .harness-heading p {max-width:70ch;line-height:1.6;color:var(--muted);}
 .harness-studio .harness-refresh {display:inline-flex;align-items:center;justify-content:center;gap:6px;background:transparent;border-color:var(--desk-outline);}
 .harness-toolbar {display:grid;grid-template-columns:minmax(0,490px) minmax(0,1fr);align-items:center;gap:12px 24px;margin-bottom:24px;}
@@ -351,7 +363,7 @@ html body.harness-studio.studio-shell-v2 .harness-steps button[aria-pressed=true
 .harness-free-runtime > summary{cursor:pointer;color:var(--text);padding:10px 0;font-weight:700}
 .harness-free-runtime ul{margin:10px 0 0;padding:0;list-style:none}
 .harness-free-runtime li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0;border-top:1px solid var(--border)}
-.harness-free-runtime li span{color:var(--accent);text-align:right}
+.harness-free-runtime li span{color:var(--muted);text-align:right}
 .harness-free-runtime li p{grid-column:1/-1}
 @media(max-width:480px){
  .harness-free-runtime li{grid-template-columns:1fr}

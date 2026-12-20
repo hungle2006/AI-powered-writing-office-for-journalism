@@ -32,7 +32,7 @@ VALUE = re.compile(
     r"(?<!\d[eE][+−-])(?:"
     r"(?<![\w.,/])[+−-]?(?:\d+(?:[.,]\d+)?|\.\d+)[eE][+−-]?\d+"
     r"|(?<![\w.,])[+−-]?\d+(?:[.,/]\d+)*|(?<![\w.,/+−-])[+−-]?\.\d+)"
-    r"(?:[ \u00a0]*%)?(?![\w]|[.,/]\d)"
+    r"(?:[ \u00a0\u2009\u202f]*%)?(?![\w]|[.,/]\d)"
 )
 LIST_PREFIX = re.compile(r"^\s*\d+[.)]\s+")
 # Only explicit, allowlisted forms. In particular, "năm 2024" introduces a
@@ -58,7 +58,7 @@ UNIT_FORMS = {
 }
 UNIT_BY_FORM = {form: unit for unit, forms in UNIT_FORMS.items() for form in forms}
 UNIT_SUFFIX = re.compile(
-    r"[ \t\u00a0]+(" + "|".join(re.escape(form).replace(r"\ ", r"[ \t\u00a0]+")
+    r"[ \t\u00a0\u2009\u202f]+(" + "|".join(re.escape(form).replace(r"\ ", r"[ \t\u00a0\u2009\u202f]+")
         for form in sorted(UNIT_BY_FORM, key=len, reverse=True)) + r")(?![\w/])(?![ \t]+\d)",
     re.I,
 )
@@ -78,10 +78,10 @@ CITATION_BREAK = re.compile(r"[;!?？。]+|\.(?=\s|$)")
 CITATION_GAP = re.compile(r"\s+")
 STAT_PREFIX = re.compile(
     r"(?<![\w-])(?P<label>"
-    r"(?P<adjusted>adjusted[ \t\u00a0]+p(?:[- \t]+value)?"
-    r"|p(?:[- \t]+value)?[ \t\u00a0]+(?:đã[ \t\u00a0]+)?hiệu[ \t\u00a0]+chỉnh)"
+    r"(?P<adjusted>adjusted[ \t\u00a0\u2009\u202f]+p(?:[- \t]+value)?"
+    r"|p(?:[- \t]+value)?[ \t\u00a0\u2009\u202f]+(?:đã[ \t\u00a0\u2009\u202f]+)?hiệu[ \t\u00a0\u2009\u202f]+chỉnh)"
     r"|sample[ \t]+size|cỡ[ \t]+mẫu|p(?:[- \t]+value)?|n)"
-    r"[ \t\u00a0]*(?P<operator><=|>=|[=<>≤≥])[ \t\u00a0]*\Z",
+    r"[ \t\u00a0\u2009\u202f]*(?P<operator><=|>=|[=<>≤≥])[ \t\u00a0\u2009\u202f]*\Z",
     re.I,
 )
 STAT_OPERATORS = {"<=": "≤", ">=": "≥"}
@@ -152,6 +152,7 @@ def _review_paragraph(lines, references, bibliography):
 
 ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*)|$)")
 CLOSING_HEADING = re.compile(r"[ \t]+#+[ \t]*$")
+SETEXT_UNDERLINE = re.compile(r"^ {0,3}([=-])\1*[ \t]*$")
 BIBLIOGRAPHY_TITLES = frozenset({
     "references", "bibliography", "tài liệu tham khảo", "danh mục tài liệu tham khảo",
     "tài liệu nguồn",  # Iris's existing generated section heading.
@@ -171,13 +172,17 @@ def _scoped_review_lines(draft, references):
         prose = bool(line.strip()) and not (heading or re.match(r"^\s*#{1,6}\s", line))
         bibliography = bibliography_level is not None
         if marker or not prose or BLOCK_BOUNDARY.match(line):
+            # A setext underline makes its whole paragraph a heading. Keep
+            # yielding that text as before; only the section scope changes.
+            setext = SETEXT_UNDERLINE.match(line) if paragraph and not marker else None
+            setext_title = " ".join(text for _, text in paragraph) if setext else ""
             yield from _review_paragraph(paragraph, references, bibliography)
             paragraph.clear()
             if marker:
                 fence = marker[1]
-            elif heading:
-                level = len(heading[1])
-                content = CLOSING_HEADING.sub("", heading[2] or "")
+            elif heading or setext:
+                level = len(heading[1]) if heading else 1 if setext[1] == "=" else 2
+                content = CLOSING_HEADING.sub("", heading[2] or "") if heading else setext_title
                 title = " ".join(content.split()).rstrip(":：").rstrip().casefold()
                 if bibliography and level <= bibliography_level:
                     bibliography_level = None
@@ -265,7 +270,8 @@ def citation_clauses(line, references):
 
 
 def literal(match):
-    return match[0].replace(" ", "").replace("\u00a0", "")
+    # Thin and narrow no-break spaces are SI/French unit separators.
+    return re.sub(r"[ \u00a0\u2009\u202f]", "", match[0])
 
 def magnitude_key(value):
     # Unit is checked separately. Do not convert % to a fraction, normalize

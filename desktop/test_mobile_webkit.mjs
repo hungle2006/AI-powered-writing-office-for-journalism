@@ -162,7 +162,8 @@ try{
     assert.match(surfaceHierarchy.hero.image,/rgb\(27, 39, 64\)/,'neutral navy lower surface');
     assert.equal(surfaceHierarchy.primary.fill,'rgb(255, 255, 255)');
     assert.equal(surfaceHierarchy.primary.color,'rgb(20, 27, 40)');
-    assert.equal(surfaceHierarchy.secondary.fill,'rgb(20, 31, 51)');
+    assert.equal(surfaceHierarchy.secondary.fill,'rgba(0, 0, 0, 0)','secondary action is transparent with a hairline');
+    assert.equal(surfaceHierarchy.secondary.image,'none');
     assert.ok(surfaceHierarchy.date&&surfaceHierarchy.date.fill!==surfaceHierarchy.support.fill,'preserve distinct active date');
     assert.equal(await page.locator('.about-menu > .menu-card').isVisible(),false,'closed help content hidden');
     await page.locator('.about-menu > summary').click();

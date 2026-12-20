@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#10182A" />
     <title>Điều phối Harness · AI Writing Office</title>
-    <link rel="stylesheet" href="./harness.css?v=free-runtime-1" />
-    <link rel="stylesheet" href="./office-navigation.css?v=quiet-rail-1" />
-<link rel="stylesheet" href="./studio-shell.css?v=1">
-<link rel="stylesheet" href="./studio-editorial.css?v=4">
+    <link rel="stylesheet" href="./harness.css?v=design-system-1" />
+    <link rel="stylesheet" href="./office-navigation.css?v=design-system-1" />
+<link rel="stylesheet" href="./studio-shell.css?v=design-system-1">
+<link rel="stylesheet" href="./studio-editorial.css?v=design-system-1">
 <link rel="stylesheet" href="./studio-icons.css?v=1">
 </head>
   <body class="harness-studio studio-shell-v2" data-office-palette="office">
@@ -49,23 +49,24 @@
         </a>
       </nav>
       <div class="harness-status">
-        <span class="harness-login-badge" aria-hidden="true">Cần đăng nhập Google</span>
         <p id="hr-status" role="status">Đang kiểm tra phiên…</p>
         <a id="hr-login" href="./cloud.html" hidden>Đăng nhập Google qua Cloud <svg class="studio-icon" data-studio-icon="arrow-right" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <ul class="harness-login-scope" aria-label="Sau khi đăng nhập">
+          <li><strong>Lập kế hoạch</strong><span>Chọn dự án và mục tiêu. Tạo đề xuất không tự chạy các bước.</span></li>
+          <li><strong>Theo dõi thực thi</strong><span>Xem tiến độ và checkpoint đã lưu. Mở lại không chạy lại bước.</span></li>
+          <li><strong>Ghi nhớ theo dự án</strong><span>Chỉ ghi nhớ được chọn cho từng bước mới được chuyển đến model.</span></li>
+        </ul>
       </div>
       </div>
       <section id="hr-workspace" class="harness-workspace" aria-label="Không gian Harness" hidden>
         <nav class="harness-steps" aria-label="Các phần của Harness">
           <button type="button" data-hr-pane="plan" aria-controls="hr-panel-plan" aria-pressed="true">
-            <span aria-hidden="true">01</span>
             Lập kế hoạch
           </button>
           <button type="button" data-hr-pane="run" aria-controls="hr-panel-run" aria-pressed="false">
-            <span aria-hidden="true">02</span>
             Theo dõi
           </button>
           <button type="button" data-hr-pane="memory" aria-controls="hr-panel-memory" aria-pressed="false">
-            <span aria-hidden="true">03</span>
             Ghi nhớ
           </button>
         </nav>
@@ -362,6 +363,6 @@
       </section>
     </main>
     <script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script>
-    <script type="module" src="./harness-ui.mjs?v=modal-browser-status-1"></script>
+    <script type="module" src="./harness-ui.mjs?v=design-system-1"></script>
   </body>
 </html>

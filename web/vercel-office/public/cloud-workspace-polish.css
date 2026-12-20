@@ -76,10 +76,10 @@ html body.mirror-cloud.cloud-refined #workspace .native-search-summary:focus-vis
  .native-search-tag,.cloud-refined .connection-caption {display:none}
 }
 html body.mirror-cloud.cloud-refined .cloud #workspace .cloud-grid { display:grid!important;grid-template-columns:clamp(230px,20vw,290px) minmax(0,1fr)!important;grid-template-rows:auto!important;gap:12px!important;align-items:stretch!important;flex:1 0 auto!important;min-width:0!important;min-height:clamp(350px,calc(100dvh - 300px),700px)!important;height:auto!important;overflow:visible!important; }
-html body.mirror-cloud.cloud-refined #workspace .cloud-grid>:is(.cloud-library,#cloud-empty,#project) { box-sizing:border-box;min-width:0!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0!important;padding:16px!important;border-radius:15px!important; }
+html body.mirror-cloud.cloud-refined #workspace .cloud-grid>:is(.cloud-library,#cloud-empty,#project) { box-sizing:border-box;min-width:0!important;min-height:0!important;height:auto!important;max-height:none!important;margin:0!important;padding:16px!important;border-radius:16px!important; }
 html body.mirror-cloud.cloud-refined #workspace .cloud-library { display:flex!important;flex-direction:column!important;gap:9px!important;overflow:visible!important; }
 html body.mirror-cloud.cloud-refined #workspace .cloud-library>* { flex-shrink:0; }
-html body.mirror-cloud.cloud-refined #workspace .cloud-library>button { min-height:42px!important;width:100%!important; }
+html body.mirror-cloud.cloud-refined #workspace .cloud-library>button { min-height:44px!important;width:100%!important; }
 html body.mirror-cloud.cloud-refined #workspace .library-empty { color:#c1cde1!important;margin:0!important;line-height:1.5; }
 html body.mirror-cloud.cloud-refined #workspace #cloud-projects { display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important;max-height:360px!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:thin;scrollbar-color:#64789b #152036; }
 html body.mirror-cloud.cloud-refined #workspace #cloud-projects button { width:100%!important;min-width:0!important;flex:0 0 auto!important; }
@@ -89,7 +89,7 @@ html body.mirror-cloud.cloud-refined #workspace .empty-inner { width:min(100%,44
 html body.mirror-cloud.cloud-refined #workspace .empty-inner h2 { font-size:clamp(20px,2vw,24px)!important;line-height:1.3;color:#edf2ff!important; }
 html body.mirror-cloud.cloud-refined #workspace .empty-inner p { color:#c1cde1!important;line-height:1.5;margin:0 0 3px!important; }
 html body.mirror-cloud.cloud-refined #workspace .empty-actions { display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;width:100%; }
-html body.mirror-cloud.cloud-refined #workspace .empty-inner button { min-width:0!important;width:auto!important;min-height:42px!important;padding:9px 14px!important; }
+html body.mirror-cloud.cloud-refined #workspace .empty-inner button { min-width:0!important;width:auto!important;min-height:44px!important;padding:9px 14px!important; }
 html body.mirror-cloud.cloud-refined #workspace .empty-inner .quiet-button { border:1px solid #657a9d!important;color:#e1ebff!important;background:#202e45!important; }
 html body.mirror-cloud.cloud-refined #workspace #project:not([hidden]) { display:flex!important;flex-direction:column!important;overflow:visible!important; }
 html body.mirror-cloud.cloud-refined #workspace .project-content { grid-template-columns:minmax(210px,35fr) minmax(0,65fr)!important;flex:1 1 auto!important;min-height:0!important;overflow:visible!important; }
@@ -203,7 +203,7 @@ html body.mirror-cloud.cloud-refined #workspace #scientific-panel{
 #scientific-panel .rule-note{margin:0;color:var(--science-muted)!important;font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
 .science-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:8px}
 html body.mirror-cloud.cloud-refined #workspace #scientific-panel .science-card{
- display:grid;align-content:start;text-align:left;gap:4px;min-width:0;min-height:103px;height:auto!important;
+ display:grid;align-content:start;text-align:left;gap:4px;min-width:0;min-height:84px;height:auto!important;
  padding:9px 10px;margin:0;white-space:normal;border:1px solid var(--science-line)!important;
  border-radius:10px;background:#202f49!important;color:var(--science-text)!important;box-shadow:none!important
 }
@@ -211,7 +211,6 @@ html body.mirror-cloud.cloud-refined #workspace #scientific-panel .science-card[
  background:#2e4770!important;border:2px solid #bfd7ff!important;padding:8px 9px
 }
 html body.mirror-cloud.cloud-refined #workspace #scientific-panel .science-card:hover:not(:disabled){background:#355174!important}
-.science-card .science-card-number{font-size:.71rem;font-weight:750;color:#c4e1ff;letter-spacing:.05em}
 .science-card strong{font-size:.85rem;line-height:1.3}
 .science-card span:last-child{font-size:.75rem;line-height:1.35;color:var(--science-muted);font-weight:400}
 .science-form,.science-records{
@@ -349,4 +348,78 @@ html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace :is(#create,#emp
  html body.mirror-cloud.cloud-refined :is(.cloud.cloud-shell,#workspace #cloud-projects)::-webkit-scrollbar {
   display:none;
  }
+}
+
+/* Design system pass: honest connection state, one white primary per view,
+   neutral surfaces and no card inside a card. Paint only; ids, states and visibility stay in cloud-google.mjs. */
+html body.mirror-cloud.cloud-refined .cloud .connection-bar .connection-dot {background:#8796ad!important;}
+html body.mirror-cloud.cloud-refined .cloud .connection-bar[data-connected="true"] .connection-dot {background:var(--studio-success,#a6ece1)!important;}
+html body.mirror-cloud.cloud-refined .cloud .connection-bar .connection-caption {letter-spacing:0}
+
+/* Signed out: one explanation, one white action, quiet links. */
+.cloud-refined .cloud #auth.cloud-entry {border-color:var(--studio-border,#455b76);border-radius:var(--radius-lg,16px);box-shadow:none}
+html body.cloud-refined .cloud-entry :is(h1,h2) {letter-spacing:0}
+html body.cloud-refined .cloud-entry .cloud-entry-heading h1 {font-size:clamp(1.5rem,2.6vw,2rem)}
+html body.cloud-refined .cloud-entry .cloud-entry-story h2 {font-size:clamp(1.25rem,2.3vw,1.5rem);line-height:1.25}
+.cloud-refined .cloud-entry .cloud-entry-mark {background:#e8eefc0a;border-color:var(--studio-hairline-strong,#e8eefc33);color:var(--studio-muted,#bfcee2)}
+html body.cloud-refined .cloud-entry .cloud-entry-google {
+ background:var(--studio-primary,#fff);border-color:var(--studio-primary,#fff);color:var(--studio-primary-ink,#141b28)!important;
+ border-radius:var(--radius-md,12px);font-weight:600;
+}
+html body.cloud-refined .cloud-entry .cloud-entry-google:hover {background:var(--studio-primary-hover,#e9eef7);border-color:var(--studio-primary-hover,#e9eef7)}
+html body.cloud-refined .cloud-entry .cloud-entry-google[aria-disabled=true] {opacity:.45;cursor:not-allowed}
+html body.cloud-refined .cloud-entry #google-config-note {
+ padding:8px 10px;border:1px solid #f2c87966;border-radius:var(--radius-sm,8px);background:transparent;color:var(--studio-warning,#f2c879)!important;font-size:13px;
+}
+html body.cloud-refined .cloud-entry .cloud-entry-harness {background:transparent;border-color:var(--studio-hairline-strong,#e8eefc33)}
+html body.cloud-refined .cloud-entry .cloud-entry-harness:hover {background:#e8eefc12;border-color:#e8eefc59}
+.cloud-refined .cloud-entry .cloud-entry-harness-icon {background:#e8eefc0a;color:var(--studio-muted,#bfcee2)}
+
+/* Signed in: the empty state or "Lưu phiên bản" carries the single white action. */
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace :is(#create,#run),
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace .empty-inner .quiet-button,
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #cloud-downloads a,
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace .cloud-graphify-action {
+ background:transparent!important;color:var(--studio-ink,#f0f4fc)!important;border:1px solid var(--studio-hairline-strong,#e8eefc33)!important;
+ border-radius:var(--radius-md,12px)!important;box-shadow:none!important;
+}
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace :is(#create,#run):hover:not(:disabled),
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace .empty-inner .quiet-button:hover:not(:disabled),
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #cloud-downloads a:hover {background:#e8eefc12!important;border-color:#e8eefc59!important}
+.cloud-refined .cloud-tools :is(.cloud-download-icon,.native-search-icon),
+.cloud-refined #scientific-panel .science-summary-icon,
+.cloud-refined .cloud-graphify-card .cloud-graphify-icon {background:#e8eefc0a;border-color:var(--studio-hairline-strong,#e8eefc33);color:var(--studio-muted,#bfcee2)}
+.cloud-refined #scientific-panel .science-summary-icon svg {width:20px;height:20px}
+.cloud-refined .native-search-tag {font-size:12px;font-weight:600;letter-spacing:0;color:var(--studio-muted,#bfcee2);border-color:var(--studio-hairline-strong,#e8eefc33)}
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-card {background:var(--studio-surface,#172438)!important;border-color:var(--studio-border,#455b76)!important}
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-card:hover {background:var(--studio-raised,#223149)!important;border-color:#7187a6!important}
+html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy small {color:var(--studio-muted,#bfcee2)!important;letter-spacing:0}
+@media(max-width:600px) {
+  html body.mirror-cloud.cloud-refined #workspace .cloud-graphify-copy > span {font-size:12px!important}
+}
+html body.mirror-cloud.cloud-refined #workspace .rule-note {
+ background:transparent!important;border:0!important;border-radius:0;padding:0;color:var(--studio-muted,#bfcee2)!important;font-size:13px;line-height:1.5;
+}
+
+/* The project editor is one card; its columns and disclosures are plain rows inside it. */
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #project {
+ background:var(--studio-surface,#172438)!important;border:1px solid var(--studio-border,#455b76)!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #project :is(.cloud-prepare,.cloud-draft,.history-panel) {
+ background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #project .cloud-prepare .history-panel {
+ padding:10px 0!important;border-block-start:1px solid var(--studio-hairline-strong,#e8eefc33)!important;
+}
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #project #scientific-panel {
+ border-block-start:1px solid var(--studio-hairline-strong,#e8eefc33)!important;
+}
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #scientific-panel>summary {padding-inline:0}
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #scientific-panel .science-body {padding-inline:0;border-top-color:var(--studio-hairline-strong,#e8eefc33)}
+html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #scientific-panel :is(.science-form,.science-records) {
+ padding:12px 0 0!important;background:transparent!important;border:0!important;border-block-start:1px solid var(--studio-hairline-strong,#e8eefc33)!important;
+ border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+html body.mirror-cloud.cloud-refined #workspace #scientific-panel .science-card[aria-pressed="true"] {
+ background:var(--studio-raised,#223149)!important;border:1px solid var(--studio-accent,#f1a9ce)!important;padding:9px 10px;
 }

@@ -3,28 +3,28 @@
 
 /* Craft pass: larger coral surfaces, quieter typography and a fitted 3D frame. */
 html body .welcome-card {background:radial-gradient(ellipse at 96% 20%,#d67a6660,transparent 58%),linear-gradient(115deg,#242342 12%,#2a2748 54%,#76434b 100%)!important;}
-html body .team-orbit {border-color:#ffb29b80!important;}
-html body .orbit-center {border-color:#ffaf96!important;border-left-color:#ffaf9633;background:#30253c!important;box-shadow:0 0 48px #ff987b25!important;}
-html body .orbit-center span {color:#f1c4b9!important;}
-html body .dashboard-stats .stat-accent {background:linear-gradient(135deg,#ffa58a,#f28b7a)!important;border-color:#ffb39c!important;}
+html body .team-orbit {border-color:#f1a9ce80!important;}
+html body .orbit-center {border-color:#f0a5cc!important;border-left-color:#f0a5cc33;background:#30253c!important;box-shadow:0 0 48px #ed8dbf25!important;}
+html body .orbit-center span {color:#f1b9d6!important;}
+html body .dashboard-stats .stat-accent {background:linear-gradient(135deg,#ef9ac6,#eb81b8)!important;border-color:#f1aacf!important;}
 html body .dashboard-stats .stat-accent :is(strong,.stat-label,small) {color:#302035!important;}
 html body .dashboard-stats article.stat-accent .stat-icon {color:#4e2938!important;background:#43223714!important;border-color:#43223726!important;}
-html body .workspace-nav button[aria-pressed=true] {background:#ff987b!important;color:#2b1d2d!important;box-shadow:0 4px 18px #ff987b1a!important;}
-html body .stage {background:#141d32!important;border-color:#b68d934d!important;box-shadow:0 16px 64px #0004,inset 0 1px #ffb89d20!important;}
+html body .workspace-nav button[aria-pressed=true] {background:#ed8dbf!important;color:#2b1d2d!important;box-shadow:0 4px 18px #ed8dbf1a!important;}
+html body .stage {background:#141d32!important;border-color:#b68d934d!important;box-shadow:0 16px 64px #0004,inset 0 1px #f1abcf20!important;}
 html body.editorial-studio .stage .scene-top {position:relative;top:auto;left:auto;right:auto;bottom:auto;grid-row:1;grid-column:1;align-self:stretch;align-items:center;padding:14px 24px;gap:20px;background:#141d32!important;border-bottom:1px solid #8b9bbb22;box-sizing:border-box;}
 html body .campus-label {position:relative;padding-left:14px;}
 html body.editorial-studio .stage .scene-top .campus-label {padding-left:14px;}
 html body.editorial-studio .stage .scene-top .campus-label h2 {font-size:21px;line-height:1.25;margin:0 0 4px;}
-html body .campus-label::before {content:"";position:absolute;left:0;top:3px;bottom:3px;width:3px;border-radius:4px;background:#ff987b!important;}
+html body .campus-label::before {content:"";position:absolute;left:0;top:3px;bottom:3px;width:3px;border-radius:4px;background:#ed8dbf!important;}
 html body .campus-label>.eyebrow {display:none;}
 html body .campus-label h2 {font-size:21px;line-height:1.25;margin:0 0 4px;}
 html body .campus-label p {font-size:12px;line-height:1.4;margin:0;color:#b1bdd6!important;}
-html body .stage #team-toggle {background:#ff987b!important;color:#2b1d2d!important;border-color:#ff987b!important;box-shadow:0 4px 20px #ff987b14!important;}
-html body .stage #team-toggle:disabled {background:#ff987b33!important;color:#ffb89f!important;border-color:#ff987b55!important;opacity:.7;}
+html body .stage #team-toggle {background:#ed8dbf!important;color:#2b1d2d!important;border-color:#ed8dbf!important;box-shadow:0 4px 20px #ed8dbf14!important;}
+html body .stage #team-toggle:disabled {background:#ed8dbf33!important;color:#f2acd0!important;border-color:#ed8dbf55!important;opacity:.7;}
 html body.editorial-studio .stage #viewport {background:linear-gradient(#111c3277,#111c3299),url('./mirror-office.webp') center/cover no-repeat!important;}
-html body .studio-dock {border-color:#ff987b3d!important;background:#17213a!important;}
-html body .studio-dock #light {color:#ffd0bf!important;}
-html body .studio-dock #light[aria-pressed=true] {background:#ff987b1a!important;color:#ffb29b!important;}
+html body .studio-dock {border-color:#ed8dbf3d!important;background:#17213a!important;}
+html body .studio-dock #light {color:#f6c8e0!important;}
+html body .studio-dock #light[aria-pressed=true] {background:#ed8dbf1a!important;color:#f1a9ce!important;}
 html body .dashboard-heading>div>p:empty {display:none;}
 /* Fixed-height workspaces: fields scroll, while the primary action stays visible. */
 html body.editorial-studio #writing-panel .editor-shell {height:100%;min-height:0;min-width:0;overflow:hidden;padding:0;gap:16px;}
@@ -83,7 +83,7 @@ html body:is(.editorial-studio,.mirror-cloud,.agent-studio,.settings-studio)::af
 html body :is(button,a,summary,input,select,textarea):focus-visible {outline-color:var(--galaxy-lime)!important;}
 html body :is(.mark,.cloud-mark,.agent-mark) {background:linear-gradient(140deg,#a989f22b,#d6ff801a)!important;color:#d6ff80!important;border-color:#d6ff8054!important;box-shadow:inset 0 1px #d6ff801a,0 0 24px #d6ff8008!important;}
 html body .hero-label {background:#d6ff800c!important;color:#d6ff80!important;border-color:#d6ff8054!important;}
-html body .welcome-card {background:radial-gradient(ellipse at 85% 12%,#bdfb7836,transparent 48%),radial-gradient(ellipse at 100% 110%,#ff987b5e,transparent 64%),linear-gradient(115deg,#262347,#2d2b4d 52%,#3d4652)!important;}
+html body .welcome-card {background:radial-gradient(ellipse at 85% 12%,#bdfb7836,transparent 48%),radial-gradient(ellipse at 100% 110%,#ed8dbf5e,transparent 64%),linear-gradient(115deg,#262347,#2d2b4d 52%,#3d4652)!important;}
 html body .team-orbit {border-color:#d6ff804a!important;}
 html body .orbit-center {border-color:#d6ff80!important;border-left-color:#d6ff802a;background:#222b3d!important;box-shadow:0 0 42px #d6ff801b,inset 0 0 28px #d6ff8007!important;}
 html body .orbit-center span {color:#dceabc!important;}
@@ -114,7 +114,7 @@ html body .stage .campus-label::before {background:#d6ff80!important;box-shadow:
 /* Editorial Contrast v1 — production UI, no layout-state or API changes. */
 html body:is(.editorial-studio,.agent-studio,.mirror-cloud,.settings-studio) {
  --ec-bg:#0B101C;--ec-panel:#172238;--ec-raised:#202E46;--ec-field:#101A2B;--ec-line:#40516C;
- --ec-ink:#F1F5FF;--ec-muted:#B5C1D5;--ec-coral:#FF9B7E;--ec-cyan:#70E1DC;--ec-lime:#D1ED8C;--ec-violet:#BEAAFF;--ec-blue:#8CBAFF;
+ --ec-ink:#F1F5FF;--ec-muted:#B5C1D5;--ec-coral:#E58FB8;--ec-cyan:#70E1DC;--ec-lime:#D1ED8C;--ec-violet:#BEAAFF;--ec-blue:#8CBAFF;
  --galaxy-coral:var(--ec-coral);--galaxy-cyan:var(--ec-cyan);--galaxy-lilac:var(--ec-violet);--galaxy-ink:var(--ec-ink);--galaxy-muted:var(--ec-muted);--galaxy-line:var(--ec-line);
  color:var(--ec-ink)!important;
  background:radial-gradient(ellipse at 10% 0%,#30274c80,transparent 44%),radial-gradient(ellipse at 100% 8%,#153c4270,transparent 48%),var(--ec-bg)!important;
@@ -127,8 +127,8 @@ html body:is(.editorial-studio,.agent-studio,.mirror-cloud,.settings-studio) :is
  background:#0d1627!important;border-color:#465771!important;
 }
 html body:is(.editorial-studio,.agent-studio,.mirror-cloud,.settings-studio) :is(.workspace-nav,.agent-nav,.cloud-nav) :is(button[aria-pressed=true],a[aria-current=page]) {
- background:var(--ec-coral)!important;color:#261914!important;border-color:#ffb7a2!important;
- box-shadow:0 3px 12px #ff9b7e30!important;
+ background:var(--ec-coral)!important;color:#261914!important;border-color:#f2afd2!important;
+ box-shadow:0 3px 12px #e58fb830!important;
 }
 html body:is(.editorial-studio,.agent-studio,.mirror-cloud,.settings-studio) :is(.mark,.agent-mark,.cloud-mark) {
  background:#354b42!important;color:var(--ec-lime)!important;border-color:#8fa66b!important;
@@ -167,10 +167,10 @@ html body:is(.editorial-studio,.agent-studio,.mirror-cloud,.settings-studio) :is
 }
 html body:is(.editorial-studio,.agent-studio,.mirror-cloud,.settings-studio) :is(button,a,summary):focus-visible {outline:2px solid var(--ec-cyan)!important;outline-offset:3px;}
 html body:is(.editorial-studio,.agent-studio,.mirror-cloud,.settings-studio) :is(button.primary,#editor-run,#dashboard-write,#new-project,#submit-task,.settings-save):not(:disabled) {
- background:var(--ec-coral)!important;color:#271a15!important;border-color:#ffb7a2!important;
- box-shadow:0 4px 16px #ff9b7e30!important;font-weight:700;
+ background:var(--ec-coral)!important;color:#271a15!important;border-color:#f2afd2!important;
+ box-shadow:0 4px 16px #e58fb830!important;font-weight:700;
 }
-html body:is(.editorial-studio,.agent-studio,.mirror-cloud,.settings-studio) :is(button.primary,#editor-run,#dashboard-write,#new-project,#submit-task,.settings-save):not(:disabled):hover {background:#ffb49d!important;}
+html body:is(.editorial-studio,.agent-studio,.mirror-cloud,.settings-studio) :is(button.primary,#editor-run,#dashboard-write,#new-project,#submit-task,.settings-save):not(:disabled):hover {background:#f1abcf!important;}
 html body.editorial-studio :is(#add-source,#team-toggle,.read-edit button[aria-pressed=true]):not(:disabled) {
  background:#23434b!important;color:var(--ec-cyan)!important;border-color:#4a9296!important;
 }
@@ -199,7 +199,7 @@ html body.editorial-studio .dashboard-stats article:nth-child(2) {border-top:3px
 html body.editorial-studio .dashboard-stats article:nth-child(3) {border-top:3px solid var(--ec-cyan)!important;}
 html body.editorial-studio .dashboard-stats article:nth-child(4) {background:linear-gradient(135deg,#e2f6ad,var(--ec-lime))!important;border-color:#e6ffad!important;}
 html body.editorial-studio .dashboard-stats article:nth-child(4) :is(strong,.stat-label,small) {color:#263329!important;}
-html body.settings-studio .main-connection {background:linear-gradient(150deg,#ff9b7e15,#172238 55%)!important;border-color:#ff9b7e88!important;box-shadow:inset 0 3px var(--ec-coral),0 6px 18px #0003!important;}
+html body.settings-studio .main-connection {background:linear-gradient(150deg,#e58fb815,#172238 55%)!important;border-color:#e58fb888!important;box-shadow:inset 0 3px var(--ec-coral),0 6px 18px #0003!important;}
 html body.settings-studio .backup-connection {background:linear-gradient(150deg,#d1ed8c15,#172238 55%)!important;border-color:#d1ed8c88!important;box-shadow:inset 0 3px var(--ec-lime),0 6px 18px #0003!important;}
 html body.settings-studio .main-connection :is(h3,.connection-symbol) {color:var(--ec-coral)!important;}
 html body.settings-studio .backup-connection :is(h3,.connection-symbol) {color:var(--ec-lime)!important;}
