@@ -177,7 +177,7 @@ export function mountLumen({canvas,stage,panel,box,core,onDescent,gpu=()=>false}
   type(now,t);
   yaw+=(target[0]-yaw)*follow;pitch+=(target[1]-pitch)*follow;
   onDescent(reduced.matches?0:t,yaw,pitch,scrub);
-  panel.dataset.portraitTime=scrub.toFixed(4);
+  panel.dataset.portraitTime=scrub.toFixed(4);panel.dataset.portraitTarget=scrubTarget.toFixed(4);
   panel.dataset.lumenProgress=t.toFixed(3);panel.dataset.lumenYaw=yaw.toFixed(3);panel.dataset.lumenPitch=pitch.toFixed(3);
   if(reduced.matches||!portrait&&!gpu()){
    if(drawn){ctx.clearRect(0,0,width,height);drawn=false}
@@ -220,16 +220,19 @@ export function mountLumen({canvas,stage,panel,box,core,onDescent,gpu=()=>false}
   }else if(drawn){ctx.clearRect(0,0,width,height);drawn=false}
   if(!reduced.matches&&active&&(Math.abs(target[0]-yaw)+Math.abs(target[1]-pitch)>.002||Math.abs(scrub-scrubTarget)>.0004||(w<1024&&t>.55)))frame();
  }
- const point=e=>{
-  if(e.pointerType==='touch'||e.isPrimary===false||reduced.matches||innerWidth<1024){previousX=null;return}
-  pointer={x:e.clientX,y:e.clientY};
+ // Keep delta scrubbing on the native mouse event, independently from
+ // pointer enter/out across the layered title, figure and navigation.
+ const scrubMouse=e=>{
+  if(reduced.matches||innerWidth<1024){previousX=null;return;}
   const r=panel.getBoundingClientRect();
   if(r.top<innerHeight*.65&&r.bottom>0)scrubTarget=scrubPortrait(scrubTarget,previousX,e.clientX,innerWidth);
   previousX=e.clientX;frame();
  };
+ const point=e=>{if(e.pointerType==='touch'||e.isPrimary===false||reduced.matches||innerWidth<1024)return;pointer={x:e.clientX,y:e.clientY};frame()};
  const home=()=>{pointer=null;previousX=null;frame()};
- addEventListener('scroll',frame,options);addEventListener('resize',frame,options);addEventListener('pointermove',point,options);addEventListener('blur',home,options);
- addEventListener('pointerout',e=>{if(!e.relatedTarget)home()},options);document.addEventListener('visibilitychange',frame,options);reduced.addEventListener('change',home,options);
+ addEventListener('scroll',frame,options);addEventListener('resize',frame,options);addEventListener('pointermove',point,options);
+ addEventListener('mousemove',scrubMouse,options);addEventListener('blur',home,options);
+ document.addEventListener('mouseleave',home,options);document.addEventListener('visibilitychange',frame,options);reduced.addEventListener('change',home,options);
  const ro=new ResizeObserver(frame);ro.observe(box);ro.observe(stage);frame();
  return {refresh:frame,pause(value){paused=value;if(paused){cancelAnimationFrame(raf);raf=0;ctx.clearRect(0,0,width,height);}else frame();},
          dispose(){abort.abort();ro.disconnect();cancelAnimationFrame(raf);}};
