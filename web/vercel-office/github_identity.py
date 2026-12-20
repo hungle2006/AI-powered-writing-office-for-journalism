@@ -25,7 +25,8 @@ FAILURE_CODES = frozenset((
     "github_callback_invalid", "github_callback_missing", "github_callback_duplicate",
     "github_provider_denied", "github_state_invalid",
     "github_response_failed", "github_grant_invalid", "github_identity_denied",
-    "github_bridge_unavailable", "github_owner_session_rejected", *PROVIDER_ERRORS.values(),
+    "github_bridge_unavailable", "github_owner_session_rejected", "github_query_invalid",
+    "github_exchange_failed", "github_profile_failed", *PROVIDER_ERRORS.values(),
 ))
 
 class IdentityProblem(Exception):
@@ -80,6 +81,12 @@ def failure_code(exc):
     code = exc.args[0] if isinstance(exc, IdentityProblem) and len(exc.args) == 1 else None
     return code if isinstance(code, str) and code in FAILURE_CODES else "github_login_failed"
 
+def oauth_stage_error(exc, fallback):
+    # Keep known transport failures distinct without propagating provider data.
+    if isinstance(exc, IdentityProblem) and failure_code(exc) != "github_login_failed":
+        return IdentityProblem(failure_code(exc))
+    return IdentityProblem(fallback)
+
 def finish(settings, params, intent, *, now=None, request=_json):
     client, secret, expected_id = settings
     if "error" in params:
@@ -101,9 +108,12 @@ def finish(settings, params, intent, *, now=None, request=_json):
         or not re.fullmatch(r"[A-Za-z0-9_-]{43}",params["state"][0]) or
         not hmac.compare_digest(state,params["state"][0]) or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}",params["code"][0])):
         raise IdentityProblem("github_state_invalid")
-    exchanged = request("https://github.com/login/oauth/access_token", form={
-        "client_id":client,"client_secret":secret,"redirect_uri":CALLBACK,"code":params["code"][0],"code_verifier":verifier,
-    })
+    try:
+        exchanged = request("https://github.com/login/oauth/access_token", form={
+            "client_id":client,"client_secret":secret,"redirect_uri":CALLBACK,"code":params["code"][0],"code_verifier":verifier,
+        })
+    except Exception as exc:
+        raise oauth_stage_error(exc, "github_exchange_failed") from None
     if "error" in exchanged:
         provider_error = exchanged["error"]
         raise IdentityProblem(PROVIDER_ERRORS.get(provider_error, "github_grant_invalid")
@@ -111,7 +121,10 @@ def finish(settings, params, intent, *, now=None, request=_json):
     access = exchanged.get("access_token")
     if not isinstance(access,str) or not TOKEN.fullmatch(access) or exchanged.get("scope") != "" or str(exchanged.get("token_type","")).lower() != "bearer":
         raise IdentityProblem("github_grant_invalid")
-    profile = request("https://api.github.com/user",credential=access)
+    try:
+        profile = request("https://api.github.com/user",credential=access)
+    except Exception as exc:
+        raise oauth_stage_error(exc, "github_profile_failed") from None
     user_id = profile.get("id")
     if type(user_id) is not int or str(user_id)!=expected_id:
         raise IdentityProblem("github_identity_denied")
