@@ -72,17 +72,20 @@ try {
   for (const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
     const page = await browser.newPage({viewport});
     const calls = [], errors = [];
-    let signedIn = false, configured = true, tamperedPublication = true, searchStatusError = null, loseSaveResponse = false, refreshFailure = null, savedVersion = null;
+    let signedIn = false, configured = true, githubReady = true, tamperedPublication = true, searchStatusError = null, loseSaveResponse = false, refreshFailure = null, savedVersion = null;
     page.on('pageerror', error => errors.push(error.message));
     await page.route(origin + '/api/cloud?google=start', route =>
       route.fulfill({contentType:'text/html',body:'<!doctype html><title>OAuth start fixture</title>'})
+    );
+    await page.route(origin + '/api/github-login?start=1', route =>
+      route.fulfill({contentType:'text/html',body:'<!doctype html><title>GitHub start fixture</title>'})
     );
     await page.route(origin + '/api/cloud', async route => {
       const body = route.request().postDataJSON();
       calls.push(body);
       const action = body.action;
       let response;
-      if (action === 'status') response = {configured,scientificNcbiFulltextEnabled:signedIn,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null,...(signedIn?{githubRepository:{default_repository:'hungle2006/office-fixture',install_url:null}}:{})};
+      if (action === 'status') response = {configured,googleLoginEnabled:configured,githubLoginEnabled:githubReady,scientificNcbiFulltextEnabled:signedIn,user:signedIn ? {id:owner,email:'fixture@example.invalid'} : null,...(signedIn?{githubRepository:{default_repository:'hungle2006/office-fixture',install_url:null}}:{})};
       else if (action === 'github_repository_read') {
         assert.equal(body.repository,'hungle2006/office-fixture');
         response={repository:body.repository,path:body.path,branch:'main',access:'public_read_only',...(body.path?{kind:'file',text:'# Fixture\n<img src=invalid>'}:{kind:'directory',items:[{name:'README.md',path:'README.md',kind:'file'}]})};
@@ -122,6 +125,23 @@ try {
     await page.locator('#cloud-status').filter({hasText:'Đăng nhập'}).waitFor();
     assert.equal(await page.locator('#native-search-panel').isVisible(),false);
     const login = page.getByRole('link',{name:'Tiếp tục với Google'});
+    const guestGithub = page.locator('#github-login');
+    const ownerOptions = page.locator('#cloud-session-sign-ins');
+    async function assertProviderPair(pair) {
+      const buttons=await pair.locator('a:visible').evaluateAll(links=>links.map(link=>{
+        const box=link.getBoundingClientRect(), label=link.querySelector('.cloud-sign-in-label');
+        const logo=link.querySelector('.cloud-sign-in-icon svg');
+        return {x:box.x,y:box.y,width:box.width,height:box.height,hasIcon:!!logo?.querySelector('path'),
+          iconWidth:logo?.getBoundingClientRect().width,iconHidden:logo?.getAttribute('aria-hidden'),
+          labelFits:!!label&&label.getBoundingClientRect().height<=parseFloat(getComputedStyle(label).lineHeight)+1,
+          sharedStyle:link.classList.contains('cloud-sign-in-button'),label:label?.textContent};
+      }));
+      assert.deepEqual(buttons.map(b=>b.label),['Google','GitHub']);
+      const [g,h]=buttons;
+      assert.ok(g.hasIcon&&h.hasIcon&&g.iconHidden==='true'&&h.iconHidden==='true'&&g.iconWidth===h.iconWidth);
+      assert.ok(g.labelFits&&h.labelFits&&Math.abs(g.height-h.height)<1&&Math.abs(g.width-h.width)<1);
+      assert.ok(Math.abs(g.y-h.y)<1&&g.x+g.width<=h.x&&g.sharedStyle&&h.sharedStyle,JSON.stringify(buttons));
+    }
     const harness = page.locator('.cloud-entry-harness');
     const back = page.getByRole('link',{name:'Quay lại văn phòng 3D'});
     const auth = page.locator('#auth');
@@ -131,7 +151,10 @@ try {
     assert.equal(await page.locator('#google-config-note').isVisible(),false);
     assert.equal(await login.getAttribute('href'),'/api/cloud?google=start');
     assert.equal(await harness.getAttribute('href'),'./harness.html');
-    for (const control of [login,harness,back]) {
+    assert.equal(await guestGithub.getAttribute('href'),'/api/github-login?start=1');
+    assert.equal(await ownerOptions.isVisible(),false);
+    await assertProviderPair(page.locator('.cloud-entry-sign-ins'));
+    for (const control of [login,guestGithub,harness,back]) {
       await control.scrollIntoViewIfNeeded();
       assert.ok(await control.evaluate(el => {
         const r = el.getBoundingClientRect(), card=el.closest('#auth').getBoundingClientRect();
@@ -145,6 +168,8 @@ try {
     }
     await login.focus();
     await page.keyboard.press('Tab');
+    assert.ok(await guestGithub.evaluate(el=>el===document.activeElement && getComputedStyle(el).outlineStyle==='solid'));
+    await page.keyboard.press('Tab');
     assert.ok(await harness.evaluate(el=>el===document.activeElement && getComputedStyle(el).outlineStyle==='solid'));
     await page.keyboard.press('Enter');
     await page.waitForURL(origin+'/harness.html');
@@ -152,6 +177,9 @@ try {
     await page.locator('#cloud-status').filter({hasText:'không được phép truy cập'}).waitFor();
     await login.click();
     await page.waitForURL(origin+'/api/cloud?google=start');
+    await page.goto(origin+'/cloud.html');
+    await guestGithub.click();
+    await page.waitForURL(origin+'/api/github-login?start=1');
     configured = false;
     await page.goto(origin+'/cloud.html');
     await page.locator('#google-config-note').waitFor();
@@ -162,6 +190,17 @@ try {
     await page.reload();
     await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
     assert.equal(await auth.isVisible(),false);
+    const sessionGoogle = ownerOptions.getByRole('link',{name:'Tiếp tục với Google'});
+    const sessionGithub = ownerOptions.getByRole('link',{name:'Tiếp tục với GitHub'});
+    assert.equal(await sessionGoogle.getAttribute('href'),'/api/cloud?google=start');
+    assert.equal(await sessionGithub.getAttribute('href'),'/api/github-login?start=1');
+    await sessionGoogle.scrollIntoViewIfNeeded();
+    await assertProviderPair(ownerOptions.locator('.cloud-sign-in-pair'));
+    const [g,h] = await Promise.all([sessionGoogle.boundingBox(),sessionGithub.boundingBox()]);
+    assert.ok(g&&h&&g.height>=44&&h.height>=44&&Math.abs(g.y-h.y)<2&&g.x+g.width<=h.x+1,
+      'Both account actions must be reachable and side by side even at 320 px');
+    assert.ok(await ownerOptions.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert.equal(calls.filter(x=>x.action==='logout').length,0,'Provider options must preserve the current session when rendered');
     const githubCount=calls.length;
     await page.locator('#github-repository-panel > summary').click();
     assert.equal(await page.locator('#github-install').isVisible(),false);
@@ -433,8 +472,15 @@ try {
     refreshFailure=null;
     await page.reload();
     await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
+    githubReady = false;
+    await page.reload();
+    await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
+    assert.equal(await sessionGoogle.isVisible(),true);
+    assert.equal(await sessionGithub.isVisible(),false,'Server-off gate must hide the account action');
     await page.locator('#logout').click();
     await page.locator('#auth').waitFor();
+    assert.equal(await ownerOptions.isVisible(),false);
+    assert.equal(await guestGithub.isVisible(),false);
     assert.equal(await result.textContent(),'');
     assert.deepEqual(errors,[]);
     console.log('CLOUD_TOOLS_BROWSER PASS '+JSON.stringify(viewport));

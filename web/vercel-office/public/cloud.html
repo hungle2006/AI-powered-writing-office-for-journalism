@@ -1,12 +1,19 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Writing Office · Cloud</title>
-<link rel="stylesheet" href="./style.css?v=eq-20261213"><link rel="stylesheet" href="./cloud.css?v=github-repository-1"><link rel="stylesheet" href="./mirror-studio.css?v=dead-dock-1"><link rel="stylesheet" href="./glassy-studio.css?v=design-system-1"><link rel="preload" as="style" href="./cloud-workspace-base.css?v=workspace-shared-1"><link rel="preload" as="style" href="./office-workspace-common.css?v=design-system-1"><link rel="stylesheet" href="./cloud-workspace.css?v=design-system-1"><link rel="stylesheet" href="./office-hybrid-unified.css?v=design-system-1"><link rel="stylesheet" href="./downloads-link.css?v=design-system-1"><link rel="stylesheet" href="./cloud-workspace-polish.css?v=design-system-1"><link rel="stylesheet" href="./editorial-palette.css?v=design-system-1"><link rel="stylesheet" href="./office-navigation.css?v=design-system-1"><link rel="stylesheet" href="./studio-shell.css?v=design-system-1">
+<link rel="stylesheet" href="./style.css?v=eq-20261213"><link rel="stylesheet" href="./cloud.css?v=github-repository-2"><link rel="stylesheet" href="./mirror-studio.css?v=dead-dock-1"><link rel="stylesheet" href="./glassy-studio.css?v=design-system-1"><link rel="preload" as="style" href="./cloud-workspace-base.css?v=workspace-shared-1"><link rel="preload" as="style" href="./office-workspace-common.css?v=design-system-1"><link rel="stylesheet" href="./cloud-workspace.css?v=design-system-1"><link rel="stylesheet" href="./office-hybrid-unified.css?v=design-system-1"><link rel="stylesheet" href="./downloads-link.css?v=design-system-1"><link rel="stylesheet" href="./cloud-workspace-polish.css?v=github-repository-2"><link rel="stylesheet" href="./editorial-palette.css?v=design-system-1"><link rel="stylesheet" href="./office-navigation.css?v=design-system-1"><link rel="stylesheet" href="./studio-shell.css?v=design-system-1">
 <link rel="stylesheet" href="./studio-editorial.css?v=design-system-1">
 <link rel="stylesheet" href="./studio-icons.css?v=1">
 </head>
 <body data-office-palette="cloud" class="mirror-cloud cloud-refined studio-shell-v2">
 <header class="top cloud-header office-global-header"><a class="cloud-brand" href="./index.html"><span class="cloud-mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM12 6v12M4 12h8"/></svg></span><span><span class="eyebrow">EDITORIAL STUDIO</span><strong>AI Writing Office</strong></span></a><nav id="office-global-nav" class="cloud-nav office-global-nav" aria-label="Điều hướng chính"><a href="./index.html#dashboard">Tổng quan</a><a href="./index.html#office">Văn phòng 3D</a><a href="./index.html#writing">Bàn biên tập</a><a href="./ai-settings.html">Cấu hình AI</a><a href="./agent.html">Agent</a><a href="./hybrid.html">Không gian tệp</a><a href="./cloud.html" aria-current="page">Cloud</a><a href="./downloads.html">Download</a></nav><div class="cloud-header-end"><span class="private-label"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6zM9 12l2 2 4-4"/></svg> Riêng tư</span><button id="logout" hidden type="button">Đăng xuất</button></div></header>
 <main class="cloud cloud-shell"><div class="connection-bar"><span class="connection-dot" aria-hidden="true"></span><p id="cloud-status" role="status" aria-live="polite">Đang kiểm tra kết nối...</p><span class="connection-caption">Phiên Cloud</span></div>
+<div id="cloud-session-sign-ins" class="cloud-session-sign-ins" role="group" aria-labelledby="cloud-session-sign-in-label" hidden>
+  <strong id="cloud-session-sign-in-label">Phương thức đăng nhập</strong>
+  <div class="cloud-sign-in-pair">
+    <a id="cloud-session-google" class="cloud-sign-in-button" href="/api/cloud?google=start" aria-label="Tiếp tục với Google" hidden><span class="cloud-sign-in-icon"><svg aria-hidden="true" width="18" height="18" focusable="false" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.9z"/><path fill="#34A853" d="M24 44c5.5 0 10.2-1.8 13.5-4.7l-6.6-5c-1.8 1.2-4.2 2-6.9 2-5.4 0-10-3.7-11.7-8.6H5.5v5.2A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.3 27.7a12 12 0 0 1 0-7.4v-5.2H5.5a20 20 0 0 0 0 17.8z"/><path fill="#EA4335" d="M24 11.7c3 0 5.7 1 7.8 3l5.8-5.8A19.5 19.5 0 0 0 24 4 20 20 0 0 0 5.5 15.1l6.8 5.2c1.7-5 6.3-8.6 11.7-8.6z"/></svg></span><span class="cloud-sign-in-label">Google</span></a>
+    <a id="cloud-session-github" class="cloud-sign-in-button" href="/api/github-login?start=1" aria-label="Tiếp tục với GitHub" hidden><span class="cloud-sign-in-icon"><svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg></span><span class="cloud-sign-in-label">GitHub</span></a>
+  </div>
+</div>
 <section id="auth" class="cloud-entry" aria-labelledby="auth-title">
   <div class="cloud-entry-story">
     <svg class="cloud-entry-art" aria-hidden="true" viewBox="0 0 320 185" fill="none">
@@ -30,8 +37,11 @@
       <span class="cloud-entry-mark"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.5-1A4.5 4.5 0 0 1 18 18z"/></svg></span>
       <div><h1 id="auth-title">Đăng nhập Cloud</h1></div>
     </div>
-    <p class="cloud-entry-intro">Dùng tài khoản Google đã được cấp quyền để mở không gian làm việc.</p>
-    <a id="google-login" class="cloud-entry-google" href="/api/cloud?google=start"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.9z"/><path fill="#34A853" d="M24 44c5.5 0 10.2-1.8 13.5-4.7l-6.6-5c-1.8 1.2-4.2 2-6.9 2-5.4 0-10-3.7-11.7-8.6H5.5v5.2A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.3 27.7a12 12 0 0 1 0-7.4v-5.2H5.5a20 20 0 0 0 0 17.8z"/><path fill="#EA4335" d="M24 11.7c3 0 5.7 1 7.8 3l5.8-5.8A19.5 19.5 0 0 0 24 4 20 20 0 0 0 5.5 15.1l6.8 5.2c1.7-5 6.3-8.6 11.7-8.6z"/></svg><span>Tiếp tục với Google</span></a>
+    <p class="cloud-entry-intro">Dùng tài khoản đã được cấp quyền để mở không gian làm việc.</p>
+    <div class="cloud-sign-in-pair cloud-entry-sign-ins">
+      <a id="google-login" class="cloud-sign-in-button" href="/api/cloud?google=start" aria-label="Tiếp tục với Google"><span class="cloud-sign-in-icon"><svg aria-hidden="true" width="18" height="18" focusable="false" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.9z"/><path fill="#34A853" d="M24 44c5.5 0 10.2-1.8 13.5-4.7l-6.6-5c-1.8 1.2-4.2 2-6.9 2-5.4 0-10-3.7-11.7-8.6H5.5v5.2A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.3 27.7a12 12 0 0 1 0-7.4v-5.2H5.5a20 20 0 0 0 0 17.8z"/><path fill="#EA4335" d="M24 11.7c3 0 5.7 1 7.8 3l5.8-5.8A19.5 19.5 0 0 0 24 4 20 20 0 0 0 5.5 15.1l6.8 5.2c1.7-5 6.3-8.6 11.7-8.6z"/></svg></span><span class="cloud-sign-in-label">Google</span></a>
+      <a id="github-login" class="cloud-sign-in-button" href="/api/github-login?start=1" hidden aria-label="Tiếp tục với GitHub"><span class="cloud-sign-in-icon"><svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg></span><span class="cloud-sign-in-label">GitHub</span></a>
+    </div>
     <p id="google-config-note" hidden>Google OAuth chưa được cấu hình.</p>
     <div class="cloud-entry-privacy"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6zM9 12l2 2 4-4"/></svg><span>Chỉ tài khoản được cấp quyền mới có thể truy cập.</span></div>
     <div class="cloud-entry-links">
@@ -44,32 +54,9 @@
     </div>
   </div>
 </section>
-<section id="workspace" hidden><div class="workspace-heading"><div><h1>Không gian Cloud</h1><a id="cloud-workflow-return" class="quiet-button" hidden>Mở lại tác vụ đã lưu</a></div><div class="account-chip"><span class="account-avatar" aria-hidden="true">H</span><span><small>Tài khoản Google</small><strong id="account"></strong></span></div></div>
+<section id="workspace" hidden><div class="workspace-heading"><div><h1>Không gian Cloud</h1><a id="cloud-workflow-return" class="quiet-button" hidden>Mở lại tác vụ đã lưu</a></div><div class="account-chip"><span class="account-avatar" aria-hidden="true">H</span><span><small>Tài khoản Cloud</small><strong id="account"></strong></span></div></div>
   <aside class="cloud-graphify-entry" aria-label="Graphify"><a class="cloud-graphify-card" href="./graphify.html"><span class="cloud-graphify-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6 8 5m-8 7 8-5M6 8v8"/><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="19" r="2.5"/></svg></span><span class="cloud-graphify-copy"><small>Khám phá hệ thống</small><strong>Graphify · Bản đồ mã nguồn</strong><span>Tra cứu cấu trúc, quan hệ phụ thuộc và ngữ cảnh Agent.</span></span><span class="cloud-graphify-action"><span>Mở Graphify</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></a></aside>
 <div class="cloud-tools">
-  <details class="native-search-panel" id="github-repository-panel">
-    <summary class="native-search-summary">
-      <span class="native-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m8 6-5 6 5 6m8-12 5 6-5 6M14 4l-4 16"/></svg></span>
-      <span class="native-search-heading"><strong>Kết nối GitHub</strong><span>Chọn kho để đọc thư mục và tệp văn bản.</span></span>
-      <span class="native-search-tag" aria-hidden="true">Chỉ đọc</span>
-    </summary>
-    <div class="native-search-body">
-      <p class="native-search-note">Cloud vẫn đăng nhập bằng Google. Không gửi mã cho Agent hoặc ghi lại vào GitHub.</p>
-      <a id="github-install" target="_blank" rel="noopener noreferrer" hidden>Cấp quyền kho đã chọn trên GitHub</a>
-      <form id="github-repository-form">
-        <label for="github-repository-name">Tên kho GitHub</label>
-        <input id="github-repository-name" required spellcheck="false" autocomplete="off" maxlength="140" placeholder="tài-khoản/tên-kho">
-        <button id="github-repository-open" type="submit">Mở kho chỉ đọc</button>
-      </form>
-      <p id="github-repository-status" role="status"></p>
-      <div id="github-repository-result" hidden>
-        <a id="github-repository-link" target="_blank" rel="noopener noreferrer">Mở trên GitHub</a>
-        <button id="github-path-up" type="button" hidden>Thư mục cha</button>
-        <ul id="github-path-list" aria-label="Tệp và thư mục"></ul>
-        <pre id="github-file-view" tabindex="0" aria-label="Nội dung tệp" hidden></pre>
-      </div>
-    </div>
-  </details>
   <details class="native-search-panel" id="native-search-panel">
     <summary class="native-search-summary">
       <span class="native-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg></span>
@@ -124,6 +111,29 @@
     </div>
   </details>
   <aside id="cloud-downloads" class="desktop-download-banner" hidden aria-label="Ứng dụng Desktop"><span class="cloud-download-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></span><div class="cloud-download-copy"><strong>AI Writing Office Desktop</strong><p>Bộ cài cho Windows x64</p></div><a href="./downloads.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg>Tải Desktop</a></aside>
+  <details class="native-search-panel" id="github-repository-panel">
+    <summary class="native-search-summary">
+      <span class="native-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m8 6-5 6 5 6m8-12 5 6-5 6M14 4l-4 16"/></svg></span>
+      <span class="native-search-heading"><strong>Đọc kho GitHub</strong><span>Chọn kho để đọc thư mục và tệp văn bản.</span></span>
+      <span class="native-search-tag" aria-hidden="true">Chỉ đọc</span><svg class="native-search-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <div class="native-search-body">
+      <p class="native-search-note">Chỉ mở kho khi bạn yêu cầu. Không gửi nội dung cho Agent hoặc ghi lên GitHub.</p>
+      <a id="github-install" target="_blank" rel="noopener noreferrer" hidden>Cấp quyền kho đã chọn trên GitHub</a>
+      <form id="github-repository-form">
+        <label for="github-repository-name">Tên kho GitHub</label>
+        <input id="github-repository-name" required spellcheck="false" autocomplete="off" maxlength="140" placeholder="tài-khoản/tên-kho">
+        <button id="github-repository-open" type="submit">Mở kho chỉ đọc</button>
+      </form>
+      <p id="github-repository-status" role="status"></p>
+      <div id="github-repository-result" hidden>
+        <a id="github-repository-link" target="_blank" rel="noopener noreferrer">Mở trên GitHub</a>
+        <button id="github-path-up" type="button" hidden>Thư mục cha</button>
+        <ul id="github-path-list" aria-label="Tệp và thư mục"></ul>
+        <pre id="github-file-view" tabindex="0" aria-label="Nội dung tệp" hidden></pre>
+      </div>
+    </div>
+  </details>
 </div>
 <div class="cloud-grid"><aside class="cloud-library"><div class="library-heading"><div><h2>Bài viết</h2></div><span id="project-count" class="count-pill">0</span></div><button id="create" class="primary" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Dự án mới</button><button id="import" type="button">Nhập bản nháp cục bộ</button><label class="cloud-project-filter" for="project-filter">Tìm trong thư viện<input type="search" id="project-filter" placeholder="Nhập tên dự án" autocomplete="off" maxlength="180"></label><div class="library-divider"></div><p id="library-empty" class="library-empty">Chưa có dự án cloud.</p><div id="cloud-projects" aria-label="Danh sách dự án"></div><p class="library-footer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.5-1A4.5 4.5 0 0 1 18 18z"/></svg> Lưu trữ trên Cloud</p></aside>
 <section id="cloud-empty" class="cloud-empty"><div class="empty-inner"><h2 id="empty-title">Bắt đầu bản thảo mới</h2><p id="empty-description">Tạo dự án mới hoặc nhập bản nháp từ thiết bị để tiếp tục công việc.</p><div class="empty-actions"><button id="empty-create" class="primary" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Tạo dự án</button><button id="empty-import" class="quiet-button" type="button">Nhập bản nháp cục bộ</button></div></div></section>
@@ -171,4 +181,4 @@
 <div class="science-actions"><label id="scientific-retain-label"><input type="checkbox" id="scientific-retain"> Lưu kết quả vào phiên bản dự án, dùng lại cho nhân sự (tối đa 8 kết quả).</label><button type="button" id="scientific-run"><svg class="studio-icon" data-studio-icon="play" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 12 7-12 7z"/></svg> Thực thi công cụ</button><button type="button" id="scientific-download" disabled><svg class="studio-icon" data-studio-icon="download" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Tải kết quả</button></div></section>
 <div class="science-output"><p id="scientific-status" role="status" tabindex="-1" class="rule-note"></p><div id="scientific-summary" class="science-receipt" role="region" aria-label="Đoạn trích bài báo" hidden></div><button type="button" id="scientific-oa-add" hidden disabled>Thêm các đoạn đã đọc vào nguồn nháp</button><details id="scientific-technical" class="science-technical" hidden><summary>Dữ liệu kỹ thuật của kết quả</summary><pre id="scientific-result" tabindex="0" aria-label="Kết quả công cụ"></pre></details><label id="scientific-page-label" hidden>Chọn trang PDF (cách nhau bằng dấu phẩy)<span id="scientific-page-options" class="rule-note"></span><input id="scientific-pages" maxlength="100" placeholder="2,4" autocomplete="off" aria-describedby="scientific-page-options"></label><button type="button" id="scientific-add-page" hidden disabled>Thêm các trang đã chọn vào nguồn nháp</button><p class="rule-note">Lưu nguồn dự án trước khi nhân sự sử dụng. Không tự gửi sang AI.</p></div><details class="science-records"><summary>Kết quả đã lưu</summary><label>Chọn kết quả<select id="scientific-record-list"><option value="">Chọn kết quả</option></select></label><button type="button" id="scientific-record-open">Mở kết quả</button><button type="button" id="scientific-record-delete">Xóa khỏi phiên bản hiện tại</button><p class="rule-note">Kết quả lịch sử không tự cập nhật sau khi nguồn thay đổi. Xóa ở đây không xóa lịch sử phiên bản.</p></details></div></details>
 </section></div></section></main>
-<script type="module" src="./cloud-google.mjs?v=github-repository-1"></script><script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script></body></html>
+<script type="module" src="./cloud-google.mjs?v=github-repository-2"></script><script type="module" src="./office-navigation-motion.mjs?v=9-rail"></script></body></html>

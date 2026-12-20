@@ -1,5 +1,5 @@
 # GitHub repository browser in Cloud
-Cloud authentication remains Google for this change. The repository browser requires an existing validated Cloud owner session on every read. It fetches only when the owner submits a repository or selects a path. The browser renders file text literally; no write, Agent hand-off, project import, or synchronization occurs.
+Cloud sign-in via Google or GitHub remains independent of repository access. The repository browser requires an existing validated Cloud owner session on every read. It fetches only when the owner submits a repository or selects a path. The browser renders file text literally; no write, Agent hand-off, project import, or synchronization occurs.
 
 Public repositories do not require credentials. This interface browses the default branch, 160 entries per directory response and UTF-8 text files up to 160 KB; files outside these limits can be opened on GitHub. It does not recursively index a repository or follow submodules. GitHub rate limits apply.
 
