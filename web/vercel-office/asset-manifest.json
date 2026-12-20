@@ -387,6 +387,16 @@
       "sha1": "1b8e9d2142b47e7ce2e2f7294b46158f65676a80"
     },
     {
+      "path": "fonts/inter-lumen-400.woff",
+      "size": 50368,
+      "sha1": "f0273023247fe9361f02ac2cb552b75d563eccaf"
+    },
+    {
+      "path": "fonts/inter-lumen-OFL.txt",
+      "size": 4377,
+      "sha1": "cdd01b7e68db81d663f1c3820b6f7c40028900dd"
+    },
+    {
       "path": "fonts/newsreader-latin-500.woff2",
       "size": 23624,
       "sha1": "632d97222e3ec5b6a449f05af5d198ff1ac5243c"
@@ -428,8 +438,8 @@
     },
     {
       "path": "genesis-particles.mjs",
-      "size": 44579,
-      "sha1": "5798f6500533213a9c0ee34e87b85d5333752f04"
+      "size": 48691,
+      "sha1": "c26efef11b4b4f2b4446f161640969264c4c9306"
     },
     {
       "path": "genesis-poster.webp",
@@ -587,6 +597,21 @@
       "sha1": "86d0d1a2e89a223d5e8b0472a8a13435b08a140c"
     },
     {
+      "path": "lumen-particle-poster.webp",
+      "size": 134896,
+      "sha1": "f7250b87a67a5605d7a56efd155c8f05d7bb359b"
+    },
+    {
+      "path": "lumen-portrait-meta.mjs",
+      "size": 89754,
+      "sha1": "f55a41943a85b8d2e6137215056a8120c85d6bc8"
+    },
+    {
+      "path": "lumen-portrait.webp",
+      "size": 154654,
+      "sha1": "68b1627319cb9bc70257b49f5b85d793d500061d"
+    },
+    {
       "path": "mirror-office.webp",
       "size": 113820,
       "sha1": "fdd1d9de877f129c0523035563404a6d484d9acd"
@@ -728,8 +753,13 @@
     },
     {
       "path": "start-lumen.mjs",
-      "size": 9945,
-      "sha1": "16d184c7af15751e89a0723a667ffc31a06dda56"
+      "size": 14062,
+      "sha1": "1d29e58c0bfd22fea5789c8675cb590dde3a7f9a"
+    },
+    {
+      "path": "start-portrait.mjs",
+      "size": 1692,
+      "sha1": "03d0c0a900fb16ed0c68c628eb3e02e46d825b5c"
     },
     {
       "path": "start-room-1440.webp",
@@ -748,8 +778,8 @@
     },
     {
       "path": "start.html",
-      "size": 17855,
-      "sha1": "0901a5977b63bc2b1d525dbb380f5b8123353631"
+      "size": 16946,
+      "sha1": "942ea9cbdf9654c395b92bd6707c65ca9fd40b3c"
     },
     {
       "path": "start.js",

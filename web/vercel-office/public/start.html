@@ -2,18 +2,16 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#000000"><title>AI Writing Office — Start</title>
-<link rel="preload" href="./fonts/newsreader-latin-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/inter-lumen-400.woff" as="font" type="font/woff" crossorigin>
 <script src="./start.js?v=1"></script>
 <style>
 /* Start — an uninterrupted fullscreen Genesis followed by a portrait-led office entrance. */
+@font-face{font-family:Inter;src:url('./fonts/inter-lumen-400.woff') format('woff');font-weight:400;font-display:swap}
 @font-face{font-family:'Editorial Studio Sans';src:url('./fonts/studio-sans-400.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:'Editorial Studio Sans';src:url('./fonts/studio-sans-600.woff2') format('woff2');font-weight:500 900;font-display:swap}
-@font-face{font-family:Newsreader;src:url('./fonts/newsreader-vietnamese-500.woff2') format('woff2');font-weight:500;font-display:swap;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
-@font-face{font-family:Newsreader;src:url('./fonts/newsreader-latin-ext-500.woff2') format('woff2');font-weight:500;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:Newsreader;src:url('./fonts/newsreader-latin-500.woff2') format('woff2');font-weight:500;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{color-scheme:dark;--bg:#000;--ink:#f3ecf4;--muted:#ad9eaf;--line:#b99bb72c;--rose:#f1a9ce;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--edge:clamp(20px,4.2vw,64px);--hero-bottom:clamp(20px,3.6vh,40px);--ease:cubic-bezier(.22,.8,.25,1)}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:'Editorial Studio Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:Inter,'Editorial Studio Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
 html{scroll-behavior:smooth}
 body{overflow-x:clip}
 button{font:inherit;cursor:pointer}
@@ -47,18 +45,22 @@ button:focus-visible,a:focus-visible{outline:2px solid #ffd0e4;outline-offset:4p
 .scroll-cue:focus-visible{width:auto;height:auto;padding:12px;clip-path:none;background:#251a28;border-radius:8px}
 .lumen{position:relative;min-height:100svh;display:grid;grid-template-rows:auto minmax(0,1fr);align-items:stretch}
 .lumen .top{z-index:3}
-.lumen-layout{display:grid;grid-template-columns:minmax(260px,.86fr) minmax(0,1.14fr);gap:clamp(16px,3vw,56px);align-items:center;min-height:calc(100svh - 72px)}
+.lumen-layout{display:grid;grid-template-columns:minmax(280px,.82fr) minmax(0,1.18fr);gap:clamp(14px,2.5vw,44px);align-items:center;min-height:calc(100svh - 72px)}
 .hero{position:relative;z-index:3;min-width:0;padding:clamp(22px,4vh,60px) 0;pointer-events:none}
-h1{margin:0 0 25px;font-family:Newsreader,Georgia,'Times New Roman',serif;font-weight:500;font-size:clamp(48px,6.6vw,114px);line-height:.94;letter-spacing:-.03em;color:#ffe3f1}
+h1{margin:0 0 30px;font-family:Inter,'Editorial Studio Sans',system-ui,sans-serif;font-weight:400;font-size:clamp(48px,5.3vw,86px);line-height:1.08;letter-spacing:-.052em;color:#f8edf5;min-height:2.16em}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.animate-blink{animation:blink 1s step-end infinite}
+h1.typing:not(.typing-accent) span::before,h1.typing-accent span::after{content:'';display:inline-block;width:2px;height:.89em;background:#f4d5e7;vertical-align:-.08em;margin-left:3px;animation:blink 1s step-end infinite}
 h1 span{display:block;color:var(--rose)}
+h1.typing:not(.typing-accent) span{display:inline}
 .lede{pointer-events:auto}
-.intro{margin:0 0 24px;font-size:15px;line-height:1.65;color:var(--muted);max-width:35ch}
+.intro{margin:0 0 24px;font-size:clamp(15px,1.25vw,19px);line-height:1.6;color:var(--muted);max-width:42ch}
 .start{display:flex;align-items:center;justify-content:space-between;gap:32px;min-width:192px;min-height:48px;padding:12px 16px 12px 20px;border:1px solid #f6c3da;border-radius:8px;background:#f3b6d2;color:#321525;font-size:14px;font-weight:600;touch-action:manipulation;transition:background-color .2s ease,border-color .2s ease,transform .16s var(--ease)}
 .start svg{flex:none;width:20px;height:20px;transition:transform .28s var(--ease)}
 .start:active:not(:disabled){transform:scale(.97);background:#ffd0e4}
 .start:disabled{cursor:wait}
-.lumen-figure{position:relative;margin:0;min-width:0;height:min(850px,calc(100svh - 76px));isolation:isolate}
-.lumen-fallback{position:absolute;inset:0;width:100%;height:100%;color:#b7a3ee}
+.lumen-figure{position:relative;margin:0;min-width:0;height:min(980px,calc(100svh - 72px));isolation:isolate}
+.lumen-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .lumen[data-lumen=gpu] .lumen-fallback,.lumen[data-lumen=rendered] .lumen-fallback{visibility:hidden}
 #lumen-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .leaving .lumen .lumen-fallback,.leaving .scroll-cue{opacity:0;pointer-events:none}
@@ -104,9 +106,11 @@ h1 span{display:block;color:var(--rose)}
  .genesis-poster{visibility:visible}
 }
 
-@media(min-width:681px) and (max-width:1000px){
- h1{font-size:clamp(44px,6.4vw,72px)}
- .lumen-layout{grid-template-columns:minmax(230px,.82fr) minmax(0,1.18fr);gap:20px}
+@media(min-width:681px) and (max-width:1023px){
+ h1{font-size:clamp(38px,5.8vw,60px)}
+ .lumen-layout{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-height:calc(100svh - 72px)}
+ .hero{padding:clamp(24px,5vh,44px) 0 0}
+ .lumen-figure{height:min(600px,76vw,68svh)}
  .intro{font-size:14px}
  #floors{grid-template-columns:repeat(4,minmax(0,1fr))}
  .floor{min-height:72px}
@@ -117,9 +121,9 @@ h1 span{display:block;color:var(--rose)}
  .edition{gap:10px;font-size:11px}
  .edition div{gap:4px}
  .lumen-layout{display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:calc(100svh - 60px)}
- .lumen-figure{order:-1;height:clamp(300px,57svh,550px);margin-inline:calc(var(--edge) * -.5)}
- .hero{padding:4px 0 28px}
- h1{font-size:clamp(43px,12vw,72px);margin-bottom:14px}
+ .lumen-figure{order:0;height:clamp(280px,57svh,550px);margin-inline:calc(var(--edge) * -.5)}
+ .hero{padding:22px 0 8px}
+ h1{font-size:clamp(40px,10.5vw,66px);margin-bottom:16px}
  .intro{margin-bottom:16px;font-size:14px}
  .architecture{padding-bottom:24px}
  .hint{display:none}
@@ -138,14 +142,10 @@ html::-webkit-scrollbar{display:none}
 <section class="lumen" id="lumen" aria-label="AI Writing Office">
 <header class="top"><div class="brand"><div class="mark"><svg width="19" height="21" viewBox="0 0 20 22" fill="none" aria-hidden="true"><path d="M10 1 18 5.5 18 15 10 20 2 15 2 5.5 10 1Z M2 5.5 10 10 18 5.5 M10 10V20 M6 3.5 14 8" stroke="#e7bce0" stroke-width="1.1"/></svg></div>AI Writing Office</div><dl class="edition"><div><dt>AI agents</dt><dd>12</dd></div><div><dt>scientific engines</dt><dd>7</dd></div></dl></header>
 <div class="lumen-layout">
-<section class="hero"><h1>Write with <span>intelligence.</span></h1><div class="lede"><p class="intro">Một không gian nghiên cứu và viết khoa học, nơi các AI Agent, bằng chứng và công cụ phối hợp thành một hệ thống.</p><button class="start" id="start">START <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></section>
+<section class="hero"><h1 aria-label="Write with intelligence.">Write with <span>intelligence.</span></h1><div class="lede"><p class="intro">Một không gian nghiên cứu và viết khoa học, nơi các AI Agent, bằng chứng và công cụ phối hợp thành một hệ thống.</p><button class="start" id="start">START <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></section>
 <figure class="lumen-figure" id="lumen-figure" aria-label="Chân dung Lumen tạo bằng các hạt ánh sáng">
-  <svg class="lumen-fallback" viewBox="0 0 320 340" fill="none" aria-hidden="true">
-   <defs><linearGradient id="lumen-ink" x1="20" y1="76" x2="300" y2="270" gradientUnits="userSpaceOnUse"><stop stop-color="#83b9ff"/><stop offset="1" stop-color="#f1a9ce"/></linearGradient><pattern id="lumen-grain" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1" r=".58" fill="#ddc9ff" opacity=".64"/></pattern><path id="lumen-bust" d="M160 29c-40 0-67 32-67 71 0 32 14 57 36 76l-1 29-21 23-50 20c-25 11-37 38-43 63h292c-6-25-18-52-43-63l-50-20-21-23-1-29c22-19 36-44 36-76 0-39-27-71-67-71Z"/></defs>
-   <use href="#lumen-bust" fill="url(#lumen-grain)" stroke="url(#lumen-ink)" stroke-opacity=".6"/>
-   <path d="M105 109c27-15 43-14 55 9 12-23 28-24 55-9m-71 40c12 5 20 5 32 0" stroke="url(#lumen-ink)" opacity=".48"/>
-  </svg>
- </figure>
+  <img class="lumen-fallback" src="./lumen-particle-poster.webp" width="824" height="824" alt="" decoding="async">
+</figure>
 </div>
 </section>
 <aside class="architecture" aria-label="Các tầng kiến trúc"><div class="arch-title"><span><strong>System architecture</strong> · 7 layers</span><span class="hint">Chọn một tầng để xem trong hình</span></div><div id="floors"></div></aside>
@@ -157,7 +157,7 @@ const DASHBOARD_URL='./index.html#dashboard';
 const layers=[['Foundation','Hạ tầng · bảo mật · lưu trữ'],['AI Gateway','Provider · Free Only · quota'],['Agent Harness','Lập lịch · hàng đợi · runtime'],['Decision Center','Điều phối 12 AI Agent'],['Scientific Engines','7 bộ máy nghiên cứu'],['Editorial Office','Viết · phản biện · kiểm chứng'],['Publication','Báo cáo · trích dẫn · xuất bản']];
 const shell=document.getElementById('shell'),start=document.getElementById('start'),status=document.getElementById('status'),stage=document.getElementById('scene-space');
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)'),FALLBACK_EXIT_MS=1180;
-let selected=-1,hover=-1,leaving=false,unloaded=false,navTimer=0,scene=null,lumen=null,descent=0,gaze=[-.22,0];
+let selected=-1,hover=-1,leaving=false,unloaded=false,navTimer=0,scene=null,lumen=null,descent=0,gaze=[-.22,0,.40];
 const buttons=[];
 // Left to right in reading order: 01 Foundation … 07 Publication.
 layers.forEach((item,i)=>{
@@ -183,14 +183,14 @@ document.getElementById('start-explore')?.addEventListener('click',event=>{
 window.addEventListener('pageshow',event=>{if(!event.persisted&&!leaving)return;clearTimeout(navTimer);leaving=false;start.disabled=false;shell.classList.remove('leaving');status.textContent='';delete stage.dataset.handoff;scene?.reset();lumen?.pause(false)});
 window.addEventListener('pagehide',event=>{if(!event.persisted){unloaded=true;scene?.dispose();lumen?.dispose()}});
 // Import after the controls have been bound: slow/failing artwork cannot delay entry.
-import('./genesis-particles.mjs?v=lumen-2').then(({mountGenesis})=>{
+import('./genesis-particles.mjs?v=lumen-3').then(({mountGenesis})=>{
  if(leaving||unloaded)return;
  scene=mountGenesis({canvas:document.getElementById('scene'),stage,figure:document.getElementById('lumen-figure'),panel:document.getElementById('lumen'),poster:document.getElementById('genesis-poster'),loading:document.getElementById('genesis-loading'),onStatus:message=>{if(!leaving&&selected<0)status.textContent=message;lumen?.refresh()}});
  scene.descent(descent,...gaze);if(selected>=0)scene.select(selected);if(hover>=0)scene.hover(hover);
 }).catch(()=>{stage.dataset.genesis='poster';document.getElementById('genesis-loading').hidden=true;});
-import('./start-lumen.mjs?v=lumen-2').then(({mountLumen})=>{
+import('./start-lumen.mjs?v=lumen-3').then(({mountLumen})=>{
  if(leaving||unloaded)return;
  lumen=mountLumen({canvas:document.getElementById('lumen-canvas'),stage,panel:document.getElementById('lumen'),box:document.getElementById('lumen-figure'),
-  core:()=>scene?.corePosition(),gpu:()=>scene?.isGPU()??false,onDescent:(value,yaw,pitch)=>{descent=value;gaze=[yaw,pitch];scene?.descent(value,yaw,pitch)}});
+  core:()=>scene?.corePosition(),gpu:()=>scene?.isGPU()??false,onDescent:(value,yaw,pitch,scrub)=>{descent=value;gaze=[yaw,pitch,scrub];scene?.descent(value,yaw,pitch)}});
 }).catch(()=>{});
 </script></body></html>
