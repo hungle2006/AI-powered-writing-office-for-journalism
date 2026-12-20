@@ -8,7 +8,7 @@ function mount(canvas) {
   const palette = ['245,209,235', '178,231,213', '255,152,217'];
   let points, width = 0, height = 0, dpr = 1, raf = 0, previous = 0;
   let visible = false, loading = false, elapsed = 0, yaw = -.13, pitch = 0, targetX = -.13, targetY = 0;
-  let pointer = null;
+  let pointer = null, aimDirty = false;
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
   function schedule() {
@@ -19,6 +19,7 @@ function mount(canvas) {
     raf = 0;
     if (!visible || document.hidden) return;
     if (previous && now - previous < 29) { schedule(); return; }
+    if (aimDirty) readAim();
     const delta = previous ? Math.min(50, now - previous) : 16;
     previous = now;
     elapsed = Math.min(1550, elapsed + delta);
@@ -74,19 +75,25 @@ function mount(canvas) {
   // navigation and controls. Scroll/resize re-evaluates the portrait position.
   function aim() {
     if (reduced.matches || !visible || !pointer || !width || !height) return;
+    // Coalesce input bursts; only the next painted frame needs current layout.
+    aimDirty = true;
+    schedule();
+  }
+  function readAim() {
+    aimDirty = false;
+    if (reduced.matches || !pointer) return;
     const r = canvas.getBoundingClientRect();
     const dx = pointer.x - (r.left + r.width * .5);
     const dy = pointer.y - (r.top + r.height * .38);
     targetX = clamp(Math.atan2(dx, Math.max(180, innerWidth * .46)), -.62, .62);
     targetY = clamp(Math.atan2(dy, Math.max(160, innerHeight * .58)), -.27, .27);
-    schedule();
   }
   function pointAt(event) {
     if (reduced.matches || !event.isPrimary || event.pointerType === 'touch' && event.type === 'pointermove') return;
     pointer = {x: event.clientX, y: event.clientY};
     aim();
   }
-  function center() { pointer = null; targetX = -.13; targetY = 0; schedule(); }
+  function center() { pointer = null; aimDirty = false; targetX = -.13; targetY = 0; schedule(); }
   window.addEventListener('pointermove', pointAt, {passive:true,capture:true});
   window.addEventListener('pointerdown', pointAt, {passive:true,capture:true});
   window.addEventListener('pointerout', event => {
