@@ -1,8 +1,10 @@
 """Fixed, public-only live registry smoke test. No AI or private project data."""
 import argparse
+import hashlib
 import json
 import re
-from scientific_runtime import run
+from scientific_runtime import EngineProblem, run
+from scientific_fulltext import FLAG
 
 def crossref():
     project={"revision":1,"sources":[],"draft":""}
@@ -46,10 +48,45 @@ def europepmc():
                       "search_records":len(records),"response_sha256":result["response_sha256"],
                       "metadata_only":True,"llm_calls":0}))
 
+def europepmc_fulltext():
+    # Public CC BY education article, fixed engineering fixture. No user inputs.
+    pmcid = "PMC9992853"
+    expected_license = "https://creativecommons.org/licenses/by/4.0/"
+    try:
+        result = run({"revision": 1, "sources": [], "draft": ""}, {
+            "operation": "evidence",
+            "parameters": {"pmcid": pmcid, "approved_public_value": pmcid,
+                           "section_start": 1, "section_count": 1},
+        }, env={FLAG: "1"})
+    except EngineProblem as exc:
+        raise SystemExit(f"Europe PMC OA smoke failed (HTTP {exc.status}): {exc}") from None
+    assert result["network_used"] is True and result["llm_calls"] == result["ai_tokens"] == 0
+    doc = result["document"]
+    assert doc["pmcid"] == pmcid and doc["license_url"] == expected_license
+    assert doc["authors"] and doc["page"] is None
+    assert doc["verification"] == "retrieved_not_fact_verified"
+    assert doc["first_block"] == doc["last_block"] == 1
+    assert all(re.fullmatch(r"[0-9a-f]{64}", doc[key]) for key in ("raw_sha256", "document_sha256"))
+    match, = result["matches"]
+    assert match["source_id"] == pmcid and match["source_sha256"] == doc["document_sha256"]
+    assert match["start"] == 0 and match["end"] == len(match["text"]) > 0
+    expected_id = hashlib.sha256(
+        f'{pmcid}:{doc["document_sha256"]}:0:{match["end"]}'.encode()
+    ).hexdigest()
+    assert match["evidence_id"] == "oa-" + expected_id
+    # Do not print the article, its text, authors, or evidence excerpts.
+    print(json.dumps({"schema": "office.scientific.live_smoke.v1", "registry": "europepmc-fulltext",
+                      "pmcid": pmcid, "license": doc["license_url"],
+                      "blocks_returned": 1, "chars": match["end"], "document_sha256": doc["document_sha256"],
+                      "verification": doc["verification"], "llm_calls": 0, "storage": "none"}))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--registry", choices=("crossref", "doaj", "europepmc"), default="crossref")
-    {"crossref":crossref,"doaj":doaj,"europepmc":europepmc}[parser.parse_args().registry]()
+    checks = {"crossref": crossref, "doaj": doaj, "europepmc": europepmc,
+              "europepmc-fulltext": europepmc_fulltext}
+    parser.add_argument("--registry", choices=tuple(checks), default="crossref")
+    checks[parser.parse_args().registry]()
 
 if __name__ == "__main__":
     main()
