@@ -111,13 +111,19 @@ def editable(d):
   clean.append(x)
  if len(json.dumps(clean,ensure_ascii=False).encode())>220000:raise Problem(400,"Nguồn quá lớn")
  return {"topic":topic,"kind":kind,"draft":draft,"sources":clean,"notes":[],"checks":[],"status":"draft"}
+def github_login_available(h):
+ from github_identity import config
+ if not config(os.environ,h.headers.get("Host","")):return False
+ try:return bridge("github_login_ready").get("ready") is True
+ except Exception:return False
+
 def dispatch(h,d):
  action=d.get("action");t=token(h)
  if action in OWNER_ACTIONS or action in DEVICE_ACTIONS:
   try:return dispatch_device(d,t,bridge)
   except DeviceProblem as e:raise Problem(e.status,str(e)) from None
  if action=="status":
-  if not t:return {"configured":oauth_start_available(h),"user":None,"auth":"google"}
+  if not t:return {"configured":oauth_start_available(h),"user":None,"auth":"google",**({"githubLoginEnabled":True} if github_login_available(h) else {})}
   health=bridge("health")
   try:
    from scientific_runtime import doaj_enabled
@@ -126,7 +132,7 @@ def dispatch(h,d):
    state=bridge("status",token_hash=t)
    return {**health,**state,"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
   except Problem as e:
-   if e.status==401:h.clear_session();return {**health,"user":None}
+   if e.status==401:h.clear_session();return {**health,"user":None,**({"githubLoginEnabled":True} if github_login_available(h) else {})}
    raise
  if action in ("login","signup","google_login"):
   raise Problem(403,"Chỉ đăng nhập bằng Google")

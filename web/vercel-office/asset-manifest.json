@@ -198,8 +198,8 @@
     },
     {
       "path": "cloud-google.mjs",
-      "size": 33847,
-      "sha1": "7d485af3c2876abb97a2c9f63320252e4acc757b"
+      "size": 34226,
+      "sha1": "c3882ce41616702f81ac7f81dbe7f78a1a85444d"
     },
     {
       "path": "cloud-workspace-base.css",
@@ -223,8 +223,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 29021,
-      "sha1": "648af923a45b53599279cf02620c6dab910b6ed5"
+      "size": 29135,
+      "sha1": "ebb7547dfe4943fcd6c608f51848f359d6a1771c"
     },
     {
       "path": "cloud.mjs",

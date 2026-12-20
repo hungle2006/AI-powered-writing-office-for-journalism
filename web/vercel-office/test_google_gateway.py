@@ -70,6 +70,30 @@ class Handler:
         return [value for key, value in self.sent_headers if key.lower() == name.lower()]
 
 
+class GitHubLoginRoute(unittest.TestCase):
+    def test_endpoint_sets_same_cloud_cookie_only_for_verified_identity(self):
+        spec=importlib.util.spec_from_file_location("github_login_handler",Path(__file__).parent/"api/github-login.py")
+        endpoint=importlib.util.module_from_spec(spec);spec.loader.exec_module(endpoint)
+        h=Handler(path="/api/github-login?state=fixture&code=fixture")
+        h.flow_redirect=lambda path:endpoint.handler.flow_redirect(h,path)
+        settings=("fixtureClientID","fixtureSecret","123")
+        with patch.object(endpoint,"config",return_value=settings),patch.object(endpoint,"finish",return_value="123"),patch.object(endpoint.cloud,"bridge",return_value={"user":{"id":"existing-cloud-owner"}}) as worker:
+            endpoint.handler.do_GET(h)
+        self.assertEqual(h.status,303)
+        self.assertEqual(h.header("Location"),["/cloud.html"])
+        self.assertTrue(any(item.startswith(cloud.COOKIE+"=") and "SameSite=Strict" in item for item in h.header("Set-Cookie")))
+        self.assertTrue(any(item.startswith("__Host-office_github_oauth_v1=;") for item in h.header("Set-Cookie")))
+        self.assertEqual(worker.call_args.args,("github_login",))
+        self.assertEqual(worker.call_args.kwargs["github_id"],"123")
+        failed=Handler(path=h.path)
+        failed.flow_redirect=lambda path:endpoint.handler.flow_redirect(failed,path)
+        with patch.object(endpoint,"config",return_value=settings),patch.object(endpoint,"finish",side_effect=ValueError),patch.object(endpoint.cloud,"bridge") as worker:
+            endpoint.handler.do_GET(failed)
+        worker.assert_not_called()
+        self.assertEqual(failed.header("Location"),["/cloud.html?github_auth=denied"])
+        self.assertFalse(any(item.startswith(cloud.COOKIE+"=") for item in failed.header("Set-Cookie")))
+
+
 class GoogleOwnerLogin(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {
