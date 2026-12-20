@@ -1,4 +1,5 @@
-import {lumenTexture,LUMEN_SAMPLES,lumenFrame,lumenScroll} from './start-lumen.mjs?v=lumen-2';
+import {lumenTexture,LUMEN_SAMPLES,lumenFrame,lumenScroll} from './start-lumen.mjs?v=lumen-3';
+import {loadPortrait,PORTRAIT_NEUTRAL,PORTRAIT_ROWS,PORTRAIT_FRAMES} from './start-portrait.mjs';
 // AI Genesis Unified Field — continuous hand/core influence and braided energy connections.
 const MAX_PARTICLES=2359296, SOURCE_W=1672,SOURCE_H=941,SOURCE_ASPECT=SOURCE_W/SOURCE_H;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -103,6 +104,8 @@ uniform vec4 uTrail[4],uStageBox,uBustBox;
 uniform vec2 uGaze;
 uniform sampler2D uLumenTexture;
 uniform int uLumenCount;
+uniform sampler2D uPortraitAtlas,uPortraitRows;
+uniform float uPortraitTime,uPortraitReady;
 uniform float uTime,uDpr,uDensity,uIntensity,uPulse,uExposure,uIntro,uExit,uFocus,uCount,uDescent;
 uniform sampler2D uNoaTexture;
 uniform int uNoaCount;
@@ -193,7 +196,7 @@ vec3 haloOrbit(float lane,float k,float a,float s,vec2 nucleus){
 // A 3D metallic point surface, sampled once and addressed by the original
 // Genesis particle ID. Both the position and normal follow the head/neck rig.
 struct Bust {vec2 clip;vec3 color;float alpha;float size;};
-Bust bustPoint(uint ident,float seed) {
+Bust sculptPoint(uint ident,float seed) {
  int index=int(ident%uint(max(1,uLumenCount)))*2;
  vec4 a=texelFetch(uLumenTexture,ivec2(index%256,index/256),0);
  vec4 b=texelFetch(uLumenTexture,ivec2((index+1)%256,(index+1)/256),0);
@@ -204,7 +207,7 @@ Bust bustPoint(uint ident,float seed) {
  mat3 gaze=rx(uGaze.y*weight)*ry(uGaze.x*weight);
  p=gaze*(p-vec3(0.,.15,0.))+vec3(0.,.15,0.);n=normalize(gaze*n);
  float d=1./(1.-.20*p.z);
- vec2 q=uBustBox.xy+p.xy*d*uBustBox.zw;
+ vec2 q=uBustBox.xy+p.xy*d*uBustBox.zw*.87;
  float face=smoothstep(-.15,.48,n.z);
  float rim=pow(1.-clamp(abs(n.z),0.,1.),2.4);
  vec3 refl=reflect(vec3(0.,0.,-1.),n);
@@ -237,6 +240,42 @@ Bust bustPoint(uint ident,float seed) {
  float size=(1.30+.70*seed)*uDpr*clamp(sqrt(px),.84,1.45);
  float alpha=clamp(lit*(.58+.06*flow)*196608./uCount,.003,.94);
  return Bust(q,clamp(color,0.,1.),alpha,size);
+}
+// The reference supplies the genuine silhouette and moving studio reflections.
+// Use the same stable particle identifier in every frame and interpolate
+// area-quantile coordinates rather than cross-fading two independent images.
+vec3 portraitUV(int pose,vec2 rnd){
+ float row=rnd.y*512.-.5;
+ int a=clamp(int(floor(row)),0,511),b=min(a+1,511);
+ vec4 bounds=mix(texelFetch(uPortraitRows,ivec2(a,pose),0),
+                 texelFetch(uPortraitRows,ivec2(b,pose),0),clamp(row-float(a),0.,1.));
+ return vec3(mix(bounds.x,bounds.y,rnd.x),bounds.z,0.);
+}
+vec4 portraitPixel(int pose,vec2 uv){
+ vec2 tile=vec2(float(pose%4),float(pose/4));
+ return texture(uPortraitAtlas,(tile+clamp(uv,vec2(.00131),vec2(.99869)))/4.);
+}
+Bust bustPoint(uint ident,float seed){
+ if(uPortraitReady<.5)return sculptPoint(ident,seed);
+ float frame=clamp(uPortraitTime,0.,1.)*15.;
+ int a=int(floor(frame)),b=min(15,a+1);float t=fract(frame);
+ vec2 rnd=vec2(random(ident+13337u),random(ident+65717u));
+ vec2 uvA=portraitUV(a,rnd).xy,uvB=portraitUV(b,rnd).xy;
+ vec4 ca=portraitPixel(a,uvA),cb=portraitPixel(b,uvB);
+ vec4 tex=mix(ca,cb,t);
+ vec2 uv=mix(uvA,uvB,t);
+ vec2 p=vec2(uv.x*2.-1.,1.-2.*uv.y);
+ // A subtle subpixel drift gives the image air while preserving the source anatomy.
+ p+=vec2(sin(seed*89.+uTime*.45),cos(seed*127.+uTime*.52))*.0018;
+ vec2 pos=uBustBox.xy+p*uBustBox.zw;
+ float hi=max(tex.r,max(tex.g,tex.b));
+ vec3 color=clamp((tex.rgb+vec3(.025,.035,.10))*(.92+.55*(1.-hi)),0.,1.);
+ float scale=uBustBox.w*uViewport.y/2.;
+ float size=clamp((.92+.72*seed)*uDpr,1.,2.6);
+ // Constant local coverage at every adaptive tier; fewer points remain distinct.
+ float coverage=clamp(scale*scale*1.55/max(uCount,1.),.018,1.6);
+ float alpha=clamp(coverage*(.86+.28*seed),.018,.95)*tex.a;
+ return Bust(pos,color,alpha,size);
 }
 vec2 evaClip(float seed,out float light) {
  if(aEva<=0.||uNoaCount<=0){light=0.;return vec2(0.,.06);}
@@ -551,9 +590,9 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const tiers=[196608,393216,786432,1572864,MAX_PARTICLES];
  const mobile=()=>innerWidth<=680||matchMedia('(pointer: coarse)').matches;
- let gl,program,vao,buffer,texture,lumenTex,uniforms,allocated=0,count=0,noaCount=0,sampler=null,assetLoading=false,assetAbort=null;
+ let gl,program,vao,buffer,texture,lumenTex,portraitTex,portraitMetaTex,uniforms,allocated=0,count=0,noaCount=0,sampler=null,assetLoading=false,assetAbort=null,loadTimer=0,portraitReady=false;
  let frame=0,last=0,drawAt=0,measureAt=0,frames=0,slow=0,visible=true,ready=false,disposed=false,exitAt=null,exitRequestedAt=null,exitIntro=0,staticExit=false;
- let intro=0,time=0,focus=-1,hover=-1,energy=0,target=[0,0],rotation=[0,0],trail=Array.from({length:4},()=>[0,0,0,0]),lastPointer=0,dpr=1,descent=0,gaze=[-.22,0],stageVisible=true,panelVisible=false;
+ let intro=0,time=0,focus=-1,hover=-1,energy=0,target=[0,0],rotation=[0,0],trail=Array.from({length:4},()=>[0,0,0,0]),lastPointer=0,dpr=1,descent=0,gaze=[-.22,0],portraitTime=PORTRAIT_NEUTRAL,stageVisible=true,panelVisible=false;
  const trailData=new Float32Array(16);
  const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;last=drawAt=measureAt=frames=0;};
  const schedule=()=>{if(ready&&!disposed&&!document.hidden&&visible&&!frame)frame=requestAnimationFrame(draw)};
@@ -607,7 +646,7 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
   program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);vao=gl.createVertexArray();gl.bindVertexArray(vao);
-  uniforms=Object.fromEntries(['uViewport','uRot','uFraming','uTrail[0]','uStageBox','uBustBox','uGaze','uLumenTexture','uLumenCount','uTime','uDpr','uDensity','uIntensity','uPulse','uExposure','uDescent','uIntro','uExit','uFocus','uCount','uNoaTexture','uNoaCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  uniforms=Object.fromEntries(['uViewport','uRot','uFraming','uTrail[0]','uStageBox','uBustBox','uGaze','uLumenTexture','uLumenCount','uPortraitAtlas','uPortraitRows','uPortraitTime','uPortraitReady','uTime','uDpr','uDensity','uIntensity','uPulse','uExposure','uDescent','uIntro','uExit','uFocus','uCount','uNoaTexture','uNoaCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
   texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -618,6 +657,25 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,256,LUMEN_SAMPLES*2/256,0,gl.RGBA,gl.FLOAT,lumenTexture());
   if(gl.getError()!==gl.NO_ERROR)throw new Error('Lumen point surface upload failed');
+  portraitReady=false;
+  // Bind complete placeholders so both shader paths are valid before the atlas loads.
+  function portraitTexture(unit,filter){
+   const tex=gl.createTexture();gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,tex);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));return tex;
+  }
+  portraitTex=portraitTexture(gl.TEXTURE2,gl.LINEAR);portraitMetaTex=portraitTexture(gl.TEXTURE3,gl.NEAREST);
+  const context=gl,atlasTexture=portraitTex,metaTexture=portraitMetaTex;
+  loadPortrait().then(({image,rows})=>{
+   if(disposed||gl!==context||portraitTex!==atlasTexture||gl.isContextLost())return;
+   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,atlasTexture);
+   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+   gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,metaTexture);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,PORTRAIT_ROWS,PORTRAIT_FRAMES,0,gl.RGBA,gl.FLOAT,rows);
+   portraitReady=gl.getError()===gl.NO_ERROR;gl.activeTexture(gl.TEXTURE0);schedule();
+  }).catch(()=>{});
   gl.activeTexture(gl.TEXTURE0);
   const low=(navigator.deviceMemory||8)<4||(navigator.hardwareConcurrency||8)<4;
   let wanted=mobile()?196608:low?786432:MAX_PARTICLES,error=null;
@@ -628,7 +686,11 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
   import('./noa-point-data.mjs').then(({noaPoints})=>uploadNoa(Uint8Array.from(atob(noaPoints),c=>c.charCodeAt(0)))).catch(()=>{});
   schedule();
  }
- async function load(){
+ function load(){
+  if(loadTimer||ready||assetLoading||disposed||staticExit||reduced.matches||!visible||document.hidden)return;
+  loadTimer=setTimeout(()=>{loadTimer=0;loadNow()},600);
+ }
+ async function loadNow(){
   if(ready||assetLoading||disposed||staticExit||reduced.matches||!visible||document.hidden)return;
   assetLoading=true;assetAbort=new AbortController();loading.hidden=false;stage.dataset.genesis='loading';stage.dataset.genesisAttempted='true';
   try{
@@ -675,6 +737,8 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
   gl.uniform4f(uniforms.uStageBox,(sr.left+sr.width*.5)*2/w-1,1-(sr.top+sr.height*.5)*2/h,sr.width/w,sr.height/h);
   gl.uniform4f(uniforms.uBustBox,b.x*2/w-1,1-b.y*2/h,b.scale*2/w,b.scale*2/h);
   gl.uniform2f(uniforms.uGaze,...gaze);gl.uniform1i(uniforms.uLumenTexture,1);gl.uniform1i(uniforms.uLumenCount,LUMEN_SAMPLES);
+  gl.uniform1i(uniforms.uPortraitAtlas,2);gl.uniform1i(uniforms.uPortraitRows,3);
+  uni('uPortraitTime',portraitTime);uni('uPortraitReady',portraitReady?1:0);
   gl.uniform3f(uniforms.uFraming,framing.handFit,framing.handCenterY,evaFit);
   const artHeight=framing.handFit*canvas.height/dpr;
   const brightness=Math.min(1.15,Math.max(.24,Math.pow(artHeight/790,1.5)));
@@ -683,7 +747,7 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
   gl.uniform1i(uniforms.uNoaCount,noaCount);gl.uniform1i(uniforms.uNoaTexture,0);
   gl.drawArrays(gl.POINTS,0,count);
   poster.hidden=true;loading.hidden=true;
-  Object.assign(window.__genesisDiagnostics,{particles:count,phase:intro,noaReady:noaCount>0,exit:exiting,descent,gaze:[...gaze],lumenSamples:LUMEN_SAMPLES,exitPhase:exitRequestedAt===null?'idle':now<exitAt?'forming-core':exiting<.38?'withdrawing':exiting<.84?'morphing-eva':'eva-ready',focus:hover>=0?hover:focus});
+  Object.assign(window.__genesisDiagnostics,{particles:count,phase:intro,noaReady:noaCount>0,exit:exiting,descent,gaze:[...gaze],lumenSamples:LUMEN_SAMPLES,portraitReady,portraitTime,exitPhase:exitRequestedAt===null?'idle':now<exitAt?'forming-core':exiting<.38?'withdrawing':exiting<.84?'morphing-eva':'eva-ready',focus:hover>=0?hover:focus});
   if(!measureAt)measureAt=now;
   frames++;
   if(now-measureAt>1250){const fps=frames*1000/(now-measureAt);slow=fps<23?slow+1:0;measureAt=now;frames=0;if(slow>=2&&count>196608&&!exiting){switchCount(tiers[Math.max(0,tiers.indexOf(count)-1)]);slow=0;}}
@@ -706,7 +770,7 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('WebGL context lost')});
  canvas.addEventListener('webglcontextrestored',()=>{try{if(sampler&&!disposed&&!staticExit&&!reduced.matches)initGPU()}catch(e){fallback(e);}});
  if(reduced.matches)fallback();else load();
- return {isGPU(){return ready&&!reduced.matches;},descent(value,yaw=-.22,pitch=0){if(exitRequestedAt!==null)return;descent=clamp(value,0,1);gaze=[yaw,pitch];schedule();},corePosition(){
+ return {isGPU(){return ready&&!reduced.matches;},descent(value,yaw=-.22,pitch=0,scrub=PORTRAIT_NEUTRAL){if(exitRequestedAt!==null)return;descent=clamp(value,0,1);gaze=[yaw,pitch];portraitTime=clamp(scrub,0,1);schedule();},corePosition(){
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return null;
   const f=genesisFraming(r.width/r.height,ready?intro:9.4),scale=r.height*f.handFit*.5;
   return {x:r.left+r.width*.5-.02*scale,y:r.top+r.height*.5-(.28-f.handCenterY)*scale,radius:scale*.51};
@@ -719,5 +783,5 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
   // Fixed viewport: the EVA projection lands at center independently of
   // scroll position, without moving a clipped canvas from the first scene.
   stage.dataset.handoff='animated';schedule();return prelude+GENESIS_EVA_EXIT_MS;
- },reset(){exitAt=exitRequestedAt=null;staticExit=false;target=[0,0];energy=0;delete stage.dataset.handoff;load();resize();schedule();},dispose(){disposed=true;assetAbort?.abort();stop();ro.disconnect();io.disconnect();if(gl&&!gl.isContextLost()){if(buffer)gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao);if(texture)gl.deleteTexture(texture);if(lumenTex)gl.deleteTexture(lumenTex);if(program)gl.deleteProgram(program);}}};
+ },reset(){exitAt=exitRequestedAt=null;staticExit=false;target=[0,0];energy=0;delete stage.dataset.handoff;load();resize();schedule();},dispose(){disposed=true;clearTimeout(loadTimer);assetAbort?.abort();stop();ro.disconnect();io.disconnect();if(gl&&!gl.isContextLost()){if(buffer)gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao);if(texture)gl.deleteTexture(texture);if(lumenTex)gl.deleteTexture(lumenTex);if(portraitTex)gl.deleteTexture(portraitTex);if(portraitMetaTex)gl.deleteTexture(portraitMetaTex);if(program)gl.deleteProgram(program);}}};
 }

@@ -126,6 +126,12 @@ try{
      await page.waitForFunction(()=>document.querySelector('#lumen')?.dataset.lumenProgress==='1.000');
      await page.mouse.move(1420,420);
      await page.waitForFunction(()=>Number(document.querySelector('#lumen')?.dataset.lumenYaw)>.18,{},{timeout:15000});
+     await page.waitForFunction(()=>document.querySelector('#lumen')?.dataset.portrait==='ready');
+     await page.mouse.move(140,420);
+     await page.waitForFunction(()=>Number(document.querySelector('#lumen')?.dataset.portraitTime)<.15);
+     await page.mouse.move(1400,420);
+     await page.waitForFunction(()=>Number(document.querySelector('#lumen')?.dataset.portraitTime)>.55);
+     if(animated)await page.waitForFunction(()=>window.__genesisDiagnostics?.portraitReady===true);
      if(animated)await page.waitForFunction(()=>window.__genesisDiagnostics?.descent>=.999&&document.querySelector('#lumen')?.dataset.lumen==='gpu');
      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
      await page.waitForFunction(()=>Number(document.querySelector('#lumen')?.dataset.lumenProgress)===0);
