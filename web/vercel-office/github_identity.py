@@ -15,6 +15,17 @@ CALLBACK = "https://" + HOST + "/api/github-login"
 INTENT = "__Host-office_github_oauth_v1"
 TTL = 600
 TOKEN = re.compile(r"[A-Za-z0-9_-]{20,512}")
+PROVIDER_ERRORS = {
+    "incorrect_client_credentials": "github_client_rejected",
+    "redirect_uri_mismatch": "github_redirect_rejected",
+    "bad_verification_code": "github_code_rejected",
+    "unverified_user_email": "github_account_unverified",
+}
+FAILURE_CODES = frozenset((
+    "github_callback_invalid", "github_provider_denied", "github_state_invalid",
+    "github_response_failed", "github_grant_invalid", "github_identity_denied",
+    "github_bridge_unavailable", "github_owner_session_rejected", *PROVIDER_ERRORS.values(),
+))
 
 class IdentityProblem(Exception):
     pass
@@ -63,23 +74,34 @@ def _json(url, *, form=None, credential=None):
     except (URLError, TimeoutError, ValueError) as exc:
         raise IdentityProblem("github_response_failed") from None
 
+def failure_code(exc):
+    # Never log provider descriptions, callback queries, cookies or tokens.
+    code = exc.args[0] if isinstance(exc, IdentityProblem) and len(exc.args) == 1 else None
+    return code if isinstance(code, str) and code in FAILURE_CODES else "github_login_failed"
+
 def finish(settings, params, intent, *, now=None, request=_json):
     client, secret, expected_id = settings
+    if "error" in params:
+        raise IdentityProblem("github_provider_denied")
     if set(params) != {"code","state"} or any(len(params[key]) != 1 for key in params):
         raise IdentityProblem("github_callback_invalid")
     parts = intent.split(".")
     if len(parts) != 3:
-        raise IdentityProblem("github_callback_invalid")
+        raise IdentityProblem("github_state_invalid")
     stamp, state, verifier = parts
     current = int(time.time() if now is None else now)
     if (not re.fullmatch(r"[0-9]{10}",stamp) or not 0 <= current - int(stamp) <= TTL or
         not re.fullmatch(r"[A-Za-z0-9_-]{43}",state) or not re.fullmatch(r"[A-Za-z0-9_-]{64}",verifier)
         or not re.fullmatch(r"[A-Za-z0-9_-]{43}",params["state"][0]) or
         not hmac.compare_digest(state,params["state"][0]) or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}",params["code"][0])):
-        raise IdentityProblem("github_callback_invalid")
+        raise IdentityProblem("github_state_invalid")
     exchanged = request("https://github.com/login/oauth/access_token", form={
         "client_id":client,"client_secret":secret,"redirect_uri":CALLBACK,"code":params["code"][0],"code_verifier":verifier,
     })
+    if "error" in exchanged:
+        provider_error = exchanged["error"]
+        raise IdentityProblem(PROVIDER_ERRORS.get(provider_error, "github_grant_invalid")
+                              if isinstance(provider_error, str) else "github_grant_invalid")
     access = exchanged.get("access_token")
     if not isinstance(access,str) or not TOKEN.fullmatch(access) or exchanged.get("scope") != "" or str(exchanged.get("token_type","")).lower() != "bearer":
         raise IdentityProblem("github_grant_invalid")

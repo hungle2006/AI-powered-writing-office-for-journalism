@@ -2,7 +2,7 @@ from urllib.parse import parse_qs,urlsplit
 from unittest import TestCase
 from unittest.mock import Mock
 
-from github_identity import CALLBACK, HOST, IdentityProblem, begin, config, finish
+from github_identity import CALLBACK, HOST, IdentityProblem, begin, config, failure_code, finish
 
 
 class TestGitHubIdentity(TestCase):
@@ -60,3 +60,22 @@ class TestGitHubIdentity(TestCase):
         with self.assertRaises(IdentityProblem):
             finish(self.settings,{"code":["test"],"state":[self.state]},self.intent,now=self.stamp,request=req)
         req.assert_called_once()
+
+
+    def test_only_fixed_failure_codes_reported(self):
+        marker = "private-fixture-not-for-logs"
+        for err, expected in (
+            ("incorrect_client_credentials", "github_client_rejected"),
+            ("bad_verification_code", "github_code_rejected"),
+            (marker, "github_grant_invalid"),
+            ({"nested": marker}, "github_grant_invalid"),
+        ):
+            github = Mock(return_value={"error": err, "error_description": marker})
+            with self.assertRaises(IdentityProblem) as caught:
+                finish(self.settings, {"code": ["test"], "state": [self.state]}, self.intent,
+                       now=self.stamp, request=github)
+            self.assertEqual(failure_code(caught.exception), expected)
+            self.assertNotIn(marker, repr(caught.exception))
+        self.assertEqual(failure_code(Exception(marker)), "github_login_failed")
+        self.assertEqual(failure_code(IdentityProblem(marker)), "github_login_failed")
+        self.assertEqual(failure_code(IdentityProblem({"private": marker})), "github_login_failed")
