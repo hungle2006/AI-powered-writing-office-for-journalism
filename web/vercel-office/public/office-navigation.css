@@ -235,7 +235,8 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
  /* Left-aligned, native horizontal rail. All destinations are directly reachable. */
  html body[data-office-palette] > header.office-global-header{margin-top:8px!important;top:8px}
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav{
-  display:grid!important;grid-template-columns:none!important;grid-template-rows:minmax(56px,auto)!important;
+  /* Reserve the enhanced 64px cell before the navigation module decorates it. */
+  display:grid!important;grid-template-columns:none!important;grid-template-rows:minmax(64px,auto)!important;
   grid-auto-columns:clamp(65px,19vw,96px)!important;grid-auto-flow:column!important;justify-content:start!important;
   align-items:stretch!important;justify-items:stretch!important;align-content:start!important;
   gap:4px!important;padding:10px 4px 4px!important;border-radius:17px!important;

@@ -12,6 +12,34 @@ try{
  for(const viewport of [{width:1530,height:864},{width:1366,height:900},{width:1024,height:768},{width:844,height:390},{width:801,height:800},{width:800,height:800},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:320,height:568}]){
   const page=await browser.newPage({viewport});
   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for nav QA'}));
+  if(viewport.width===390){
+   const moduleRoute='**/office-navigation-motion.mjs?*';
+   let upgrade;
+   const held=new Promise(resolve=>upgrade=resolve);
+   await page.route(moduleRoute,async route=>{await held;await route.continue()});
+   const measure=()=>page.locator('#office-global-nav').evaluate(nav=>({
+    ready:nav.classList.contains('liquid-ready'),railHeight:nav.getBoundingClientRect().height,
+    headerBottom:nav.parentElement.getBoundingClientRect().bottom,
+    panelTop:document.getElementById('office-panel').getBoundingClientRect().top
+   }));
+   let before;
+   try{
+    await page.goto(origin+'/index.html?rail-first-paint#dashboard',{waitUntil:'commit'});
+    await page.waitForFunction(()=>{
+     const nav=document.getElementById('office-global-nav');
+     return !!document.getElementById('office-panel')&&nav&&getComputedStyle(nav).gridAutoFlow==='column';
+    });
+    before=await measure();
+    assert.equal(before.ready,false,'test must sample the pre-enhancement rail');
+   }finally{upgrade()}
+   await page.locator('#office-global-nav.liquid-ready').waitFor();
+   const after=await measure();
+   await page.unroute(moduleRoute);
+   for(const key of ['railHeight','headerBottom','panelTop']){
+    assert.ok(Math.abs(before[key]-after[key])<=1,'compact nav enhancement moved '+key+' '+JSON.stringify({before,after}));
+   }
+   console.log('NAV_FOOTPRINT PASS '+JSON.stringify({before,after}));
+  }
   let sharedNav,defaultOffset;
   for(const [path,active] of routes){
    await page.goto(origin+path,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('#office-global-nav > :is(a,button) .liquid-nav-dot').length===8);

@@ -233,8 +233,8 @@
     },
     {
       "path": "dashboard-overview.css",
-      "size": 18967,
-      "sha1": "03d1b328b1539e01277f8ee2fd41e3720d8e67d3"
+      "size": 19409,
+      "sha1": "13769983e7ed56553755e0ab3875bf031ac47e11"
     },
     {
       "path": "details/atlas.glb",
@@ -653,8 +653,8 @@
     },
     {
       "path": "office-navigation.css",
-      "size": 23921,
-      "sha1": "743bf637c2120a97a0561135bcdfd6adb8262036"
+      "size": 24003,
+      "sha1": "38e35b141dada794c565c43e5bfd4ab7aa10b151"
     },
     {
       "path": "office-task-state.mjs",

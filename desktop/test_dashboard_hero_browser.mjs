@@ -9,7 +9,7 @@ const { chromium } = await import(process.env.OFFICE_PLAYWRIGHT_MODULE || 'playw
 const root = process.env.OFFICE_PUBLIC_ROOT || fileURLToPath(new URL('../web/vercel-office/public', import.meta.url));
 const sizes = [
   [320, 568], [360, 640], [375, 667], [390, 844], [414, 896], [430, 932],
-  [768, 1024], [799, 900], [800, 900], [801, 900], [1024, 768], [1440, 900],
+  [480, 900], [560, 900], [561, 900], [768, 1024], [799, 900], [800, 900], [801, 900], [1024, 768], [1440, 900],
 ];
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.mjs': 'text/javascript',
   '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp', '.json': 'application/json' };
@@ -52,11 +52,13 @@ try {
           artWithinCard: art.width > 0 && art.height > 0 && art.left >= card.left && art.right <= card.right
             && art.top >= card.top && art.bottom <= card.bottom,
           actionsWithinCard: actions.left >= card.left && actions.right <= card.right && actions.bottom <= card.bottom,
+          heroHeight: card.height, calendarHeight: rect('.today-card').height,
           actionsReachable: ['#dashboard-write', '#dashboard-explore'].every((s) => { const r = rect(s); return r.width >= 44 && r.height >= 44; }),
         };
       });
       assert.deepEqual(result.collisions, [], `${width}×${height}: Noa must not overlap copy or actions`);
       assert.ok(result.artWithinCard && result.actionsWithinCard && result.actionsReachable, `${width}×${height}: hero geometry`);
+      if (width <= 800) assert.ok(result.heroHeight <= 240 && result.calendarHeight > 0, `${width}×${height}: compact hero/calendar rhythm (${result.heroHeight}px)`);
       assert.deepEqual(errors, []);
       if (process.env.OFFICE_DASHBOARD_CAPTURE && [320, 390, 801].includes(width)) {
         await page.screenshot({ path: `${process.env.OFFICE_DASHBOARD_CAPTURE}/overview-${width}.png`, animations: 'disabled' });

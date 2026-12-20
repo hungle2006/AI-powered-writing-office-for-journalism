@@ -158,7 +158,7 @@ html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-pa
 @media (max-width: 800px) {
   #office-panel .overview-rev .dashboard-stats strong { font-size: 20px !important; }
   #office-panel .overview-rev .welcome-card {
-    --noa-width: clamp(82px, 25vw, 144px);
+    --noa-width: clamp(82px, 25vw, 112px);
     grid-template-columns: minmax(0, 1fr) var(--noa-width) !important;
     align-items: start;
     padding: 19px 17px !important;
@@ -181,6 +181,14 @@ html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-pa
     font-size: clamp(22px, 5.8vw, 30px) !important;
   }
   #office-panel .overview-rev .today-card { padding: 14px !important; }
+}
+
+/* On tablets the wider text column fits both controls beside Noa. Keep
+   the portrait in flow without stacking a portrait-height row above the actions. */
+@media (min-width: 561px) and (max-width: 800px) {
+  #office-panel .overview-rev .welcome-card { --noa-width: min(25vw, 144px); }
+  #office-panel .overview-rev .overview-illustration { grid-row: 1 / 4; }
+  #office-panel .overview-rev .welcome-card .hero-actions { grid-column: 1; }
 }
 
 /* A compact, aligned quick-access group; never changes the global navigation. */
