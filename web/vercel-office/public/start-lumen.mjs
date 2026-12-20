@@ -1,47 +1,108 @@
-// Lumen: an original procedural bust. Scroll moves each fixed particle from the nucleus to its surface.
+// Original Lumen sculpt: a continuous, shaded 3D point surface, shared by
+// the Genesis GPU morph and the low-power canvas fallback.
 const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
 const tau=Math.PI*2;
-const bump=(x,y,cx,cy,sx,sy)=>Math.exp(-(((x-cx)/sx)**2+((y-cy)/sy)**2));
+const gauss=(x,y,cx,cy,sx,sy)=>Math.exp(-(((x-cx)/sx)**2+((y-cy)/sy)**2));
 function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
-export function lumenPoints(amount=7200){
+// y, half-width, front radius, rear radius, z center. Smooth profiles
+// deliberately model the cranium, cheekbones, jaw, chin and neck separately.
+const head=[
+ [.085,.057,.035,.045,.058],[.12,.135,.118,.085,.075],[.18,.217,.19,.145,.045],
+ [.27,.269,.218,.216,.009],[.39,.322,.244,.27,-.013],[.52,.344,.262,.31,-.019],
+ [.66,.347,.29,.327,-.023],[.80,.332,.297,.318,-.029],[.94,.276,.251,.267,-.028],
+ [1.045,.165,.162,.172,-.024],[1.095,.012,.012,.015,-.02]];
+const body=[
+ [-1.13,.91,.282,.218,-.022],[-.98,.91,.322,.252,-.025],[-.80,.89,.343,.254,-.03],
+ [-.57,.83,.3,.236,-.035],[-.43,.69,.245,.211,-.025],[-.32,.46,.204,.191,-.012],
+ [-.23,.255,.158,.159,-.019],[-.13,.17,.143,.151,-.012],[-.01,.165,.141,.153,-.006],
+ [.15,.175,.158,.174,-.009]];
+function profile(rows,y){
+ let i=0;while(i<rows.length-2&&y>rows[i+1][0])i++;
+ const l=rows[i],r=rows[i+1],a=rows[Math.max(0,i-1)],b=rows[Math.min(rows.length-1,i+2)];
+ const dt=r[0]-l[0],t=clamp((y-l[0])/dt),t2=t*t,t3=t2*t;
+ return l.slice(1).map((v,k)=>{
+  k++;const m0=(r[k]-a[k])/(r[0]-a[0])*dt,m1=(b[k]-l[k])/(b[0]-l[0])*dt;
+  return (2*t3-3*t2+1)*v+(t3-2*t2+t)*m0+(-2*t3+3*t2)*r[k]+(t3-t2)*m1;
+ });
+}
+function surface(rows,y,a,isHead){
+ const [rx,front,rear,zc]=profile(rows,y),c=Math.cos(a),s=Math.sin(a);
+ const x=rx*s,ax=Math.abs(x),f=Math.max(0,c);
+ let z=zc+(c>=0?front:rear)*c;
+ if(isHead&&c>0){
+  // Sharply sculpted but continuous anatomy (no separate floating facial bits).
+  const brow=.054*gauss(ax,y,.143,.663,.112,.045);
+  const socket=-.066*gauss(ax,y,.151,.573,.100,.061);
+  const eyeY=.575+.018*(ax-.15)/.10;
+  const lid=.036*gauss(ax,y,.149,eyeY+.024,.080,.014)+.025*gauss(ax,y,.15,eyeY-.019,.078,.011);
+  const eye=.019*gauss(ax,y,.145,eyeY,.077,.027)-.025*gauss(ax,y,.145,eyeY,.080,.007);
+  const bridge=.104*gauss(x,y,0,.535,.060,.140);
+  const tip=.143*gauss(x,y,0,.414,.058,.056);
+  const ala=.061*gauss(ax,y,.058,.383,.047,.039);
+  const nostril=-.040*gauss(ax,y,.049,.365,.026,.014);
+  const cheek=.052*gauss(ax,y,.21,.476,.085,.092)-.034*gauss(ax,y,.22,.313,.077,.075);
+  const philtrum=-.017*gauss(x,y,0,.325,.024,.037);
+  const bow=.008*Math.exp(-(((ax-.037)/.020)**2));
+  const lips=.040*gauss(x,y,0,.287+bow,.109,.018)+.048*gauss(x,y,0,.248,.096,.023)-.026*gauss(x,y,0,.268,.112,.0075);
+  const chin=.053*gauss(x,y,0,.166,.115,.056)-.020*gauss(x,y,0,.207,.11,.016);
+  z+=(brow+socket+lid+eye+bridge+tip+ala+nostril+cheek+philtrum+lips+chin)*Math.pow(f,.72);
+ }else if(!isHead&&c>0){
+  // Sternocleidomastoid, clavicles, deltoids and pectorals in the same skin.
+  const tendon=.048*gauss(ax,y,.08+.25*clamp(-y/.50),-.22,.042,.22);
+  const collarY=-.35-.17*ax;
+  const collar=.053*gauss(ax,y,.34,collarY,.34,.036);
+  const pec=.074*gauss(ax,y,.37,-.82,.29,.21);
+  const sternum=-.033*gauss(x,y,0,-.73,.071,.28);
+  const delt=.047*gauss(ax,y,.70,-.58,.12,.11);
+  z+=(tendon+collar+pec+sternum+delt)*Math.pow(f,.7);
+ }
+ return [x,y,z];
+}
+function normal(p,q,r){
+ const a=q.map((v,i)=>v-p[i]),b=r.map((v,i)=>v-p[i]);
+ const n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],l=Math.hypot(...n)||1;
+ return n.map(v=>v/l);
+}
+function ear(side,t,a){
+ const rr=Math.sqrt(Math.max(0,1-t*t)),s=Math.sin(a),c=Math.cos(a);
+ const y=.492+.119*t,x=side*(.329+.061*rr*c+.024*Math.sin(t*3));
+ const z=-.030+.062*rr*s+.025*t;
+ return [x,y,z];
+}
+export const LUMEN_SAMPLES=131072;
+export function lumenPoints(amount=LUMEN_SAMPLES){
  const next=rng(443901),result=[];
  for(let i=0;i<amount;i++){
-  const u=next(),a=next()*tau,s=next(),c=Math.cos(a),sin=Math.sin(a);
-  let x,y,z,nx,ny,nz,accent=false;
-  if(u<.66){
-   const t=next()*2-1,r=Math.sqrt(1-t*t);
-   y=.45+.59*t;x=.43*r*sin*(.91+.15*t);
-   z=.32*r*c-.02*t;nx=r*sin;ny=t;nz=r*c;
-   if(c>0){
-    const nose=.154*bump(x,y,0,.43,.072,.145)+.065*bump(x,y,0,.34,.105,.052);
-    const sockets=.040*bump(Math.abs(x),y,.15,.57,.081,.046);
-    const cheek=.035*bump(Math.abs(x),y,.21,.39,.11,.095);
-    const lips=.039*bump(x,y,0,.226,.145,.026);
-    const mouthLine=.022*bump(x,y,0,.215,.14,.010);
-    z+=(nose+sockets*-1+cheek+lips-mouthLine)*c*c;
-    accent=Math.abs(x+.10+.055*Math.sin(y*8))<.025&&y>.30&&y<.77;
-   }
-  }else if(u<.73){
-   y=mix(-.48,.02,next());const r=.175+.053*ease((-y-.1)/.38);
-   x=r*sin;z=.16*c;nx=sin;ny=.08;nz=c;
+  const u=next(),a=next()*tau,s=next();let p,n;
+  if(u<.028){
+   const side=next()<.5?-1:1,t=next()*1.998-.999;
+   p=ear(side,t,a);n=normal(p,ear(side,t,a+.001),ear(side,t+.0005,a)).map(v=>v*side);
   }else{
-   const t=next();y=-.30-.78*t;
-   const r=.20+.62*ease(t*.95);
-   x=r*sin;z=(.16+.112*t)*c;
-   y-=Math.abs(sin)*.11*(1-t);nx=sin;ny=.23*(1-t);nz=c;
-   accent=Math.abs(y+.55+.09*Math.cos(a*2))<.015&&c>.40;
+   const isHead=u<.56,rows=isHead?head:body;
+   const lo=rows[0][0]+.0001,hi=rows.at(-1)[0]-.0001;
+   // Sample bands by their circumference, oversampling the expressive face.
+   let y;
+   for(let j=0;j<12;j++){
+    y=mix(lo,hi,next());const [w,f,r]=profile(rows,y);
+    if(next()<Math.min(1,(w+(f+r)*.5)/(isHead?.57:1.13)+.12))break;
+   }
+   p=surface(rows,y,a,isHead);
+   n=normal(p,surface(rows,y,a+.0006,isHead),surface(rows,Math.min(hi+.00005,y+.0001),a,isHead));
   }
-  const drift=(next()-.5)*.012;
-  result.push({x:x+drift,y:y-drift,z:z+drift,nx,ny,nz,a,s,accent,delay:next()*.27,orbit:next()});
+  result.push({x:p[0],y:p[1],z:p[2],nx:n[0],ny:n[1],nz:n[2],a,s,delay:next()*.23,orbit:next()});
  }
  return result;
 }
-
+export function lumenTexture(amount=LUMEN_SAMPLES){
+ const values=new Float32Array(amount*8);
+ lumenPoints(amount).forEach((p,i)=>values.set([p.x,p.y,p.z,p.delay,p.nx,p.ny,p.nz,p.s],i*8));
+ return values;
+}
 export function lumenScroll(sectionTop,viewportHeight){
  if(!Number.isFinite(sectionTop)||!Number.isFinite(viewportHeight)||viewportHeight<=0)return 0;
- return clamp((.95-sectionTop/viewportHeight)/.79);
+ return clamp((1-sectionTop/viewportHeight));
 }
 export function lumenGaze(x,y,box){
  if(box.width<=0||box.height<=0)return [0,0];
@@ -49,90 +110,68 @@ export function lumenGaze(x,y,box){
          clamp((y-box.top-box.height*.37)/Math.max(box.height*1.4,350),-.24,.24)];
 }
 export function lumenPose(p,yaw,pitch){
- // The neck and shoulders stay anchored while the head turns.
- const follow=mix(.13,1,ease((p.y+.43)/.48)),a=yaw*follow,b=pitch*follow;
+ const follow=mix(.035,1,ease((p.y+.32)/.48)),a=yaw*follow,b=pitch*follow;
  const cy=Math.cos(a),sy=Math.sin(a),cx=Math.cos(b),sx=Math.sin(b);
- const x=p.x*cy+p.z*sy,z=p.z*cy-p.x*sy,y=p.y-.02;
- const depth=z*cx+y*sx;
- const perspective=1/(1-.17*depth);
- return [x*perspective,(y*cx-z*sx+.02)*perspective,depth,
-         p.nz*cy*cx-p.nx*sy*cx+p.ny*sx];
+ const x=p.x*cy+p.z*sy,z=p.z*cy-p.x*sy,y=p.y-.15;
+ const depth=z*cx+y*sx,project=1/(1-.20*depth);
+ return [x*project,(y*cx-z*sx+.15)*project,depth,p.nz*cy*cx-p.nx*sy*cx+p.ny*sx];
 }
-const palette=['224,241,255','113,196,255','181,150,255','255,124,207','255,206,233'];
-
-export function mountLumen({canvas,stage,panel,box,core,onDescent}){
- const ctx=canvas.getContext('2d',{alpha:true});
- if(!ctx)return null;
- panel.dataset.lumen='ready';
+export function lumenFrame(box){
+ return {x:box.left+box.width*.5,y:box.top+box.height*.5,scale:Math.max(0,Math.min(box.width/2.03,box.height/2.40))};
+}
+// CPU fallback uses the same sculpt and scroll geometry, only while WebGL
+// is unavailable. It never overlays a live GPU scene.
+export function mountLumen({canvas,stage,panel,box,core,onDescent,gpu=()=>false}){
+ const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return null;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const abort=new AbortController(),options={signal:abort.signal,passive:true};
  const frame=()=>{if(!raf&&!document.hidden&&!paused)raf=requestAnimationFrame(draw)};
- const points=lumenPoints(matchMedia('(pointer: coarse)').matches||innerWidth<680?4400:7200);
- let raf=0,paused=false,pointer=null,target=[-.09,0],yaw=-.09,pitch=0,last=0,width=0,height=0,ratio=1,drawn=false;
- let progress=-1;
+ const points=lumenPoints(innerWidth<680?18000:36000);
+ let raf=0,paused=false,pointer=null,yaw=-.22,pitch=0,last=0,width=0,height=0,ratio=1,drawn=false;
  function draw(now){
-  raf=0;
-  if(document.hidden||paused)return;
-  if(last&&now-last<28){frame();return;}
-  const panelBox=panel.getBoundingClientRect(),r=box.getBoundingClientRect();
-  const w=innerWidth,h=innerHeight;
-  const next=reduced.matches?0:lumenScroll(panelBox.top,h);
-  if(Math.abs(progress-next)>.001){progress=next;onDescent(progress);}
-  if(r.top>=h&&progress<=0||r.bottom<0||w<1||h<1){
-   if(drawn){ctx.clearRect(0,0,width,height);drawn=false}
-   return;
-  }
-  const dpr=Math.min(devicePixelRatio||1,w<680?1.25:1.5);
-  if(w!==width||h!==height||ratio!==dpr){
-   width=w;height=h;ratio=dpr;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
-   ctx.setTransform(dpr,0,0,dpr,0,0);
-  }
-  const t=reduced.matches?1:progress;
-  if(!reduced.matches&&t<=0&&panelBox.top>=h*.95)return;
-  target=pointer&&!reduced.matches?lumenGaze(pointer.x,pointer.y,r):[-.09,0];
-  const dt=last?Math.min(45,now-last):16;last=now;
+  raf=0;if(document.hidden||paused)return;
+  const panelBox=panel.getBoundingClientRect(),r=box.getBoundingClientRect(),w=innerWidth,h=innerHeight;
+  const t=reduced.matches?1:lumenScroll(panelBox.top,h);
+  const target=pointer&&!reduced.matches?lumenGaze(pointer.x,pointer.y,r):[-.22,0];
+  const dt=last?Math.min(50,now-last):16;last=now;
   const follow=reduced.matches?1:1-Math.exp(-dt/100);
   yaw+=(target[0]-yaw)*follow;pitch+=(target[1]-pitch)*follow;
-  const source=core()??{x:stage.getBoundingClientRect().left+stage.clientWidth*.5,y:stage.getBoundingClientRect().top+stage.clientHeight*.40,radius:42};
-  const x0=r.left+r.width*.5,y0=r.top+r.height*.50,scale=Math.min(r.width*.54,r.height*.425);
-  const birth=ease((t-.02)/.16);
-  ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation='lighter';
-  for(const p of points){
-   const f=reduced.matches?1:ease((t-p.delay)/(.73-p.delay*.55));
-   const [x,y,z,normal]=lumenPose(p,yaw,pitch);
-   const qx=x0+x*scale,qy=y0-y*scale;
-   const span=source.radius*(.15+.88*Math.sqrt(p.orbit));
-   const startX=source.x+Math.cos(p.a)*span,startY=source.y+Math.sin(p.a)*span*.65;
-   const trail=Math.sin(Math.PI*f)*(1-f);
-   const xx=mix(startX,qx,f)+Math.sin(p.a*2+p.s*4)*Math.min(100,r.width*.18)*trail;
-   const yy=mix(startY,qy,f)+Math.cos(p.a)*Math.min(74,r.height*.18)*trail;
-   if(xx<-2||xx>w+2||yy<-2||yy>h+2)continue;
-   const rim=Math.pow(1-Math.abs(normal),2);
-   const face=clamp((normal+.08)/.76);
-   const key=Math.exp(-(((x+.18)/.30)**2+((y-.62)/.38)**2));
-   const rose=Math.exp(-(((x-.24)/.24)**2+((y-.08)/.72)**2));
-   const collar=y<-.32 ? Math.exp(-(((y+.59)/.095)**2)) : 0;
-   const lit=(.19+.44*face+.36*rim+.47*key+.23*rose+.15*collar+.26*Number(p.accent))*(z<0?.47:1);
-   const color=p.accent?4:key>.69&&p.s>.40?0:rose>.63&&p.s>.24?3:x<0||p.s<.23?1:2;
-   ctx.globalAlpha=clamp(birth*mix(.28+.42*p.s,lit,f));
-   ctx.fillStyle='rgb('+palette[color]+')';
-   const size=(.66+p.s*1.24+Number(p.accent)*.46)*mix(.95,scale/198,f);
-   ctx.fillRect(xx-size*.5,yy-size*.5,size,size);
-  }
-  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
-  panel.dataset.lumen='rendered';panel.dataset.lumenProgress=t.toFixed(3);
-  panel.dataset.lumenYaw=yaw.toFixed(3);panel.dataset.lumenPitch=pitch.toFixed(3);
-  drawn=true;
+  onDescent(reduced.matches?0:t,yaw,pitch);
+  panel.dataset.lumenProgress=t.toFixed(3);panel.dataset.lumenYaw=yaw.toFixed(3);panel.dataset.lumenPitch=pitch.toFixed(3);
+  if(gpu()&&!reduced.matches){
+   if(drawn){ctx.clearRect(0,0,width,height);drawn=false}
+   panel.dataset.lumen='gpu';canvas.hidden=true;
+  }else if(panelBox.top<h&&panelBox.bottom>0&&w>0&&h>0){
+   const dpr=Math.min(devicePixelRatio||1,w<680?1.25:1.5);
+   if(w!==width||h!==height||ratio!==dpr){width=w;height=h;ratio=dpr;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+   canvas.hidden=false;
+   const source=core()??{x:stage.getBoundingClientRect().left+stage.clientWidth*.5,y:stage.getBoundingClientRect().top+stage.clientHeight*.40,radius:42};
+   const dest=lumenFrame(r),birth=ease(t/.11);
+   ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation='lighter';
+   for(const p of points){
+    const f=reduced.matches?1:ease((t-p.delay)/(.94-p.delay));
+    const [x,y,z,n]=lumenPose(p,yaw,pitch);
+    const qx=dest.x+x*dest.scale,qy=dest.y-y*dest.scale;
+    const span=source.radius*Math.sqrt(p.orbit),trail=Math.sin(Math.PI*f);
+    const xx=mix(source.x+Math.cos(p.a)*span,qx,f)+Math.sin(p.a*2)*80*trail;
+    const yy=mix(source.y+Math.sin(p.a)*span,qy,f)-45*trail;
+    if(xx<-2||xx>w+2||yy<-2||yy>h+2)continue;
+    const key=gauss(x,y,-.14,.59,.22,.40),edge=Math.pow(1-Math.abs(n),1.8);
+    const lit=( .20+.56*Math.max(n,0)+.55*key+.28*edge)*(n<0?.14:1);
+    const rose=gauss(x,y,-.08,.41,.12,.24),blue=gauss(x,y,.18,.70,.22,.42);
+    ctx.globalAlpha=clamp(birth*mix(.46,lit,f));
+    ctx.fillStyle=rose>.52?'#ff93d4':blue>.45?'#69a9ff':edge>.55?'#e6e0ff':'#7e86d4';
+    const size=(1.1+p.s*1.15)*Math.max(.7,Math.min(1.5,dest.scale/200));ctx.fillRect(xx-size*.5,yy-size*.5,size,size);
+   }
+   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';drawn=true;panel.dataset.lumen='rendered';
+  }else if(drawn){ctx.clearRect(0,0,width,height);drawn=false}
   if(!reduced.matches&&Math.abs(target[0]-yaw)+Math.abs(target[1]-pitch)>.002)frame();
  }
  const point=e=>{if(e.pointerType==='touch'||e.isPrimary===false||reduced.matches)return;pointer={x:e.clientX,y:e.clientY};frame()};
  const home=()=>{pointer=null;frame()};
- addEventListener('scroll',frame,options);addEventListener('resize',frame,options);
- addEventListener('pointermove',point,options);addEventListener('blur',home,options);
- addEventListener('pointerout',e=>{if(!e.relatedTarget)home()},options);
- document.addEventListener('visibilitychange',frame,options);reduced.addEventListener('change',home,options);
- const ro=new ResizeObserver(frame);ro.observe(box);ro.observe(stage);
- frame();
- return {pause(value){paused=value;if(paused){cancelAnimationFrame(raf);raf=0;ctx.clearRect(0,0,width,height);}else frame();},
+ addEventListener('scroll',frame,options);addEventListener('resize',frame,options);addEventListener('pointermove',point,options);addEventListener('blur',home,options);
+ addEventListener('pointerout',e=>{if(!e.relatedTarget)home()},options);document.addEventListener('visibilitychange',frame,options);reduced.addEventListener('change',home,options);
+ const ro=new ResizeObserver(frame);ro.observe(box);ro.observe(stage);frame();
+ return {refresh:frame,pause(value){paused=value;if(paused){cancelAnimationFrame(raf);raf=0;ctx.clearRect(0,0,width,height);}else frame();},
          dispose(){abort.abort();ro.disconnect();cancelAnimationFrame(raf);}};
 }

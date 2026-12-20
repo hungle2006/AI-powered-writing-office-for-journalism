@@ -428,8 +428,8 @@
     },
     {
       "path": "genesis-particles.mjs",
-      "size": 37400,
-      "sha1": "1bd94115e3dbfb46687a7cfcc0e755b81bf10da0"
+      "size": 43982,
+      "sha1": "d5a365ad4ce8e950b1c416aa5a5f8c08ffd8b925"
     },
     {
       "path": "genesis-poster.webp",
@@ -728,8 +728,8 @@
     },
     {
       "path": "start-lumen.mjs",
-      "size": 7105,
-      "sha1": "144a230ddb881d0f7f9d0bdd739be01a581e6dc7"
+      "size": 9945,
+      "sha1": "16d184c7af15751e89a0723a667ffc31a06dda56"
     },
     {
       "path": "start-room-1440.webp",
@@ -748,8 +748,8 @@
     },
     {
       "path": "start.html",
-      "size": 18941,
-      "sha1": "30e5e86994e7a9020bf4b2a78c8a7c157c288975"
+      "size": 17806,
+      "sha1": "03c92e60f6be48af246ed1901fee8ce631e08514"
     },
     {
       "path": "start.js",
