@@ -41,8 +41,11 @@ try{
     const items=[...document.querySelectorAll('#office-global-nav > :is(a,button)')].filter(x=>x.getClientRects().length);
     const center=r=>r.left+r.width/2;
     return items.map(el=>{
-     const cell=el.getBoundingClientRect(),icon=el.querySelector('.liquid-nav-icon').getBoundingClientRect(),label=el.querySelector('.liquid-nav-label').getBoundingClientRect(),dotEl=el.querySelector('.liquid-nav-dot'),dot=dotEl.getBoundingClientRect();
-     return {width:cell.width,top:cell.top,iconTop:icon.top,labelTop:label.top,dotTop:dot.top,iconError:Math.abs(center(cell)-center(icon)),labelError:Math.abs(center(cell)-center(label)),dotError:Math.abs(center(cell)-center(dot)),dotBelow:dot.top>=label.bottom-.5,visible:getComputedStyle(dotEl).visibility==='visible',oldDot:getComputedStyle(el,'::after').display,oldIcon:getComputedStyle(el,'::before').display};
+     const cell=el.getBoundingClientRect(),icon=el.querySelector('.liquid-nav-icon').getBoundingClientRect(),labelEl=el.querySelector('.liquid-nav-label'),label=labelEl.getBoundingClientRect(),dotEl=el.querySelector('.liquid-nav-dot'),dot=dotEl.getBoundingClientRect();
+     // The grid slot can appear separate while the wrapped text extends beyond it.
+     const range=document.createRange();range.selectNodeContents(labelEl);
+     const text=range.getBoundingClientRect();
+     return {textAboveDot:dot.top-text.bottom,textBelowIcon:text.top-icon.bottom,width:cell.width,top:cell.top,iconTop:icon.top,labelTop:label.top,dotTop:dot.top,iconError:Math.abs(center(cell)-center(icon)),labelError:Math.abs(center(cell)-center(label)),dotError:Math.abs(center(cell)-center(dot)),dotBelow:dot.top>=label.bottom-.5,visible:getComputedStyle(dotEl).visibility==='visible',oldDot:getComputedStyle(el,'::after').display,oldIcon:getComputedStyle(el,'::before').display};
     });
    });
    assert.ok(Math.max(...alignment.map(x=>x.width))-Math.min(...alignment.map(x=>x.width))<=1.5,path+' unequal cells');
@@ -71,7 +74,10 @@ try{
     assert.ok(activeIsVisible,path+' active tab not revealed in the rail');
     if(viewport.width<=390)assert.equal(actual.railOverflow,true);
     if(active==='Tổng quan')assert.equal(actual.scrollLeft,0,path+' rail must start on the left');
-    for(const cell of alignment)assert.ok(cell.width>=44);
+    for(const cell of alignment){
+     assert.ok(cell.width>=44);
+     assert.ok(cell.textBelowIcon>=1&&cell.textAboveDot>=1,path+' compact label crowds icon or active dot '+JSON.stringify(cell));
+    }
    }else assert.equal(actual.railOverflow,false,path+' desktop nav became scrollable');
    console.log('NAV PASS '+JSON.stringify({path,viewport:viewport.width,rows:actual.rows,height:actual.headerHeight,active}));
   }
@@ -139,6 +145,24 @@ try{
    assert.equal(final.dots,1,'the settled tab must own the only dot');
    console.log('NAV_RETARGET PASS '+JSON.stringify({width:viewport.width,...retarget}));
 
+  }
+  if(viewport.width===801){
+   for(const [from,to,focused] of [[801,800,'Agent'],[800,801,'Cấu hình AI'],[801,800,'Download'],[800,390,'Download']]){
+    await page.setViewportSize({width:from,height:viewport.height});
+    await page.goto(origin+'/hybrid.html');
+    const rail=page.locator('#office-global-nav.liquid-ready');
+    const control=rail.getByRole('link',{name:focused,exact:true});
+    await control.focus();
+    await page.setViewportSize({width:to,height:viewport.height});
+    await page.waitForFunction(({target,label})=>{
+     const nav=document.querySelector('#office-global-nav'), item=document.activeElement;
+     const names=[...nav.querySelectorAll(':scope > :is(a,button)')].map(el=>el.dataset.navLabel);
+     if(names[3]!== (target<=800?'Agent':'Cấu hình AI') || item.dataset.navLabel!==label)return false;
+     const a=item.getBoundingClientRect(),b=nav.getBoundingClientRect();
+     return a.left>=b.left-1&&a.right<=b.right+1;
+    },{target:to,label:focused},{timeout:2000});
+    console.log('NAV_RESIZE_FOCUS PASS '+JSON.stringify({from,to,focused}));
+   }
   }
   if(viewport.width===320){
    await page.goto(origin+'/index.html?keyboard-qa#dashboard');

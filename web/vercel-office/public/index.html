@@ -142,7 +142,7 @@
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  locked.forEach(([el])=>{el.inert=true});
  portrait.append(canvas);overlay.hidden=false;
- let domReady=false,fontsReady=false,finished=false,expired=false;
+ let domReady=false,fontsReady=false,finished=false,expired=false,portraitReadyBy=null;
  const coreReady=()=>domReady&&fontsReady&&document.body.dataset.v24View==='dashboard'&&document.querySelector('#dashboard-tab[aria-pressed=true]')&&document.getElementById('dashboard-date').textContent.trim()&&typeof document.getElementById('dashboard-write').onclick==='function'&&typeof document.getElementById('new-project').onclick==='function';
  function release(){
   if(finished||!coreReady())return;
@@ -156,7 +156,11 @@
  }
  function check(){
   if(!coreReady())return;
-  if(canvas.dataset.noa==='ready'){release();return}
+  // The dashboard is usable independently of the decorative portrait.
+  // Keep the normal visual handoff, but bound this final wait after core readiness.
+  const now=performance.now();
+  portraitReadyBy??=now+1800;
+  if(canvas.dataset.noa==='ready'||now>=portraitReadyBy){release();return}
   if(expired){status.textContent='Tổng quan đã sẵn sàng. Chưa tải được hiệu ứng EVA.';proceed.hidden=false}
  }
  const poll=setInterval(check,80);

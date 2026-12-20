@@ -326,6 +326,16 @@ try{
    const original=await resultBox.textContent();
    // Layout-only fixture: exercise the existing focusable box with a long checkpoint.
    await resultBox.evaluate(el=>{el.textContent+='\n'+'Dòng kiểm tra cuộn.\n'.repeat(100)+'Dòng cuối';});
+   await resultBox.evaluate(el=>{el.scrollIntoView({block:'center'});el.scrollTop=0;});
+   const checkpoint=await resultBox.boundingBox();
+   const outerBefore=await page.evaluate(()=>scrollY);
+   assert.ok(outerBefore>100,'checkpoint fixture is below scrollable page content');
+   await page.mouse.move(checkpoint.x+checkpoint.width/2,checkpoint.y+checkpoint.height/2);
+   if(process.env.HARNESS_SHOTS)await page.screenshot({path:process.env.HARNESS_SHOTS+'/wheel-boundary-before.png'});
+   await page.mouse.wheel(0,-180);
+   await page.waitForFunction(y=>scrollY<y-100,outerBefore,{timeout:3000});
+   if(process.env.HARNESS_SHOTS)await page.screenshot({path:process.env.HARNESS_SHOTS+'/wheel-boundary-after.png'});
+   console.log('HARNESS_CHECKPOINT_WHEEL '+JSON.stringify({before:outerBefore,after:await page.evaluate(()=>scrollY)}));
    await resultBox.focus();
    await page.keyboard.press('PageDown');
    await page.waitForFunction(()=>document.querySelector('#hr-result-data').scrollTop>20);

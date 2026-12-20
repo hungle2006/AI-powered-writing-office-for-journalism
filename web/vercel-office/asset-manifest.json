@@ -53,8 +53,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 16210,
-      "sha1": "99813c5fd80e7ffe867c41e13fc0fa83db106320"
+      "size": 16213,
+      "sha1": "ba91769c50d4d8c75bf78977e90254f2d666a9ef"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -233,8 +233,8 @@
     },
     {
       "path": "dashboard-overview.css",
-      "size": 18695,
-      "sha1": "c7cb8c55579ce96eb155a35862e5156acd45b1f3"
+      "size": 18967,
+      "sha1": "03d1b328b1539e01277f8ee2fd41e3720d8e67d3"
     },
     {
       "path": "details/atlas.glb",
@@ -503,8 +503,8 @@
     },
     {
       "path": "harness.css",
-      "size": 27087,
-      "sha1": "cbdc3f663e0293b173fc43174b9c8a917cff5419"
+      "size": 27100,
+      "sha1": "d553a1cf5cf8aabdd71f106537b4eb337c1847a0"
     },
     {
       "path": "harness.html",
@@ -568,8 +568,8 @@
     },
     {
       "path": "index.html",
-      "size": 28083,
-      "sha1": "5141164e10ed0143bd67cef0614f6130b7483d34"
+      "size": 28343,
+      "sha1": "83c1dd2dfe1ef5d9b610be69e73c5c26bb06e921"
     },
     {
       "path": "intelligence.css",
@@ -648,13 +648,13 @@
     },
     {
       "path": "office-navigation-motion.mjs",
-      "size": 9638,
-      "sha1": "1d02e81a25ca8f561530835f419ea0561b1df44c"
+      "size": 10038,
+      "sha1": "b70d1c67ef16ae05ee8a5145f4a2fcdd12fbeb99"
     },
     {
       "path": "office-navigation.css",
-      "size": 23832,
-      "sha1": "05d99b1c9e43f2b54812e67e73649518d45d2ba3"
+      "size": 23921,
+      "sha1": "743bf637c2120a97a0561135bcdfd6adb8262036"
     },
     {
       "path": "office-task-state.mjs",
@@ -718,8 +718,8 @@
     },
     {
       "path": "settings-studio.css",
-      "size": 54529,
-      "sha1": "f8c4aa04bdb041be876e9f2a7d95b91cd0806ab0"
+      "size": 54737,
+      "sha1": "e45432234122b325bad5b8aa4c12a1b8e9ff5068"
     },
     {
       "path": "settings-studio.mjs",

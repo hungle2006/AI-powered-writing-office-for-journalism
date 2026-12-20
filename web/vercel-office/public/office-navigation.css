@@ -255,8 +255,9 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready > :is(a,button):nth-child(n){
   --liquid-rise:-8px;
-  grid-template-rows:20px 24px 5px!important;
-  gap:1px!important;align-content:center!important;
+  /* Two wrapped text lines need clearance from the icon and status dot. */
+  grid-template-rows:20px minmax(29px,auto) 5px!important;
+  gap:2px!important;align-content:center!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-icon{
   width:20px!important;height:20px!important;

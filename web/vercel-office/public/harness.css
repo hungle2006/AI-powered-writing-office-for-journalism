@@ -172,7 +172,7 @@
 .harness-card .hr-step-actions button{margin:0}
 #hr-preview-box{background:transparent}
 #hr-preview-box summary{color:var(--text)}
-#hr-preview-box pre,#hr-result,#hr-result-data{overscroll-behavior:contain}
+/* Read-only wells scroll first, then hand vertical wheel/touch movement to the page. */
 #hr-result,#hr-result-data,#hr-events{margin-block:10px 12px}
 #hr-result-summary{margin-bottom:12px}
 #hr-result-detail summary{color:var(--muted);font-size:.84rem}
