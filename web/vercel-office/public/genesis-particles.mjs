@@ -551,7 +551,7 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const tiers=[196608,393216,786432,1572864,MAX_PARTICLES];
  const mobile=()=>innerWidth<=680||matchMedia('(pointer: coarse)').matches;
- let gl,program,vao,buffer,texture,lumenTex,uniforms,allocated=0,count=0,noaCount=0,sampler=null,assetLoading=false;
+ let gl,program,vao,buffer,texture,lumenTex,uniforms,allocated=0,count=0,noaCount=0,sampler=null,assetLoading=false,assetAbort=null;
  let frame=0,last=0,drawAt=0,measureAt=0,frames=0,slow=0,visible=true,ready=false,disposed=false,exitAt=null,exitRequestedAt=null,exitIntro=0,staticExit=false;
  let intro=0,time=0,focus=-1,hover=-1,energy=0,target=[0,0],rotation=[0,0],trail=Array.from({length:4},()=>[0,0,0,0]),lastPointer=0,dpr=1,descent=0,gaze=[-.22,0],stageVisible=true,panelVisible=false;
  const trailData=new Float32Array(16);
@@ -629,17 +629,23 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
   schedule();
  }
  async function load(){
-  if(ready||assetLoading||disposed||staticExit||reduced.matches||!visible)return;
-  assetLoading=true;loading.hidden=false;stage.dataset.genesis='loading';stage.dataset.genesisAttempted='true';
+  if(ready||assetLoading||disposed||staticExit||reduced.matches||!visible||document.hidden)return;
+  assetLoading=true;assetAbort=new AbortController();loading.hidden=false;stage.dataset.genesis='loading';stage.dataset.genesisAttempted='true';
   try{
    if(typeof DecompressionStream!=='function')throw new Error('DecompressionStream unavailable');
-   const response=await fetch(new URL(mobile()?'./genesis-lite.bin':'./genesis-full.bin',import.meta.url));
+   const response=await fetch(new URL(mobile()?'./genesis-lite.bin':'./genesis-full.bin',import.meta.url),{signal:assetAbort.signal});
    if(!response.ok)throw new Error('Particle data: HTTP '+response.status);
-   const data=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+   // Own the network read before starting a local decompression stream.
+   // Safari may reject a navigation-aborted network body independently of
+   // its piped reader; avoid leaving that second promise unobserved.
+   const packed=await response.arrayBuffer();
+   if(disposed||staticExit||reduced.matches)return;
+   const data=new Uint8Array(await new Response(new Response(packed).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+   if(disposed||staticExit||reduced.matches)return;
    if(data.length!==7101036&&data.length!==1800000)throw new Error('Invalid particle data length');
-   sampler=createSampler(data);if(disposed||staticExit||reduced.matches){fallback();return;}
+   sampler=createSampler(data);if(disposed||staticExit||reduced.matches)return;
    initGPU();
-  }catch(e){fallback(e);}finally{assetLoading=false;loading.hidden=true;}
+  }catch(e){if(!disposed&&!staticExit&&!reduced.matches&&e?.name!=='AbortError')fallback(e);}finally{assetAbort=null;assetLoading=false;if(!disposed)loading.hidden=true;}
  }
  function draw(now){
   frame=0;if(!ready||disposed||document.hidden||!visible||gl.isContextLost()||reduced.matches)return;
@@ -707,11 +713,11 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
  },select(index){focus=index;energy=.75;schedule();},hover(index){hover=index;schedule();},exit(){
   descent=lumenScroll(panel.getBoundingClientRect().top,innerHeight);
   exitRequestedAt=performance.now();exitIntro=intro;target=[0,0];energy=0;
-  if(!ready||!noaCount){staticExit=true;stop();stage.dataset.handoff='fallback';return 0;}
+  if(!ready||!noaCount){staticExit=true;assetAbort?.abort();stop();stage.dataset.handoff='fallback';return 0;}
   visible=true;canvas.hidden=false;
   const prelude=descent>=.999?0:exitPreludeMs(intro);exitAt=exitRequestedAt+prelude;
   // Fixed viewport: the EVA projection lands at center independently of
   // scroll position, without moving a clipped canvas from the first scene.
   stage.dataset.handoff='animated';schedule();return prelude+GENESIS_EVA_EXIT_MS;
- },reset(){exitAt=exitRequestedAt=null;staticExit=false;target=[0,0];energy=0;delete stage.dataset.handoff;load();resize();schedule();},dispose(){disposed=true;stop();ro.disconnect();io.disconnect();if(gl&&!gl.isContextLost()){if(buffer)gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao);if(texture)gl.deleteTexture(texture);if(lumenTex)gl.deleteTexture(lumenTex);if(program)gl.deleteProgram(program);}}};
+ },reset(){exitAt=exitRequestedAt=null;staticExit=false;target=[0,0];energy=0;delete stage.dataset.handoff;load();resize();schedule();},dispose(){disposed=true;assetAbort?.abort();stop();ro.disconnect();io.disconnect();if(gl&&!gl.isContextLost()){if(buffer)gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao);if(texture)gl.deleteTexture(texture);if(lumenTex)gl.deleteTexture(lumenTex);if(program)gl.deleteProgram(program);}}};
 }

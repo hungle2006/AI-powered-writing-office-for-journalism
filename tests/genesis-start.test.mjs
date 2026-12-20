@@ -160,3 +160,15 @@ test('fullscreen Genesis precedes the office masthead and portrait',()=>{
   assert.ok(f.scale*2.03<=w&&f.scale*2.40<=h+.0001);
  }
 });
+
+
+test('leaving via normal navigation prevents a late renderer import from mounting',async()=>{
+ let descent=0;
+ const {context}=fixture({scene:{descent(){descent++}}});
+ context.window.listeners.pagehide({persisted:false});
+ await Promise.resolve();await Promise.resolve();
+ assert.equal(descent,0);
+ const shader=readFileSync(new URL('genesis-particles.mjs',root),'utf8');
+ assert.match(shader,/assetAbort\?\.abort\(\)/);
+ assert.match(shader,/const packed=await response.arrayBuffer\(\)/);
+});

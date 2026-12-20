@@ -157,7 +157,7 @@ const DASHBOARD_URL='./index.html#dashboard';
 const layers=[['Foundation','Hạ tầng · bảo mật · lưu trữ'],['AI Gateway','Provider · Free Only · quota'],['Agent Harness','Lập lịch · hàng đợi · runtime'],['Decision Center','Điều phối 12 AI Agent'],['Scientific Engines','7 bộ máy nghiên cứu'],['Editorial Office','Viết · phản biện · kiểm chứng'],['Publication','Báo cáo · trích dẫn · xuất bản']];
 const shell=document.getElementById('shell'),start=document.getElementById('start'),status=document.getElementById('status'),stage=document.getElementById('scene-space');
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)'),FALLBACK_EXIT_MS=1180;
-let selected=-1,hover=-1,leaving=false,navTimer=0,scene=null,lumen=null,descent=0,gaze=[-.22,0];
+let selected=-1,hover=-1,leaving=false,unloaded=false,navTimer=0,scene=null,lumen=null,descent=0,gaze=[-.22,0];
 const buttons=[];
 // Left to right in reading order: 01 Foundation … 07 Publication.
 layers.forEach((item,i)=>{
@@ -181,15 +181,15 @@ document.getElementById('start-explore')?.addEventListener('click',event=>{
  event.preventDefault();panel.scrollIntoView({behavior:motionPreference.matches?'auto':'smooth'});
 });
 window.addEventListener('pageshow',event=>{if(!event.persisted&&!leaving)return;clearTimeout(navTimer);leaving=false;start.disabled=false;shell.classList.remove('leaving');status.textContent='';delete stage.dataset.handoff;scene?.reset();lumen?.pause(false)});
-window.addEventListener('pagehide',event=>{if(!event.persisted){scene?.dispose();lumen?.dispose()}});
+window.addEventListener('pagehide',event=>{if(!event.persisted){unloaded=true;scene?.dispose();lumen?.dispose()}});
 // Import after the controls have been bound: slow/failing artwork cannot delay entry.
 import('./genesis-particles.mjs?v=lumen-2').then(({mountGenesis})=>{
- if(leaving)return;
+ if(leaving||unloaded)return;
  scene=mountGenesis({canvas:document.getElementById('scene'),stage,figure:document.getElementById('lumen-figure'),panel:document.getElementById('lumen'),poster:document.getElementById('genesis-poster'),loading:document.getElementById('genesis-loading'),onStatus:message=>{if(!leaving&&selected<0)status.textContent=message;lumen?.refresh()}});
  scene.descent(descent,...gaze);if(selected>=0)scene.select(selected);if(hover>=0)scene.hover(hover);
 }).catch(()=>{stage.dataset.genesis='poster';document.getElementById('genesis-loading').hidden=true;});
 import('./start-lumen.mjs?v=lumen-2').then(({mountLumen})=>{
- if(leaving)return;
+ if(leaving||unloaded)return;
  lumen=mountLumen({canvas:document.getElementById('lumen-canvas'),stage,panel:document.getElementById('lumen'),box:document.getElementById('lumen-figure'),
   core:()=>scene?.corePosition(),gpu:()=>scene?.isGPU()??false,onDescent:(value,yaw,pitch)=>{descent=value;gaze=[yaw,pitch];scene?.descent(value,yaw,pitch)}});
 }).catch(()=>{});
