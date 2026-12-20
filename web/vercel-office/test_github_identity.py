@@ -79,3 +79,26 @@ class TestGitHubIdentity(TestCase):
         self.assertEqual(failure_code(Exception(marker)), "github_login_failed")
         self.assertEqual(failure_code(IdentityProblem(marker)), "github_login_failed")
         self.assertEqual(failure_code(IdentityProblem({"private": marker})), "github_login_failed")
+
+
+    def test_callback_ignores_metadata_but_never_duplicate_or_missing_core_fields(self):
+        code = "fixture"
+        token = {"access_token":"fixture_oauth_token_never_used","token_type":"bearer","scope":""}
+        github = Mock(side_effect=[token, {"id":123456}])
+        self.assertEqual(finish(self.settings, {"code":[code],"state":[self.state],
+                               "platform_metadata":["a","b"],"redirect_uri":["https://ignored.invalid"]},
+                               self.intent,now=self.stamp,request=github), "123456")
+        self.assertEqual(github.call_args_list[0].kwargs["form"]["redirect_uri"], CALLBACK)
+        self.assertEqual(github.call_args_list[0].kwargs["form"]["code"], code)
+        for fields, result in [
+            ({"code":[code]}, "github_callback_missing"),
+            ({"code":[code], "state":[""]}, "github_callback_missing"),
+            ({"state":[self.state], "code":[code,code]}, "github_callback_duplicate"),
+            ({"state":[self.state,self.state], "code":[code]}, "github_callback_duplicate"),
+            ({"state":[self.state], "code":[code], "error":["access_denied"]}, "github_provider_denied"),
+        ]:
+            no_request=Mock()
+            with self.assertRaises(IdentityProblem) as rejected:
+                finish(self.settings,fields,self.intent,now=self.stamp,request=no_request)
+            self.assertEqual(failure_code(rejected.exception), result)
+            no_request.assert_not_called()

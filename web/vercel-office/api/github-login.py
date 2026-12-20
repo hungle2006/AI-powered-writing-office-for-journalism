@@ -25,7 +25,10 @@ class handler(BaseHTTPRequestHandler):
             return
         cloud.identity.set(self.headers.get("x-vercel-oidc-token","") or os.getenv("VERCEL_OIDC_TOKEN",""))
         try:
-            params=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=6)
+            raw_query=urlsplit(self.path).query
+            if len(raw_query)>4096:
+                raise IdentityProblem("github_callback_invalid")
+            params=parse_qs(raw_query,keep_blank_values=True,max_num_fields=16)
             if params == {"start":["1"]}:
                 if cloud.bridge("github_login_ready").get("ready") is not True:
                     return self.flow_redirect("/cloud.html?github_auth=unavailable")
