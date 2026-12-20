@@ -135,6 +135,11 @@ def _latex(text):
     return ''.join(substitutions.get(c, c) for c in text)
 
 
+def _bibtex(text):
+    # BibTeX delimits field values by raw brace depth; a backslash does not escape a brace.
+    return ''.join({'{': r'\textbraceleft{}', '}': r'\textbraceright{}'}.get(c) or _latex(c) for c in text)
+
+
 def _docx(lines):
     w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
     ET.register_namespace('w', w)
@@ -252,8 +257,8 @@ def render(pack, title, selected_ids, *, format, approved_sha256):
                     + '; source SHA256 ' + fact['sha256']
                     + '; independent bibliographic verification pending')
             records.append('@misc{' + fact['id'].replace('-', '') + ',\n'
-                           '  title = {' + _latex(fact['source'].replace('\n', ' ').replace('\r', ' ')) + '},\n'
-                           '  note = {' + _latex(note.replace('\n', ' ').replace('\r', ' ')) + '}\n}')
+                           '  title = {' + _bibtex(fact['source'].replace('\n', ' ').replace('\r', ' ')) + '},\n'
+                           '  note = {' + _bibtex(note.replace('\n', ' ').replace('\r', ' ')) + '}\n}')
         text = '% ' + NOTICE + '\n% Reviewed selection SHA256: ' + review['review_sha256'] + '\n\n' + '\n\n'.join(records) + '\n'
     else:
         # Escape HTML and Markdown syntax: source text cannot create active links,

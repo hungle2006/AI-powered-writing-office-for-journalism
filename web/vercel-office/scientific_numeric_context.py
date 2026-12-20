@@ -41,7 +41,9 @@ _COUNT_CONTINUATION = re.compile(
 def _cue_value(text, match, *, population):
     value = " ".join(match[1].casefold().split())
     if population:
-        return POPULATION_BY_FORM[value]
+        # re.I uses simple case matching (dotless ı matches i), but casefold()
+        # keeps such a spelling distinct: it is not an allowlisted label.
+        return POPULATION_BY_FORM.get(value)
     if not _COUNT_CONTINUATION.match(text, match.end()):
         return value
     return None
