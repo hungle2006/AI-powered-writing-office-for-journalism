@@ -343,8 +343,8 @@
     },
     {
       "path": "editor.mjs",
-      "size": 15722,
-      "sha1": "5ecd114ec16415dbc639e1e23495ee66c96088e2"
+      "size": 15843,
+      "sha1": "8f35738663d38f61c30bb26b0c6c82c9081c8a47"
     },
     {
       "path": "editorial-palette.css",
@@ -453,8 +453,8 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 9493,
-      "sha1": "ba3c2bbd94f36d5042200a137ff22ad6018cd128"
+      "size": 9818,
+      "sha1": "bacb6864dedcbd4a09507bc3fe68b87937dcd052"
     },
     {
       "path": "graphify.css",
@@ -568,8 +568,8 @@
     },
     {
       "path": "index.html",
-      "size": 28369,
-      "sha1": "6482a8b6d2f0a47f443f36207f5769652fb1de55"
+      "size": 28367,
+      "sha1": "6be6edb7b78de61752636cc07a48682533b2abf4"
     },
     {
       "path": "intelligence.css",

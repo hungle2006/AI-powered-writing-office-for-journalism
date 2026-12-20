@@ -229,6 +229,32 @@ try{
   }
   await page.close();
  }
+ for(const [width,height] of [[390,844],[1366,768]]){
+  const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+  try{
+   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for editor history QA'}));
+   await page.goto(origin+'/start.html');
+   await page.locator('#start').click();await page.waitForURL('**/index.html#dashboard');
+   await page.locator('#start-handoff').waitFor({state:'hidden'});
+   const entries=()=>page.evaluate(()=>history.length);
+   const before=await entries();
+   await page.locator('#dashboard-write').click();
+   await page.waitForURL('**/index.html#writing');
+   await page.locator('#writing-panel').waitFor();
+   assert.equal(await entries(),before+1);
+   await page.reload();await page.locator('#writing-panel').waitFor();
+   assert.equal(await entries(),before+1,'refresh must not add a history entry');
+   await page.goBack();await page.waitForURL('**/index.html#dashboard');
+   await page.locator('.dashboard-heading').waitFor();
+   await page.goForward();await page.waitForURL('**/index.html#writing');
+   await page.locator('#writing-panel').waitFor();
+   assert.equal(await entries(),before+1,'Back/Forward must not mirror history');
+   await page.goBack();await page.locator('.dashboard-heading').waitFor();
+   await page.goBack();await page.waitForURL('**/start.html');
+   await page.locator('#start').waitFor();
+   console.log('NAV_VIEW_HISTORY PASS '+JSON.stringify({width,height}));
+  }finally{await page.close()}
+ }
  for(const [width,height] of [[568,320],[844,390]]){
   const page=await browser.newPage({viewport:{width:height,height:width},reducedMotion:'reduce'});
   try{

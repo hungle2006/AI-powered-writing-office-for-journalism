@@ -109,12 +109,18 @@ polishText('.dashboard-heading h2','Hôm nay, bạn muốn viết gì?');
 polishText('.dashboard-heading>div>p:not(.eyebrow)','');
 polishText('.welcome-card>div>p','Phát triển ý tưởng cùng đội ngũ biên tập của bạn.');
 polishText('#scene-hint','Kéo để xoay · Cuộn để thu phóng');
+let restoringView=false;
 function selectRequestedView(){
  const view=location.hash.slice(1);
- if(view==='office')$('office-tab').click();
- else if(view==='writing')$('writing-tab').click();
- else if(view==='dashboard'||!view)$('dashboard-tab')?.click();
+ const tab=view==='office'?'office-tab':view==='writing'?'writing-tab':view==='dashboard'||!view?'dashboard-tab':null;
+ if(!tab)return;
+ // Direct links and browser history already own their entry; rendering must not add another.
+ restoringView=true;
+ try{$(tab)?.click()}finally{restoringView=false}
 }
+window.addEventListener('office-view-changed',({detail:view})=>{
+ if(!restoringView&&location.hash!=='#'+view)history.pushState(history.state,'','#'+view);
+});
 selectRequestedView();
 window.addEventListener('hashchange',selectRequestedView);
 
