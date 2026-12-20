@@ -127,6 +127,13 @@ try {
       assert.equal(remaining.length, 1, label + ' one new blank project');
       assert.ok(!remaining[0].startsWith('fixture-'));
       assert.equal(await page.locator('#editor-title').textContent(), 'Bản thảo mới');
+      await page.locator('#draft-edit').click();
+      await draft.waitFor();
+      assert.equal(await draft.inputValue(), '', label + ' blank Markdown fixture remains blank');
+      assert.ok(await draft.evaluate(node => {
+        const a = node.getBoundingClientRect(), b = node.closest('.paper').getBoundingClientRect();
+        return Math.abs(a.left-b.left) <= 2 && Math.abs(a.right-b.right) <= 2;
+      }), label + ' empty Markdown fills the same width as populated Markdown');
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   }

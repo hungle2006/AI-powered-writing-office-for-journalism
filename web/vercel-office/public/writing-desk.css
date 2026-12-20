@@ -302,6 +302,7 @@ html body.editorial-studio.studio-shell-v2 #writing-panel #draft-version-status 
 
 /* Markdown mode uses the draft panel's full measure, not a nested reading card. */
 html body.editorial-studio.studio-shell-v2 #writing-panel .editor-shell .draft-pane > .paper:has(#draft-edit-wrap:not([hidden])) {
+  display:block!important;
   padding:0!important;
   border:0!important;
   background:transparent!important;
@@ -309,6 +310,8 @@ html body.editorial-studio.studio-shell-v2 #writing-panel .editor-shell .draft-p
   overflow:visible!important;
 }
 html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane #draft-edit-wrap:not([hidden]) {
+  width:100%;
+  min-width:0;
   gap:6px!important;
 }
 html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane #draft-edit-wrap label {
