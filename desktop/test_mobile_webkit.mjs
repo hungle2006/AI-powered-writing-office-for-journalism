@@ -436,6 +436,7 @@ try{
     await page.goto(origin+'/#writing',{waitUntil:'load'});
     await page.locator('#writing-panel').waitFor({state:'visible'});
     assert.match(await page.locator('#writing-source-help').innerText(),/không mở liên kết/);
+    await page.getByRole('group',{name:'Nội dung chuẩn bị',exact:true}).getByRole('textbox',{name:'Chủ đề',exact:true}).waitFor({state:'visible'});
     assert.equal(await page.locator('#writing-panel .writing-kicker').count(),0);
     const polish=await page.evaluate(()=>{
      const css=id=>getComputedStyle(document.querySelector(id));
@@ -468,6 +469,7 @@ try{
     if(viewport.width<=1050)await paneNav.getByRole('button',{name:'Bản thảo',exact:true}).click();
     await page.locator('#draft-preview blockquote').waitFor({state:'visible'});
     assert.match(await page.locator('#draft-preview blockquote').innerText(),/\[S1\]/);
+    await page.getByRole('group',{name:'Bản thảo đọc',exact:true}).locator('blockquote').waitFor({state:'visible'});
     assert.equal(await page.locator('#export-draft-html').isDisabled(),true);
     assert.equal(await page.locator('#approve-draft').isVisible(),false);
     page.once('dialog',d=>d.accept());
@@ -488,6 +490,7 @@ try{
     if(viewport.width<=1050)assert.ok(fit.controls.every(h=>h>=44),JSON.stringify(fit));
     if(capture&&viewport.height>400)await page.screenshot({path:resolve(capture,`desk-${viewport.width}.png`)});
     await page.locator('#draft-edit').click();
+    await page.getByRole('group',{name:'Bản thảo đọc',exact:true}).waitFor({state:'hidden'});
     await page.locator('#draft').fill('# Nội dung đã sửa');
     assert.equal(await page.locator('#export-draft-html').isDisabled(),true);
     assert.equal(editorialRequests,1);
