@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r services/browser_worker/requirements.txt httpx==0.28.1
+      - run: python -m pip install -r services/browser_worker/requirements.txt -r services/browser_worker/requirements-modal.txt httpx==0.28.1
       - run: python -m unittest discover -s services/browser_worker -v
   isolated-image-smoke:
     runs-on: ubuntu-24.04
@@ -43,3 +43,26 @@ jobs:
             docker logs "$cid"
             exit 1
           fi
+
+  modal-fixture-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the pinned Modal fixture image without publishing
+        run: >-
+          docker build --platform linux/amd64
+          --file services/browser_worker/Dockerfile.modal-fixture
+          --tag office-modal-fixture:ci services/browser_worker
+      - name: Render fixed fixture with no network and no root
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt=$(docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            office-modal-fixture:ci)
+          test "$receipt" = '{"browser_closed":true,"fresh_context":true,"rendered":true}'
+          printf 'Fixture receipt: %s\n' "$receipt"
+          docker image inspect --format 'Local image ID: {{.Id}}; size: {{.Size}} bytes' office-modal-fixture:ci

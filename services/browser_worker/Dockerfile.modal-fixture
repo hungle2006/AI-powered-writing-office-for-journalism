@@ -1,0 +1,10 @@
+# Private fixed-fixture image (linux/amd64); never a live browsing service.
+FROM mcr.microsoft.com/playwright/python@sha256:3997517e73c4d17fe9cc805961a7f57ba104a01355a5d5d4981ea6e7f57c32b2
+WORKDIR /opt/office-fixture
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
+COPY requirements-fixture-image.txt ./
+RUN python -m pip install --disable-pip-version-check --no-cache-dir --only-binary :all: --require-hashes -r requirements-fixture-image.txt \
+    && python -m pip check
+COPY browser_fixture.py fixture_image_main.py ./
+USER 10001:10001
+CMD ["python","/opt/office-fixture/fixture_image_main.py"]

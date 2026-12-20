@@ -11,30 +11,37 @@ import {runtimeAction} from '../../backend/cloudflare/workflow-runtime.mjs';
 import {dispatch as cloudDispatch} from '../../backend/cloudflare/worker-google.mjs';
 import {vaultAction} from '../../backend/cloudflare/ai-vault.mjs';
 import {sha256} from '../../backend/cloudflare/workflow-background-model.mjs';
+import {authorizeBoundCloudDispatch,reserveCloudCapacity,setCloudResourcePaused,authorizePlannedAppwrite,refreshAppwriteBudget} from '../../backend/cloudflare/cloud-resource-budget.mjs';
+import {normalizeAppwriteObservation} from '../../services/cloud_resource_core/appwrite-observation.mjs';
+import {refreshBrowserRunBudget,recordBrowserRunCleanup} from '../../backend/cloudflare/browser-run-budget.mjs';
 
 assert.equal(process.argv.length, 3, 'Supply the isolated npm directory (see P1B_BACKGROUND_ACCEPTANCE.md)');
 const local = createRequire(resolve(process.argv[2], 'package.json'));
 assert.equal(local('miniflare/package.json').version, '5.20261208.1');
 const {Miniflare} = local('miniflare');
 const dir=fileURLToPath(new URL('../../backend/cloudflare',import.meta.url));
+const capacitySchema='migration-cloud-resource-budget.sql';
 const names=['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
  'migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
  'migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql',
  'migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-research-runner-claims.sql',
- 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql','migration-ncbi-pmc-lease.sql'];
-const statements=JSON.parse(execFileSync('python',['-c',`
+ 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql','migration-ncbi-pmc-lease.sql',
+ capacitySchema];
+const migrations=JSON.parse(execFileSync('python',['-c',`
 import json, sqlite3, sys
 from pathlib import Path
-out=[]
+out={}
 for path in sys.argv[1:]:
+    statements=[]
     stmt=''
     for line in Path(path).read_text().splitlines():
         if line.lstrip().startswith('--'): continue
         stmt += line + '\\n'
         if sqlite3.complete_statement(stmt):
-            out.append(' '.join(stmt.splitlines()))
+            statements.append(' '.join(stmt.splitlines()))
             stmt=''
     assert not stmt.strip(), path
+    out[Path(path).name]=statements
 print(json.dumps(out))
 `,...names.map(n=>dir+'/'+n)],{encoding:'utf8'}));
 const owner=randomUUID(),other=randomUUID(),project=randomUUID(),wid=randomUUID(),email='owner@example.invalid';
@@ -66,14 +73,273 @@ let mf;
 try{
  mf=startWorker();
  let db=await mf.getD1Database('DB');
- for(const sql of statements)await db.exec(sql);
+ for(const name of names)for(const sql of migrations[name])await db.exec(sql);
  const q=(s,...params)=>db.prepare(s).bind(...params).run();
+ // Exercise the staged helper through the actual local D1 API. These rows
+ // are synthetic, isolated, and do not configure any outbound adapter.
+ await q("INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,admission_paused) VALUES ('browser','browser_seconds',100,200,150,1,10,0,0), ('alternate','browser_seconds',100,200,150,1,10,0,0)");
+ const capacity={jobId:'a'.repeat(64),poolId:'browser',nodeId:'browser-one',unit:'browser_seconds',units:6};
+ const capOptions={enabled:true,now:120};
+ const outcomes=await Promise.all([
+     reserveCloudCapacity(db,capacity,capOptions),
+     reserveCloudCapacity(db,{...capacity,jobId:'b'.repeat(64),nodeId:'browser-two'},capOptions),
+ ]);
+ assert.deepEqual(outcomes.sort(),['held','reserved']);
+ const lostAck={
+     prepare:sql=>({bind:(...params)=>({async run(){
+         await q(sql,...params);
+         throw Error('fixture acknowledgement lost');
+     }})}),
+ };
+ const last={...capacity,jobId:'c'.repeat(64),units:4};
+ assert.equal(await reserveCloudCapacity(lostAck,last,capOptions),'unknown');
+ assert.equal(await reserveCloudCapacity(db,{...last,poolId:'alternate'},capOptions),'held');
+ assert.equal(await reserveCloudCapacity(db,{...last,jobId:'d'.repeat(64),units:1},capOptions),'held');
+ assert.equal((await db.prepare('SELECT SUM(units) AS units FROM cloud_resource_reservations').first()).units,10);
+ console.log('PASS staged shared cloud capacity on isolated Workerd D1: exact cap and no alternate dispatch after unknown');
+ const fakeAccount='a'.repeat(32), day=86400;
+ const proof={accountId:fakeAccount,plan:'workers_free',hardStopVerified:true,activeSessions:0,
+     observedAt:day+10,usedMillis:590001};
+ const refreshOpts={enabled:true,expectedAccount:fakeAccount,now:day+11};
+ const installed=await refreshBrowserRunBudget(db,proof,refreshOpts);
+ assert.equal(installed.status,'refreshed');
+ const req={...capacity,jobId:'e'.repeat(64),poolId:installed.poolId,units:8};
+ const next={...req,jobId:'f'.repeat(64),units:1};
+ assert.equal(await reserveCloudCapacity(db,req,{...refreshOpts,now:day+9}),'held');
+ assert.equal(await reserveCloudCapacity(db,req,refreshOpts),'held');
+ assert.equal(await setCloudResourcePaused(db,{poolId:installed.poolId,paused:false,expectedEpoch:0},refreshOpts),'resumed');
+ assert.equal(await reserveCloudCapacity(db,req,refreshOpts),'reserved');
+ const refreshed={...proof,observedAt:day+11,usedMillis:0};
+ assert.equal((await refreshBrowserRunBudget(db,refreshed,refreshOpts)).status,'refreshed');
+ assert.equal((await refreshBrowserRunBudget(db,proof,refreshOpts)).status,'held');
+ assert.equal(await reserveCloudCapacity(db,next,refreshOpts),'held');
+ const closure={accountId:fakeAccount,nodeId:req.nodeId,jobId:req.jobId,
+     status:'confirmed_closed',receiptSha256:'7'.repeat(64)};
+ assert.equal(await recordBrowserRunCleanup(db,{...closure,status:'unknown'},refreshOpts),'held');
+ assert.equal(await recordBrowserRunCleanup(db,closure,refreshOpts),'recorded');
+ assert.equal(await reserveCloudCapacity(db,next,{...refreshOpts,now:day+31}),'held');
+ const afterCooldown={...refreshOpts,now:day+32};
+ assert.equal(await reserveCloudCapacity(db,next,afterCooldown),'reserved');
+ assert.equal(await recordBrowserRunCleanup(db,{...closure,jobId:next.jobId},afterCooldown),'held');
+ assert.equal(await recordBrowserRunCleanup(db,{...closure,jobId:next.jobId,
+     receiptSha256:'8'.repeat(64)},afterCooldown),'recorded');
+ assert.equal(await reserveCloudCapacity(db,{...req,jobId:'1'.repeat(64),units:1},
+     {...refreshOpts,now:day+53}),'held');
+ const cutoff=day+86400, secondAccount='b'.repeat(32);
+ const nearReset={...refreshOpts,expectedAccount:secondAccount,now:cutoff-2};
+ const late=await refreshBrowserRunBudget(db,{...proof,accountId:secondAccount,
+     observedAt:cutoff-2,usedMillis:0},nearReset);
+ assert.equal(late.status,'refreshed');
+ assert.equal(await setCloudResourcePaused(db,{poolId:late.poolId,paused:false,expectedEpoch:0},nearReset),'resumed');
+ const lastSession={...req,jobId:'2'.repeat(64),poolId:late.poolId,units:2};
+ assert.equal(await reserveCloudCapacity(db,lastSession,nearReset),'held');
+ assert.equal(await reserveCloudCapacity(db,{...lastSession,units:1},nearReset),'reserved');
+ console.log('PASS Workerd D1 Browser Run: exclusive occupancy, verified cleanup, pace, proof clock and reset margin');
+
  const liveIndex=await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='workflow_background_live'").first();
  assert.equal(liveIndex.name,'workflow_background_live');
  await q('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)',owner,email,'fixture');
  await q('INSERT INTO users(id,email,password_hash) VALUES(?,?,?)',other,'other@example.invalid','fixture');
  await q('INSERT INTO office_google_accounts VALUES(?,?)',owner,'isolated-owner-fixture');
  await q("INSERT INTO projects(id,owner_id,payload) VALUES(?,?,'{}')",project,owner);
+ // Use the existing runtime to write the exact approval and lease for each
+ // synthetic task. The resource helper never installs or calls a provider.
+ await q("INSERT INTO cloud_resource_budget (pool_id,unit,window_start_s,window_end_s,proof_expires_s,hard_stop_verified,limit_units,proof_observed_s,admission_paused) VALUES ('synthetic-requests','requests',100,200,150,1,10,0,0)");
+ const parked=async (foreground=false,approveRoute=null)=>{
+     const workflowId=randomUUID(),requestId=randomUUID(),lease='6'.repeat(64);
+     const approvedPreview=approveRoute===null?null:await approveRoute(workflowId,requestId);
+     const inputSha256=approvedPreview===null?'5'.repeat(64):await sha256(approvedPreview);
+     const call=(action,params={},at=110)=>runtimeAction(db,env,owner,{
+         action:'ai_workflow_runtime_'+action,workflow_id:workflowId,...params,
+     },at);
+     await call('create',{project_id:project,project_revision:1,project_sha256:'a'.repeat(64),goal:'Isolated resource fixture',
+         priority:0,nodes:[{id:'stat',request_id:requestId,role:'leo',kind:'tool',tool:'statistics',
+             deps:[],parameters:{values:[2,4,6]},instruction:'',memory_ids:[],priority:0}]},100);
+     const prepared=await call('prepare',{task_id:'stat',version:1,input_sha256:inputSha256});
+     const exact={task_id:'stat',version:prepared.version,input_sha256:inputSha256};
+     await call('background_grant',{...exact,job_version:1,protocol:'office.harness-background.v1',free:true,consent:true});
+     assert.equal((await call(foreground?'claim':'background_claim',{...exact,phase:'computing',lease})).granted,true);
+     const claim={ownerId:owner,workflowId,taskId:'stat',requestId,version:prepared.version+1,lease,inputSha256};
+     return {call,approvedPreview,request:{poolId:'synthetic-requests',nodeId:'fixture-only',unit:'requests',units:1,
+         bindingSha256:'f1'.repeat(32),deadlineS:140,claim},
+         finish:()=>call('finish',{task_id:'stat',lease,state:'failed',result:{error:'fixture_no_dispatch'}},130)};
+ };
+ const fixed={enabled:true,clock:()=>120};
+ const current=await parked();
+ const bound=current.request;
+ for(const scope of [{ownerId:other},{version:bound.claim.version+1},{lease:'7'.repeat(64)},{inputSha256:'7'.repeat(64)}]){
+     assert.equal(await authorizeBoundCloudDispatch(db,{...bound,claim:{...bound.claim,...scope}},fixed),'held');
+ }
+ const granted=await Promise.all(Array.from({length:8},()=>authorizeBoundCloudDispatch(db,bound,fixed)));
+ assert.deepEqual(granted.sort(),['dispatch_granted',...Array(7).fill('held')]);
+ await current.finish();
+ const lostGrantAck={prepare:sql=>({bind:(...params)=>({
+     run:()=>q(sql,...params),
+     async first(){
+         await db.prepare(sql).bind(...params).first();
+         throw Error('fixture grant acknowledgement lost');
+     },
+ })})};
+ const ambiguous=await parked();
+ assert.equal(await authorizeBoundCloudDispatch(lostGrantAck,ambiguous.request,fixed),'unknown');
+ assert.equal(await authorizeBoundCloudDispatch(db,ambiguous.request,fixed),'held');
+ assert.equal(await authorizeBoundCloudDispatch(db,{...ambiguous.request,poolId:'alternate'},fixed),'held');
+ await ambiguous.finish();
+ const ended=await parked();
+ const timed=[120,121,140];
+ assert.equal(await authorizeBoundCloudDispatch(db,ended.request,{enabled:true,clock:()=>timed.shift()}),'held');
+ assert.equal(await authorizeBoundCloudDispatch(db,ended.request,fixed),'held');
+ await ended.finish();
+ const stale=await parked();
+ const cancelledAfterReservation={prepare:sql=>({bind:(...params)=>({
+     async run(){
+         const reply=await q(sql,...params);
+         await q("UPDATE ai_workflow_runtime_jobs SET control='cancelled' WHERE owner_id=? AND workflow_id=?",
+             owner,stale.request.claim.workflowId);
+         return reply;
+     },
+     first:()=>db.prepare(sql).bind(...params).first(),
+ })})};
+ assert.equal(await authorizeBoundCloudDispatch(cancelledAfterReservation,stale.request,fixed),'held');
+ await stale.finish();
+ const foreground=await parked(true);
+ assert.equal(await authorizeBoundCloudDispatch(db,foreground.request,fixed),'held');
+ await foreground.finish();
+ const slots=await db.prepare("SELECT COUNT(*) AS count, COUNT(dispatch_granted_at_s) AS consumed FROM cloud_resource_reservations WHERE pool_id='synthetic-requests'").first();
+ assert.deepEqual(slots,{count:4,consumed:3});
+ const stopped=await parked();
+ await q("UPDATE cloud_resource_budget SET limit_units=20 WHERE pool_id='synthetic-requests'");
+ const pauseNow={poolId:stopped.request.poolId,paused:true,expectedEpoch:0};
+ let reserveAck=false;
+ const pausedBetween={
+     prepare(sql) {const p=db.prepare(sql); if(reserveAck)return p;
+        return {bind(...params){return {async run(){
+            const r=await p.bind(...params).run();
+            reserveAck=true;
+            assert.equal(await setCloudResourcePaused(db,pauseNow,capOptions),'paused');
+            assert.equal(await setCloudResourcePaused(db,{...pauseNow,paused:false,expectedEpoch:1},capOptions),'resumed');
+            return r;
+        }}}};
+     },
+ };
+ assert.equal(await authorizeBoundCloudDispatch(pausedBetween,stopped.request,fixed),'held');
+ assert.equal(await authorizeBoundCloudDispatch(db,stopped.request,fixed),'held');
+ await stopped.finish();
+ console.log('PASS isolated Workerd D1: pool pause and resume block prior reservation without refund or replay');
+ console.log('PASS isolated Workerd D1: real Harness claim, exact scope, one grant, cancellation fence, no foreground grant or replay');
+ // Two distinct, canonical Harness leases (e.g. two Functions in one Free
+ // organization) compete for the same synthetic compute headroom.
+ const syntheticObservation={
+     organizationId:'fixture',
+     plan:{$id:'tier-0',price:0,requiresPaymentMethod:false,usagePerProject:false,executions:750000,GBHours:100},
+     aggregation:{
+         $id:'current',plan:'tier-0',from:new Date(100000).toISOString(),to:new Date(115000).toISOString(),
+         $updatedAt:new Date(116000).toISOString(),usageExecutions:749995,
+         resources:Object.entries({executions:749995,GBHours:99,executionsMBSeconds:11000,
+             buildsMBSeconds:12000,functionsExecutions:749995,functionsExecutionsMBSeconds:11000,
+             functionsBuildsMBSeconds:12000,videosEncodeMBSeconds:0,sandboxesMBSeconds:0})
+             .map(([resourceId,value])=>({resourceId,value})),
+     },
+ };
+ const observation=normalizeAppwriteObservation(syntheticObservation,{
+     expectedOrganizationId:'fixture',expectedAggregationId:'current',windowStartS:100,windowEndS:200,nowS:120,
+ });
+ assert.equal(observation.remainingExecutions,5);
+ const context={expectedOrganizationId:'fixture',expectedAggregationId:'current',
+     windowStartS:100,windowEndS:200,nowS:120};
+ const policy={organizationId:'fixture',maxExecutions:4,maxComputeMbSeconds:61440};
+ const verifiedBound={organizationId:'fixture',aggregationId:'current',windowStartS:100,windowEndS:200,
+     observedThroughS:observation.observedThroughS,validUntilS:149,hardStopVerified:true,meterUnitsVerified:true,
+     executionsUpper:749996,computeUpperMbSeconds:359938560};
+ const observeOnly={poolId:observation.poolId,paused:false,expectedEpoch:0};
+ assert.equal(await refreshAppwriteBudget(db,syntheticObservation,{enabled:true,context,policy}),'held');
+ assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'held');
+ assert.equal(await refreshAppwriteBudget(db,syntheticObservation,{enabled:true,context,policy,bound:verifiedBound}),'refreshed');
+ assert.equal(await refreshAppwriteBudget(db,syntheticObservation,{enabled:true,context,policy,bound:verifiedBound}),'held');
+ const stagedLimit=await db.prepare(`SELECT limit_units,compute_limit_mb_s,admission_paused
+     FROM cloud_resource_budget WHERE pool_id='appwrite-org-fixture'`).first();
+ assert.deepEqual(stagedLimit,{limit_units:4,compute_limit_mb_s:61440,admission_paused:1});
+ const trustedRoute={nodeId:'appwrite-01',accountScope:'fixture',functionId:'fixture-function',
+     deploymentId:'fixture-function-deployment',poolId:'appwrite-org-fixture',unit:'requests',units:1,maxDurationS:15};
+ const wrapRoute=(workflowId,requestId)=>JSON.stringify([owner,{schema:'office.harness.v1',kind:'tool',tool:'statistics',
+     workflow_id:workflowId,task_id:'stat',request_id:requestId,goal:'Thử Unicode 🧪',
+     execution_route:{schema:'office.appwrite-route.v1',node_id:trustedRoute.nodeId,pool_id:trustedRoute.poolId,
+         account_scope:trustedRoute.accountScope,function_id:trustedRoute.functionId,deployment_id:trustedRoute.deploymentId,
+         wire_sha256:'f1'.repeat(32),deadline_s:140,max_duration_s:trustedRoute.maxDurationS,unit:'requests',units:1}}]);
+ const toOperatorRequest=({request})=>({...request,poolId:trustedRoute.poolId,nodeId:trustedRoute.nodeId});
+ const lateCompute=await parked(false,wrapRoute);
+ const lateRequest=toOperatorRequest(lateCompute);
+ assert.equal(await authorizeBoundCloudDispatch(db,lateRequest,fixed),'held');
+ assert.equal(await setCloudResourcePaused(db,observeOnly,capOptions),'resumed');
+ {
+  const approved=trustedRoute, {nodeId,accountScope,poolId,deploymentId,functionId}=approved;
+  const health={accountScope,deploymentId,enabled:true,healthy:true,busy:false,observedAt:119000,validUntil:140000};
+  const proof2={accountScope,provider:'appwrite',unit:'requests',freeEntitled:true,hardStopVerified:true,
+      paused:false,observedAt:119000,validUntil:149000,resetAt:200000,remaining:4,computeRemainingMbSeconds:61440};
+  const planning={pins:{[nodeId]:{accountScope,deploymentId,poolId,functionId}},states:{[nodeId]:health},quotas:{[poolId]:proof2}};
+  // Delay only the acknowledgement of a real D1 grant, not the SQL write.
+  // The last fifteen floored seconds are not enough; the recorded grant is
+  // irreversible, so another attempt with the same claim must also hold.
+  let grantFinished=false;
+  const laggedDb={prepare(sql) {
+      const stmt=db.prepare(sql);
+      if (!sql.includes('SET dispatch_granted_at_s')) return stmt;
+      return {bind(...args) { return {async first() {
+          const row=await stmt.bind(...args).first();
+          assert.equal(row?.deadline_s,140);
+          grantFinished=true;
+          return row;
+      }}; }};
+  }};
+  const lateOptions={...fixed,planning,approved,approvedPreview:lateCompute.approvedPreview};
+  assert.equal(await authorizePlannedAppwrite(laggedDb,lateRequest,
+      {...lateOptions,clock:()=>grantFinished ? 125 : 120}),'held');
+  assert.equal(grantFinished,true);
+  assert.equal(await authorizePlannedAppwrite(db,lateRequest,lateOptions),'held');
+  console.log('PASS Appwrite late D1 acknowledgement burns one reservation and grants no dispatch');
+  await lateCompute.finish();
+  const firstCompute=await parked(false,wrapRoute), secondCompute=await parked(false,wrapRoute);
+  const operatorRequests=[firstCompute,secondCompute].map(toOperatorRequest);
+  const boundOptions={...fixed,planning,approved,approvedPreview:firstCompute.approvedPreview};
+  let unexpectedD1=0;
+  const noD1={prepare(){unexpectedD1++;throw Error('ineligible route touched D1')}};
+  for(const [request,options] of [
+      [operatorRequests[0],{...boundOptions,approvedPreview:undefined}],
+      [operatorRequests[0],{...boundOptions,approvedPreview:secondCompute.approvedPreview}],
+      [operatorRequests[0],{...boundOptions,approvedPreview:firstCompute.approvedPreview.replace('Thử','Edited')}],
+      [operatorRequests[0],{...boundOptions,approved:{...approved,deploymentId:'new-deployment'}}],
+      [operatorRequests[0],{...boundOptions,approved:{...approved,functionId:'different-function'},
+         planning:{...planning,pins:{[nodeId]:{...planning.pins[nodeId],functionId:'different-function'}}}}],
+      [{...operatorRequests[0],bindingSha256:'8'.repeat(64)},boundOptions],
+      [{...operatorRequests[0],deadlineS:141},boundOptions],
+      [operatorRequests[0],{...boundOptions,approved:{...approved,maxDurationS:16}}],
+      // Fifteen seconds on the floored clock is not a full fifteen-second budget.
+      [operatorRequests[0],{...boundOptions,clock:()=>125}],
+      [operatorRequests[0],{...boundOptions,planning:{...planning,states:{[nodeId]:{...health,validUntil:135999}}}}],
+      [operatorRequests[0],{...boundOptions,planning:{...planning,states:{[nodeId]:{...health,validUntil:120000}}}}],
+      [operatorRequests[0],{...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,accountScope:'other-org'}}}}],
+      [operatorRequests[0],{...boundOptions,planning:{...planning,quotas:{[poolId]:{...proof2,validUntil:120001}}}}],
+  ]){
+      assert.equal(await authorizePlannedAppwrite(noD1,request,options),'held');
+  }
+  assert.equal(await authorizeBoundCloudDispatch(noD1,operatorRequests[0],fixed),'held');
+  assert.equal(await authorizeBoundCloudDispatch(noD1,{...operatorRequests[0],poolId:'synthetic-requests'},fixed),'held');
+  assert.equal(unexpectedD1,0);
+  // Exact bytes without a matching owner grant or lease cannot write.
+  const forged={...operatorRequests[0],claim:{...operatorRequests[0].claim,lease:'8'.repeat(64)}};
+  assert.equal(await authorizePlannedAppwrite(db,forged,boundOptions),'held');
+  const computeGrants=await Promise.all(operatorRequests.map((request,i)=>authorizePlannedAppwrite(db,request,
+       {...boundOptions,approvedPreview:[firstCompute,secondCompute][i].approvedPreview})));
+  assert.deepEqual(computeGrants.sort(),['dispatch_granted','held']);
+  assert.equal(await authorizePlannedAppwrite(db,operatorRequests[0],boundOptions),'held');
+  await firstCompute.finish();
+  await secondCompute.finish();
+  console.log('PASS routed Appwrite admission: exact owner preview binds Function/deployment, wire bytes and deadline; no replay');
+ }
+ const computeLedger=await db.prepare(`SELECT SUM(units) AS executions,SUM(compute_mb_s) AS compute,COUNT(*) AS count
+     FROM cloud_resource_reservations WHERE pool_id='appwrite-org-fixture'`).first();
+ assert.deepEqual(computeLedger,{executions:2,compute:61440,count:2});
+ console.log('PASS isolated Workerd D1: Appwrite-shaped organization budget requires both verified meters and does not oversubscribe compute');
  let worker=await mf.getWorker();
  const pulse=async()=>assert.equal((await worker.scheduled({cron:'*/5 * * * *'})).outcome,'ok');
  await pulse(); assert.equal(deliveries.length,0);
@@ -258,9 +524,30 @@ try{
  assert.equal((await recovery('background_claim',unknownClaim)).granted,true);
  await recovery('control',{command:'pause',version:1},now+1);
 
+ // Reapplying the additive schema must retain used quota and replay fences,
+ // including while the serving Worker is rolled back without schema drops.
+ const retainedState=async database=>({
+  pools:(await database.prepare('SELECT * FROM cloud_resource_budget ORDER BY pool_id').all()).results,
+  reservations:(await database.prepare('SELECT * FROM cloud_resource_reservations ORDER BY job_id').all()).results,
+  nodes:(await database.prepare('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? ORDER BY task_id')
+   .bind(owner,recoveryId).all()).results,
+ });
+ const retained=await retainedState(db);
+ assert.ok(retained.pools.some(row=>row.pool_id==='appwrite-org-fixture'));
+ assert.ok(retained.reservations.some(row=>row.dispatch_granted_at_s!==null));
+ assert.ok(retained.reservations.some(row=>row.cleanup_receipt_sha256!==null));
+ assert.ok(retained.nodes.some(row=>row.task_id==='saved'&&row.result_json));
+ assert.ok(retained.nodes.some(row=>row.task_id==='unknown'&&row.lease===unknownClaim.lease));
+ for(let i=0;i<2;i++){
+  for(const sql of migrations[capacitySchema])await db.exec(sql);
+  assert.deepEqual(await retainedState(db),retained);
+ }
+
  await mf.dispose();
  mf=startWorker();
  db=await mf.getD1Database('DB');
+ assert.deepEqual(await retainedState(db),retained);
+ console.log('PASS existing quota, dispatch/cleanup receipts and workflow checkpoint survive additive migration replay and Worker restart');
  assert.deepEqual(await runnerClaim(secondToken),{claimed:false},'Worker restart must not lose the dispatch guard');
  assert.deepEqual((await journalCall('get',secondToken)).checkpoint,{...reopenedUnknown,dispatch_state:'run_known',upstream_run_id:42});
  assert.deepEqual(await recoverRunner(),{checkpoint:{dispatch_state:'run_known',upstream_run_id:42,

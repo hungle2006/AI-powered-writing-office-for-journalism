@@ -26,3 +26,34 @@ fresh context does not inherit page state, and closes Chromium. Health stays
 disabled and the browse endpoint returns HTTP 503 both before and after. This
 does not send an external request or validate a hosting provider, public
 exposure, sandboxing for live browsing, or billing.
+
+## Modal CPU commissioning (staged)
+
+`modal_browser_pair.py` defines two independent **private SDK Functions**:
+`office-browser-01/probe` and `office-browser-02/probe`, separate from
+Jeeves. Both run the same fixed inline research fixture that the isolated
+Docker smoke tests, including a clean second context and explicit browser
+shutdown. They have no URL or HTML parameter, no Web Function, no volume or
+secret mounted, no runtime egress, no platform API access from the container,
+and no pickle payload. They request CPU only, one disposable container per
+app, no warm instances, no retries, a 30-second startup/execution limit for
+each phase and a two-second idle scale-down window.
+
+The ordinary CI workflow imports the pinned Modal SDK **without credentials**.
+Its Docker test exercises the shared fixture inside a non-root,
+network-isolated container; that dedicated Docker test is distinct from
+Modal's remote runtime. Local exact-call test with Chromium installed:
+
+```sh
+OFFICE_TEST_CHROMIUM=1 python -m unittest discover -s services/browser_worker -p test_modal_browser_pair.py -v
+```
+
+No deployment workflow invokes these functions. Before deploying the first
+pair, verify the two credentials' workspace and rotation, same-workspace
+budget, runtime eligibility and conservative image build/cold-start cost.
+Only after separate verification use one guarded live synthetic probe and
+collect provider deployment/cleanup evidence. A fixed-fixture receipt is not
+a live web-reading receipt. These apps never handle a user URL, an access
+challenge, or a real research task, and the serving planner does not route
+tasks to them. Live retrieval needs its own approved network-isolation and
+quota path through the existing Harness.
