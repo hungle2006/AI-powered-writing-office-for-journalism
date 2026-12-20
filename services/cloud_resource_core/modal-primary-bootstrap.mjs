@@ -139,5 +139,5 @@ export function assessModalIndependentBootstrap({
         approval.observedS+MAX_AGE_S,identity.observedS+MAX_AGE_S,imageDeadline);
     if(validUntilS-nowS <= seconds) return hold('window_too_short');
     return {...result,validUntilS,poolId:'modal-workspace-'+target.workspaceId,crossWorkspaceFallback:false,
-        ...(pin.imageMode === 'prebuilt' ? {imageId:pin.imageId} : {})};
+        ...(pin.imageMode === 'prebuilt' ? {imageId:pin.imageId,environment:pin.environment,artifactSha256:pin.artifactSha256} : {})};
 }

@@ -113,7 +113,8 @@ test('315-second cold build holds; a verified prebuilt image is separately pinne
         prebuilt:{...fresh,workspaceId:pin.workspaceId,environment:pin.environment,imageId,
             artifactSha256:pin.artifactSha256,state:'ready',provisioningClosed:true,reuseWithoutBuildVerified:true}};
     assert.deepEqual(assessIndependent(reuse),{status:'preflight_only',nodeId:pin.nodeId,maxOutstanding:1,
-        validUntilS:400,bookCents:6,poolId:'modal-workspace-fixture-workspace',crossWorkspaceFallback:false,imageId});
+        validUntilS:400,bookCents:6,poolId:'modal-workspace-fixture-workspace',crossWorkspaceFallback:false,imageId,
+        environment:pin.environment,artifactSha256:pin.artifactSha256});
     for (const patch of [{imageId:'im-Another1234'},{workspaceId:'another-workspace'},{environment:'qa'},
         {artifactSha256:'a'.repeat(63)+'b'},{observedS:99,validUntilS:99},{state:'building'},
         {provisioningClosed:false},{reuseWithoutBuildVerified:false}])
