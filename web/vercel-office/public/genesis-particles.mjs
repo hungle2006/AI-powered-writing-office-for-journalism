@@ -1,5 +1,5 @@
-import {lumenTexture,LUMEN_SAMPLES,lumenFrame,lumenScroll} from './start-lumen.mjs?v=lumen-3';
-import {loadPortrait,PORTRAIT_NEUTRAL,PORTRAIT_ROWS,PORTRAIT_FRAMES} from './start-portrait.mjs';
+import {lumenTexture,LUMEN_SAMPLES,lumenFrame,lumenScroll} from './start-lumen.mjs?v=lumen-4';
+import {loadPortrait,portraitRig,PORTRAIT_NEUTRAL,PORTRAIT_ROWS,PORTRAIT_FRAMES} from './start-portrait.mjs';
 // AI Genesis Unified Field — continuous hand/core influence and braided energy connections.
 const MAX_PARTICLES=2359296, SOURCE_W=1672,SOURCE_H=941,SOURCE_ASPECT=SOURCE_W/SOURCE_H;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -106,6 +106,7 @@ uniform sampler2D uLumenTexture;
 uniform int uLumenCount;
 uniform sampler2D uPortraitAtlas,uPortraitRows;
 uniform float uPortraitTime,uPortraitReady;
+uniform vec3 uFaceRig;
 uniform float uTime,uDpr,uDensity,uIntensity,uPulse,uExposure,uIntro,uExit,uFocus,uCount,uDescent;
 uniform sampler2D uNoaTexture;
 uniform int uNoaCount;
@@ -264,6 +265,11 @@ Bust bustPoint(uint ident,float seed){
  vec4 ca=portraitPixel(a,uvA),cb=portraitPixel(b,uvB);
  vec4 tex=mix(ca,cb,t);
  vec2 uv=mix(uvA,uvB,t);
+ float q=clamp((uv.x-uFaceRig.x)/uFaceRig.z,-1.,1.);
+ float z=.135*sqrt(max(0.,1.-q*q)),v=uv.y-uFaceRig.y;
+ float weight=1.-smoothstep(.40,.59,uv.y),sp=sin(uGaze.y);
+ uv.x=uFaceRig.x+(uv.x-uFaceRig.x)*(1.+sp*v*.55*weight);
+ uv.y+=weight*(v*(cos(uGaze.y)-1.)+z*sp);
  vec2 p=vec2(uv.x*2.-1.,1.-2.*uv.y);
  // A subtle subpixel drift gives the image air while preserving the source anatomy.
  p+=vec2(sin(seed*89.+uTime*.45),cos(seed*127.+uTime*.52))*.0018;
@@ -646,7 +652,7 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
   program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);vao=gl.createVertexArray();gl.bindVertexArray(vao);
-  uniforms=Object.fromEntries(['uViewport','uRot','uFraming','uTrail[0]','uStageBox','uBustBox','uGaze','uLumenTexture','uLumenCount','uPortraitAtlas','uPortraitRows','uPortraitTime','uPortraitReady','uTime','uDpr','uDensity','uIntensity','uPulse','uExposure','uDescent','uIntro','uExit','uFocus','uCount','uNoaTexture','uNoaCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  uniforms=Object.fromEntries(['uViewport','uRot','uFraming','uTrail[0]','uStageBox','uBustBox','uGaze','uLumenTexture','uLumenCount','uPortraitAtlas','uPortraitRows','uPortraitTime','uPortraitReady','uFaceRig','uTime','uDpr','uDensity','uIntensity','uPulse','uExposure','uDescent','uIntro','uExit','uFocus','uCount','uNoaTexture','uNoaCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
   texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -738,7 +744,7 @@ export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=
   gl.uniform4f(uniforms.uBustBox,b.x*2/w-1,1-b.y*2/h,b.scale*2/w,b.scale*2/h);
   gl.uniform2f(uniforms.uGaze,...gaze);gl.uniform1i(uniforms.uLumenTexture,1);gl.uniform1i(uniforms.uLumenCount,LUMEN_SAMPLES);
   gl.uniform1i(uniforms.uPortraitAtlas,2);gl.uniform1i(uniforms.uPortraitRows,3);
-  uni('uPortraitTime',portraitTime);uni('uPortraitReady',portraitReady?1:0);
+  gl.uniform3f(uniforms.uFaceRig,...portraitRig(portraitTime));uni('uPortraitTime',portraitTime);uni('uPortraitReady',portraitReady?1:0);
   gl.uniform3f(uniforms.uFraming,framing.handFit,framing.handCenterY,evaFit);
   const artHeight=framing.handFit*canvas.height/dpr;
   const brightness=Math.min(1.15,Math.max(.24,Math.pow(artHeight/790,1.5)));

@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import {markEvaParticles,genesisFraming,exitPreludeMs,GENESIS_EVA_EXIT_MS} from '../web/vercel-office/public/genesis-particles.mjs';
 import {lumenPoints,lumenScroll,lumenGaze,lumenPose,lumenTexture,lumenFrame,LUMEN_SAMPLES} from '../web/vercel-office/public/start-lumen.mjs';
-import {portraitRows,portraitSample,scrubPortrait,PORTRAIT_NEUTRAL,PORTRAIT_FRAMES,PORTRAIT_ROWS} from '../web/vercel-office/public/start-portrait.mjs';
+import {portraitRows,portraitSample,portraitLookAt,portraitRig,portraitPitch,PORTRAIT_NEUTRAL,PORTRAIT_FRAMES,PORTRAIT_ROWS} from '../web/vercel-office/public/start-portrait.mjs';
+import {sceneDirection,mountStartNavigation} from '../web/vercel-office/public/start-navigation.mjs';
 import {noaPoints} from '../web/vercel-office/public/noa-point-data.mjs';
 const root=new URL('../web/vercel-office/public/',import.meta.url);
 const html=readFileSync(new URL('start.html',root),'utf8');
@@ -21,7 +22,7 @@ function fixture({reduced=false,storageError=false,scene=null}={}){
  const nav=[],handoff=[],timers=[];
  const context={fakeScene:scene,document:{getElementById:id=>els[id],createElement:()=>new Element()},window:new Element(),matchMedia:()=>({matches:reduced}),location:{assign:url=>nav.push(url)},sessionStorage:{setItem:(key,value)=>{if(storageError)throw Error('unavailable');handoff.push([key,value]);}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},Date,Promise};
  // Simulate an unresolved renderer import, e.g. a slow network: Start cannot depend on it.
- vm.runInNewContext(source.replace("import('./genesis-particles.mjs?v=lumen-3')",scene?"Promise.resolve({mountGenesis:()=>({descent(){},...fakeScene})})":"new Promise(()=>{})").replace("import('./start-lumen.mjs?v=lumen-3')","new Promise(()=>{})"),context);
+ vm.runInNewContext(source.replace("import('./genesis-particles.mjs?v=lumen-4')",scene?"Promise.resolve({mountGenesis:()=>({descent(){},...fakeScene})})":"new Promise(()=>{})").replace("import('./start-lumen.mjs?v=lumen-4')","new Promise(()=>{})").replace("import('./start-navigation.mjs?v=lumen-4')","new Promise(()=>{})"),context);
  return {els,nav,handoff,timers,context};
 }
 test('seven layers remain keyboard-accessible and toggle selection',()=>{
@@ -189,12 +190,36 @@ test('reference motion contains valid area-quantile silhouettes and varying pose
  assert.notDeepEqual(portraitSample(rows,0,.5,.15),portraitSample(rows,PORTRAIT_FRAMES-1,.5,.15));
  const atlas=readFileSync(new URL('lumen-portrait.webp',root));assert.equal(atlas.toString('ascii',8,12),'WEBP');
 });
-test('pointer delta scrubs forward, reverses, clamps and disables below 1024px',()=>{
- assert.equal(scrubPortrait(PORTRAIT_NEUTRAL,null,100,1440),PORTRAIT_NEUTRAL);
- assert.equal(scrubPortrait(.4,200,920,1440),.8);
- assert.equal(scrubPortrait(.8,920,200,1440),.4);
- assert.equal(scrubPortrait(.4,0,3200,1440),1);
- assert.equal(scrubPortrait(.4,3200,0,1440),0);
- assert.equal(scrubPortrait(.4,0,900,1023),.4);
+test('absolute viewport gaze follows both axes, with no movement-history drift',()=>{
+ const look=(x,y)=>portraitLookAt(x,y,1440,900,1080,250);
+ assert.equal(look(1080,250).time,PORTRAIT_NEUTRAL);
+ assert.equal(look(0,250).time,0);
+ assert.equal(look(1440,250).time,1);
+ assert.ok(look(100,50).yaw<-.4&&look(1400,850).yaw>.4);
+ assert.ok(look(100,50).pitch<-.2&&look(100,850).pitch>.2);
+ assert.equal(look(100,50).time,look(100,850).time);
+ assert.equal(portraitLookAt(0,0,600,800,300,200).time,PORTRAIT_NEUTRAL);
+ assert.match(html,/scene\?\.descent\(value,yaw,pitch,scrub\)/);
  assert.match(html,/lumen-particle-poster.webp/);assert.match(html,/@keyframes blink/);assert.match(html,/font-family:Inter/);
+});
+test('projected visor remains on the turning head, pitch leaves shoulders fixed',()=>{
+ for(let f=0;f<=1;f+=.05){
+  const rig=portraitRig(f),head=[rig[0],rig[1]],body=[.5,.8];
+  assert.ok(rig[2]>.13&&rig[2]<.2);
+  assert.ok(portraitPitch(head,-.36,rig)[1]<head[1]-.03);
+  assert.ok(portraitPitch(head,.36,rig)[1]>head[1]+.03);
+  assert.deepEqual(portraitPitch(body,.36,rig),body);
+ }
+ const shader=readFileSync(new URL('genesis-particles.mjs',root),'utf8');
+ assert.match(shader,/uniform vec3 uFaceRig/);assert.match(shader,/sin\(uGaze.y\)/);
+});
+test('one wheel gesture snaps only at the Genesis to office boundary',()=>{
+ assert.equal(sceneDirection(768,768,12),1);
+ assert.equal(sceneDirection(100,768,32),1);
+ assert.equal(sceneDirection(0,768,-20),-1);
+ assert.equal(sceneDirection(0,768,20),0);
+ assert.equal(sceneDirection(-100,768,-20),0);
+ assert.equal(sceneDirection(768,768,-20),0);
+ assert.equal(sceneDirection(768,768,1),0);
+ assert.match(html,/class="office-screen"/);
 });
