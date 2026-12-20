@@ -99,7 +99,7 @@ layout(location=3) in float aEva;
 uniform vec2 uViewport,uRot;
 uniform vec3 uFraming;
 uniform vec4 uTrail[4];
-uniform float uTime,uDpr,uDensity,uIntensity,uPulse,uExposure,uIntro,uExit,uFocus,uCount;
+uniform float uTime,uDpr,uDensity,uIntensity,uPulse,uExposure,uIntro,uExit,uFocus,uCount,uDescent;
 uniform sampler2D uNoaTexture;
 uniform int uNoaCount;
 out vec3 vColor;
@@ -376,6 +376,16 @@ void main(){
     if(stream>.5)opacity*=1.-ease5(.04,.35,uExit);
    }
  }
+ // On the scroll path, dissolve only the nucleus and scroll it downward.
+ // Lumen's matching specks pick up the flow; the two hands stay in frame.
+ if(uDescent>0.&&uExit<=0.){
+  float n=(aEva>0.||orbit||charge)?1.:0.;
+  if(stream>.5)n=smoothstep(.45,.95,progress);
+  if(silk)n=0.;
+  float fall=ease5(.05,.70,uDescent)*n;
+  p.y-=fall*(.23+.4*seed);
+  opacity*=1.-n*ease5(.10,.58,uDescent);
+ }
  mat3 camera=ry(uRot.x*(1.-noaBlend))*rx(uRot.y*(1.-noaBlend));
  vec3 v=camera*p;
  float ar=uViewport.x/uViewport.y;
@@ -460,7 +470,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
  const mobile=()=>innerWidth<=680||matchMedia('(pointer: coarse)').matches;
  let gl,program,vao,buffer,texture,uniforms,allocated=0,count=0,noaCount=0,sampler=null,assetLoading=false;
  let frame=0,last=0,drawAt=0,measureAt=0,frames=0,slow=0,visible=true,ready=false,disposed=false,exitAt=null,exitRequestedAt=null,exitIntro=0,staticExit=false;
- let intro=0,time=0,focus=-1,hover=-1,energy=0,target=[0,0],rotation=[0,0],trail=Array.from({length:4},()=>[0,0,0,0]),lastPointer=0,dpr=1;
+ let intro=0,time=0,focus=-1,hover=-1,energy=0,target=[0,0],rotation=[0,0],trail=Array.from({length:4},()=>[0,0,0,0]),lastPointer=0,dpr=1,descent=0;
  const trailData=new Float32Array(16);
  const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;last=drawAt=measureAt=frames=0;};
  const schedule=()=>{if(ready&&!disposed&&!document.hidden&&visible&&!frame)frame=requestAnimationFrame(draw)};
@@ -514,7 +524,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
   program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);vao=gl.createVertexArray();gl.bindVertexArray(vao);
-  uniforms=Object.fromEntries(['uViewport','uRot','uFraming','uTrail[0]','uTime','uDpr','uDensity','uIntensity','uPulse','uExposure','uIntro','uExit','uFocus','uCount','uNoaTexture','uNoaCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  uniforms=Object.fromEntries(['uViewport','uRot','uFraming','uTrail[0]','uTime','uDpr','uDensity','uIntensity','uPulse','uExposure','uDescent','uIntro','uExit','uFocus','uCount','uNoaTexture','uNoaCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
   texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -568,7 +578,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
   const artHeight=framing.handFit*canvas.height/dpr;
   const brightness=Math.min(1.15,Math.max(.24,Math.pow(artHeight/790,1.5)));
   uni('uTime',time);uni('uDpr',dpr);uni('uDensity',Math.min(1.85,Math.pow(ratio,.22)));uni('uExposure',Math.min(3,Math.pow(ratio,.64)*brightness));
-  uni('uIntensity',.85);uni('uPulse',energy);uni('uIntro',intro);uni('uExit',exiting);uni('uCount',count);uni('uFocus',hover>=0?hover:focus);
+  uni('uIntensity',.85);uni('uPulse',energy);uni('uDescent',exitRequestedAt===null?descent:0);uni('uIntro',intro);uni('uExit',exiting);uni('uCount',count);uni('uFocus',hover>=0?hover:focus);
   gl.uniform1i(uniforms.uNoaCount,noaCount);gl.uniform1i(uniforms.uNoaTexture,0);
   gl.drawArrays(gl.POINTS,0,count);
   poster.hidden=true;loading.hidden=true;
@@ -595,7 +605,11 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('WebGL context lost')});
  canvas.addEventListener('webglcontextrestored',()=>{try{if(sampler&&!disposed&&!staticExit&&!reduced.matches)initGPU()}catch(e){fallback(e);}});
  if(reduced.matches)fallback();else load();
- return {select(index){focus=index;energy=.75;schedule();},hover(index){hover=index;schedule();},exit(){
+ return {descent(value){descent=clamp(value,0,1);schedule();},corePosition(){
+  const r=stage.getBoundingClientRect();if(!r.width||!r.height)return null;
+  const f=genesisFraming(r.width/r.height,intro),scale=r.height*f.handFit*.5;
+  return {x:r.left+r.width*.5-.02*scale,y:r.top+r.height*.5-(.28-f.handCenterY)*scale,radius:scale*.51};
+ },select(index){focus=index;energy=.75;schedule();},hover(index){hover=index;schedule();},exit(){
   exitRequestedAt=performance.now();exitIntro=intro;target=[0,0];energy=0;
   if(!ready||!noaCount||!visible){staticExit=true;stop();stage.dataset.handoff='fallback';return 0;}
   const prelude=exitPreludeMs(intro);exitAt=exitRequestedAt+prelude;
