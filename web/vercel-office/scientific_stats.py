@@ -268,7 +268,8 @@ def analyze(data):
         if _paired_fit_needs_exact(x) or _paired_fit_needs_exact(y):
             fit_fields = _exact_paired_fit(x, y, method)
         else:
-            r = statistics.correlation(x, y)
+            # Rounding in the sums can push a perfect fit just past +/-1.
+            r = max(-1.0, min(1.0, statistics.correlation(x, y)))
             fit_fields = {"pearson_r": r}
             if method == "linear_regression":
                 fit = statistics.linear_regression(x, y)

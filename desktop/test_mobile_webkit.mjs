@@ -58,9 +58,11 @@ try{
     await floors.nth(1).press('Enter');
     assert.equal(await floors.nth(1).getAttribute('aria-pressed'),'false');
     await page.locator('#scene-space[data-genesis=poster]').waitFor();
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     const start=await page.evaluate(()=>{
      const hero=document.querySelector('.hero').getBoundingClientRect();
      const panel=document.querySelector('.architecture').getBoundingClientRect();
+     const lumen=document.querySelector('#lumen').getBoundingClientRect();
      return {
       overflow:document.documentElement.scrollWidth-innerWidth,
       desktopGap:panel.left-hero.right,
@@ -72,7 +74,8 @@ try{
       sceneLeft:document.querySelector('#scene-space').getBoundingClientRect().left,
       sceneRight:document.querySelector('#scene-space').getBoundingClientRect().right,
       heroRight:hero.right,panelLeft:panel.left,
-      heroBottom:hero.bottom, panelTop:panel.top,
+      heroTop:hero.top, heroBottom:hero.bottom, panelTop:panel.top,
+      lumenTop:lumen.top,lumenBottom:lumen.bottom,
       ledeTop:document.querySelector('.lede').getBoundingClientRect().top,
       renderer:window.__genesisDiagnostics?.renderer??'unavailable',
       particles:window.__genesisDiagnostics?.particles,
@@ -85,7 +88,8 @@ try{
     assert.equal(await page.locator('.hero .eyebrow,.hero .micro').count(),0,'no redundant hero labels');
     const undersized=await page.evaluate(()=>[...document.querySelectorAll('.arch-title span,.floor .num,.floor strong,.floor small,.stat span,.hint,.load-ring span')].filter(el=>el.getClientRects().length&&parseFloat(getComputedStyle(el).fontSize)<11).map(el=>el.textContent));
     assert.deepEqual(undersized,[],'functional typography must be at least 11px');
-    if(viewport.width<=680)assert.ok(start.heroBottom<=start.sceneTop && start.sceneBottom<=start.panelTop,'mobile Genesis fits between intro and architecture');
+    assert.ok(start.sceneBottom<=start.heroTop+1,'Genesis stays above, never over the headline');
+    assert.ok(start.heroBottom<=start.lumenTop+1&&start.lumenBottom<=start.panelTop+1,'Start, Lumen and the layer index have separate sections');
     if(viewport.width>=1024){
      assert.ok(start.sceneBottom<=start.ledeTop&&start.sceneBottom<=start.panelTop,'Genesis cannot cover the intro, Start or the layer strip');
     }
@@ -93,6 +97,11 @@ try{
     assert.equal(start.particles,0,'reduced motion does not allocate the particles');
     assert.equal(start.maxParticles,2359296);
     assert.ok(await page.locator('#genesis-poster').evaluate(el=>el.complete&&el.naturalWidth>0),'poster is loaded');
+    await page.locator('.scroll-cue').click();
+    assert.equal(new URL(page.url()).hash,'','scroll cue must not append a browser history entry');
+    await page.waitForFunction(()=>document.querySelector('#lumen')?.dataset.lumenProgress==='1.000');
+    assert.equal(await page.locator('#lumen').getAttribute('data-lumen-yaw'),'-0.090','reduced-motion portrait stays neutral');
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     let animated=false;
     if(viewport.width===1440){
      await page.emulateMedia({reducedMotion:'no-preference'});
@@ -162,7 +171,8 @@ try{
     assert.match(surfaceHierarchy.hero.image,/rgb\(27, 39, 64\)/,'neutral navy lower surface');
     assert.equal(surfaceHierarchy.primary.fill,'rgb(255, 255, 255)');
     assert.equal(surfaceHierarchy.primary.color,'rgb(20, 27, 40)');
-    assert.equal(surfaceHierarchy.secondary.fill,'rgb(20, 31, 51)');
+    assert.equal(surfaceHierarchy.secondary.fill,'rgba(0, 0, 0, 0)','secondary action is transparent with a hairline');
+    assert.equal(surfaceHierarchy.secondary.image,'none');
     assert.ok(surfaceHierarchy.date&&surfaceHierarchy.date.fill!==surfaceHierarchy.support.fill,'preserve distinct active date');
     assert.equal(await page.locator('.about-menu > .menu-card').isVisible(),false,'closed help content hidden');
     await page.locator('.about-menu > summary').click();

@@ -62,8 +62,8 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
   background:#26354E!important;color:#F1F5FF!important;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(button[aria-pressed=true],a[aria-current=page],a[aria-current=location],button[aria-current=page]):nth-child(n){
-  background:linear-gradient(145deg,#FFB69D,#FF9B7E)!important;color:#271A15!important;
-  border-color:#FFC2AA!important;box-shadow:none!important;
+  background:linear-gradient(145deg,#F1ABCF,#E58FB8)!important;color:#271A15!important;
+  border-color:#F3B6D6!important;box-shadow:none!important;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):focus-visible{
   outline:2px solid #70E1DC!important;outline-offset:1px!important;
@@ -153,7 +153,7 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
   content:none!important;display:none!important;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav.liquid-ready > :is(button[aria-pressed=true],a[aria-current=page],a[aria-current=location],button[aria-current=page]):nth-child(n){
-  background:transparent!important;border-color:transparent!important;color:#FFB69D!important;
+  background:transparent!important;border-color:transparent!important;color:#F1ABCF!important;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(a,button):nth-child(n) > .liquid-nav-icon{
   box-sizing:border-box!important;
@@ -184,7 +184,7 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
   grid-column:1!important;grid-row:3!important;justify-self:center!important;align-self:center!important;
   width:5px!important;height:5px!important;min-width:5px!important;min-height:5px!important;
   max-width:5px!important;max-height:5px!important;margin:0!important;padding:0!important;border:0!important;
-  border-radius:50%!important;background:#FF9B7E!important;transform:none!important;
+  border-radius:50%!important;background:#E58FB8!important;transform:none!important;
   visibility:hidden!important;pointer-events:none!important;
 }
 html body[data-office-palette] > header.office-global-header > #office-global-nav > :is(button[aria-pressed=true],a[aria-current=page],a[aria-current=location],button[aria-current=page]):nth-child(n) > .liquid-nav-dot{
@@ -192,7 +192,7 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
 }
 .liquid-nav-icon::before,.liquid-nav-icon::after{
   content:"";position:absolute;pointer-events:none;z-index:0;
-  background:#FF9B7E55;opacity:0;
+  background:#E58FB855;opacity:0;
 }
 .liquid-nav-icon::before{inset:-5px;border-radius:50%;transform:scale(.7)}
 .liquid-nav-icon::after{width:13px;height:23px;left:6.5px;top:20px;border-radius:20% 20% 65% 65%;transform-origin:top;transform:scaleY(0)}
@@ -271,11 +271,11 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
   line-height:1.15!important;white-space:normal!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready > :is(button[aria-pressed=true],a[aria-current=page],a[aria-current=location],button[aria-current=page]):nth-child(n){
-  background:linear-gradient(145deg,#ffb69d20,#ff9b7e0b)!important;
-  border-color:#ffb69d48!important;color:#FFB69D!important;box-shadow:none!important;
+  background:linear-gradient(145deg,#f1abcf20,#e58fb80b)!important;
+  border-color:#f1abcf48!important;color:#F1ABCF!important;box-shadow:none!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav:not(.liquid-ready) > :is(button[aria-pressed=true],a[aria-current=page],a[aria-current=location],button[aria-current=page]):nth-child(n){
-  background:#ffb69d24!important;border-color:#ffb69d48!important;color:#FFB69D!important;
+  background:#f1abcf24!important;border-color:#f1abcf48!important;color:#F1ABCF!important;
  }
 }
 @media(max-width:360px){
@@ -320,8 +320,8 @@ html body[data-office-palette] > header.office-global-header > #office-global-na
 }
 #office-global-nav > .liquid-nav-plate {
  display:none;position:absolute;inset:0 auto auto 0;z-index:0;
- box-sizing:border-box;border:1px solid #ffb69d48;border-radius:var(--nav-plate-radius,15px);
- background:linear-gradient(145deg,#ffb69d26,#ff9b7e10);pointer-events:none;
+ box-sizing:border-box;border:1px solid #f1abcf48;border-radius:var(--nav-plate-radius,15px);
+ background:linear-gradient(145deg,#f1abcf26,#e58fb810);pointer-events:none;
 }
 #office-global-nav[data-nav-plate] > .liquid-nav-plate {display:block}
 html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready[data-nav-plate] > :is(a,button) {

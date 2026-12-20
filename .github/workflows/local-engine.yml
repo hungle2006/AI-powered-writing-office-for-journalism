@@ -26,6 +26,7 @@ jobs:
       - run: PYTHONPATH=web/vercel-office python -m unittest discover -s services/ai/tests -v
       - run: python -m unittest discover -s web/vercel-office -p test_agent_registry.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_live_ai.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_live_ai_malformed.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_fixture_http.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_account_ai.py -v
       - uses: actions/setup-node@v4
@@ -45,8 +46,10 @@ jobs:
       - run: python -m unittest discover -s web/vercel-office -p test_device_gateway.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_cloud_routes.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_runtime.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_scientific_stats_review.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_knowledge.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_claim_review.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_citation_review_regressions.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_revision.py -v
       - run: node --test backend/cloudflare/workflow-revisions.test.mjs
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_numeric_context.py -v
@@ -82,7 +85,7 @@ jobs:
       - run: node --test web/vercel-office/test_harness_citation_review.mjs web/vercel-office/test_harness_quality.mjs
       - run: npm test
       - run: node --check web/vercel-office/public/app.mjs && node --check web/vercel-office/public/office-bootstrap.mjs && node --check web/vercel-office/public/editor.mjs
-      - run: node --test backend/cloudflare/workflow-runtime.test.mjs backend/cloudflare/background-model.test.mjs backend/ai-cloud/worker.test.mjs backend/ai-cloud/decision-analysis.test.mjs backend/cloudflare/ai-decisions.test.mjs backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs backend/cloudflare/ai-tasks.test.mjs backend/cloudflare/google-contract.test.mjs
+      - run: node --test backend/cloudflare/workflow-runtime.test.mjs backend/cloudflare/background-model.test.mjs backend/ai-cloud/worker.test.mjs backend/ai-cloud/decision-analysis.test.mjs backend/cloudflare/ai-decisions.test.mjs backend/cloudflare/oidc.test.mjs backend/cloudflare/ai-quota.test.mjs backend/cloudflare/devices.test.mjs backend/cloudflare/ai-tasks.test.mjs backend/cloudflare/google-contract.test.mjs backend/cloudflare/workflow-pause-resume.test.mjs
 
       - name: Exercise background grant controls in isolated workerd
         run: |

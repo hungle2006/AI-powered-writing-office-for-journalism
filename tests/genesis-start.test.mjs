@@ -3,7 +3,9 @@ import { inflateSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import {markEvaParticles,exitPreludeMs,GENESIS_EVA_EXIT_MS} from '../web/vercel-office/public/genesis-particles.mjs';
+import {markEvaParticles,genesisFraming,exitPreludeMs,GENESIS_EVA_EXIT_MS} from '../web/vercel-office/public/genesis-particles.mjs';
+import {lumenPoints,lumenScroll,lumenGaze,lumenPose} from '../web/vercel-office/public/start-lumen.mjs';
+import {noaPoints} from '../web/vercel-office/public/noa-point-data.mjs';
 const root=new URL('../web/vercel-office/public/',import.meta.url);
 const html=readFileSync(new URL('start.html',root),'utf8');
 const source=html.match(/<script type="module">([\s\S]+?)<\/script>/)[1];
@@ -14,11 +16,11 @@ function fixture({reduced=false,storageError=false,scene=null}={}){
   setAttribute(name,value){this.attrs[name]=value;}
   append(child){this.children.push(child);}
  }
- const els=Object.fromEntries(['shell','start','status','scene-space','floors','scene','genesis-poster','genesis-loading'].map(id=>[id,new Element()]));
+ const els=Object.fromEntries(['shell','start','status','scene-space','floors','scene','genesis-poster','genesis-loading','start-explore','lumen'].map(id=>[id,new Element()]));
  const nav=[],handoff=[],timers=[];
  const context={fakeScene:scene,document:{getElementById:id=>els[id],createElement:()=>new Element()},window:new Element(),matchMedia:()=>({matches:reduced}),location:{assign:url=>nav.push(url)},sessionStorage:{setItem:(key,value)=>{if(storageError)throw Error('unavailable');handoff.push([key,value]);}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},Date,Promise};
  // Simulate an unresolved renderer import, e.g. a slow network: Start cannot depend on it.
- vm.runInNewContext(source.replace("import('./genesis-particles.mjs')",scene?"Promise.resolve({mountGenesis:()=>fakeScene})":"new Promise(()=>{})"),context);
+ vm.runInNewContext(source.replace("import('./genesis-particles.mjs?v=lumen-1')",scene?"Promise.resolve({mountGenesis:()=>({descent(){},...fakeScene})})":"new Promise(()=>{})"),context);
  return {els,nav,handoff,timers,context};
 }
 test('seven layers remain keyboard-accessible and toggle selection',()=>{
@@ -64,4 +66,77 @@ test('core-only portrait indices exclude arms, energy filaments and decorative s
  }
  assert.equal(count,actual);assert.equal(mapped.size,7120,'even a lightweight tier can populate the entire EVA portrait');
  assert.equal(exitPreludeMs(9.4),0);assert.ok(exitPreludeMs(0)<=900);
+});
+
+
+test('Genesis keeps the opening hands and the assembled art inside their frame',()=>{
+ for(const aspect of [0.72,1,1.35,1.78,2.6,4.7,7.2]){
+  for(const [phase,halfWidth,halfHeight] of [[0,2.78,1.34],[9.4,2.14,1.16]]){
+   const frame=genesisFraming(aspect,phase);
+   assert.ok(halfWidth*frame.handFit/aspect<=.90001);
+   assert.ok(halfHeight*frame.handFit<=.90001);
+  }
+  const fits=[2,7.8,8.4,9,9.4].map(t=>genesisFraming(aspect,t).handFit);
+  assert.ok(fits.every((fit,i)=>i===0||fit>=fits[i-1]));
+ }
+});
+
+test('all EVA points fit the independent centered handoff projection',()=>{
+ const data=Buffer.from(noaPoints,'base64');
+ for(const aspect of [0.65,1,1.2,1.78,2.7,4.7,7.2]){
+  const fit=genesisFraming(aspect,9.4).portraitFit;
+  let xMin=1,xMax=-1;
+  for(let i=0;i<data.length;i+=5){
+   const x=(data[i]-128)/118*fit/aspect;
+   const y=(data[i+1]-128)/118*fit;
+   assert.ok(Math.abs(x)+.003*fit/aspect<.88);
+   assert.ok(Math.abs(y)+.003*fit<.88);
+   xMin=Math.min(xMin,x);xMax=Math.max(xMax,x);
+  }
+  assert.ok(Math.abs((xMin+xMax)/2)<.005);
+ }
+});
+
+
+test('Lumen is deterministic and each point stays finite in the bounded bust',()=>{
+ const points=lumenPoints(7200);
+ assert.deepEqual(points.slice(0,14),lumenPoints(14));
+ assert.equal(points.length,7200);
+ assert.ok(points.filter(p=>p.y>.35).length>1800);
+ assert.ok(points.filter(p=>p.y<-.5).length>1300);
+ assert.ok(points.every(p=>[p.x,p.y,p.z,p.nx,p.ny,p.nz,p.delay].every(Number.isFinite)
+  &&Math.abs(p.x)<.85&&p.y>=-1.20&&p.y<=1.05&&Math.abs(p.z)<.50&&p.delay<.28));
+});
+
+test('native scrolling drives a reversible and bounded descent without overshoot',()=>{
+ const h=800;
+ const route=[h*1.15,h*.95,h*.8,h*.5,h*.22,h*.16,0,-100].map(top=>lumenScroll(top,h));
+ assert.equal(route[0],0);assert.equal(route[1],0);assert.equal(route.at(-1),1);
+ assert.ok(route.every((v,i)=>i===0||v>=route[i-1]));
+ assert.notEqual(route[3],0);assert.notEqual(route[3],1);
+ assert.equal(lumenScroll(0,0),0);
+});
+
+test('Lumen follows both axes and the head turns more than the shoulders',()=>{
+ const box={left:200,top:100,width:500,height:400};
+ assert.deepEqual(lumenGaze(450,248,box),[0,0]);
+ const right=lumenGaze(1600,900,box),left=lumenGaze(-400,0,box);
+ assert.deepEqual(right,[.57,.24]);assert.ok(left[0]<-.5&&left[1]<0);
+ const face={x:0,y:.60,z:.30,nx:0,ny:0,nz:1},body={...face,y:-.65};
+ assert.ok(lumenPose(face,...right)[0]>.12);
+ assert.ok(lumenPose(face,...left)[0]<-.12);
+ assert.ok(Math.abs(lumenPose(body,...right)[0])<.04);
+});
+
+test('Explore scrolls inside Start history and keeps the normal modified link',()=>{
+ for(const reduced of [false,true]){
+  const {els,nav}=fixture({reduced});const scroll=[];let prevented=0;
+  els.lumen.scrollIntoView=options=>scroll.push(options.behavior);
+  const go=els['start-explore'].listeners.click;
+  go({button:0,preventDefault(){prevented++}});
+  go({button:0,ctrlKey:true,preventDefault(){prevented++}});
+  assert.deepEqual(scroll,[reduced?'auto':'smooth']);
+  assert.equal(prevented,1);
+  assert.deepEqual(nav,[]);
+ }
 });

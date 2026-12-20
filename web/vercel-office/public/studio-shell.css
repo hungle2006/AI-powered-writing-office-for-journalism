@@ -7,7 +7,11 @@
   --studio-content-wide: 1280px; --studio-content-narrow: 960px;
   --studio-bg: #101827; --studio-surface: #172438; --studio-raised: #223149;
   --studio-border: #455b76; --studio-ink: #f0f4fc; --studio-muted: #bfcee2;
-  --studio-accent: #ffad92; --studio-ink-on-accent: #2d1a17;
+  --studio-accent: #f1a9ce; --studio-accent-soft: #ffd0e4; --studio-accent-deep: #e58fb8;
+  --studio-ink-on-accent: #2a1421;
+  --studio-primary: #ffffff; --studio-primary-ink: #141b28; --studio-primary-hover: #e9eef7;
+  --studio-hairline: #e8eefc1f; --studio-hairline-strong: #e8eefc33;
+  --studio-success: #a6ece1; --studio-warning: #f2c879;
   --studio-focus: #8ce5df; --studio-danger: #ffb4b4;
   --studio-shadow: 0 12px 35px #080d1838; --studio-blur: 16px;
   --studio-text-sm: 12px; --studio-text-base: 14px;
@@ -59,7 +63,7 @@ html body.studio-shell-v2[data-office-palette] > header.office-global-header > :
 .studio-shell-v2 .office-global-header > :first-child > :is(.mark,.agent-mark,.cloud-mark,.brand-icon) { display: none !important; }
 .studio-shell-v2 .office-global-header > :first-child::before {
   content: ""; display: block; flex: 0 0 auto; width: 36px; height: 36px;
-  border: 1px solid #ffad9272; border-radius: var(--radius-md);
+  border: 1px solid #f1a9ce72; border-radius: var(--radius-md);
   background: #372c38 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffbea7' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='14' rx='2'/%3E%3Cpath d='M12 5v14M4 11h8'/%3E%3C/svg%3E") center / 22px no-repeat;
 }
 html body.studio-shell-v2[data-office-palette] > header.office-global-header > :first-child :is(.eyebrow,small) {
@@ -103,13 +107,18 @@ html body.studio-shell-v2 :is(a,button,summary,input,select,textarea,[tabindex])
   outline-offset: 3px !important;
 }
 .studio-shell-v2 :is([disabled],[aria-disabled="true"]) { cursor: not-allowed; }
+/* One white primary action per view. Powder pink is identity (where you are, what is selected), never a fill. */
 html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download a,.primary-link,.harness-primary,.primary):not([hidden]) {
-  background: var(--studio-accent) !important; color: var(--studio-ink-on-accent) !important;
-  border-color: var(--studio-accent) !important; border-radius: var(--radius-md);
-  min-height: var(--studio-control);
+  background: var(--studio-primary) !important; color: var(--studio-primary-ink) !important;
+  border-color: var(--studio-primary) !important; border-radius: var(--radius-md);
+  min-height: var(--studio-control); box-shadow: none !important; filter: none !important;
 }
-html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download a,.primary-link,.harness-primary,.primary):not([hidden]):hover:not(:disabled) { filter: brightness(1.06); }
-html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download a,.primary-link,.harness-primary,.primary):is(:disabled,[aria-disabled="true"]) { opacity: .65; }
+html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download a,.primary-link,.harness-primary,.primary):not([hidden]):hover:not(:disabled,[aria-disabled="true"]) {
+  background: var(--studio-primary-hover) !important; border-color: var(--studio-primary-hover) !important;
+}
+html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download a,.primary-link,.harness-primary,.primary):is(:disabled,[aria-disabled="true"]) {
+  opacity: .45; cursor: not-allowed;
+}
 @media (max-width: 1199px) {
   html body.studio-shell-v2[data-office-palette] > header.office-global-header {
     grid-template-columns: minmax(0, 1fr) var(--studio-status-slot) !important;

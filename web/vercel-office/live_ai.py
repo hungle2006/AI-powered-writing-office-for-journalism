@@ -254,7 +254,7 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
    if isinstance(cause,socket.gaierror):fail(504,"Không phân giải được địa chỉ Gemini; không tự gửi lại","dns_error")
    if isinstance(cause,ssl.SSLError):fail(504,"Không thiết lập được kết nối TLS với Gemini; không tự gửi lại","tls_error")
   fail(504,"Luồng Gemini gián đoạn; không tự gửi lại","transport_error",True)
- except (ValueError,TypeError,KeyError,IndexError):fail(502,"Phản hồi Gemini không đúng định dạng","invalid_response")
+ except (ValueError,TypeError,KeyError,IndexError,RecursionError):fail(502,"Phản hồi Gemini không đúng định dạng","invalid_response")
 def system_prompt(role):
  # Execution instructions can specialize a task without changing the versioned
  # semantic role-selection rubric consumed by the native Clef contract.
@@ -362,7 +362,7 @@ def call_provider(slot,key,role,task,mode,progress=None,*,step_deadline=None,ass
   kind="timeout" if isinstance(e.reason,(TimeoutError,socket.timeout)) else "transport_error"
   raise Problem(504,"Kết nối nhà cung cấp gián đoạn; không tự gửi lại",report(kind)) from None
  except (HTTPException,OSError):raise Problem(504,"Kết nối nhà cung cấp gián đoạn; không tự gửi lại",report("transport_error")) from None
- except (ValueError,TypeError,KeyError,IndexError):raise Problem(502,"Phản hồi model không đúng định dạng",report("invalid_response")) from None
+ except (ValueError,TypeError,KeyError,IndexError,RecursionError):raise Problem(502,"Phản hồi model không đúng định dạng",report("invalid_response")) from None
 def execute(data,env=os.environ,adapter=call_provider):
  if not isinstance(data,dict) or data.get("role") not in ROLES or data.get("mode") not in ("test","task"):raise Problem(400,"Yêu cầu không hợp lệ")
  if data.get("free") is not True:raise Problem(400,"Free Only bắt buộc ở bản này")

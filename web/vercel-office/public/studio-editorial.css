@@ -4,8 +4,8 @@ body.studio-shell-v2 {
   --editorial-quiet: #151f31;
   --editorial-raised: #1d2b41;
   --editorial-edge: #425672;
-  --editorial-mark: #ffad92;
-  --editorial-active: #ffc9b6;
+  --editorial-mark: var(--studio-accent, #f1a9ce);
+  --editorial-active: var(--studio-accent-soft, #ffd0e4);
   --editorial-status: #9ae8df;
 }
 
@@ -28,7 +28,7 @@ body.studio-shell-v2 {
 .studio-shell-v2 .editorial-shortcuts a:hover {border-color:#7187a6;background:var(--editorial-raised);}
 .studio-shell-v2 .editorial-shortcut-icon {
   display:grid;place-items:center;width:36px;height:36px;border-radius:var(--radius-sm);
-  background:#263650;color:var(--editorial-status);
+  background:transparent;color:var(--studio-muted);
 }
 .studio-shell-v2 .editorial-shortcut-icon svg {
   width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;
@@ -70,13 +70,10 @@ html body.studio-shell-v2.harness-studio .harness-steps [aria-pressed="true"],
 html body.studio-shell-v2.hybrid-workspace .desk-tabs [aria-selected="true"] {
   box-shadow:inset 0 -2px var(--editorial-mark);
 }
-html body.studio-shell-v2.harness-studio .harness-steps button > span {
-  color:var(--editorial-active)!important;
-}
 html body.studio-shell-v2.hybrid-workspace .desk-tabs [aria-selected="true"] {
-  color:#ffd3c4!important;
-  background:#2b2a3f!important;
-  border-color:#b67e77!important;
+  color:var(--studio-accent-soft,#ffd0e4)!important;
+  background:var(--studio-raised,#223149)!important;
+  border-color:transparent!important;
 }
 html body.studio-shell-v2.cloud-refined #auth.cloud-entry .cloud-entry-form {
   border-inline-start:1px solid var(--editorial-edge);
@@ -111,9 +108,9 @@ html body.studio-shell-v2 .download-shell #downloads-auth {
   .studio-shell-v2 .editorial-shortcuts a {transition:none;}
 }
 
-/* Coral is reserved for the next action; quiet teal identifies information. */
+/* Powder pink marks identity; quiet teal identifies information. */
 html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .hero-label {
-  color:#ffd3c4!important;background:#ffad9218!important;border-color:#ffad9266!important;
+  color:#f7cce2!important;background:#f1a9ce18!important;border-color:#f1a9ce66!important;
 }
 html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .orbit-center {
   border-color:#93ded094!important;border-inline-start-color:#93ded03d!important;
@@ -123,8 +120,8 @@ html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .orbit-cen
   color:var(--editorial-status)!important;
 }
 html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] .calendar-week .is-today {
-  background:#2b535b!important;color:#d4fff8!important;
-  box-shadow:inset 0 0 0 1px #80cfbd!important;
+  background:#f1a9ce1a!important;color:var(--studio-accent-soft,#ffd0e4)!important;
+  box-shadow:inset 0 0 0 1px #f1a9ce59!important;
 }
 
 /* Mobile promotes the main CTA and metrics with explicit flex order. Keep

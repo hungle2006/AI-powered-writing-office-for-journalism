@@ -6,7 +6,7 @@ function clear(){facts=[];selected.clear();invalidate();$('ev-list').replaceChil
 $('ev-file').addEventListener('change',async e=>{
  const current=++generation;clear();const file=e.target.files[0];if(!file)return;
  try{if(file.size>500000)throw Error('Giới hạn 500 KB');const next=validatePack(JSON.parse(await file.text()));if(current!==generation)return;facts=next;
- for(const f of facts){const label=document.createElement('label'),cb=document.createElement('input'),text=document.createElement('span');cb.type='checkbox';cb.addEventListener('change',()=>{cb.checked?selected.add(f.id):selected.delete(f.id);invalidate()});text.textContent=f.value+' — '+f.source+' · '+f.location;label.append(cb,text);$('ev-list').append(label)}
+ for(const f of facts){const label=document.createElement('label'),cb=document.createElement('input'),text=document.createElement('span'),value=document.createElement('span'),meta=document.createElement('small');cb.type='checkbox';cb.addEventListener('change',()=>{cb.checked?selected.add(f.id):selected.delete(f.id);invalidate()});text.className='ev-fact';value.textContent=f.value;meta.textContent=f.source+' · '+f.location;text.append(value,meta);label.append(cb,text);$('ev-list').append(label)}
  $('ev-status').textContent='Đã đọc '+facts.length+' bằng chứng. Chọn mục được phép sử dụng. SHA256 do tệp khai báo, chưa đối chiếu nguồn gốc.';
  }catch(err){if(current===generation)$('ev-status').textContent=err.message}
 });
@@ -19,13 +19,14 @@ $('ev-audit').addEventListener('click',()=>{
  const target=$('ev-audit-report');target.hidden=false;
  try{
   const a=auditCitations(facts,$('ev-audit-text').value.trim()||result,selected);
-  const lines=[a.matched?a.linked+' mã trỏ tới bằng chứng đã chọn.':'Không thấy mã [ev-…] hoặc [S1] để đối chiếu.'];
+  // Same text as before, one line per entry; issues and the method limit carry their own tone.
+  const lines=[[a.matched?a.linked+' mã trỏ tới bằng chứng đã chọn.':'Không thấy mã [ev-…] hoặc [S1] để đối chiếu.',a.matched?'':'ev-issue']];
   const reasons={not_selected:'Nguồn có trong gói nhưng chưa được chọn',unmapped_label:'Nhãn chưa gắn với một bằng chứng cụ thể',unknown:'Không tìm thấy mã này trong gói'};
-  for(const issue of a.issues)lines.push('Dòng '+issue.line+' · '+issue.id+': '+reasons[issue.reason]+'.');
-  if(a.omittedIssues)lines.push('Còn '+a.omittedIssues+' tham chiếu cần xem.');
-  for(const h of a.hits)lines.push('Dòng '+h.line+' · '+h.id+' → '+h.source+' · '+h.location);
-  if(a.unused)lines.push(a.unused+' bằng chứng đã chọn chưa được dẫn.');
-  lines.push('Chỉ đối chiếu mã: cần người biên tập đọc và đối chiếu nội dung với nguồn.');
-  target.textContent=lines.join('\n');
+  for(const issue of a.issues)lines.push(['Dòng '+issue.line+' · '+issue.id+': '+reasons[issue.reason]+'.','ev-issue']);
+  if(a.omittedIssues)lines.push(['Còn '+a.omittedIssues+' tham chiếu cần xem.','ev-issue']);
+  for(const h of a.hits)lines.push(['Dòng '+h.line+' · '+h.id+' → '+h.source+' · '+h.location,'']);
+  if(a.unused)lines.push([a.unused+' bằng chứng đã chọn chưa được dẫn.','ev-issue']);
+  lines.push(['Chỉ đối chiếu mã: cần người biên tập đọc và đối chiếu nội dung với nguồn.','ev-limit']);
+  target.replaceChildren(...lines.flatMap(([text,tone],i)=>{const line=document.createElement('span');line.textContent=text;if(tone)line.className=tone;return i?['\n',line]:[line]}));
  }catch(err){target.textContent=err.message}
 });

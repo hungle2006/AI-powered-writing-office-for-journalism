@@ -211,16 +211,17 @@ export async function runtimeAction(db,env,owner,d,now){
    const checkpoint=`(SELECT json_extract(e.value,'$.checkpoint_state') FROM json_each(events_json) e
      WHERE json_extract(e.value,'$.checkpoint_state') IN('completed','failed','retryable_error')
      ORDER BY e.key DESC LIMIT 1)`;
-   const recovered=`CASE WHEN ${pilot} THEN
-      CASE WHEN result_json IS NOT NULL THEN COALESCE(${checkpoint},
+   // A settled checkpoint (manual or background) resumes as its recorded outcome:
+   // a failure is never promoted to completed, nor stranded as paused.
+   const recovered=`CASE WHEN result_json IS NOT NULL THEN COALESCE(${checkpoint},
         CASE WHEN error_code IS NULL AND json_extract(result_json,'$.provider_outcome')='completed'
         THEN 'completed' ELSE 'retryable_error' END)
-      WHEN expires_at<=? THEN 'retryable_error' ELSE 'computing' END
-     WHEN json_extract(result_json,'$.provider_outcome')='completed' THEN 'completed' ELSE 'queued' END`;
+     WHEN ${pilot} THEN CASE WHEN expires_at<=? THEN 'retryable_error' ELSE 'computing' END
+     ELSE 'queued' END`;
    written=await db.batch([update,q(`UPDATE ai_workflow_runtime_nodes SET state=${recovered},version=version+1,updated_at=?,
       error_code=CASE WHEN (${pilot}) AND result_json IS NULL AND expires_at<=? THEN 'outcome_unknown' ELSE error_code END
       WHERE owner_id=? AND workflow_id=? AND state='paused'
-      AND (lease IS NULL OR json_extract(result_json,'$.provider_outcome')='completed' OR (${pilot}))
+      AND (lease IS NULL OR result_json IS NOT NULL OR (${pilot}))
       AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j
         WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id
         AND j.control='queued' AND j.version=?)`,now,now,now,owner,d.workflow_id,d.version+1)]);

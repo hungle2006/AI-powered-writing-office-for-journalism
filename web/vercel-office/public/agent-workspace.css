@@ -30,12 +30,12 @@ html body.agent-studio #workflow-panel {
 #workflow-panel[open]>summary::after,.workflow-advice[open]>summary::after {transform:rotate(225deg)}
 #workflow-panel[open]>.workflow-body {display:grid;gap:10px}
 .workflow-body>p {margin:0;font-size:12px}
-#workflow-status {background:#23444a6b;border:1px solid #67c8b055;border-radius:9px;padding:9px;color:var(--agent-flow)}
+#workflow-status {background:transparent;border:1px solid var(--agent-edge);border-radius:8px;padding:9px;color:var(--agent-strong)}
 .workflow-group {border:1px solid var(--agent-edge);border-radius:12px;padding:10px;min-width:0;display:grid;gap:8px}
 .workflow-group h3 {margin:0;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--agent-strong)}
 .workflow-group h3 span {
   display:inline-grid;place-items:center;min-width:25px;min-height:23px;border-radius:7px;
-  font-size:10px;font-variant-numeric:tabular-nums;color:var(--agent-flow);background:#6acfc12a;
+  font-size:12px;font-variant-numeric:tabular-nums;color:var(--agent-quiet);background:var(--agent-soft);
 }
 .workflow-group :is(textarea,select) {width:100%;min-width:0;min-height:44px}
 .workflow-group textarea {resize:vertical;padding:9px}
@@ -48,24 +48,24 @@ html body.agent-studio #workflow-panel {
 #workflow-panel button {min-height:44px;white-space:normal;max-width:100%;padding:7px 9px;font-size:12px}
 .workflow-roles {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,137px),1fr));gap:6px;min-width:0}
 .workflow-roles label {padding:8px;border:1px solid var(--agent-edge);border-radius:9px;background:var(--agent-soft);min-width:0}
-.workflow-roles label:has(input:checked) {border-color:#81ded08c;background:#2e5c624d}
+.workflow-roles label:has(input:checked) {border-color:#f1a9ce80;background:#f2b1d314}
 .workflow-roles label:focus-within {outline:2px solid var(--agent-flow);outline-offset:2px}
 .workflow-roles label>span {min-width:0;display:grid;gap:4px}
-.workflow-roles small,.workflow-stages small {font-size:11px;line-height:1.4;color:var(--agent-quiet);overflow-wrap:anywhere}
+.workflow-roles small,.workflow-stages small {font-size:12px;line-height:1.4;color:var(--agent-quiet);overflow-wrap:anywhere}
 .workflow-progress-box {display:grid;gap:4px;color:var(--agent-flow);font-size:12px;font-variant-numeric:tabular-nums}
 .workflow-progress-box progress {display:block;width:100%;height:7px;accent-color:var(--agent-flow)}
 .workflow-stages {counter-reset:flow-step;list-style:none;display:grid;gap:6px;margin:0;padding:0}
 .workflow-stages li {counter-increment:flow-step;position:relative;display:grid;gap:5px;min-width:0;padding:8px 8px 8px 35px;border:1px solid var(--agent-edge);border-radius:9px}
 .workflow-stages li::before {
   content:counter(flow-step,decimal-leading-zero);position:absolute;left:8px;top:8px;padding:3px 4px;
-  border-radius:5px;color:var(--agent-quiet);background:var(--agent-soft);font-size:10px;font-variant-numeric:tabular-nums;
+  border-radius:5px;color:var(--agent-quiet);background:var(--agent-soft);font-size:12px;line-height:1;font-variant-numeric:tabular-nums;
 }
 .workflow-stages li[data-state="completed"] {border-color:#77c8b07d}
 .workflow-stages li[data-state="completed"]::before {color:var(--agent-flow);background:#2861535e}
 .workflow-stages li:is([data-state="review"],[data-state="failed"],[data-state="paused"]) {border-color:#eaac776e}
 .workflow-stages li:is([data-state="review"],[data-state="failed"],[data-state="paused"])::before {color:var(--agent-amber)}
 #workflow-input {white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;margin:0;padding:10px;border:1px solid var(--agent-edge);border-radius:9px;background:#101a2d}
-#task-list .task-card-meta {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%;font-size:11px;color:var(--agent-quiet)}
+#task-list .task-card-meta {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%;font-size:12px;color:var(--agent-quiet)}
 #task-list .task-card-meta small {padding:3px 6px;background:#31445e;border-radius:5px}
 #task-list [data-task-state="completed"] small,#task-list [data-task-state="approved"] small {color:var(--agent-flow);background:#225044}
 #task-list :is([data-task-state="review"],[data-task-state="failed"],[data-task-state="revision_requested"]) small {color:var(--agent-amber);background:#523a35}
@@ -117,18 +117,13 @@ html body.agent-studio #workflow-panel {
 .agent-harness-entry p:empty{display:none}
 
 /* Compose and decision hierarchy; keep the existing Agent palette and controls. */
-body.agent-studio #agent-workspace {
-  --agent-coral:#ffb8aa;
-  --agent-coral-edge:#e68f824f;
-  --agent-coral-surface:#b75e5a1a;
-}
 #task-form :is(.agent-objective,.agent-assignee,.agent-connection-fields) {
   display:grid;gap:7px;min-width:0;
 }
 #task-form .agent-objective {
   padding:0;border:0;border-radius:0;background:transparent;
 }
-#task-form .agent-objective label {color:var(--agent-coral)!important;font-weight:700}
+#task-form .agent-objective label {color:var(--agent-strong)!important;font-weight:600}
 #task-form .agent-objective .field-counter {margin:0;justify-self:end}
 #task-form #handoff-note:empty {display:none}
 #task-form .agent-connection-options {
@@ -153,7 +148,6 @@ body.agent-studio #agent-workspace {
 .decision-method,.decision-history {
   min-width:0;padding:10px;border:1px solid var(--agent-edge);border-radius:10px;background:var(--agent-soft);
 }
-.decision-method:first-child {border-color:var(--agent-coral-edge);background:var(--agent-coral-surface)}
 .decision-method h4,.decision-history h4 {margin:0 0 5px;font-size:13px;color:var(--agent-strong)}
 .decision-method p {margin:0;color:var(--agent-quiet);padding:0;line-height:1.5}
 .decision-method .workflow-actions {margin-block:8px 0}
@@ -165,8 +159,8 @@ body.agent-studio #agent-workspace {
   padding:0 0 12px;margin-bottom:12px;border-bottom:1px solid var(--agent-edge);
 }
 .decision-result-heading>span {
-  display:inline-block;padding:3px 7px;margin-bottom:6px;border-radius:6px;color:var(--agent-coral);
-  background:var(--agent-coral-surface);font-size:10px;font-weight:700;letter-spacing:.075em;
+  display:inline-block;padding:3px 8px;margin-bottom:6px;border-radius:999px;color:var(--agent-quiet);
+  border:1px solid var(--agent-edge);background:transparent;font-size:12px;font-weight:600;letter-spacing:0;
 }
 .decision-result-heading h4 {margin:0 0 4px}
 .decision-result-heading p {margin:0;padding:0;color:var(--agent-quiet)}
@@ -198,7 +192,7 @@ html body.agent-studio[data-agent-auth="required"] .agent-shell > .agent-coordin
  width:min(100%,1120px);
  padding:clamp(16px,3vw,36px);
  border:1px solid var(--studio-border,#455b76);
- border-radius:var(--radius-xl,24px) var(--radius-xl,24px) 0 0;
+ border-radius:16px 16px 0 0;
  background:#131e31;
 }
 html body.agent-studio[data-agent-auth="required"] .agent-shell .agent-coordination-intro .coordination-nav { display:none; }
@@ -219,72 +213,66 @@ html body.agent-studio[data-agent-auth="required"] .agent-shell > #agent-auth:no
  overflow:visible;
  border:1px solid var(--studio-border,#455b76)!important;
  border-top:0!important;
- border-radius:0 0 var(--radius-xl,24px) var(--radius-xl,24px);
- box-shadow:var(--studio-shadow,0 12px 35px #080d1838);
+ border-radius:0 0 16px 16px;
+ box-shadow:none;
  background:#131e31!important;
 }
 html body.agent-studio #agent-auth .agent-access-card,
 html body.agent-studio #agent-auth .agent-mode-board {
  min-width:0;
- padding:clamp(16px,2.5vw,32px);
- border:1px solid #4a607c;
- border-radius:var(--radius-lg,16px);
+ padding:clamp(4px,1.5vw,16px);
+ border:0;
+ border-radius:0;
+ background:transparent!important;
 }
 html body.agent-studio #agent-auth .agent-access-card {
  justify-content:flex-start;
  gap:12px;
- background:linear-gradient(150deg,#2c293c,#172438 64%)!important;
- border-top:2px solid var(--studio-accent,#ffad92);
 }
 html body.agent-studio #agent-auth .agent-mode-board {
  display:grid;
  align-content:start;
- gap:12px;
- background:#101a2d;
+ gap:8px;
+ padding-inline-start:clamp(16px,2.5vw,32px);
+ border-inline-start:1px solid var(--studio-hairline-strong,#e8eefc33);
 }
-html body.agent-studio #agent-auth .entry-kicker {
- display:flex;align-items:center;gap:8px;
- margin:0;color:var(--studio-accent,#ffad92);
- font-weight:700;font-size:12px;letter-spacing:.09em;
+html body.agent-studio #agent-auth .agent-access-card h2 {
+ margin:0;color:#f0f4fc;font-size:clamp(20px,2.4vw,32px);line-height:1.2;
 }
-.entry-kicker > span {
- display:grid;place-items:center;width:26px;height:26px;
- border-radius:8px;background:#ffad9222;color:#ffc5b1;
+html body.agent-studio #agent-auth .agent-mode-board h2 {
+ margin:0;color:#f0f4fc;font-size:16px;line-height:1.35;
 }
-html body.agent-studio #agent-auth :is(.agent-access-card,.agent-mode-board) h2 {
- margin:0;color:#f0f4fc;font-size:clamp(21px,2.4vw,30px);line-height:1.18;
-}
-html body.agent-studio #agent-auth .agent-access-card > p:not(.entry-kicker) {
- color:var(--studio-muted,#bfcee2);font-size:14px;line-height:1.48;margin:0;
+html body.agent-studio #agent-auth .agent-access-card > p {
+ color:var(--studio-muted,#bfcee2);font-size:14px;line-height:1.5;margin:0;
 }
 html body.agent-studio #agent-auth .agent-access-card .google-link {
- width:min(100%,400px);min-height:50px;margin:2px 0 0;
+ width:min(100%,400px);min-height:48px;margin:4px 0 0;border-radius:12px;
 }
 html body.agent-studio #agent-auth .agent-access-card .auth-note {font-size:12px!important;}
 .agent-access-card .auth-note svg {flex:0 0 17px;}
 html body.agent-studio #agent-auth .agent-access-card .back-link {min-height:44px;}
-.agent-mode-list {list-style:none;margin:2px 0 0;padding:0;display:grid;gap:9px;}
+.agent-mode-list {list-style:none;margin:0;padding:0;display:grid;gap:0;}
 .agent-mode-list > li {
- min-width:0;border:1px solid #475c77;border-radius:12px;background:#1b2a41;
+ min-width:0;border:0;border-block-start:1px solid var(--studio-hairline,#e8eefc1f);border-radius:0;background:transparent;
 }
 .agent-mode-list > li:first-child,.agent-mode-list > li > a {
- display:grid;grid-template-columns:32px minmax(0,1fr) auto;
- align-items:center;gap:10px;padding:12px;
+ display:grid;grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;gap:12px;padding:12px 8px;
 }
-.agent-mode-list > li > a {border-radius:inherit;text-decoration:none;}
-.agent-mode-list > li > a:hover {background:#263954;}
-.entry-index {
- display:grid;place-items:center;width:32px;height:32px;
- border:1px solid #7388a3;border-radius:10px;color:#ffd1c1;font-size:12px;font-weight:700;
-}
-.entry-arrow {color:#a9e9e3;}
-.agent-mode-list h3 {margin:0 0 4px;color:#f0f4fc;font-size:15px;}
-.agent-mode-list p {margin:0;color:var(--studio-muted,#bfcee2);font-size:13px;line-height:1.4;}
+.agent-mode-list > li > a {border-radius:8px;text-decoration:none;}
+.agent-mode-list > li > a:hover {background:#ffffff0a;}
+.entry-arrow {color:var(--studio-muted,#bfcee2);}
+.agent-mode-list h3 {margin:0 0 4px;color:#f0f4fc;font-size:14px;font-weight:600;}
+.agent-mode-list p {margin:0;color:var(--studio-muted,#bfcee2);font-size:13px;line-height:1.45;}
 @media(max-width:800px) {
  html body.agent-studio .agent-heading {flex-wrap:wrap;gap:7px 12px;}
  html body.agent-studio .agent-status-group {max-width:100%;}
  html body.agent-studio[data-agent-auth="required"] .agent-shell > #agent-auth:not([hidden]) {
   grid-template-columns:minmax(0,1fr);
+ }
+ html body.agent-studio #agent-auth .agent-mode-board {
+  padding-inline-start:clamp(4px,1.5vw,16px);padding-block-start:20px;
+  border-inline-start:0;border-block-start:1px solid var(--studio-hairline-strong,#e8eefc33);
  }
 }
 
@@ -292,9 +280,8 @@ html body.agent-studio #agent-auth .agent-access-card .back-link {min-height:44p
  html body.agent-studio[data-agent-auth="required"] .agent-shell > .agent-coordination-intro {padding:12px 14px;}
  html body.agent-studio[data-agent-auth="required"] .agent-shell .agent-heading h1 {font-size:24px;margin-bottom:5px;}
  html body.agent-studio[data-agent-auth="required"] .agent-shell > #agent-auth:not([hidden]) {padding:12px;gap:12px;}
- html body.agent-studio #agent-auth .agent-access-card {gap:9px;padding:14px;}
- html body.agent-studio #agent-auth .agent-access-card .entry-kicker > span {width:20px;height:20px;}
- html body.agent-studio #agent-auth .agent-access-card > p:not(.entry-kicker) {font-size:13px;}
+ html body.agent-studio #agent-auth .agent-access-card {gap:10px;padding:4px;}
+ html body.agent-studio #agent-auth .agent-access-card > p {font-size:13px;}
 }
 
 /* In short landscape windows the global header + workspace intro may leave
