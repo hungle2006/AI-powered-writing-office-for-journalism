@@ -198,8 +198,8 @@
     },
     {
       "path": "cloud-google.mjs",
-      "size": 32047,
-      "sha1": "8256bb98fa957bb186a3622e1ec35cf65f98b62c"
+      "size": 33431,
+      "sha1": "4e11f291459475b8d690a828f10011a17f665a34"
     },
     {
       "path": "cloud-workspace-base.css",
@@ -224,7 +224,7 @@
     {
       "path": "cloud.html",
       "size": 29026,
-      "sha1": "1ae1c9906e587c9c17401d0ac3af5e8d06d9c898"
+      "sha1": "c78d9d272409d490da1db3190f02af1e3401052e"
     },
     {
       "path": "cloud.mjs",
@@ -368,13 +368,13 @@
     },
     {
       "path": "evidence-review.html",
-      "size": 3229,
-      "sha1": "3984a4a58a6701319e4070c6b38520e22c71f36e"
+      "size": 3228,
+      "sha1": "dcb351020a1a12fe20b7071254c94b79c3c8fda7"
     },
     {
       "path": "evidence-review.mjs",
-      "size": 5023,
-      "sha1": "be7136a7aa77cf83b709df84272d678df471dc4e"
+      "size": 5218,
+      "sha1": "6c5887efeb5dca1d2957b93666d99b78207fdc58"
     },
     {
       "path": "fonts/LICENSE-Newsreader.txt",

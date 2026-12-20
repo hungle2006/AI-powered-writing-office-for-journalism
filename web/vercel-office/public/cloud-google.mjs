@@ -21,15 +21,39 @@ workflowReturnLink.addEventListener('click',event=>{
 window.addEventListener('hashchange',()=>{captureWorkflowReturn();renderWorkflowReturn()});
 window.addEventListener('pageshow',event=>{if(event.persisted)renderWorkflowReturn()});
 
-async function api(action,data={}){
- const ownerAtRequest=sessionOwner;
- const r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...data})});
- if(r.status===401&&ownerAtRequest&&ownerAtRequest===sessionOwner&&action!=='status'&&action!=='logout'){
-  document.querySelector('.connection-bar').dataset.connected='unknown';
-  status('Chưa xác minh được phiên Cloud.'+(dirty?' Thay đổi chưa lưu vẫn ở trong tab này.':''));
+let connectionIssue='';
+const connectionBadge=()=>document.querySelector('.connection-bar');
+const currentOwnerRequest=(owner,action)=>Boolean(owner&&owner===sessionOwner&&action!=='status'&&action!=='logout');
+const readCloudActions=new Set(['status','get','list','search_live_status']);
+function connectionFailure(owner,action,message,uncertain,advise=uncertain){
+ const sameOwner=currentOwnerRequest(owner,action);
+ const next=advise&&action!=='status'
+  ?(readCloudActions.has(action)?' Kiểm tra lại khi có kết nối.':' Chưa xác minh được kết quả. Kiểm tra trạng thái trước khi thực hiện lại.')
+  :'';
+ const copy=message+next+(sameOwner&&dirty?' Thay đổi chưa lưu vẫn ở trong tab này.':'');
+ if(sameOwner){
+  if(uncertain)connectionBadge().dataset.connected='unknown';
+  connectionIssue=copy;status(copy);
  }
- let d;try{d=await r.json()}catch{throw Error('Chưa kết nối được Cloud. Vui lòng thử lại sau hoặc quay về bàn biên tập.')}
- if(!r.ok)throw Error(d.error||'Cloud lỗi');return d;
+ return Error(copy);
+}
+async function api(action,data={}){
+ const owner=sessionOwner;let r;
+ try{r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...data})})}
+ catch{throw connectionFailure(owner,action,'Không kết nối được Cloud.',true)}
+ if(r.status===401&&currentOwnerRequest(owner,action))
+  throw connectionFailure(owner,action,'Phiên Cloud không còn được xác thực. Hãy giữ lại nội dung chưa lưu trước khi tải lại.',true,false);
+ if(r.status===403&&currentOwnerRequest(owner,action))
+  throw connectionFailure(owner,action,'Thao tác này không được phép.',false);
+ if(r.status>=500)throw connectionFailure(owner,action,'Cloud chưa phản hồi ổn định.',true);
+ let d;try{d=await r.json()}catch{throw connectionFailure(owner,action,'Chưa xác minh được phản hồi từ Cloud.',true)}
+ if(!r.ok)throw Error(d.error||'Cloud lỗi');
+ if(currentOwnerRequest(owner,action)){
+  if(connectionBadge().dataset.connected==='unknown')connectionBadge().dataset.connected='true';
+  if(connectionIssue&&$('cloud-status').textContent===connectionIssue)status('Đã kết nối cloud');
+  connectionIssue='';
+ }
+ return d;
 }
 const nativeSearch=createNativeSearchPanel($,api,()=>busy);
 async function act(fn){if(busy)return;busy=true;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=true);controls();try{await fn()}catch(e){status(e.message)}finally{busy=false;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=false);controls()}}
