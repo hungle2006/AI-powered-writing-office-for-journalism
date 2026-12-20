@@ -24,6 +24,7 @@ let browser;try{
  assert.deepEqual(await page.locator('.nav-dock a').evaluateAll(els=>els.map(e=>e.getAttribute('href'))),['./intelligence.html','./harness.html','./agent.html','./graphify.html','./cloud.html']);
  assert.equal(await page.locator('.nav-dock a[aria-current=page]').textContent(),'Graphify');
  assert.equal(await page.locator('.brand').getAttribute('href'),'./index.html#dashboard');
+ assert.deepEqual(await page.evaluate(()=>{const css=s=>getComputedStyle(document.querySelector(s));return [css('#auth .primary').backgroundColor,css('#auth .primary').color,css('.nav-dock a[aria-current=page]').borderTopColor]}),['rgb(255, 255, 255)','rgb(20, 27, 40)','rgb(241, 169, 206)']);
  for(const width of [320,390,768,1024,1366]){
   await page.setViewportSize({width,height:900});
   const nav=await page.locator('.topbar-inner').evaluate(el=>{
@@ -41,6 +42,7 @@ let browser;try{
  mode='authenticated';await page.locator('#reload').click();await page.locator('#workspace').waitFor({state:'visible'});
  assert.equal(await page.locator('#selection-empty').isVisible(),true);
  assert.equal(await page.locator('#selection').isVisible(),false);
+ assert.match(await page.locator('#status').innerText(),/commit aaaaaaaaaaaa · tạo lúc 14\/12\/2026 12:00 UTC · Khớp/);
  const firstPage = await page.locator('.result strong').allTextContents();
  assert.equal(firstPage.length,8);
  const resultsBefore = await page.locator('#results').boundingBox();
@@ -91,6 +93,11 @@ let browser;try{
  await page.locator('#map .map-node').focus();
  await page.keyboard.press('Enter');
  assert.equal(await page.locator('#selected-name').innerText(),'Harness');
+ assert.equal(await page.locator('#trail').isVisible(),true);
+ assert.equal(await page.locator('#trail .trail-current').innerText(),'Harness');
+ await page.locator('#trail .trail-step').click();
+ assert.equal(await page.locator('#selected-name').innerText(),'Evidence');
+ assert.equal(await page.locator('#trail').isVisible(),false);
  await page.locator('#reset-search').click();
  await page.locator('#search').fill('Evidence');
  await page.locator('.result').click();
@@ -124,6 +131,19 @@ let browser;try{
  }
  await page.locator('.outgoing .map-more').click();
  assert.equal(await page.locator('#list-view').isVisible(),true);
+ assert.equal(await page.locator('[data-direction="→"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('.neighbor').count(),8);
+ assert.equal(await page.locator('#neighbor-pages').isVisible(),false);
+ await page.locator('[data-direction=""]').click();
+ assert.equal(await page.locator('#neighbor-count').innerText(),'Đang hiện 1–12 / 15 liên kết');
+ assert.equal(await page.locator('.neighbor').count(),12);
+ await page.locator('#next-neighbors').click();
+ assert.equal(await page.locator('.neighbor').count(),3);
+ assert.equal(await page.locator('#neighbor-count').innerText(),'Đang hiện 13–15 / 15 liên kết');
+ assert.equal(await page.locator('#next-neighbors').isDisabled(),true);
+ assert.equal(await page.locator('.neighbor').first().evaluate(e=>document.activeElement===e),true);
+ await page.locator('#prev-neighbors').click();
+ assert.equal(await page.locator('.neighbor').count(),12);
  await page.locator('.snapshot summary').click();
  assert.match(await page.locator('#freshness').innerText(),/Khớp/);
  for(const width of [320,390,768,1366]){

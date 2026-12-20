@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10182a">
   <title>Graphify · Bản đồ mã nguồn · AI Writing Office</title>
-  <link rel="stylesheet" href="./graphify.css?v=eva-portrait-1">
+  <link rel="stylesheet" href="./graphify.css?v=design-system-1">
 </head>
 <body>
 <a class="skip-link" href="#main">Đến nội dung chính</a>
@@ -74,17 +74,30 @@
           <a href="#search">Đến ô tìm kiếm <span aria-hidden="true">→</span></a>
         </div>
         <div id="selection" hidden>
-          <div class="selected-card"><p class="eyebrow">Đang xem</p><h3 id="selected-name"></h3><div id="selected"></div><a class="return-search" href="#search">↑ Về ô tìm kiếm</a></div>
+          <nav id="trail" class="trail" aria-label="Đường đã đi" hidden><span class="trail-label">Đường đã đi</span><ol id="trail-list"></ol></nav>
+          <div class="selected-card"><h3 id="selected-name"></h3><div id="selected"></div><a class="return-search" href="#search">↑ Về ô tìm kiếm</a></div>
           <div class="view-switch" role="group" aria-label="Cách xem liên kết">
             <button id="show-list" type="button" aria-pressed="true" aria-controls="list-view">Danh sách</button>
             <button id="show-map" type="button" aria-pressed="false" aria-controls="map-view">Sơ đồ</button>
           </div>
           <div id="list-view">
+            <div class="relation-tools">
+              <div class="direction-filter" role="group" aria-label="Chiều liên kết">
+                <button type="button" data-direction="" aria-pressed="true" aria-controls="neighbors">Tất cả <span class="filter-count"></span></button>
+                <button type="button" data-direction="→" aria-pressed="false" aria-controls="neighbors">Đi ra <span class="filter-count"></span></button>
+                <button type="button" data-direction="←" aria-pressed="false" aria-controls="neighbors">Đi vào <span class="filter-count"></span></button>
+              </div>
+              <p id="neighbor-count" class="muted" aria-live="polite"></p>
+            </div>
             <div id="neighbors" aria-label="Liên kết trực tiếp"></div>
-            <button id="more-neighbors" type="button" hidden>Xem thêm liên kết</button>
+            <nav id="neighbor-pages" class="result-pages" aria-label="Phân trang liên kết" hidden>
+              <button id="prev-neighbors" type="button" aria-label="Trang liên kết trước" aria-controls="neighbors"><span aria-hidden="true">‹</span> Trước</button>
+              <span id="neighbor-page" class="muted"></span>
+              <button id="next-neighbors" type="button" aria-label="Trang liên kết sau" aria-controls="neighbors">Sau <span aria-hidden="true">›</span></button>
+            </nav>
           </div>
           <div id="map-view" hidden>
-            <div class="map-intro"><div><p class="eyebrow">Quan hệ trực tiếp</p><h3>Bản đồ liên kết</h3></div><p>Chọn một thẻ để lần theo liên kết.</p></div>
+            <div class="map-intro"><div><h3>Bản đồ liên kết</h3></div><p>Chọn một thẻ để lần theo liên kết.</p></div>
             <div id="map" role="group" aria-label="Sơ đồ liên kết trực tiếp"></div>
             <div class="legend"><span><i></i>Trích xuất từ mã</span><span><i></i>Suy ra, cần đối chiếu</span></div>
             <p id="map-limit" class="muted"></p>
@@ -101,7 +114,7 @@
 
     <details class="panel disclosure snapshot">
       <summary>Thông tin bản đồ và tệp thay đổi</summary>
-      <div class="revision"><strong id="revision"></strong><span id="freshness"></span><a id="source" target="_blank" rel="noopener noreferrer">Xem commit ↗</a></div>
+      <div class="revision"><strong id="revision"></strong><span id="freshness"></span><span id="created"></span><a id="source" target="_blank" rel="noopener noreferrer">Xem commit ↗</a></div>
       <div class="metrics" id="metrics"></div>
       <h3>Tệp đổi so với commit cha</h3>
       <div id="changed"></div>
@@ -110,7 +123,7 @@
     </details>
   </div>
 </main>
-<script type="module" src="./graphify.mjs?v=graphify-pages-1"></script>
+<script type="module" src="./graphify.mjs?v=design-system-1"></script>
   <script type="module" src="./overview-noa.mjs?v=global-gaze-1"></script>
 </body>
 </html>

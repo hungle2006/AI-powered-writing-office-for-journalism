@@ -465,7 +465,7 @@ function render(){
   const target=n.kind==='model'?[n.input.route?.primary?.provider,n.input.route?.primary?.model].filter(Boolean).join(' / '):'';
   detail.append(deskElement('strong','',roleName(n.role)+' · '+deskAction(n,n.task_id)),
    deskElement('small','',deskDependencies(n.input,positions,peers)));
-  if(target)detail.append(deskElement('small','',target));
+  if(target)detail.append(deskElement('small','','Kết nối đã cấu hình: '+target));
   const deadline=backgroundWaiting?backgroundStartDeadline(n.background_expires_at):null;
   if(deadline)detail.append(deadline);
   if(n.error_code)detail.append(deskElement('small','hr-error-note',unknown?'Không tự gửi lại khi chưa biết kết quả.':'Mã trạng thái: '+n.error_code));
