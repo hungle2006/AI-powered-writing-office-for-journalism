@@ -47,6 +47,15 @@ if(compactShell){
     b.setAttribute('aria-controls',panes[name].id);b.addEventListener('click',()=>selectPane(name));nav.append(b);
   }
   compactShell.prepend(nav);selectPane('prepare');
+  const draftMenu=panes.draft.querySelector('.draft-menu');
+  mobile.addEventListener('change',event=>{
+    if(!event.matches||$('writing-panel').hidden||!draftMenu.open||compactShell.dataset.compactPane==='draft')return;
+    const focus=document.activeElement;
+    // Crossing into compact layout must not hide an open menu in use.
+    if(focus!==document.body&&!draftMenu.contains(focus))return;
+    selectPane('draft');
+    if(document.activeElement===document.body)draftMenu.querySelector('summary').focus();
+  });
   $('dashboard-write').addEventListener('click',()=>{selectPane('prepare');if(mobile.matches)$('topic').focus({preventScroll:true})});
   for(const link of document.querySelectorAll('[data-desk-target]'))link.addEventListener('click',event=>{
     if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;

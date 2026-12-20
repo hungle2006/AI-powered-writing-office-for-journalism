@@ -233,8 +233,8 @@
     },
     {
       "path": "dashboard-overview.css",
-      "size": 19409,
-      "sha1": "13769983e7ed56553755e0ab3875bf031ac47e11"
+      "size": 19829,
+      "sha1": "ef9487ebbc616a065a7c2706177b9881618f512c"
     },
     {
       "path": "details/atlas.glb",
@@ -373,8 +373,8 @@
     },
     {
       "path": "evidence-review.mjs",
-      "size": 3787,
-      "sha1": "2f70f44a9c4e81d8e959e59b6863ef54cac0a21a"
+      "size": 5023,
+      "sha1": "be7136a7aa77cf83b709df84272d678df471dc4e"
     },
     {
       "path": "fonts/LICENSE-Newsreader.txt",
@@ -453,23 +453,23 @@
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 8974,
-      "sha1": "7b7c36f9873222d4f7a78504b66643ac61f215cc"
+      "size": 9493,
+      "sha1": "ba3c2bbd94f36d5042200a137ff22ad6018cd128"
     },
     {
       "path": "graphify.css",
-      "size": 15835,
-      "sha1": "2d438ac5dcbda348ffe292c07d890ba3b152ccdc"
+      "size": 15932,
+      "sha1": "0e74ecfebf35d39d654c100686fe9da4a1776c70"
     },
     {
       "path": "graphify.html",
-      "size": 10560,
-      "sha1": "db642423ad8910a0755c2708413364eb6046b89a"
+      "size": 10558,
+      "sha1": "89c4f03de13721fea178dff944c507d10917b350"
     },
     {
       "path": "graphify.mjs",
-      "size": 19669,
-      "sha1": "7cd08199601116637e5ed11de0df953d4195c6df"
+      "size": 19706,
+      "sha1": "ab41293ef21d79ad7c5b8c123fc16e81195129fe"
     },
     {
       "path": "harness-citation-review.mjs",
@@ -808,8 +808,8 @@
     },
     {
       "path": "studio-ui.mjs",
-      "size": 6155,
-      "sha1": "12bfe72c1fd54e6e28f4a52af297921542c78814"
+      "size": 6350,
+      "sha1": "55efb2990ed9ee0e9028d6089a8268648938c60e"
     },
     {
       "path": "style.css",

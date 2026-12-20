@@ -229,4 +229,36 @@ try{
   }
   await page.close();
  }
+ for(const [width,height] of [[568,320],[844,390]]){
+  const page=await browser.newPage({viewport:{width:height,height:width},reducedMotion:'reduce'});
+  try{
+   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for disclosure QA'}));
+   await page.goto(origin+'/index.html#dashboard');
+   const trigger=page.locator('.about-menu > summary');
+   const menu=page.locator('.about-menu > .menu-card');
+   const source=menu.locator('a');
+   await trigger.focus();await page.keyboard.press('Enter');await menu.waitFor();
+   await page.setViewportSize({width,height});
+   const before=await menu.evaluate(el=>{
+    const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+    return {x:r.x+r.width/2,y:r.y+Math.min(30,r.height/2),gap:innerHeight-r.bottom,windowY:scrollY,
+     hasScroll:el.scrollHeight>el.clientHeight,overflow:style.overflowY,scrollbar:style.scrollbarWidth};
+   });
+   assert.ok(before.gap>=8, 'About disclosure exits the viewport: '+JSON.stringify(before));
+   assert.equal(before.overflow,'auto');assert.notEqual(before.scrollbar,'none');assert.equal(before.hasScroll,true);
+   await page.mouse.move(before.x,before.y);await page.mouse.wheel(0,80);
+   await page.waitForFunction(()=>document.querySelector('.about-menu > .menu-card').scrollTop>0);
+   await page.keyboard.press('Tab');
+   const reached=await source.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return {focused:document.activeElement===el,hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),windowY:scrollY};
+   });
+   assert.deepEqual(reached,{focused:true,hit:true,windowY:before.windowY},'About link must be reachable without scrolling the page');
+   await page.keyboard.press('Escape');await menu.waitFor({state:'hidden'});
+   assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+   await trigger.click();await menu.waitFor();
+   await page.mouse.click(6,height-12);await menu.waitFor({state:'hidden'});
+   console.log('NAV_ABOUT_LANDSCAPE PASS '+JSON.stringify({width,height,gap:before.gap,windowY:reached.windowY}));
+  }finally{await page.close()}
+ }
 }finally{await browser?.close();await new Promise(r=>server.close(r))}

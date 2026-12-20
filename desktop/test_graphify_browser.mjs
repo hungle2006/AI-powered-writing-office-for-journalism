@@ -14,7 +14,7 @@ snapshot.edges.push([2,3,'EXTRACTED','calls']); // Prefer extracted when a direc
 snapshot.total_edges=snapshot.edges.length;
 let mode='anonymous';const calls=[],errors=[],external=[];
 const server=createServer(async(req,res)=>{try{
- if(req.url==='/api/cloud'){let body='';for await(const c of req)body+=c;calls.push(JSON.parse(body));res.setHeader('Content-Type','application/json');if(mode==='anonymous'){res.writeHead(401);return res.end('{"error":"Cần đăng nhập"}')}if(mode==='error'){res.writeHead(503);return res.end('{"error":"GitHub chưa sẵn sàng"}')}return res.end(JSON.stringify({snapshot,freshness:'match',deployment_commit:snapshot.commit}))}
+ if(req.url==='/api/cloud'){let body='';for await(const c of req)body+=c;calls.push(JSON.parse(body));if(mode!=='authenticated')await new Promise(r=>setTimeout(r,300));res.setHeader('Content-Type','application/json');if(mode==='anonymous'){res.writeHead(401);return res.end('{"error":"Cần đăng nhập"}')}if(mode==='error'){res.writeHead(503);return res.end('{"error":"GitHub chưa sẵn sàng"}')}return res.end(JSON.stringify({snapshot,freshness:'match',deployment_commit:snapshot.commit}))}
  const p=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!p.startsWith(root+sep))throw Error('path');res.setHeader('Content-Type',{'.html':'text/html','.css':'text/css','.mjs':'text/javascript'}[extname(p)]||'application/octet-stream');res.end(await readFile(p))
  }catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
@@ -156,7 +156,26 @@ let browser;try{
    }));
    assert.ok(layout.full<=layout.viewport+1,'Graphify overflow at '+width+': '+JSON.stringify(layout));
  }
- mode='error';await page.locator('#reload').click();await page.locator('#status').filter({hasText:'GitHub chưa sẵn sàng'}).waitFor();assert.equal(await page.locator('#workspace').isVisible(),false);mode='anonymous';await page.locator('#reload').click();await page.locator('#auth').waitFor({state:'visible'});assert.equal(await page.locator('#workspace').isVisible(),false);
+ // Keyboard activation retains the reload target through a slow denial or failure.
+ const reload=page.locator('#reload');
+ for(const outcome of ['error','anonymous']){
+  mode=outcome;
+  await reload.focus();
+  const before=calls.length;
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>{const el=document.getElementById('reload');return el.disabled||el.getAttribute('aria-disabled')==='true';});
+  await page.keyboard.press('Enter');
+  await page.locator('#status').filter({hasText:outcome==='error'?'GitHub chưa sẵn sàng':'Cần đăng nhập'}).waitFor();
+  assert.equal(await page.locator('#workspace').isVisible(),false);
+  assert.equal(await page.locator('#auth').isVisible(),outcome==='anonymous');
+  assert.equal(await reload.evaluate(el=>document.activeElement===el),true);
+  assert.equal(await reload.isEnabled(),true);
+  assert.equal(calls.length,before+1,'no duplicate request while reload is busy');
+  if(outcome==='anonymous'){
+   await page.keyboard.press('Tab');
+   assert.equal(await page.locator('#auth .primary').evaluate(el=>document.activeElement===el),true);
+  }
+ }
  const home = await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
  try{
    const homePage=await home.newPage();

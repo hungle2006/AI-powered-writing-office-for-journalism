@@ -325,7 +325,7 @@ function clear() {
 async function load() {
   if (loading) return;
   loading = true;
-  $("reload").disabled = true;
+  $("reload").setAttribute("aria-disabled","true");
   $("auth").hidden = true;
   clear();
   status("Đang tải bản đồ đã công bố…");
@@ -366,7 +366,7 @@ async function load() {
     status(e.message || "Không kết nối được.");
   } finally {
     loading = false;
-    $("reload").disabled = false;
+    $("reload").removeAttribute("aria-disabled");
   }
 }
 if (typeof document !== "undefined") {
