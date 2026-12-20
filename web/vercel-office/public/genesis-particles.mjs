@@ -1,4 +1,4 @@
-import {lumenTexture,LUMEN_SAMPLES,lumenFrame,lumenScroll} from './start-lumen.mjs?v=lumen-4';
+import {lumenTexture,LUMEN_SAMPLES,lumenFrame,lumenScroll} from './start-lumen.mjs?v=lumen-5';
 import {loadPortrait,portraitRig,PORTRAIT_NEUTRAL,PORTRAIT_ROWS,PORTRAIT_FRAMES} from './start-portrait.mjs';
 // AI Genesis Unified Field — continuous hand/core influence and braided energy connections.
 const MAX_PARTICLES=2359296, SOURCE_W=1672,SOURCE_H=941,SOURCE_ASPECT=SOURCE_W/SOURCE_H;
@@ -519,15 +519,15 @@ void main(){
  float descent=0.,morphLight=0.;Bust bust;
  if(uDescent>0.&&uLumenCount>0){
   bust=bustPoint(uint(gl_VertexID),seed);
-  float delay=.32*random(ident+9281u),arrival=.52+.45*random(ident+2147u);
+  float delay=.025+.245*random(ident+9281u),arrival=.65+.335*random(ident+2147u);
   descent=ease5(delay,arrival,uDescent);
-  float arc=sin(3.14159265*descent);
+  float arc=4.*descent*(1.-descent);
   // Braided downward streams keep each particle on a continuous trajectory.
   // Staggered arrivals reveal facial features while the last strands still descend.
   vec2 nucleus=uStageBox.xy+vec2(-.02,.28-uFraming.y)*vec2(fit/ar,fit)*uStageBox.zw;
   vec2 control=mix(nucleus,uBustBox.xy,.48)+vec2(.09*sin(seed*29.),.04*cos(seed*23.));
   vec2 direct=mix(globalClip,bust.clip,descent);
-  globalClip=mix(direct,control,.63*arc)+vec2(.075*sin(seed*31.+descent*7.),-.05)*arc;
+  globalClip=mix(direct,control,.45*arc)+vec2(.055*sin(seed*31.+descent*5.),-.035)*arc;
   morphLight=arc;
  }
  gl_Position=vec4(mix(globalClip,portraitClip,noaBlend),0.,1.);
@@ -573,7 +573,11 @@ void main(){
  vGlow=max(glow,star*.72);
  if(descent>0.){
   color=mix(color,bust.color,descent*(1.-noaBlend));
-  alpha=mix(alpha,bust.alpha*opacity,descent*(1.-noaBlend))*(1.-.61*morphLight);
+  // Preserve luminous flow in the middle of the transfer rather than going dark.
+  vec3 flightTint=mix(vec3(.82,.49,.96),vec3(.46,.72,1.),smoothstep(.25,.86,uDescent));
+  color=mix(color,flightTint,.22*morphLight*(1.-noaBlend));
+  alpha=mix(alpha,bust.alpha*mix(opacity,1.,smoothstep(.12,.75,uDescent)),descent*(1.-noaBlend))*(1.+.22*morphLight);
+  vGlow=mix(vGlow,seed>.997?1.:.28,descent);
  }
  vColor=color;vAlpha=alpha;
  float point=(.86+.22*pow(seed,5.)+star*1.00)*uDpr*uDensity;

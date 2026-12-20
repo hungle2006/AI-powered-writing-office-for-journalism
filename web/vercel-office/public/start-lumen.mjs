@@ -127,27 +127,14 @@ export function mountLumen({canvas,stage,panel,box,core,onDescent,gpu=()=>false}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const abort=new AbortController(),options={signal:abort.signal,passive:true};
  const frame=()=>{if(!raf&&!document.hidden&&!paused)raf=requestAnimationFrame(draw)};
- const points=lumenPoints(innerWidth<680?28000:64000),random=rng(154991);
- const samples=points.map(()=>[random(),random()]);
- const heading=panel.querySelector('h1'),accent=heading?.querySelector('span');
- const titleFirst='Write with ',titleSecond='intelligence.',title=titleFirst+titleSecond;
- let titleAt=0,titleDone=false,titleLength=-1,portrait=null,atlasPixels=null;
+ let points=null,portrait=null,atlasPixels=null;
+ // Seed the inexpensive atlas cloud only if the CPU renderer is needed.
+ function cpuPoints(){
+  const random=rng(154991);
+  return Array.from({length:innerWidth<680?28000:64000},()=>({a:random()*tau,s:random(),delay:random()*.23,orbit:random(),u:random(),v:random()}));
+ }
  let scrub=PORTRAIT_NEUTRAL,scrubTarget=scrub,autoplayDirection=1;
  loadPortrait().then(data=>{if(!abort.signal.aborted){portrait=data;panel.dataset.portrait='ready';frame()}}).catch(()=>{panel.dataset.portrait='sculpt-fallback'});
- function type(now,t){
-  if(!heading||!accent||titleDone)return;
-  if(reduced.matches){heading.firstChild.nodeValue=titleFirst;accent.textContent=titleSecond;heading.classList.remove('typing','typing-accent');titleDone=true;return}
-  if(t<.05&&!titleAt)return;
-  if(!titleAt)titleAt=now;
-  const n=t>=.99?title.length:Math.floor(Math.max(0,now-titleAt)/24);
-  if(n!==titleLength){
-   titleLength=n;heading.firstChild.nodeValue=title.slice(0,Math.min(n,titleFirst.length));
-   accent.textContent=title.slice(titleFirst.length,n);
-   titleDone=n>=title.length;
-   heading.classList.toggle('typing',!titleDone);heading.classList.toggle('typing-accent',!titleDone&&n>=titleFirst.length);
-  }
-  if(!titleDone)frame();
- }
  function readAtlas(){
   if(!portrait||atlasPixels)return;
   const cv=document.createElement('canvas');cv.width=portrait.image.width;cv.height=portrait.image.height;
@@ -176,7 +163,6 @@ export function mountLumen({canvas,stage,panel,box,core,onDescent,gpu=()=>false}
    if(scrubTarget>=1||scrubTarget<=0){scrubTarget=clamp(scrubTarget);autoplayDirection*=-1;}
   }else if(w>=1024){scrubTarget=look?.time??PORTRAIT_NEUTRAL;}
   scrub+=(scrubTarget-scrub)*follow;
-  type(now,t);
   yaw+=(target[0]-yaw)*follow;pitch+=(target[1]-pitch)*follow;
   onDescent(reduced.matches?0:t,yaw,pitch,scrub);
   panel.dataset.portraitTime=scrub.toFixed(4);panel.dataset.portraitTarget=scrubTarget.toFixed(4);
@@ -190,34 +176,34 @@ export function mountLumen({canvas,stage,panel,box,core,onDescent,gpu=()=>false}
   }else if(panelBox.top<h&&panelBox.bottom>0&&w>0&&h>0){
    const dpr=Math.min(devicePixelRatio||1,w<680?1.25:1.5);
    if(w!==width||h!==height||ratio!==dpr){width=w;height=h;ratio=dpr;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+   readAtlas();
+   if(!atlasPixels){canvas.hidden=true;panel.dataset.lumen='poster';return}
+   points??=cpuPoints();
    canvas.hidden=false;
    const source=core()??{x:stage.getBoundingClientRect().left+stage.clientWidth*.5,y:stage.getBoundingClientRect().top+stage.clientHeight*.40,radius:42};
    const dest=lumenFrame(r),birth=ease(t/.11);
    ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation='lighter';
-   readAtlas();
    const faceRig=portraitRig(scrub),pose=scrub*(PORTRAIT_FRAMES-1),pa=Math.floor(pose),pb=Math.min(PORTRAIT_FRAMES-1,pa+1),blend=pose-pa;
-   for(let i=0;i<points.length;i++){const p=points[i];
-    const f=reduced.matches?1:ease((t-p.delay)/(.94-p.delay));
-    let x=0,y=0,n=0;
-    let rgb=null,mask=1;
-    if(atlasPixels){
-     const a=portraitSample(portrait.rows,pa,...samples[i]),b=portraitSample(portrait.rows,pb,...samples[i]);
-     const uv=portraitPitch([mix(a[0],b[0],blend),mix(a[1],b[1],blend)],pitch,faceRig);
-     x=2*uv[0]-1;y=1-2*uv[1];
-     const ca=pixel(pa,a),cb=pixel(pb,b);rgb=portraitColor(mix(ca[0],cb[0],blend),mix(ca[1],cb[1],blend),mix(ca[2],cb[2],blend));
-     mask=mix(ca[3],cb[3],blend);if(mask<.01&&f>.99)continue;
-    }else{const pose=lumenPose(p,yaw,pitch);x=pose[0]*.87;y=pose[1]*.87;n=pose[3];}
+   // While the viewport travels, use a stable lighter subset; restore the full
+   // cloud gradually on approach. Avoid expensive sculpt geometry on the CPU.
+   const density=.24+.76*ease((t-.79)/.21),budget=Math.max(1,Math.round(points.length*density));
+   for(let i=0;i<budget;i++){const p=points[i];
+    const f=reduced.matches?1:ease((t-p.delay)/(.98-p.delay));
+    const a=portraitSample(portrait.rows,pa,p.u,p.v),b=portraitSample(portrait.rows,pb,p.u,p.v);
+    const uv=portraitPitch([mix(a[0],b[0],blend),mix(a[1],b[1],blend)],pitch,faceRig);
+    const x=2*uv[0]-1,y=1-2*uv[1];
+    const ca=pixel(pa,a),cb=pixel(pb,b);
+    const rgb=portraitColor(mix(ca[0],cb[0],blend),mix(ca[1],cb[1],blend),mix(ca[2],cb[2],blend));
+    const mask=mix(ca[3],cb[3],blend);if(mask<.01&&f>.99)continue;
     const qx=dest.x+x*dest.scale,qy=dest.y-y*dest.scale;
     const span=source.radius*Math.sqrt(p.orbit),trail=Math.sin(Math.PI*f);
     const xx=mix(source.x+Math.cos(p.a)*span,qx,f)+Math.sin(p.a*2)*80*trail;
-    const yy=mix(source.y+Math.sin(p.a)*span,qy,f)-45*trail;
+    const yy=mix(source.y+Math.sin(p.a)*span,qy,f)-38*trail;
     if(xx<-2||xx>w+2||yy<-2||yy>h+2)continue;
-    const key=rgb?0:gauss(x,y,-.14,.59,.22,.40),edge=rgb?0:Math.pow(1-Math.abs(n),1.8);
-    const lit=( .20+.56*Math.max(n,0)+.55*key+.28*edge)*(n<0?.14:1);
-    const rose=rgb?0:gauss(x,y,-.08,.41,.12,.24),blue=rgb?0:gauss(x,y,.18,.70,.22,.42);
-    ctx.globalAlpha=rgb?clamp(birth*mix(.46,mask,f)*Math.min(.98,dest.scale*dest.scale*1.55/points.length)):clamp(birth*mix(.46,lit,f));
-    ctx.fillStyle=rgb?`rgb(${Math.round(rgb[0]*255)},${Math.round(rgb[1]*255)},${Math.round(rgb[2]*255)})`:rose>.52?'#ff93d4':blue>.45?'#69a9ff':edge>.55?'#e6e0ff':'#7e86d4';
-    const size=rgb?(.88+p.s*.56)*Math.max(.85,Math.min(1.24,dest.scale/300)):(1.1+p.s*1.15)*Math.max(.7,Math.min(1.5,dest.scale/200));ctx.fillRect(xx-size*.5,yy-size*.5,size,size);
+    const tint=.25*trail*(1-t),red=mix(rgb[0],.88,tint),green=mix(rgb[1],.42,tint),blue=mix(rgb[2],.95,tint);
+    ctx.globalAlpha=clamp(birth*mix(.46,mask,f)*Math.min(.98,dest.scale*dest.scale*1.55/budget));
+    ctx.fillStyle=`rgb(${Math.round(red*255)},${Math.round(green*255)},${Math.round(blue*255)})`;
+    const size=(.88+p.s*.56)*Math.max(.85,Math.min(1.24,dest.scale/300));ctx.fillRect(xx-size*.5,yy-size*.5,size,size);
    }
    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';drawn=true;panel.dataset.lumen='rendered';
   }else if(drawn){ctx.clearRect(0,0,width,height);drawn=false}
