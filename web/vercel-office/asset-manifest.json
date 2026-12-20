@@ -758,8 +758,8 @@
     },
     {
       "path": "start-navigation.mjs",
-      "size": 5534,
-      "sha1": "0babd99bb5ea398054ebe27d90f618742399ca8f"
+      "size": 5600,
+      "sha1": "7fce41aefc70e6c839f7f78e079d77902450a74c"
     },
     {
       "path": "start-portrait.mjs",
@@ -783,8 +783,8 @@
     },
     {
       "path": "start.html",
-      "size": 18950,
-      "sha1": "8835a5d7ea2bf4a2db5499a9226236f0bbe2d6f9"
+      "size": 18956,
+      "sha1": "9707697cd4b379b1b0690a731ac3f77e7ce77537"
     },
     {
       "path": "start.js",

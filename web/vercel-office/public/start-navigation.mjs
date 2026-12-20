@@ -16,7 +16,7 @@ export function sceneDirection(top,height,delta){
 }
 export function mountStartNavigation({panel,reduced,disabled=()=>false}){
  const abort=new AbortController(),signal=abort.signal,office=panel.parentElement;
- let animation=null,raf=0,revealRaf=0,lastReveal=-1,lockDirection=0,lastWheel=-Infinity,reverseDelta=0,touch=null;
+ let animation=null,raf=0,revealRaf=0,lastReveal=-1,lockDirection=0,lockStarted=-Infinity,reverseDelta=0,touch=null;
  const top=()=>panel.getBoundingClientRect().top;
  function destination(direction){
   return direction>0?clamp(window.scrollY+top(),0,Math.max(0,document.documentElement.scrollHeight-innerHeight)):0;
@@ -41,13 +41,13 @@ export function mountStartNavigation({panel,reduced,disabled=()=>false}){
   if(fraction>=1){
    animation=null;office.dataset.sceneTravel='idle';
    // Keep only the trailing inertia blocked. A deliberate opposite gesture is accepted.
-   lastWheel=performance.now();
+   lockStarted=performance.now();
   }else raf=requestAnimationFrame(tick);
  }
  function move(direction){
   if(disabled())return;
   if(raf)cancelAnimationFrame(raf);
-  raf=0;lockDirection=direction;lastWheel=performance.now();reverseDelta=0;
+  raf=0;lockDirection=direction;lockStarted=performance.now();reverseDelta=0;
   const from=window.scrollY,target=destination(direction);
   if(reduced.matches||Math.abs(target-from)<2){
    window.scrollTo({top:target,behavior:'instant'});animation=null;office.dataset.sceneTravel='idle';reveal();return;
@@ -65,7 +65,7 @@ export function mountStartNavigation({panel,reduced,disabled=()=>false}){
   const unit=event.deltaMode===1?16:event.deltaMode===2?innerHeight:1,delta=event.deltaY*unit;
   if(!delta)return;
   const now=performance.now(),sign=Math.sign(delta);
-  if(!animation&&now-lastWheel>230){lockDirection=0;reverseDelta=0;}
+  if(!animation&&now-lockStarted>230){lockDirection=0;reverseDelta=0;}
   if(animation||lockDirection){
    if(event.cancelable)event.preventDefault();
    // An intentional reversed gesture can interrupt the flight; tiny rebound deltas cannot.
@@ -73,7 +73,8 @@ export function mountStartNavigation({panel,reduced,disabled=()=>false}){
     reverseDelta+=Math.abs(delta);
     if(reverseDelta>=42&&event.cancelable){move(sign);return}
    }else reverseDelta=0;
-   lastWheel=now;return;
+   // Repeated wheel ticks cannot extend the fixed post-glide cooldown.
+   return;
   }
   const direction=sceneDirection(top(),innerHeight,delta);
   if(direction&&event.cancelable){event.preventDefault();move(direction);}
