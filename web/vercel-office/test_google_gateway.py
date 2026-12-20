@@ -251,6 +251,22 @@ class GoogleOwnerLogin(unittest.TestCase):
                     self.assertFalse(cloud.google_ready(h))
                 bridge.assert_not_called()
 
+    def test_signed_in_status_reports_both_choices_without_replacing_session(self):
+        owner = {"id":"fixture-owner","email":"owner@example.invalid"}
+        env = {"VERCEL_ENV":"production","OFFICE_GITHUB_LOGIN_ENABLED":"1",
+               "OFFICE_GITHUB_OAUTH_CLIENT_ID":"fixtureClientID","OFFICE_GITHUB_OAUTH_CLIENT_SECRET":"fixture_secret_not_real_123456",
+               "OFFICE_GITHUB_LOGIN_USER_ID":"123456"}
+        for ready in (True, False):
+            h = Handler(cloud.COOKIE + "=" + "a"*43)
+            with patch.dict(os.environ,env), patch.object(cloud,"bridge",side_effect=[
+                    {"configured":True},{"user":owner},{"ready":ready}]) as bridge:
+                result = cloud.dispatch(h,{"action":"status"})
+            self.assertEqual(result["user"],owner)
+            self.assertTrue(result["googleLoginEnabled"])
+            self.assertIs(result.get("githubLoginEnabled",False),ready)
+            self.assertEqual([c.args[0] for c in bridge.call_args_list],["health","status","github_login_ready"])
+            self.assertEqual(h.cookies,[])
+
     def test_production_deployment_start_redirects_to_canonical_without_credentials(self):
         host = "ai-writing-office-d1o8si33v-hope-1091.vercel.app"
         with patch.dict(os.environ, {"VERCEL_ENV":"production","VERCEL_URL":host}), \

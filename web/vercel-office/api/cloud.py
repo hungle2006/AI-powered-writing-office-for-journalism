@@ -130,9 +130,9 @@ def dispatch(h,d):
    from scientific_fulltext import enabled as fulltext_enabled
    from ncbi_pmc_oai import FLAG as ncbi_flag
    state=bridge("status",token_hash=t)
-   return {**health,**state,"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
+   return {**health,**state,"googleLoginEnabled":oauth_start_available(h),**({"githubLoginEnabled":True} if github_login_available(h) else {}),"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
   except Problem as e:
-   if e.status==401:h.clear_session();return {**health,"user":None,**({"githubLoginEnabled":True} if github_login_available(h) else {})}
+   if e.status==401:h.clear_session();return {**health,"configured":oauth_start_available(h),"user":None,**({"githubLoginEnabled":True} if github_login_available(h) else {})}
    raise
  if action in ("login","signup","google_login"):
   raise Problem(403,"Chỉ đăng nhập bằng Google")
