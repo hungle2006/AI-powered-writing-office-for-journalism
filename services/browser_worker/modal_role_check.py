@@ -10,14 +10,15 @@ from modal_identity import MAX_OUTPUT, TOKEN_ID, TOKEN_SECRET, _identity
 from modal_role_evidence import PRINCIPAL, assess_role
 
 
-def read_slot_role(source, slot, *, pin, not_before, now, run=subprocess.run):
-    """Use one selected token pair. Caller authorizes and pins every live attempt."""
+def read_slot_role(source, slot, *, pin, approved_target, not_before, now, run=subprocess.run):
+    """Use one pair. Read approved_target from trusted slot config, never from the pin."""
     if (slot not in ("01", "02") or type(pin) is not dict or pin.get("environment") != "main"
             or not all(isinstance(pin.get(k), str) for k in ("workspace_slug", "workspace_id", "principal_id"))
             or re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,127}", pin["workspace_slug"]) is None
             or re.fullmatch(r"[A-Za-z0-9_-]{4,128}", pin["workspace_id"]) is None
             or re.fullmatch(r"[A-Za-z0-9_-]{4,128}", pin["principal_id"]) is None
             or (slot == "01") != (pin["workspace_slug"] == "hungle2006")
+            or approved_target != f'{pin["workspace_slug"]}/main'
             or any(not isinstance(d, datetime) or d.utcoffset() is None for d in (not_before, now))
             or not_before > now):
         return "scope_unverified"
