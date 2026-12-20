@@ -8,7 +8,7 @@ from urllib.parse import parse_qs,urlsplit
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from api import cloud
-from github_identity import INTENT,TTL,begin,config,finish
+from github_identity import INTENT,TTL,IdentityProblem,begin,config,failure_code,finish
 
 class handler(BaseHTTPRequestHandler):
     log_request=cloud.handler.log_request
@@ -35,10 +35,14 @@ class handler(BaseHTTPRequestHandler):
             self.cookies.append(f"{INTENT}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax")
             github_id=finish(settings,params,cloud.cookie_value(self,INTENT))
             raw=secrets.token_urlsafe(32)
-            issued=cloud.bridge("github_login",github_id=github_id,token_hash=cloud.digest(raw))
+            try:
+                issued=cloud.bridge("github_login",github_id=github_id,token_hash=cloud.digest(raw))
+            except cloud.Problem:
+                raise IdentityProblem("github_bridge_unavailable") from None
             if not isinstance(issued.get("user"),dict) or not issued["user"].get("id"):
-                return self.flow_redirect("/cloud.html?github_auth=denied")
+                raise IdentityProblem("github_owner_session_rejected")
             self.set_session(raw)
             return self.flow_redirect("/cloud.html")
-        except Exception:
+        except Exception as exc:
+            print("office GitHub sign-in denied", failure_code(exc),flush=True)
             return self.flow_redirect("/cloud.html?github_auth=denied")
