@@ -438,8 +438,8 @@
     },
     {
       "path": "genesis-particles.mjs",
-      "size": 48691,
-      "sha1": "c26efef11b4b4f2b4446f161640969264c4c9306"
+      "size": 49063,
+      "sha1": "197f02dba5a63612553d6159be51aceb9555c0c0"
     },
     {
       "path": "genesis-poster.webp",
@@ -598,8 +598,8 @@
     },
     {
       "path": "lumen-particle-poster.webp",
-      "size": 134896,
-      "sha1": "f7250b87a67a5605d7a56efd155c8f05d7bb359b"
+      "size": 152346,
+      "sha1": "aba86c021d4fd576400407051c9598975efdf2a3"
     },
     {
       "path": "lumen-portrait-meta.mjs",
@@ -608,8 +608,8 @@
     },
     {
       "path": "lumen-portrait.webp",
-      "size": 154654,
-      "sha1": "68b1627319cb9bc70257b49f5b85d793d500061d"
+      "size": 177910,
+      "sha1": "2e80d53f0ecdaf891b6bf61d5d6c4f4a1dc4e7e4"
     },
     {
       "path": "mirror-office.webp",
@@ -753,13 +753,18 @@
     },
     {
       "path": "start-lumen.mjs",
-      "size": 14062,
-      "sha1": "1d29e58c0bfd22fea5789c8675cb590dde3a7f9a"
+      "size": 14039,
+      "sha1": "ec1656230bbc4103c3b3d6cc0e5140dc95016436"
+    },
+    {
+      "path": "start-navigation.mjs",
+      "size": 2244,
+      "sha1": "34e54dd0cdeb03f6088d37744704c959508613d2"
     },
     {
       "path": "start-portrait.mjs",
-      "size": 1692,
-      "sha1": "03d0c0a900fb16ed0c68c628eb3e02e46d825b5c"
+      "size": 3458,
+      "sha1": "f2b9da46dab0f45e3069db8076234185f2031010"
     },
     {
       "path": "start-room-1440.webp",
@@ -778,8 +783,8 @@
     },
     {
       "path": "start.html",
-      "size": 16946,
-      "sha1": "942ea9cbdf9654c395b92bd6707c65ca9fd40b3c"
+      "size": 18038,
+      "sha1": "e8e7e105929e98775e417e0e5dd3f4cc33e53838"
     },
     {
       "path": "start.js",

@@ -19,7 +19,7 @@ try{
  const {defaultBrowserType,...device}=devices['iPhone 13'];
  for(const viewport of [
   {width:320,height:568},{width:390,height:844},{width:768,height:1024},
-  {width:844,height:390},{width:1024,height:768},{width:1440,height:900},{width:1920,height:1080},
+  {width:844,height:390},{width:1024,height:768},{width:1366,height:768},{width:1440,height:900},{width:1920,height:1080},
  ]){
   const context=await browser.newContext({...viewport.width<1000?device:{},viewport,screen:viewport});
   try{
@@ -76,7 +76,7 @@ try{
       sceneLeft:document.querySelector('#scene-space').getBoundingClientRect().left,
       sceneRight:document.querySelector('#scene-space').getBoundingClientRect().right,
       heroRight:hero.right,panelLeft:panel.left,
-      heroTop:hero.top, heroBottom:hero.bottom, panelTop:panel.top,
+      heroTop:hero.top, heroBottom:hero.bottom, panelTop:panel.top,panelBottom:panel.bottom,
       lumenTop:lumen.top,lumenBottom:lumen.bottom,
       figureLeft:figure.left,figureTop:figure.top,figureBottom:figure.bottom,mastheadTop:masthead.top,viewportHeight:innerHeight,viewportWidth:innerWidth,
       ledeTop:document.querySelector('.lede').getBoundingClientRect().top,
@@ -95,7 +95,10 @@ try{
     assert.ok(Math.abs(start.sceneLeft)<=1&&start.sceneRight>=start.viewportWidth-1,'Genesis is full bleed');
     assert.ok(start.mastheadTop>=start.sceneBottom-1&&start.heroTop>=start.sceneBottom-1,'no product copy in first viewport');
     assert.ok(start.heroTop>=start.lumenTop&&start.heroBottom<=start.lumenBottom+1&&start.figureBottom<=start.lumenBottom+1&&start.lumenBottom<=start.panelTop+1,'portrait, existing copy and layer strip fit their intended sections');
-    if(viewport.width>=1024)assert.ok(start.heroRight<=start.figureLeft+1,'portrait does not cover the copy or START');
+    if(viewport.width>=1024){
+     assert.ok(start.heroRight<=start.figureLeft+1,'portrait does not cover the copy or START');
+     assert.ok(start.panelBottom-start.lumenTop<=start.viewportHeight+1,'the full second screen, including seven layers, fits on laptop');
+    }
     assert.equal(start.renderer,'Poster','reduced motion uses the static Genesis image');
     assert.equal(start.particles,0,'reduced motion does not allocate the particles');
     assert.equal(start.maxParticles,2359296);
@@ -122,9 +125,12 @@ try{
       assert.equal(genesis.particles,0);
       assert.ok(await page.locator('#genesis-poster').isVisible(),'WebGL failure retains artwork');
      }
-     await page.evaluate(()=>document.querySelector('#lumen').scrollIntoView({behavior:'instant'}));
+     await page.mouse.move(400,420);
+     await page.mouse.wheel(0,48);
+     await page.waitForFunction(()=>Math.abs(document.querySelector('#lumen').getBoundingClientRect().top)<=2,{},{timeout:15000});
      await page.waitForFunction(()=>document.querySelector('#lumen')?.dataset.lumenProgress==='1.000');
-     // Anchor the previous X explicitly, then measure both relative directions.
+     assert.ok(await page.evaluate(()=>document.querySelector('.architecture').getBoundingClientRect().bottom<=innerHeight+1),'one small scroll lands on all seven layers');
+     // Absolute look-at, independent of movement history.
      await page.waitForFunction(()=>document.querySelector('#lumen')?.dataset.portrait==='ready');
      await page.mouse.move(40,420);
      await page.mouse.move(1420,420);
@@ -136,9 +142,15 @@ try{
      const left=Number(await page.locator('#lumen').getAttribute('data-portrait-time'));
      await page.mouse.move(1400,420);
      await page.waitForFunction(before=>Number(document.querySelector('#lumen')?.dataset.portraitTime)>before+.35,left);
-     if(animated)await page.waitForFunction(()=>window.__genesisDiagnostics?.portraitReady===true);
+     await page.mouse.move(1400,25);
+     await page.waitForFunction(()=>Number(document.querySelector('#lumen')?.dataset.lumenPitch)<-.20);
+     await page.mouse.move(1400,875);
+     await page.waitForFunction(()=>Number(document.querySelector('#lumen')?.dataset.lumenPitch)>.20);
+     if(animated)await page.waitForFunction(()=>window.__genesisDiagnostics?.portraitReady===true&&window.__genesisDiagnostics?.portraitTime>.8&&window.__genesisDiagnostics?.gaze[1]>.2);
+
      if(animated)await page.waitForFunction(()=>window.__genesisDiagnostics?.descent>=.999&&document.querySelector('#lumen')?.dataset.lumen==='gpu');
-     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+     await page.waitForTimeout(780);
+     await page.mouse.wheel(0,-48);
      await page.waitForFunction(()=>Number(document.querySelector('#lumen')?.dataset.lumenProgress)===0);
     }
     if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});

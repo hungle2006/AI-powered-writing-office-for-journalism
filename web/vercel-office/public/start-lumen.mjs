@@ -1,4 +1,4 @@
-import {loadPortrait,portraitSample,portraitColor,scrubPortrait,PORTRAIT_NEUTRAL,PORTRAIT_FRAMES,PORTRAIT_TILE,PORTRAIT_DURATION} from './start-portrait.mjs';
+import {loadPortrait,portraitSample,portraitColor,portraitLookAt,portraitPitch,portraitRig,PORTRAIT_NEUTRAL,PORTRAIT_FRAMES,PORTRAIT_TILE,PORTRAIT_DURATION} from './start-portrait.mjs';
 // Original Lumen sculpt: a continuous, shaded 3D point surface, shared by
 // the Genesis GPU morph and the low-power canvas fallback.
 const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
@@ -127,19 +127,19 @@ export function mountLumen({canvas,stage,panel,box,core,onDescent,gpu=()=>false}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const abort=new AbortController(),options={signal:abort.signal,passive:true};
  const frame=()=>{if(!raf&&!document.hidden&&!paused)raf=requestAnimationFrame(draw)};
- const points=lumenPoints(innerWidth<680?28000:50000),random=rng(154991);
+ const points=lumenPoints(innerWidth<680?28000:64000),random=rng(154991);
  const samples=points.map(()=>[random(),random()]);
  const heading=panel.querySelector('h1'),accent=heading?.querySelector('span');
  const titleFirst='Write with ',titleSecond='intelligence.',title=titleFirst+titleSecond;
  let titleAt=0,titleDone=false,titleLength=-1,portrait=null,atlasPixels=null;
- let scrub=PORTRAIT_NEUTRAL,scrubTarget=scrub,previousX=null,autoplayDirection=1;
+ let scrub=PORTRAIT_NEUTRAL,scrubTarget=scrub,autoplayDirection=1;
  loadPortrait().then(data=>{if(!abort.signal.aborted){portrait=data;panel.dataset.portrait='ready';frame()}}).catch(()=>{panel.dataset.portrait='sculpt-fallback'});
  function type(now,t){
   if(!heading||!accent||titleDone)return;
   if(reduced.matches){heading.firstChild.nodeValue=titleFirst;accent.textContent=titleSecond;heading.classList.remove('typing','typing-accent');titleDone=true;return}
-  if(t<.35&&!titleAt)return;
+  if(t<.05&&!titleAt)return;
   if(!titleAt)titleAt=now;
-  const n=Math.floor(Math.max(0,now-titleAt-600)/38);
+  const n=t>=.99?title.length:Math.floor(Math.max(0,now-titleAt)/24);
   if(n!==titleLength){
    titleLength=n;heading.firstChild.nodeValue=title.slice(0,Math.min(n,titleFirst.length));
    accent.textContent=title.slice(titleFirst.length,n);
@@ -164,15 +164,17 @@ export function mountLumen({canvas,stage,panel,box,core,onDescent,gpu=()=>false}
   raf=0;if(document.hidden||paused)return;
   const panelBox=panel.getBoundingClientRect(),r=box.getBoundingClientRect(),w=innerWidth,h=innerHeight;
   const t=reduced.matches?1:lumenScroll(panelBox.top,h);
-  const target=pointer&&!reduced.matches?lumenGaze(pointer.x,pointer.y,r):[-.22,0];
+  const nominal=lumenFrame(r),rig=portraitRig(PORTRAIT_NEUTRAL);
+  const look=pointer&&!reduced.matches?portraitLookAt(pointer.x,pointer.y,w,h,nominal.x+(rig[0]*2-1)*nominal.scale,nominal.y+(rig[1]*2-1)*nominal.scale):null;
+  const target=look?[look.yaw,look.pitch]:[-.22,0];
   const dt=last?Math.min(50,now-last):16;last=now;
   const follow=reduced.matches?1:1-Math.exp(-dt/100);
   const active=panelBox.top<h&&panelBox.bottom>0;
-  if(reduced.matches){scrub=scrubTarget=PORTRAIT_NEUTRAL;previousX=null}
+  if(reduced.matches){scrub=scrubTarget=PORTRAIT_NEUTRAL}
   else if(w<1024&&active&&t>.55){
    scrubTarget+=autoplayDirection*dt/(PORTRAIT_DURATION*1000);
    if(scrubTarget>=1||scrubTarget<=0){scrubTarget=clamp(scrubTarget);autoplayDirection*=-1;}
-  }
+  }else if(w>=1024){scrubTarget=look?.time??PORTRAIT_NEUTRAL;}
   scrub+=(scrubTarget-scrub)*follow;
   type(now,t);
   yaw+=(target[0]-yaw)*follow;pitch+=(target[1]-pitch)*follow;
@@ -193,45 +195,38 @@ export function mountLumen({canvas,stage,panel,box,core,onDescent,gpu=()=>false}
    const dest=lumenFrame(r),birth=ease(t/.11);
    ctx.clearRect(0,0,w,h);ctx.globalCompositeOperation='lighter';
    readAtlas();
-   const pose=scrub*(PORTRAIT_FRAMES-1),pa=Math.floor(pose),pb=Math.min(PORTRAIT_FRAMES-1,pa+1),blend=pose-pa;
+   const faceRig=portraitRig(scrub),pose=scrub*(PORTRAIT_FRAMES-1),pa=Math.floor(pose),pb=Math.min(PORTRAIT_FRAMES-1,pa+1),blend=pose-pa;
    for(let i=0;i<points.length;i++){const p=points[i];
     const f=reduced.matches?1:ease((t-p.delay)/(.94-p.delay));
-    let [x,y,z,n]=lumenPose(p,yaw,pitch);x*=.87;y*=.87;
+    let x=0,y=0,n=0;
     let rgb=null,mask=1;
     if(atlasPixels){
      const a=portraitSample(portrait.rows,pa,...samples[i]),b=portraitSample(portrait.rows,pb,...samples[i]);
-     x=2*mix(a[0],b[0],blend)-1;y=1-2*mix(a[1],b[1],blend);
+     const uv=portraitPitch([mix(a[0],b[0],blend),mix(a[1],b[1],blend)],pitch,faceRig);
+     x=2*uv[0]-1;y=1-2*uv[1];
      const ca=pixel(pa,a),cb=pixel(pb,b);rgb=portraitColor(mix(ca[0],cb[0],blend),mix(ca[1],cb[1],blend),mix(ca[2],cb[2],blend));
      mask=mix(ca[3],cb[3],blend);if(mask<.01&&f>.99)continue;
-    }
+    }else{const pose=lumenPose(p,yaw,pitch);x=pose[0]*.87;y=pose[1]*.87;n=pose[3];}
     const qx=dest.x+x*dest.scale,qy=dest.y-y*dest.scale;
     const span=source.radius*Math.sqrt(p.orbit),trail=Math.sin(Math.PI*f);
     const xx=mix(source.x+Math.cos(p.a)*span,qx,f)+Math.sin(p.a*2)*80*trail;
     const yy=mix(source.y+Math.sin(p.a)*span,qy,f)-45*trail;
     if(xx<-2||xx>w+2||yy<-2||yy>h+2)continue;
-    const key=gauss(x,y,-.14,.59,.22,.40),edge=Math.pow(1-Math.abs(n),1.8);
+    const key=rgb?0:gauss(x,y,-.14,.59,.22,.40),edge=rgb?0:Math.pow(1-Math.abs(n),1.8);
     const lit=( .20+.56*Math.max(n,0)+.55*key+.28*edge)*(n<0?.14:1);
-    const rose=gauss(x,y,-.08,.41,.12,.24),blue=gauss(x,y,.18,.70,.22,.42);
-    ctx.globalAlpha=rgb?clamp(birth*mix(.46,mask,f)*Math.min(.98,dest.scale*dest.scale*1.7/points.length)):clamp(birth*mix(.46,lit,f));
+    const rose=rgb?0:gauss(x,y,-.08,.41,.12,.24),blue=rgb?0:gauss(x,y,.18,.70,.22,.42);
+    ctx.globalAlpha=rgb?clamp(birth*mix(.46,mask,f)*Math.min(.98,dest.scale*dest.scale*1.55/points.length)):clamp(birth*mix(.46,lit,f));
     ctx.fillStyle=rgb?`rgb(${Math.round(rgb[0]*255)},${Math.round(rgb[1]*255)},${Math.round(rgb[2]*255)})`:rose>.52?'#ff93d4':blue>.45?'#69a9ff':edge>.55?'#e6e0ff':'#7e86d4';
-    const size=rgb?(1.1+p.s*.85)*Math.max(.70,Math.min(1.6,dest.scale/240)):(1.1+p.s*1.15)*Math.max(.7,Math.min(1.5,dest.scale/200));ctx.fillRect(xx-size*.5,yy-size*.5,size,size);
+    const size=rgb?(.88+p.s*.56)*Math.max(.85,Math.min(1.24,dest.scale/300)):(1.1+p.s*1.15)*Math.max(.7,Math.min(1.5,dest.scale/200));ctx.fillRect(xx-size*.5,yy-size*.5,size,size);
    }
    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';drawn=true;panel.dataset.lumen='rendered';
   }else if(drawn){ctx.clearRect(0,0,width,height);drawn=false}
   if(!reduced.matches&&active&&(Math.abs(target[0]-yaw)+Math.abs(target[1]-pitch)>.002||Math.abs(scrub-scrubTarget)>.0004||(w<1024&&t>.55)))frame();
  }
- // Keep delta scrubbing on the native mouse event, independently from
- // pointer enter/out across the layered title, figure and navigation.
- const scrubMouse=e=>{
-  if(reduced.matches||innerWidth<1024){previousX=null;return;}
-  const r=panel.getBoundingClientRect();
-  if(r.top<innerHeight*.65&&r.bottom>0)scrubTarget=scrubPortrait(scrubTarget,previousX,e.clientX,innerWidth);
-  previousX=e.clientX;frame();
- };
- const point=e=>{if(e.pointerType==='touch'||e.isPrimary===false||reduced.matches||innerWidth<1024)return;pointer={x:e.clientX,y:e.clientY};frame()};
- const home=()=>{pointer=null;previousX=null;frame()};
- addEventListener('scroll',frame,options);addEventListener('resize',frame,options);addEventListener('pointermove',point,options);
- addEventListener('mousemove',scrubMouse,options);addEventListener('blur',home,options);
+ // Global absolute mouse tracking: the copy, navigation, and figure all aim the head.
+ const point=e=>{if(reduced.matches||innerWidth<1024)return;pointer={x:e.clientX,y:e.clientY};frame()};
+ const home=()=>{pointer=null;frame()};
+ addEventListener('scroll',frame,options);addEventListener('resize',frame,options);addEventListener('mousemove',point,options);addEventListener('blur',home,options);
  document.addEventListener('mouseleave',home,options);document.addEventListener('visibilitychange',frame,options);reduced.addEventListener('change',home,options);
  const ro=new ResizeObserver(frame);ro.observe(box);ro.observe(stage);frame();
  return {refresh:frame,pause(value){paused=value;if(paused){cancelAnimationFrame(raf);raf=0;ctx.clearRect(0,0,width,height);}else frame();},
