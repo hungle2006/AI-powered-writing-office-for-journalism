@@ -4,6 +4,11 @@ on:
     paths:
       - 'web/vercel-office/public/**'
       - 'desktop/test_public_viewport_matrix.mjs'
+      - 'desktop/test_dashboard_hero_browser.mjs'
+      - 'desktop/test_editor_project_menu_browser.mjs'
+      - 'desktop/test_evidence_focus_browser.mjs'
+      - 'desktop/test_navigation_browser.mjs'
+      - 'desktop/test_palette_browser.mjs'
       - 'desktop/package.json'
       - '.github/workflows/public-viewport-matrix.yml'
   push:
@@ -11,6 +16,11 @@ on:
     paths:
       - 'web/vercel-office/public/**'
       - 'desktop/test_public_viewport_matrix.mjs'
+      - 'desktop/test_dashboard_hero_browser.mjs'
+      - 'desktop/test_editor_project_menu_browser.mjs'
+      - 'desktop/test_evidence_focus_browser.mjs'
+      - 'desktop/test_navigation_browser.mjs'
+      - 'desktop/test_palette_browser.mjs'
       - 'desktop/package.json'
       - '.github/workflows/public-viewport-matrix.yml'
 permissions:
@@ -36,3 +46,14 @@ jobs:
         working-directory: desktop
       - run: node test_public_viewport_matrix.mjs ${{ matrix.browser }}
         working-directory: desktop
+      - name: Post-Start interaction regressions
+        if: matrix.browser == 'chromium'
+        working-directory: desktop
+        run: |
+          browser_path="$(node --input-type=module -e 'import { chromium } from "playwright-core"; console.log(chromium.executablePath());')"
+          export OFFICE_CHROMIUM_PATH="$browser_path" OFFICE_BROWSER_PATH="$browser_path"
+          node test_dashboard_hero_browser.mjs
+          node test_editor_project_menu_browser.mjs chromium
+          node test_evidence_focus_browser.mjs
+          node test_navigation_browser.mjs
+          node test_palette_browser.mjs

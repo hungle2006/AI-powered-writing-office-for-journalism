@@ -3,11 +3,25 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const source=await readFile(new URL('./public/settings-studio.mjs',import.meta.url),'utf8');
 const html=await readFile(new URL('./public/ai-settings.html',import.meta.url),'utf8');
+const initialRows=[...html.matchAll(/<button type="button" class="person-button" disabled aria-pressed="(?:true|false)"><span class="person-initials">([^<]+)<\/span><span class="person-label"><strong>([^<]+)<\/strong><small>([^<]+)<\/small><\/span><span class="person-ready"><\/span><\/button>/g)];
+assert.equal(initialRows.length,12,'fixture reads the initial buttons from the shipped page');
 const tick=()=>new Promise(r=>setImmediate(r));
 const ids=['settings-form','vault-status','vault-login','vault-retry','vault-card','vault-badge','vault-config','vault-details','vault-technical','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','people-caption','search','fallback-details','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
 function fixture({enabled=true,initialStatus=200,providers,testProviders}={}){
  const el=(tag='')=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},dispatchEvent(e){this.events[e.type]?.(e)},setAttribute(){},replaceChildren(...c){this.children=c.flatMap(v=>v?.tag==='fragment'?v.children:[v])},append(...c){this.children.push(...c)},add(c){this.children.push(c)},querySelectorAll(t){return this.children.filter(x=>x.tag===t)},querySelector(t){return this.children.find(x=>'.'+x.className===t)}});
  const n=Object.fromEntries(ids.map(id=>[id,Object.assign(el(),{id})])),calls=[];
+ const personRow=([,initials,name,role])=>{
+  const row=Object.assign(el('button'),{className:'person-button',disabled:true});
+  const strong=Object.assign(el('strong'),{textContent:name}),small=Object.assign(el('small'),{textContent:role});
+  row.append(Object.assign(el('span'),{className:'person-initials',textContent:initials}),
+   Object.assign(el('span'),{className:'person-label',children:[strong,small]}),
+   Object.assign(el('span'),{className:'person-ready'}));
+  const byClass=row.querySelector.bind(row);
+  row.querySelector=q=>q==='strong'?strong:q==='small'?small:byClass(q);
+  row.cloneNode=()=>personRow([null,initials,name,role]);
+  return row;
+ };
+ n.people.append(...initialRows.map(personRow));
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let j;if(d.action==='ai_account_vault_list'&&calls.length===1&&initialStatus!==200)return {ok:false,status:initialStatus,json:async()=>({error:'fixture'})};
   if(d.action==='ai_account_vault_list')j={enabled,owner_id:'fixture-owner',roles:[],providers,testProviders};
   else{const pub=(v,name)=>v?{provider:v.provider,model:v.model,connection:'vault-'+d.role+'-'+name,has_key:true,approved_until:Math.floor(Date.now()/1000)+2000}:null;j={saved:{role:d.role,revision:d.revision+1,auto:d.auto,primary:pub(d.primary,'primary'),fallback:pub(d.fallback,'fallback')}}}
@@ -15,7 +29,7 @@ function fixture({enabled=true,initialStatus=200,providers,testProviders}={}){
  };
  const documentListeners=new Map(),scrolls=[];
  const doc={
-  getElementById:id=>n[id],createDocumentFragment:()=>el('fragment'),createElement:el,createTextNode:s=>s,
+  getElementById:id=>n[id],querySelectorAll:q=>q==='#people > .person-button'?n.people.children:[],createDocumentFragment:()=>el('fragment'),createElement:el,createTextNode:s=>s,
   addEventListener(type,listener,options){documentListeners.set(type,{listener,options});},
   scrollingElement:{clientHeight:600,scrollHeight:1200,scrollBy(options){scrolls.push(options);}},
  };

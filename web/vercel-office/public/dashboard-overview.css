@@ -158,23 +158,37 @@ html body.studio-shell-v2.editorial-studio[data-v24-view="dashboard"] #office-pa
 @media (max-width: 800px) {
   #office-panel .overview-rev .dashboard-stats strong { font-size: 20px !important; }
   #office-panel .overview-rev .welcome-card {
-    display: block !important;
+    --noa-width: clamp(82px, 25vw, 112px);
+    grid-template-columns: minmax(0, 1fr) var(--noa-width) !important;
+    align-items: start;
     padding: 19px 17px !important;
   }
-  #office-panel .overview-rev .welcome-card { --noa-width: clamp(82px, 25vw, 144px); }
+  /* The decorative portrait shares the copy area, independently of both actions. */
+  #office-panel .overview-rev .welcome-card > div:first-child { display: contents; }
   #office-panel .overview-rev .overview-illustration {
-    position: absolute;
-    inset: 42px 10px auto auto;
-    width: var(--noa-width);
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+    width: 100%;
     aspect-ratio: 8 / 9;
   }
   #office-panel .overview-rev .welcome-card :is(h3,p) {
-    max-width: calc(100% - var(--noa-width) + 4px) !important;
+    grid-column: 1;
+    max-width: none !important;
   }
+  #office-panel .overview-rev .welcome-card .hero-actions { grid-column: 1 / -1; grid-row: 3; }
   #office-panel .overview-rev .welcome-card h3 {
     font-size: clamp(22px, 5.8vw, 30px) !important;
   }
   #office-panel .overview-rev .today-card { padding: 14px !important; }
+}
+
+/* On tablets the wider text column fits both controls beside Noa. Keep
+   the portrait in flow without stacking a portrait-height row above the actions. */
+@media (min-width: 561px) and (max-width: 800px) {
+  #office-panel .overview-rev .welcome-card { --noa-width: min(25vw, 144px); }
+  #office-panel .overview-rev .overview-illustration { grid-row: 1 / 4; }
+  #office-panel .overview-rev .welcome-card .hero-actions { grid-column: 1; }
 }
 
 /* A compact, aligned quick-access group; never changes the global navigation. */
@@ -297,6 +311,15 @@ html body.studio-shell-v2.editorial-studio > header.office-global-header .about-
   display: grid; gap: 10px; padding: 16px !important;
 }
 html body.studio-shell-v2.editorial-studio > header.office-global-header .about-menu:not([open]) > .menu-card { display: none !important; }
+/* On short screens keep the disclosure anchored and scroll its contents, not the page. */
+@media (max-height: 500px) {
+  html body.studio-shell-v2.editorial-studio > header.office-global-header .about-menu > .menu-card {
+    max-block-size: calc(100vh - 104px - env(safe-area-inset-bottom));
+    max-block-size: calc(100dvh - 104px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    scrollbar-width: auto;
+  }
+}
 html body.studio-shell-v2.editorial-studio > header.office-global-header .about-menu > .menu-card > h3 {
   margin: 0; padding: 0; font-size: 16px; font-weight: 650; line-height: 1.4;
 }
@@ -332,7 +355,8 @@ html[data-entry-loading] #start-handoff[hidden]{display:flex!important}
  gap:16px;padding:20px;background:#101713;color:#e7eee7;opacity:1;
  transition:opacity .32s ease;overscroll-behavior:contain;text-align:center;
 }
-#start-handoff[data-state=ready]{opacity:0;pointer-events:none}
+/* Keep the fade layer hit-testable until the Dashboard is no longer inert. */
+#start-handoff[data-state=ready]{opacity:0}
 #entry-portrait{position:relative;width:min(88vw,72svh,540px);aspect-ratio:5/4;flex:none;animation:eva-entry-pulse 1.65s ease-in-out infinite}
 #entry-portrait #overview-noa{display:block;position:absolute;inset:0;width:100%;height:100%;margin:0}
 #entry-status{font:400 14px/1.5 system-ui,sans-serif;color:#bdcec4;margin:0;max-width:32ch;text-wrap:balance}

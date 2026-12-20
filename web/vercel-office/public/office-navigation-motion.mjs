@@ -115,9 +115,13 @@ if(nav){
   const rect=box(item);
   return rect&&rect.x>=nav.scrollLeft-1&&rect.x+rect.width<=nav.scrollLeft+nav.clientWidth+1;
  }
- function revealActive(){
+ function focusedItem(){
+  const item=document.activeElement;
+  return item?.parentElement===nav?item:null;
+ }
+ function revealItem(item=nav.querySelector(activeSelector)){
   if(!compact.matches)return;
-  const rect=box(nav.querySelector(activeSelector));
+  const rect=box(item);
   if(!rect)return;
   const gap=5,left=nav.scrollLeft,right=left+nav.clientWidth;
   // Reveal only when necessary and only inside the rail, never scroll the page.
@@ -153,11 +157,14 @@ if(nav){
  const agent=originals.find(item=>item.dataset.navLabel==='Agent');
  const settings=originals.find(item=>item.dataset.navLabel==='Cấu hình AI');
  function layoutRail(){
+  // Moving a focused node across the breakpoint blurs it in some browsers.
+  const focused=focusedItem();
   if(agent&&settings){
    if(compact.matches)nav.insertBefore(agent,settings);
    else nav.insertBefore(settings,agent);
   }
-  revealActive();
+  if(focused&&document.activeElement!==focused)focused.focus({preventScroll:true});
+  revealItem(focused??undefined);
   alignIndicator(false);
  }
  nav.prepend(plate);
@@ -166,10 +173,14 @@ if(nav){
  compact.addEventListener('change',layoutRail);
  new MutationObserver(()=>{
   alignIndicator(true);
-  revealActive();
+  revealItem();
  }).observe(nav,{attributes:true,subtree:true,attributeFilter:['aria-current','aria-pressed']});
  if(typeof ResizeObserver!=='undefined'){
-  new ResizeObserver(()=>alignIndicator(true)).observe(nav);
+  new ResizeObserver(()=>{
+   alignIndicator(true);
+   const focused=focusedItem();
+   if(focused)revealItem(focused);
+  }).observe(nav);
  }
  // Only new direct children require decoration; never observe our own DOM writes.
  new MutationObserver(()=>{decorate();alignIndicator(true)}).observe(nav,{childList:true});

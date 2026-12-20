@@ -126,7 +126,8 @@ html body[data-office-palette] > header.office-global-header{
 html body[data-office-palette] > header.office-global-header > #office-global-nav{
   display:grid!important;
   grid-template-columns:repeat(8,minmax(0,1fr))!important;
-  grid-template-rows:auto!important;
+  /* Reserve the existing 59px enhanced cell on the wide rail. */
+  grid-template-rows:minmax(59px,auto)!important;
   grid-auto-flow:row!important;
   grid-auto-rows:auto!important;
   align-items:stretch!important;justify-items:stretch!important;align-content:center!important;
@@ -235,7 +236,8 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
  /* Left-aligned, native horizontal rail. All destinations are directly reachable. */
  html body[data-office-palette] > header.office-global-header{margin-top:8px!important;top:8px}
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav{
-  display:grid!important;grid-template-columns:none!important;grid-template-rows:minmax(56px,auto)!important;
+  /* Reserve the enhanced 64px cell before the navigation module decorates it. */
+  display:grid!important;grid-template-columns:none!important;grid-template-rows:minmax(64px,auto)!important;
   grid-auto-columns:clamp(65px,19vw,96px)!important;grid-auto-flow:column!important;justify-content:start!important;
   align-items:stretch!important;justify-items:stretch!important;align-content:start!important;
   gap:4px!important;padding:10px 4px 4px!important;border-radius:17px!important;
@@ -255,8 +257,9 @@ html body[data-office-palette] > header.office-global-header #office-global-nav 
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready > :is(a,button):nth-child(n){
   --liquid-rise:-8px;
-  grid-template-rows:20px 24px 5px!important;
-  gap:1px!important;align-content:center!important;
+  /* Two wrapped text lines need clearance from the icon and status dot. */
+  grid-template-rows:20px minmax(29px,auto) 5px!important;
+  gap:2px!important;align-content:center!important;
  }
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready .liquid-nav-icon{
   width:20px!important;height:20px!important;

@@ -11,7 +11,25 @@ try{
   const page=await browser.newPage({viewport});
   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL needed for palette QA'}));
   for(const [path,selector] of routes){
-   await page.goto(origin+path,{waitUntil:'load'});
+   let initialRoster;
+   if(path==='/ai-settings.html'){
+    let releaseModule;
+    const moduleGate=new Promise(resolve=>{releaseModule=resolve;});
+    const routeGlob='**/settings-studio.mjs?*';
+    const holdModule=async route=>{await moduleGate;await route.continue();};
+    await page.route(routeGlob,holdModule);
+    try{
+     await page.goto(origin+path,{waitUntil:'commit'});
+     await page.locator('#people-caption').waitFor({state:'attached'});
+     initialRoster=await page.locator('#people > .person-button').evaluateAll(rows=>rows.map(row=>({
+      name:row.querySelector('strong').textContent,role:row.querySelector('small').textContent,disabled:row.disabled,
+     })));
+     assert.deepEqual(initialRoster.map(row=>row.name),['Atlas','Sofia','Leo','Oliver','Mia','Noah','Eva','Kai','Emma','Luna','Hugo','Iris']);
+     assert.ok(initialRoster.every(row=>row.role&&row.disabled),'first paint roster stays inert before module load');
+    }finally{releaseModule();}
+    await page.waitForLoadState('load');
+    await page.unroute(routeGlob,holdModule);
+   }else await page.goto(origin+path,{waitUntil:'load'});
    await page.waitForFunction(()=>[...document.styleSheets].some(s=>s.href?.includes('editorial-palette.css')));
    if(path==='/agent.html'){
     await page.locator(selector).waitFor({state:'visible'});
@@ -28,6 +46,29 @@ try{
    assert.ok(actual.palette,path);assert.match(actual.body,/linear-gradient/,path);assert.doesNotMatch(actual.body,/radial-gradient/,path+' no page-level radial halo');if(path==='/agent.html')assert.equal(actual.background,'none',path+' flat sign-in card: no card inside a card');else assert.match(actual.background,/gradient/,path+' '+selector);
    assert.equal(actual.animation,'none',path+' background animation');assert.equal(actual.overflow,false,path+' horizontal overflow');
    console.log('PALETTE PASS '+JSON.stringify({path,viewport:viewport.width,...actual}));
+   if(path==='/ai-settings.html'){
+    const disclosure=page.locator('#vault-details > summary');
+    await disclosure.waitFor({state:'visible'});
+    const target=await disclosure.boundingBox();
+    assert.ok(target.width>=44&&target.height>=44,'vault diagnostic disclosure target at '+viewport.width);
+    await disclosure.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#vault-details').getAttribute('open'),'');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#vault-details').getAttribute('open'),null);
+    const people=page.locator('#people > .person-button');
+    for(const [i,{name,role}] of initialRoster.entries()){
+     await people.nth(i).click();
+     assert.equal(await page.locator('#person-name').textContent(),name);
+     assert.equal(await page.locator('#person-role').textContent(),role);
+     assert.equal(await people.nth(i).getAttribute('aria-pressed'),'true');
+    }
+    await page.locator('#search').fill('nghien cuu');
+    assert.equal(await people.count(),1);
+    assert.equal(await people.first().locator('strong').textContent(),'Sofia');
+    await page.locator('#search').fill('');
+    assert.equal(await people.count(),12);
+   }
    if(path==='/hybrid.html'){
     const polish=await page.evaluate(()=>{
      const css=s=>getComputedStyle(document.querySelector(s));

@@ -12,6 +12,36 @@ try{
  for(const viewport of [{width:1530,height:864},{width:1366,height:900},{width:1024,height:768},{width:844,height:390},{width:801,height:800},{width:800,height:800},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:320,height:568}]){
   const page=await browser.newPage({viewport});
   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for nav QA'}));
+  if([390,801,1366].includes(viewport.width)){
+   const moduleRoute='**/office-navigation-motion.mjs?*';
+   let upgrade;
+   const held=new Promise(resolve=>upgrade=resolve);
+   await page.route(moduleRoute,async route=>{await held;await route.continue()});
+   const measure=()=>page.locator('#office-global-nav').evaluate(nav=>({
+    ready:nav.classList.contains('liquid-ready'),railHeight:nav.getBoundingClientRect().height,
+    headerBottom:nav.parentElement.getBoundingClientRect().bottom,
+    panelTop:document.getElementById('office-panel').getBoundingClientRect().top
+   }));
+   let before;
+   try{
+    await page.goto(origin+'/index.html?rail-first-paint#dashboard',{waitUntil:'commit'});
+    await page.waitForFunction(()=>{
+     const nav=document.getElementById('office-global-nav');
+     const styles=[...document.styleSheets].some(sheet=>sheet.href&&new URL(sheet.href).pathname.endsWith('/office-navigation.css'));
+     const flow=innerWidth<=800?'column':'row';
+     return styles&&!!document.getElementById('office-panel')&&nav&&getComputedStyle(nav).gridAutoFlow===flow;
+    });
+    before=await measure();
+    assert.equal(before.ready,false,'test must sample the pre-enhancement rail');
+   }finally{upgrade()}
+   await page.locator('#office-global-nav.liquid-ready').waitFor();
+   const after=await measure();
+   await page.unroute(moduleRoute);
+   for(const key of ['railHeight','headerBottom','panelTop']){
+    assert.ok(Math.abs(before[key]-after[key])<=1,'nav enhancement moved '+key+' '+JSON.stringify({before,after}));
+   }
+   console.log('NAV_FOOTPRINT PASS '+JSON.stringify({width:viewport.width,before,after}));
+  }
   let sharedNav,defaultOffset;
   for(const [path,active] of routes){
    await page.goto(origin+path,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelectorAll('#office-global-nav > :is(a,button) .liquid-nav-dot').length===8);
@@ -41,8 +71,11 @@ try{
     const items=[...document.querySelectorAll('#office-global-nav > :is(a,button)')].filter(x=>x.getClientRects().length);
     const center=r=>r.left+r.width/2;
     return items.map(el=>{
-     const cell=el.getBoundingClientRect(),icon=el.querySelector('.liquid-nav-icon').getBoundingClientRect(),label=el.querySelector('.liquid-nav-label').getBoundingClientRect(),dotEl=el.querySelector('.liquid-nav-dot'),dot=dotEl.getBoundingClientRect();
-     return {width:cell.width,top:cell.top,iconTop:icon.top,labelTop:label.top,dotTop:dot.top,iconError:Math.abs(center(cell)-center(icon)),labelError:Math.abs(center(cell)-center(label)),dotError:Math.abs(center(cell)-center(dot)),dotBelow:dot.top>=label.bottom-.5,visible:getComputedStyle(dotEl).visibility==='visible',oldDot:getComputedStyle(el,'::after').display,oldIcon:getComputedStyle(el,'::before').display};
+     const cell=el.getBoundingClientRect(),icon=el.querySelector('.liquid-nav-icon').getBoundingClientRect(),labelEl=el.querySelector('.liquid-nav-label'),label=labelEl.getBoundingClientRect(),dotEl=el.querySelector('.liquid-nav-dot'),dot=dotEl.getBoundingClientRect();
+     // The grid slot can appear separate while the wrapped text extends beyond it.
+     const range=document.createRange();range.selectNodeContents(labelEl);
+     const text=range.getBoundingClientRect();
+     return {textAboveDot:dot.top-text.bottom,textBelowIcon:text.top-icon.bottom,width:cell.width,top:cell.top,iconTop:icon.top,labelTop:label.top,dotTop:dot.top,iconError:Math.abs(center(cell)-center(icon)),labelError:Math.abs(center(cell)-center(label)),dotError:Math.abs(center(cell)-center(dot)),dotBelow:dot.top>=label.bottom-.5,visible:getComputedStyle(dotEl).visibility==='visible',oldDot:getComputedStyle(el,'::after').display,oldIcon:getComputedStyle(el,'::before').display};
     });
    });
    assert.ok(Math.max(...alignment.map(x=>x.width))-Math.min(...alignment.map(x=>x.width))<=1.5,path+' unequal cells');
@@ -71,7 +104,10 @@ try{
     assert.ok(activeIsVisible,path+' active tab not revealed in the rail');
     if(viewport.width<=390)assert.equal(actual.railOverflow,true);
     if(active==='Tổng quan')assert.equal(actual.scrollLeft,0,path+' rail must start on the left');
-    for(const cell of alignment)assert.ok(cell.width>=44);
+    for(const cell of alignment){
+     assert.ok(cell.width>=44);
+     assert.ok(cell.textBelowIcon>=1&&cell.textAboveDot>=1,path+' compact label crowds icon or active dot '+JSON.stringify(cell));
+    }
    }else assert.equal(actual.railOverflow,false,path+' desktop nav became scrollable');
    console.log('NAV PASS '+JSON.stringify({path,viewport:viewport.width,rows:actual.rows,height:actual.headerHeight,active}));
   }
@@ -140,6 +176,24 @@ try{
    console.log('NAV_RETARGET PASS '+JSON.stringify({width:viewport.width,...retarget}));
 
   }
+  if(viewport.width===801){
+   for(const [from,to,focused] of [[801,800,'Agent'],[800,801,'Cấu hình AI'],[801,800,'Download'],[800,390,'Download']]){
+    await page.setViewportSize({width:from,height:viewport.height});
+    await page.goto(origin+'/hybrid.html');
+    const rail=page.locator('#office-global-nav.liquid-ready');
+    const control=rail.getByRole('link',{name:focused,exact:true});
+    await control.focus();
+    await page.setViewportSize({width:to,height:viewport.height});
+    await page.waitForFunction(({target,label})=>{
+     const nav=document.querySelector('#office-global-nav'), item=document.activeElement;
+     const names=[...nav.querySelectorAll(':scope > :is(a,button)')].map(el=>el.dataset.navLabel);
+     if(names[3]!== (target<=800?'Agent':'Cấu hình AI') || item.dataset.navLabel!==label)return false;
+     const a=item.getBoundingClientRect(),b=nav.getBoundingClientRect();
+     return a.left>=b.left-1&&a.right<=b.right+1;
+    },{target:to,label:focused},{timeout:2000});
+    console.log('NAV_RESIZE_FOCUS PASS '+JSON.stringify({from,to,focused}));
+   }
+  }
   if(viewport.width===320){
    await page.goto(origin+'/index.html?keyboard-qa#dashboard');
    const rail=page.locator('#office-global-nav');
@@ -174,5 +228,63 @@ try{
    console.log('LIQUID_NAV PASS local motion, native cross-page replay, reduced motion');
   }
   await page.close();
+ }
+ for(const [width,height] of [[390,844],[1366,768]]){
+  const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+  try{
+   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for editor history QA'}));
+   await page.goto(origin+'/start.html');
+   await page.locator('#start').click();await page.waitForURL('**/index.html#dashboard');
+   await page.locator('#start-handoff').waitFor({state:'hidden'});
+   const entries=()=>page.evaluate(()=>history.length);
+   const before=await entries();
+   await page.locator('#dashboard-write').click();
+   await page.waitForURL('**/index.html#writing');
+   await page.locator('#writing-panel').waitFor();
+   assert.equal(await entries(),before+1);
+   await page.reload();await page.locator('#writing-panel').waitFor();
+   assert.equal(await entries(),before+1,'refresh must not add a history entry');
+   await page.goBack();await page.waitForURL('**/index.html#dashboard');
+   await page.locator('.dashboard-heading').waitFor();
+   await page.goForward();await page.waitForURL('**/index.html#writing');
+   await page.locator('#writing-panel').waitFor();
+   assert.equal(await entries(),before+1,'Back/Forward must not mirror history');
+   await page.goBack();await page.locator('.dashboard-heading').waitFor();
+   await page.goBack();await page.waitForURL('**/start.html');
+   await page.locator('#start').waitFor();
+   console.log('NAV_VIEW_HISTORY PASS '+JSON.stringify({width,height}));
+  }finally{await page.close()}
+ }
+ for(const [width,height] of [[568,320],[844,390]]){
+  const page=await browser.newPage({viewport:{width:height,height:width},reducedMotion:'reduce'});
+  try{
+   await page.route('**/app.mjs?*',r=>r.fulfill({contentType:'text/javascript',body:'// no WebGL required for disclosure QA'}));
+   await page.goto(origin+'/index.html#dashboard');
+   const trigger=page.locator('.about-menu > summary');
+   const menu=page.locator('.about-menu > .menu-card');
+   const source=menu.locator('a');
+   await trigger.focus();await page.keyboard.press('Enter');await menu.waitFor();
+   await page.setViewportSize({width,height});
+   const before=await menu.evaluate(el=>{
+    const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+    return {x:r.x+r.width/2,y:r.y+Math.min(30,r.height/2),gap:innerHeight-r.bottom,windowY:scrollY,
+     hasScroll:el.scrollHeight>el.clientHeight,overflow:style.overflowY,scrollbar:style.scrollbarWidth};
+   });
+   assert.ok(before.gap>=8, 'About disclosure exits the viewport: '+JSON.stringify(before));
+   assert.equal(before.overflow,'auto');assert.notEqual(before.scrollbar,'none');assert.equal(before.hasScroll,true);
+   await page.mouse.move(before.x,before.y);await page.mouse.wheel(0,80);
+   await page.waitForFunction(()=>document.querySelector('.about-menu > .menu-card').scrollTop>0);
+   await page.keyboard.press('Tab');
+   const reached=await source.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return {focused:document.activeElement===el,hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),windowY:scrollY};
+   });
+   assert.deepEqual(reached,{focused:true,hit:true,windowY:before.windowY},'About link must be reachable without scrolling the page');
+   await page.keyboard.press('Escape');await menu.waitFor({state:'hidden'});
+   assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+   await trigger.click();await menu.waitFor();
+   await page.mouse.click(6,height-12);await menu.waitFor({state:'hidden'});
+   console.log('NAV_ABOUT_LANDSCAPE PASS '+JSON.stringify({width,height,gap:before.gap,windowY:reached.windowY}));
+  }finally{await page.close()}
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r))}

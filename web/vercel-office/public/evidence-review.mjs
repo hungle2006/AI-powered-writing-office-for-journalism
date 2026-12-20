@@ -30,3 +30,28 @@ $('ev-audit').addEventListener('click',()=>{
   target.replaceChildren(...lines.flatMap(([text,tone],i)=>{const line=document.createElement('span');line.textContent=text;if(tone)line.className=tone;return i?['\n',line]:[line]}));
  }catch(err){target.textContent=err.message}
 });
+
+// Keep the current field visible if the usable viewport shrinks, without
+// changing normal scrolling, focus, or the browser's pinch-zoom position.
+const viewport=window.visualViewport;
+let height=viewport?.height??innerHeight,scale=viewport?.scale??1,reveal=0;
+(viewport??window).addEventListener('resize',()=>{
+ const nextHeight=viewport?.height??innerHeight,nextScale=viewport?.scale??1;
+ const shrank=nextHeight<height&&nextScale===1&&scale===1;
+ height=nextHeight;scale=nextScale;
+ if(!shrank)return;
+ const field=document.activeElement;
+ if(!field?.matches('#ev-topic,#ev-kind,#ev-audit-text'))return;
+ cancelAnimationFrame(reveal);
+ reveal=requestAnimationFrame(()=>{
+  if(document.activeElement!==field||(viewport?.scale??1)!==1)return;
+  const bounds=field.getBoundingClientRect(),offset=viewport?.offsetTop??0;
+  const bottom=offset+(viewport?.height??innerHeight);
+  const header=document.querySelector('.office-global-header')?.getBoundingClientRect();
+  const top=Math.max(offset,header?.bottom??offset);
+  if(top<bottom&&(bounds.bottom>bottom||bounds.top<top)){
+   const position=top+Math.max(0,(bottom-top-bounds.height)/2);
+   window.scrollBy({top:bounds.top-position,behavior:'instant'});
+  }
+ });
+},{passive:true});

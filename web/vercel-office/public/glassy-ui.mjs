@@ -47,6 +47,15 @@ if(compactShell){
     b.setAttribute('aria-controls',panes[name].id);b.addEventListener('click',()=>selectPane(name));nav.append(b);
   }
   compactShell.prepend(nav);selectPane('prepare');
+  const draftMenu=panes.draft.querySelector('.draft-menu');
+  mobile.addEventListener('change',event=>{
+    if(!event.matches||$('writing-panel').hidden||!draftMenu.open||compactShell.dataset.compactPane==='draft')return;
+    const focus=document.activeElement;
+    // Crossing into compact layout must not hide an open menu in use.
+    if(focus!==document.body&&!draftMenu.contains(focus))return;
+    selectPane('draft');
+    if(document.activeElement===document.body)draftMenu.querySelector('summary').focus();
+  });
   $('dashboard-write').addEventListener('click',()=>{selectPane('prepare');if(mobile.matches)$('topic').focus({preventScroll:true})});
   for(const link of document.querySelectorAll('[data-desk-target]'))link.addEventListener('click',event=>{
     if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
@@ -100,12 +109,18 @@ polishText('.dashboard-heading h2','Hôm nay, bạn muốn viết gì?');
 polishText('.dashboard-heading>div>p:not(.eyebrow)','');
 polishText('.welcome-card>div>p','Phát triển ý tưởng cùng đội ngũ biên tập của bạn.');
 polishText('#scene-hint','Kéo để xoay · Cuộn để thu phóng');
+let restoringView=false;
 function selectRequestedView(){
  const view=location.hash.slice(1);
- if(view==='office')$('office-tab').click();
- else if(view==='writing')$('writing-tab').click();
- else if(view==='dashboard'||!view)$('dashboard-tab')?.click();
+ const tab=view==='office'?'office-tab':view==='writing'?'writing-tab':view==='dashboard'||!view?'dashboard-tab':null;
+ if(!tab)return;
+ // Direct links and browser history already own their entry; rendering must not add another.
+ restoringView=true;
+ try{$(tab)?.click()}finally{restoringView=false}
 }
+window.addEventListener('office-view-changed',({detail:view})=>{
+ if(!restoringView&&location.hash!=='#'+view)history.pushState(history.state,'','#'+view);
+});
 selectRequestedView();
 window.addEventListener('hashchange',selectRequestedView);
 

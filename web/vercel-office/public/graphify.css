@@ -32,11 +32,11 @@ button, input, select, textarea {
   border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
 }
 button { min-height: 44px; padding: .48rem .8rem; cursor: pointer; background: transparent; transition: transform .18s ease-out, border-color .18s ease-out, background-color .18s ease-out; }
-button:hover:not(:disabled) { border-color: #e8eefc66; }
-button:active:not(:disabled) { transform: scale(.98); }
-button:disabled { opacity: .45; cursor: not-allowed; }
+button:hover:not(:disabled,[aria-disabled="true"]) { border-color: #e8eefc66; }
+button:active:not(:disabled,[aria-disabled="true"]) { transform: scale(.98); }
+button:is(:disabled,[aria-disabled="true"]) { opacity: .45; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { button { transition: none; } button:active:not(:disabled) { transform: none; } }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } button:active:not(:disabled,[aria-disabled="true"]) { transform: none; } }
 h1, h2, h3, p { margin: 0; }
 svg { display: block; }
 .skip-link {

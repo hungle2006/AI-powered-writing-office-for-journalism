@@ -455,7 +455,11 @@ html body.settings-studio #vault-title {font-size:13px;line-height:1.4;color:#f0
 html body.settings-studio #vault-badge {font-size:11px;line-height:1.4;font-weight:600;color:var(--vault-accent)!important;background:#ffffff0a;border:1px solid #ffffff25;border-radius:99px;padding:3px 8px}
 html body.settings-studio #vault-status {font-size:12px;line-height:1.55;color:#cbd7ea!important;margin:5px 0 0;overflow-wrap:anywhere}
 .vault-status-card details {margin:5px 0 0;font-size:11px;color:#aebfda}
-.vault-status-card details summary {cursor:pointer;width:fit-content}
+.vault-status-card details summary {
+ cursor:pointer;inline-size:fit-content;min-block-size:44px;box-sizing:border-box;
+ padding-block:12px;line-height:1.5;
+}
+.vault-status-card details summary:focus-visible {outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
 html body.settings-studio #vault-technical {font-size:11px;line-height:1.5;color:#cbd7ea!important;overflow-wrap:anywhere;margin:4px 0 0}
 .vault-status-actions {display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-width:0}
 html body.settings-studio .vault-status-actions :is(a,button) {

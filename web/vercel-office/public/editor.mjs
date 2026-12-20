@@ -100,6 +100,7 @@ function switchView(writing,dashboard=false){
  overview?.setAttribute('aria-pressed',String(dashboard));
  persistence.flush(); // Preserve the existing navigation save guarantee.
  if(!writing&&!dashboard)window.dispatchEvent(new Event('office-view'));
+ window.dispatchEvent(new CustomEvent('office-view-changed',{detail:dashboard?'dashboard':writing?'writing':'office'}));
 }
 $('office-tab').onclick=()=>switchView(false);$('writing-tab').onclick=()=>switchView(true);
 window.addEventListener('office-select-dashboard',()=>switchView(false,true));
