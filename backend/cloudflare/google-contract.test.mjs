@@ -176,3 +176,35 @@ test('same-provider model switches reuse only the original role and slot credent
  assert.equal((await call('ai_vault_credentials',{token_hash:ta,role:'atlas'})).primary.api_key,'fixture-new-account-key');
  assert.ok(!JSON.stringify(sql.prepare('SELECT * FROM ai_role_vault').all()).includes('fixture-cf'));
 });
+
+test('optional GitHub owner login inherits the same Cloud workspace and revokes by policy epoch',async()=>{
+ const {env,sql}=setup(),call=(action,data={})=>dispatch({action,...data},env.DB,env,{});
+ const googleOwner=(await call('google_login',{email:a,sub:'owner-google-fixture',token_hash:ta})).user;
+ const other=(await call('google_login',{email:b,sub:'other-google-fixture',token_hash:tb})).user;
+ const project=(await call('create',{token_hash:ta,project:{topic:'saved earlier',status:'draft'}})).project;
+ Object.assign(env,{OFFICE_GITHUB_LOGIN_ENABLED:'1',OFFICE_GITHUB_LOGIN_USER_ID:'123456',
+                   OFFICE_GITHUB_LOGIN_CLOUD_OWNER_ID:googleOwner.id,OFFICE_GITHUB_LOGIN_EPOCH:'a'.repeat(32)});
+ const tg='c'.repeat(64);
+ assert.equal((await call('github_login_ready')).ready,false,'Preview cannot enable this provider');
+ await assert.rejects(call('github_login',{github_id:'123456',token_hash:tg}),{status:403});
+ env.OFFICE_AUTH_ENV='production';
+ assert.equal((await call('github_login_ready')).ready,false,'Missing migration cannot enable the login button');
+ assert.equal((await call('status',{token_hash:ta})).user.id,googleOwner.id,'Existing Google unaffected before migration');
+ sql.exec(readFileSync(new URL('migration-github-owner-login.sql',import.meta.url),'utf8'));
+ assert.equal((await call('github_login_ready')).ready,true);
+ await assert.rejects(call('github_login',{github_id:'123457',token_hash:tg}),{status:403});
+ assert.equal((await call('github_login',{github_id:'123456',token_hash:tg})).user.id,googleOwner.id);
+ assert.equal((await call('get',{token_hash:tg,id:project.id})).project.topic,'saved earlier');
+ await assert.rejects(call('get',{token_hash:tb,id:project.id}),{status:404});
+ env.OFFICE_GITHUB_LOGIN_CLOUD_OWNER_ID=other.id;
+ await assert.rejects(call('status',{token_hash:tg}),{status:401});
+ env.OFFICE_GITHUB_LOGIN_CLOUD_OWNER_ID=googleOwner.id;
+ env.OFFICE_GITHUB_LOGIN_EPOCH='b'.repeat(32);
+ await assert.rejects(call('status',{token_hash:tg}),{status:401});
+ const tg2='d'.repeat(64);
+ await call('github_login',{github_id:'123456',token_hash:tg2});
+ await call('logout',{token_hash:tg2});
+ await assert.rejects(call('status',{token_hash:tg2}),{status:401});
+ assert.equal((await call('status',{token_hash:ta})).user.id,googleOwner.id);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM users').get().n,2);
+});

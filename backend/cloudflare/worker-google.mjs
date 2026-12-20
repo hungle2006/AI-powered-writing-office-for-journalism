@@ -1,3 +1,4 @@
+import {githubPolicy,githubOwner,githubLoginReady,issueGitHubSession,readGitHubSession} from './github-owner-login.mjs';
 import {decisionAction} from './ai-decisions.mjs';
 import {deviceAction} from './devices.mjs';
 import {aiQuota} from './ai-quota.mjs';
@@ -130,12 +131,29 @@ export async function dispatch(d,db,env,ctx){
   await db.batch([q('DELETE FROM office_google_sessions WHERE expires<=?',now),q('INSERT INTO office_google_sessions(token_hash,user_id,expires) VALUES(?,?,?)',d.token_hash,u.id,now+604800)]);
   return {user:userView(u)};
  }
+ if(action==='github_login_ready'){
+  const policy=githubPolicy(env);
+  return {ready:await githubLoginReady(q,policy,email=>allowedEmail(env,email))};
+ }
+ if(action==='github_login'){
+  const policy=githubPolicy(env);
+  if(!policy||!hex(d.token_hash)||d.github_id!==policy.githubId||Object.keys(d).some(k=>!['action','github_id','token_hash'].includes(k)))fail(403,'Tài khoản GitHub không được phép');
+  const owner=await githubOwner(q,policy,email=>allowedEmail(env,email));
+  if(!owner)fail(403,'Không có tài khoản Cloud đã liên kết');
+  await issueGitHubSession(q,db,owner,policy,d.token_hash,now);
+  return {user:userView(owner)};
+ }
  if(['rate','lookup','register','issue','login','signup'].includes(action))fail(403,'Chỉ đăng nhập bằng Google');
  if(['device_redeem','device_heartbeat','device_disconnect'].includes(action))return deviceAction(db,null,d,now);
  if(action==='harness_background_scope'&&d.token_hash===undefined)return backgroundScope(db,env,d,now,project);
  if(!hex(d.token_hash))fail(401,'Cần đăng nhập Google');
- if(action==='logout'){await q('DELETE FROM office_google_sessions WHERE token_hash=?',d.token_hash).run();return {ok:true}}
- const u=await q('SELECT u.id,u.email FROM office_google_sessions s JOIN users u ON u.id=s.user_id JOIN office_google_accounts g ON g.user_id=u.id WHERE s.token_hash=? AND s.expires>? ',d.token_hash,now).first();
+ if(action==='logout'){
+  const removed=await q('DELETE FROM office_google_sessions WHERE token_hash=?',d.token_hash).run();
+  if(!removed?.meta?.changes&&githubPolicy(env))await q('DELETE FROM office_github_sessions WHERE token_hash=?',d.token_hash).run();
+  return {ok:true};
+ }
+ const u=await q('SELECT u.id,u.email FROM office_google_sessions s JOIN users u ON u.id=s.user_id JOIN office_google_accounts g ON g.user_id=u.id WHERE s.token_hash=? AND s.expires>? ',d.token_hash,now).first()
+  || await readGitHubSession(q,githubPolicy(env),d.token_hash,now);
  if(!u||!allowedEmail(env,u.email))fail(401,'Cần đăng nhập Google');const owner=u.id;
  if(action==='status')return {user:userView(u),configured:true};
  if(['device_begin','device_list','device_revoke'].includes(action))return deviceAction(db,owner,d,now);

@@ -1,0 +1,62 @@
+from urllib.parse import parse_qs,urlsplit
+from unittest import TestCase
+from unittest.mock import Mock
+
+from github_identity import CALLBACK, HOST, IdentityProblem, begin, config, finish
+
+
+class TestGitHubIdentity(TestCase):
+    env = {
+        "VERCEL_ENV": "production",
+        "OFFICE_GITHUB_LOGIN_ENABLED": "1",
+        "OFFICE_GITHUB_OAUTH_CLIENT_ID": "fixtureAppClientID",
+        "OFFICE_GITHUB_OAUTH_CLIENT_SECRET": "fixture_not_a_real_secret123",
+        "OFFICE_GITHUB_LOGIN_USER_ID": "123456",
+    }
+    stamp = 1_797_780_000
+
+    def setUp(self):
+        self.settings = config(self.env,HOST)
+        self.url,self.intent = begin(self.settings[0],now=self.stamp)
+        self.state = parse_qs(urlsplit(self.url).query)["state"][0]
+
+    def test_canonical_host_and_configuration_only(self):
+        self.assertIsNotNone(self.settings)
+        self.assertIsNone(config(self.env,"wrong.example"))
+        self.assertIsNone(config({**self.env,"VERCEL_ENV":"preview"},HOST))
+        self.assertIsNone(config({**self.env,"OFFICE_GITHUB_LOGIN_USER_ID":"hungle2006"},HOST))
+        self.assertIsNone(config({**self.env,"OFFICE_GITHUB_LOGIN_ENABLED":"0"},HOST))
+
+    def test_exact_callback_pkce_and_identity_only(self):
+        query=parse_qs(urlsplit(self.url).query,keep_blank_values=True)
+        self.assertEqual(query["scope"],[""])
+        self.assertEqual(query["redirect_uri"],[CALLBACK])
+        self.assertEqual(query["code_challenge_method"],["S256"])
+        self.assertEqual(len(query["code_challenge"][0]),43)
+        exchange={"access_token":"fixture_oauth_token_never_used","token_type":"bearer","scope":""}
+        github=Mock(side_effect=[exchange,{"id":123456,"login":"renamed_owner"}])
+        self.assertEqual(finish(self.settings,{"code":["test"],"state":[self.state]}, self.intent,
+                                now=self.stamp+5,request=github),"123456")
+        self.assertEqual(github.call_args_list[0].args[0],"https://github.com/login/oauth/access_token")
+        self.assertEqual(github.call_args_list[0].kwargs["form"]["code_verifier"],self.intent.split(".")[2])
+        self.assertEqual(github.call_args_list[1].args[0],"https://api.github.com/user")
+
+    def test_wrong_or_expired_state_never_contacts_provider(self):
+        for params,now in (({"code":["test"],"state":["a"*43]},self.stamp),
+                           ({"code":["test"],"state":[self.state]},self.stamp+601),
+                           ({"code":["a","b"],"state":[self.state]},self.stamp),
+                           ({"error":["access_denied"],"state":[self.state]},self.stamp)):
+            req=Mock()
+            with self.assertRaises(IdentityProblem):
+                finish(self.settings,params,self.intent,now=now,request=req)
+            req.assert_not_called()
+
+    def test_no_email_matching_or_repo_grant(self):
+        exchange={"access_token":"fixture_oauth_token_never_used","token_type":"bearer","scope":""}
+        req=Mock(side_effect=[exchange,{"id":999999,"email":"owner@example.invalid","login":"hungle2006"}])
+        with self.assertRaises(IdentityProblem):
+            finish(self.settings,{"code":["test"],"state":[self.state]},self.intent,now=self.stamp,request=req)
+        req=Mock(return_value={**exchange,"scope":"repo"})
+        with self.assertRaises(IdentityProblem):
+            finish(self.settings,{"code":["test"],"state":[self.state]},self.intent,now=self.stamp,request=req)
+        req.assert_called_once()
