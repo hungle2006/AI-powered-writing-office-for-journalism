@@ -102,3 +102,18 @@ class TestGitHubIdentity(TestCase):
                 finish(self.settings,fields,self.intent,now=self.stamp,request=no_request)
             self.assertEqual(failure_code(rejected.exception), result)
             no_request.assert_not_called()
+
+
+    def test_transport_failures_distinguish_exchange_and_profile_without_leaking_detail(self):
+        marker = "private-fixture-not-for-logs"
+        good = {"access_token":"fixture_oauth_token_never_used","token_type":"bearer","scope":""}
+        for replies, expected in [
+            ([RuntimeError(marker)], "github_exchange_failed"),
+            ([good, AttributeError(marker)], "github_profile_failed"),
+            ([IdentityProblem("github_response_failed")], "github_response_failed"),
+        ]:
+            with self.assertRaises(IdentityProblem) as caught:
+                finish(self.settings, {"code":["test"],"state":[self.state]}, self.intent,
+                       now=self.stamp,request=Mock(side_effect=replies))
+            self.assertEqual(failure_code(caught.exception), expected)
+            self.assertNotIn(marker, str(caught.exception))
