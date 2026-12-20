@@ -22,7 +22,8 @@ PROVIDER_ERRORS = {
     "unverified_user_email": "github_account_unverified",
 }
 FAILURE_CODES = frozenset((
-    "github_callback_invalid", "github_provider_denied", "github_state_invalid",
+    "github_callback_invalid", "github_callback_missing", "github_callback_duplicate",
+    "github_provider_denied", "github_state_invalid",
     "github_response_failed", "github_grant_invalid", "github_identity_denied",
     "github_bridge_unavailable", "github_owner_session_rejected", *PROVIDER_ERRORS.values(),
 ))
@@ -83,8 +84,13 @@ def finish(settings, params, intent, *, now=None, request=_json):
     client, secret, expected_id = settings
     if "error" in params:
         raise IdentityProblem("github_provider_denied")
-    if set(params) != {"code","state"} or any(len(params[key]) != 1 for key in params):
-        raise IdentityProblem("github_callback_invalid")
+    # Only code and state are security inputs. Routing/provider metadata must
+    # never influence the exchange, but may accompany the actual callback.
+    core = tuple(params.get(key, []) for key in ("code", "state"))
+    if any(len(values) > 1 for values in core):
+        raise IdentityProblem("github_callback_duplicate")
+    if any(not values or not values[0] for values in core):
+        raise IdentityProblem("github_callback_missing")
     parts = intent.split(".")
     if len(parts) != 3:
         raise IdentityProblem("github_state_invalid")
