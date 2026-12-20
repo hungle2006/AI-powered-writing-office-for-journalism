@@ -98,6 +98,7 @@ try{
     assert.equal(start.maxParticles,2359296);
     assert.ok(await page.locator('#genesis-poster').evaluate(el=>el.complete&&el.naturalWidth>0),'poster is loaded');
     await page.locator('.scroll-cue').click();
+    assert.equal(new URL(page.url()).hash,'','scroll cue must not append a browser history entry');
     await page.waitForFunction(()=>document.querySelector('#lumen')?.dataset.lumenProgress==='1.000');
     assert.equal(await page.locator('#lumen').getAttribute('data-lumen-yaw'),'-0.090','reduced-motion portrait stays neutral');
     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));

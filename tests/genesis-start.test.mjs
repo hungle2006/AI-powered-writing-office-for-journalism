@@ -16,7 +16,7 @@ function fixture({reduced=false,storageError=false,scene=null}={}){
   setAttribute(name,value){this.attrs[name]=value;}
   append(child){this.children.push(child);}
  }
- const els=Object.fromEntries(['shell','start','status','scene-space','floors','scene','genesis-poster','genesis-loading'].map(id=>[id,new Element()]));
+ const els=Object.fromEntries(['shell','start','status','scene-space','floors','scene','genesis-poster','genesis-loading','start-explore','lumen'].map(id=>[id,new Element()]));
  const nav=[],handoff=[],timers=[];
  const context={fakeScene:scene,document:{getElementById:id=>els[id],createElement:()=>new Element()},window:new Element(),matchMedia:()=>({matches:reduced}),location:{assign:url=>nav.push(url)},sessionStorage:{setItem:(key,value)=>{if(storageError)throw Error('unavailable');handoff.push([key,value]);}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},Date,Promise};
  // Simulate an unresolved renderer import, e.g. a slow network: Start cannot depend on it.
@@ -126,4 +126,17 @@ test('Lumen follows both axes and the head turns more than the shoulders',()=>{
  assert.ok(lumenPose(face,...right)[0]>.12);
  assert.ok(lumenPose(face,...left)[0]<-.12);
  assert.ok(Math.abs(lumenPose(body,...right)[0])<.04);
+});
+
+test('Explore scrolls inside Start history and keeps the normal modified link',()=>{
+ for(const reduced of [false,true]){
+  const {els,nav}=fixture({reduced});const scroll=[];let prevented=0;
+  els.lumen.scrollIntoView=options=>scroll.push(options.behavior);
+  const go=els['start-explore'].listeners.click;
+  go({button:0,preventDefault(){prevented++}});
+  go({button:0,ctrlKey:true,preventDefault(){prevented++}});
+  assert.deepEqual(scroll,[reduced?'auto':'smooth']);
+  assert.equal(prevented,1);
+  assert.deepEqual(nav,[]);
+ }
 });

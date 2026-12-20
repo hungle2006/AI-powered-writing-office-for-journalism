@@ -147,7 +147,7 @@ h1 span{display:block;color:var(--rose)}
 <body><main class="shell" id="shell">
 <header class="top"><div class="brand"><div class="mark"><svg width="19" height="21" viewBox="0 0 20 22" fill="none" aria-hidden="true"><path d="M10 1 18 5.5 18 15 10 20 2 15 2 5.5 10 1Z M2 5.5 10 10 18 5.5 M10 10V20 M6 3.5 14 8" stroke="#e7bce0" stroke-width="1.1"/></svg></div>AI Writing Office</div><dl class="edition"><div><dt>AI agents</dt><dd>12</dd></div><div><dt>scientific engines</dt><dd>7</dd></div></dl></header>
 <div class="stage">
-<section class="hero"><h1>Write with <span>intelligence.</span></h1><div class="lede"><p class="intro">Một không gian nghiên cứu và viết khoa học, nơi các AI Agent, bằng chứng và công cụ phối hợp thành một hệ thống.</p><div class="start-actions"><button class="start" id="start">START <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><a class="scroll-cue" href="#lumen">Khám phá tiếp <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-5-5 5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div></div></section>
+<section class="hero"><h1>Write with <span>intelligence.</span></h1><div class="lede"><p class="intro">Một không gian nghiên cứu và viết khoa học, nơi các AI Agent, bằng chứng và công cụ phối hợp thành một hệ thống.</p><div class="start-actions"><button class="start" id="start">START <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><a class="scroll-cue" id="start-explore" href="#lumen">Khám phá tiếp <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-5-5 5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div></div></section>
 <div class="scene-space" id="scene-space" aria-label="AI Genesis — hai bàn tay ánh sáng hình thành lõi AI"><img class="genesis-poster" id="genesis-poster" src="./genesis-poster.webp" alt="" width="1008" height="630"><canvas id="scene" aria-hidden="true" hidden></canvas><img class="eva-poster" src="./genesis-eva.webp" alt="" width="720" height="702"><span id="genesis-loading" class="genesis-loading" hidden>Đang hội tụ hạt…</span></div>
 </div>
 <section class="lumen" id="lumen" aria-labelledby="lumen-title">
@@ -186,6 +186,12 @@ function go(){if(leaving)return;leaving=true;start.disabled=true;status.textCont
  if(!duration)stage.dataset.handoff='fallback';
  navTimer=setTimeout(enterDashboard,duration?duration+160:FALLBACK_EXIT_MS);}
 start.addEventListener('click',go);
+document.getElementById('start-explore')?.addEventListener('click',event=>{
+ if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button>0)return;
+ const panel=document.getElementById('lumen');if(!panel)return;
+ // Keep exploration inside the same history entry so Back returns to Start.
+ event.preventDefault();panel.scrollIntoView({behavior:motionPreference.matches?'auto':'smooth'});
+});
 window.addEventListener('pageshow',event=>{if(!event.persisted&&!leaving)return;clearTimeout(navTimer);leaving=false;start.disabled=false;shell.classList.remove('leaving');status.textContent='';delete stage.dataset.handoff;scene?.reset();lumen?.pause(false)});
 window.addEventListener('pagehide',event=>{if(!event.persisted){scene?.dispose();lumen?.dispose()}});
 // Import after the controls have been bound: slow/failing artwork cannot delay entry.
