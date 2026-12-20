@@ -21,7 +21,7 @@ const server = createServer(async (request, response) => {
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const origin = 'http://127.0.0.1:' + server.address().port;
-const sizes = [[320, 568], [390, 844], [844, 390], [1050, 700], [1051, 700], [1366, 768]];
+const sizes = [[320, 568], [390, 844], [575, 658], [844, 390], [1050, 700], [1051, 700], [1366, 768]];
 let browser;
 try {
   browser = await engines[engine].launch({ headless: true });
@@ -64,6 +64,34 @@ try {
         assert.equal(await menu.evaluate((el) => el.open), false, label + ' closes after ' + action);
         assert.ok(await active(summary), label + ' returns focus after ' + action);
       };
+      const draft = page.locator('#draft'), paper = page.locator('.draft-pane > .paper');
+      const originalDraft = await draft.inputValue();
+      const initialStatus = await page.locator('#writing-review').getAttribute('data-stage');
+      await page.locator('#draft-edit').click();
+      await draft.waitFor();
+      await paper.scrollIntoViewIfNeeded();
+      if (process.env.OFFICE_MARKDOWN_SHOTS && (width === 320 || width === 575)) {
+        await paper.screenshot({ path: process.env.OFFICE_MARKDOWN_SHOTS + '/markdown-' + width + '-' + process.env.OFFICE_MARKDOWN_PHASE + '.png' });
+      }
+      const geometry = await draft.evaluate((node) => {
+        const p = node.closest('.paper'), a = node.getBoundingClientRect(), b = p.getBoundingClientRect(), cs = getComputedStyle(node), pc = getComputedStyle(p);
+        return { height: a.height, top: a.top - b.top, inset: a.left - b.left, right: b.right - a.right, font: parseFloat(cs.fontSize), padding: parseFloat(cs.paddingInlineStart), scrollRange: node.scrollHeight - node.clientHeight, overflow: pc.overflowY, outlines: cs.outlineStyle, outlineWidth: parseFloat(cs.outlineWidth), hasFocus: document.activeElement === node, root: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.ok(geometry.height >= Math.max(259, Math.min(height * .46, 410)) && geometry.height <= 422, label + ' useful draft height ' + JSON.stringify(geometry));
+      assert.ok(geometry.inset <= 2 && geometry.right <= 2 && geometry.top <= 38, label + ' draft aligned with panel');
+      assert.ok(geometry.font >= 16 && geometry.padding >= 12 && geometry.root <= 1, label + ' readable, padded, no page overflow');
+      assert.ok(geometry.overflow === 'visible' && geometry.hasFocus && geometry.outlineWidth >= 2, label + ' scroll stays in the editable field and focus remains visible');
+      assert.ok(geometry.scrollRange > 0, label + ' long Markdown remains scrollable without visible scrollbar chrome');
+      await draft.press('Control+End');
+      assert.ok(await draft.evaluate((el) => el.scrollTop > 0), label + ' keyboard can reach the last line');
+      await draft.press('End');
+      await page.keyboard.insertText(' — QA');
+      assert.equal(await draft.inputValue(), originalDraft + ' — QA', label + ' input still works');
+      await page.locator('#draft-read').click();
+      await page.locator('#draft-preview').waitFor();
+      assert.ok((await page.locator('#draft-preview').textContent()).endsWith(' — QA'), label + ' read mode renders edited copy');
+      assert.equal(await page.locator('#writing-review').getAttribute('data-stage'), initialStatus, label + ' draft review state not advanced');
+      assert.equal(await page.locator('#export-draft').isEnabled(), false, label + ' unreviewed export stays disabled');
       await open();
       await page.keyboard.press('Escape');
       await closed('Escape');

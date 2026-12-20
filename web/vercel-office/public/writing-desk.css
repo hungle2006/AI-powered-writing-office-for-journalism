@@ -299,3 +299,45 @@ html body.editorial-studio.studio-shell-v2 #writing-panel #draft-version-preview
   color:var(--desk-text); font-size:13px; line-height:1.55;
 }
 html body.editorial-studio.studio-shell-v2 #writing-panel #draft-version-status {font-size:13px; color:var(--desk-muted) !important;}
+
+/* Markdown mode uses the draft panel's full measure, not a nested reading card. */
+html body.editorial-studio.studio-shell-v2 #writing-panel .editor-shell .draft-pane > .paper:has(#draft-edit-wrap:not([hidden])) {
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane #draft-edit-wrap:not([hidden]) {
+  gap:6px!important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane #draft-edit-wrap label {
+  font-size:13px;
+  line-height:1.4;
+  font-weight:600;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane #draft {
+  flex:none!important;
+  width:100%!important;
+  box-sizing:border-box!important;
+  height:clamp(260px,48dvh,420px)!important;
+  min-height:260px!important;
+  margin:0!important;
+  padding:12px clamp(12px,2vw,18px)!important;
+  border:1px solid #657a98!important;
+  border-radius:10px;
+  font-size:16px!important;
+  line-height:1.6!important;
+  overflow:auto!important;
+  resize:none!important;
+  scrollbar-width:none;
+  box-shadow:none!important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane #draft:focus-visible {
+  border-color:#657a98!important;
+  outline:2px solid var(--studio-focus,#70e1dc)!important;
+  outline-offset:-1px!important;
+}
+@media (forced-colors:active) {
+  html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane #draft {scrollbar-width:auto}
+}

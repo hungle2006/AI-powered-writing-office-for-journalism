@@ -568,8 +568,8 @@
     },
     {
       "path": "index.html",
-      "size": 28586,
-      "sha1": "576efc2df1bd9baaa41704569f076137086009cc"
+      "size": 28588,
+      "sha1": "c97024c24c9e87b80ddbf9e51b1da6f2ed320848"
     },
     {
       "path": "intelligence.css",
@@ -1048,8 +1048,8 @@
     },
     {
       "path": "writing-desk.css",
-      "size": 19469,
-      "sha1": "9f73ff05796ef5914d1f2a2ee93e5774552eab41"
+      "size": 20992,
+      "sha1": "38a52b3f5cfde7cc1a8d059453ccde050497c2ee"
     }
   ]
 }
