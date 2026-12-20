@@ -63,6 +63,8 @@ try{
      const hero=document.querySelector('.hero').getBoundingClientRect();
      const panel=document.querySelector('.architecture').getBoundingClientRect();
      const lumen=document.querySelector('#lumen').getBoundingClientRect();
+     const figure=document.querySelector('#lumen-figure').getBoundingClientRect();
+     const masthead=document.querySelector('.top').getBoundingClientRect();
      return {
       overflow:document.documentElement.scrollWidth-innerWidth,
       desktopGap:panel.left-hero.right,
@@ -76,6 +78,7 @@ try{
       heroRight:hero.right,panelLeft:panel.left,
       heroTop:hero.top, heroBottom:hero.bottom, panelTop:panel.top,
       lumenTop:lumen.top,lumenBottom:lumen.bottom,
+      figureLeft:figure.left,figureTop:figure.top,figureBottom:figure.bottom,mastheadTop:masthead.top,viewportHeight:innerHeight,viewportWidth:innerWidth,
       ledeTop:document.querySelector('.lede').getBoundingClientRect().top,
       renderer:window.__genesisDiagnostics?.renderer??'unavailable',
       particles:window.__genesisDiagnostics?.particles,
@@ -88,19 +91,20 @@ try{
     assert.equal(await page.locator('.hero .eyebrow,.hero .micro').count(),0,'no redundant hero labels');
     const undersized=await page.evaluate(()=>[...document.querySelectorAll('.arch-title span,.floor .num,.floor strong,.floor small,.stat span,.hint,.load-ring span')].filter(el=>el.getClientRects().length&&parseFloat(getComputedStyle(el).fontSize)<11).map(el=>el.textContent));
     assert.deepEqual(undersized,[],'functional typography must be at least 11px');
-    assert.ok(start.sceneBottom<=start.heroTop+1,'Genesis stays above, never over the headline');
-    assert.ok(start.heroBottom<=start.lumenTop+1&&start.lumenBottom<=start.panelTop+1,'Start, Lumen and the layer index have separate sections');
-    if(viewport.width>=1024){
-     assert.ok(start.sceneBottom<=start.ledeTop&&start.sceneBottom<=start.panelTop,'Genesis cannot cover the intro, Start or the layer strip');
-    }
+    assert.ok(Math.abs(start.sceneTop)<=1&&start.sceneBottom>=start.viewportHeight-1,'first viewport contains only full height Genesis');
+    assert.ok(Math.abs(start.sceneLeft)<=1&&start.sceneRight>=start.viewportWidth-1,'Genesis is full bleed');
+    assert.ok(start.mastheadTop>=start.sceneBottom-1&&start.heroTop>=start.sceneBottom-1,'no product copy in first viewport');
+    assert.ok(start.heroTop>=start.lumenTop&&start.heroBottom<=start.lumenBottom+1&&start.figureBottom<=start.lumenBottom+1&&start.lumenBottom<=start.panelTop+1,'portrait, existing copy and layer strip fit their intended sections');
+    if(viewport.width>=1024)assert.ok(start.heroRight<=start.figureLeft+1,'portrait does not cover the copy or START');
     assert.equal(start.renderer,'Poster','reduced motion uses the static Genesis image');
     assert.equal(start.particles,0,'reduced motion does not allocate the particles');
     assert.equal(start.maxParticles,2359296);
     assert.ok(await page.locator('#genesis-poster').evaluate(el=>el.complete&&el.naturalWidth>0),'poster is loaded');
-    await page.locator('.scroll-cue').click();
+    await page.locator('.scroll-cue').focus();
+    await page.locator('.scroll-cue').press('Enter');
     assert.equal(new URL(page.url()).hash,'','scroll cue must not append a browser history entry');
     await page.waitForFunction(()=>document.querySelector('#lumen')?.dataset.lumenProgress==='1.000');
-    assert.equal(await page.locator('#lumen').getAttribute('data-lumen-yaw'),'-0.090','reduced-motion portrait stays neutral');
+    assert.equal(await page.locator('#lumen').getAttribute('data-lumen-yaw'),'-0.220','reduced-motion portrait stays neutral');
     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     let animated=false;
     if(viewport.width===1440){
@@ -118,6 +122,13 @@ try{
       assert.equal(genesis.particles,0);
       assert.ok(await page.locator('#genesis-poster').isVisible(),'WebGL failure retains artwork');
      }
+     await page.evaluate(()=>document.querySelector('#lumen').scrollIntoView({behavior:'instant'}));
+     await page.waitForFunction(()=>document.querySelector('#lumen')?.dataset.lumenProgress==='1.000');
+     await page.mouse.move(1420,420);
+     await page.waitForFunction(()=>Number(document.querySelector('#lumen')?.dataset.lumenYaw)>.18,{},{timeout:15000});
+     if(animated)await page.waitForFunction(()=>window.__genesisDiagnostics?.descent>=.999&&document.querySelector('#lumen')?.dataset.lumen==='gpu');
+     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+     await page.waitForFunction(()=>Number(document.querySelector('#lumen')?.dataset.lumenProgress)===0);
     }
     if(capture)await page.screenshot({path:resolve(capture,`start-${viewport.width}.png`)});
     let unlock;
@@ -125,6 +136,7 @@ try{
     const holdDashboard=async route=>{await gate;await route.continue()};
     await page.route('**/glassy-ui.mjs?*',holdDashboard);
     try{
+     await page.evaluate(()=>document.querySelector('#lumen').scrollIntoView({behavior:'instant'}));
      await page.locator('#start').click({noWaitAfter:true});
      if(viewport.width===1440&&animated){
       await page.waitForFunction(()=>getComputedStyle(document.querySelector('#start')).animationName==='start-zoom');

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import {markEvaParticles,genesisFraming,exitPreludeMs,GENESIS_EVA_EXIT_MS} from '../web/vercel-office/public/genesis-particles.mjs';
-import {lumenPoints,lumenScroll,lumenGaze,lumenPose} from '../web/vercel-office/public/start-lumen.mjs';
+import {lumenPoints,lumenScroll,lumenGaze,lumenPose,lumenTexture,lumenFrame,LUMEN_SAMPLES} from '../web/vercel-office/public/start-lumen.mjs';
 import {noaPoints} from '../web/vercel-office/public/noa-point-data.mjs';
 const root=new URL('../web/vercel-office/public/',import.meta.url);
 const html=readFileSync(new URL('start.html',root),'utf8');
@@ -20,7 +20,7 @@ function fixture({reduced=false,storageError=false,scene=null}={}){
  const nav=[],handoff=[],timers=[];
  const context={fakeScene:scene,document:{getElementById:id=>els[id],createElement:()=>new Element()},window:new Element(),matchMedia:()=>({matches:reduced}),location:{assign:url=>nav.push(url)},sessionStorage:{setItem:(key,value)=>{if(storageError)throw Error('unavailable');handoff.push([key,value]);}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},Date,Promise};
  // Simulate an unresolved renderer import, e.g. a slow network: Start cannot depend on it.
- vm.runInNewContext(source.replace("import('./genesis-particles.mjs?v=lumen-1')",scene?"Promise.resolve({mountGenesis:()=>({descent(){},...fakeScene})})":"new Promise(()=>{})"),context);
+ vm.runInNewContext(source.replace("import('./genesis-particles.mjs?v=lumen-2')",scene?"Promise.resolve({mountGenesis:()=>({descent(){},...fakeScene})})":"new Promise(()=>{})").replace("import('./start-lumen.mjs?v=lumen-2')","new Promise(()=>{})"),context);
  return {els,nav,handoff,timers,context};
 }
 test('seven layers remain keyboard-accessible and toggle selection',()=>{
@@ -71,10 +71,10 @@ test('core-only portrait indices exclude arms, energy filaments and decorative s
 
 test('Genesis keeps the opening hands and the assembled art inside their frame',()=>{
  for(const aspect of [0.72,1,1.35,1.78,2.6,4.7,7.2]){
-  for(const [phase,halfWidth,halfHeight] of [[0,2.78,1.34],[9.4,2.14,1.16]]){
+  for(const [phase,halfWidth,halfHeight] of [[0,2.78,1.34],[9.4,1.94,1.12]]){
    const frame=genesisFraming(aspect,phase);
-   assert.ok(halfWidth*frame.handFit/aspect<=.90001);
-   assert.ok(halfHeight*frame.handFit<=.90001);
+   assert.ok(halfWidth*frame.handFit/aspect<=.96001);
+   assert.ok(halfHeight*frame.handFit<=.96001);
   }
   const fits=[2,7.8,8.4,9,9.4].map(t=>genesisFraming(aspect,t).handFit);
   assert.ok(fits.every((fit,i)=>i===0||fit>=fits[i-1]));
@@ -102,16 +102,16 @@ test('Lumen is deterministic and each point stays finite in the bounded bust',()
  const points=lumenPoints(7200);
  assert.deepEqual(points.slice(0,14),lumenPoints(14));
  assert.equal(points.length,7200);
- assert.ok(points.filter(p=>p.y>.35).length>1800);
+ assert.ok(points.filter(p=>p.y>.35).length>1400);
  assert.ok(points.filter(p=>p.y<-.5).length>1300);
  assert.ok(points.every(p=>[p.x,p.y,p.z,p.nx,p.ny,p.nz,p.delay].every(Number.isFinite)
-  &&Math.abs(p.x)<.85&&p.y>=-1.20&&p.y<=1.05&&Math.abs(p.z)<.50&&p.delay<.28));
+  &&Math.abs(p.x)<.95&&p.y>=-1.20&&p.y<=1.10&&Math.abs(p.z)<.64&&p.delay<.24));
 });
 
 test('native scrolling drives a reversible and bounded descent without overshoot',()=>{
  const h=800;
  const route=[h*1.15,h*.95,h*.8,h*.5,h*.22,h*.16,0,-100].map(top=>lumenScroll(top,h));
- assert.equal(route[0],0);assert.equal(route[1],0);assert.equal(route.at(-1),1);
+ assert.equal(route[0],0);assert.ok(route[1]>0);assert.equal(route.at(-1),1);
  assert.ok(route.every((v,i)=>i===0||v>=route[i-1]));
  assert.notEqual(route[3],0);assert.notEqual(route[3],1);
  assert.equal(lumenScroll(0,0),0);
@@ -139,4 +139,36 @@ test('Explore scrolls inside Start history and keeps the normal modified link',(
   assert.equal(prevented,1);
   assert.deepEqual(nav,[]);
  }
+});
+
+
+test('dense position and normal texture is deterministic and fits WebGL2 texture limits',()=>{
+ const data=lumenTexture();assert.equal(data.length,LUMEN_SAMPLES*8);
+ assert.equal(LUMEN_SAMPLES,131072);assert.ok(data.every(Number.isFinite));
+ for(let i=0;i<data.length;i+=8){const n=Math.hypot(data[i+4],data[i+5],data[i+6]);assert.ok(n>.98&&n<1.02);}
+});
+test('fullscreen Genesis precedes the office masthead and portrait',()=>{
+ const first=html.slice(html.indexOf('<section class="stage"'),html.indexOf('<section class="lumen"'));
+ assert.match(first,/id="scene"/);assert.doesNotMatch(first,/<h1|<header|<button/);
+ assert.match(html,/height:100svh/);assert.match(html,/position:fixed;inset:0/);
+ const shader=readFileSync(new URL('genesis-particles.mjs',root),'utf8');
+ assert.match(shader,/bustPoint\(uint\(gl_VertexID\),seed\)/);
+ assert.match(shader,/direct=mix\(globalClip,bust.clip,descent\)/);
+ assert.match(shader,/uDescent>=.999/);
+ for(const [w,h] of [[320,500],[600,800],[960,800]]){
+  const f=lumenFrame({left:20,top:10,width:w,height:h});
+  assert.ok(f.scale*2.03<=w&&f.scale*2.40<=h+.0001);
+ }
+});
+
+
+test('leaving via normal navigation prevents a late renderer import from mounting',async()=>{
+ let descent=0;
+ const {context}=fixture({scene:{descent(){descent++}}});
+ context.window.listeners.pagehide({persisted:false});
+ await Promise.resolve();await Promise.resolve();
+ assert.equal(descent,0);
+ const shader=readFileSync(new URL('genesis-particles.mjs',root),'utf8');
+ assert.match(shader,/assetAbort\?\.abort\(\)/);
+ assert.match(shader,/const packed=await response.arrayBuffer\(\)/);
 });

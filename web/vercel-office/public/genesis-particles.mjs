@@ -1,3 +1,4 @@
+import {lumenTexture,LUMEN_SAMPLES,lumenFrame,lumenScroll} from './start-lumen.mjs?v=lumen-2';
 // AI Genesis Unified Field — continuous hand/core influence and braided energy connections.
 const MAX_PARTICLES=2359296, SOURCE_W=1672,SOURCE_H=941,SOURCE_ASPECT=SOURCE_W/SOURCE_H;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -79,9 +80,9 @@ export function markEvaParticles(buffer){
 // trajectories, not the image rectangle, and give EVA its own square fit.
 export function genesisFraming(aspect,intro){
  const assembled=smooth(7.8,9.4,intro);
- const handWidth=2.78-.64*assembled,handHeight=1.34-.18*assembled;
+ const handWidth=2.78-.84*assembled,handHeight=1.34-.22*assembled;
  const portraitWidth=.78,portraitHeight=.96;
- return {handFit:.90*Math.min(aspect/handWidth,1/handHeight),
+ return {handFit:.96*Math.min(aspect/handWidth,1/handHeight),
          handCenterY:-.08*(1-assembled),
          portraitFit:.86*Math.min(aspect/portraitWidth,1/portraitHeight)};
 }
@@ -98,7 +99,10 @@ layout(location=2) in vec2 aIntro;
 layout(location=3) in float aEva;
 uniform vec2 uViewport,uRot;
 uniform vec3 uFraming;
-uniform vec4 uTrail[4];
+uniform vec4 uTrail[4],uStageBox,uBustBox;
+uniform vec2 uGaze;
+uniform sampler2D uLumenTexture;
+uniform int uLumenCount;
 uniform float uTime,uDpr,uDensity,uIntensity,uPulse,uExposure,uIntro,uExit,uFocus,uCount,uDescent;
 uniform sampler2D uNoaTexture;
 uniform int uNoaCount;
@@ -186,8 +190,77 @@ vec3 haloOrbit(float lane,float k,float a,float s,vec2 nucleus){
  return vec3(nucleus+q,.20*sin(angle+lane)*sin(.9+lane*.5)+s*.04*cos(a));
 }
 
+// A 3D metallic point surface, sampled once and addressed by the original
+// Genesis particle ID. Both the position and normal follow the head/neck rig.
+struct Bust {vec2 clip;vec3 color;float alpha;float size;};
+Bust bustPoint(uint ident,float seed) {
+ int index=int(ident%uint(max(1,uLumenCount)))*2;
+ vec4 a=texelFetch(uLumenTexture,ivec2(index%256,index/256),0);
+ vec4 b=texelFetch(uLumenTexture,ivec2((index+1)%256,(index+1)/256),0);
+ vec3 n=normalize(b.xyz+vec3(.00001));
+ vec3 p=a.xyz+n*(random(ident+8183u)-.5)*.005;
+ // Neck and shoulders stay weighted close to their neutral position.
+ float weight=mix(.035,1.,smoothstep(-.32,.16,p.y));
+ mat3 gaze=rx(uGaze.y*weight)*ry(uGaze.x*weight);
+ p=gaze*(p-vec3(0.,.15,0.))+vec3(0.,.15,0.);n=normalize(gaze*n);
+ float d=1./(1.-.20*p.z);
+ vec2 q=uBustBox.xy+p.xy*d*uBustBox.zw;
+ float face=smoothstep(-.15,.48,n.z);
+ float rim=pow(1.-clamp(abs(n.z),0.,1.),2.4);
+ vec3 refl=reflect(vec3(0.,0.,-1.),n);
+ float blue=pow(max(0.,dot(refl,normalize(vec3(-.56,.29,.78)))),12.);
+ float pink=pow(max(0.,dot(refl,normalize(vec3(.50,-.22,.84)))),20.);
+ float shine=pow(max(0.,dot(refl,normalize(vec3(-.30,.73,.61)))),66.);
+ float bounce=pow(max(0.,dot(refl,normalize(vec3(.88,.38,.28)))),18.);
+ // Broad rectangular studio reflections over eye, bridge, cheek and lips.
+
+ float irisGlow=exp(-pow((a.x+.13)/.14,2.)-pow((a.y-.59)/.09,2.));
+ float bridgeGlow=exp(-pow((a.x+.016)/.075,2.)-pow((a.y-.43)/.19,2.));
+ float lipGlow=exp(-pow(a.x/.095,2.)-pow((a.y-.252)/.022,2.));
+ float eyeSlit=exp(-pow((abs(a.x)-.148)/.074,2.)-pow((a.y-.575-.018*(abs(a.x)-.15)/.10)/.012,2.))*face;
+ float mouthSeam=exp(-pow(a.x/.108,2.)-pow((a.y-.268)/.008,2.))*face;
+ float nostril=exp(-pow((abs(a.x)-.049)/.028,2.)-pow((a.y-.365)/.013,2.))*face;
+ float cheekGlow=exp(-pow((a.x+.20)/.13,2.)-pow((a.y-.44)/.16,2.));
+ float faceGlow=(irisGlow*.90+bridgeGlow*.63+lipGlow*.70+cheekGlow*.25)*face;
+ float collar=exp(-pow((a.y+.35+.17*abs(a.x))/.055,2.))*exp(-pow((abs(a.x)-.34)/.40,2.))*face;
+ float flow=.5+.5*sin(p.y*14.+p.x*8.-uTime*.50);
+ vec3 base=vec3(.22,.30,.63)*(.55+.45*face);
+ vec3 color=base+vec3(.10,.62,1.)*(blue*1.05+faceGlow*.85+collar*.29)
+   +vec3(1.,.19,.59)*(pink*.94+irisGlow*face*.65+lipGlow*face*.65)
+   +vec3(.67,.72,1.)*(rim*.22+bounce*.52)+vec3(1.,.95,1.)*(shine*1.3+bridgeGlow*face*.29);
+ color=mix(color,vec3(.88,.96,1.),clamp(shine*.9,0.,1.));
+ color*=1.-clamp(.83*eyeSlit+.83*mouthSeam+.79*nostril,0.,.86);
+ float lit=(.24+.69*face+.11*rim+.54*blue+.35*pink+.66*shine+.40*faceGlow)*(n.z<-.12?.045:1.)*(.35+.65*abs(n.z));
+ // Normalize coverage independently of the selected tier. Dense samples
+ // preserve eyelid and lip contours without washing the bust into a blob.
+ float px=max(0.65,uBustBox.w*uViewport.y/2./uDpr/210.);
+ float size=(1.30+.70*seed)*uDpr*clamp(sqrt(px),.84,1.45);
+ float alpha=clamp(lit*(.58+.06*flow)*196608./uCount,.003,.94);
+ return Bust(q,clamp(color,0.,1.),alpha,size);
+}
+vec2 evaClip(float seed,out float light) {
+ if(aEva<=0.||uNoaCount<=0){light=0.;return vec2(0.,.06);}
+ int index=int(mod(aEva-1.,float(uNoaCount)));
+ vec4 portrait=texelFetch(uNoaTexture,ivec2(index%256,index/256),0);
+ float ar=uViewport.x/uViewport.y,fit=uFraming.z;
+ light=portrait.a;
+ vec2 p=(portrait.rg*255.-128.)/118.+.003*vec2(cos(seed*6.2831853),sin(seed*6.2831853));
+ return p*vec2(fit/ar,fit)+vec2(0.,.06);
+}
 void main(){
  float code=floor(aData.w*255.+.5),seed=random(uint(gl_VertexID)+7u);
+ if(uDescent>=.999&&uLumenCount>0){
+  Bust b=bustPoint(uint(gl_VertexID),seed);
+  float m=ease5(.20,.86,uExit),light=0.;
+  vec2 e=evaClip(seed,light);
+  bool corePoint=aEva>0.&&uNoaCount>0;
+  float arc=sin(3.14159265*m);
+  vec2 target=corePoint?e:vec2(b.clip.x*.60,.06);
+  gl_Position=vec4(mix(b.clip,target,m)+vec2(.10*sin(seed*91.),.05)*arc,0.,1.);
+  vColor=mix(b.color,vec3(1.,.77,.91),m);
+  vAlpha=corePoint?mix(b.alpha,(.20+.38*light)*196608./uCount,m):b.alpha*(1.-ease5(.08,.72,uExit));
+  vGlow=seed>.997?1.:.28;gl_PointSize=clamp(mix(b.size,1.55*uDpr,m),1.,5.);return;
+ }
  float stream=step(127.5,code),progress=clamp((code-128.)/127.,0.,1.);
  float core=mix(clamp(code/127.,0.,1.),smoothstep(.36,1.,progress),stream);
  vec3 p=aPos;vec2 center=vec2(-.02,.28),d=p.xy-center;float r=length(d);
@@ -376,19 +449,9 @@ void main(){
     if(stream>.5)opacity*=1.-ease5(.04,.35,uExit);
    }
  }
- // On the scroll path, dissolve only the nucleus and scroll it downward.
- // Lumen's matching specks pick up the flow; the two hands stay in frame.
- if(uDescent>0.&&uExit<=0.){
-  float n=(aEva>0.||orbit||charge)?1.:0.;
-  if(stream>.5)n=smoothstep(.45,.95,progress);
-  if(silk)n=0.;
-  float fall=ease5(.05,.70,uDescent)*n;
-  p.y-=fall*(.23+.4*seed);
-  opacity*=1.-n*ease5(.10,.58,uDescent);
- }
  mat3 camera=ry(uRot.x*(1.-noaBlend))*rx(uRot.y*(1.-noaBlend));
  vec3 v=camera*p;
- float ar=uViewport.x/uViewport.y;
+ float ar=(uStageBox.z/uStageBox.w)*uViewport.x/uViewport.y;
  float fit=uFraming.x;
  float persp=1.+min(1.,length(uRot)*3.)*v.z*.11;
  vec2 clip=(v.xy-vec2(0.,uFraming.y))*vec2(fit/ar,fit)*persp;
@@ -406,8 +469,23 @@ void main(){
  clip+=displacement*min(1.,.060/(moveLength+.00001))*live*(1.-ease5(0.,.18,uExit));
  // Ease between screen-space fits: a wide hand scene cannot enlarge
  // or shift the portrait at the instant the nucleus changes shape.
- vec2 portraitClip=portraitPosition*vec2(uFraming.z/ar,uFraming.z);
- gl_Position=vec4(mix(clip,portraitClip,noaBlend),0.,1.);
+ vec2 portraitClip=portraitPosition*vec2(uFraming.z/(uViewport.x/uViewport.y),uFraming.z)+vec2(0.,.06);
+ vec2 globalClip=uStageBox.xy+clip*uStageBox.zw;
+ float descent=0.,morphLight=0.;Bust bust;
+ if(uDescent>0.&&uLumenCount>0){
+  bust=bustPoint(uint(gl_VertexID),seed);
+  float delay=.32*random(ident+9281u),arrival=.52+.45*random(ident+2147u);
+  descent=ease5(delay,arrival,uDescent);
+  float arc=sin(3.14159265*descent);
+  // Braided downward streams keep each particle on a continuous trajectory.
+  // Staggered arrivals reveal facial features while the last strands still descend.
+  vec2 nucleus=uStageBox.xy+vec2(-.02,.28-uFraming.y)*vec2(fit/ar,fit)*uStageBox.zw;
+  vec2 control=mix(nucleus,uBustBox.xy,.48)+vec2(.09*sin(seed*29.),.04*cos(seed*23.));
+  vec2 direct=mix(globalClip,bust.clip,descent);
+  globalClip=mix(direct,control,.63*arc)+vec2(.075*sin(seed*31.+descent*7.),-.05)*arc;
+  morphLight=arc;
+ }
+ gl_Position=vec4(mix(globalClip,portraitClip,noaBlend),0.,1.);
  float flicker=.88+.12*sin(uTime*(1.2+seed*1.5)+seed*135.);
  float star=step(.9975,seed);
  vec3 color=aData.rgb;
@@ -448,11 +526,16 @@ void main(){
  float portraitAlpha=(.20+.38*portraitLight)*(196608./uCount);
  alpha=mix(alpha,portraitAlpha*opacity,noaBlend);
  vGlow=max(glow,star*.72);
+ if(descent>0.){
+  color=mix(color,bust.color,descent*(1.-noaBlend));
+  alpha=mix(alpha,bust.alpha*opacity,descent*(1.-noaBlend))*(1.-.61*morphLight);
+ }
  vColor=color;vAlpha=alpha;
  float point=(.86+.22*pow(seed,5.)+star*1.00)*uDpr*uDensity;
  if(stream>.5)point=(.65+.25*energyWave+star*.60)*uDpr*uDensity;
  point=mix(point,(1.12+.68*shimmer+star*.8)*uDpr*uDensity,magic);
  if(star>.5)point+=.65*uDpr;
+ if(descent>0.)point=mix(point,bust.size,descent);
  gl_PointSize=clamp(mix(point,1.55*uDpr,noaBlend),1.,5.);
 }`;
 const FRAG=`#version 300 es
@@ -464,13 +547,13 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float a=1.-dot(p,p);if(a<=0.)discard;floa
 
 
 // A self-contained, client-side visual. It never calls an AI provider or blocks Start.
-export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
+export function mountGenesis({canvas,stage,figure,panel,poster,loading,onStatus=()=>{}}){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const tiers=[196608,393216,786432,1572864,MAX_PARTICLES];
  const mobile=()=>innerWidth<=680||matchMedia('(pointer: coarse)').matches;
- let gl,program,vao,buffer,texture,uniforms,allocated=0,count=0,noaCount=0,sampler=null,assetLoading=false;
+ let gl,program,vao,buffer,texture,lumenTex,uniforms,allocated=0,count=0,noaCount=0,sampler=null,assetLoading=false,assetAbort=null;
  let frame=0,last=0,drawAt=0,measureAt=0,frames=0,slow=0,visible=true,ready=false,disposed=false,exitAt=null,exitRequestedAt=null,exitIntro=0,staticExit=false;
- let intro=0,time=0,focus=-1,hover=-1,energy=0,target=[0,0],rotation=[0,0],trail=Array.from({length:4},()=>[0,0,0,0]),lastPointer=0,dpr=1,descent=0;
+ let intro=0,time=0,focus=-1,hover=-1,energy=0,target=[0,0],rotation=[0,0],trail=Array.from({length:4},()=>[0,0,0,0]),lastPointer=0,dpr=1,descent=0,gaze=[-.22,0],stageVisible=true,panelVisible=false;
  const trailData=new Float32Array(16);
  const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;last=drawAt=measureAt=frames=0;};
  const schedule=()=>{if(ready&&!disposed&&!document.hidden&&visible&&!frame)frame=requestAnimationFrame(draw)};
@@ -504,7 +587,7 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
   if(!ready)return;
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
   dpr=Math.min(devicePixelRatio||1,mobile()?1.25:1.5);
-  const w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));
+  const w=Math.max(1,Math.round(innerWidth*dpr)),h=Math.max(1,Math.round(innerHeight*dpr));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
   if(mobile()&&count>393216)switchCount(Math.min(196608,allocated));
   schedule();
@@ -518,41 +601,54 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
   if(gl.getError()===gl.NO_ERROR){noaCount=n;if(window.__genesisDiagnostics)window.__genesisDiagnostics.noaReady=true;}
  }
  function initGPU(){
-  canvas.hidden=false;gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+  canvas.hidden=false;gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
   if(!gl)throw new Error('WebGL 2 unavailable');
   const vs=shader(gl.VERTEX_SHADER,VERT),fs=shader(gl.FRAGMENT_SHADER,FRAG);
   program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);vao=gl.createVertexArray();gl.bindVertexArray(vao);
-  uniforms=Object.fromEntries(['uViewport','uRot','uFraming','uTrail[0]','uTime','uDpr','uDensity','uIntensity','uPulse','uExposure','uDescent','uIntro','uExit','uFocus','uCount','uNoaTexture','uNoaCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  uniforms=Object.fromEntries(['uViewport','uRot','uFraming','uTrail[0]','uStageBox','uBustBox','uGaze','uLumenTexture','uLumenCount','uTime','uDpr','uDensity','uIntensity','uPulse','uExposure','uDescent','uIntro','uExit','uFocus','uCount','uNoaTexture','uNoaCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
   texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,0]));
+  // 262,144 RGBA float texels (position & normal), 4 MiB shared by all tiers.
+  lumenTex=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,lumenTex);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,256,LUMEN_SAMPLES*2/256,0,gl.RGBA,gl.FLOAT,lumenTexture());
+  if(gl.getError()!==gl.NO_ERROR)throw new Error('Lumen point surface upload failed');
+  gl.activeTexture(gl.TEXTURE0);
   const low=(navigator.deviceMemory||8)<4||(navigator.hardwareConcurrency||8)<4;
   let wanted=mobile()?196608:low?786432:MAX_PARTICLES,error=null;
   for(let i=tiers.indexOf(wanted);i>=0;i--){try{bind(tiers[i]);error=null;break}catch(e){error=e}}
   if(error)throw error;
-  ready=true;stage.dataset.genesis='webgl2';resize();
+  ready=true;stage.dataset.genesis='webgl2';resize();status('Đã sẵn sàng. Có thể mở workspace.');
   // Noa is the existing project asset: load independently; Start never waits for it.
   import('./noa-point-data.mjs').then(({noaPoints})=>uploadNoa(Uint8Array.from(atob(noaPoints),c=>c.charCodeAt(0)))).catch(()=>{});
   schedule();
  }
  async function load(){
-  if(ready||assetLoading||disposed||staticExit||reduced.matches||!visible)return;
-  assetLoading=true;loading.hidden=false;stage.dataset.genesis='loading';stage.dataset.genesisAttempted='true';
+  if(ready||assetLoading||disposed||staticExit||reduced.matches||!visible||document.hidden)return;
+  assetLoading=true;assetAbort=new AbortController();loading.hidden=false;stage.dataset.genesis='loading';stage.dataset.genesisAttempted='true';
   try{
    if(typeof DecompressionStream!=='function')throw new Error('DecompressionStream unavailable');
-   const response=await fetch(new URL(mobile()?'./genesis-lite.bin':'./genesis-full.bin',import.meta.url));
+   const response=await fetch(new URL(mobile()?'./genesis-lite.bin':'./genesis-full.bin',import.meta.url),{signal:assetAbort.signal});
    if(!response.ok)throw new Error('Particle data: HTTP '+response.status);
-   const data=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+   // Own the network read before starting a local decompression stream.
+   // Safari may reject a navigation-aborted network body independently of
+   // its piped reader; avoid leaving that second promise unobserved.
+   const packed=await response.arrayBuffer();
+   if(disposed||staticExit||reduced.matches)return;
+   const data=new Uint8Array(await new Response(new Response(packed).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+   if(disposed||staticExit||reduced.matches)return;
    if(data.length!==7101036&&data.length!==1800000)throw new Error('Invalid particle data length');
-   sampler=createSampler(data);if(disposed||staticExit||reduced.matches){fallback();return;}
+   sampler=createSampler(data);if(disposed||staticExit||reduced.matches)return;
    initGPU();
-  }catch(e){fallback(e);}finally{assetLoading=false;loading.hidden=true;}
+  }catch(e){if(!disposed&&!staticExit&&!reduced.matches&&e?.name!=='AbortError')fallback(e);}finally{assetAbort=null;assetLoading=false;if(!disposed)loading.hidden=true;}
  }
  function draw(now){
-  frame=0;if(!ready||disposed||document.hidden||!visible||gl.isContextLost())return;
+  frame=0;if(!ready||disposed||document.hidden||!visible||gl.isContextLost()||reduced.matches)return;
   const minFrame=mobile()?32:16;
   if(drawAt&&now-drawAt<minFrame&&!reduced.matches){schedule();return;}
   const delta=last?Math.min(.25,(now-last)/1000):.016;last=now;drawAt=now;
@@ -567,22 +663,27 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
   energy*=Math.exp(-delta*2.6);for(const p of trail)p[2]*=Math.exp(-delta*3.2);
   const ease=1-Math.exp(-delta*4.8);rotation[0]+=(target[0]-rotation[0])*ease;rotation[1]+=(target[1]-rotation[1])*ease;
   const exiting=exitAt===null?0:clamp((now-exitAt)/GENESIS_EVA_EXIT_MS,0,1);
-  gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.useProgram(program);gl.bindVertexArray(vao);
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(program);gl.bindVertexArray(vao);
   const uni=(k,v)=>gl.uniform1f(uniforms[k],v);
   gl.uniform2f(uniforms.uViewport,canvas.width,canvas.height);gl.uniform2f(uniforms.uRot,...rotation);
   for(let i=0;i<4;i++)trailData.set(trail[i],i*4);
   gl.uniform4fv(uniforms['uTrail[0]'],trailData);
   const ratio=MAX_PARTICLES/count;
-  const framing=genesisFraming(canvas.width/canvas.height,intro);
-  gl.uniform3f(uniforms.uFraming,framing.handFit,framing.handCenterY,framing.portraitFit);
+  const sr=stage.getBoundingClientRect(),br=figure.getBoundingClientRect(),w=innerWidth,h=innerHeight;
+  const framing=genesisFraming(sr.width/sr.height,intro),evaFit=genesisFraming(w/h,intro).portraitFit;
+  const b=lumenFrame(br);
+  gl.uniform4f(uniforms.uStageBox,(sr.left+sr.width*.5)*2/w-1,1-(sr.top+sr.height*.5)*2/h,sr.width/w,sr.height/h);
+  gl.uniform4f(uniforms.uBustBox,b.x*2/w-1,1-b.y*2/h,b.scale*2/w,b.scale*2/h);
+  gl.uniform2f(uniforms.uGaze,...gaze);gl.uniform1i(uniforms.uLumenTexture,1);gl.uniform1i(uniforms.uLumenCount,LUMEN_SAMPLES);
+  gl.uniform3f(uniforms.uFraming,framing.handFit,framing.handCenterY,evaFit);
   const artHeight=framing.handFit*canvas.height/dpr;
   const brightness=Math.min(1.15,Math.max(.24,Math.pow(artHeight/790,1.5)));
   uni('uTime',time);uni('uDpr',dpr);uni('uDensity',Math.min(1.85,Math.pow(ratio,.22)));uni('uExposure',Math.min(3,Math.pow(ratio,.64)*brightness));
-  uni('uIntensity',.85);uni('uPulse',energy);uni('uDescent',exitRequestedAt===null?descent:0);uni('uIntro',intro);uni('uExit',exiting);uni('uCount',count);uni('uFocus',hover>=0?hover:focus);
+  uni('uIntensity',.85);uni('uPulse',energy);uni('uDescent',descent);uni('uIntro',intro);uni('uExit',exiting);uni('uCount',count);uni('uFocus',hover>=0?hover:focus);
   gl.uniform1i(uniforms.uNoaCount,noaCount);gl.uniform1i(uniforms.uNoaTexture,0);
   gl.drawArrays(gl.POINTS,0,count);
   poster.hidden=true;loading.hidden=true;
-  Object.assign(window.__genesisDiagnostics,{particles:count,phase:intro,noaReady:noaCount>0,exit:exiting,exitPhase:exitRequestedAt===null?'idle':now<exitAt?'forming-core':exiting<.38?'withdrawing':exiting<.84?'morphing-eva':'eva-ready',focus:hover>=0?hover:focus});
+  Object.assign(window.__genesisDiagnostics,{particles:count,phase:intro,noaReady:noaCount>0,exit:exiting,descent,gaze:[...gaze],lumenSamples:LUMEN_SAMPLES,exitPhase:exitRequestedAt===null?'idle':now<exitAt?'forming-core':exiting<.38?'withdrawing':exiting<.84?'morphing-eva':'eva-ready',focus:hover>=0?hover:focus});
   if(!measureAt)measureAt=now;
   frames++;
   if(now-measureAt>1250){const fps=frames*1000/(now-measureAt);slow=fps<23?slow+1:0;measureAt=now;frames=0;if(slow>=2&&count>196608&&!exiting){switchCount(tiers[Math.max(0,tiers.indexOf(count)-1)]);slow=0;}}
@@ -599,28 +700,24 @@ export function mountGenesis({canvas,stage,poster,loading,onStatus=()=>{}}){
  const resetPointer=()=>{target=[0,0];};
  stage.addEventListener('pointermove',pointer,{passive:true});stage.addEventListener('pointerleave',resetPointer,{passive:true});
  const ro=new ResizeObserver(resize);ro.observe(stage);
- const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible){load();schedule()}else stop()});io.observe(stage);
+ const io=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.target===stage)stageVisible=entry.isIntersecting;else panelVisible=entry.isIntersecting}visible=stageVisible||panelVisible||exitRequestedAt!==null;if(visible){if(ready&&!reduced.matches)canvas.hidden=false;load();schedule()}else{stop();canvas.hidden=true}});io.observe(stage);io.observe(panel);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else{load();schedule()}});
- reduced.addEventListener('change',()=>{if(reduced.matches){if(ready){intro=9.4;stop();schedule()}else fallback();}else{if(ready)schedule();else load();}});
+ reduced.addEventListener('change',()=>{if(reduced.matches){stop();poster.hidden=false;canvas.hidden=true;stage.dataset.genesis='poster';status('Đã sẵn sàng. Có thể mở workspace.');}else{if(ready){canvas.hidden=false;poster.hidden=true;stage.dataset.genesis='webgl2';switchCount(count);schedule();status('Đã sẵn sàng. Có thể mở workspace.');}else load();}});
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('WebGL context lost')});
  canvas.addEventListener('webglcontextrestored',()=>{try{if(sampler&&!disposed&&!staticExit&&!reduced.matches)initGPU()}catch(e){fallback(e);}});
  if(reduced.matches)fallback();else load();
- return {descent(value){descent=clamp(value,0,1);schedule();},corePosition(){
+ return {isGPU(){return ready&&!reduced.matches;},descent(value,yaw=-.22,pitch=0){if(exitRequestedAt!==null)return;descent=clamp(value,0,1);gaze=[yaw,pitch];schedule();},corePosition(){
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return null;
-  const f=genesisFraming(r.width/r.height,intro),scale=r.height*f.handFit*.5;
+  const f=genesisFraming(r.width/r.height,ready?intro:9.4),scale=r.height*f.handFit*.5;
   return {x:r.left+r.width*.5-.02*scale,y:r.top+r.height*.5-(.28-f.handCenterY)*scale,radius:scale*.51};
  },select(index){focus=index;energy=.75;schedule();},hover(index){hover=index;schedule();},exit(){
+  descent=lumenScroll(panel.getBoundingClientRect().top,innerHeight);
   exitRequestedAt=performance.now();exitIntro=intro;target=[0,0];energy=0;
-  if(!ready||!noaCount||!visible){staticExit=true;stop();stage.dataset.handoff='fallback';return 0;}
-  const prelude=exitPreludeMs(intro);exitAt=exitRequestedAt+prelude;
-  // As the portrait forms, carry the finished frame toward the same
-  // viewport-center position as the dashboard's entrance portrait.
-  const r=stage.getBoundingClientRect();
-  const viewport=window.visualViewport;
-  const landingY=(viewport?.offsetTop||0)+(viewport?.height||innerHeight)*.47;
-  stage.style.setProperty('--eva-shift-y',`${landingY-(r.top+r.height*.5)}px`);
-  stage.style.setProperty('--eva-delay',`${prelude+GENESIS_EVA_EXIT_MS*.38}ms`);
-  stage.style.setProperty('--eva-travel',`${GENESIS_EVA_EXIT_MS*(.84-.38)}ms`);
+  if(!ready||!noaCount){staticExit=true;assetAbort?.abort();stop();stage.dataset.handoff='fallback';return 0;}
+  visible=true;canvas.hidden=false;
+  const prelude=descent>=.999?0:exitPreludeMs(intro);exitAt=exitRequestedAt+prelude;
+  // Fixed viewport: the EVA projection lands at center independently of
+  // scroll position, without moving a clipped canvas from the first scene.
   stage.dataset.handoff='animated';schedule();return prelude+GENESIS_EVA_EXIT_MS;
- },reset(){exitAt=exitRequestedAt=null;staticExit=false;target=[0,0];energy=0;delete stage.dataset.handoff;load();resize();schedule();},dispose(){disposed=true;stop();ro.disconnect();io.disconnect();if(gl&&!gl.isContextLost()){if(buffer)gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao);if(texture)gl.deleteTexture(texture);if(program)gl.deleteProgram(program);}}};
+ },reset(){exitAt=exitRequestedAt=null;staticExit=false;target=[0,0];energy=0;delete stage.dataset.handoff;load();resize();schedule();},dispose(){disposed=true;assetAbort?.abort();stop();ro.disconnect();io.disconnect();if(gl&&!gl.isContextLost()){if(buffer)gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao);if(texture)gl.deleteTexture(texture);if(lumenTex)gl.deleteTexture(lumenTex);if(program)gl.deleteProgram(program);}}};
 }
