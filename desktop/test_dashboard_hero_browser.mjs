@@ -41,6 +41,8 @@ try {
       const response = await page.goto(origin + '/index.html#dashboard', { waitUntil: 'load' });
       assert.equal(response?.status(), 200);
       await page.locator('#overview-noa[data-noa="ready"]').waitFor();
+      assert.equal(await page.getByRole('group', { name: 'Công cụ nhanh' }).count(), 1);
+      assert.equal(await page.getByRole('group', { name: 'Tổng quan bản thảo cục bộ' }).count(), 1);
       const result = await page.evaluate(async () => {
         await document.fonts.ready;
         const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
