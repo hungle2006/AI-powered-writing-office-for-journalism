@@ -27,8 +27,9 @@ app_02 = modal.App("office-browser-02", include_source=False)
 
 WORKER_LIMITS = {
     "image": image,
-    "cpu": 1.0,
-    "memory": 1024,
+    # Request and hard cap must both be explicit. Scalar values only request resources.
+    "cpu": (1.0, 1.0),
+    "memory": (1024, 1024),
     "gpu": None,
     "min_containers": 0,
     "max_containers": 1,

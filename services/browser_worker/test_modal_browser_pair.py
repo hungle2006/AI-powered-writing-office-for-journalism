@@ -5,6 +5,8 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
+from modal._functions import convert_fn_config_to_resources_config
+
 import modal_browser_pair as pair
 
 
@@ -31,7 +33,7 @@ class ModalBrowserPair(unittest.TestCase):
         self.assertEqual((pair.probe_01.name, pair.probe_02.name), ("probe", "probe"))
         self.assertEqual(
             {key: value for key, value in pair.WORKER_LIMITS.items() if key != "image"},
-            dict(cpu=1.0, memory=1024, gpu=None, min_containers=0, max_containers=1,
+            dict(cpu=(1.0, 1.0), memory=(1024, 1024), gpu=None, min_containers=0, max_containers=1,
                  buffer_containers=0, scaledown_window=2, retries=0, timeout=30,
                  startup_timeout=30, block_network=True, restrict_modal_access=True,
                  allow_pickle=False, single_use_containers=True),
@@ -41,6 +43,12 @@ class ModalBrowserPair(unittest.TestCase):
                 self.assertEqual(call.local(), expected)
                 with self.assertRaises(TypeError):
                     call.local("https://example.invalid")
+
+    def test_pinned_sdk_serializes_caps_not_only_requests(self):
+        args = {key: pair.WORKER_LIMITS[key] for key in ("cpu", "memory", "gpu")}
+        limits = convert_fn_config_to_resources_config(**args)
+        self.assertEqual((limits.milli_cpu, limits.milli_cpu_max), (1000, 1000))
+        self.assertEqual((limits.memory_mb, limits.memory_mb_max), (1024, 1024))
 
     @unittest.skipUnless(os.getenv("OFFICE_TEST_CHROMIUM") == "1", "requires installed Chromium")
     def test_each_exact_app_runs_the_shared_fixed_fixture(self):
