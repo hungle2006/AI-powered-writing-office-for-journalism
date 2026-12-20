@@ -111,6 +111,13 @@ def editable(d):
   clean.append(x)
  if len(json.dumps(clean,ensure_ascii=False).encode())>220000:raise Problem(400,"Nguồn quá lớn")
  return {"topic":topic,"kind":kind,"draft":draft,"sources":clean,"notes":[],"checks":[],"status":"draft"}
+def github_repository_environment(h,owner):
+ # Private installation credentials are strictly canonical Production + pinned Cloud owner.
+ if (owner and os.getenv("VERCEL_ENV")=="production" and h.headers.get("Host")==PUBLIC_HOST
+     and owner==os.getenv("OFFICE_GITHUB_REPO_CLOUD_OWNER_ID")):
+  return os.environ
+ return {}
+
 def dispatch(h,d):
  action=d.get("action");t=token(h)
  if action in OWNER_ACTIONS or action in DEVICE_ACTIONS:
@@ -124,7 +131,8 @@ def dispatch(h,d):
    from scientific_fulltext import enabled as fulltext_enabled
    from ncbi_pmc_oai import FLAG as ncbi_flag
    state=bridge("status",token_hash=t)
-   return {**health,**state,"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
+   from github_repository import describe as github_description
+   return {**health,**state,**({"githubRepository":github_description(github_repository_environment(h,state["user"].get("id") if isinstance(state.get("user"),dict) else None))} if state.get("user") else {}),"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
   except Problem as e:
    if e.status==401:h.clear_session();return {**health,"user":None}
    raise
@@ -134,6 +142,12 @@ def dispatch(h,d):
   if t:bridge("logout",token_hash=t)
   h.clear_session();return {"ok":True}
  if not t:raise Problem(401,"Cần đăng nhập")
+ if action=="github_repository_read":
+  try:owner=owner_for(bridge,t)
+  except AccountProblem as e:raise Problem(e.status,str(e)) from None
+  from github_repository import inspect as github_read, GitHubProblem
+  try:return github_read(d,github_repository_environment(h,owner))
+  except GitHubProblem as e:return {"githubError":str(e),"githubStatus":e.status}
  if action in ("ai_account_status","ai_account_get","ai_account_run","ai_account_history","ai_account_task","ai_account_decide","ai_account_overview","ai_account_vault_list","ai_account_vault_save","ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_preview","ai_account_workflow_step"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None

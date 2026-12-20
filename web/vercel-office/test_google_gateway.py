@@ -70,6 +70,33 @@ class Handler:
         return [value for key, value in self.sent_headers if key.lower() == name.lower()]
 
 
+class GitHubRepositoryGate(unittest.TestCase):
+    def test_private_github_config_only_on_canonical_production_for_pinned_owner(self):
+        owner="77777777-7777-4777-8777-777777777777"
+        with patch.dict(os.environ,{"VERCEL_ENV":"production","OFFICE_GITHUB_REPO_CLOUD_OWNER_ID":owner},clear=True):
+            self.assertIs(cloud.github_repository_environment(Handler(),owner),os.environ)
+            self.assertEqual(cloud.github_repository_environment(Handler(),"other-owner"),{})
+            self.assertEqual(cloud.github_repository_environment(Handler(host="preview.example"),owner),{})
+        with patch.dict(os.environ,{"VERCEL_ENV":"preview","OFFICE_GITHUB_REPO_CLOUD_OWNER_ID":owner},clear=True):
+            self.assertEqual(cloud.github_repository_environment(Handler(),owner),{})
+
+    def test_repository_browser_requires_verified_cloud_owner(self):
+        data = {"action":"github_repository_read","repository":"hungle2006/example"}
+        cookie = cloud.COOKIE + "=" + "a"*43
+        with patch("github_repository.inspect") as upstream, patch.object(cloud, "bridge", return_value={"user":None}):
+            with self.assertRaises(cloud.Problem) as unsigned:
+                cloud.dispatch(Handler(),data)
+            self.assertEqual(unsigned.exception.status,401)
+            with self.assertRaises(cloud.Problem) as expired:
+                cloud.dispatch(Handler(cookie),data)
+            self.assertEqual(expired.exception.status,401)
+            upstream.assert_not_called()
+        owner={"user":{"id":"77777777-7777-4777-8777-777777777777"}}
+        with patch("github_repository.inspect",return_value={"kind":"directory","items":[]}) as upstream, patch.object(cloud,"bridge",return_value=owner):
+            self.assertEqual(cloud.dispatch(Handler(cookie),data)["kind"],"directory")
+            upstream.assert_called_once()
+
+
 class GoogleOwnerLogin(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {

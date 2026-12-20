@@ -1,1 +1,13 @@
 .cloud{max-width:1150px;margin:24px auto;padding:16px}.cloud [hidden]{display:none!important}.cloud-grid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,3fr);gap:24px}.cloud section,.cloud aside{padding:16px;min-width:0}.cloud label{display:block;margin:12px 0}.cloud input,.cloud textarea,.cloud select{display:block;width:100%;box-sizing:border-box;margin-top:6px}.cloud-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}.cloud button{margin:3px}.cloud pre{white-space:pre-wrap;overflow-wrap:anywhere}.cloud-link{color:inherit;padding:8px;text-decoration:underline}@media(max-width:800px){.cloud-grid{grid-template-columns:1fr}.cloud{margin:8px auto}.cloud section,.cloud aside{padding:10px}}
+/* Read-only repository tools: remain within the existing Cloud disclosure. */
+#github-repository-form {
+  display:flex;flex-wrap:wrap;gap:8px;align-items:end;min-width:0;
+}
+#github-repository-form label {flex:1 1 100%}
+#github-repository-form input {min-width:0;flex:1 1 210px}
+#github-repository-panel :is(button, #github-install) {min-height:44px}
+#github-repository-result, #github-path-list {min-width:0}
+#github-path-list {display:grid;gap:4px;padding:0;list-style:none}
+#github-path-list:empty {display:none}
+#github-path-list button {text-align:start;max-width:100%;overflow-wrap:anywhere}
+#github-file-view {max-height:380px;padding:12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
