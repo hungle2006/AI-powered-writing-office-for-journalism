@@ -56,7 +56,7 @@
           <h2 id="editor-title">Bản thảo mới</h2>
           <p>Đặt chủ đề và thêm tài liệu để làm căn cứ cho bản thảo.</p>
         </header>
-        <div class="prepare-fields" aria-label="Nội dung chuẩn bị">
+        <div class="prepare-fields" role="group" aria-label="Nội dung chuẩn bị">
         <label for="topic">Chủ đề</label>
         <input id="topic" maxlength="180" placeholder="Bạn muốn viết về điều gì?">
         <label for="kind">Loại bài viết</label>
@@ -106,7 +106,7 @@
           </div>
         </div>
         <div class="paper" tabindex="0" role="region" aria-label="Nội dung bản thảo">
-          <div id="draft-preview" class="editorial-prose" aria-label="Bản thảo đọc"></div>
+          <div id="draft-preview" class="editorial-prose" role="group" aria-label="Bản thảo đọc"></div>
           <div id="draft-edit-wrap" hidden><label for="draft">Bản thảo Markdown</label><textarea id="draft" rows="14" placeholder="Kết quả sẽ xuất hiện tại đây"></textarea></div>
         </div>
         <p id="draft-origin" class="source-note" hidden></p>
