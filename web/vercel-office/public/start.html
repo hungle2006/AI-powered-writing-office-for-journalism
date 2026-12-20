@@ -206,7 +206,7 @@ document.getElementById('start-explore')?.addEventListener('click',event=>{
 window.addEventListener('pageshow',event=>{if(!event.persisted&&!leaving)return;clearTimeout(navTimer);leaving=false;start.disabled=false;shell.classList.remove('leaving');status.textContent='';delete stage.dataset.handoff;scene?.reset();lumen?.pause(false)});
 window.addEventListener('pagehide',event=>{if(!event.persisted){unloaded=true;scene?.dispose();lumen?.dispose();navigation?.dispose()}});
 // Import after the controls have been bound: slow/failing artwork cannot delay entry.
-import('./start-navigation.mjs?v=lumen-5').then(({mountStartNavigation})=>{if(!unloaded)navigation=mountStartNavigation({panel:document.getElementById('lumen'),reduced:motionPreference,disabled:()=>leaving})}).catch(()=>{});
+import('./start-navigation.mjs?v=lumen-5-wheel').then(({mountStartNavigation})=>{if(!unloaded)navigation=mountStartNavigation({panel:document.getElementById('lumen'),reduced:motionPreference,disabled:()=>leaving})}).catch(()=>{});
 import('./genesis-particles.mjs?v=lumen-5').then(({mountGenesis})=>{
  if(leaving||unloaded)return;
  scene=mountGenesis({canvas:document.getElementById('scene'),stage,figure:document.getElementById('lumen-figure'),panel:document.getElementById('lumen'),poster:document.getElementById('genesis-poster'),loading:document.getElementById('genesis-loading'),onStatus:message=>{if(!leaving&&selected<0)status.textContent=message;lumen?.refresh()}});

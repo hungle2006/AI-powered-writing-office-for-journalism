@@ -261,6 +261,9 @@ test('wheel glide can reverse without a discontinuity and leaves lower content n
  step(1180);assert.equal(scrollY,0);assert.equal(office.dataset.sceneTravel,'idle');
  clock+=300;assert.equal(wheel(48),true);step(350);assert.equal(wheel(48),true);
  step(1180);assert.equal(scrollY,768);assert.equal(office.dataset.sceneProgress,'1.000');
- clock+=300;assert.equal(wheel(48),false);
+ // A continuous stream of wheel ticks cannot renew the post-glide lock.
+ for(let i=0;i<2;i++){clock+=100;assert.equal(wheel(48),true);}
+ clock+=100;assert.equal(wheel(48),false);
+ for(let i=0;i<12;i++){clock+=100;assert.equal(wheel(48),false);}
  controller.dispose();
 });
