@@ -6,7 +6,7 @@ $('calendar-weekday').textContent=new Intl.DateTimeFormat('vi-VN',{weekday:'long
 $('calendar-month').textContent=new Intl.DateTimeFormat('vi-VN',{month:'long',year:'numeric'}).format(now);
 $('calendar-week').replaceChildren();
 for(let i=-3;i<=3;i++){const day=new Date(now);day.setDate(now.getDate()+i);const el=document.createElement('span');const label=document.createElement('small');label.textContent=['CN','T2','T3','T4','T5','T6','T7'][day.getDay()];const num=document.createElement('b');num.textContent=day.getDate();el.append(label,num);if(i===0){el.className='is-today';el.setAttribute('aria-current','date')} $('calendar-week').append(el)}
-function showEmptyProjectAction(){const link=$('dashboard-empty-cta');if(link)link.hidden=$('stat-drafts').textContent!=='0'}
+function showEmptyProjectAction(){const link=$('dashboard-empty-cta'),empty=$('stat-drafts').textContent==='0';if(link)link.hidden=!empty;document.querySelector('.dashboard-stats')?.toggleAttribute('data-empty',empty)}
 function stats(){try{const data=JSON.parse(localStorage.getItem('ai-office-projects-v018')||'[]');const projects=Array.isArray(data)?data:[];$('stat-drafts').textContent=projects.filter(p=>p.topic?.trim()||p.draft?.trim()).length;$('stat-sources').textContent=projects.reduce((n,p)=>n+(Array.isArray(p.sources)?p.sources.filter(s=>s.title?.trim()||s.text?.trim()).length:0),0);$('stat-approved').textContent=projects.filter(p=>p.status==='approved').length}catch{for(const id of ['stat-drafts','stat-sources','stat-approved'])$(id).textContent='—'}finally{showEmptyProjectAction()}}
 let statsQueued=false;function queueStats(){if(statsQueued||document.body.dataset.v24View!=='dashboard')return;statsQueued=true;requestAnimationFrame(()=>setTimeout(()=>{statsQueued=false;if(document.body.dataset.v24View==='dashboard')stats()},0))}
 window.addEventListener('office-projects-saved',queueStats);window.addEventListener('storage',queueStats);
@@ -85,7 +85,7 @@ const mobileStage=document.querySelector('#office-panel>.stage');
 if(mobileStage&&!mobileStage.querySelector('.mobile-scene-info')){
  const info=document.createElement('div');
  info.className='mobile-scene-info';
- info.innerHTML='<span class="mobile-scene-label">Không gian làm việc</span><div class="mobile-scene-row"><div class="mobile-scene-stats"><span><strong>12</strong>Thành viên</span><span><strong>6</strong>Khu vực</span></div></div><p class="mobile-gesture-hint">Kéo để xoay · Chụm hai ngón tay để thu phóng</p>';
+ info.innerHTML='<div class="mobile-scene-row"><div class="mobile-scene-stats"><span><strong>12</strong>Thành viên</span><span><strong>6</strong>Khu vực</span></div></div><p class="mobile-gesture-hint">Kéo để xoay · Chụm hai ngón tay để thu phóng</p>';
  mobileStage.append(info);
 }
 

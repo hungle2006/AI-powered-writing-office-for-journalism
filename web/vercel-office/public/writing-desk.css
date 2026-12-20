@@ -1,25 +1,21 @@
 /* Presentation layer for #writing-panel only. Workflow, storage and global nav stay independent. */
 html body.editorial-studio #writing-panel {
   --desk-text:#f1f3fa; --desk-muted:#b3bfd2; --desk-line:#63718e;
-  --desk-violet:#d5c7f7; --desk-coral:#ffc3ae; --desk-mint:#a4e2d7;
+  --desk-violet:#d5c7f7; --desk-coral:#f4b9d7; --desk-mint:#a4e2d7;
   --desk-panel-radius:18px;
 }
 html body.editorial-studio #writing-panel :is(.projects,.prepare-pane,.draft-pane) {
   border-radius:var(--desk-panel-radius);
   box-shadow:0 12px 34px #070c171c!important;
 }
-html body.editorial-studio #writing-panel .prepare-pane {
-  background:linear-gradient(160deg,#312a40,#222941 50%,#1a263b)!important;
-}
 html body.editorial-studio #writing-panel .draft-pane {
-  background:linear-gradient(155deg,#213842,#1c293d 50%,#182438)!important;
   gap:9px;
 }
 #writing-panel .writing-prepare-heading {flex:0 0 auto;padding:0 0 12px; margin:0 0 5px; border-bottom:1px solid #b4a1c436}
 html body.editorial-studio #writing-panel .writing-prepare-heading h2,
 html body.editorial-studio #writing-panel .draft-heading h2 {
   margin:0; color:var(--desk-text)!important; font-size:clamp(20px,2vw,25px);
-  line-height:1.24; letter-spacing:-.02em; overflow-wrap:anywhere;
+  line-height:1.24; letter-spacing:0; overflow-wrap:anywhere;
 }
 #writing-panel .writing-prepare-heading > p:last-child {font-size:13px;line-height:1.5;color:var(--desk-muted)!important;margin:7px 0 0}
 html body.editorial-studio #writing-panel :is(.projects-heading h2,.source-heading h3) {
@@ -37,7 +33,7 @@ html body.editorial-studio #writing-panel .local-caption {
 #writing-panel .local-caption a {width:fit-content}
 html body.editorial-studio #writing-panel #kind-cards button {min-height:44px;white-space:normal;padding:5px 6px;overflow-wrap:anywhere}
 html body.editorial-studio #writing-panel .source-heading {margin:4px 0 0;gap:10px}
-#writing-panel #writing-source-count {display:block;color:var(--desk-muted);font-size:11px;margin-top:3px;font-variant-numeric:tabular-nums}
+#writing-panel #writing-source-count {display:block;color:var(--desk-muted);font-size:12px;margin-top:3px;font-variant-numeric:tabular-nums}
 html body.editorial-studio #writing-panel #writing-source-help {color:var(--desk-muted)!important;margin:0 0 4px}
 html body.editorial-studio #writing-panel #source-list {display:grid;gap:10px;content-visibility:visible}
 html body.editorial-studio #writing-panel .source-card {
@@ -45,7 +41,7 @@ html body.editorial-studio #writing-panel .source-card {
 }
 #writing-panel .writing-source-card-heading {display:flex;align-items:center;justify-content:space-between;gap:8px}
 #writing-panel .writing-source-card-heading span {
-  color:var(--desk-violet);font-size:11px;font-weight:750;letter-spacing:.08em;
+  color:var(--desk-text);font-size:12px;font-weight:650;letter-spacing:0;
   background:#bba6ef14;border:1px solid #bba6ef49;border-radius:8px;padding:5px 8px;
 }
 html body.editorial-studio #writing-panel .writing-source-card-heading button {min-height:38px;width:auto;margin:0;padding:5px 12px}
@@ -69,8 +65,8 @@ html body.editorial-studio #writing-panel .writing-review #review-status {
 }
 #writing-panel .writing-review-actions,#writing-panel .writing-export {display:flex;flex-wrap:wrap;gap:6px}
 #writing-panel .writing-review-actions[hidden] {display:none}
-html body.editorial-studio #writing-panel :is(#request-draft-review,#approve-draft):not(:disabled) {
-  background:#a4e2d7!important;color:#102723!important;border-color:#bceee6!important;font-weight:700;
+html body.editorial-studio #writing-panel :is(#request-draft-review,#approve-draft,#reject-draft):not(:disabled) {
+  background:transparent!important;color:var(--desk-text)!important;border-color:var(--studio-hairline-strong,#e8eefc33)!important;font-weight:600;
 }
 html body.editorial-studio #writing-panel .draft-toolbar {
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;padding:0 0 8px;
@@ -83,7 +79,7 @@ html body.editorial-studio #writing-panel .paper {
   padding:clamp(16px,2.5vw,35px);border-radius:14px;background:#111b2c!important;border-color:#627692!important;
 }
 #writing-panel #draft-preview {max-width:69ch;margin-inline:auto;overflow-wrap:anywhere;font-size:clamp(15px,1.2vw,17px);line-height:1.7}
-html body.editorial-studio #writing-panel #draft-preview h1 {font-size:clamp(22px,2.25vw,31px);line-height:1.22;letter-spacing:-.025em}
+html body.editorial-studio #writing-panel #draft-preview h1 {font-size:clamp(22px,2.25vw,31px);line-height:1.22;letter-spacing:0}
 html body.editorial-studio #writing-panel #draft-preview h2 {font-size:clamp(17px,1.55vw,22px);line-height:1.35}
 html body.editorial-studio #writing-panel #draft-preview blockquote {
   margin:12px 0;padding:10px 14px;background:#23404866!important;border-inline-start:2px solid #8fd3c7!important;border-radius:0 8px 8px 0;
@@ -95,7 +91,7 @@ html body.editorial-studio #writing-panel .empty-draft {text-align:center;color:
 #writing-panel .empty-draft p {margin:0;color:var(--desk-muted)!important}
 #writing-panel .writing-details {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;flex:0 0 auto}
 html body.editorial-studio #writing-panel .writing-details details {
-  min-width:0;max-height:134px;overflow:auto;margin:0;padding:0 9px;
+  min-width:0;max-height:none!important;overflow:visible!important;margin:0;padding:0 9px;
   border:1px solid #a0b3d44d;border-radius:9px;background:#152135!important;
 }
 #writing-panel .writing-details summary {min-height:38px;padding:10px 0;color:var(--desk-text)!important;font-size:12px;line-height:1.4}
@@ -152,15 +148,20 @@ html body.editorial-studio #writing-panel :is(.draft-toolbar,.writing-review-act
 html body.editorial-studio #writing-panel .read-edit {
   gap:3px; border-radius:11px; background:#111d31!important; border-color:#6d80a25c!important;
 }
+html body.editorial-studio #writing-panel .read-edit button {
+  background:transparent!important; color:var(--desk-muted)!important; border-color:transparent!important;
+}
+html body.editorial-studio #writing-panel .read-edit button:not([aria-pressed="true"]):hover {color:var(--desk-text)!important;}
 html body.editorial-studio #writing-panel .read-edit button[aria-pressed="true"] {
-  background:#a4e2d7!important; color:#112a2b!important; border-color:#b7f0e3!important; font-weight:700;
+  background:var(--studio-raised,#223149)!important; color:var(--studio-accent-soft,#ffd0e4)!important;
+  border-color:transparent!important; box-shadow:inset 0 -2px var(--studio-accent,#f1a9ce)!important; font-weight:600;
 }
 html body.editorial-studio #writing-panel .writing-export button:not(:disabled) {
-  background:#233653!important; color:var(--desk-text)!important; border-color:#7189b4!important;
+  background:transparent!important; color:var(--desk-text)!important; border-color:var(--studio-hairline-strong,#e8eefc33)!important;
 }
 html body.editorial-studio #writing-panel .writing-details details[open] {border-color:#8fa7c880}
 #writing-panel .writing-details summary {cursor:pointer; min-height:44px}
-#writing-panel .writing-details summary::marker {color:var(--desk-violet)}
+#writing-panel .writing-details summary::marker {color:var(--desk-muted)}
 html body.editorial-studio #writing-panel :is(.writing-source-field :is(input,textarea),#topic,#draft):focus-visible {
   outline:2px solid var(--desk-mint)!important; outline-offset:-2px;
 }
@@ -243,8 +244,8 @@ html body.editorial-studio.studio-shell-v2 #writing-panel #writing-review {
   border-block-end:1px solid #8a9dbe40 !important; box-shadow:none !important;
   padding-inline:0;
 }
-html body.editorial-studio.studio-shell-v2 #writing-panel #writing-review[data-stage="approved"] #review-status {color:#a4e2d7 !important;}
-html body.editorial-studio.studio-shell-v2 #writing-panel #writing-review:is([data-stage="awaiting_approval"],[data-stage="manual_review"],[data-stage="rejected"]) #review-status {color:#ffc3ae !important;}
+html body.editorial-studio.studio-shell-v2 #writing-panel #writing-review[data-stage="approved"] #review-status {color:var(--studio-success,#a6ece1) !important;}
+html body.editorial-studio.studio-shell-v2 #writing-panel #writing-review:is([data-stage="awaiting_approval"],[data-stage="manual_review"],[data-stage="rejected"]) #review-status {color:var(--studio-warning,#f2c879) !important;}
 html body.editorial-studio.studio-shell-v2 #writing-panel .read-edit {
   background:transparent !important; border:0 !important; border-radius:0 !important;
   box-shadow:none !important; padding:0;
@@ -266,3 +267,35 @@ html body.editorial-studio.studio-shell-v2 #writing-panel #editor-status {
 html body.editorial-studio.studio-shell-v2 #writing-panel .empty-draft p {
   text-wrap:pretty; max-width:36ch; font-size:14px; line-height:1.6;
 }
+
+/* One white action in the editor: Chạy quy trình biên tập. The project list and source
+   controls are quiet secondaries; selected panes and modes use identity, not fills. */
+html body.editorial-studio.studio-shell-v2 #writing-panel #new-project.primary:not([hidden]),
+html body.editorial-studio.studio-shell-v2 #writing-panel #add-source:not(:disabled) {
+  background:transparent !important; color:var(--studio-ink,#f0f4fc) !important;
+  border-color:var(--studio-hairline-strong,#e8eefc33) !important; box-shadow:none !important; font-weight:600;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel :is(#new-project.primary,#add-source):not([hidden],:disabled):hover {
+  background:#ffffff0d !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .compact-editor-nav button {
+  background:transparent !important; color:var(--studio-muted,#bfcee2) !important; border-color:transparent !important; box-shadow:none !important;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel .compact-editor-nav button[aria-pressed="true"] {
+  background:var(--studio-raised,#223149) !important; color:var(--studio-accent-soft,#ffd0e4) !important;
+  box-shadow:inset 0 -2px var(--studio-accent,#f1a9ce) !important;
+}
+/* Editing log and versions: plain rows, readable size, no tinted boxes inside the pane. */
+html body.editorial-studio.studio-shell-v2 #writing-panel #editor-events {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0; max-height:none; overflow:visible; margin:0;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel #editor-events .event {
+  margin:0; padding:8px 0; background:transparent !important; border:0 !important; border-radius:0;
+  border-block-start:1px solid var(--studio-hairline,#e8eefc1f) !important;
+  color:var(--desk-muted) !important; font-size:13px; line-height:1.5; overflow-wrap:anywhere;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel #draft-version-preview {
+  border:1px solid var(--studio-hairline-strong,#e8eefc33); border-radius:8px; background:transparent;
+  color:var(--desk-text); font-size:13px; line-height:1.55;
+}
+html body.editorial-studio.studio-shell-v2 #writing-panel #draft-version-status {font-size:13px; color:var(--desk-muted) !important;}

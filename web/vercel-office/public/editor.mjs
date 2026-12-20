@@ -59,7 +59,7 @@ function renderSources(){
  p.sources.forEach((source,index)=>{
   const card=document.createElement('div');card.className='source-card';
   const heading=document.createElement('div');heading.className='writing-source-card-heading';
-  const number=document.createElement('span');number.textContent='Nguồn '+String(index+1).padStart(2,'0');heading.append(number);
+  const number=document.createElement('span');number.textContent='Nguồn '+(index+1);heading.append(number);
   const remove=document.createElement('button');remove.type='button';remove.textContent='Xóa';remove.setAttribute('aria-label','Xóa nguồn '+(index+1));remove.disabled=busy||p.sources.length===1;
   remove.onclick=()=>{p.sources.splice(index,1);invalidateReview();persistence.save();renderSources();const cards=$('source-list').children;(cards[Math.min(index,cards.length-1)]?.querySelector('input')||$('add-source')).focus()};
   heading.append(remove);card.append(heading);

@@ -4,7 +4,9 @@
  * that neutral, never hue to hue. Colour belongs to the accent, status and the 3D stage. */
 html body[data-office-palette] {
   --accent-violet:#BEAAFF;
-  --accent-coral:#FF9B7E;
+  /* The historical name is kept for compatibility; it now holds the powder-pink identity (deep step). */
+  --accent-coral:#E58FB8;
+  --accent-identity:#F1A9CE;
   --accent-teal:#70E1DC;
   --accent-blue:#8CBAFF;
   --accent-lime:#D1ED8C;
@@ -112,7 +114,7 @@ html body[data-office-palette="downloads"] .auth-card{
   background:var(--surface-card)!important;border-color:var(--hairline)!important;
 }
 html body[data-office-palette="downloads"] .mini-cards i:nth-child(1){background:#BEAAFF42}
-html body[data-office-palette="downloads"] .mini-cards i:nth-child(2){background:#FF9B7E42}
+html body[data-office-palette="downloads"] .mini-cards i:nth-child(2){background:#E58FB842}
 html body[data-office-palette="downloads"] .mini-cards i:nth-child(3){background:#70E1DC42}
 html body[data-office-palette]:is([data-office-palette="devices"],[data-office-palette="evidence"]) main .layout>section:first-child{
   background:var(--surface-card)!important;border-color:var(--hairline)!important;

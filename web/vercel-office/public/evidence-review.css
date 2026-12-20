@@ -2,7 +2,7 @@
    Header, navigation, type scale and focus rings come from the shared studio shell. */
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at top right,#263d53,#10172d 70%);color:var(--studio-ink,#e8eefc);font:15px/1.55 system-ui,sans-serif}
+body{margin:0;min-height:100dvh;background:#10182a;color:var(--studio-ink,#e8eefc);font:15px/1.55 system-ui,sans-serif}
 a{color:#c4d0e5;text-decoration:none}
 .brand>span{display:grid;line-height:1.25}
 .brand small{color:var(--studio-muted,#bfcee2)}
@@ -21,18 +21,24 @@ input:not([type=checkbox]),select,textarea{display:block;width:100%;padding:10px
 textarea{resize:vertical}
 :is(input,select,textarea):hover{border-color:#7187a6}
 input[type=file]{padding:6px;color:var(--studio-muted,#c4d0e5);cursor:pointer}
-input[type=file]::file-selector-button{margin-right:12px;padding:8px 14px;border:1px solid #536580;border-radius:6px;background:#223149;color:var(--studio-ink,#e8eefc);font:inherit;font-weight:600;cursor:pointer}
-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;padding:0 18px;border:1px solid var(--studio-accent,#ff9b7e);border-radius:var(--radius-md,12px);background:var(--studio-accent,#ff9b7e);color:var(--studio-ink-on-accent,#231713);font:inherit;font-weight:600;cursor:pointer;transition:filter 180ms,background 180ms}
-button:hover:enabled{filter:brightness(1.06)}
-button.quiet{border-color:#536580;background:#ffffff0a;color:var(--studio-ink,#e8eefc)}
-button.quiet:hover:enabled{background:#ffffff14;filter:none}
+input[type=file]::file-selector-button{margin-right:12px;padding:8px 14px;border:1px solid var(--studio-hairline-strong,#e8eefc33);border-radius:var(--radius-sm,8px);background:transparent;color:var(--studio-ink,#e8eefc);font:inherit;font-weight:600;cursor:pointer}
+/* The unmarked button is the page's one primary action (white); .quiet is secondary. */
+button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;padding:0 18px;border:1px solid var(--studio-primary,#fff);border-radius:var(--radius-md,12px);background:var(--studio-primary,#fff);color:var(--studio-primary-ink,#141b28);font:inherit;font-weight:600;cursor:pointer;transition:background 180ms,border-color 180ms}
+button:hover:enabled{background:var(--studio-primary-hover,#e9eef7)}
+button.quiet{border-color:var(--studio-hairline-strong,#e8eefc33);background:transparent;color:var(--studio-ink,#e8eefc)}
+button.quiet:hover:enabled{background:#ffffff0d}
 button:disabled{opacity:.45;cursor:not-allowed}
 [role=status]{margin-top:14px;font-size:13px}
-#ev-list,pre{max-height:48vh;margin:12px 0 0;padding:12px;overflow:auto;border:1px solid #ffffff14;border-radius:var(--radius-sm,8px);background:#0d1627;overflow-wrap:anywhere}
+/* Evidence rows read in the page (no inner scroll box); outputs are read-only wells. */
+#ev-list{margin:12px 0 0;border-block-start:1px solid var(--studio-hairline,#e8eefc1f)}
 #ev-list:empty{display:none}
-#ev-list label{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;font-weight:400}
-#ev-list label:last-child{margin-bottom:0}
-pre{min-height:130px;white-space:pre-wrap;font:inherit}
+#ev-list label{display:flex;gap:12px;align-items:flex-start;margin:0;padding:10px 0;border-block-end:1px solid var(--studio-hairline,#e8eefc1f);font-weight:400;font-size:14px;line-height:1.5;cursor:pointer}
+#ev-list input{flex:none;width:18px;height:18px;margin:2px 0 0}
+#ev-list .ev-fact{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+#ev-list .ev-fact small{color:var(--studio-muted,#bfcee2);font-size:12px}
+pre{margin:12px 0 0;padding:12px;min-height:130px;border:1px solid var(--studio-hairline-strong,#e8eefc33);border-radius:var(--radius-sm,8px);background:#0d1627;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.6}
 #ev-audit-report{min-height:0}
+#ev-audit-report .ev-issue{color:var(--studio-warning,#f2c879)}
+#ev-audit-report .ev-limit{color:var(--studio-ink,#f0f4fc);font-weight:600}
 @media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:0 12px 24px}section{padding:16px}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
