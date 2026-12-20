@@ -72,7 +72,7 @@ try {
   for (const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}]) {
     const page = await browser.newPage({viewport});
     const calls = [], errors = [];
-    let signedIn = false, configured = true, tamperedPublication = true;
+    let signedIn = false, configured = true, tamperedPublication = true, denySearchStatus = false;
     page.on('pageerror', error => errors.push(error.message));
     await page.route(origin + '/api/cloud?google=start', route =>
       route.fulfill({contentType:'text/html',body:'<!doctype html><title>OAuth start fixture</title>'})
@@ -93,6 +93,7 @@ try {
       }
       else if (action === 'scientific_run') response = body.operation==='statistics'?(body.parameters.method==='descriptive'?scientificDescriptive:body.parameters.method==='normal_z_power_one_sample'?scientificPower:body.parameters.method==='levene_median'?scientificVariance:scientificRanks):scientificEvidence;
       else if (action === 'search_status') response = {enabled:true,pages:1};
+      else if (action === 'search_live_status' && denySearchStatus) return route.fulfill({status:401,json:{error:'Fixture: phiên đã hết hạn'}});
       else if (action === 'search_live_status') response = {enabled:true,storage:'none',ncbi_pmc_read:true,providers:['crossref','europepmc','wikipedia']};
       else if (action === 'search_live') response = {schema:'office.live-discovery.v1',query:body.query,storage:'none',providers:[{provider:'wikipedia',status:'ok'}],results:[{title:'Ứng viên kiểm thử',url:'https://vi.wikipedia.org/?curid=123',providers:['wikipedia'],read_target:'wiki:123'},{title:'Bài nghiên cứu giáo dục mẫu',url:'https://europepmc.org/articles/PMC9992853',providers:['europepmc'],read_target:'pmc:PMC9992853'}]};
       else if (action === 'search_live_read' && body.target === 'pmc-ncbi:PMC9992853') response = {schema:'office.live-read.v1',target:body.target,storage:'none',receipt:ncbiReceipt};
@@ -338,6 +339,24 @@ try {
     await page.locator('#scientific-status').filter({hasText:'Đã thêm 1 đoạn OA vào nguồn nháp'}).waitFor();
     assert.equal(calls.filter(x=>x.action==='save').length,0);
     assert.match(JSON.parse(await page.locator('#sources').inputValue())[0].text,/Đoạn trích NCBI kiểm thử/);
+    // Revoked protected request: show uncertainty, but keep all local edits in this tab.
+    const unsaved='Bản nháp kiểm thử chưa lưu';
+    await page.locator('#draft').fill(unsaved);
+    const nativePanel=page.locator('#native-search-panel');
+    if(!(await nativePanel.evaluate(el=>el.open)))await nativePanel.locator('summary').click();
+    await page.locator('#native-search-mode').selectOption('live');
+    const sourceJson=await page.locator('#sources').inputValue(), startCount=calls.length;
+    denySearchStatus=true;
+    await page.locator('#native-search-check').click();
+    await page.locator('#native-search-status').filter({hasText:/Không kết nối được Search Server/}).waitFor();
+    assert.equal(await page.locator('.connection-bar').getAttribute('data-connected'),'unknown');
+    assert.equal(await page.locator('#workspace').isVisible(),true);
+    assert.equal(await page.locator('#auth').isVisible(),false);
+    assert.equal(await page.locator('#draft').inputValue(),unsaved);
+    assert.equal(await page.locator('#sources').inputValue(),sourceJson);
+    assert.deepEqual(calls.slice(startCount),[{action:'search_live_status'}]);
+    assert.match(await page.locator('#cloud-status').textContent(),/Thay đổi chưa lưu vẫn ở trong tab này/);
+    denySearchStatus=false;
     await page.reload();
     await page.locator('#cloud-status').filter({hasText:/Đã kết nối/}).waitFor();
     await page.locator('#logout').click();

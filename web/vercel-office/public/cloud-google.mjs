@@ -21,7 +21,16 @@ workflowReturnLink.addEventListener('click',event=>{
 window.addEventListener('hashchange',()=>{captureWorkflowReturn();renderWorkflowReturn()});
 window.addEventListener('pageshow',event=>{if(event.persisted)renderWorkflowReturn()});
 
-async function api(action,data={}){const r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...data})});let d;try{d=await r.json()}catch{throw Error('Chưa kết nối được Cloud. Vui lòng thử lại sau hoặc quay về bàn biên tập.')}if(!r.ok)throw Error(d.error||'Cloud lỗi');return d}
+async function api(action,data={}){
+ const ownerAtRequest=sessionOwner;
+ const r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action,...data})});
+ if(r.status===401&&ownerAtRequest&&ownerAtRequest===sessionOwner&&action!=='status'&&action!=='logout'){
+  document.querySelector('.connection-bar').dataset.connected='unknown';
+  status('Chưa xác minh được phiên Cloud.'+(dirty?' Thay đổi chưa lưu vẫn ở trong tab này.':''));
+ }
+ let d;try{d=await r.json()}catch{throw Error('Chưa kết nối được Cloud. Vui lòng thử lại sau hoặc quay về bàn biên tập.')}
+ if(!r.ok)throw Error(d.error||'Cloud lỗi');return d;
+}
 const nativeSearch=createNativeSearchPanel($,api,()=>busy);
 async function act(fn){if(busy)return;busy=true;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=true);controls();try{await fn()}catch(e){status(e.message)}finally{busy=false;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=false);controls()}}
 function controls(){scientificControls();nativeSearch.controls();updateSourceEntry();for(const id of ['topic','kind','draft','sources'])$(id).disabled=busy;$('empty-create').disabled=busy;$('empty-import').disabled=busy;for(const id of ['save','run','approve','reject','export','delete'])$(id).disabled=busy||!current;for(const id of ['run','approve','reject','export'])$(id).disabled||=dirty;for(const id of ['approve','reject'])$(id).disabled||=current?.status!=='awaiting_approval';$('export').disabled||=current?.status!=='approved'}
