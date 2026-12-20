@@ -47,4 +47,27 @@ try{
  await page.evaluate(()=>new Promise(requestAnimationFrame));
  assert.equal(await page.evaluate(()=>scrollY),0);
  console.log('Evidence focus: 6/6 edited-field viewport cases and untouched page resize PASS');
+ const review=await browser.newPage();
+ await review.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ await review.goto(origin+'/evidence-review.html');
+ const fixtureHash='a'.repeat(64);
+ const pack={schema:'office.evidence.v1',network_used:false,status:'waiting_approval',source_sha256:fixtureHash,facts:[
+  {id:'ev-'+'b'.repeat(64),source:'Fixture',sha256:fixtureHash,method:'Local fixture',text:'Synthetic evidence',location:{document:'page 1'}}
+ ]};
+ const file=review.locator('#ev-file'),topic=review.locator('#ev-topic'),kind=review.locator('#ev-kind'),fact=review.locator('#ev-list input[type=checkbox]');
+ const output=review.locator('#ev-output'),button=review.locator('#ev-export'),status=review.locator('#ev-status');
+ await file.setInputFiles({name:'fixtures.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))});
+ await fact.waitFor();await fact.check();await topic.fill('Chủ đề tổng hợp');
+ for(const mutate of [()=>topic.fill('Chủ đề đã cập nhật'),()=>kind.selectOption('academic'),()=>fact.uncheck()]){
+  await review.locator('#ev-build').click();
+  assert.notEqual(await output.textContent(),'');assert.equal(await button.isEnabled(),true);
+  await mutate();
+  assert.equal(await output.textContent(),'');assert.equal(await button.isEnabled(),false);
+  assert.match(await status.textContent(),/Dữ liệu đã thay đổi/);
+ }
+ await file.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{')});
+ await review.waitForFunction(()=>document.querySelector('#ev-status').textContent!=='Chưa chọn tệp.');
+ const error=await status.textContent();await topic.fill('Không thay đổi lỗi của tệp');assert.equal(await status.textContent(),error);
+ await review.close();
+ console.log('Evidence draft status: three edits invalidate the draft and update status; file error preserved');
 }finally{await browser?.close();await new Promise(done=>server.close(done));}
