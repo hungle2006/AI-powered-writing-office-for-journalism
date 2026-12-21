@@ -108,17 +108,31 @@ function metric(label, value) {
   el.append(element("span", label), element("strong", number(value)));
   return el;
 }
+// Prefer identifier separators for line breaks, while retaining exact names
+// and allowing exceptionally long unbroken identifiers to wrap via CSS.
+function identifierName(value) {
+  const name = element("strong");
+  const parts = String(value).split(/(::|[_./:])/);
+  for (let i = 0; i < parts.length; i++) {
+    name.append(document.createTextNode(parts[i]));
+    if (i % 2 === 1 && i < parts.length - 1 && parts[i+1]) name.append(element("wbr"));
+  }
+  return name;
+}
 function resultButton(n, i) {
   const button = element("button", undefined, "result");
   button.type = "button";
   button.setAttribute("aria-current", String(i === selected));
-  button.append(element("strong", n[0]), element("small", n[1] + (n[2] ? ":" + n[2] : "")));
+  button.append(identifierName(n[0]), element("small", n[1] + (n[2] ? ":" + n[2] : "")));
   button.onclick = () => select(i, true, "search");
   return button;
 }
 function renderList(focusFirst = false) {
   if (!snapshot) return;
   const query = $("search").value, group = $("group").value;
+  for (const chip of document.querySelectorAll("[data-example]")) {
+    chip.setAttribute("aria-pressed", String(!group && query === chip.dataset.example));
+  }
   const matches = filterGraph(snapshot, query, group);
   const w = pageWindow(matches.length, resultPage, RESULTS_PER_PAGE);
   resultPage = w.page;
@@ -168,7 +182,7 @@ function renderNeighbors(focusFirst = false) {
       const n = snapshot.nodes[edge.id], button = element("button", undefined, "neighbor");
       const mode = edge.confidence === "INFERRED" ? "Suy ra" : "Trích xuất";
       button.type = "button";
-      button.append(element("strong", n[0]), element("small", mode + " · " + edge.relation + " · " + n[1]));
+      button.append(identifierName(n[0]), element("small", mode + " · " + edge.relation + " · " + n[1]));
       button.onclick = () => select(edge.id, true, "link");
       first ??= button;
       rows.append(button);
@@ -311,6 +325,7 @@ function select(i, focus = false, via = "search") {
   if (focus) $("inspect-title").focus();
 }
 function clear() {
+  for (const chip of document.querySelectorAll("[data-example]")) chip.setAttribute("aria-pressed", "false");
   snapshot = null; selected = -1; adj = []; groupInfo = new Map(); trail = [];
   activeView = "list"; resultPage = 1; neighborPage = 1; relationDirection = "";
   $("workspace").hidden = true;

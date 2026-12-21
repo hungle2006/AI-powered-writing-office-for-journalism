@@ -48,3 +48,13 @@ body{background:#0d1526;color:#f1f5f9}
 .legend span+span i{border-color:#c9a66b}
 .legend span i::after{content:"";position:absolute;right:0;top:-4px;width:6px;height:6px;background:#7aa7d9}
 .legend span+span i::after{background:var(--gf-panel);border:1px solid #c9a66b;transform:rotate(45deg)}
+
+/* Search chips and view modes reflect existing search/view state. */
+.examples button[aria-pressed="true"]{background:#e58fb826;color:#ffd4e7;border-color:#e58fb8}
+.view-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,20rem);gap:4px;padding:4px;border:1px solid var(--gf-border);background:var(--gf-panel)}
+.view-switch button{min-width:0;width:100%;text-align:center;border-radius:8px}
+.view-switch button[aria-pressed="true"]{background:#e58fb826;border-color:#e58fb8;color:#ffd4e7}
+#context-panel #copy{margin-top:10px}
+.result strong,.neighbor strong,.map-node strong{display:block;min-width:0;word-break:normal;overflow-wrap:anywhere}
+.neighbor small{line-height:1.5;margin-top:4px;padding-bottom:3px}
+.map-node .node-kind{padding-bottom:3px}

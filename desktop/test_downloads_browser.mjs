@@ -57,6 +57,19 @@ let browser;try{
  assert.equal(await smoke.locator('a').count(),0);
  await page.locator('#desktop-integrity > summary').click();
  assert.equal(await page.locator('#desktop-checksum').textContent(),catalog.items[0].digest);
+ // Clipboard fixture: only the verified digest is written, never a URL or API key.
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.digestCopied=text}}}));
+ await page.locator('#desktop-copy-checksum').click();
+ await page.waitForFunction(()=>document.getElementById('desktop-copy-status').textContent.includes('Đã sao chép'));
+ assert.equal(await page.evaluate(()=>window.digestCopied),catalog.items[0].digest);
+ await page.evaluate(()=>{
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('blocked')}}});
+  document.execCommand=()=>false;
+ });
+ await page.locator('#desktop-copy-checksum').click();
+ await page.waitForFunction(()=>document.getElementById('desktop-copy-status').textContent.includes('Ctrl+C'));
+ assert.equal(await page.evaluate(()=>window.getSelection().toString()),catalog.items[0].digest);
+
  await page.locator('#desktop-integrity > summary').click();
  mode='error';await page.locator('#downloads-refresh').click();await page.waitForFunction(()=>document.getElementById('downloads-status').dataset.state==='error');assert.match(await page.locator('#downloads-status').innerText(),/GitHub/);
  mode='anonymous';await page.locator('#downloads-refresh').click();await page.locator('#downloads-auth').waitFor({state:'visible'});assert.equal(await page.locator('#desktop-download a').count(),0);

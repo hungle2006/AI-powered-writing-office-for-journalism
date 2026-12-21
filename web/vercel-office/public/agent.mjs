@@ -38,7 +38,7 @@ function clearCommand(message='Chưa xác minh dữ liệu nhiệm vụ.'){
 }
 function commandProvider(data){
  const n=data.remainingRequests;
- $('command-provider').textContent=(data.enabled===true?'Cấu hình được duyệt; chưa kiểm chứng provider.':'AI đang khóa hoặc hết quota.')+(data.taskNoAppRateLimit===true&&n===null?' · Không giới hạn lượt nhiệm vụ từ website; quota provider vẫn áp dụng.':Number.isSafeInteger(n)&&n>=0?' · '+n+' yêu cầu ứng dụng còn lại.':' · Chưa xác minh quota.');
+ $('command-provider').textContent=(data.enabled===true?'Cấu hình được duyệt; chưa kiểm chứng nhà cung cấp.':'AI đang khóa hoặc hết hạn mức.')+(data.taskNoAppRateLimit===true&&n===null?' · Không giới hạn lượt nhiệm vụ từ website; hạn mức nhà cung cấp vẫn áp dụng.':Number.isSafeInteger(n)&&n>=0?' · '+n+' yêu cầu ứng dụng còn lại.':' · Chưa xác minh hạn mức.');
 }
 function validCounts(v){
  return v&&commandKeys.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)&&v.total===v.reserved+v.completed+v.failed+v.paused+v.review&&v.completed===v.waiting_approval+v.approved+v.rejected+v.revision_requested;
@@ -171,7 +171,7 @@ async function history(){
 
  try{const data=await api('agent_list');if(!Array.isArray(data.tasks))throw Error('Lịch sử cũ chưa sẵn sàng');
   if(!data.tasks.length){const p=document.createElement('p');p.textContent='Chưa có nhiệm vụ cũ.';list.append(p)}
-  for(const t of data.tasks){const b=document.createElement('button'),strong=document.createElement('strong'),small=document.createElement('small');b.type='button';strong.textContent=String(t.prompt||'').slice(0,100);small.textContent=labels[t.state]||t.state;b.append(strong,small);b.setAttribute('aria-controls','pane-result');b.onclick=()=>{if(historyLocked())return;void openTaskResult(t.id,true)};registerTask('legacy:'+t.id,b);list.append(b)}
+  for(const t of data.tasks){const b=document.createElement('button'),strong=document.createElement('strong'),small=document.createElement('small');b.type='button';strong.textContent=String(t.prompt||'');small.textContent=labels[t.state]||t.state;b.append(strong,small);b.setAttribute('aria-controls','pane-result');b.onclick=()=>{if(historyLocked())return;void openTaskResult(t.id,true)};registerTask('legacy:'+t.id,b);list.append(b)}
  }catch(e){if(e.status===401){deny(e);return}const p=document.createElement('p');p.textContent='Không đọc được lịch sử cũ; không ảnh hưởng cổng AI mới.';list.append(p)}
 }
 async function refresh(){
@@ -194,8 +194,8 @@ async function refresh(){
     if(route.auto&&f<0){$('provider').value='';}
    }
    ready=data.enabled===true&&data.code==='ready'&&catalog.length>0&&(data.taskNoAppRateLimit===true&&data.remainingRequests===null||Number.isInteger(data.remainingRequests)&&data.remainingRequests>0);
-   $('provider-note').textContent=data.reason||'AI chưa sẵn sàng';
-   $('quota').textContent=ready?(data.taskNoAppRateLimit===true?'Không giới hạn lượt nhiệm vụ từ website · Hạn mức thực tế của provider vẫn áp dụng.':data.remainingRequests+' yêu cầu còn lại theo quota ứng dụng (không phải số dư provider)'):(data.reason||'Chưa cho phép gọi AI.')+quotaHint(data);
+   $('provider-note').textContent=data.reason||(ready?'Kết nối đã được phê duyệt.':'Chưa cho phép gọi AI.');
+   $('quota').textContent=ready?(data.taskNoAppRateLimit===true?'Không giới hạn lượt nhiệm vụ từ website · Hạn mức thực tế của nhà cung cấp vẫn áp dụng.':data.remainingRequests+' yêu cầu còn lại theo hạn mức ứng dụng (không phải số dư nhà cung cấp)'):quotaHint(data).replace(/^ · /,'');
    status(ready?'Đã xác thực · Free Only':'Đã đăng nhập · AI đang khóa');
   }catch(e){applyCatalog([]);$('provider-note').textContent=e.message;$('quota').textContent='Chưa cho phép gọi AI.';if(e.status===401)throw e;status('Đã đăng nhập · AI chưa sẵn sàng')}
   if(authenticated){await overview();await history()}

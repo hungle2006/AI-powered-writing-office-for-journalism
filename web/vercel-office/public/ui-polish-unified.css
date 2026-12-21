@@ -78,3 +78,111 @@ html body.mirror-cloud.cloud-refined .cloud:has(#workspace:not([hidden])) #cloud
 }
 html body.mirror-cloud.cloud-refined .cloud:has(#workspace:not([hidden])) #cloud-session-sign-ins .cloud-sign-in-button{min-height:44px;padding:4px 8px}
 html body.mirror-cloud.cloud-refined .cloud #workspace:not([hidden]){gap:8px!important}
+
+/* Native form controls, scoped away from the Start and 3D surfaces. */
+body:not(.start-page){color-scheme:dark!important}
+html:has(>body.settings-studio,>body.agent-studio,>body.harness-studio,>body[data-office-palette="downloads"],#map-view){color-scheme:dark!important}
+html body:not(.start-page){
+  --studio-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23cbd5e1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main select:not([multiple]):not([size]),
+html body.settings-studio:not(.start-page) #settings-form .connection-card select,
+html body.agent-studio:not(.start-page) #task-form select,
+html body.settings-studio:not(.start-page) .live-ai-panel select{
+  appearance:none!important;-webkit-appearance:none!important;color-scheme:dark;
+  padding-inline-end:36px!important;
+  background-image:var(--studio-chevron)!important;
+  background-position:right 12px center!important;background-size:16px 16px!important;background-repeat:no-repeat!important;
+}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main select:focus-visible,
+html body.settings-studio:not(.start-page) #settings-form .connection-card select[data-field="provider"]:focus-visible{
+  outline:2px solid #e58fb8!important;outline-offset:-2px!important;box-shadow:none!important;
+}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main textarea{
+  color-scheme:dark!important;resize:vertical!important;
+  scrollbar-color:rgba(148,163,184,.35) transparent!important;scrollbar-width:thin!important;
+}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main textarea::-webkit-scrollbar{width:8px}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main textarea::-webkit-scrollbar-thumb{background:rgba(148,163,184,.35);border-radius:8px}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main label:has(>input[type="checkbox"]):not(.setting-switch,[hidden]){
+  display:flex!important;align-items:flex-start!important;gap:8px!important;
+}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main input[type="checkbox"]:not(.setting-switch input),
+html body.settings-studio:not(.start-page) .live-ai-panel input[type="checkbox"]{
+  accent-color:#e58fb8!important;width:16px!important;height:16px!important;min-height:16px!important;
+  flex:0 0 16px!important;flex-shrink:0;margin:0!important;
+}
+/* Keep custom switch inputs as full clickable overlays rather than shrinking their hit area. */
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main .setting-switch input[type="checkbox"]{accent-color:#e58fb8}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main details>summary{
+  position:relative;list-style:none!important;padding-inline-end:32px!important;
+  color:#cbd5e1!important;
+}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main details>summary::-webkit-details-marker{display:none}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main details>summary::marker{content:""}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main details>summary::after{
+  content:""!important;position:absolute!important;inset-inline-end:10px!important;top:50%!important;
+  width:16px!important;height:16px!important;margin:0!important;border:0!important;
+  background:var(--studio-chevron) center/16px 16px no-repeat!important;
+  transform:translate(0,-50%)!important;transition:none!important;pointer-events:none;
+}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main details[open]>summary::after{transform:translate(0,-50%) rotate(180deg)!important}
+html body.settings-studio:not(.start-page) .fallback-indicator{visibility:hidden}
+html body.harness-studio:not(.start-page) #hr-plan-editor>summary{color:#cbd5e1!important}
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main button:disabled,
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main button.primary:disabled,
+html body.studio-shell-v2:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"]) main :is(button.primary,button.studio-primary,button.harness-primary,#dashboard-write,#submit-task):disabled,
+html body.settings-studio.studio-shell-v2:not(.start-page) .settings-detail button:disabled{
+  background:rgba(30,41,66,.58)!important;color:rgba(226,232,240,.68)!important;
+  border:1px solid rgba(148,163,184,.28)!important;opacity:1!important;box-shadow:none!important;cursor:not-allowed;
+}
+@media(forced-colors:active){
+  html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main select:not([multiple]):not([size]),
+  html body.settings-studio:not(.start-page) #settings-form .connection-card select,
+  html body.agent-studio:not(.start-page) #task-form select,
+  html body.settings-studio:not(.start-page) .live-ai-panel select{appearance:auto!important;-webkit-appearance:auto!important;background-image:none!important}
+  html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main details>summary::after{background:none!important;border-right:2px solid CanvasText!important;border-bottom:2px solid CanvasText!important;width:7px!important;height:7px!important;transform:translate(0,-70%) rotate(45deg)!important}
+  html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main details[open]>summary::after{transform:translate(0,-30%) rotate(225deg)!important}
+}
+
+/* AI settings: preserve native accessible inputs and align both switch rows. */
+html body.settings-studio .settings-detail label.live-ai-consent:not([hidden]){display:flex!important;gap:8px!important;align-items:flex-start!important}
+html body.settings-studio .settings-detail label.live-ai-consent>span{min-width:0;line-height:1.5}
+html body.settings-studio .settings-detail .setting-switch{
+  display:grid!important;grid-template-columns:minmax(0,1fr) 36px;align-items:center!important;gap:12px!important;padding:12px!important;
+}
+html body.settings-studio .settings-detail .setting-switch input{right:10px;top:50%;transform:translate(0,-50%)}
+html body.settings-studio .settings-detail .setting-switch input:focus-visible+.switch-track{outline-color:#e58fb8}
+html body.settings-studio .settings-detail .live-ai-status{align-items:flex-start!important}
+html body.settings-studio .settings-detail .live-ai-status-dot{margin-top:4px}
+html body.settings-studio .settings-people .person-label strong{color:#f1f5f9!important}
+html body.settings-studio .settings-people .person-label small{color:#cbd5e1!important}
+html body.settings-studio .settings-people #search::placeholder{color:#cbd5e1!important;opacity:1}
+
+/* Downloads: one continuous rule, with a compact and accessible digest action. */
+html body[data-office-palette="downloads"] #desktop-release-meta{border-block-start:1px solid #8295b640}
+html body[data-office-palette="downloads"] #desktop-release-meta>div{border-block-start:0}
+html body[data-office-palette="downloads"] #desktop-integrity .integrity-meta{border-block-start:0;padding-top:0}
+html body[data-office-palette="downloads"] #desktop-smoke-status a{white-space:nowrap;color:#e58fb8!important;text-decoration:underline;text-underline-offset:3px}
+html body[data-office-palette="downloads"] .checksum-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+html body[data-office-palette="downloads"] #desktop-checksum{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere;user-select:text}
+html body[data-office-palette="downloads"] #desktop-copy-checksum{flex:none;min-height:44px;padding:6px 12px;font-size:.8rem;background:#172438;color:#e58fb8;border:1px solid #526780;border-radius:8px}
+html body[data-office-palette="downloads"] #desktop-copy-status:not(:empty){display:block;margin-top:8px;color:#cbd5e1}
+
+/* Harness and Agent use the same three-way navigation. */
+html body.harness-studio .harness-toolbar .coordination-nav,
+html body.agent-studio .agent-coordination-intro>.coordination-nav{
+  width:min(100%,490px);max-width:490px;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px;gap:5px;
+}
+html body.agent-studio .coordination-nav a strong{font-size:clamp(.75rem,1vw,.875rem);overflow-wrap:anywhere}
+html body.harness-studio #hr-panel-run>.harness-queue{border-block-start:0;margin-top:0;padding-top:0}
+html body.harness-studio #hr-panel-memory>.harness-panel-head{border-bottom:0;padding-bottom:0}
+html body.harness-studio #hr-panel-memory #hr-memory-id:empty{display:none}
+html body.harness-studio.studio-shell-v2 .harness-steps button[aria-pressed=true]{
+  overflow:hidden;box-shadow:inset 3px 0 0 #e58fb8!important;
+}
+html body.agent-studio #task-list button>strong{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+  overflow:hidden;max-width:100%;overflow-wrap:anywhere;line-height:1.45;
+}
+html body.agent-studio #quota:empty{display:none}

@@ -28,13 +28,13 @@
     },
     {
       "path": "agent.html",
-      "size": 23900,
-      "sha1": "9d4555ce62798539fd4a9e2f1f5a7aa7c908d0de"
+      "size": 24012,
+      "sha1": "9732d85f140cb9f1f7a555571dc9f284a829c47e"
     },
     {
       "path": "agent.mjs",
-      "size": 27064,
-      "sha1": "21844a362b5d61cc474da840ecefa7343ee0edc5"
+      "size": 27135,
+      "sha1": "ee05ede1128160849c26b63e384da46b7cf0c089"
     },
     {
       "path": "agents.json",
@@ -323,13 +323,13 @@
     },
     {
       "path": "downloads.html",
-      "size": 4786,
-      "sha1": "f2dd67f92903801f09078b980beb98ed0b5388a2"
+      "size": 5004,
+      "sha1": "e9dde9c4174d25fcc965e119945995ea300aa5d6"
     },
     {
       "path": "downloads.mjs",
-      "size": 3716,
-      "sha1": "c7e4c281786a4f2629796e4b0a949544f651822d"
+      "size": 4786,
+      "sha1": "a45c69f5c7be72d0eeb554978ccbc1aa78ec1bbd"
     },
     {
       "path": "editor-storage.mjs",
@@ -468,8 +468,8 @@
     },
     {
       "path": "graphify-matched-studio.css",
-      "size": 3841,
-      "sha1": "a1acfdc64b90ad6c5bc71f7e1118c78f62eddff3"
+      "size": 4624,
+      "sha1": "f7bc53bde356c3dd39a960fa7f3da3fb98ef7284"
     },
     {
       "path": "graphify.css",
@@ -478,13 +478,13 @@
     },
     {
       "path": "graphify.html",
-      "size": 10797,
-      "sha1": "0e18d3d7207a98f458eee812ac0b3d46e654274f"
+      "size": 10860,
+      "sha1": "b629e361f20d03f616cdde30780ce1366a2d19c5"
     },
     {
       "path": "graphify.mjs",
-      "size": 19706,
-      "sha1": "ab41293ef21d79ad7c5b8c123fc16e81195129fe"
+      "size": 20444,
+      "sha1": "11ade0acbc2900595bf5d14aebcc98bf29dabcbb"
     },
     {
       "path": "harness-citation-review.mjs",
@@ -1058,8 +1058,8 @@
     },
     {
       "path": "ui-polish-unified.css",
-      "size": 6577,
-      "sha1": "50cd61c03a74cdd512ab69279fdbe00c358f36de"
+      "size": 16795,
+      "sha1": "01bfd9cbc4722849d732fc4d8695ec1c70ec746d"
     },
     {
       "path": "workflow-ui.mjs",

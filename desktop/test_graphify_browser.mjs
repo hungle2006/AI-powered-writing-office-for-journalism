@@ -41,6 +41,13 @@ let browser;try{
  await page.setViewportSize({width:1366,height:900});
  mode='authenticated';await page.locator('#reload').click();await page.locator('#workspace').waitFor({state:'visible'});
  assert.equal(await page.locator('#selection-empty').isVisible(),true);
+ const quick=page.locator('[data-example="harness_runtime.py"]');
+ await quick.click();assert.equal(await quick.getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('[data-example][aria-pressed="true"]').count(),1);
+ await page.locator('#search').fill('different query');assert.equal(await quick.getAttribute('aria-pressed'),'false');
+ await quick.click();await page.locator('#reset-search').click();
+ assert.equal(await page.locator('[data-example][aria-pressed="true"]').count(),0);
+
  assert.equal(await page.locator('#selection').isVisible(),false);
  assert.match(await page.locator('#status').innerText(),/commit aaaaaaaaaaaa · tạo lúc 14\/12\/2026 12:00 UTC · Khớp/);
  const firstPage = await page.locator('.result strong').allTextContents();
