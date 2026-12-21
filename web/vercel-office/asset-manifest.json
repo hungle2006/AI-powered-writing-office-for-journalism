@@ -28,8 +28,8 @@
     },
     {
       "path": "agent.html",
-      "size": 23827,
-      "sha1": "983efe234dbf71edc3bae5cab58baa1143d5e621"
+      "size": 23900,
+      "sha1": "9d4555ce62798539fd4a9e2f1f5a7aa7c908d0de"
     },
     {
       "path": "agent.mjs",
@@ -53,8 +53,8 @@
     },
     {
       "path": "ai-settings.html",
-      "size": 19137,
-      "sha1": "d86dfcb51e89517cddccddf1cbbee096ecf8c443"
+      "size": 19210,
+      "sha1": "3502d4f87262df2cca1291fcdddcf7729e7cfa4b"
     },
     {
       "path": "ai-task-shared.mjs",
@@ -223,8 +223,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 34286,
-      "sha1": "161921a6e4f06c0746c9104a3d13c31fa17b16d0"
+      "size": 34359,
+      "sha1": "5e6bdff43ae605d6c4a82737102239bc3a8950a4"
     },
     {
       "path": "cloud.mjs",
@@ -323,8 +323,8 @@
     },
     {
       "path": "downloads.html",
-      "size": 4713,
-      "sha1": "e5083369606ad44710e58853fa74dfdc5f9914c0"
+      "size": 4786,
+      "sha1": "f2dd67f92903801f09078b980beb98ed0b5388a2"
     },
     {
       "path": "downloads.mjs",
@@ -462,14 +462,24 @@
       "sha1": "bacb6864dedcbd4a09507bc3fe68b87937dcd052"
     },
     {
+      "path": "graphify-diagram-enhance.mjs",
+      "size": 4648,
+      "sha1": "2814b30b1495a0377cef60430a6eaea1e5c508ec"
+    },
+    {
+      "path": "graphify-matched-studio.css",
+      "size": 2537,
+      "sha1": "24b2daf2e876d0a38ab7d040c4a51148f755c0b5"
+    },
+    {
       "path": "graphify.css",
       "size": 15932,
       "sha1": "0e74ecfebf35d39d654c100686fe9da4a1776c70"
     },
     {
       "path": "graphify.html",
-      "size": 10558,
-      "sha1": "89c4f03de13721fea178dff944c507d10917b350"
+      "size": 10797,
+      "sha1": "0e18d3d7207a98f458eee812ac0b3d46e654274f"
     },
     {
       "path": "graphify.mjs",
@@ -513,8 +523,8 @@
     },
     {
       "path": "harness.html",
-      "size": 27600,
-      "sha1": "55f181d5dcbbafc951a7772dbd308da8faa9f52c"
+      "size": 27673,
+      "sha1": "c53526126e8a7898350229d4af217facc0cc0953"
     },
     {
       "path": "hybrid-analysis-worker.mjs",
@@ -563,8 +573,8 @@
     },
     {
       "path": "hybrid.html",
-      "size": 10829,
-      "sha1": "6ac530f81abe12c96255930bf53b416f1550d363"
+      "size": 10902,
+      "sha1": "77074d41a81269161263760bc1722c3b58dd16bb"
     },
     {
       "path": "hybrid.mjs",
@@ -573,8 +583,8 @@
     },
     {
       "path": "index.html",
-      "size": 28614,
-      "sha1": "6880f39766f8b92a842a0f2bfe1f1abe2d6e0e34"
+      "size": 28687,
+      "sha1": "e610ac8beb9f316a0a0f77fd6269c92859d01323"
     },
     {
       "path": "intelligence.css",
@@ -1045,6 +1055,11 @@
       "path": "textures/feebd3f063b1907353eb2da9d80cc4e981faed73d88b74271c620e86c84d950e.webp",
       "size": 275526,
       "sha1": "a4ebb2c3a0520088fa6b96609acc9acb5f9a00c8"
+    },
+    {
+      "path": "ui-polish-unified.css",
+      "size": 1552,
+      "sha1": "80912b2565479223023bda8dec39821d6b414c6e"
     },
     {
       "path": "workflow-ui.mjs",

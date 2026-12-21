@@ -1,0 +1,30 @@
+/* Graphify Studio v5.1: quiet colors, accessible map controls and SVG paths. */
+:root{--gf-panel:#121d32;--gf-elevated:#172438;--gf-rose:#e58fb8;--gf-border:rgba(148,163,184,.24)}
+body{background:#0d1526;color:#f1f5f9}
+.topbar-inner,.panel,.hero{box-shadow:none!important;backdrop-filter:none!important}
+.panel{background:var(--gf-panel);border-color:var(--gf-border)}
+.hero{background:var(--gf-elevated);border-color:var(--gf-border)}
+:focus-visible{outline:2px solid var(--gf-rose);outline-offset:3px}
+.gf-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.55rem;padding:.65rem .8rem;margin-bottom:.7rem;background:var(--gf-elevated);border:1px solid var(--gf-border);border-radius:10px}
+.gf-toolbar fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;border:0;margin:0;padding:0;min-width:0}
+.gf-toolbar legend{font-size:.78rem;color:#bfcee2;margin-right:.3rem;float:left;padding-top:.55rem}
+.gf-toolbar button{font-size:.78rem;min-height:36px;padding:.3rem .6rem;border-radius:7px}
+.gf-toolbar button[aria-pressed=true]{background:#2b3247;border-color:var(--gf-rose);color:#ffd4e7}
+.gf-toolbar output{min-width:3ch;text-align:center;color:#d7dfeb;font-size:.83rem}
+#map.gf-diagram{position:relative;isolation:isolate;--gf-zoom:1;--gf-gap:.38rem}
+#map.gf-diagram .map-stack{gap:var(--gf-gap)}
+#map.gf-diagram.gf-compact{--gf-gap:.18rem}
+#map.gf-diagram.gf-compact .map-node{padding:.26rem .42rem}
+#map.gf-diagram .map-node{font-size:calc(.86rem * var(--gf-zoom))}
+#map.gf-diagram .map-node.gf-filtered{display:none!important}
+#map.gf-diagram .map-node.gf-highlight{border-color:var(--gf-rose)!important;background:var(--gf-elevated)!important;opacity:1}
+#map.gf-diagram .map-node.gf-dimmed{opacity:.38}
+#map.gf-diagram svg.gf-paths{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
+#map.gf-diagram svg.gf-paths path{fill:none;stroke:#7aa7d9;stroke-width:1.7;stroke-opacity:.67}
+#map.gf-diagram svg.gf-paths path.gf-inferred{stroke:#c9a66b;stroke-dasharray:5 4}
+#map.gf-diagram svg.gf-paths path.gf-highlight{stroke:var(--gf-rose);stroke-opacity:1;stroke-width:2.6}
+#map.gf-diagram svg.gf-paths path.gf-dimmed{stroke-opacity:.13}
+#map.gf-diagram .map-lane,#map.gf-diagram .map-focus,#map.gf-diagram .map-arrow{position:relative;z-index:1}
+#map.gf-diagram .map-arrow{opacity:0}
+#map.gf-diagram .map-node{transform:none!important}
+@media(max-width:980px){#map.gf-diagram svg.gf-paths{display:none}#map.gf-diagram .map-arrow{opacity:1}}

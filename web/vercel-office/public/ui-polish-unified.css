@@ -1,0 +1,12 @@
+/* Unified Studio editorial palette; intentionally excludes start.html and 3D assets. */
+:root{--office-polish-bg:#0d1526;--office-polish-panel:#121d32;--office-polish-raised:#172438;--office-polish-rose:#e58fb8}
+body:not(.start-page){--studio-bg:var(--office-polish-bg);--studio-accent:var(--office-polish-rose)}
+:is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--office-polish-rose)!important;outline-offset:3px!important}
+:is(.panel,.workspace-panel,.dashboard-stats>article,.settings-panel,.agent-card,.cloud-card){box-shadow:none}
+:is(.dashboard-stats>article,.settings-count,.stat-value,.metric-value){font-variant-numeric:tabular-nums}
+#office-global-nav :is(a,button){transition:color .16s ease,border-color .16s ease,background-color .16s ease}
+#office-global-nav :is(a,button):focus-visible{outline-color:var(--office-polish-rose)}
+html body.studio-shell-v2[data-office-palette]>header.office-global-header{isolation:isolate}
+html body.studio-shell-v2[data-office-palette]>header.office-global-header::before{content:"";position:fixed;inset:0 0 auto;height:calc(var(--studio-header-inset,18px) + 22px);background:linear-gradient(to bottom,var(--studio-bg,#0d1526) 72%,transparent);pointer-events:none;z-index:-1}
+:is(.chip-row,.examples,.direction-filter,.filter-row){display:flex;flex-wrap:wrap;gap:6px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
