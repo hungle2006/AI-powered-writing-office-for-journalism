@@ -225,7 +225,7 @@ export async function runtimeAction(db,env,owner,d,now){
       AND (lease IS NULL OR result_json IS NOT NULL OR expires_at<=? OR (${pilot}))
       AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j
         WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id
-        AND j.control='queued' AND j.version=?)`,now,now,now,now,owner,d.workflow_id,d.version+1)]);
+        AND j.control='queued' AND j.version=?)`,now,now,now,owner,d.workflow_id,now,d.version+1)]);
   }else written=await db.batch([update,stop]);
   need((written[0].results?.length||changes(written[0]))===1,'Workflow control conflict',409);
   return {controlled:true};
