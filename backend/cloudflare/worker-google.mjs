@@ -42,7 +42,7 @@ async function authorized(req,env){
   phase='jwks_fetch';
   let cached=jwksCache.get(iss);
   if(!cached||cached.expires<now||!cached.keys.some(x=>x.kid===h.kid)){
-   // Both URLs are fixed official Vercel endpoints; all claims and signature checks remain required.
+   // Fetch only the exact issuer JWKS URL so a team-scoped issuer never caches global keys under its issuer key.
    const urls=[iss+'/.well-known/jwks'];
    let temporaryFailure=false;
    for(const url of urls){
