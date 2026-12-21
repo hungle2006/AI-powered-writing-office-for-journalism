@@ -149,7 +149,13 @@ export async function dispatch(d,db,env,ctx){
  if(!hex(d.token_hash))fail(401,'Cần đăng nhập Google');
  if(action==='logout'){
   await q('DELETE FROM office_google_sessions WHERE token_hash=?',d.token_hash).run();
-  await q('DELETE FROM office_github_sessions WHERE token_hash=?',d.token_hash).run();
+  // A Google-only installation may not have the optional GitHub session migration.
+  // Always revoke both providers when the table exists; ignore only the missing
+  // optional table while GitHub login is disabled, never a general DB failure.
+  try { await q('DELETE FROM office_github_sessions WHERE token_hash=?',d.token_hash).run(); }
+  catch (error) {
+   if (githubPolicy(env) || !/no such table: office_github_sessions/i.test(String(error?.message||error))) throw error;
+  }
   return {ok:true};
  }
  const u=await q('SELECT u.id,u.email FROM office_google_sessions s JOIN users u ON u.id=s.user_id JOIN office_google_accounts g ON g.user_id=u.id WHERE s.token_hash=? AND s.expires>? ',d.token_hash,now).first()
