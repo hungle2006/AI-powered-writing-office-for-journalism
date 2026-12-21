@@ -33,6 +33,10 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-yLJK25ZJ60oI76TuXugjwaPPFq4cBEc0KCd1bVMDxCM=' 'sha256-WRDTcjk78tM4SnXGr/CIYCtWFrPQxYeXvGBqSukErp4=' 'sha256-t0KEHwQbErg/hr8qBgsBkSDISxysu/NHV+vqwxMMGm0='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
         }
       ]
     },
