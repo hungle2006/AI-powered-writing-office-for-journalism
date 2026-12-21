@@ -6,7 +6,7 @@ import worker,{dispatch} from './worker-google.mjs';
 const a='a@example.invalid',b='b@example.invalid',ta='a'.repeat(64),tb='b'.repeat(64);
 function setup(){
  const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
- for(const n of ['schema.sql','migration-google-contract.sql','migration-ai-ledger.sql','migration-devices.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-vault.sql','migration-ai-workflows.sql','migration-github-owner-login.sql'])sql.exec(readFileSync(new URL(n,import.meta.url),'utf8'));
+ for(const n of ['schema.sql','migration-google-contract.sql','migration-ai-ledger.sql','migration-devices.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-vault.sql','migration-ai-workflows.sql'])sql.exec(readFileSync(new URL(n,import.meta.url),'utf8'));
  const db={prepare(s){return {bind(...args){return {async first(){return sql.prepare(s).get(...args)||null},async all(){return {results:sql.prepare(s).all(...args)}},async run(){return {meta:{changes:Number(sql.prepare(s).run(...args).changes)}}}}}}},async batch(stmts){sql.exec('BEGIN');try{const results=[];for(const stmt of stmts){results.push(await stmt.all())}sql.exec('COMMIT');return results}catch(e){sql.exec('ROLLBACK');throw e}}};
  return {sql,env:{DB:db,OFFICE_AUTH_ENV:'preview',OFFICE_GOOGLE_ALLOWED_EMAILS:a+','+b,OFFICE_HMAC_KEY_V1:'12'.repeat(32),OFFICE_AI_VAULT_KEY_V1:'34'.repeat(32)}};
 }
@@ -31,6 +31,7 @@ test('Google contract preserves ownership, rejects legacy issuance and old Agent
  assert.equal((await call('ai_task_decide',{token_hash:ta,request_id:id,review_sha256:task.review_sha256,decision:'approved'})).decision,'approved');
  assert.equal((await call('ai_task_overview',{token_hash:ta})).totals.approved,1);
  assert.equal((await call('ai_task_overview',{token_hash:tb})).totals.total,0);
+ sql.exec(readFileSync(new URL('migration-github-owner-login.sql',import.meta.url),'utf8'));
  await call('logout',{token_hash:ta});await assert.rejects(call('status',{token_hash:ta}),{status:401});
  assert.equal(sql.prepare('PRAGMA foreign_key_check').all().length,0);
 });
