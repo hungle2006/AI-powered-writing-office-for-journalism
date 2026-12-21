@@ -1,6 +1,7 @@
 """Exercise the HTTP gate without starting Chromium or contacting a website."""
 
 import importlib.util
+import ipaddress
 import os
 from pathlib import Path
 import unittest
@@ -55,6 +56,37 @@ class PilotGateTests(unittest.TestCase):
                                    "BROWSER_ALLOWED_HOSTS": "example.com"})
         response = client.post("/browse", json={"url": "https://example.com:invalid/"}, headers=AUTH)
         self.assertEqual(response.status_code, 403)
+
+
+    def test_rejects_ip_literals_and_loopback_hosts(self):
+        worker = self.load_module({"BROWSER_PILOT_ENABLED": "1", "BROWSER_API_KEY": KEY,
+                                   "BROWSER_ALLOWED_HOSTS": "127.0.0.1"})
+        self.assertFalse(worker.pilot_configured)
+        for host in ("localhost", "127.0.0.1", "10.0.0.1", "::1", "example.com:443", "*.example.com"):
+            with self.subTest(host=host):
+                self.assertFalse(worker.valid_host(host))
+
+    def test_dns_pinning_rejects_private_answers(self):
+        worker = self.load_module({"BROWSER_ALLOWED_HOSTS": "example.com"})
+        with patch.object(worker.socket, "getaddrinfo", return_value=[
+            (2, 1, 6, "", ("93.184.216.34", 443)),
+            (2, 1, 6, "", ("127.0.0.1", 443)),
+        ]):
+            self.assertIsNone(worker.public_ipv4("example.com"))
+            self.assertIsNone(worker.pinned_hosts())
+        with patch.object(worker.socket, "getaddrinfo", return_value=[
+            (2, 1, 6, "", ("8.8.8.8", 443)),
+            (2, 1, 6, "", ("1.1.1.1", 443)),
+        ]):
+            self.assertEqual(worker.pinned_hosts(), {"example.com": "1.1.1.1"})
+            self.assertEqual(worker.resolver_rules({"example.com": "1.1.1.1"}), "MAP example.com 1.1.1.1")
+
+    def load_module(self, env):
+        spec = importlib.util.spec_from_file_location("browser_worker_dns_test", Path(__file__).with_name("main.py"))
+        module = importlib.util.module_from_spec(spec)
+        with patch.dict(os.environ, env, clear=True):
+            spec.loader.exec_module(module)
+        return module
 
 
 if __name__ == "__main__":
