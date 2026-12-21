@@ -11,35 +11,6 @@ html body.studio-shell-v2[data-office-palette]>header.office-global-header::befo
 :is(.chip-row,.examples,.direction-filter,.filter-row){display:flex;flex-wrap:wrap;gap:6px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
-/* The navigation rail must remain centred even on pages without account controls. */
-html body.studio-shell-v2[data-office-palette]>header.office-global-header{
-  background:var(--office-polish-raised)!important;
-  backdrop-filter:none!important;box-shadow:none!important;
-}
-html body.studio-shell-v2[data-office-palette]>header.office-global-header>#office-global-nav.liquid-ready>:is(a,button):nth-child(n){
-  padding-bottom:7px!important;
-}
-html body.studio-shell-v2[data-office-palette]>header.office-global-header>#office-global-nav>:is(a,button):nth-child(n)>.liquid-nav-dot{
-  margin-bottom:3px!important;
-}
-@media(min-width:1120px){
-  html body.studio-shell-v2[data-office-palette]>header.office-global-header{
-    grid-template-columns:minmax(176px,1fr) auto minmax(176px,1fr)!important;
-    grid-template-rows:auto!important;
-  }
-  html body.studio-shell-v2[data-office-palette]>header.office-global-header>nav#office-global-nav.office-global-nav{
-    grid-column:2!important;grid-row:1!important;
-    width:clamp(0px,calc(100vw - 460px),800px)!important;
-    justify-self:center!important;
-  }
-  html body.studio-shell-v2[data-office-palette]>header.office-global-header>:is(.topright,.cloud-header-end,.agent-version,.account-label,.office-header-meta){
-    grid-column:3!important;grid-row:1!important;
-  }
-  html body.studio-shell-v2[data-office-palette]>header.office-global-header:has(>nav#office-global-nav:last-child)::after{
-    content:"";grid-column:3;grid-row:1;pointer-events:none;
-  }
-}
-
 /* Dashboard only: don't touch the 3D stage or the Start experience. */
 html body.studio-shell-v2.editorial-studio>header.office-global-header #header-start{
   color:var(--office-polish-rose)!important;background:var(--office-polish-raised)!important;border-color:#e58fb855!important;

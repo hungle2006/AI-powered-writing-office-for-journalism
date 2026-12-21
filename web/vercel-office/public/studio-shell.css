@@ -138,3 +138,34 @@ html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download
 @media (forced-colors: active) {
   .studio-shell-v2 .office-global-header > :first-child::before { background-color: CanvasText; }
 }
+
+/* The navigation rail must remain centred even on pages without account controls. */
+html body.studio-shell-v2[data-office-palette]>header.office-global-header{
+  background:#172438!important;
+  backdrop-filter:none!important;box-shadow:none!important;
+}
+@media(min-width:801px){
+html body.studio-shell-v2[data-office-palette]>header.office-global-header>#office-global-nav.liquid-ready>:is(a,button):nth-child(n){
+  padding:1px 2px 5px!important;
+}
+html body.studio-shell-v2[data-office-palette]>header.office-global-header>#office-global-nav>:is(a,button):nth-child(n)>.liquid-nav-dot{
+  margin-bottom:2px!important;
+}
+}
+@media(min-width:1120px){
+  html body.studio-shell-v2[data-office-palette]>header.office-global-header{
+    grid-template-columns:minmax(176px,1fr) auto minmax(176px,1fr)!important;
+    grid-template-rows:auto!important;
+  }
+  html body.studio-shell-v2[data-office-palette]>header.office-global-header>nav#office-global-nav.office-global-nav{
+    grid-column:2!important;grid-row:1!important;
+    width:clamp(0px,calc(100vw - 460px),800px)!important;
+    justify-self:center!important;
+  }
+  html body.studio-shell-v2[data-office-palette]>header.office-global-header>:is(.topright,.cloud-header-end,.agent-version,.account-label,.office-header-meta){
+    grid-column:3!important;grid-row:1!important;
+  }
+  html body.studio-shell-v2[data-office-palette]>header.office-global-header:has(>nav#office-global-nav:last-child)::after{
+    content:"";grid-column:3;grid-row:1;pointer-events:none;
+  }
+}

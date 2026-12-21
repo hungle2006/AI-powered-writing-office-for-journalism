@@ -818,8 +818,8 @@
     },
     {
       "path": "studio-shell.css",
-      "size": 8421,
-      "sha1": "03028611b3871a42c65a716f6dfee6cf585adbf4"
+      "size": 9942,
+      "sha1": "a8a302e4dfcf196bf22d8b1da6965924a04f70f3"
     },
     {
       "path": "studio-ui.mjs",
@@ -1058,8 +1058,8 @@
     },
     {
       "path": "ui-polish-unified.css",
-      "size": 8090,
-      "sha1": "2f93676c059745185f1e79abbca153d89ae468e9"
+      "size": 6577,
+      "sha1": "50cd61c03a74cdd512ab69279fdbe00c358f36de"
     },
     {
       "path": "workflow-ui.mjs",
