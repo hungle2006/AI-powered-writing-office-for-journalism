@@ -1,0 +1,31 @@
+-- REVIEW-ONLY TEMPLATE. NOT A PRODUCTION MIGRATION.
+-- Requires backup, current D1 schema inspection, foreign key review,
+-- rehearsed rebuild, integrity checks, and an explicit migration approval.
+-- DO NOT paste into D1 production directly.
+--
+-- Original uploaded package proposed to rebuild research_runner_claims:
+--
+-- PRAGMA foreign_keys = OFF;
+-- CREATE TABLE research_runner_claims_new (
+--   owner_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+--   expires_at INTEGER NOT NULL CHECK (typeof(expires_at) = 'integer' AND expires_at > 0)
+-- );
+-- INSERT INTO research_runner_claims_new(owner_id, expires_at)
+--   SELECT owner_id, expires_at FROM research_runner_claims
+--   WHERE typeof(expires_at) = 'integer' AND expires_at > 0;
+-- DROP TABLE research_runner_claims;
+-- ALTER TABLE research_runner_claims_new RENAME TO research_runner_claims;
+-- PRAGMA foreign_keys = ON;
+--
+-- WARNING: The INSERT silently drops legacy rows with non-integer expires_at.
+-- A SQLite schema rebuild can alter dependent triggers and indexes; inspect
+-- sqlite_master and foreign_key_check and build a lossless migration first.
+-- Proposed expiry indexes (add only once validated with current schemas):
+-- CREATE INDEX IF NOT EXISTS idx_ai_decisions_expires_at ON ai_decisions(expires_at);
+-- CREATE INDEX IF NOT EXISTS idx_ai_workflow_runtime_nodes_expires_at
+--   ON ai_workflow_runtime_nodes(state, expires_at);
+-- CREATE INDEX IF NOT EXISTS idx_hybrid_devices_code_expires ON hybrid_devices(code_expires);
+-- CREATE INDEX IF NOT EXISTS idx_hybrid_devices_token_expires ON hybrid_devices(token_expires);
+--
+-- Other proposed owner_id FK cascades also require a schema-specific rebuild.
+-- All statements are intentionally commented out to prevent accidental execution.

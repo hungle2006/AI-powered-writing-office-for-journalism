@@ -6,7 +6,7 @@ import {aiQuota,quotaPolicy} from './ai-quota.mjs';
 const owner='11111111-1111-1111-1111-111111111111',other='22222222-2222-2222-2222-222222222222',now=1796300000;
 const request=n=>String(n).padStart(8,'0')+'-1111-1111-1111-111111111111';
 function setup(){
- const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('./migration-ai-ledger.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('./migration-ai-connection-tests.sql',import.meta.url),'utf8'));
+ const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('./migration-ai-ledger.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('./migration-ai-connection-tests.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('./migration-ai-tasks.sql',import.meta.url),'utf8'));
  return {prepare(s){return {bind(...args){return {async first(){return sql.prepare(s).get(...args)||null}}}}}};
 }
 const data=(n,action='ai_quota_reserve')=>({action,request_id:request(n),fingerprint:'a'.repeat(64),lease:'b'.repeat(64)});

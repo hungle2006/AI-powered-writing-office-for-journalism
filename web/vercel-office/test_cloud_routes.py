@@ -156,7 +156,7 @@ class CloudRoutes(unittest.TestCase):
   self.assertEqual(len(self.calls),2)
  def test_doaj_capability_needs_owner_session_and_both_flags(self):
   os.environ["OFFICE_SCIENTIFIC_DOAJ_ENABLED"]="1"
-  with patch.object(cloud,"bridge",side_effect=[{},{"user":{"id":OWNER}},{},{"user":{"id":OWNER}}]):
+  with patch.object(cloud,"ALLOWED_EMAIL","owner@example.invalid"),patch.object(cloud,"bridge",side_effect=[{},{"user":{"id":OWNER}},{},{"user":{"id":OWNER}}]):
    status,body,_=self.post({"action":"status"},cookie=False)
    self.assertEqual(status,200);self.assertNotIn("scientificDoajEnabled",body)
    status,body,_=self.post({"action":"status"})

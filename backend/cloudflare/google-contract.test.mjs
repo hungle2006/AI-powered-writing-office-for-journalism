@@ -31,6 +31,7 @@ test('Google contract preserves ownership, rejects legacy issuance and old Agent
  assert.equal((await call('ai_task_decide',{token_hash:ta,request_id:id,review_sha256:task.review_sha256,decision:'approved'})).decision,'approved');
  assert.equal((await call('ai_task_overview',{token_hash:ta})).totals.approved,1);
  assert.equal((await call('ai_task_overview',{token_hash:tb})).totals.total,0);
+ sql.exec(readFileSync(new URL('migration-github-owner-login.sql',import.meta.url),'utf8'));
  await call('logout',{token_hash:ta});await assert.rejects(call('status',{token_hash:ta}),{status:401});
  assert.equal(sql.prepare('PRAGMA foreign_key_check').all().length,0);
 });

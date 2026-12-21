@@ -42,7 +42,9 @@ def pinned_hosts():
     return resolved if all(resolved.values()) else None
 
 def resolver_rules(pins):
-    return ",".join(f"MAP {name} {address}" for name, address in sorted(pins.items()))
+    entries = [f"MAP {name} {address}" for name, address in sorted(pins.items())]
+    entries.append("MAP * ~NOTFOUND")
+    return ",".join(entries)
 pilot_configured = (
     os.environ.get("BROWSER_PILOT_ENABLED") == "1"
     and len(key) >= 32 and key.isascii() and key.isprintable() and not any(c.isspace() for c in key)
@@ -87,7 +89,9 @@ async def browse(req: Request, authorization: str = Header(default="")):
             browser = await p.chromium.launch(
                 headless=True,
                 args=["--host-resolver-rules=" + resolver_rules(pins),
-                      "--disable-features=DnsOverHttps,AsyncDns"],
+                      "--disable-features=DnsOverHttps,AsyncDns",
+                      "--dns-prefetch-disable",
+                      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
             )
             try:
                 context = await browser.new_context(service_workers="block", accept_downloads=False)

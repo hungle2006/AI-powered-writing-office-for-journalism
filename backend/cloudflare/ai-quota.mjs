@@ -187,7 +187,7 @@ export async function aiQuota(db,owner,d,now=Math.floor(Date.now()/1000),env={})
  }
  if(d.action==='ai_quota_finish'){
   if(!['completed','paused','failed','review'].includes(d.status))fail(400,'Trạng thái không hợp lệ');
-  const row=await q("UPDATE ai_request_ledger SET status=? WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' RETURNING status",d.status,owner,d.request_id,d.fingerprint,d.lease).first();
+  const row=await q("UPDATE ai_request_ledger SET status=? WHERE owner_id=? AND request_id=? AND fingerprint=? AND lease=? AND status='reserved' AND NOT EXISTS(SELECT 1 FROM ai_task_records t WHERE t.owner_id=ai_request_ledger.owner_id AND t.request_id=ai_request_ledger.request_id) RETURNING status",d.status,owner,d.request_id,d.fingerprint,d.lease).first();
   if(!row)fail(409,'Reservation không còn hợp lệ');
   return {status:row.status};
  }

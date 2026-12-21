@@ -216,15 +216,16 @@ export async function runtimeAction(db,env,owner,d,now){
    const recovered=`CASE WHEN result_json IS NOT NULL THEN COALESCE(${checkpoint},
         CASE WHEN error_code IS NULL AND json_extract(result_json,'$.provider_outcome')='completed'
         THEN 'completed' ELSE 'retryable_error' END)
-     WHEN ${pilot} THEN CASE WHEN expires_at<=? THEN 'retryable_error' ELSE 'computing' END
+     WHEN lease IS NOT NULL AND expires_at<=? THEN 'retryable_error'
+     WHEN ${pilot} THEN 'computing'
      ELSE 'queued' END`;
    written=await db.batch([update,q(`UPDATE ai_workflow_runtime_nodes SET state=${recovered},version=version+1,updated_at=?,
-      error_code=CASE WHEN (${pilot}) AND result_json IS NULL AND expires_at<=? THEN 'outcome_unknown' ELSE error_code END
+      error_code=CASE WHEN lease IS NOT NULL AND result_json IS NULL AND expires_at<=? THEN 'outcome_unknown' ELSE error_code END
       WHERE owner_id=? AND workflow_id=? AND state='paused'
-      AND (lease IS NULL OR result_json IS NOT NULL OR (${pilot}))
+      AND (lease IS NULL OR result_json IS NOT NULL OR expires_at<=? OR (${pilot}))
       AND EXISTS(SELECT 1 FROM ai_workflow_runtime_jobs j
         WHERE j.owner_id=ai_workflow_runtime_nodes.owner_id AND j.workflow_id=ai_workflow_runtime_nodes.workflow_id
-        AND j.control='queued' AND j.version=?)`,now,now,now,owner,d.workflow_id,d.version+1)]);
+        AND j.control='queued' AND j.version=?)`,now,now,now,owner,d.workflow_id,now,d.version+1)]);
   }else written=await db.batch([update,stop]);
   need((written[0].results?.length||changes(written[0]))===1,'Workflow control conflict',409);
   return {controlled:true};
@@ -349,8 +350,9 @@ export async function runtimeAction(db,env,owner,d,now){
    const validated=await applyRevision(source.text,spec.repair,record.draft);
    need(d.result.text===validated.text&&json(canonical(d.result.revision))===json(canonical(validated.revision)),'Revision output mismatch',409);
   }else need(!d.result.revision,'Unexpected revision proof',409);
+  need(d.error_code===undefined||d.error_code===null||(typeof d.error_code==='string'&&/^[a-zA-Z0-9_.:-]{1,80}$/.test(d.error_code)),'Invalid error_code');
   const state="CASE (SELECT control FROM ai_workflow_runtime_jobs WHERE owner_id=ai_workflow_runtime_nodes.owner_id AND workflow_id=ai_workflow_runtime_nodes.workflow_id) WHEN 'cancelled' THEN 'cancelled' WHEN 'paused' THEN 'paused' ELSE ? END";
-  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=${state},result_json=?,error_code=?,version=version+1,updated_at=?,events_json=json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json_set(json(?),'$.checkpoint_state',?,'$.state',${state})) WHERE owner_id=? AND workflow_id=? AND task_id=? AND lease=? AND result_json IS NULL RETURNING state`,d.state,json(d.result),d.error_code||null,now,event(d.state,node.task_id,node.tool,d.error_code||null),d.state,d.state,owner,d.workflow_id,node.task_id,d.lease).first();need(r,'Stale or duplicate completion',409);return {recorded:true,state:r.state};
+  const r=await q(`UPDATE ai_workflow_runtime_nodes SET state=${state},result_json=?,error_code=?,version=version+1,updated_at=?,events_json=json_insert(CASE WHEN json_array_length(events_json)>=40 THEN json_remove(events_json,'$[0]') ELSE events_json END,'$[#]',json_set(json(?),'$.checkpoint_state',?,'$.state',${state})) WHERE owner_id=? AND workflow_id=? AND task_id=? AND lease=? AND result_json IS NULL AND state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing','paused','cancelled') RETURNING state`,d.state,json(d.result),d.error_code||null,now,event(d.state,node.task_id,node.tool,d.error_code||null),d.state,d.state,owner,d.workflow_id,node.task_id,d.lease).first();need(r,'Stale or duplicate completion',409);return {recorded:true,state:r.state};
  }
  fail(400,'Unknown workflow runtime operation');
 }

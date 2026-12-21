@@ -75,7 +75,7 @@ export async function researchRunnerJournal(db,env,owner,d,now){
    RETURNING attempt_id`,owner,attempt_id,destination_sha256,workflow_sha,query_sha256,now,expires,owner,now),
   q(`INSERT INTO research_runner_claims(owner_id,expires_at)
    SELECT owner_id,expires_at FROM research_runner_checkpoints
-   WHERE owner_id=? AND attempt_id=? AND created_at=?
+   WHERE owner_id=? AND attempt_id=? AND created_at=? AND changes()=1
    ON CONFLICT(owner_id) DO UPDATE SET expires_at=excluded.expires_at
    WHERE research_runner_claims.expires_at<=? RETURNING expires_at`,owner,attempt_id,now,now)
  ]);

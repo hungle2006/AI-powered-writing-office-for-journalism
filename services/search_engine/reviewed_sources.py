@@ -84,7 +84,7 @@ def snapshot(url, title, body, raw, fetched_at):
 def reviewed_payload(engine, url, transport, cache, *, media_types):
     # Same pinned transport, robots policy and persistent host spacing as the crawler.
     host = urlsplit(url).hostname
-    robot = engine._robots(url, transport, time.sleep, time.time, cache)
+    robot = engine._robots(url, transport, time.sleep, time.time, cache, discover_sitemaps=False)
     rate = robot.request_rate(UA)
     delay = max(1, robot.crawl_delay(UA) or 1, rate.seconds / rate.requests if rate and rate.requests else 0)
     if delay > 60 or not robot.can_fetch(UA, url):

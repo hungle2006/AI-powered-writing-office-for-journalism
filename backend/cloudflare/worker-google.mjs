@@ -10,7 +10,7 @@ import {researchRunnerJournal} from './research-runner-journal.mjs';
 // Recovered serving Google/HMAC contract; candidate only. Explicit environment configuration required.
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(status,message)=>{throw {status,message}};
-const validId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x);
+const validId=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(x);
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const userView=u=>({id:u.id,email:u.email});
 const project=r=>({...JSON.parse(r.payload),id:r.id,revision:r.revision,created_at:r.created_at,updated_at:r.updated_at});
@@ -42,8 +42,8 @@ async function authorized(req,env){
   phase='jwks_fetch';
   let cached=jwksCache.get(iss);
   if(!cached||cached.expires<now||!cached.keys.some(x=>x.kid===h.kid)){
-   // Both URLs are fixed official Vercel endpoints; all claims and signature checks remain required.
-   const urls=[...new Set([iss+'/.well-known/jwks','https://oidc.vercel.com/.well-known/jwks'])];
+   // Fetch only the exact issuer JWKS URL so a team-scoped issuer never caches global keys under its issuer key.
+   const urls=[iss+'/.well-known/jwks'];
    let temporaryFailure=false;
    for(const url of urls){
     let r;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),4000);
@@ -148,8 +148,14 @@ export async function dispatch(d,db,env,ctx){
  if(action==='harness_background_scope'&&d.token_hash===undefined)return backgroundScope(db,env,d,now,project);
  if(!hex(d.token_hash))fail(401,'Cần đăng nhập Google');
  if(action==='logout'){
-  const removed=await q('DELETE FROM office_google_sessions WHERE token_hash=?',d.token_hash).run();
-  if(!removed?.meta?.changes&&githubPolicy(env))await q('DELETE FROM office_github_sessions WHERE token_hash=?',d.token_hash).run();
+  await q('DELETE FROM office_google_sessions WHERE token_hash=?',d.token_hash).run();
+  // A Google-only installation may not have the optional GitHub session migration.
+  // Always revoke both providers when the table exists; ignore only the missing
+  // optional table while GitHub login is disabled, never a general DB failure.
+  try { await q('DELETE FROM office_github_sessions WHERE token_hash=?',d.token_hash).run(); }
+  catch (error) {
+   if (githubPolicy(env) || !/no such table: office_github_sessions/i.test(String(error?.message||error))) throw error;
+  }
   return {ok:true};
  }
  const u=await q('SELECT u.id,u.email FROM office_google_sessions s JOIN users u ON u.id=s.user_id JOIN office_google_accounts g ON g.user_id=u.id WHERE s.token_hash=? AND s.expires>? ',d.token_hash,now).first()
