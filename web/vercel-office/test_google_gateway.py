@@ -128,8 +128,11 @@ class GoogleOwnerLogin(unittest.TestCase):
             "GOOGLE_CLIENT_SECRET": "fixture-only-secret",
         }, clear=True)
         self.env.start()
+        self.owner_email = patch.object(cloud, "ALLOWED_EMAIL", "owner@example.invalid")
+        self.owner_email.start()
 
     def tearDown(self):
+        self.owner_email.stop()
         self.env.stop()
 
     def callback_handler(self):
