@@ -18,7 +18,7 @@ import search_gateway
 from device_gateway import dispatch_device, OWNER_ACTIONS, DEVICE_ACTIONS, Problem as DeviceProblem
 from downloads import dispatch_downloads, Problem as DownloadProblem
 COOKIE="office_google_session_v1"
-ALLOWED_EMAIL="hungle06.01.01@gmail.com"
+ALLOWED_EMAIL=os.getenv("OFFICE_ALLOWED_EMAIL","hungle06.01.01@gmail.com")
 PUBLIC_ORIGIN="https://ai-writing-office.vercel.app"
 REDIRECT_URI=PUBLIC_ORIGIN+"/api/cloud"
 PUBLIC_HOST="ai-writing-office.vercel.app"
@@ -339,7 +339,7 @@ class handler(BaseHTTPRequestHandler):
   try:
    r=bridge("health");r={**r,"vaultEnabled":os.getenv("OFFICE_AI_VAULT_ENABLED")=="1"};status=200
   except Problem as e:r={"configured":False,"error":e.message};status=e.status
-  raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(raw)
+  raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.end_headers();self.wfile.write(raw)
  def do_POST(self):
   if self.headers.get_all("X-Office-Wake-Signature") or self.headers.get_all("X-Office-Wake-Time"):
    return self.background_wake()
