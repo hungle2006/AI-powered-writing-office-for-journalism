@@ -79,7 +79,7 @@ class PilotGateTests(unittest.TestCase):
             (2, 1, 6, "", ("1.1.1.1", 443)),
         ]):
             self.assertEqual(worker.pinned_hosts(), {"example.com": "1.1.1.1"})
-            self.assertEqual(worker.resolver_rules({"example.com": "1.1.1.1"}), "MAP example.com 1.1.1.1")
+            self.assertEqual(worker.resolver_rules({"example.com": "1.1.1.1"}), "MAP example.com 1.1.1.1,MAP * ~NOTFOUND")
 
     def load_module(self, env):
         spec = importlib.util.spec_from_file_location("browser_worker_dns_test", Path(__file__).with_name("main.py"))
