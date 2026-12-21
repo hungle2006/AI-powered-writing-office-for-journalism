@@ -18,7 +18,7 @@ import search_gateway
 from device_gateway import dispatch_device, OWNER_ACTIONS, DEVICE_ACTIONS, Problem as DeviceProblem
 from downloads import dispatch_downloads, Problem as DownloadProblem
 COOKIE="office_google_session_v1"
-ALLOWED_EMAIL=os.getenv("OFFICE_ALLOWED_EMAIL","hungle06.01.01@gmail.com")
+ALLOWED_EMAIL=os.getenv("OFFICE_ALLOWED_EMAIL","").strip()
 PUBLIC_ORIGIN="https://ai-writing-office.vercel.app"
 REDIRECT_URI=PUBLIC_ORIGIN+"/api/cloud"
 PUBLIC_HOST="ai-writing-office.vercel.app"
@@ -248,6 +248,7 @@ from base64 import urlsafe_b64encode
 def oauth_target(h):
  host=h.headers.get("Host","")
  environment=os.getenv("VERCEL_ENV","production")
+ if not ALLOWED_EMAIL:raise Problem(503,"OFFICE_ALLOWED_EMAIL chưa được cấu hình")
  if environment=="production" and host==PUBLIC_HOST:return REDIRECT_URI,(ALLOWED_EMAIL,)
  if environment!="preview":return None
  # The stable branch alias must be explicitly registered in the separate Google client.
