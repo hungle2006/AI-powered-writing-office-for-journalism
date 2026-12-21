@@ -1,6 +1,17 @@
 /* Graphify v5.1: progressive enhancement of the existing read-only map. */
-const map=document.getElementById('map');
-const view=document.getElementById('map-view');
+export function edgeGeometry(box,focus,node,incoming,index,count){
+ const focusY=focus.top-box.top+focus.height*(index+1)/(count+1);
+ const nodeY=node.top-box.top+node.height/2;
+ const x1=(incoming?node.right:focus.right)-box.left;
+ const x2=(incoming?focus.left:node.left)-box.left;
+ const y1=incoming?nodeY:focusY,y2=incoming?focusY:nodeY;
+ const gap=x2-x1;
+ if(gap<10)return null;
+ const dx=gap*.46;
+ return {x1,x2,y1,y2,d:`M${x1} ${y1} C${x1+dx} ${y1} ${x2-dx} ${y2} ${x2} ${y2}`};
+}
+const map=globalThis.document?.getElementById('map');
+const view=globalThis.document?.getElementById('map-view');
 if(map&&view){
  const state={filter:'all',compact:false,zoom:100,selected:null,frame:0};
  const bar=document.createElement('div');bar.className='gf-toolbar';bar.setAttribute('aria-label','Tùy chọn hiển thị sơ đồ');
@@ -16,6 +27,7 @@ if(map&&view){
   if(!focus)return;
   for(const node of map.querySelectorAll('.map-node')){
    const inferred=node.classList.contains('inferred');
+   node.classList.remove('gf-highlight','gf-dimmed');
    node.classList.toggle('gf-filtered',state.filter!=='all'&&inferred!==(state.filter==='inferred'));
   }
   map.classList.toggle('gf-compact',state.compact);
@@ -25,20 +37,39 @@ if(map&&view){
   svg=document.createElementNS(ns,'svg');svg.classList.add('gf-paths');svg.setAttribute('aria-hidden','true');
   const box=map.getBoundingClientRect(),fr=focus.getBoundingClientRect();
   svg.setAttribute('viewBox','0 0 '+Math.max(1,map.clientWidth)+' '+Math.max(1,map.clientHeight));
-  const center=r=>({x:r.left-box.left+r.width/2,y:r.top-box.top+r.height/2});
-  const fc=center(fr);
+  // The mobile map stacks its lanes, so the existing textual direction cues
+  // remain authoritative there. On desktop connect only across the gaps.
+  const marker=(x,y,inferred)=>{
+   const shape=document.createElementNS(ns,inferred?'polygon':'rect');
+   shape.classList.add('gf-endpoint');
+   if(inferred){
+    shape.setAttribute('points',`${x},${y-3.5} ${x+3.5},${y} ${x},${y+3.5} ${x-3.5},${y}`);
+   }else{
+    shape.setAttribute('x',x-3);shape.setAttribute('y',y-3);
+    shape.setAttribute('width',6);shape.setAttribute('height',6);
+   }
+   return shape;
+  };
   for(const lane of map.querySelectorAll('.map-lane')){
    const incoming=lane.classList.contains('incoming');
-   for(const node of lane.querySelectorAll('.map-node:not(.gf-filtered)')){
-    const c=center(node.getBoundingClientRect()),x1=incoming?c.x:fc.x,x2=incoming?fc.x:c.x;
-    const y1=incoming?c.y:fc.y,y2=incoming?fc.y:c.y,dx=Math.max(12,Math.abs(x2-x1)*.46);
-    if(Math.abs(x2-x1)<10)continue;
-    const p=document.createElementNS(ns,'path');
-    p.setAttribute('d','M'+x1+' '+y1+' C'+(x1+dx)+' '+y1+' '+(x2-dx)+' '+y2+' '+x2+' '+y2);
-    p.classList.toggle('gf-inferred',node.classList.contains('inferred'));
-    if(state.selected){p.classList.add(state.selected===node?'gf-highlight':'gf-dimmed');node.classList.toggle('gf-highlight',state.selected===node);node.classList.toggle('gf-dimmed',state.selected!==node);}
-    else{node.classList.remove('gf-highlight','gf-dimmed')}
-    svg.append(p);
+   const nodes=[...lane.querySelectorAll('.map-node:not(.gf-filtered)')];
+   for(const [index,node] of nodes.entries()){
+    const geometry=edgeGeometry(box,fr,node.getBoundingClientRect(),incoming,index,nodes.length);
+    if(!geometry)continue;
+    const {x1,x2,y1,y2,d}=geometry,inferred=node.classList.contains('inferred');
+    const link=document.createElementNS(ns,'g');
+    link.classList.add('gf-link');
+    link.classList.toggle('gf-inferred',inferred);
+    const path=document.createElementNS(ns,'path');
+    path.setAttribute('d',d);
+    // Offset each marker into the open gap so the opaque cards never cover it.
+    link.append(path,marker(x1+4,y1,inferred),marker(x2-4,y2,inferred));
+    if(state.selected&&map.contains(state.selected)){
+     const active=state.selected===node;
+     link.classList.add(active?'gf-highlight':'gf-dimmed');
+     node.classList.toggle('gf-highlight',active);node.classList.toggle('gf-dimmed',!active);
+    }
+    svg.append(link);
    }
   }
   map.prepend(svg);

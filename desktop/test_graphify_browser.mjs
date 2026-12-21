@@ -116,12 +116,38 @@ let browser;try{
    return {kicker:document.querySelectorAll('.hero .eyebrow').length,
     brand:parseFloat(getComputedStyle(document.querySelector('.brand-name')).fontSize),
     focus:parseFloat(getComputedStyle(document.querySelector('.map-focus small')).fontSize),
-    nested:[...document.querySelectorAll('.selected-card,#map,.map-lane,.map-focus')].map(read),
+    nested:[...document.querySelectorAll('.selected-card,#map,.map-lane')].map(read),
+    focusCard:read(document.querySelector('.map-focus')),
     nodes:[...document.querySelectorAll('.map-node')].map(el=>({...read(el),inferred:el.classList.contains('inferred'),size:parseFloat(getComputedStyle(el.querySelector('.node-kind')).fontSize)})),
     backgrounds:[document.body,document.querySelector('.hero'),document.querySelector('#map')].map(el=>getComputedStyle(el).backgroundImage)};
  });
  assert.equal(polish.kicker,0);assert.ok(polish.brand>=12&&polish.focus>=13);
  assert.ok(polish.nested.every(s=>s.fill==='rgba(0, 0, 0, 0)'&&s.image==='none'&&s.radius==='0px'));
+ assert.equal(polish.focusCard.fill,'rgb(23, 36, 56)');
+ assert.equal(polish.focusCard.top,'3px');assert.equal(polish.focusCard.left,'1px');
+ await page.locator('#map .gf-link').first().waitFor({state:'attached'});
+ const geometry=await page.evaluate(()=>{
+   const box=document.querySelector('#map').getBoundingClientRect(),focus=document.querySelector('.map-focus').getBoundingClientRect();
+   const links=[...document.querySelectorAll('.gf-link')], nodes=[...document.querySelectorAll('.map-node')];
+   return links.map((link,i)=>{
+     const path=link.querySelector('path'),start=path.getPointAtLength(0),end=path.getPointAtLength(path.getTotalLength());
+     const node=nodes[i],r=node.getBoundingClientRect(),incoming=node.closest('.map-lane').classList.contains('incoming');
+     return {startError:Math.abs(start.x-((incoming?r.right:focus.right)-box.left)),
+       endError:Math.abs(end.x-((incoming?focus.left:r.left)-box.left)),
+       inferred:node.classList.contains('inferred'),markers:[...link.querySelectorAll('.gf-endpoint')].map(e=>e.tagName),
+       dash:getComputedStyle(path).strokeDasharray};
+   });
+ });
+ assert.equal(geometry.length,8);
+ assert.ok(geometry.every(g=>g.startError<.1&&g.endError<.1&&g.markers.length===2&&
+   g.markers.every(m=>m===(g.inferred?'polygon':'rect'))&&(g.inferred?g.dash!=='none':g.dash==='none')));
+ await page.locator('.map-node').first().focus();
+ await page.locator('.gf-link.gf-highlight').waitFor({state:'attached'});
+ assert.equal(await page.locator('.gf-link.gf-highlight').count(),1);
+ await page.locator('[data-filter="inferred"]').click();
+ await page.waitForFunction(()=>document.querySelectorAll('.gf-link:not(.gf-inferred)').length===0);
+ await page.locator('[data-filter="all"]').click();
+ await page.waitForFunction(()=>document.querySelectorAll('.gf-link').length===8);
  assert.ok(polish.nodes.every(n=>n.top===n.left&&n.size>=12&&n.style===(n.inferred?'dashed':'solid')));
  assert.ok(polish.backgrounds.every(s=>!s.includes('radial-gradient')));
  for(const width of [320,390,768,1024,1366]){

@@ -463,13 +463,13 @@
     },
     {
       "path": "graphify-diagram-enhance.mjs",
-      "size": 4648,
-      "sha1": "2814b30b1495a0377cef60430a6eaea1e5c508ec"
+      "size": 5858,
+      "sha1": "c7260e345d21fa808dc075ccfdd2ee841fb9d51a"
     },
     {
       "path": "graphify-matched-studio.css",
-      "size": 2537,
-      "sha1": "24b2daf2e876d0a38ab7d040c4a51148f755c0b5"
+      "size": 3841,
+      "sha1": "a1acfdc64b90ad6c5bc71f7e1118c78f62eddff3"
     },
     {
       "path": "graphify.css",
@@ -1058,8 +1058,8 @@
     },
     {
       "path": "ui-polish-unified.css",
-      "size": 1552,
-      "sha1": "80912b2565479223023bda8dec39821d6b414c6e"
+      "size": 8090,
+      "sha1": "2f93676c059745185f1e79abbca153d89ae468e9"
     },
     {
       "path": "workflow-ui.mjs",

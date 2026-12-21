@@ -568,9 +568,19 @@ try{
     });
    });
    for(const track of tracks){
-    const shouldScroll=track.selector==='#workflow-input'||(viewport.width<=800?track.selector==='.agent-shell':track.selector.startsWith('#pane-'));
+    const shouldScroll=track.selector==='#workflow-input'||(viewport.width<=800?track.selector==='.agent-shell':['#pane-history','#pane-result'].includes(track.selector));
     if(shouldScroll)assert.ok(['auto','scroll'].includes(track.overflow),track.selector);
     assert.ok(track.hidden,track.selector);
+   }
+   if(viewport.width>800){
+    const compose=page.locator('#pane-compose');
+    assert.equal(await compose.evaluate(el=>getComputedStyle(el).overflowY),'visible');
+    for(const selector of ['label[for="agent-consent"]','#submit-task']){
+     const control=page.locator(selector);
+     await control.evaluate(el=>el.scrollIntoView({block:'center'}));
+     const r=await control.boundingBox();
+     assert.ok(r&&r.y>=0&&r.y+r.height<=viewport.height+1,'Compose control reachable: '+selector);
+    }
    }
    console.log('AGENT_SCROLLBARS PASS '+JSON.stringify({viewport,tracks}));
    const workflowSurface=await page.locator('#workflow-panel').evaluate(el=>{const s=getComputedStyle(el);return {fill:s.backgroundColor,radius:s.borderRadius,left:s.borderLeftWidth,shadow:s.boxShadow};});

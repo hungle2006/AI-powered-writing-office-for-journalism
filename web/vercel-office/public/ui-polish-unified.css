@@ -10,3 +10,100 @@ html body.studio-shell-v2[data-office-palette]>header.office-global-header{isola
 html body.studio-shell-v2[data-office-palette]>header.office-global-header::before{content:"";position:fixed;inset:0 0 auto;height:calc(var(--studio-header-inset,18px) + 22px);background:linear-gradient(to bottom,var(--studio-bg,#0d1526) 72%,transparent);pointer-events:none;z-index:-1}
 :is(.chip-row,.examples,.direction-filter,.filter-row){display:flex;flex-wrap:wrap;gap:6px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* The navigation rail must remain centred even on pages without account controls. */
+html body.studio-shell-v2[data-office-palette]>header.office-global-header{
+  background:var(--office-polish-raised)!important;
+  backdrop-filter:none!important;box-shadow:none!important;
+}
+html body.studio-shell-v2[data-office-palette]>header.office-global-header>#office-global-nav.liquid-ready>:is(a,button):nth-child(n){
+  padding-bottom:7px!important;
+}
+html body.studio-shell-v2[data-office-palette]>header.office-global-header>#office-global-nav>:is(a,button):nth-child(n)>.liquid-nav-dot{
+  margin-bottom:3px!important;
+}
+@media(min-width:1120px){
+  html body.studio-shell-v2[data-office-palette]>header.office-global-header{
+    grid-template-columns:minmax(176px,1fr) auto minmax(176px,1fr)!important;
+    grid-template-rows:auto!important;
+  }
+  html body.studio-shell-v2[data-office-palette]>header.office-global-header>nav#office-global-nav.office-global-nav{
+    grid-column:2!important;grid-row:1!important;
+    width:clamp(0px,calc(100vw - 460px),800px)!important;
+    justify-self:center!important;
+  }
+  html body.studio-shell-v2[data-office-palette]>header.office-global-header>:is(.topright,.cloud-header-end,.agent-version,.account-label,.office-header-meta){
+    grid-column:3!important;grid-row:1!important;
+  }
+  html body.studio-shell-v2[data-office-palette]>header.office-global-header:has(>nav#office-global-nav:last-child)::after{
+    content:"";grid-column:3;grid-row:1;pointer-events:none;
+  }
+}
+
+/* Dashboard only: don't touch the 3D stage or the Start experience. */
+html body.studio-shell-v2.editorial-studio>header.office-global-header #header-start{
+  color:var(--office-polish-rose)!important;background:var(--office-polish-raised)!important;border-color:#e58fb855!important;
+}
+html body.studio-shell-v2.editorial-studio>header.office-global-header #header-start:hover{
+  background:#242b40!important;border-color:var(--office-polish-rose)!important;color:#ffd0e4!important;transform:none!important;
+}
+html body.editorial-studio #office-panel .editorial-shortcuts a strong{
+  color:var(--office-polish-rose)!important;
+}
+#office-panel .overview-rev .dashboard-quick-links{grid-auto-rows:1fr;align-items:stretch}
+#office-panel .overview-rev .dashboard-shortcut{height:100%}
+#office-panel .overview-rev .dashboard-shortcut .shortcut-copy{display:grid;align-content:start;gap:4px}
+#office-panel .overview-rev .dashboard-shortcut small{margin-top:0;min-height:2.7em}
+
+/* Let the authenticated workspace grow in document flow at any desktop
+   height. A clipped, viewport-sized parent cannot make a long form usable. */
+@media(min-width:801px){
+  html body.agent-studio.studio-shell-v2[data-agent-auth="ready"]{
+    height:auto;min-height:100dvh;overflow-y:auto;overflow-x:clip;
+  }
+  html body.agent-studio.studio-shell-v2[data-agent-auth="ready"] .agent-shell{
+    flex:none;overflow:visible;min-height:0;
+  }
+  html body.agent-studio.studio-shell-v2[data-agent-auth="ready"] #agent-workspace{
+    flex:none;overflow:visible;align-items:start;
+  }
+  html body.agent-studio.studio-shell-v2[data-agent-auth="ready"] #agent-workspace #pane-compose{
+    height:auto;overflow:visible!important;
+  }
+  html body.agent-studio.studio-shell-v2[data-agent-auth="ready"] #agent-workspace :is(#pane-history,#pane-result){
+    max-height:max(320px,calc(100dvh - 210px));overflow-y:auto;
+  }
+}
+@media(min-width:801px) and (max-width:1050px){
+  html body.agent-studio.studio-shell-v2[data-agent-auth="ready"] #agent-workspace{
+    grid-template-rows:minmax(150px,auto) minmax(0,auto);
+  }
+}
+/* Consent and submit controls must never shrink or clip. */
+html body.agent-studio.studio-shell-v2 #agent-workspace #pane-compose{min-height:0;overflow-y:auto!important;overflow-x:hidden!important;padding-bottom:16px!important}
+html body.agent-studio.studio-shell-v2 #pane-compose>#task-form{flex:0 0 auto;height:auto;min-height:0;overflow:visible}
+html body.agent-studio.studio-shell-v2 #task-form>label:has(>input[type=checkbox]){flex-shrink:0;white-space:normal;overflow:visible}
+@media(max-width:800px){
+  html body.agent-studio.studio-shell-v2 #agent-workspace #pane-compose{height:auto;overflow:visible!important}
+}
+html body.agent-studio.studio-shell-v2 .coordination-nav>a:not([aria-current]){
+  background:var(--office-polish-raised)!important;border-color:#455b76!important;color:#bfcee2!important;box-shadow:none!important;
+}
+html body.agent-studio.studio-shell-v2 .coordination-nav>a:not([aria-current]) strong{color:#bfcee2!important}
+html body.agent-studio.studio-shell-v2 .coordination-nav>a:not([aria-current]):hover{border-color:var(--office-polish-rose)!important;transform:none!important}
+html body.agent-studio.studio-shell-v2 #pane-result #result-empty svg{color:var(--office-polish-rose)!important;background:var(--office-polish-raised)!important;border-color:#e58fb855!important;box-shadow:none!important}
+
+/* Hybrid local privacy disclosure and disabled controls use the same quiet surface. */
+html body.hybrid-workspace.studio-shell-v2 .privacy-info{background:var(--office-polish-raised)!important;border:1px solid #455b76!important;color:#bfcee2!important}
+html body.hybrid-workspace.studio-shell-v2 .privacy-info .notice{color:#bfcee2!important;border-top-color:#455b76!important}
+html body.hybrid-workspace.studio-shell-v2 .actions button:disabled{background:var(--office-polish-raised)!important;border:1px solid #455b76!important;color:#9daec6!important;opacity:.6!important;box-shadow:none!important}
+html body.hybrid-workspace.studio-shell-v2 .desk-task .actions #analyze:disabled{background:var(--office-polish-raised)!important;border:1px solid #455b76!important;color:#9daec6!important;opacity:.6!important}
+
+/* Keep both configured sign-in options available; compress the signed-in rail. */
+html body.mirror-cloud.cloud-refined .cloud:has(#workspace:not([hidden])){--cloud-page-gap:6px;padding-top:12px!important}
+html body.mirror-cloud.cloud-refined .cloud:has(#workspace:not([hidden])) .connection-bar{min-height:32px!important;padding:4px 10px!important}
+html body.mirror-cloud.cloud-refined .cloud:has(#workspace:not([hidden])) #cloud-session-sign-ins:not([hidden]){
+  padding:3px 8px;gap:4px 12px;background:var(--office-polish-panel);border-color:#455b76
+}
+html body.mirror-cloud.cloud-refined .cloud:has(#workspace:not([hidden])) #cloud-session-sign-ins .cloud-sign-in-button{min-height:44px;padding:4px 8px}
+html body.mirror-cloud.cloud-refined .cloud #workspace:not([hidden]){gap:8px!important}

@@ -44,3 +44,17 @@ test('only a real published snapshot is shown, with its commit',()=>{
   assert.equal(freshnessText({freshness:'different',deployment_commit:'d'.repeat(40)}),'Commit bản đồ khác bản đang triển khai ('+'d'.repeat(12)+')');
   assert.equal(freshnessText({freshness:'unknown'}),'Chưa xác minh commit bản đang triển khai');assert.equal(freshnessText({}),'Chưa xác minh commit bản đang triển khai');
 });
+
+// Studio diagram paths must join the outside edges, not cross the focus card.
+import {edgeGeometry} from './public/graphify-diagram-enhance.mjs';
+test('diagram joins card edges, distributes ports and skips stacked lanes',()=>{
+  const box={left:100,top:80},focus={left:300,right:450,top:200,height:120};
+  const left={left:120,right:260,top:160,height:50},right={left:490,right:630,top:290,height:50};
+  const incoming=edgeGeometry(box,focus,left,true,0,3);
+  assert.deepEqual([incoming.x1,incoming.x2,incoming.y1,incoming.y2],[160,200,105,150]);
+  assert.equal(edgeGeometry(box,focus,left,true,2,3).y2,210);
+  const outgoing=edgeGeometry(box,focus,right,false,1,3);
+  assert.deepEqual([outgoing.x1,outgoing.x2,outgoing.y1,outgoing.y2],[350,390,180,235]);
+  assert.match(outgoing.d,/^M350 180 C.* 390 235$/);
+  assert.equal(edgeGeometry(box,focus,{...left,right:310},true,0,1),null);
+});

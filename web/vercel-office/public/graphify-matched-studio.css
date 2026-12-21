@@ -20,11 +20,31 @@ body{background:#0d1526;color:#f1f5f9}
 #map.gf-diagram .map-node.gf-highlight{border-color:var(--gf-rose)!important;background:var(--gf-elevated)!important;opacity:1}
 #map.gf-diagram .map-node.gf-dimmed{opacity:.38}
 #map.gf-diagram svg.gf-paths{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
-#map.gf-diagram svg.gf-paths path{fill:none;stroke:#7aa7d9;stroke-width:1.7;stroke-opacity:.67}
-#map.gf-diagram svg.gf-paths path.gf-inferred{stroke:#c9a66b;stroke-dasharray:5 4}
-#map.gf-diagram svg.gf-paths path.gf-highlight{stroke:var(--gf-rose);stroke-opacity:1;stroke-width:2.6}
-#map.gf-diagram svg.gf-paths path.gf-dimmed{stroke-opacity:.13}
-#map.gf-diagram .map-lane,#map.gf-diagram .map-focus,#map.gf-diagram .map-arrow{position:relative;z-index:1}
+#map.gf-diagram .gf-link{--gf-link-color:#7aa7d9;color:var(--gf-link-color);opacity:.8}
+#map.gf-diagram .gf-link.gf-inferred{--gf-link-color:#c9a66b}
+#map.gf-diagram .gf-link path{fill:none;stroke:currentColor;stroke-width:1.7}
+#map.gf-diagram .gf-link.gf-inferred path{stroke-dasharray:5 4}
+#map.gf-diagram .gf-link .gf-endpoint{fill:currentColor;stroke:currentColor;stroke-width:1}
+#map.gf-diagram .gf-link.gf-inferred .gf-endpoint{fill:var(--gf-panel);stroke-width:1.4}
+#map.gf-diagram .gf-link.gf-highlight{--gf-link-color:var(--gf-rose);opacity:1}
+#map.gf-diagram .gf-link.gf-highlight path{stroke-width:2.6}
+#map.gf-diagram .gf-link.gf-dimmed{opacity:.18}
+#map.gf-diagram .map-lane,#map.gf-diagram .map-arrow{position:relative;z-index:1}
+#map.gf-diagram .map-focus{position:relative;background:var(--gf-elevated);border:1px solid var(--gf-border);border-top:3px solid var(--gf-rose);border-radius:8px;z-index:2}
+#map.gf-diagram .map-arrow{position:relative;z-index:1}
 #map.gf-diagram .map-arrow{opacity:0}
 #map.gf-diagram .map-node{transform:none!important}
 @media(max-width:980px){#map.gf-diagram svg.gf-paths{display:none}#map.gf-diagram .map-arrow{opacity:1}}
+
+/* Match the particle canvas to its card and keep textual controls intact. */
+.hero .hero-portrait,.hero .hero-portrait canvas{background-color:transparent;border:0;box-shadow:none}
+#selection-empty a{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.examples button{font-size:.78rem;padding:.42rem .45rem;white-space:nowrap}
+@media(min-width:1080px){
+  div.examples{gap:4px;flex-wrap:nowrap}
+  div.examples button{padding-inline:.32rem;font-size:.75rem}
+}
+.legend span i{border-color:#7aa7d9;position:relative}
+.legend span+span i{border-color:#c9a66b}
+.legend span i::after{content:"";position:absolute;right:0;top:-4px;width:6px;height:6px;background:#7aa7d9}
+.legend span+span i::after{background:var(--gf-panel);border:1px solid #c9a66b;transform:rotate(45deg)}
