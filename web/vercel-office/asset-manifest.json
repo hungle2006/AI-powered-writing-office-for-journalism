@@ -28,8 +28,8 @@
     },
     {
       "path": "agent.html",
-      "size": 23935,
-      "sha1": "c2e725addcb8f3984f1f960712ea4f42addd0717"
+      "size": 23938,
+      "sha1": "eebb3ac278e38ff6363e3f1bdeddc80cde389e39"
     },
     {
       "path": "agent.mjs",
@@ -223,8 +223,8 @@
     },
     {
       "path": "cloud.html",
-      "size": 34359,
-      "sha1": "5e6bdff43ae605d6c4a82737102239bc3a8950a4"
+      "size": 34362,
+      "sha1": "fb6c642749eb1ad0902f2a27847e2bc3c805898a"
     },
     {
       "path": "cloud.mjs",

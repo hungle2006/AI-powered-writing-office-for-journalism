@@ -39,6 +39,28 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(self.m.search('project-a','sofia'),[])
         self.assertFalse(self.m.delete('project-a',shared))
         with self.assertRaises(PermissionError):self.m.select('project-a','sofia',[shared])
+    def test_search_terms_titles_order_limit_and_empty_query(self):
+        first=self.save(text='Đà Nẵng, báo cáo Straße')
+        self.now+=1
+        second=self.save(text='Đà Nẵng, báo cáo khác')
+        self.now+=1
+        expired=self.save(text='Đà Nẵng, báo cáo cũ',days=1)
+        private=self.save(scope='sofia',text='Đà Nẵng, báo cáo riêng')
+        self.now+=86400
+        for query,expected in (
+            ('nghien cuu da nang bao cao',[second,first]),
+            ('ĐÀ NẴNG strasse',[first]),
+            ('da nang bao cao missing',[]),
+            ('da nang da nang',[second,first]),
+            ('  ',[second,first]),
+            ('',[second,first]),
+        ):
+            with self.subTest(query=query):
+                hits=self.m.search('project-a','mia',query)
+                self.assertEqual([x['id'] for x in hits],expected)
+                self.assertNotIn(expired,[x['id'] for x in hits])
+                self.assertNotIn(private,[x['id'] for x in hits])
+                self.assertEqual(self.m.search('project-a','mia',query,limit=1),hits[:1])
     def test_expiry_delete_and_restart(self):
         key=self.save(days=1);keep=self.save(text='keep')
         reopened=Queue(self.path,clock=lambda:self.now);self.addCleanup(reopened.close)
