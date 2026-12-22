@@ -1,5 +1,5 @@
 """Private opt-in Jeeves decision support; never auto-escalate to GPU."""
-import hmac,json,math,re
+import hmac,json,math,re,uuid
 from urllib.request import Request,build_opener
 from live_ai import NoRedirect
 from decision_questions import PROTOCOL,questions,validate as validate_analysis
@@ -8,6 +8,16 @@ from decision_lifecycle import run_reserved
 
 ENDPOINT="https://hungle2006--office-jeeves-serve.us-east.modal.run/v1/systemone"
 MODEL="jeeves-latest"
+# Fixed public synthetic goal. No real project content in commissioning.
+COMMISSION_GOAL="KIỂM THỬ JEEVES GPU: Phân tích ba số giả lập 2, 4, 6 và chọn nhân sự phù hợp."
+def commissioning_id(env,owner,now):
+ expiry=env.get("OFFICE_MODAL_APPROVED_UNTIL","")
+ request_id=env.get("OFFICE_MODAL_COMMISSION_ID","")
+ try:
+  if str(uuid.UUID(request_id))!=request_id or not now<int(expiry)<=now+7200:return None
+ except (ValueError,TypeError,AttributeError):return None
+ return request_id if configuration(env,owner,now) is not None else None
+
 KEY=re.compile(r"wk-[A-Za-z0-9_-]{8,200}")
 SECRET=re.compile(r"ws-[A-Za-z0-9_-]{8,200}")
 def configured(env):

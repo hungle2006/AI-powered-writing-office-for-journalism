@@ -25,7 +25,8 @@ def _dispatch(d,owner,token,bridge,env,clock,account):
  Problem=account.Problem
  if d["action"]=="ai_account_decision_status":
   now=int(clock())
-  modal_status="maintenance" if MODAL_MAINTENANCE else modal_decision.readiness(env,owner,token,bridge,now)
+  commission=modal_decision.commissioning_id(env,owner,now)
+  modal_status="maintenance" if MODAL_MAINTENANCE and not commission else modal_decision.readiness(env,owner,token,bridge,now)
   clef_status=atlas_cloud.readiness(env,owner,token,bridge,now)
   return {"jevEnabled":False,"clefEnabled":clef_status=="ready","clefStatus":clef_status,"modalConfigured":modal_decision.configured(env),"modalEnabled":modal_status=="ready","modalStatus":modal_status,"localEnabled":True,"reasoningConfigured":account.vault_enabled(env),"paid":True,"model":modal_decision.MODEL}
  if d.get("protocol")==PROTOCOL and d.get("engine") in ("clef","modal") and env.get("OFFICE_DECISION_SEMANTIC_ENABLED")!="1":raise Problem(503,"Phân tích model có cấu trúc chưa được bật")
@@ -91,7 +92,11 @@ def dispatch(d,owner,token,bridge,env,clock,account):
  if d.get("protocol") not in (None,PROTOCOL):raise account.Problem(400,"Phiên bản phân tích không được hỗ trợ")
  if d.get("engine") not in ("auto","local","clef","modal","reasoning"):raise account.Problem(400,"Decision Engine không hợp lệ")
  if d["engine"]=="modal" and MODAL_MAINTENANCE:
-  raise account.Problem(503,"Modal Jeeves đang bảo trì; không gửi yêu cầu hoặc tự chuyển dịch vụ.")
+  commission=modal_decision.commissioning_id(env,owner,int(clock()))
+  if not commission or goal!=modal_decision.COMMISSION_GOAL or d.get("protocol")!=PROTOCOL or d.get("save_decision") is True:
+   raise account.Problem(503,"Modal Jeeves đang bảo trì; chỉ cho phép mẫu kiểm thử được duyệt.")
+  # Pin every attempt and client to one durable reservation, never a new ID.
+  d={**d,"request_id":commission,"save_decision":False,"allow_cache":False}
  from decision_store import store_context,finish
  if d["engine"]=="clef" and (d.get("clef_consent") is not True or d.get("free") is not True):raise account.Problem(400,"Cần xác nhận dữ liệu và Free Only cho Clef")
  if d["engine"]=="modal" and (d.get("modal_consent") is not True or d.get("free") is True):raise account.Problem(400,"Cần xác nhận riêng chi phí Modal")

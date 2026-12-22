@@ -86,3 +86,22 @@ class ModalDecision(unittest.TestCase):
   self.bridge=bridge
   with patch.object(modal,"transport",return_value=engine.recommendation("science","modal",.9)) as api:
    result=self.decision();self.assertEqual(result["status"],"review");self.assertNotIn("recorded",result);api.assert_called_once()
+
+
+ def test_one_shot_commission_uses_fixed_reservation_and_maintenance_default(self):
+  env={**ENV,"OFFICE_MODAL_COMMISSION_ID":REQ,"OFFICE_DECISION_SEMANTIC_ENABLED":"1"}
+  def invoke(goal,**extra):
+   return dispatch_account({"action":"ai_account_decision","expected_owner":OWNER,
+    "goal":goal,"engine":"modal","request_id":"33333333-3333-3333-3333-333333333333",
+    "modal_consent":True,"protocol":engine.PROTOCOL,**extra},"fixture",self.bridge,env,lambda:NOW)
+  with patch.object(engine,"MODAL_MAINTENANCE",True),patch.object(modal,"transport",return_value=engine.recommendation("data","modal",.9)) as api:
+   self.assertTrue(dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,env,lambda:NOW)["modalEnabled"])
+   for goal,extra in (("Real project",{}),(modal.COMMISSION_GOAL,{"save_decision":True}),(modal.COMMISSION_GOAL,{"free":True}),(modal.COMMISSION_GOAL,{"modal_consent":False})):
+    with self.assertRaises(Problem):invoke(goal,**extra)
+   api.assert_not_called()
+   self.assertEqual(invoke(modal.COMMISSION_GOAL)["request_id"],REQ)
+   self.assertEqual(invoke(modal.COMMISSION_GOAL,request_id="44444444-4444-4444-4444-444444444444")["status"],"review")
+   api.assert_called_once()
+   self.assertEqual(api.call_args.args[0],modal.COMMISSION_GOAL)
+   for bad in ({**env,"OFFICE_MODAL_COMMISSION_ID":""},{**env,"OFFICE_MODAL_APPROVED_UNTIL":str(NOW+7201)},{**env,"OFFICE_MODAL_APPROVED_UNTIL":str(NOW)}):
+    self.assertFalse(dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,bad,lambda:NOW)["modalEnabled"])
