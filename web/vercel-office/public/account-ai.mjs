@@ -1,24 +1,18 @@
 // Account-scoped AI: no browser credentials, prompt persistence or automatic replay.
 const $=id=>document.getElementById(id);
 const out=$('live-result'),go=$('live-run'),task=$('live-task'),consent=$('live-consent'),check=$('live-check'),refresh=$('live-refresh'),health=$('live-health'),approved=$('live-approved'),modeControl=$('live-mode');
-const pendingKey='awo-ai-account-pending-v1';
 let ready=false,testReady=false,testSeparate=false,last=null,busy=false,checking=false,catalog=[],testCatalog=[],statusRole=null,vaultMode=false,savedRoute=null,vaultOwner=null,vaultRevision=null;
 let heldReview=null;
 
-import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=1';
+import {readPending,savePending,taskRequest,trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=4';
 
 const currentRole=()=>$('person-name').textContent.trim().toLowerCase();
-try{const v=sessionStorage.getItem(pendingKey);if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v||''))last=v}catch{}
-function remember(id){last=id;try{if(id)sessionStorage.setItem(pendingKey,id);else sessionStorage.removeItem(pendingKey)}catch{}}
+last=readPending(()=>sessionStorage);
+function remember(id){last=id;savePending(()=>sessionStorage,id)}
 function result(state,message){out.dataset.state=state;out.textContent=message}
 function setHealth(state,message){health.dataset.state=state;health.textContent=message}
 async function post(data){
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),data.action==='ai_account_run'?195000:12000);
- try{
-  const r=await fetch('./api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal});
-  let j;try{j=await r.json();if(!j||typeof j!=='object'||Array.isArray(j))throw Error('Invalid response')}catch(e){if(e.name==='AbortError')throw e;throw Error('Máy chủ chưa trả dữ liệu hợp lệ.')}if(!r.ok)throw Error(j.error||'Cloud chưa sẵn sàng');return j;
- }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ; có thể kiểm tra trạng thái hoặc chủ động gửi lượt mới.');throw e}
- finally{clearTimeout(timeout)}
+ return taskRequest(fetch,'./api/cloud',data,{timeout:data.action==='ai_account_run'?195000:12000,fallback:'Cloud chưa sẵn sàng'});
 }
 function slot(name){return Object.fromEntries(['provider','model','connection'].map(f=>[f,$(name+'-'+f).value.trim()]))}
 const same=(a,b)=>a.provider===b.provider&&a.model===b.model&&a.connection===b.connection;

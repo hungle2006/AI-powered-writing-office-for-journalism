@@ -2,18 +2,17 @@
 // Legacy history is read-only. An explicit Harness handoff uses one short-lived, same-tab goal; never credentials.
 const $=id=>document.getElementById(id);
 const labels={queued:'Chờ thực thi',running:'Đang tạo nội dung',completed:'Đã có bản nháp',failed:'Thất bại',interrupted:'Gián đoạn',reserved:'Đã giữ quota',review:'Cần kiểm tra',paused:'Tạm dừng',unknown:'Chưa xác định'};
-const pendingKey='awo-ai-account-pending-v1';
 let heldReview=null,decisionHandoff=null;
 
 import {HARNESS_GOAL_LIMIT,stageHarnessGoal} from './harness-entry.mjs?v=1';
-import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice,renderDraft} from './ai-task-shared.mjs?v=3';
+import {readPending,savePending,taskRequest,trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText,taskWaitNotice,renderDraft} from './ai-task-shared.mjs?v=4';
 
 let handoffOwner=null,vaultMode=false,vaultOwner=null,vaultRevision=null;
 const taskCards=new Map();
 let displayedTask=null;
 let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null,historyReady=false,review=null,ownerId=null;
-try{const v=sessionStorage.getItem(pendingKey);if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v||''))last=v}catch{}
-function remember(id){last=id;try{if(id)sessionStorage.setItem(pendingKey,id);else sessionStorage.removeItem(pendingKey)}catch{}}
+last=readPending(()=>sessionStorage);
+function remember(id){last=id;savePending(()=>sessionStorage,id)}
 const pane=name=>{ $('agent-workspace').dataset.pane=name;document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===name)));if(matchMedia('(max-width:800px)').matches)document.querySelector('.agent-shell').scrollTop=0 };
 document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.onclick=()=>pane(b.dataset.pane));
 const status=s=>$('agent-status').textContent=s;
@@ -22,13 +21,8 @@ document.addEventListener('office:decision-handoff',e=>{
  decisionHandoff={requestId:d.requestId,owner:ownerId,role:d.role,goal:d.goal.trim()};
 });
 async function api(action,data={}){
- const isLiveTask=action==='ai_account_run'&&data.payload?.mode==='task';
- const controller=isLiveTask?null:new AbortController(),timeout=controller?setTimeout(()=>controller.abort(),action==='ai_account_run'?195000:12000):null;
- try{
-  const response=await fetch('/api/cloud',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:controller?.signal});
-  let result;try{result=await response.json();if(!result||typeof result!=='object'||Array.isArray(result))throw Error('Invalid response')}catch(e){if(e.name==='AbortError')throw e;const invalid=new Error('Máy chủ chưa trả dữ liệu hợp lệ.');invalid.status=response.status;throw invalid}if(!response.ok){const e=new Error(result.error||'Không kết nối được');e.status=response.status;throw e}return result;
- }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ; có thể kiểm tra trạng thái hoặc chủ động gửi lượt mới.');throw e}
- finally{if(timeout!==null)clearTimeout(timeout)}
+ const timeout=action==='ai_account_run'&&data.payload?.mode==='task'?null:action==='ai_account_run'?195000:12000;
+ return taskRequest(fetch,'/api/cloud',{action,...data},{timeout,withStatus:true,fallback:'Không kết nối được'});
 }
 function slot(id){const v=$(id).value;return v===''?null:catalog[Number(v)]||null}
 const commandRoles=[['atlas','Atlas'],['sofia','Sofia'],['leo','Leo'],['oliver','Oliver'],['mia','Mia'],['noah','Noah'],['eva','Eva'],['kai','Kai'],['emma','Emma'],['luna','Luna'],['hugo','Hugo'],['iris','Iris']];

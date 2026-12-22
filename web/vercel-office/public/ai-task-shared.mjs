@@ -1,4 +1,23 @@
 // Shared read-only task progress and presentation; callers retain account and replay guards.
+// Shared pending request ID and Cloud transport. The callers retain consent and replay policy.
+const pendingKey='awo-ai-account-pending-v1';
+export function readPending(readStorage){
+ try{const v=readStorage().getItem(pendingKey);return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v||'')?v:null}catch{return null}
+}
+export function savePending(readStorage,id){
+ try{if(id)readStorage().setItem(pendingKey,id);else readStorage().removeItem(pendingKey)}catch{}
+}
+export async function taskRequest(fetch,url,data,{timeout,withStatus=false,fallback}){
+ const controller=timeout===null?null:new AbortController(),timer=controller?setTimeout(()=>controller.abort(),timeout):null;
+ try{
+  const response=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller?.signal});
+  const responseError=message=>{const e=Error(message);if(withStatus)e.status=response.status;return e};
+  let result;try{result=await response.json();if(!result||typeof result!=='object'||Array.isArray(result))throw Error('Invalid response')}catch(e){if(e.name==='AbortError')throw e;throw responseError('Máy chủ chưa trả dữ liệu hợp lệ.')}
+  if(!response.ok)throw responseError(result.error||fallback);return result;
+ }catch(e){if(e.name==='AbortError')throw Error('Hết thời gian chờ; có thể kiểm tra trạng thái hoặc chủ động gửi lượt mới.');throw e}
+ finally{if(timer!==null)clearTimeout(timer)}
+}
+
 export function trackProgress(id,read,render,isCurrent,{schedule=setTimeout,cancel=clearTimeout}={}){
  let stopped=false,timer=null,count=0,lastDraft=null;
  async function tick(){

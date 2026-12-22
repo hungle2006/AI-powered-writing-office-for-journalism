@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as helpers from './public/ai-task-shared.mjs';
-const source=(await readFile(new URL('./public/account-ai.mjs',import.meta.url),'utf8')).replace("import {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=1';","const {trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText}=helpers;");
+const source=(await readFile(new URL('./public/account-ai.mjs',import.meta.url),'utf8')).replace("import {readPending,savePending,taskRequest,trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText} from './ai-task-shared.mjs?v=4';","const {readPending,savePending,taskRequest,trackProgress,recoveredDraft,diagnosticText,quotaHint,incompleteText}=helpers;");
 const html=await readFile(new URL('./public/ai-settings.html',import.meta.url),'utf8');
 const ids=['live-result','live-run','live-task','live-consent','live-check','live-refresh','live-health','live-approved','live-mode','live-save-history','live-save-wrap','primary-provider','primary-model','primary-connection','fallback-provider','fallback-model','fallback-connection','auto','free','person-name','settings-form','people'];
 const flush=()=>new Promise(r=>setImmediate(r));
@@ -91,3 +91,25 @@ test('unlimited tasks work in settings without a numeric remaining count',async(
 });
 
 test('evaluation-only connection is visibly test-only and never permits real task',async()=>{const {nodes:n,calls}=fixture({enabled:false,testSeparate:true,evaluation:true,runResult:{status:'completed',provider:'Groq',model:'test-model',text:'OK'}});await flush();assert.match(n['live-approved'].textContent,/Chỉ kiểm tra mẫu/);n['live-consent'].checked=true;n['live-consent'].events.change();assert.equal(n['live-run'].disabled,false);n['live-mode'].value='task';n['live-mode'].events.change();n['live-task'].value='fixture';n['live-consent'].checked=true;n['live-consent'].events.change();assert.equal(n['live-run'].disabled,true);await n['live-run'].events.click();assert.equal(calls.filter(x=>x.action==='ai_account_run').length,0)});
+
+test('shared Cloud task transport preserves statuses, paths, and never replays',async()=>{
+ const data={action:'ai_account_run',payload:{mode:'task'}},calls=[];
+ const opts={timeout:null,withStatus:true,fallback:'Không kết nối được'};
+ const fetch=async(url,request)=>{calls.push([url,request]);return {ok:false,status:401,json:async()=>({error:'Cần đăng nhập'})}};
+ await assert.rejects(helpers.taskRequest(fetch,'/api/cloud',data,opts),e=>e.status===401&&e.message==='Cần đăng nhập');
+ assert.equal(calls.length,1);assert.equal(calls[0][0],'/api/cloud');assert.equal(calls[0][1].signal,undefined);
+ assert.equal(calls[0][1].credentials,'same-origin');assert.deepEqual(JSON.parse(calls[0][1].body),data);
+ await assert.rejects(helpers.taskRequest(fetch,'./api/cloud',data,{...opts,withStatus:false,timeout:195000}),e=>e.status===undefined&&e.message==='Cần đăng nhập');
+ assert.equal(calls.length,2);assert.equal(calls[1][0],'./api/cloud');assert.ok(calls[1][1].signal instanceof AbortSignal);
+ for(const withStatus of [false,true]){
+  await assert.rejects(helpers.taskRequest(async()=>({ok:true,status:200,json:async()=>[]}),'/api/cloud',data,{...opts,withStatus}),e=>e.message==='Máy chủ chưa trả dữ liệu hợp lệ.'&&e.status===(withStatus?200:undefined));
+ }
+ let attempts=0;
+ await assert.rejects(helpers.taskRequest(async()=>{attempts++;throw Object.assign(Error(),{name:'AbortError'})},'/api/cloud',data,opts),/Hết thời gian chờ/);
+ assert.equal(attempts,1);
+});
+test('shared pending storage stays fail-closed when blocked or invalid',()=>{
+ const unavailable=()=>{throw Error('blocked')};
+ assert.equal(helpers.readPending(unavailable),null);assert.doesNotThrow(()=>helpers.savePending(unavailable,'fixture'));
+ assert.equal(helpers.readPending(()=>({getItem:()=>'<invalid>'})),null);
+});
