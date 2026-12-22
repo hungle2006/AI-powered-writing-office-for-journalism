@@ -193,10 +193,11 @@ html:has(> body.editorial-studio.studio-shell-v2[data-office-palette="office"]){
   background:#0d1526!important;
 }
 html body.editorial-studio.studio-shell-v2[data-office-palette="office"]{
-  background:#0d1526!important;
+  /* Retain the linear-gradient contract of the shared palette, but make
+     the top edge uniform with the Studio canvas. */
+  background:linear-gradient(#0d1526,#0d1526)!important;
 }
-html body.editorial-studio.studio-shell-v2[data-office-palette="office"]::before,
-html body.editorial-studio.studio-shell-v2[data-office-palette="office"]>header.office-global-header::before{
+html body.editorial-studio.studio-shell-v2[data-office-palette="office"]::before{
   display:none!important;
   content:none!important;
 }
