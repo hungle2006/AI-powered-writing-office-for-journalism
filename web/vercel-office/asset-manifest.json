@@ -1058,8 +1058,8 @@
     },
     {
       "path": "ui-polish-unified.css",
-      "size": 17599,
-      "sha1": "05d8f6a1d92bdbb467037b10f3acddd771cf7171"
+      "size": 17421,
+      "sha1": "3ae8fc98043167d7581fb75e6659391bdce42093"
     },
     {
       "path": "workflow-ui.mjs",
