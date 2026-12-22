@@ -137,3 +137,95 @@ class ModalDecision(unittest.TestCase):
    op.return_value.open.side_effect=[HTTPError(modal.ENDPOINT,303,"See Other",{"Location":modal.ENDPOINT+"?result=a"},io.BytesIO()),HTTPError(modal.ENDPOINT,303,"See Other",{"Location":modal.ENDPOINT+"?result=b"},io.BytesIO())]
    with self.assertRaises(HTTPError):modal.transport("fixture",(ENV["OFFICE_MODAL_KEY"],ENV["OFFICE_MODAL_SECRET"]),engine.PRESETS,engine.CRITERIA)
    self.assertEqual(op.return_value.open.call_count,2)
+
+
+class AsyncModalReceipt(unittest.TestCase):
+ def setUp(self):
+  self.now=NOW;self.calls=[];self.reservation=None;self.status=None
+  self.env={**ENV,"OFFICE_MODAL_COMMISSION_ID":REQ,"OFFICE_DECISION_SEMANTIC_ENABLED":"1"}
+ def bridge(self,action,**kw):
+  self.calls.append((action,kw))
+  if action=="status":return {"user":{"id":OWNER,"email":OWNER_EMAIL}}
+  if action=="ai_quota_reserve":
+   if self.reservation:return {"granted":False}
+   self.reservation=kw;self.status="reserved";return {"granted":True}
+  if action=="ai_quota_get":return {"status":self.status}
+  if action=="ai_quota_finish":
+   self.assertEqual(self.status,"reserved")
+   self.assertEqual({k:v for k,v in kw.items() if k!="status"},self.reservation)
+   self.status=kw["status"];return {"status":self.status}
+  raise AssertionError(action)
+ def dispatch(self,action="ai_account_decision",**kw):
+  return dispatch_account({"action":action,"engine":"modal","goal":modal.COMMISSION_GOAL,
+   "expected_owner":OWNER,"request_id":"33333333-3333-3333-3333-333333333333",
+   "protocol":engine.PROTOCOL,"modal_consent":True,"modal_async":True,**kw},
+   "fixture",self.bridge,self.env,lambda:self.now)
+ def result(self):
+  from decision_questions import questions
+  ans={}
+  for name,q in questions().items():
+   if q["type"]=="noul":ans[name]={"type":"noul","noul":1 if name=="role_leo" else 0}
+   elif q["type"]=="score":ans[name]={"type":"score","score":1,"confidence":1,"probabilities":{str(k):int(k==1) for k in range(5)}}
+   else:
+    choice="data" if name=="intent" else "leo"
+    ans[name]={"type":"choice","choice":choice,"confidence":1,"probabilities":{k:int(k==choice) for k in q["criteria"]}}
+  return Response(json.dumps({"model":modal.MODEL,"answers":ans}).encode())
+ def redirect(self,key="one"):
+  return HTTPError(modal.ENDPOINT,303,"See Other",{"Location":modal.ENDPOINT+"?result="+key},io.BytesIO())
+ def test_async_150_300_313_seconds_one_post_two_result_gets(self):
+  from modal_async import pending
+  with patch("modal_async.build_opener") as op:
+   op.return_value.open.side_effect=[self.redirect(),self.redirect("two"),self.result()]
+   r=self.dispatch();self.assertEqual(r["status"],"pending")
+   ticket=r["_modal_ticket"];self.assertTrue(pending(ticket,self.env,OWNER,self.now))
+   self.assertNotIn("result=one",ticket);self.assertNotIn(modal.COMMISSION_GOAL,ticket)
+   self.assertEqual(self.status,"reserved")
+   with self.assertRaises(Problem):self.dispatch(_modal_ticket=ticket)
+   self.now+=150
+   r=self.dispatch("ai_account_decision_poll",_modal_ticket=ticket)
+   self.assertEqual(r["status"],"pending");self.assertNotEqual(r["_modal_ticket"],ticket)
+   self.now+=163
+   r=self.dispatch("ai_account_decision_poll",_modal_ticket=r["_modal_ticket"])
+   self.assertIn(r["status"],("ready","review"))
+   self.assertEqual(r["intelligence"]["audit"]["source"],"modal")
+   self.assertEqual(r["providerCalls"],1)
+   self.assertEqual(r["_modal_ticket"],"")
+   methods=[c.args[0].get_method() for c in op.return_value.open.call_args_list]
+   self.assertEqual(methods,["POST","GET","GET"])
+   self.assertTrue(all(c.args[0].data is None for c in op.return_value.open.call_args_list[1:]))
+   self.assertEqual(sum(a=="ai_quota_reserve" for a,_ in self.calls),1)
+   self.assertEqual(sum(a=="ai_quota_finish" for a,_ in self.calls),1)
+ def test_malformed_wrong_goal_expired_revoked_and_wrong_owner_no_get(self):
+  import modal_async
+  with patch("modal_async.build_opener") as op:
+   op.return_value.open.side_effect=self.redirect()
+   r=self.dispatch();ticket=r["_modal_ticket"]
+   for bad in ("abc",ticket[:-5]+"AAAAA"):
+    with self.assertRaises(Problem):self.dispatch("ai_account_decision_poll",_modal_ticket=bad)
+   with self.assertRaises(Problem):self.dispatch("ai_account_decision_poll",goal="different",_modal_ticket=ticket)
+   self.assertFalse(modal_async.pending(ticket,self.env,"44444444-4444-4444-4444-444444444444",self.now))
+   self.env["OFFICE_MODAL_ENABLED"]="0"
+   with self.assertRaises(Problem):self.dispatch("ai_account_decision_poll",_modal_ticket=ticket)
+   self.env["OFFICE_MODAL_ENABLED"]="1";self.now+=901
+   with self.assertRaises(Problem):self.dispatch("ai_account_decision_poll",_modal_ticket=ticket)
+   op.return_value.open.assert_called_once()
+ def test_replay_after_terminal_and_invalid_redirect_never_trigger_gpu(self):
+  with patch("modal_async.build_opener") as op:
+   op.return_value.open.side_effect=[self.redirect(),self.result()]
+   ticket=self.dispatch()["_modal_ticket"]
+   self.dispatch("ai_account_decision_poll",_modal_ticket=ticket)
+   r=self.dispatch("ai_account_decision_poll",_modal_ticket=ticket)
+   self.assertEqual(r["status"],"review")
+   self.assertEqual(op.return_value.open.call_count,2)
+  self.status=None;self.reservation=None
+  with patch("modal_async.build_opener") as op:
+   op.return_value.open.side_effect=HTTPError(modal.ENDPOINT,303,"See Other",{"Location":"https://outside.invalid/?result=private"},io.BytesIO())
+   r=self.dispatch()
+   self.assertEqual(r["status"],"review");op.return_value.open.assert_called_once()
+ def test_poll_limit_is_bounded(self):
+  with patch("modal_async.build_opener") as op:
+   op.return_value.open.side_effect=[self.redirect(str(i)) for i in range(5)]
+   r=self.dispatch()
+   for _ in range(4):r=self.dispatch("ai_account_decision_poll",_modal_ticket=r["_modal_ticket"])
+   self.assertEqual(r["status"],"review");self.assertEqual(r["_modal_ticket"],"")
+   self.assertEqual([c.args[0].get_method() for c in op.return_value.open.call_args_list],["POST"]+["GET"]*4)

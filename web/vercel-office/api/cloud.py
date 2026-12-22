@@ -137,14 +137,25 @@ def dispatch(h,d):
   raise Problem(403,"Chỉ đăng nhập bằng Google")
  if action=="logout":
   if t:bridge("logout",token_hash=t)
-  h.clear_session();return {"ok":True}
+  h.clear_session()
+  from modal_async import COOKIE as modal_cookie
+  if cookie_value(h,modal_cookie):h.cookies.append(f"{modal_cookie}=; Path=/api/cloud; Max-Age=0; Secure; HttpOnly; SameSite=Strict")
+  return {"ok":True}
  if not t:raise Problem(401,"Cần đăng nhập")
  if action in ("ai_account_status","ai_account_get","ai_account_run","ai_account_history","ai_account_task","ai_account_decide","ai_account_overview","ai_account_vault_list","ai_account_vault_save","ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_preview","ai_account_workflow_step"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
- if action in ("ai_account_decision_status","ai_account_decision","ai_account_decision_history","ai_account_decision_get","ai_account_decision_delete"):
-  try:return dispatch_account(d,t,bridge)
+ if action in ("ai_account_decision_status","ai_account_decision","ai_account_decision_poll","ai_account_decision_history","ai_account_decision_get","ai_account_decision_delete"):
+  from modal_async import COOKIE as modal_cookie,TTL as modal_ttl,MAX_TICKET
+  # Never accept a receipt from the JSON body or disclose it to browser JS.
+  clean={**d,"_modal_ticket":cookie_value(h,modal_cookie)}
+  try:result=dispatch_account(clean,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None
+  if "_modal_ticket" in result:
+   ticket=result.pop("_modal_ticket")
+   if not isinstance(ticket,str) or len(ticket)>MAX_TICKET or not re.fullmatch(r"[A-Za-z0-9_-]*",ticket):raise Problem(502,"Biên nhận Jeeves không hợp lệ")
+   h.cookies.append(f"{modal_cookie}={ticket}; Path=/api/cloud; Max-Age={modal_ttl if ticket else 0}; Secure; HttpOnly; SameSite=Strict")
+  return result
  if isinstance(action,str) and action.startswith("ai_account_harness_"):
   try:return dispatch_account(d,t,bridge)
   except AccountProblem as e:raise Problem(e.status,str(e)) from None

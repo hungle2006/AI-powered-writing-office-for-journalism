@@ -150,7 +150,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   from scientific_runtime import EngineProblem
   try:return dispatch(d,owner,token,bridge,env,clock,adapter,sys.modules[__name__])
   except EngineProblem as e:raise Problem(e.status,str(e)) from None
- if action in ("ai_account_decision_status","ai_account_decision","ai_account_decision_history","ai_account_decision_get","ai_account_decision_delete"):
+ if action in ("ai_account_decision_status","ai_account_decision","ai_account_decision_poll","ai_account_decision_history","ai_account_decision_get","ai_account_decision_delete"):
   return decision_engine.dispatch(d,owner,token,bridge,env,clock,sys.modules[__name__])
  if action in ("ai_account_workflow_list","ai_account_workflow_create","ai_account_workflow_get","ai_account_workflow_preview","ai_account_workflow_step"):
   return workflow_account.dispatch(d,owner,token,bridge,env,clock,adapter,sys.modules[__name__])

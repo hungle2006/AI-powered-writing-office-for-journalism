@@ -419,3 +419,19 @@ class HistoricalPatchCompatibility(unittest.TestCase):
    self.assertEqual(target.read_text(),broken)
 
 if __name__=="__main__":unittest.main()
+
+
+class ModalReceiptCookie(unittest.TestCase):
+ def test_cookie_is_httponly_and_json_cannot_inject_or_read_receipt(self):
+  from modal_async import COOKIE
+  h=SimpleNamespace(headers={"Cookie":cloud.COOKIE+"="+SESSION+"; "+COOKIE+"=existing-receipt"},cookies=[])
+  with patch.object(cloud,"dispatch_account",return_value={"status":"pending","_modal_ticket":"new-receipt"}) as dispatch:
+   result=cloud.dispatch(h,{"action":"ai_account_decision_poll","_modal_ticket":"malicious"})
+   self.assertEqual(dispatch.call_args.args[0]["_modal_ticket"],"existing-receipt")
+   self.assertEqual(result,{"status":"pending"})
+   self.assertEqual(len(h.cookies),1)
+   self.assertIn(COOKIE+"=new-receipt; Path=/api/cloud;",h.cookies[0])
+   self.assertIn("Secure; HttpOnly; SameSite=Strict",h.cookies[0])
+  with patch.object(cloud,"dispatch_account",return_value={"status":"ready","_modal_ticket":""}):
+   result=cloud.dispatch(h,{"action":"ai_account_decision_poll"})
+   self.assertEqual(result,{"status":"ready"});self.assertIn("Max-Age=0",h.cookies[-1])

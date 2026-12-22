@@ -295,7 +295,7 @@ if(workflowPanel){
   loading=true;workflowPanel.setAttribute('aria-busy','true');
   body.inert=true;$('workflow-status').textContent='Đang tải bảng điều phối…';
   try{
-   await import('./workflow-ui.mjs?v=on-demand-1');
+   await import('./workflow-ui.mjs?v=jeeves-async-1');
    loaded=true;body.inert=false;
   }catch{
    $('workflow-status').textContent='Chưa tải được bảng điều phối. Tải lại trang để thử lại.';
