@@ -5,7 +5,7 @@ import json
 import unittest
 
 from services.search_engine.engine import Engine
-from services.search_engine.research_evidence import MAX_PACKETS, review_citations, verify_packets
+from services.search_engine.research_evidence import MAX_PACKETS, _text, review_citations, verify_packets
 from services.search_engine.tools import prepare_research
 
 
@@ -27,6 +27,15 @@ class ResearchEvidence(unittest.TestCase):
         self.addCleanup(self.engine.close)
         self.engine._save(ROOT, "Dân số", BODY, BODY.encode())
         self.engine._save(ROOT + "second", "Dân số", SECOND, SECOND.encode())
+
+    def test_native_text_boundaries_keep_receipt_rules(self):
+        for ch in [*map(chr,range(256)), "\ud800", "\udfff", "\ue000", "\uffff", "😀"]:
+            value="a"+ch
+            expected=not (ord(ch)<32 and ch not in "\n\t" or 0xd800<=ord(ch)<=0xdfff)
+            self.assertEqual(_text(value,2),expected)
+        with self.assertRaisesRegex(ValueError,"Draft exceeds"):
+            review_citations("text\ud800",[])
+        self.assertEqual(review_citations("text\x00",[])["citation_id_check"],"missing")
 
     def test_accept_exact_original_excerpt_and_snapshot_hash(self):
         first = prepare_research(self.engine, "101", 1)

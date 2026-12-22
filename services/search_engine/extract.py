@@ -65,8 +65,10 @@ def decode(media,raw,charset):
         encoding=prescan.encoding
     return raw.decode(encoding or "utf-8",errors="strict" if xml else "replace")
 
+_CONTROL = re.compile(r'[\x00-\x08\x0b-\x1f]')
+
 def clean(s):
-    return " ".join("".join(c for c in s if ord(c)>=32 or c in "\n\t").split())
+    return " ".join(_CONTROL.sub("", s).split())
 
 class Page(HTMLParser):
     def __init__(self):

@@ -1,5 +1,6 @@
 """Route editorial quality issues from recorded review receipts."""
 from itertools import accumulate
+from bisect import bisect_right
 
 # Stable issue contracts are derived from recorded checks, never from a model's
 # self-assessment. Scientific semantics and causal validity remain human work.
@@ -40,13 +41,15 @@ def quality_report(draft, report, *, draft_id, checkpoint_id, checkpoint_sha256,
     # Audit receipts number splitlines(); revision spans deliberately preserve
     # the original text and Markdown paragraph boundaries. Join on offsets.
     line_offsets = list(accumulate(map(len, draft.splitlines(keepends=True)), initial=0))
+    starts = [p["start"] for p in parts]
     issues = {}
     def add_issue(line, code, refs=()):
         nonlocal limited
         if type(line) is not int or not 1 <= line < len(line_offsets):
             limited = True; return
         offset = line_offsets[line - 1]
-        para = next((p for p in parts if p['start'] <= offset < p['end']), None)
+        i = bisect_right(starts, offset) - 1
+        para = parts[i] if i >= 0 and offset < parts[i]['end'] else None
         if para is None:
             limited = True
         category, agent, severity = ISSUE_ROUTES.get(code, ('unclassified_review', 'hugo', 'HUMAN_REVIEW_REQUIRED'))

@@ -18,6 +18,8 @@ def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 def normalize(text):
+    if text.isascii():
+        return text.lower()
     return "".join(c for c in unicodedata.normalize("NFD",text.lower().replace("đ","d")) if not unicodedata.combining(c))
 
 def terms(query):

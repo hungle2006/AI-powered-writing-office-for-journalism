@@ -53,7 +53,7 @@ export async function evaluateRepairSkill(body){
  }
  return {schema:'office.skill-evaluation.v1',evaluator:'exact-paragraph-patch-fixtures-v1',supported,passed:supported&&samples.every(s=>s.passed),samples,sample_count:samples.length,ai_calls:0,tokens:0,limitation:'Independent contract replay only. No semantic or scientific verification and no model quality improvement claim.'};
 }
-const view=r=>({...r,schema:'office.skill.v1',compatibility:'office.harness.v1',input_schema:repairSkill(JSON.parse(r.body))?{type:'object',required:['expected_draft_sha256','paragraphs','evidence']}:{type:'object',required:['values'],properties:{values:{type:'array',minItems:2,maxItems:10000,items:{type:'number'}}}},output_schema:{type:'object',required:repairSkill(JSON.parse(r.body))?['schema','expected_draft_sha256','patches']:['schema','operation','n','mean','median','sample_sd']},body:JSON.parse(r.body),evaluation:r.evaluation?JSON.parse(r.evaluation):null,approval:r.approval?JSON.parse(r.approval):null});
+const view=r=>{const body=JSON.parse(r.body),repair=repairSkill(body);return ({...r,schema:'office.skill.v1',compatibility:'office.harness.v1',input_schema:repair?{type:'object',required:['expected_draft_sha256','paragraphs','evidence']}:{type:'object',required:['values'],properties:{values:{type:'array',minItems:2,maxItems:10000,items:{type:'number'}}}},output_schema:{type:'object',required:repair?['schema','expected_draft_sha256','patches']:['schema','operation','n','mean','median','sample_sd']},body,evaluation:r.evaluation?JSON.parse(r.evaluation):null,approval:r.approval?JSON.parse(r.approval):null});};
 export async function skillAction(db,env,owner,d,now){
  need(id(owner),'Owner required',401);
  if(d.action==='ai_workflow_runtime_skill_capabilities')return {enabled:skillsEnabled(env),schema:'office.skill.v1',evaluator:'fixed-descriptive-fixtures-v1'};
@@ -66,12 +66,13 @@ export async function skillAction(db,env,owner,d,now){
   const before=await epoch();
   const rows=await q(`SELECT s.* FROM office_skills s WHERE owner_id=? AND project_id=? AND agent_id IN('shared',?) AND status='active' AND expires_at>? AND version=(SELECT MAX(t.version) FROM office_skills t WHERE t.owner_id=s.owner_id AND t.skill_id=s.skill_id) ORDER BY skill_id LIMIT 400`,owner,node.project_id,node.role,now).all();
   const terms=x=>String(x).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
-  const query=new Set(terms((node.tool||'')+' '+node.goal+' '+JSON.parse(node.input_json).instruction).slice(0,24));
+  const spec=JSON.parse(node.input_json);
+  const query=new Set(terms((node.tool||'')+' '+node.goal+' '+spec.instruction).slice(0,24));
   const deps=JSON.parse(node.deps_json);
   const prior=await q(`SELECT task_id,input_json FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND tool='statistics' AND state='completed'`,owner,d.workflow_id).all();
   const numeric=spec=>(spec.parameters.method||'descriptive')==='descriptive'&&Array.isArray(spec.parameters.values)&&spec.parameters.values.length>=2&&spec.parameters.values.length<=10000&&spec.parameters.values.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e100);
-  const numericReady=node.kind==='tool'&&node.tool==='statistics'&&numeric(JSON.parse(node.input_json))||prior.results.some(n=>deps.includes(n.task_id)&&numeric(JSON.parse(n.input_json)));
- const candidates=rows.results.map(view).filter(s=>s.body.steps.every(step=>skillAllows(step,node.role,JSON.parse(node.input_json))&&(step.tool!=='statistics'||numericReady))&&(node.kind==='model'||s.body.steps.some(step=>step.tool===node.tool)));
+  const numericReady=node.kind==='tool'&&node.tool==='statistics'&&numeric(spec)||prior.results.some(n=>deps.includes(n.task_id)&&numeric(JSON.parse(n.input_json)));
+ const candidates=rows.results.map(view).filter(s=>s.body.steps.every(step=>skillAllows(step,node.role,spec)&&(step.tool!=='statistics'||numericReady))&&(node.kind==='model'||s.body.steps.some(step=>step.tool===node.tool)));
   const docs=candidates.map(s=>terms([s.body.name,s.body.description,...s.body.tags].join(' '))),avg=docs.reduce((n,t)=>n+t.length,0)/(docs.length||1);
   const counts=docs.map(tokens=>{const m=new Map();for(const t of tokens)m.set(t,(m.get(t)||0)+1);return m;});
   const frequency=new Map([...query].map(t=>[t,counts.filter(m=>m.has(t)).length]));

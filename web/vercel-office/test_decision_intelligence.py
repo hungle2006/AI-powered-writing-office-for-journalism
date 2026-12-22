@@ -1,4 +1,6 @@
 import json
+import random
+import re
 import time
 import unittest
 from pathlib import Path
@@ -29,6 +31,16 @@ class Intelligence(unittest.TestCase):
     def decide(self, goal='Dịch đoạn văn sang tiếng Anh', **kw):
         return account.dispatch_account({'action': 'ai_account_decision', 'goal': goal,
             'expected_owner': OWNER, 'engine': 'local', **kw}, 'fixture', self.bridge, ENV, lambda: NOW)
+    def test_literal_unicode_boundaries_equal_regex_reference(self):
+        rng=random.Random(77)
+        alphabet=" abc_đớửéßα𐐷𝟛\u0300\u200d-/!.\n"
+        for _ in range(1000):
+            text="".join(rng.choices(alphabet,k=rng.randrange(50)))
+            i=rng.randrange(len(text)+1)
+            term=text[i:i+rng.randrange(8)]
+            expected=bool(re.search(r"(?<!\w)"+re.escape(term)+r"(?!\w)",text))
+            self.assertEqual(intelligence.has(text,term),expected)
+
     def test_local_benchmark_and_valid_workflows(self):
         cases = json.loads((Path(__file__).resolve().parents[2]/'tests/decision/requests.json').read_text())
         self.assertGreaterEqual(len(cases), 100)

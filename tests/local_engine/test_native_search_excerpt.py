@@ -1,5 +1,6 @@
 """Regression tests for the bounded search excerpt and its evidence receipt."""
 import re
+import unicodedata
 import unittest
 from unittest.mock import patch
 
@@ -52,6 +53,11 @@ class ExcerptSearchTests(unittest.TestCase):
                 "verification": "retrieved_not_fact_verified",
             })
         return result
+
+    def test_normalize_ascii_and_unicode_reference(self):
+        for text in ["", "".join(map(chr,range(128))), "ABC xyz", "ĐIỆN Trí tuệ", "A\u0301 😀", "ßİ\ud800"]:
+            expected="".join(c for c in unicodedata.normalize("NFD",text.lower().replace("đ","d")) if not unicodedata.combining(c))
+            self.assertEqual(normalize(text),expected)
 
     def test_full_receipt_parity(self):
         for query in (

@@ -14,7 +14,7 @@ from xml.etree import ElementTree as ET
 import zipfile
 
 from services.local_engine.documents import extract
-from services.local_engine.exports import prepare_review, render
+from services.local_engine.exports import _text, prepare_review, render
 from services.local_engine.files import Denied, FolderGrant, csv_evidence
 
 
@@ -37,6 +37,14 @@ class Exports(unittest.TestCase):
     def export(self, format, **kwargs):
         return render(kwargs.get('pack', self.pack), self.title, self.ids,
                       format=format, approved_sha256=self.review['review_sha256'])
+
+    def test_native_text_validator_preserves_character_rules(self):
+        for ch in [*map(chr,range(256)), "\ud800", "\udfff", "\ufffe", "\uffff", "\U0001f600"]:
+            invalid=ord(ch)<32 and ch not in "\n\r\t" or 0xD800<=ord(ch)<=0xDFFF or ord(ch) in (0xFFFE,0xFFFF)
+            if invalid:
+                with self.assertRaises(Denied): _text(ch)
+            else:
+                self.assertEqual(_text(ch),ch)
 
     def test_real_docx_roundtrip_and_provenance(self):
         raw = self.export('docx')

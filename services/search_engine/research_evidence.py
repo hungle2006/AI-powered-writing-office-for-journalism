@@ -17,6 +17,8 @@ MAX_PACKETS = 5
 MAX_SOURCES_PER_PACKET = 5
 MAX_EXCERPT = 700
 MAX_SNAPSHOT_TEXT = 100_000
+_BAD_TEXT = re.compile(r"[\x00-\x08\x0b-\x1f\ud800-\udfff]")
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
 HEX = re.compile(r"[a-f0-9]{64}")
 CITATION = re.compile(r"\[(web-[^\[\]\n]*)\]")
 UTC_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?\+00:00")
@@ -33,8 +35,7 @@ LIMITATIONS = (
 
 def _text(value, limit):
     return (isinstance(value, str) and 1 <= len(value) <= limit and bool(value.strip())
-            and not any((ord(c) < 32 and c not in "\n\t") or 0xD800 <= ord(c) <= 0xDFFF
-                        for c in value))
+            and not _BAD_TEXT.search(value))
 
 
 def _hash(value):
@@ -142,7 +143,7 @@ def verify_packets(packets, read_source=None):
 def review_citations(text, sources):
     """Check ID membership only; citations do not establish factual support."""
     if (not isinstance(text, str) or not 1 <= len(text) <= 12_000
-            or any(0xD800 <= ord(c) <= 0xDFFF for c in text)):
+            or _SURROGATE.search(text)):
         raise ValueError("Draft exceeds citation-check budget")
     if not isinstance(sources, list) or len(sources) > MAX_PACKETS * MAX_SOURCES_PER_PACKET:
         raise ValueError("Citation source budget exceeded")

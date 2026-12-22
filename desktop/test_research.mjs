@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {allowed,textParts,indexDoc,search,evidence} from './ui/research-core.mjs';
+import {allowed,textParts,indexDoc,search,evidence,normalize} from './ui/research-core.mjs';
 const sha='a'.repeat(64);
 const docs=[indexDoc({path:'Nghien cuu/ket qua.txt',sha256:sha,parts:textParts('Độ chính xác YOLO đạt 92%. mAP của mô hình.')}),indexDoc({path:'Nghien cuu/ghi chu.txt',sha256:sha,parts:textParts('Báo cáo tài chính doanh nghiệp.')})];
 assert.equal(search(docs,'do chinh xac YOLO')[0].doc.path,docs[0].path);
@@ -15,3 +15,8 @@ assert.equal(allowed('root/.env',100),false);
 assert.equal(allowed('root/big.xlsx',9*1024*1024),false);
 assert.equal(allowed('root/program.exe',100),false);
 console.log('Folder retrieval: 12 assertions passed');
+
+const mixed={path:'Dự án/𝒳.txt',parts:[{location:'Dòng 1',text:'ĐỘ đ İ Straße Σίσυφος 𝒳 42'}]};
+const indexed=indexDoc(mixed);
+assert.equal(indexed.parts[0].norm,normalize(mixed.parts[0].text));
+assert.deepEqual(indexed.parts[0].terms,new Set(normalize(mixed.parts[0].text).match(/[\p{L}\p{N}]+/gu)||[]));

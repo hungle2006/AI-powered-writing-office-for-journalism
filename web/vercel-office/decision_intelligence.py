@@ -62,11 +62,24 @@ TOOLS = {"research": ["reviewed_source_search"], "science": ["reviewed_source_se
 
 
 def fold(text):
+    if text.isascii():
+        return text.lower()
     return "".join(c for c in unicodedata.normalize("NFD", text.lower().replace("đ", "d")) if not unicodedata.combining(c))
 
 
 def has(text, term):
-    return bool(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text))
+    if not term:
+        return bool(re.search(r"(?<!\w)(?!\w)", text))
+    # Literal lookup in native str.find, with the original Unicode word
+    # boundary rule (alphanumeric or underscore), including overlapping hits.
+    i = text.find(term)
+    while i >= 0:
+        end = i + len(term)
+        if ((i == 0 or not (text[i-1].isalnum() or text[i-1] == "_")) and
+                (end == len(text) or not (text[end].isalnum() or text[end] == "_"))):
+            return True
+        i = text.find(term, i + 1)
+    return False
 
 
 def local_clear(primary,text,level,risk,evidence,injection):

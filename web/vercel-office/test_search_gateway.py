@@ -11,6 +11,11 @@ def auth(bridge,session):return OWNER
 class GatewayTests(unittest.TestCase):
     def request(self,action,**kwargs):
         return {"action":action,"expected_owner":OWNER,"consent":True,**kwargs}
+    def test_bounded_text_control_and_unicode_parity(self):
+        for value in [None,True,0,[],{},'',*[chr(i) for i in range(256)],'Việt 😀','\ud800','\udfff','\ue000','\uffff']:
+            expected=isinstance(value,str) and 0<len(value)<=5 and not any(ord(c)<32 and c not in "\n\t" or 0xd800<=ord(c)<=0xdfff for c in value)
+            self.assertEqual(g.bounded_text(value,5),expected)
+        self.assertFalse(g.bounded_text("abcdef",5))
     def test_disabled_and_owner(self):
         transport=Mock()
         self.assertEqual(g.dispatch({"action":"search_status"},"session",None,auth,{},transport),{"enabled":False})

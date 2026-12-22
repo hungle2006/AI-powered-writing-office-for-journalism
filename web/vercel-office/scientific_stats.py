@@ -83,10 +83,23 @@ def mann_whitney_u(x, y):
     ranks = [int(2 * rank) for rank in average_ranks(x + y)]
     observed = sum(ranks[:n_x])
     lower = upper = 0
-    for group in combinations(ranks, n_x):
-        score = sum(group)
-        lower += score <= observed
-        upper += score >= observed
+    if partitions < 1000:
+        for group in combinations(ranks, n_x):
+            score = sum(group)
+            lower += score <= observed
+            upper += score >= observed
+    else:
+        # Count by cardinality and doubled-rank sum, retaining tied observations
+        # as distinct allocations. The exact inclusive tails are unchanged.
+        counts = [{0: 1}] + [{} for _ in range(n_x)]
+        for i, rank in enumerate(ranks):
+            for size in range(min(i + 1, n_x), 0, -1):
+                current = counts[size]
+                for score, count in counts[size - 1].items():
+                    key = score + rank
+                    current[key] = current.get(key, 0) + count
+        lower = sum(count for score, count in counts[n_x].items() if score <= observed)
+        upper = sum(count for score, count in counts[n_x].items() if score >= observed)
     return {
         "method": "mann_whitney_u_permutation_exact_two_sided",
         "n": total, "n_x": n_x, "n_y": n_y,

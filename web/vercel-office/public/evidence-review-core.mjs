@@ -21,7 +21,7 @@ function validateSingle(p){
   return {id:f.id,source:f.source,sha256:f.sha256,location,value,method:f.method};
  });
 }
-const literal=s=>Array.from(s.replace(/[\r\n\t]+/g,' ').replace(/[<>]/g,c=>c==='<'?'‹':'›')).map(c=>c.charCodeAt(0)===96||'\\*_{}[]()!#|&'.includes(c)?'\\'+c:c).join('');
+const literal=s=>s.replace(/[\r\n\t]+/g,' ').replace(/[<>]/g,c=>c==='<'?'‹':'›').replace(/[\\`*_{}\[\]()!#|&]/g,'\\$&');
 export function draft(facts,kind,topic,selected){
  if(!['journalism','academic'].includes(kind)||!str(topic,180)||!(selected instanceof Set))throw Error('Cần chủ đề và loại bài.');
  const chosen=facts.filter(f=>selected.has(f.id));if(!chosen.length)throw Error('Chọn ít nhất một bằng chứng.');

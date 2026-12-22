@@ -8,6 +8,7 @@ import math
 import random
 import unittest
 from fractions import Fraction
+from itertools import combinations
 from unittest.mock import patch
 import scientific_stats
 from scientific_runtime import EngineProblem
@@ -41,6 +42,23 @@ def _fraction_paired_fit(x, y, method):
         result.update(slope=float(slope), intercept=float((sum_y - slope * sum_x) / count),
                       r_squared=r_squared)
     return result
+
+
+class ExactRankPermutationParity(unittest.TestCase):
+    def test_bounded_distribution_matches_enumeration_with_ties(self):
+        rng=random.Random(321)
+        for total,n_x in [(8,4),(12,5),(16,8),(18,6),(24,4)]:
+            for _ in range(4):
+                values=[rng.choice([-1,0,0.0,math.ulp(0.0),10**90,10**90+1,3]) for _ in range(total)]
+                ranks=[int(2*r) for r in scientific_stats.average_ranks(values)]
+                observed=sum(ranks[:n_x])
+                scores=[sum(group) for group in combinations(ranks,n_x)]
+                lower=sum(v<=observed for v in scores)
+                upper=sum(v>=observed for v in scores)
+                result=scientific_stats.mann_whitney_u(values[:n_x],values[n_x:])
+                self.assertEqual(result["permutations"],len(scores))
+                self.assertEqual(result["p_value"],min(len(scores),2*min(lower,upper))/len(scores))
+                self.assertEqual(result["u_statistic"],(observed-n_x*(n_x+1))/2)
 
 
 class ExactPairedFitParityTests(unittest.TestCase):

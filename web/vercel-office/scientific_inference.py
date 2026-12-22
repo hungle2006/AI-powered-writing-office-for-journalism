@@ -145,8 +145,11 @@ def levene_median(data, sample):
         if constant:
             # Rounding the float midpoint can turn exactly equal deviations
             # (e.g. 0.1, 0.1, 0.3, 0.3) into spurious within-group variation.
-            centre = statistics.median(map(Fraction, values))
-            constant = len({abs(Fraction(v) - centre) for v in values}) == 1
+            low, high = min(values), max(values)
+            # Equal exact deviations imply one value, or two values on
+            # opposite sides of the median with equal multiplicities.
+            constant = low == high or (len(values) % 2 == 0 and
+                values.count(low) == values.count(high) == len(values) // 2)
         origin = _precision_origin(min(values), max(values))
         if origin:
             values = [value - origin for value in values]
@@ -200,7 +203,9 @@ def infer(data,sample):
             differences=[b-a for a,b in zip(x,y)]
             # As in the signed-rank test, compare typed decimal differences:
             # binary subtraction can give equal differences a spurious spread.
-            require(len({Fraction(str(b))-Fraction(str(a)) for a,b in zip(x,y)})>1,"Zero or invalid standard error")
+            exact_differences = (Fraction(str(b))-Fraction(str(a)) for a,b in zip(x,y))
+            first_difference = next(exact_differences)
+            require(any(value != first_difference for value in exact_differences),"Zero or invalid standard error")
             diff=statistics.mean(differences);se=statistics.stdev(differences)/math.sqrt(len(x));df=len(x)-1
             require(se>0,"Zero or invalid standard error")
             t=diff/se

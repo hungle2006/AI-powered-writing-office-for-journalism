@@ -29,7 +29,7 @@ export function textParts(text){
 const stop=new Set(['va','cua','cac','cho','mot','nhung','ve','trong','voi','la','duoc','the','and','of','for','a','to','in','is']);
 function words(s){return [...new Set((normalize(s).match(/[\p{L}\p{N}]+/gu)||[]).filter(x=>x.length>1&&!stop.has(x)))].slice(0,24)}
 export function indexDoc(doc){
- return {...doc,nameNorm:normalize(doc.path),parts:doc.parts.map(p=>({...p,norm:normalize(p.text),terms:new Set(wordsAll(p.text))}))};
+ return {...doc,nameNorm:normalize(doc.path),parts:doc.parts.map(p=>{const norm=normalize(p.text);return {...p,norm,terms:new Set(norm.match(/[\p{L}\p{N}]+/gu)||[])}})};
 }
 function wordsAll(s){return normalize(s).match(/[\p{L}\p{N}]+/gu)||[]}
 export function search(docs,query,limit=50){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summarizeCSV} from './public/hybrid-core.mjs';
+import {summarizeCSV,summarizeJSON} from './public/hybrid-core.mjs';
 import {referenceCSV} from './testdata/hybrid-csv-reference.mjs';
 
 const compare=text=>assert.deepStrictEqual(summarizeCSV(text),referenceCSV(text));
@@ -49,4 +49,15 @@ test('deterministic mixed synthetic tables preserve full result',()=>{
   }
   compare(rows.join('\n'));
  }
+});
+
+test('JSON summary preserves shape, key order, numeric keys and prototype-like fields',()=>{
+ for(const text of ['null','true','42','"text"','[1,null,3]','{"__proto__":1,"z":2,"10":0,"2":3}','{}']){
+  const value=JSON.parse(text);
+  const expected={kind:'json',shape:Array.isArray(value)?'array':value===null?'null':typeof value,entries:Array.isArray(value)?value.length:value&&typeof value==='object'?Object.keys(value).length:1,keys:value&&typeof value==='object'&&!Array.isArray(value)?Object.keys(value).slice(0,60):[]};
+  assert.deepEqual(summarizeJSON(text),expected);
+ }
+ const big=JSON.stringify(Object.fromEntries(Array.from({length:1000},(_,i)=>['k'+i,i])));
+ assert.equal(summarizeJSON(big).entries,1000);assert.equal(summarizeJSON(big).keys.length,60);
+ assert.throws(()=>summarizeJSON('{'));
 });

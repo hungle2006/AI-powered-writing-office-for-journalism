@@ -128,6 +128,9 @@ class ProviderTransport(unittest.TestCase):
   a={"candidates":[{"content":{"parts":[{"text":"private thought","thought":True},{"text":"hello "}]}}]}
   b={"candidates":[{"content":{"parts":[{"text":"world"}]},"finishReason":"STOP"}],"usageMetadata":{"thoughtsTokenCount":12,"candidatesTokenCount":5}}
   progress=[];r=run([a,b],progress.append);self.assertEqual(r,"hello world");self.assertEqual(progress,["hello "]);self.assertEqual(r.diagnostic["usage"]["reasoning_tokens"],12)
+  whitespace={"candidates":[{"content":{"parts":[{"text":" \t"},{"text":"hidden","thought":True}]}}]}
+  progress=[];r=run([whitespace,a,b],progress.append)
+  self.assertEqual(r," \thello world");self.assertEqual(progress,[" \thello "])
   with self.assertRaises(Problem) as e:run([a])
   self.assertEqual(e.exception.partial,"hello ");self.assertEqual(e.exception.diagnostic["code"],"stream_interrupted")
   with self.assertRaises(Problem) as e:run([a,{"candidates":[{"finishReason":"MAX_TOKENS"}]}])

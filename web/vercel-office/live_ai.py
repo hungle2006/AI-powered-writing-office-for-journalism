@@ -210,7 +210,7 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
    from harness_performance import upstream_first_text
    first_text_measured=True
    upstream_first_text(now-start)
-  if progress and size>published and partial().strip() and (published==0 or now-last_publish>=3) and reason is None:
+  if progress and size>published and first_text_measured and (published==0 or now-last_publish>=3) and reason is None:
    progress(partial());published=size;last_publish=now
  try:
   with build_opener(NoRedirect()).open(req,timeout=40 if deadline is None else remaining_task_wait(deadline)) as r:
@@ -238,9 +238,10 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
   if reason=="CONTINUATION":fail(502,"Gemini yêu cầu bước tiếp nối; bản nháp chưa hoàn chỉnh và không tự gửi lại","continuation_required",True)
   if reason=="MAX_TOKENS":fail(502,"Gemini chạm giới hạn token; nội dung chưa hoàn chỉnh","token_limit",True)
   if reason!="STOP":fail(502,"Luồng kết thúc trước tín hiệu hoàn tất","stream_interrupted",True)
-  if not partial() or not partial().strip():fail(502,"Gemini không trả văn bản","empty_content")
+  result=partial()
+  if not result or not result.strip():fail(502,"Gemini không trả văn bản","empty_content")
   if diag["usage"].get("cached_tokens",0)>diag["usage"].get("prompt_tokens",10000000):diag["usage"].pop("cached_tokens",None)
-  return ProviderText(partial(),report("complete"))
+  return ProviderText(result,report("complete"))
  except HTTPError as e:
   code=e.code;e.close();diag["http_status"]=code if type(code) is int and 100<=code<=599 else None
   # Never replay a request after any visible output.
