@@ -7,7 +7,8 @@ body:not(.start-page){--studio-bg:var(--office-polish-bg);--studio-accent:var(--
 #office-global-nav :is(a,button){transition:color .16s ease,border-color .16s ease,background-color .16s ease}
 #office-global-nav :is(a,button):focus-visible{outline-color:var(--office-polish-rose)}
 html body.studio-shell-v2[data-office-palette]>header.office-global-header{isolation:isolate}
-html body.studio-shell-v2[data-office-palette]>header.office-global-header::before{content:"";position:fixed;inset:0 0 auto;height:calc(var(--studio-header-inset,18px) + 22px);background:linear-gradient(to bottom,var(--studio-bg,#0d1526) 72%,transparent);pointer-events:none;z-index:-1}
+/* Do not paint a viewport-wide fixed mask above the floating global header.
+   The portrait dashboard keeps its separately scoped rail treatment. */
 :is(.chip-row,.examples,.direction-filter,.filter-row){display:flex;flex-wrap:wrap;gap:6px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
@@ -187,8 +188,7 @@ html body.agent-studio #task-list button>strong{
 }
 html body.agent-studio #quota:empty{display:none}
 
-/* Dashboard: remove the fixed band without replacing the page gradient.
-   Other index views keep their existing palette and header behavior. */
+/* Preserve the overview canvas without replacing the page gradient. */
 html:has(> body.editorial-studio.studio-shell-v2[data-office-palette="office"][data-v24-view="dashboard"]){
   background:#0d1526!important;
 }
