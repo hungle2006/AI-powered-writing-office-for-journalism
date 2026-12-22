@@ -1,6 +1,6 @@
 # P1-A+ deterministic benchmark
 
-Run `python web/vercel-office/benchmark_harness_context.py` for UTF-8 sizes. The optional `--estimate-tokens` run uses tiktoken 0.12.0 and o200k_base as an **offline proxy**; it is not Gemini's tokenizer. The test uses synthetic Vietnamese fixtures, invokes no model, and asserts exact excerpts and allowed citation IDs are unchanged. It measures the **whole task message**, with the same task preamble and citation instructions in both cases. Model-specific framing and system prompts are excluded and would reduce relative savings. The comparator is the already optimized P1-A Native Search projection deployed at the baseline, not the larger internal checkpoint.
+Run `python scripts/benchmarks/benchmark_harness_context.py` for UTF-8 sizes. The optional `--estimate-tokens` run uses tiktoken 0.12.0 and o200k_base as an **offline proxy**; it is not Gemini's tokenizer. The test uses synthetic Vietnamese fixtures, invokes no model, and asserts exact excerpts and allowed citation IDs are unchanged. It measures the **whole task message**, with the same task preamble and citation instructions in both cases. Model-specific framing and system prompts are excluded and would reduce relative savings. The comparator is the already optimized P1-A Native Search projection deployed at the baseline, not the larger internal checkpoint.
 
 | Fixture | Task message bytes, baseline → compact | Offline token estimate, baseline → compact |
 | --- | ---: | ---: |

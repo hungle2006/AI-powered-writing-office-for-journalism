@@ -4,6 +4,8 @@ from office_canonical_json import text as encoded, sha256 as digest
 from agent_registry import ROLE_IDS,ROLE_INSTRUCTIONS
 from scientific_runtime import EngineProblem,descriptive_variance_requested,validate_knowledge_source_ids
 SCHEMA='office.harness.v1'
+BACKGROUND_FLAG='OFFICE_HARNESS_BACKGROUND_ENABLED'
+BACKGROUND_PROTOCOL='office.harness-background.v1'
 STATES=('idle','planning','queued','waiting_approval','retrieving','researching','reading','analyzing','computing','writing','reviewing','waiting_dependency','paused','retryable_error','failed','cancelled','completed')
 ACTIVE=('retrieving','researching','reading','analyzing','computing','writing','reviewing')
 TOOL_ROLES={

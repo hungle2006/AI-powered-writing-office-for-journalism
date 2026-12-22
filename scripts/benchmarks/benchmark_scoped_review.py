@@ -1,11 +1,15 @@
 """Compare the pre-change double analysis and scoped review on synthetic drafts.
 
-Run from the repository: python web/vercel-office/benchmark_scoped_review.py
+Run from the repository: python scripts/benchmarks/benchmark_scoped_review.py
 No provider, network, private content, persisted task, or Production timing.
 """
 import json
 import statistics
 import time
+
+from _web_root import add_web_root
+
+add_web_root()
 
 from harness_citations import review_checkpoint
 from scientific_runtime import run

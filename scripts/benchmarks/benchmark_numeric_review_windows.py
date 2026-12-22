@@ -8,6 +8,10 @@ from statistics import median
 from time import perf_counter_ns
 from unittest.mock import patch
 
+from _web_root import add_web_root
+
+add_web_root()
+
 import scientific_review as review
 
 

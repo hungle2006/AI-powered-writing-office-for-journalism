@@ -7,6 +7,10 @@ import statistics
 import time
 import tracemalloc
 
+from _web_root import add_web_root
+
+add_web_root()
+
 from scientific_knowledge import retrieve_passages
 
 VARIANTS = (

@@ -17,7 +17,7 @@ SQLite fixture overview local P50/P95: 5.067/7.415 ms → 0.490/0.755 ms. Two-no
 
 - `node scripts/benchmark_harness_schedule.mjs`
 - `node scripts/benchmark_harness_d1.mjs /path/to/baseline/backend/cloudflare/workflow-runtime.mjs` (baseline `070618664759ce029b9d37d24d962fb77cbf8ad5`; Node with SQLite support)
-- `python web/vercel-office/benchmark_harness_performance.py`
+- `python scripts/benchmarks/benchmark_harness_performance.py`
 - `node desktop/test_harness_browser.mjs` (see delayed-reading and active polling fixtures)
 
 The authenticated API emits request-local monotonic `Server-Timing` for request wall time, bridge round trips, plan and context preparation, offline algorithm, model gateway round trip, and checkpoint write round trip. Bridge time is network plus Worker/D1 and cannot isolate provider or D1 compute. Parallel spans are cumulative per category and can exceed request wall time. Metrics are not stored in prompts, fingerprints, history or checkpoints. Existing provider-reported usage is not re-estimated. No TTFT is fabricated for non-streamed responses.
@@ -59,7 +59,7 @@ without tracing and measures memory separately:
 
 ```sh
 git show ba24d95f33e91eac44a382e4b38abb66c1433345:web/vercel-office/scientific_knowledge.py > /tmp/office-bm25-before.py
-python web/vercel-office/benchmark_knowledge_passages.py /tmp/office-bm25-before.py
+python scripts/benchmarks/benchmark_knowledge_passages.py /tmp/office-bm25-before.py
 ```
 
 
@@ -102,7 +102,7 @@ token savings or an estimate for the whole workflow.
 
 ~~~sh
 git show 3ebed1b6bef713a6b9b153566c16448b7d9ee0dd:web/vercel-office/scientific_numeric_context.py > /tmp/office-cues-before.py
-python web/vercel-office/benchmark_numeric_review_windows.py /tmp/office-cues-before.py
+python scripts/benchmarks/benchmark_numeric_review_windows.py /tmp/office-cues-before.py
 ~~~
 
 ### Planning and decision attribution

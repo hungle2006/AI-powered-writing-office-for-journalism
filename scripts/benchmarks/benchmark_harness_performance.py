@@ -3,6 +3,10 @@ import json
 from math import ceil
 from time import perf_counter_ns
 
+from _web_root import add_web_root
+
+add_web_root()
+
 from harness_performance import StatisticsCache
 from scientific_runtime import run
 
