@@ -23,3 +23,9 @@ Do not enable routing to it until the live smoke succeeds.
 
 Typical local smoke: `/health` 200, unauthenticated `/rank` 401, authorized sample
 `/rank` 200 with canonical receipts, malformed sample 400.
+
+## Live compatible receipt helper
+
+The deployed Fermyon runtime now uses the [receipt-only JS/WASM component](receipt_wasm/README.md).
+Its live smoke tests passed. Full canonical retrieval still executes locally; the
+Python full-text WASM adapter above remains an offline candidate, not deployed.

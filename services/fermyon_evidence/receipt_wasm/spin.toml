@@ -1,0 +1,14 @@
+spin_manifest_version = 2
+[application]
+name = "office-evidence-ranking"
+version = "0.3.0"
+description = "Private deterministic Office receipt ordering and identity checks"
+[[trigger.http]]
+route = "/..."
+component = "office-evidence-ranking"
+[component.office-evidence-ranking]
+source = "rank.wasm"
+allowed_outbound_hosts = []
+[component.office-evidence-ranking.build]
+command = "node prepare.mjs && ../../../node_modules/.bin/esbuild app.mjs --bundle --format=iife --global-name=spin --target=es2020 --outfile=spin.js && spin js2wasm -o rank.wasm spin.js"
+watch = ["app.mjs", "rank.mjs", "prepare.mjs"]
