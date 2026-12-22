@@ -82,10 +82,10 @@ class FixtureHTTP(unittest.TestCase):
 
 
 class EditorialPerformance(unittest.TestCase):
-    def test_reuses_topology_without_reusing_private_state(self):
+    def test_pipeline_preserves_isolated_state_without_graph_runtime(self):
         from concurrent.futures import ThreadPoolExecutor
         import editorial
-        editorial.compiled_graph.cache_clear()
+        self.assertFalse(hasattr(editorial, "compiled_graph"))
         def run(i):
             topic = "Isolated topic " + str(i)
             source = "Unique source marker " + str(i) + " with sufficient text."
@@ -94,19 +94,13 @@ class EditorialPerformance(unittest.TestCase):
             self.assertEqual(result["evidence"], [{"source": "S1", "quote": source}])
             self.assertEqual(len(result["notes"]), 12)
             return result
-        try:
-            first = run(0)
-            graph = editorial.compiled_graph()
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                results = list(pool.map(run, range(1, 9)))
-            self.assertIs(editorial.compiled_graph(), graph)
-            self.assertEqual(editorial.compiled_graph.cache_info().misses, 1)
-            self.assertEqual(first, run(0))
-            self.assertEqual(len({r["draft"] for r in results}), 8)
-            with self.assertRaises(ValueError):
-                editorial.execute({})
-        finally:
-            editorial.compiled_graph.cache_clear()
+        first = run(0)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(run, range(1, 9)))
+        self.assertEqual(first, run(0))
+        self.assertEqual(len({r["draft"] for r in results}), 8)
+        with self.assertRaises(ValueError):
+            editorial.execute({})
 
 
 if __name__ == "__main__":

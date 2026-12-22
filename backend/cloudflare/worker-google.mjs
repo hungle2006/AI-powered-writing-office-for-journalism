@@ -90,9 +90,11 @@ export async function verifyHmac(req,env,raw,now=Math.floor(Date.now()/1000)){
  const key=await crypto.subtle.importKey('raw',fromHex(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
  if(!await crypto.subtle.verify('HMAC',key,fromHex(sig),encoder.encode(message)))return 'hmac_signature';
  // Atomic unique insert; never dispatch twice for one signed nonce, even across Worker isolates.
- await env.DB.prepare('DELETE FROM office_hmac_nonces WHERE expires < ?').bind(now).run();
- const row=await env.DB.prepare('INSERT INTO office_hmac_nonces(nonce,expires) VALUES(?,?) ON CONFLICT(nonce) DO NOTHING RETURNING nonce').bind(nonce,ts+120).first();
- return row?'ok':'hmac_replay';
+ const [,ins]=await env.DB.batch([
+  env.DB.prepare('DELETE FROM office_hmac_nonces WHERE expires < ?').bind(now),
+  env.DB.prepare('INSERT INTO office_hmac_nonces(nonce,expires) VALUES(?,?) ON CONFLICT(nonce) DO NOTHING RETURNING nonce').bind(nonce,ts+120)
+ ]);
+ return ins.results?.[0]?'ok':'hmac_replay';
 }
 
 

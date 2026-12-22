@@ -42,10 +42,10 @@ else:
 assert 'langgraph.graph' not in sys.modules
 source='Unique fixture source with sufficient text.'
 result=cloud.execute({'topic':'Offline test','sources':[{'title':'Fixture','text':source}]})
-assert 'langgraph.graph' in sys.modules
+assert 'langgraph.graph' not in sys.modules
+assert not hasattr(editorial, 'compiled_graph')
 assert result['evidence']==[{'source':'S1','quote':source}]
 assert result['status']=='awaiting_approval' and len(result['notes'])==12
-assert editorial.compiled_graph.cache_info().misses==1
 """
   result=subprocess.run([sys.executable,"-c",script],cwd=ROOT,capture_output=True,text=True,timeout=30)
   self.assertEqual(result.returncode,0,result.stderr)

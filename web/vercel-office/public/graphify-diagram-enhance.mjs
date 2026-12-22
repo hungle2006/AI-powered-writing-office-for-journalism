@@ -50,29 +50,52 @@ if(map&&view){
    }
    return shape;
   };
+  const items=[];
   for(const lane of map.querySelectorAll('.map-lane')){
    const incoming=lane.classList.contains('incoming');
    const nodes=[...lane.querySelectorAll('.map-node:not(.gf-filtered)')];
-   for(const [index,node] of nodes.entries()){
-    const geometry=edgeGeometry(box,fr,node.getBoundingClientRect(),incoming,index,nodes.length);
-    if(!geometry)continue;
-    const {x1,x2,y1,y2,d}=geometry,inferred=node.classList.contains('inferred');
-    const link=document.createElementNS(ns,'g');
-    link.classList.add('gf-link');
-    link.classList.toggle('gf-inferred',inferred);
-    const path=document.createElementNS(ns,'path');
-    path.setAttribute('d',d);
-    // Offset each marker into the open gap so the opaque cards never cover it.
-    link.append(path,marker(x1+4,y1,inferred),marker(x2-4,y2,inferred));
-    if(state.selected&&map.contains(state.selected)){
-     const active=state.selected===node;
-     link.classList.add(active?'gf-highlight':'gf-dimmed');
-     node.classList.toggle('gf-highlight',active);node.classList.toggle('gf-dimmed',!active);
-    }
-    svg.append(link);
+   const rects=nodes.map(n=>n.getBoundingClientRect());
+   for(let index=0;index<nodes.length;index++){
+    items.push({node:nodes[index],rect:rects[index],incoming,index,total:nodes.length});
    }
   }
+  const hasSelected=Boolean(state.selected&&map.contains(state.selected));
+  const frag=document.createDocumentFragment();
+  for(const {node,rect,incoming,index,total} of items){
+   const geometry=edgeGeometry(box,fr,rect,incoming,index,total);
+   if(!geometry)continue;
+   const {x1,x2,y1,y2,d}=geometry,inferred=node.classList.contains('inferred');
+   const link=document.createElementNS(ns,'g');
+   link.classList.add('gf-link');
+   link.classList.toggle('gf-inferred',inferred);
+   link.dataset.nodeId=node.dataset.id||'';
+   const path=document.createElementNS(ns,'path');
+   path.setAttribute('d',d);
+   // Offset each marker into the open gap so the opaque cards never cover it.
+   link.append(path,marker(x1+4,y1,inferred),marker(x2-4,y2,inferred));
+   if(hasSelected){
+    const active=state.selected===node;
+    link.classList.add(active?'gf-highlight':'gf-dimmed');
+    node.classList.toggle('gf-highlight',active);node.classList.toggle('gf-dimmed',!active);
+   }
+   frag.append(link);
+  }
+  svg.append(frag);
   map.prepend(svg);
+ }
+ function applyHighlight(){
+  const hasSelected=Boolean(state.selected&&map.contains(state.selected));
+  for(const node of map.querySelectorAll('.map-node')){
+   if(!hasSelected){node.classList.remove('gf-highlight','gf-dimmed');continue;}
+   const active=state.selected===node;
+   node.classList.toggle('gf-highlight',active);node.classList.toggle('gf-dimmed',!active);
+  }
+  const selId=hasSelected?(state.selected.dataset.id||''):'';
+  for(const link of map.querySelectorAll(':scope > svg.gf-paths > g.gf-link')){
+   if(!hasSelected){link.classList.remove('gf-highlight','gf-dimmed');continue;}
+   const active=Boolean(selId)&&link.dataset.nodeId===selId;
+   link.classList.toggle('gf-highlight',active);link.classList.toggle('gf-dimmed',!active);
+  }
  }
  bar.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -86,10 +109,10 @@ if(map&&view){
   }else return;
   state.selected=null;queue();
  });
- map.addEventListener('pointerover',e=>{const node=e.target.closest('.map-node');if(node&&node!==state.selected){state.selected=node;queue()}});
- map.addEventListener('pointerout',e=>{if(!e.relatedTarget?.closest?.('.map-node')){state.selected=null;queue()}});
- map.addEventListener('focusin',e=>{const node=e.target.closest('.map-node');if(node){state.selected=node;queue()}});
- map.addEventListener('focusout',()=>{state.selected=null;queue()});
+ map.addEventListener('pointerover',e=>{const node=e.target.closest('.map-node');if(node&&node!==state.selected){state.selected=node;applyHighlight()}});
+ map.addEventListener('pointerout',e=>{if(!e.relatedTarget?.closest?.('.map-node')){state.selected=null;applyHighlight()}});
+ map.addEventListener('focusin',e=>{const node=e.target.closest('.map-node');if(node){state.selected=node;applyHighlight()}});
+ map.addEventListener('focusout',()=>{state.selected=null;applyHighlight()});
  new MutationObserver(changes=>{if(changes.some(c=>[...c.addedNodes,...c.removedNodes].some(n=>n.nodeType===1&&!n.classList?.contains('gf-paths'))))queue()}).observe(map,{childList:true});
  if(typeof ResizeObserver!=='undefined')new ResizeObserver(queue).observe(map);
  document.getElementById('show-map')?.addEventListener('click',queue);

@@ -11,6 +11,7 @@ import json
 import re
 import socket
 import ssl
+_SSL_CONTEXT=ssl.create_default_context()
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode, urlsplit, quote
 from datetime import datetime, timezone
@@ -153,7 +154,7 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
     timeout=(doaj_idle_timeout() if doaj_discovery else
              EUROPE_PMC_SEARCH_IDLE_SECONDS if europe_pmc_discovery else
              75 if render_body is not None or url==RENDER_HEALTH else 5)
-    conn=Pinned(p.hostname,443,timeout=timeout,context=ssl.create_default_context())
+    conn=Pinned(p.hostname,443,timeout=timeout,context=_SSL_CONTEXT)
     try:
         try:
             if render_body is None:

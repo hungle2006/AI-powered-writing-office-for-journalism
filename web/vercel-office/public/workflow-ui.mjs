@@ -149,7 +149,8 @@ async function suggest(engine,resume=false){
  busy=true;clearConsent();clearDecision();controls();$('decision-status').textContent='Đang phân loại mục tiêu…';
  const notice=setTimeout(()=>{if(busy&&owner===expectedOwner)$('decision-status').textContent='Đã quá thời gian chờ thông thường; vẫn đợi kết quả, không hủy hoặc gửi lại.'},12000);
  try{
-  let result=resume?await api('ai_account_decision_poll',{goal,expected_owner:expectedOwner}):await api('ai_account_decision',{engine,goal,expected_owner:expectedOwner,protocol:'office.p11.v2',request_id:crypto.randomUUID(),...(saveDecision?{save_decision:true,allow_cache:engine==='local'}:{}),...(engine==='auto'?{clef_consent:clefConsent,free:true}:engine==='reasoning'?{reasoning_consent:reasoningConsent,free:true}:engine==='modal'?{modal_consent:modalConsent,modal_async:true,request_id:crypto.randomUUID()}:engine==='clef'?{clef_consent:clefConsent,free:true,request_id:crypto.randomUUID()}: {})});
+  const requestId=resume?null:crypto.randomUUID();
+  let result=resume?await api('ai_account_decision_poll',{goal,expected_owner:expectedOwner}):await api('ai_account_decision',{engine,goal,expected_owner:expectedOwner,protocol:'office.p11.v2',request_id:requestId,...(saveDecision?{save_decision:true,allow_cache:engine==='local'}:{}),...(engine==='auto'?{clef_consent:clefConsent,free:true}:engine==='reasoning'?{reasoning_consent:reasoningConsent,free:true}:engine==='modal'?{modal_consent:modalConsent,modal_async:true}:engine==='clef'?{clef_consent:clefConsent,free:true}: {})});
   // Each continuation is a read of the original Modal call; no second POST.
   if(engine==='modal'){
    modalPending=result.status==='pending';
