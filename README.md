@@ -15,6 +15,10 @@ Văn phòng AI phục vụ báo chí, nghiên cứu và soạn thảo. **Product
 - `web/studio-natural/`, `web/studio-compact/`, `web/galaxy-theme/`, `scripts/blender/`, `scripts/characters/`, `data/characters/`: nguồn dựng, công cụ chỉnh sửa và kiểm thử 3D/UI; không phải website hoặc deployment riêng.
 - `docs/hybrid/`: tài liệu hiện trạng, release gates và lịch sử.
 
+## Môi trường phát triển trên đám mây
+
+[GitHub Codespaces](.devcontainer/README.md): Python 3.12, Node.js 24, preview riêng tư và smoke test không gọi dịch vụ thật.
+
 ## Build và kiểm tra
 
 Từ checkout sạch:

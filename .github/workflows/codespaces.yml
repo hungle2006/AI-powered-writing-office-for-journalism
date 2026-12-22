@@ -1,0 +1,37 @@
+name: Codespaces development environment
+on:
+  pull_request:
+    paths:
+      - '.devcontainer/**'
+      - '.github/workflows/codespaces.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'services/ai/requirements.txt'
+      - 'services/local_engine/requirements.txt'
+      - 'web/vercel-office/requirements.txt'
+      - 'web/vercel-office/preview_server.py'
+  push:
+    branches: [main]
+    paths:
+      - '.devcontainer/**'
+      - '.github/workflows/codespaces.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'services/ai/requirements.txt'
+      - 'services/local_engine/requirements.txt'
+      - 'web/vercel-office/requirements.txt'
+      - 'web/vercel-office/preview_server.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  devcontainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build and test the actual development container
+        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca
+        with:
+          push: never
+          runCmd: bash .devcontainer/smoke.sh
