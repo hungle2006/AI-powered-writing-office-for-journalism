@@ -3,9 +3,98 @@
 Reference values are derived by hand (exact arithmetic) in each test; no
 third-party statistics package is imported.
 """
+import json
+import math
+import random
 import unittest
+from fractions import Fraction
+from unittest.mock import patch
+import scientific_stats
 from scientific_runtime import EngineProblem
 from scientific_stats import analyze
+
+
+
+def _fraction_paired_fit(x, y, method):
+    """Pre-optimization reference: exact Fraction operations on each pair."""
+    count = len(x)
+    sum_x = sum_y = sum_xx = sum_yy = sum_xy = 0
+    for a, b in zip(map(Fraction, x), map(Fraction, y)):
+        sum_x += a
+        sum_y += b
+        sum_xx += a * a
+        sum_yy += b * b
+        sum_xy += a * b
+    xx = count * sum_xx - sum_x * sum_x
+    yy = count * sum_yy - sum_y * sum_y
+    xy = count * sum_xy - sum_x * sum_y
+    ratio = xy * xy / (xx * yy)
+    r_squared = float(ratio)
+    if ratio and r_squared < math.ldexp(1.0, -1022):
+        exponent = (ratio.numerator.bit_length() - ratio.denominator.bit_length()) // 2
+        r = math.ldexp(math.sqrt(float(ratio * (1 << (-2 * exponent)))), exponent)
+    else:
+        r = math.sqrt(r_squared)
+    result = {"pearson_r": -r if xy < 0 else r}
+    if method == "linear_regression":
+        slope = xy / xx
+        result.update(slope=float(slope), intercept=float((sum_y - slope * sum_x) / count),
+                      r_squared=r_squared)
+    return result
+
+
+class ExactPairedFitParityTests(unittest.TestCase):
+    @staticmethod
+    def outcome(function, *args):
+        try:
+            return json.dumps(function(*args), allow_nan=False)
+        except (ArithmeticError, EngineProblem) as error:
+            return type(error), str(error)
+
+    def test_exact_fit_matches_fraction_reference(self):
+        tiny = math.ulp(0.0)
+        large = 1e90
+        cases = [
+            ([0, -0.0, tiny, -tiny], [tiny, 0, -tiny, 0.0]),
+            ([-1, 1, 0, 0], [0, tiny, -1, 1]),
+            ([-1, 1, 0, 0], [0, -tiny, -1, 1]),
+            ([-1e100, 1e100, 0, 0], [0, -tiny, -tiny, tiny]),
+            ([0, tiny, 2*tiny], [0, 1e100, 5e99]),
+            ([large, math.nextafter(large, math.inf), math.nextafter(large, -math.inf)],
+             [large, math.nextafter(large, math.inf), math.nextafter(large, -math.inf)]),
+            ([10**90, 10**90 + 1, 10**90 + 2], [0, 1, 2]),
+            ([-1, 1, 0, 0], [0, 0, -1, 1]),
+            ([large + i*1e80 for i in range(10000)], [large - i*2e80 for i in range(10000)]),
+        ]
+        rng = random.Random(83112)
+
+        def axis(n):
+            return [rng.randint(-10**90, 10**90) if rng.randrange(4) == 0
+                    else math.ldexp(rng.uniform(-1, 1), rng.randint(-1074, 330))
+                    for _ in range(n)]
+
+        for _ in range(160):
+            size = rng.randrange(3, 64)
+            cases.append((axis(size), axis(size)))
+
+        for index, (x, y) in enumerate(cases):
+            for method in ("pearson", "linear_regression"):
+                with self.subTest(case=index, method=method):
+                    # Compare direct exact kernel, including signed-zero JSON.
+                    self.assertEqual(self.outcome(_fraction_paired_fit, x, y, method),
+                                     self.outcome(scientific_stats._exact_paired_fit, x, y, method))
+                    data = {"method": method, "values": x, "paired_values": y}
+                    with patch.object(scientific_stats, "_exact_paired_fit", _fraction_paired_fit):
+                        expected = self.outcome(analyze, data)
+                    self.assertEqual(expected, self.outcome(analyze, data))
+
+    def test_public_validation_is_unchanged(self):
+        for x, y in (([True, 1, 2], [1, 2, 3]), ([math.inf, 1, 2], [1, 2, 3]),
+                     ([math.nan, 1, 2], [1, 2, 3]), ([1e101, 2, 3], [1, 2, 3]),
+                     ([1, 2, 3], [1, 2]), ([1, 1, 1], [1, 2, 3])):
+            data = {"method": "linear_regression", "values": x, "paired_values": y}
+            with self.subTest(x=x, y=y), self.assertRaises(EngineProblem):
+                analyze(data)
 
 
 class StatisticsReviewRegressionTests(unittest.TestCase):

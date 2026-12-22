@@ -37,6 +37,40 @@ class FilesTest(unittest.TestCase):
         self.assertIsNone(r['facts'][2]['mean'])
         self.assertEqual(self.grant.read('results.csv'), self.raw)
 
+    def test_decimal_representation_ties_and_missing_cells(self):
+        raw = ('zero,ties,minmax,mixed,empty,exponents\n'
+               '" -0.00 ",1.00,2,5,,1e+30\n'
+               '0,1.0,-2.00,"text, with comma"," ",1e-30\n'
+               '+0.000,1,-2.0,,,-1e+30\n'
+               '0.0,1.000,2.00,"line\nwrap",,0\n').encode('utf-8-sig')
+        (self.root / 'edge.csv').write_bytes(raw)
+        facts = csv_evidence(self.grant, 'edge.csv', split='test')['facts']
+        observed = [(x['min'], x['max'], x['numeric_count'], x['missing'],
+                     x['non_numeric']) for x in facts]
+        self.assertEqual(observed, [
+            ('-0.00', '-0.00', 4, 0, 0),
+            ('1.00', '1.00', 4, 0, 0),
+            ('-2.00', '2', 4, 0, 0),
+            (None, None, 1, 1, 2),
+            (None, None, 0, 4, 0),
+            ('-1E+30', '1E+30', 4, 0, 0),
+        ])
+        self.assertEqual([x['mean'] for x in facts],
+                         ['0.000', '1.000', '0.00', None, None, '2.5E-31'])
+        self.assertTrue(all(x['location'] == {'csv_record_start': 2,
+                                             'csv_record_end': 5} for x in facts))
+        self.assertTrue(all(x['sha256'] == hashlib.sha256(raw).hexdigest() for x in facts))
+
+    def test_decimal_limits_exactly(self):
+        for value in ('sNaN', '+Infinity', '-Infinity', '1e-31',
+                      '1e+31', '1234567890123456789012345678901'):
+            with self.subTest(value=value), self.assertRaises(Denied):
+                (self.root / 'bad.csv').write_text('value\n' + value + '\n')
+                csv_evidence(self.grant, 'bad.csv', split='test')
+        (self.root / 'edge.csv').write_text('value\n123456789012345678901234567890\n')
+        facts = csv_evidence(self.grant, 'edge.csv', split='test')['facts']
+        self.assertEqual(facts[0]['mean'], '123456789012345678901234567890')
+
     def test_split_changes_evidence_identity(self):
         a = csv_evidence(self.grant, 'results.csv', split='test')
         b = csv_evidence(self.grant, 'results.csv', split='training')

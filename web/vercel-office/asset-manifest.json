@@ -533,8 +533,8 @@
     },
     {
       "path": "hybrid-core.mjs",
-      "size": 2661,
-      "sha1": "9f575a9463732a8da0b9735bbd97e00c76144ab5"
+      "size": 2943,
+      "sha1": "6459ff6bc4066f18984ae20f176c98c5939ba2ae"
     },
     {
       "path": "hybrid-deeplink.js",
