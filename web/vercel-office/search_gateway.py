@@ -140,7 +140,8 @@ def dispatch(data,session,bridge,owner_for,env=os.environ,transport=upstream):
         return dispatch_runner(action,data,owner,env,claim=claim,journal=journal)
     if action in ("search_live_status","search_live","search_live_read"):
         return dispatch_live(action,data,owner,env,
-            ncbi_permit=lambda: ncbi_lease(bridge,session,owner))
+            ncbi_permit=lambda: ncbi_lease(bridge,session,owner),
+            browser_permit=lambda: browser_lease(bridge,session,owner))
     if env.get("OFFICE_SEARCH_ENABLED")!="1":
         if action=="search_status":return {"enabled":False}
         raise Problem(503,"Search chưa được bật")
@@ -200,7 +201,21 @@ def ncbi_lease(bridge,session,owner):
             log_failure("search_ncbi_release_unconfirmed")
 
 
-def dispatch_live(action,data,owner,env,ncbi_permit=None):
+@contextmanager
+def browser_lease(bridge,session,owner):
+    args={"token_hash":session,"expected_owner":owner,"nonce":uuid.uuid4().hex}
+    receipt=bridge("browser_run_arxiv_claim",**args)
+    if not isinstance(receipt,dict) or set(receipt)!={"claimed"} or type(receipt["claimed"]) is not bool:
+        raise Problem(502,"Không xác minh được quyền chạy Browser Run")
+    if not receipt["claimed"]:raise Problem(429,"Browser Run đang giới hạn tần suất hoặc đã hết lượt hôm nay")
+    try:
+        yield
+    finally:
+        try:bridge("browser_run_arxiv_finish",**args)
+        except Exception:log_failure("search_browser_release_unconfirmed")
+
+
+def dispatch_live(action,data,owner,env,ncbi_permit=None,browser_permit=None):
     import live_search
     providers=live_search.configured(env)
     if not providers:
@@ -214,14 +229,19 @@ def dispatch_live(action,data,owner,env,ncbi_permit=None):
         if set(data)!={"action"}:raise Problem(400,"Tham số không hợp lệ")
         from live_retrieval import archive_configured
         from ncbi_pmc_oai import FLAG as NCBI_FLAG
+        from browser_run_arxiv import available as browser_ready
         return {"enabled":True,"providers":providers,"storage":"none",
                 **({"archive_read":True} if archive_configured(env) else {}),
-                **({"ncbi_pmc_read":True} if env.get(NCBI_FLAG)=="1" else {})}
+                **({"ncbi_pmc_read":True} if env.get(NCBI_FLAG)=="1" else {}),
+                **({"arxiv_browser_read":True} if browser_ready(owner,env) else {})}
     if action=="search_live_read":
         if set(data)!={"action","expected_owner","consent","target"} or data.get("expected_owner")!=owner or data.get("consent") is not True:
             raise Problem(409,"Cần duyệt chính xác tài liệu công khai")
         try:
             target=data["target"]
+            if isinstance(target,str) and target.startswith("arxiv-browser:"):
+                from browser_run_arxiv import read
+                return read(target,owner,env,browser_permit)
             if isinstance(target,str) and target.startswith("pmc-ncbi:"):
                 from datetime import datetime,timezone
                 from ncbi_pmc_oai import read

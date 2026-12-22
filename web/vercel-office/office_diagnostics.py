@@ -21,6 +21,7 @@ _EVENTS = {
     "account_provider_outcome_unknown": ("account_ai.py", "dispatch_account", "provider_execution"),
     "account_ledger_unconfirmed": ("account_ai.py", "dispatch_account", "ledger_finish"),
     "search_ncbi_release_unconfirmed": ("search_gateway.py", "ncbi_lease", "lease_release"),
+    "search_browser_release_unconfirmed": ("search_gateway.py", "browser_lease", "lease_release"),
     "harness_step_outcome_unknown": ("harness_step.py", "execute_step", "execution"),
     "harness_step_checkpoint_unconfirmed": ("harness_step.py", "execute_step", "checkpoint_finish"),
     "harness_background_outcome_unknown": ("harness_runtime.py", "execute_background_model", "execution"),

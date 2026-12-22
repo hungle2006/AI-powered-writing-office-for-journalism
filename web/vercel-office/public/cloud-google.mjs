@@ -1,6 +1,6 @@
 import {mountGitHubRepository} from './github-repository.mjs?v=1';
 import {verifiedPublicationBytes} from './scientific-download.mjs?v=1';
-import {createNativeSearchPanel} from './native-search-panel.mjs?v=read-target-fusion-1';
+import {createNativeSearchPanel} from './native-search-panel.mjs?v=browser-arxiv-1';
 import {availablePdfPages,importPdfPages,defaultPdfPages} from './scientific-page-import.mjs';
 import {importOaBlocks} from './scientific-oa-import.mjs';
 import {captureWorkflowReturn,clearWorkflowReturn,savedWorkflowHref} from './harness-entry.mjs?v=workflow-return-1';

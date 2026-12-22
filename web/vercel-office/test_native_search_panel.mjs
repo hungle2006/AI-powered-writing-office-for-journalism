@@ -565,3 +565,25 @@ test('Render is independently opted into and both approvals expire between searc
   assert.equal(n('render-consent').checked,false);
   assert.equal(n('consent').checked,false);
 });
+
+test('Browser Run arXiv metadata requires exact consent and does not claim evidence',async()=>{
+  const calls=[];
+  let enabled=false;
+  const target='arxiv-browser:1706.03762';
+  const {panel,n}=fixture(async(name,payload)=>{
+    calls.push({name,payload});
+    if(name==='search_live_status')return {enabled:true,providers:['crossref'],storage:'none',arxiv_browser_read:enabled};
+    return {schema:'office.live-read.v1',target,storage:'none',receipt:{method:'cloudflare_browser_run_metadata',
+      verification:'lookup_only_not_evidence',title:'Example title',url:'https://arxiv.org/abs/1706.03762',excerpt:'arXiv ID: 1706.03762'}};
+  });
+  panel.setUser({id:owner});n('mode').value='live';n('mode').onchange();await n('check').onclick();
+  n('read-target').value=target;n('read-target').oninput();n('read-consent').checked=true;n('read-consent').onchange();
+  assert.equal(n('read-run').disabled,true);
+  enabled=true;await n('check').onclick();
+  n('read-target').value=target;n('read-target').oninput();n('read-consent').checked=true;n('read-consent').onchange();
+  assert.match(n('read-consent-text').textContent,/Cloudflare Browser Run/);assert.equal(n('read-run').disabled,false);
+  await n('read-run').onclick();
+  assert.deepEqual(calls.at(-1),{name:'search_live_read',payload:{expected_owner:owner,consent:true,target}});
+  assert.match(n('result').textContent,/Cloudflare Browser Run/);assert.match(n('status').textContent,/không phải bằng chứng/);
+  assert.equal(n('read-run').disabled,true);
+});
