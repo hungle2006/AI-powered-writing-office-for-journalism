@@ -6,7 +6,6 @@ import re
 from functools import lru_cache
 from urllib.parse import urlsplit
 from typing import TypedDict
-from langgraph.graph import StateGraph, START, END
 
 ROLES=["atlas","sofia","leo","oliver","mia","noah","eva","emma","kai","luna","hugo","iris"]
 class State(TypedDict,total=False):
@@ -78,6 +77,9 @@ def iris(s):
     return note(s,"iris","Đã chuẩn bị bản thảo để người dùng duyệt; chưa xuất bản.",draft=s["draft"]+bibliography,status="awaiting_approval" if all(x["pass"] for x in s["checks"]) else "manual_review")
 @lru_cache(maxsize=1)
 def compiled_graph():
+    # Defer the graph runtime until a valid editorial execution. Other gateway
+    # actions share this module but do not need LangGraph.
+    from langgraph.graph import StateGraph, START, END
     # Stateless compiled topology only: no checkpointer, source or result cache.
     g=StateGraph(State)
     functions=[atlas,sofia,leo,oliver,mia,noah,eva,emma,kai,luna,hugo,iris]

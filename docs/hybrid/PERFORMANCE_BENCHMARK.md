@@ -153,3 +153,69 @@ OFFICE_BASELINE_PUBLIC=/path/to/baseline/web/vercel-office/public node desktop/t
 Set `OFFICE_CHROMIUM_PATH` for a specific executable. These are synthetic
 fixture timings and raw JS byte counts, not Production transfer sizes,
 physical GPU benchmarks, or provider inference latency guarantees.
+
+## Measured performance batches A–C (89e8de5 baseline)
+
+All comparisons use synthetic local data or a local browser/server fixture.
+Timing is a median unless noted; shared-host scheduling may affect absolute
+values. These are **not Production latency, provider inference, or billing
+claims**. No provider call, active project or private data was involved.
+
+| Batch / fixture | Before | After | What changed |
+| --- | ---: | ---: | --- |
+| A Search, 20 × 12k characters, 4 terms | 78.81 ms | 22.58 ms | Normalize each 800-character excerpt chunk once |
+| A Search, 20 × 12k characters, 23 terms | 427.58 ms | 25.94 ms | Same complete receipt and first-tie ranking |
+| A Search, 20 × 100k characters, 23 terms | 4,459.98 ms | 378.91 ms | Stress fixture, byte-equivalent receipt |
+| A Memory, 200 Vietnamese notes | 212.054 ms | 72.171 ms | Fold each row once; keep owner/scope/order/TTL |
+| A Agent / Cloud common CSS URL | 2 | 1 | Same preload and import version; 4 cold Chromium checks, computed styles equal |
+| B Local CSV, 20k × 12 cells (1.89 MB) | 321.377 ms | 204.428 ms | Preserve Decimal precision, first equal extrema and exact output |
+| B Exact regression, 10k extreme floats | 98.576 ms | 18.230 ms | Shared dyadic integer scales, exact final rational |
+| B Exact regression, 10k extreme integers | 84.104 ms | 13.150 ms | Same exact result |
+| B Exact regression, 10k mixed dynamic range | 679.473 ms | 38.327 ms | Same exact result |
+| B Browser Hybrid CSV, 15k × 20 (1.88 MB), run 1 | 60.37 ms | 46.06 ms | Row-major scan, all column sums in input order |
+| B Browser Hybrid CSV, same fixture, run 2 | 58.56 ms | 41.40 ms | Same exact result |
+| C Gateway import, fresh Python process | 753.97 ms | 152.43 ms | Defer LangGraph import into cached compiled_graph |
+| C First valid editorial execution | 8.75 ms | 630.71 ms | Cost intentionally deferred; same 12-stage output |
+
+Search compared 5 alternating rounds with identical FTS in-memory rows. Memory
+compared 11 alternating pairs; Decimal CSV 9 pairs with fixed extraction
+timestamp plus 80 seeded mixed-decimal tables. Exact regression used 9 runs,
+169 representative datasets × two methods and direct/public API parity.
+Hybrid CSV benchmark runs 12 alternating trials per candidate and checks exact
+output; reproducible via:
+
+```sh
+node scripts/benchmarks/benchmark_hybrid_csv.mjs
+```
+
+CSS only changes preload query values on Agent and Cloud. Common CSS content
+is unchanged (25,943 raw bytes); local Chromium at 1366 and 390px fetched two
+distinct URLs before and one after on each page. No measured Production byte
+or latency savings claimed.
+
+### Batch C: retain SQL and choose language by evidence
+
+A local SQLite 3.55.0 matrix compared 126 fixtures (two owners, 1k/10k/30k
+ledger rows per owner; sparse/dense, oldest/recent/uniform saves, timestamp
+ties, ANALYZE on/off). All three query shapes produced identical result rows.
+Ledger-first was up to 158× faster dense (19.997330→0.126664ms), but up to
+80.8× **slower** sparse-old (0.102957→8.319008ms). 44/126 were >5% faster and
+36/126 >5% slower. Review-post-limit was also mixed (42 faster, 53 slower).
+Therefore retain the existing query and authoritative reconciliation rereads,
+do not change D1 schema or force a single plan. Reproduce offline:
+
+```sh
+python3 scripts/benchmarks/benchmark_history_density.py
+python3 scripts/benchmarks/benchmark_history_density.py --sizes 1000 --ties 3 --iterations 3
+```
+
+The fixture uses in-memory SQLite and tracked migration definitions; it never
+connects to D1. Real rows_read / latency and saved-task density must be measured
+before a later change. No real provider status, consent, quota, owner, lease
+or replay logic changed. Keep Python / JavaScript / SQL and the existing
+Rust/Tauri shell. These algorithm and loading changes already produce
+improvements without adding runtime languages. Rust/PyO3/WASM remains a
+conditional independent-kernel experiment, not a blanket migration; measure
+actual CPU share, startup, package size, exact parity and end-to-end latency.
+The Graphify normalized-cache candidate was deferred (roughly 0.42ms/query
+absolute gain in a synthetic index, with additional resident-index cost).
