@@ -2,6 +2,10 @@
 import argparse
 import json
 
+from _web_root import add_web_root
+
+add_web_root()
+
 from harness_citations import INSTRUCTIONS, drafting_context
 from harness_context import MODEL_TASK_PREAMBLE, project_native_draft
 from harness_contract import encoded

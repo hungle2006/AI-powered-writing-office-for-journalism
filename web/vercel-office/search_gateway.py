@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 
 from office_canonical_json import utf8 as encoded
+from office_diagnostics import log_failure
 
 ACTIONS=frozenset(("search_status","search_query","search_read","search_research","search_live_status","search_live","search_live_read","search_runner_status","search_runner_start","search_runner_result","search_runner_cancel","search_runner_recover"))
 HEX=re.compile(r"[a-f0-9]{64}")
@@ -192,7 +193,9 @@ def ncbi_lease(bridge,session,owner):
         yield
     finally:
         try:bridge("ncbi_pmc_lease_finish",**args)
-        except Exception:pass # A lost release leaves the bounded lease held.
+        except Exception:
+            # A lost release leaves the bounded lease held, with no retry.
+            log_failure("search_ncbi_release_unconfirmed")
 
 
 def dispatch_live(action,data,owner,env,ncbi_permit=None):

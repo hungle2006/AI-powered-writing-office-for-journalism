@@ -10,9 +10,14 @@ build/
 *.db
 *.blend1
 
-node_modules/
+# Dependency directories and local symlinks/junctions
+node_modules
 
-/node_modules
+# Editor backups and temporary files
+*.bak
+*.tmp
+*.orig
+*.swp
 
 # Graphify development-only output
 .venv-graphify/

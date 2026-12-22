@@ -1,3 +1,34 @@
+# Web runtime source map
+
+`web/vercel-office` remains the Vercel deployment root. Start here when tracing a request:
+
+| Public entry point | Internal responsibility |
+| --- | --- |
+| `api/cloud.py` | Same-origin route, session cookies, Worker transport and dispatch. `cloud_request.py` validates JSON bodies; `cloud_oauth.py` handles Google OAuth host policy and exchange. |
+| `harness_runtime.py` | Harness actions and common owner/consent gates. `harness_step.py` owns single-step preview, exact approval and execution; `harness_batch.py` runs batches through that same dispatch path. `harness_checkpoint.py` validates shared receipts, and `harness_learning.py` handles skills, experience and memory. |
+| `scientific_review.py` | Review API and lexical numeric anchors. `scientific_review_citations.py` owns citation syntax and scope, `scientific_review_trace.py` matches numeric witnesses, and `scientific_quality.py` maps recorded warnings to review issues. |
+
+Development-only [benchmarks](../../scripts/benchmarks/README.md) live outside the
+deployment root. No route, asset path, provider policy, or database schema is
+changed by this source layout.
+
+## Tracing an unconfirmed operation
+
+Search the Vercel function logs for `office_failure`. Each event has a fixed
+`error_code`, `module`, `function` and `stage`; events within one Cloud request
+share a server-generated `trace_id` and include elapsed milliseconds. For
+example, `harness_step_checkpoint_unconfirmed` identifies a missing durable
+receipt, not authority to replay the step. `search_ncbi_release_unconfirmed`
+means the lease remains bounded by its existing expiry. Expected user input
+rejections use the existing HTTP response, not an added diagnostic event.
+
+These logs exclude prompts, drafts, request bodies, identity and credentials,
+provider replies, and raw exception messages. They do not change API responses,
+authorization, or retry policy. Incomplete results still require a checkpoint
+read or the existing human review.
+
+---
+
 # Native Search Harness · 2026-12-11
 
 Production `a0021c7` (PR #82) is READY. Sofia Native Search → Mia completed 2/2 actual nodes and survived reload. Search used zero model tokens; Mia returned HTTP 200 with 1,200 tokens total. Current coverage is one imported public snapshot; no query-time crawl. Human citation-format review remains required because the draft used the full source ID rather than the excerpt ID. See [Native Search Harness](NATIVE_SEARCH_HARNESS.md) for CI, source/packet/request evidence and rollback. Runtime mesh animation remains pending; older local-only notes below are historical.
