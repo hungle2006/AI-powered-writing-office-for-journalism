@@ -8,6 +8,7 @@ from modal_identity import TOKEN_ID, TOKEN_SECRET, _lookup
 
 START = datetime(2026,12,22,8,40,tzinfo=timezone.utc)
 STOP = datetime(2026,12,22,11,0,tzinfo=timezone.utc)
+ENVIRONMENT_NAME = "office-browser-01"
 
 
 def main():
@@ -34,8 +35,8 @@ def main():
     # Only the fixed private CPU function, no inherited token scopes or public web endpoint.
     import modal
     from modal_browser_01 import app,APP_NAME,verify_receipt
-    app.deploy(environment_name="main",name=APP_NAME)
-    result=modal.Function.from_name(APP_NAME,"layout_smoke",environment_name="main").remote()
+    app.deploy(environment_name=ENVIRONMENT_NAME,name=APP_NAME)
+    result=modal.Function.from_name(APP_NAME,"layout_smoke",environment_name=ENVIRONMENT_NAME).remote()
     if not verify_receipt(result):
         raise SystemExit("HELD: invalid browser receipt.")
     print("PASS: Modal worker 01 rendered two fixed viewports, offline, no overflow, no AI.")

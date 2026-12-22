@@ -25,6 +25,12 @@ class ModalBrowserContract(unittest.TestCase):
         self.assertNotIn('@modal.fastapi_endpoint',source)
         self.assertIn('route.abort()',source)
 
+    def test_commission_targets_isolated_environment(self):
+        source=(ROOT/'commission_modal_01.py').read_text()
+        self.assertIn('ENVIRONMENT_NAME = "office-browser-01"',source)
+        self.assertEqual(source.count('environment_name=ENVIRONMENT_NAME'),2)
+        self.assertNotIn('environment_name="main"',source)
+
     def test_workflow_only_manual_primary_main(self):
         workflow=(ROOT.parents[1]/'.github/workflows/modal-browser-01-commission.yml').read_text()
         for term in ("workflow_dispatch","refs/heads/main","github.actor == github.repository_owner",

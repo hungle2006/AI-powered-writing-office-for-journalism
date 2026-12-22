@@ -26,3 +26,20 @@ fresh context does not inherit page state, and closes Chromium. Health stays
 disabled and the browse endpoint returns HTTP 503 both before and after. This
 does not send an external request or validate a hosting provider, public
 exposure, sandboxing for live browsing, or billing.
+
+
+## Modal private CPU browser worker 01
+
+Deploy only to the restricted Modal environment `office-browser-01` in the
+primary workspace, with one concurrent container and zero concurrent GPUs.
+Use the dedicated non-expiring service user `office-browser-01-ci` with no
+workspace roles, contributor access only to this isolated environment,
+and no access to Modal `main`. Store its credential only in GitHub environment
+`modal-browser-commissioning`, restricted to repository branch `main`.
+Never expose the token to browser clients or store it in source.
+
+The owner-only commissioning workflow still requires a fresh explicit workspace
+identity hash and time window; it is not a scheduled workload. Network is blocked,
+the CPU function is private and scale-to-zero, and it renders only a fixed
+synthetic layout fixture. Deployment persists independently of credential rotation.
+It does not activate the Northflank live-browsing gate.
