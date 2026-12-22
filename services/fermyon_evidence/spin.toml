@@ -1,0 +1,18 @@
+spin_manifest_version = 2
+
+[application]
+name = "office-evidence-ranking"
+version = "0.2.0"
+description = "Private bounded deterministic Office evidence ranking pilot"
+
+[[trigger.http]]
+route = "/..."
+component = "office-evidence-ranking"
+
+[component.office-evidence-ranking]
+source = "app.wasm"
+allowed_outbound_hosts = []
+
+[component.office-evidence-ranking.build]
+command = "python3 prepare_component.py && componentize-py -w spin-http componentize app -o app.wasm"
+watch = ["app.py", "rank_contract.py", "prepare_component.py", "requirements.txt", "../../web/vercel-office/scientific_knowledge.py"]
