@@ -3,7 +3,7 @@
 Vercel memory is never a queue. Every effect follows a durable, exact-input claim.
 Tools run algorithms; models remain explicit text-only calls through account_ai.
 """
-import os,time,secrets,uuid,json,contextvars
+import time,secrets,uuid,json,contextvars
 from concurrent.futures import ThreadPoolExecutor
 from harness_contract import (SCHEMA,STATES,ROLE_IDS,ROLE_INSTRUCTIONS,PHASE,ROLE_PHASE,
     public_tools,parameters,plan,require,identifier,encoded,digest,approval_batch,fingerprint_valid)
