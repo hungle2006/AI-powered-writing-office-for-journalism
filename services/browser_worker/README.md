@@ -67,3 +67,17 @@ Build only the coordinator Dockerfile for Northflank, keep existing port 8080,
 use the current Free instance, and do not configure recurring calls. The
 original Dockerfile remains for isolated legacy/browser safeguards in CI.
 Rollback by returning to the previous build configuration with browsing disabled.
+
+## Modal private CPU accessibility worker 02
+
+Worker 02 is a separate offline accessibility and keyboard-navigation fixture,
+not a second layout worker and not a quota/failover mechanism. Deploy only to
+the existing secondary workspace `leminhhungleminhhung01012006`, restricted
+environment `office-browser-02` (one container, zero GPUs). Require verified
+Starter budget with zero paid spend and no persistent volumes. Use a dedicated
+service user with access only to this environment, not to primary or secondary
+`main`. Its credentials belong only in owner-controlled GitHub environment
+`modal-browser-02-commissioning` restricted to main, with distinct secret names.
+The fixed owner-only workflow verifies workspace identity and a short explicit
+commissioning window before deploying and calling the synthetic fixture once.
+No provider fallback, real document, live website, API endpoint, or job dispatch.
