@@ -119,3 +119,37 @@ initial session lookup from 3 ms of assisted or tool-advice planning. The
 ordinary plan also accounts for a separate 65 ms mocked decision round trip.
 These are injected attribution checks, not measured latency improvements.
 Plan payloads, approval gates and provider behavior do not change.
+
+## Agent and Harness startup/read latency
+
+Compared with the tested #456 source (the parent of this optimization), a
+local Chromium fixture ran three paired repetitions with a fixed **120 ms**
+delay per owner-scoped API response. No real credentials, provider calls,
+Production requests or mutations were used.
+
+| Measurement (median across the 3 pairs) | Before | After |
+| --- | ---: | ---: |
+| Agent cold-page JS modules requested | 6 | 4 |
+| Agent initial JS, raw source bytes | 84,487 | 46,311 |
+| Agent five read requests, elapsed fixture wall time | 636 ms | 508 ms |
+| Harness current-checkpoint refresh, elapsed fixture wall time | 245 ms | 121 ms |
+
+The optional Agent multi-agent panel loads its module on first open and uses
+the same shared task module as Agent. Overview and saved history overlap only
+after session/AI-status verification; legacy history remains behind its
+existing saved-history gate. A denied response hides the workspace, and late
+reads cannot restore it. Harness detail/list overlap after the preceding
+operation; the exact approval and execution steps remain serial.
+
+Run the correctness/performance fixture from the repository (with a supported
+Edge or Chromium executable):
+
+```sh
+node desktop/test_agent_performance_browser.mjs
+# Optional paired comparison; point to the checked-out prior public directory.
+OFFICE_BASELINE_PUBLIC=/path/to/baseline/web/vercel-office/public node desktop/test_agent_performance_browser.mjs
+```
+
+Set `OFFICE_CHROMIUM_PATH` for a specific executable. These are synthetic
+fixture timings and raw JS byte counts, not Production transfer sizes,
+physical GPU benchmarks, or provider inference latency guarantees.
