@@ -186,3 +186,22 @@ html body.agent-studio #task-list button>strong{
   overflow:hidden;max-width:100%;overflow-wrap:anywhere;line-height:1.45;
 }
 html body.agent-studio #quota:empty{display:none}
+
+/* Dashboard: remove the unwanted near-black band above the global navigation.
+   Keep the fix scoped to the editorial overview; no changes to Start/3D. */
+html:has(> body.editorial-studio.studio-shell-v2[data-office-palette="office"]){
+  background:#0d1526!important;
+}
+html body.editorial-studio.studio-shell-v2[data-office-palette="office"]{
+  --studio-header-inset:0px;
+  background:#0d1526!important;
+}
+html body.editorial-studio.studio-shell-v2[data-office-palette="office"]::before,
+html body.editorial-studio.studio-shell-v2[data-office-palette="office"]>header.office-global-header::before{
+  display:none!important;
+  content:none!important;
+}
+html body.editorial-studio.studio-shell-v2[data-office-palette="office"]>header.office-global-header{
+  top:0!important;
+  margin-top:0!important;
+}
