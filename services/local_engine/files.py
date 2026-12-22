@@ -177,21 +177,27 @@ def csv_evidence(grant, name, *, split):
                 raise Denied('CSV row budget or column count invalid')
             for i, value in enumerate(row):
                 s = summaries[i]
-                if not value.strip():
+                value = value.strip()
+                if not value:
                     s['missing'] += 1
                     continue
                 try:
-                    number = Decimal(value.strip())
+                    number = Decimal(value)
                 except InvalidOperation:
                     s['non_numeric'] += 1
                     continue
-                if (not number.is_finite() or len(number.as_tuple().digits) > 30
-                        or abs(number.as_tuple().exponent) > 30):
+                if not number.is_finite():
+                    raise Denied('Non-finite or excessive numeric precision')
+                digits = number.as_tuple()
+                if len(digits.digits) > 30 or abs(digits.exponent) > 30:
                     raise Denied('Non-finite or excessive numeric precision')
                 s['count'] += 1
                 s['sum'] += number
-                s['min'] = number if s['min'] is None else min(s['min'], number)
-                s['max'] = number if s['max'] is None else max(s['max'], number)
+                # Keep the first representation of equal extrema (including signed zero).
+                if s['min'] is None or number < s['min']:
+                    s['min'] = number
+                if s['max'] is None or number > s['max']:
+                    s['max'] = number
         facts = []
         for i, (header, s) in enumerate(zip(headers, summaries), 1):
             # Do not report a numeric mean for a mixed numeric/text column.

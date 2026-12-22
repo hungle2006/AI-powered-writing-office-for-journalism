@@ -241,11 +241,14 @@ class Engine:
             return []
         match=" OR ".join('"'+t+'"' for t in ts)
         rows=self.db.execute("""SELECT s.*,bm25(pages_fts,0,0,4,1) AS score FROM pages_fts JOIN snapshots s ON s.id=pages_fts.snapshot_id WHERE pages_fts MATCH ? ORDER BY score,s.url LIMIT ?""",(match,limit)).fetchall()
+        def excerpt_score(pair):
+            normalized=normalize(pair[1])
+            return sum(t in normalized for t in ts)
         result=[]
         for r in rows:
-            # Extract verbatim original excerpt, not the normalized index.
-            chunks=[(m.start(),m.group()) for m in re.finditer(r"[^\n]{1,800}",r["body"])]
-            offset,excerpt=max(chunks,key=lambda pair:sum(t in normalize(pair[1]) for t in ts),default=(0,""))
+            # Normalize each chunk once; retain original text, offsets, and first-match ties.
+            chunks=((m.start(),m.group()) for m in re.finditer(r"[^\n]{1,800}",r["body"]))
+            offset,excerpt=max(chunks,key=excerpt_score,default=(0,""))
             result.append({"id":r["id"],"url":r["url"],"title":r["title"],"excerpt":excerpt,"offset":offset,"body_sha256":r["body_sha256"],"raw_sha256":r["raw_sha256"],"fetched_at":r["fetched_at"],"verification":"retrieved_not_fact_verified"})
         return result
     def read(self,snapshot_id,offset=0,length=1200):

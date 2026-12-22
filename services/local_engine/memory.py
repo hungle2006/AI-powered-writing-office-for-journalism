@@ -129,10 +129,13 @@ class Memory:
             ORDER BY created DESC,id''',(owner,project,role,self.queue.clock())).fetchall()
         results = []
         for row in rows:
-            if all(t in _fold(row['title']+' '+row['content']) for t in tokens):
-                results.append(self._view(row))
-                if len(results)==limit:
-                    break
+            if tokens:
+                folded = _fold(row['title']+' '+row['content'])
+                if not all(t in folded for t in tokens):
+                    continue
+            results.append(self._view(row))
+            if len(results)==limit:
+                break
         return results
 
     def select(self, project, role, ids):

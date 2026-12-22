@@ -84,6 +84,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node web/vercel-office/test_evidence_review.mjs
       - run: node --test web/vercel-office/test_native_search_panel.mjs web/vercel-office/test_scientific_page_import.mjs web/vercel-office/test_scientific_oa_import.mjs
+      - run: node --test web/vercel-office/test_hybrid_csv.mjs
       - run: node --test web/vercel-office/test_harness_state.mjs web/vercel-office/test_account_ui.mjs web/vercel-office/test_agent_account_ui.mjs web/vercel-office/test_workflow_ui.mjs web/vercel-office/test_settings_vault_ui.mjs web/vercel-office/test_editor_versions.mjs web/vercel-office/test_office_task_state.mjs
       - run: node --test web/vercel-office/test_harness_citation_review.mjs web/vercel-office/test_harness_quality.mjs
       - run: npm test

@@ -215,21 +215,29 @@ def _paired_fit_needs_exact(values):
     return not -240 <= exponent <= 240 or bool(_precision_origin(low, high))
 
 
+def _binary_integer_axis(values):
+    # Every validated int/float is an exact dyadic rational. Scale each axis
+    # by its own power of two so the centered moments use integer arithmetic.
+    ratios = [v.as_integer_ratio() for v in values]
+    shift = max(d.bit_length() - 1 for _, d in ratios)
+    return [n << (shift - (d.bit_length() - 1)) for n, d in ratios], 1 << shift
+
+
 def _exact_paired_fit(x, y, method):
     # Rare large-offset or extreme-scale path: retain parsed numbers until final
     # rounding, including when mean(y) and slope * mean(x) nearly cancel.
     count = len(x)
-    sum_x = sum_y = sum_xx = sum_yy = sum_xy = 0
-    for a, b in zip(map(Fraction, x), map(Fraction, y)):
-        sum_x += a
-        sum_y += b
-        sum_xx += a * a
-        sum_yy += b * b
-        sum_xy += a * b
+    x_int, x_scale = _binary_integer_axis(x)
+    y_int, y_scale = _binary_integer_axis(y)
+    sum_x = sum(x_int)
+    sum_y = sum(y_int)
+    sum_xx = sum(a * a for a in x_int)
+    sum_yy = sum(b * b for b in y_int)
+    sum_xy = sum(a * b for a, b in zip(x_int, y_int))
     xx = count * sum_xx - sum_x * sum_x
     yy = count * sum_yy - sum_y * sum_y
     xy = count * sum_xy - sum_x * sum_y
-    ratio = xy * xy / (xx * yy)
+    ratio = Fraction(xy * xy, xx * yy)
     r_squared = float(ratio)
     if ratio and r_squared < math.ldexp(1.0, -1022):
         # The square can underflow even when the correlation is representable.
@@ -239,8 +247,9 @@ def _exact_paired_fit(x, y, method):
         r = math.sqrt(r_squared)
     result = {"pearson_r": -r if xy < 0 else r}
     if method == "linear_regression":
-        slope = xy / xx
-        result.update(slope=float(slope), intercept=float((sum_y - slope * sum_x) / count),
+        slope = Fraction(xy * x_scale, xx * y_scale)
+        intercept = Fraction(sum_y * xx - xy * sum_x, count * xx * y_scale)
+        result.update(slope=float(slope), intercept=float(intercept),
                       r_squared=r_squared)
     return result
 

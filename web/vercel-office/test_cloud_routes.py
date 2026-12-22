@@ -21,6 +21,35 @@ OWNER="11111111-1111-1111-1111-111111111111"
 SESSION="s"*43
 HASH=hashlib.sha256(SESSION.encode()).hexdigest()
 
+class CloudColdStart(unittest.TestCase):
+ def test_editorial_runtime_import_is_deferred_until_valid_execution(self):
+  # A separate process cannot inherit imports from other test modules.
+  script="""
+import importlib.util
+import sys
+spec=importlib.util.spec_from_file_location('gateway','api/cloud.py')
+cloud=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cloud)
+import editorial
+assert cloud.execute is editorial.execute
+assert 'langgraph.graph' not in sys.modules
+try:
+    cloud.execute({})
+except ValueError:
+    pass
+else:
+    raise AssertionError('Invalid input unexpectedly accepted')
+assert 'langgraph.graph' not in sys.modules
+source='Unique fixture source with sufficient text.'
+result=cloud.execute({'topic':'Offline test','sources':[{'title':'Fixture','text':source}]})
+assert 'langgraph.graph' in sys.modules
+assert result['evidence']==[{'source':'S1','quote':source}]
+assert result['status']=='awaiting_approval' and len(result['notes'])==12
+assert editorial.compiled_graph.cache_info().misses==1
+"""
+  result=subprocess.run([sys.executable,"-c",script],cwd=ROOT,capture_output=True,text=True,timeout=30)
+  self.assertEqual(result.returncode,0,result.stderr)
+
 class CloudRoutes(unittest.TestCase):
  def setUp(self):
   self.calls=[]

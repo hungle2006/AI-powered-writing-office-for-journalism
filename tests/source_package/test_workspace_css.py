@@ -1,5 +1,7 @@
 """The archived theme builder must keep serving standalone CSS snapshots."""
+from html.parser import HTMLParser
 from pathlib import Path
+import re
 import sys
 import unittest
 
@@ -8,7 +10,40 @@ sys.path.insert(0, str(ROOT / 'web' / 'galaxy-theme'))
 from workspace_css import flatten_workspace_css
 
 
+class WorkspacePreloads(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.styles = []
+        self.preloads = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag != 'link':
+            return
+        attrs = dict(attrs)
+        if attrs.get('rel') == 'stylesheet':
+            self.styles.append(attrs.get('href', ''))
+        if attrs.get('rel') == 'preload' and attrs.get('as') == 'style':
+            self.preloads.append(attrs.get('href', ''))
+
+
 class WorkspaceCSS(unittest.TestCase):
+    def test_workspace_preloads_match_import_urls_exactly(self):
+        public = ROOT / 'web' / 'vercel-office' / 'public'
+        for page, wrapper in [('agent.html', 'agent.css'),
+                              ('cloud.html', 'cloud-workspace.css')]:
+            with self.subTest(page=page):
+                links = WorkspacePreloads()
+                links.feed((public / page).read_text(encoding='utf-8'))
+                self.assertEqual(sum(href.split('?')[0] == './' + wrapper
+                                     for href in links.styles), 1)
+                imports = re.findall(r'@import "([^"]+)";',
+                                     (public / wrapper).read_text(encoding='utf-8'))
+                self.assertEqual(len(imports), 2)
+                for url in imports:
+                    matching = [href for href in links.preloads
+                                if href.split('?')[0] == url.split('?')[0]]
+                    self.assertEqual(matching, [url])
+
     def test_two_known_imports_preserve_the_original_cascade_order(self):
         files = {
             'agent-base.css?v=split-1': b'.panel{padding:8px}',
