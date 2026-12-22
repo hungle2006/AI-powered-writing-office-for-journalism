@@ -105,6 +105,9 @@ permission to add instances. Opening it makes no provider request.
   claim. The arXiv robots rules are at https://arxiv.org/robots.txt.
   See [Workers Free Browser Run limits](https://developers.cloudflare.com/browser-run/limits/).
 - Render Free serves the existing arXiv discovery route under exact query approval.
+  For a sleeping Free instance, the owner-initiated opt-in first makes one
+  tokenless `/healthz` readiness request. Only a ready response permits the
+  approved discovery POST; no recurring wake, background keepalive, or retry.
   Do not duplicate it or keep it awake artificially. Availability in the catalogue
   means configured for this owner, not warmed up or guaranteed to have quota.
   See [Render's Free service limits](https://render.com/docs/free).

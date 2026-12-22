@@ -53,9 +53,12 @@ class RenderSearchTest(unittest.TestCase):
             run.assert_called_once_with("arxiv abstract", NORMAL + [RENDER], 3, ENV)
 
     def test_fixed_destination_exact_public_payload_only(self):
-        with patch.object(search, "get_raw", return_value=(json.dumps(RECEIPT).encode(), None)) as raw:
+        with patch.object(search, "get_raw", side_effect=[(b'{"ready":true}',None),(json.dumps(RECEIPT).encode(), None)]) as raw:
             result = search.search("truy xuất", NORMAL + [RENDER], 3, ENV, direct)
-        raw.assert_called_once()
+        self.assertEqual(raw.call_count,2)
+        pre=raw.call_args_list[0]
+        self.assertEqual(pre.args[0],search.RENDER_HEALTH)
+        self.assertNotIn("Authorization",pre.args[1]);self.assertNotIn("render_body",pre.kwargs)
         args, kwargs = raw.call_args
         self.assertEqual(args[0], search.RENDER_DISCOVERY)
         self.assertEqual(json.loads(kwargs["render_body"]), {"query": "truy xuất"})
@@ -71,7 +74,18 @@ class RenderSearchTest(unittest.TestCase):
         with patch.object(search, "get_raw", side_effect=search.Unavailable("http_503")) as raw:
             result = search.search("arxiv abstract", NORMAL + [RENDER], 3, ENV, direct)
             raw.assert_called_once()
-        self.assertEqual([row["status"] for row in result["providers"]], ["ok"] * 3 + ["http_503"])
+        self.assertEqual([row["status"] for row in result["providers"]], ["ok"] * 3 + ["render_not_ready"])
+
+    def test_health_nonready_and_failed_query_never_retry(self):
+        for body in (b'{"ready":false}',b'{"ready":1}',b'{"ready":true,"extra":0}',b'not json'):
+            with patch.object(search,"get_raw",return_value=(body,None)) as raw:
+                with self.assertRaises(search.Unavailable) as error:search.get_render_results("public",ENV)
+                self.assertEqual(error.exception.code,"render_not_ready")
+                raw.assert_called_once()
+        with patch.object(search,"get_raw",side_effect=[(b'{"ready":true}',None),search.Unavailable("http_502")]) as raw:
+            with self.assertRaises(search.Unavailable) as error:search.get_render_results("public",ENV)
+            self.assertEqual(error.exception.code,"http_502")
+            self.assertEqual(raw.call_count,2)
 
     def test_receipt_and_arxiv_url_contract(self):
         for invalid in (RECEIPT | {"verification": "verified"}, RECEIPT | {"engine": "other"},

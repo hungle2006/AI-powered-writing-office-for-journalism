@@ -20,6 +20,7 @@ from scientific_search import europepmc_rows
 MAX_BYTES=512_000
 RENDER_PROVIDER="searxng_render"
 RENDER_DISCOVERY="https://ai-writing-office-searxng-pilot.onrender.com/v1/discovery"
+RENDER_HEALTH="https://ai-writing-office-searxng-pilot.onrender.com/healthz"
 RENDER_TOKEN=re.compile(r"[0-9a-f]{64}")
 RENDER_ARTICLE=re.compile(r"https://arxiv\.org/abs/(?:[0-9]{4}\.[0-9]{4,5}|[a-z-]+(?:\.[A-Za-z]{2})?/[0-9]{7})(?:v[1-9][0-9]*)?")
 
@@ -151,7 +152,7 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             except BaseException:sock.close();raise
     timeout=(doaj_idle_timeout() if doaj_discovery else
              EUROPE_PMC_SEARCH_IDLE_SECONDS if europe_pmc_discovery else
-             75 if render_body is not None else 5)
+             75 if render_body is not None or url==RENDER_HEALTH else 5)
     conn=Pinned(p.hostname,443,timeout=timeout,context=ssl.create_default_context())
     try:
         try:
@@ -194,6 +195,15 @@ def get_json(url,headers):
 def get_render_results(query,env):
     if not render_enabled(env):
         raise ValueError("Render search is not configured")
+    # A Free instance may sleep. Only wake it when the owner explicitly opts
+    # into this provider; never run an automatic warm-up or send a second query.
+    try:
+        health=get_raw(RENDER_HEALTH,{"Accept":"application/json","Accept-Encoding":"identity"},limit=128)[0]
+        ready=json.loads(health)
+        if not isinstance(ready,dict) or set(ready)!={"ready"} or ready["ready"] is not True:
+            raise ValueError("Render not ready")
+    except (Unavailable,OSError,ValueError,TypeError,RecursionError,http.client.HTTPException):
+        raise Unavailable("render_not_ready") from None
     body=json.dumps({"query":query.strip()},ensure_ascii=False,separators=(",",":")).encode("utf-8")
     headers={"Authorization":"Bearer "+env["OFFICE_LIVE_RENDER_SEARCH_TOKEN"],
              "Content-Type":"application/json","Accept":"application/json","Accept-Encoding":"identity"}
