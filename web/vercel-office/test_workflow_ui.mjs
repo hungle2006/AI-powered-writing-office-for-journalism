@@ -5,21 +5,22 @@ import {taskWaitNotice,TASK_WAIT_NOTICE_SECONDS} from './public/ai-task-shared.m
 const src=(await readFile(new URL('./public/workflow-ui.mjs',import.meta.url),'utf8')).replace("import {taskWaitNotice} from './ai-task-shared.mjs?v=4';",'');
 const html=await readFile(new URL('./public/agent.html',import.meta.url),'utf8');
 const agentSrc=await readFile(new URL('./public/agent.mjs',import.meta.url),'utf8');
-const ids=['workflow-lossless-row','workflow-lossless','workflow-science-record','workflow-science-load','workflow-science-project','workflow-science-operation','workflow-science-query','workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-progress-box','workflow-progress-text','workflow-progress','workflow-run-consent','workflow-next','workflow-preview','workflow-input','decision-local','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-consent','decision-center','decision-summary','decision-plan','decision-warnings','decision-audit','decision-save','decision-history','decision-history-list','decision-single','decision-reasoning','decision-reasoning-consent','decision-review','decision-review-label','decision-auto','decision-apply'];
+const ids=['workflow-lossless-row','workflow-lossless','workflow-science-record','workflow-science-load','workflow-science-project','workflow-science-operation','workflow-science-query','workflow-panel','workflow-status','workflow-refresh','workflow-goal','workflow-short','workflow-full','workflow-roles','workflow-cost','workflow-consent','workflow-create','workflow-list','workflow-stages','workflow-progress-box','workflow-progress-text','workflow-progress','workflow-run-consent','workflow-next','workflow-preview','workflow-input','decision-local','decision-status','decision-clef','decision-clef-consent','decision-modal','decision-modal-resume','decision-modal-consent','decision-center','decision-summary','decision-plan','decision-warnings','decision-audit','decision-save','decision-history','decision-history-list','decision-single','decision-reasoning','decision-reasoning-consent','decision-review','decision-review-label','decision-auto','decision-apply'];
 const roles=['atlas','sofia','leo','noah','oliver','kai','mia','eva','emma','luna','hugo','iris'];
 const owner='fixture-owner',wid='cccccccc-1111-1111-1111-111111111111';
-function fixture({failure=false,stored=false,disabled=false,clefEnabled=false,clefStatus,modalEnabled=false,modalConfigured=false,decisionOwnerChanged=false,interruption=null,cohereSlot=null,cohereTaskAllowed,providers=["Groq"],testProviders=["Groq","Cohere"],scheduleNotice=taskWaitNotice,delayedStage=null,storedDecision=null,intelligenceResult=null,compactContext=false}={}){
+function fixture({failure=false,stored=false,disabled=false,clefEnabled=false,clefStatus,modalEnabled=false,modalConfigured=false,modalPending=false,modalPollResults=[],decisionOwnerChanged=false,interruption=null,cohereSlot=null,cohereTaskAllowed,providers=["Groq"],testProviders=["Groq","Cohere"],scheduleNotice=taskWaitNotice,delayedStage=null,storedDecision=null,intelligenceResult=null,compactContext=false}={}){
  const make=(tag='')=>({tag,children:[],events:{},dataset:{},value:'',checked:false,disabled:false,hidden:false,textContent:'',addEventListener(k,f){this.events[k]=f},setAttribute(k,v){this[k]=v},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c.flatMap(x=>x.tag==='fragment'?x.children:[x])},add(x){this.children.push(x)},get options(){return this.children}});
  const n=Object.fromEntries(ids.map(id=>[id,make()])),calls=[],events={};
  const slot=role=>({provider:'Groq',model:'fixture',connection:'vault-'+role+'-primary',has_key:true,approved_until:Math.floor(Date.now()/1000)+3600});
  const stage=role=>({role,request_id:'stage-'+role,status:'pending',has_draft:false,decision:null,primary:slot(role),fallback:null,auto:false,revision:1});
- let dispatched=false,decisionDispatched=false;
+ let dispatched=false,decisionDispatched=false,pollIndex=0;
  let workflow=stored?{workflow_id:wid,goal:'saved',stages:[{...stage('atlas'),status:'completed',has_draft:true,decision:storedDecision},stage('mia')]}:null;
  const fetch=async(url,opts)=>{const d=JSON.parse(opts.body);calls.push(d);let r;
   if(d.action==='ai_account_workflow_list')r={enabled:!disabled,owner_id:owner,compact_context:compactContext,workflows:workflow?[workflow]:[]};
   else if(d.action==='ai_account_vault_list')r={enabled:true,owner_id:owner,providers,testProviders,roles:roles.map(role=>({role,primary:role==="mia"&&cohereSlot==="primary"?{...slot(role),provider:"Cohere",task_allowed:cohereTaskAllowed}:slot(role),revision:1,auto:role==="mia"&&cohereSlot==="fallback",fallback:role==="mia"&&cohereSlot==="fallback"?{...slot(role),provider:"Cohere",connection:"vault-mia-fallback"}:null}))};
-  else if(d.action==='ai_account_decision_status')r={localEnabled:true,semanticEnabled:true,protocol:'office.p11.v2',clefEnabled,clefStatus,modalEnabled,modalConfigured};
-  else if(d.action==='ai_account_decision'){assert.equal(opts.signal,undefined);decisionDispatched=true;r={status:'ready',source:d.engine,advisory:true,roles:['atlas','mia','emma'],...(intelligenceResult?{intelligence:intelligenceResult}:{})}}
+  else if(d.action==='ai_account_decision_status')r={localEnabled:true,semanticEnabled:true,protocol:'office.p11.v2',clefEnabled,clefStatus,modalEnabled,modalConfigured,modalPending};
+  else if(d.action==='ai_account_decision'){assert.equal(opts.signal,undefined);decisionDispatched=true;r=d.engine==='modal'&&modalPollResults.length?{status:'pending',source:'modal',advisory:true}:{status:'ready',source:d.engine,advisory:true,roles:['atlas','mia','emma'],...(intelligenceResult?{intelligence:intelligenceResult}:{})}}
+  else if(d.action==='ai_account_decision_poll'){assert.equal(opts.signal,undefined);r=modalPollResults[pollIndex++]||{status:'ready',source:'modal',advisory:true,roles:['atlas','mia','emma']}}
   else if(d.action==='list')r={projects:[{id:'project-fixture',topic:'Research',revision:2}]};
   else if(d.action==='get')r={project:{id:'project-fixture',revision:2,scientific_records:[{record_id:'record-fixture',operation:'statistics',project_revision:1}]}};
   else if(d.action==='status')r={user:{id:(dispatched&&interruption==='account_changed')||(decisionDispatched&&decisionOwnerChanged)?'another-owner':owner}};
@@ -276,4 +277,20 @@ test('lossless handoff is opt-in and mode changes revoke the exact preview',asyn
  await authorize(n);
  assert.equal(calls.filter(x=>x.action==='ai_account_workflow_preview').at(-1).context_mode,'lossless');
  assert.equal(calls.find(x=>x.action==='ai_account_workflow_step').context_mode,'lossless');
+});
+
+
+test('Modal asynchronous decision sends once and only reads the pending result',async()=>{
+ const {n,calls}=fixture({modalEnabled:true,modalConfigured:true,modalPollResults:[{status:'pending',source:'modal',advisory:true},{status:'ready',source:'modal',advisory:true,roles:['atlas','mia','emma']}]});
+ await n['workflow-refresh'].onclick();n['workflow-goal'].value='fixture';n['workflow-goal'].oninput();n['decision-modal-consent'].checked=true;n['decision-modal-consent'].onchange();
+ await n['decision-modal'].onclick();const requests=calls.filter(d=>d.action==='ai_account_decision'||d.action==='ai_account_decision_poll');
+ assert.deepEqual(requests.map(d=>d.action),['ai_account_decision','ai_account_decision_poll','ai_account_decision_poll']);assert.equal(requests[0].modal_async,true);
+ assert.ok(requests.slice(1).every(d=>d.goal==='fixture'&&d.expected_owner===owner&&!d.modal_consent&&!d.request_id));
+ assert.equal(n['decision-modal-resume'].hidden,true);assert.equal(n['workflow-create'].disabled,true);
+});
+test('Reload pending Modal receipt offers read-only resume, never a new decision',async()=>{
+ const {n,calls}=fixture({modalEnabled:true,modalPending:true,modalConfigured:true,modalPollResults:[{status:'ready',source:'modal',advisory:true,roles:['atlas','mia','emma']}]});
+ await n['workflow-refresh'].onclick();n['workflow-goal'].value='fixture';n['workflow-goal'].oninput();
+ assert.equal(n['decision-modal-resume'].hidden,false);assert.equal(n['decision-modal-resume'].disabled,false);assert.equal(n['decision-modal'].disabled,true);
+ await n['decision-modal-resume'].onclick();assert.equal(calls.filter(d=>d.action==='ai_account_decision').length,0);assert.equal(calls.filter(d=>d.action==='ai_account_decision_poll').length,1);
 });

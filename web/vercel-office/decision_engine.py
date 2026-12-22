@@ -6,6 +6,7 @@ from decision_questions import PROTOCOL
 import decision_intelligence
 import atlas_cloud
 import modal_decision
+import modal_async
 # Owner-directed operational hold. Re-enable only in a reviewed release.
 MODAL_MAINTENANCE = True
 PRESETS={
@@ -83,7 +84,16 @@ def dispatch(d,owner,token,bridge,env,clock,account):
     store_enabled=isinstance(probe.get("decisions"),list)
    except Exception as error:
     if getattr(error,"status",None) in (401,403):raise
-  return {**result,"intelligenceVersion":decision_intelligence.VERSION,"protocol":PROTOCOL,"semanticEnabled":env.get("OFFICE_DECISION_SEMANTIC_ENABLED")=="1","storeEnabled":store_enabled}
+  return {**result,"intelligenceVersion":decision_intelligence.VERSION,"protocol":PROTOCOL,"semanticEnabled":env.get("OFFICE_DECISION_SEMANTIC_ENABLED")=="1","storeEnabled":store_enabled,"modalPending":modal_async.pending(d.get("_modal_ticket",""),env,owner,int(clock()))}
+ if d.get("action")=="ai_account_decision_poll":
+  if d.get("expected_owner")!=owner:raise account.Problem(409,"Tài khoản đã thay đổi")
+  goal=d.get("goal")
+  if not isinstance(goal,str) or not goal.strip() or len(goal.encode("utf-16-le"))//2>1500:raise account.Problem(400,"Nhập lại mục tiêu ban đầu")
+  goal=goal.strip()
+  result,ctx,created=modal_async.poll(d,goal,owner,token,bridge,env,clock,account,PRESETS,maintenance=MODAL_MAINTENANCE)
+  if result.get("status")=="pending":return result
+  # Elapsed time includes the previous invocations, not just this result read.
+  return _project_result(result,ctx,goal,owner,token,bridge,env,clock,account,time.perf_counter()-max(0,int(clock())-created))
  # Validate before any history lookup or reservation.
  if d.get("expected_owner")!=owner:raise account.Problem(409,"Tài khoản đã thay đổi")
  goal=d.get("goal")
@@ -97,9 +107,13 @@ def dispatch(d,owner,token,bridge,env,clock,account):
    raise account.Problem(503,"Modal Jeeves đang bảo trì; chỉ cho phép mẫu kiểm thử được duyệt.")
   # Pin every attempt and client to one durable reservation, never a new ID.
   d={**d,"request_id":commission,"save_decision":False,"allow_cache":False}
- from decision_store import store_context,finish
+ from decision_store import store_context
  if d["engine"]=="clef" and (d.get("clef_consent") is not True or d.get("free") is not True):raise account.Problem(400,"Cần xác nhận dữ liệu và Free Only cho Clef")
  if d["engine"]=="modal" and (d.get("modal_consent") is not True or d.get("free") is True):raise account.Problem(400,"Cần xác nhận riêng chi phí Modal")
+ if d["engine"]=="modal" and modal_async.pending(d.get("_modal_ticket",""),env,owner,int(clock())):
+  raise account.Problem(409,"Đã có lượt Jeeves đang chờ; chỉ lấy kết quả.")
+ if d.get("modal_async") is True and (d["engine"]!="modal" or d.get("protocol")!=PROTOCOL or env.get("OFFICE_DECISION_SEMANTIC_ENABLED")!="1"):
+  raise account.Problem(400,"Chế độ Jeeves bất đồng bộ không hợp lệ")
  if d["engine"]=="reasoning" and (d.get("reasoning_consent") is not True or d.get("free") is not True):raise account.Problem(400,"Cần xác nhận phân tích sâu Free Only")
  ctx=store_context(d,owner,token,bridge,env,clock,account)
  if ctx and ctx["reservation"].get("granted") is not True:
@@ -111,15 +125,27 @@ def dispatch(d,owner,token,bridge,env,clock,account):
   result=decision_intelligence.enrich(result,goal,owner,token,bridge,env,clock,account,started)
   result["intelligence"]["metrics"]["cache"]="scoped_local_hit_revalidated"
  else:
-  try:result=_dispatch(d,owner,token,bridge,env,clock,account)
+  try:
+   result=modal_async.start(d,goal,ctx,owner,token,bridge,env,clock,account,PRESETS,CRITERIA) if d.get("modal_async") is True else _dispatch(d,owner,token,bridge,env,clock,account)
   except Exception:
    if ctx:
     failed={"protocol":PROTOCOL,"version":decision_intelligence.VERSION,"decisionId":ctx["args"]["fingerprint"],"needsReview":True,"warnings":["Phân tích bị từ chối hoặc chưa xác minh được; không tự gọi lại."],"lifecycle":{"state":"failed","authority":"advisory_only"},"audit":{"source":d["engine"],"status":"failed","timestamp":int(clock())}}
     try:bridge("ai_decision_finish",**ctx["args"],state="failed",result=failed)
     except Exception:pass
    raise
-  if ctx:result["_project"]=ctx["args"]["project_id"]
-  result=decision_intelligence.enrich(result,goal,owner,token,bridge,env,clock,account,started)
+  if result.get("status")=="pending":return result
+  return _project_result(result,ctx,goal,owner,token,bridge,env,clock,account,started)
+ return _finish_projection(ctx,result,bridge)
+
+
+def _project_result(result,ctx,goal,owner,token,bridge,env,clock,account,started):
+ if ctx:result["_project"]=ctx["args"]["project_id"]
+ result=decision_intelligence.enrich(result,goal,owner,token,bridge,env,clock,account,started)
+ return _finish_projection(ctx,result,bridge)
+
+
+def _finish_projection(ctx,result,bridge):
+ from decision_store import finish
  result.pop("_project",None)
  if ctx:
   try:result=finish(ctx,result,bridge)
