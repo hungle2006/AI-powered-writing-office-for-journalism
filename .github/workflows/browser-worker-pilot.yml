@@ -43,3 +43,51 @@ jobs:
             docker logs "$cid"
             exit 1
           fi
+  lightweight-coordinator-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build lightweight image (no Chromium)
+        run: docker build --pull --file services/browser_worker/Dockerfile.coordinator --tag office-receipt-coordinator:ci services/browser_worker
+      - name: Smoke test the coordinator with strict memory and no network
+        shell: bash
+        run: |
+          set -euo pipefail
+          cid=$(docker run --detach --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --memory 128m --cpus 0.5 \
+            --env OFFICE_LAYOUT_RECEIPT_KEY=ci-only-invented-key-12345678901234 office-receipt-coordinator:ci)
+          trap 'docker rm --force "$cid" >/dev/null' EXIT
+          docker exec -i "$cid" python - <<'PY'
+          import json, urllib.request, urllib.error, time, os
+          url = "http://127.0.0.1:8080"
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen(url+"/health", timeout=2) as r:
+                      assert json.load(r) == {"ready": False, "busy": False,
+                          "role": "receipt-coordinator", "coordinator_ready": True}
+                  break
+              except OSError:
+                  time.sleep(1)
+          else:
+              raise SystemExit("Coordinator did not start")
+          receipt = {"schema": "office.browser.layout-smoke.v1", "rows": [
+              {"width": width, "horizontal_overflow": False,
+               "heading_visible": True, "button_visible": True}
+              for width in (390, 1280)], "network_used": False, "ai_calls": 0}
+          request = urllib.request.Request(url+"/validate-layout-receipt",
+              data=json.dumps(receipt).encode(), headers={"Content-Type": "application/json",
+              "Authorization": "Bearer "+os.environ["OFFICE_LAYOUT_RECEIPT_KEY"]})
+          with urllib.request.urlopen(request, timeout=5) as r:
+              assert json.load(r) == {"schema": receipt["schema"], "contract_valid": True,
+                                     "provenance_verified": False}
+          try:
+              urllib.request.urlopen(urllib.request.Request(url+"/browse", data=b"{}"), timeout=5)
+          except urllib.error.HTTPError as exc:
+              assert exc.code == 503
+          else:
+              raise SystemExit("Live browse must remain disabled")
+          print("PASS: coordinator validated receipt, no network, browser disabled")
+          PY

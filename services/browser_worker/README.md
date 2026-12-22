@@ -43,3 +43,27 @@ identity hash and time window; it is not a scheduled workload. Network is blocke
 the CPU function is private and scale-to-zero, and it renders only a fixed
 synthetic layout fixture. Deployment persists independently of credential rotation.
 It does not activate the Northflank live-browsing gate.
+
+## Northflank Free receipt coordinator (separate image)
+
+Use `Dockerfile.coordinator` for the existing 256 MB Northflank service instead
+of the Chromium image. Modal Worker 01 retains browser execution; Cloudflare
+retains its existing queue and checkpoints. Northflank validates the fixed
+synthetic layout receipt, without launching browsers, calling AI or Modal,
+accepting arbitrary documents, or storing job data.
+
+- `GET /healthz` checks the lightweight process. `GET /health` preserves
+  `ready:false` for live browsing and reports a separate `coordinator_ready`.
+- `POST /browse` stays disabled (503), regardless of environment.
+- `POST /validate-layout-receipt` accepts the exact fixed `office.browser.layout-smoke.v1`
+  receipt under dedicated bearer authentication (`OFFICE_LAYOUT_RECEIPT_KEY`, at
+  least 32 printable ASCII non-whitespace characters). Keep the key server-only;
+  absent key disables receipt validation. It rejects unknown fields, unexpected
+  results, and oversized bodies. Contract validation is not provenance or
+  proof of actual rendering. An authorized caller separately obtains a real
+  receipt from the private Modal function; no automated invocation is added.
+
+Build only the coordinator Dockerfile for Northflank, keep existing port 8080,
+use the current Free instance, and do not configure recurring calls. The
+original Dockerfile remains for isolated legacy/browser safeguards in CI.
+Rollback by returning to the previous build configuration with browsing disabled.

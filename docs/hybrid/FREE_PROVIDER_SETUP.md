@@ -114,8 +114,13 @@ permission to add instances. Opening it makes no provider request.
 - Modal Jeeves is an independently gated decision advisor; it is not a Free Only
   browser fallback. A compute credit is not a guarantee of no charges.
   See [Modal budgets](https://modal.com/docs/guide/budgets).
-- Northflank remains an unconnected browser pilot. Do not activate or add a
-  payment method from this workflow. See [Northflank's payment requirement](https://northflank.com/docs/v1/application/billing/pricing-on-northflank).
+- Northflank Free (256 MB) uses a separate lightweight receipt-coordinator
+  image (`services/browser_worker/Dockerfile.coordinator`) when commissioned.
+  It can validate the private Modal Worker 01 fixed offline layout receipt only;
+  Chromium remains on Modal and queue/checkpoints remain on Cloudflare. Live
+  browsing, customer data, automated dispatch, and any new paid resources stay
+  disabled. The coordinator has a dedicated server-only key and is not yet a
+  Harness route. See [the browser worker README](../../services/browser_worker/README.md).
 
 ## Fermyon receipt-only verification (owner Cloud workspace)
 
