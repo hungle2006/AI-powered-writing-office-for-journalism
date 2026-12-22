@@ -179,6 +179,23 @@ export async function dispatch(d,db,env,ctx){
     WHERE slot=1 AND owner_id=? AND nonce=? AND available_at>? RETURNING slot`,now+1,owner,d.nonce,now).first();
   return {released:!!row};
  }
+ if(action==='browser_run_arxiv_claim'||action==='browser_run_arxiv_finish'){
+  if(env.OFFICE_BROWSER_RUN_ARXIV_ENABLED!=='1')fail(503,'Chưa bật Browser Run');
+  if(d.expected_owner!==owner||!Object.keys(d).every(k=>['action','token_hash','expected_owner','nonce'].includes(k))
+      ||typeof d.nonce!=='string'||!(/^[0-9a-f]{32}$/).test(d.nonce))fail(409,'Yêu cầu Browser Run không hợp lệ');
+  if(action==='browser_run_arxiv_claim'){
+   const day=Math.floor(now/86400);
+   const row=await q(`INSERT INTO office_browser_run_arxiv_lease(slot,owner_id,nonce,available_at,utc_day,calls) VALUES(1,?,?,?,?,1)
+     ON CONFLICT(slot) DO UPDATE SET owner_id=excluded.owner_id,nonce=excluded.nonce,available_at=excluded.available_at,
+       utc_day=excluded.utc_day,calls=CASE WHEN utc_day=excluded.utc_day THEN calls+1 ELSE 1 END
+     WHERE office_browser_run_arxiv_lease.available_at<=? AND (office_browser_run_arxiv_lease.utc_day<>? OR office_browser_run_arxiv_lease.calls<20) RETURNING slot`,
+     owner,d.nonce,now+200,day,now,day).first();
+   return {claimed:!!row};
+  }
+  const row=await q(`UPDATE office_browser_run_arxiv_lease SET available_at=?
+    WHERE slot=1 AND owner_id=? AND nonce=? AND available_at>? RETURNING slot`,now+15,owner,d.nonce,now).first();
+  return {released:!!row};
+ }
  if(action==='research_runner_claim'){
   if(d.expected_owner!==owner||Object.keys(d).length!==3)fail(409,'Cần xác nhận đúng tài khoản runner');
   // Atomic per-owner cooldown; the only stored fields are owner and expiry.

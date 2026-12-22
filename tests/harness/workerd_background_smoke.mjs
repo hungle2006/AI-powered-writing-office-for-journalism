@@ -21,7 +21,7 @@ const names=['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql',
  'migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql',
  'migration-workflow-background.sql','migration-google-contract.sql','migration-ai-vault.sql',
  'migration-workflow-background-model.sql','migration-ai-provider-admission.sql','migration-research-runner-claims.sql',
- 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql','migration-ncbi-pmc-lease.sql'];
+ 'migration-research-runner-checkpoints.sql','migration-research-runner-cancel-intents.sql','migration-ncbi-pmc-lease.sql','migration-browser-run-arxiv.sql'];
 const statements=JSON.parse(execFileSync('python',['-c',`
 import json, sqlite3, sys
 from pathlib import Path
@@ -41,7 +41,7 @@ const owner=randomUUID(),other=randomUUID(),project=randomUUID(),wid=randomUUID(
 const key='a'.repeat(64);
 const env={OFFICE_HARNESS_ENABLED:'1',OFFICE_HARNESS_BACKGROUND_ENABLED:'1',
  OFFICE_GOOGLE_ALLOWED_EMAILS:email,OFFICE_HARNESS_WAKE_KEY:key,
- OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED:'1',OFFICE_NCBI_PMC_FULLTEXT_ENABLED:'1',OFFICE_AUTH_ENV:'preview',OFFICE_HMAC_KEY_V1:'b'.repeat(64)};
+ OFFICE_RESEARCH_RUNNER_JOURNAL_ENABLED:'1',OFFICE_NCBI_PMC_FULLTEXT_ENABLED:'1',OFFICE_BROWSER_RUN_ARXIV_ENABLED:'1',OFFICE_AUTH_ENV:'preview',OFFICE_HMAC_KEY_V1:'b'.repeat(64)};
 const deliveries=[];
 let rejectDelivery=false;
 const modules=Object.fromEntries(readdirSync(dir).filter(name=>name.endsWith('.mjs')&&!name.endsWith('.test.mjs'))
@@ -122,6 +122,19 @@ try{
  assert.deepEqual(await (await send(ncbi('claim',secondToken,losing))).json(),{claimed:true});
  assert.deepEqual(await (await send(ncbi('finish',ownerToken,winning))).json(),{released:false});
  console.log('PASS signed NCBI slot is held across sessions; stale releases cannot unlock it');
+ const browser=(mode,token_hash,nonce,expected_owner=owner)=>({action:'browser_run_arxiv_'+mode,token_hash,expected_owner,nonce});
+ const browserRace=await Promise.all([send(browser('claim',ownerToken,'3'.repeat(32))),send(browser('claim',secondToken,'4'.repeat(32)))]);
+ const browserResults=await Promise.all(browserRace.map(async r=>{assert.equal(r.status,200);return r.json()}));
+ assert.equal(browserResults.filter(x=>x.claimed).length,1);
+ const bw=browserResults[0].claimed?'3'.repeat(32):'4'.repeat(32);
+ const bl=browserResults[0].claimed?'4'.repeat(32):'3'.repeat(32);
+ assert.deepEqual(await (await send(browser('finish',secondToken,bl))).json(),{released:false});
+ assert.equal((await send(browser('finish',secondToken,bw,other))).status,409);
+ assert.deepEqual(await (await send(browser('finish',secondToken,bw))).json(),{released:true});
+ assert.equal((await send({...browser('claim',secondToken,bl),target:'no retention'})).status,409);
+ await q('UPDATE office_browser_run_arxiv_lease SET available_at=?,calls=20',now-1);
+ assert.deepEqual(await (await send(browser('claim',secondToken,bl))).json(),{claimed:false});
+ console.log('PASS Browser Run global lease, owner binding and daily cap');
  const journalData=(verb,token_hash=ownerToken,extra={})=>
   ({action:'research_runner_checkpoint_'+verb,token_hash,expected_owner:owner,...extra});
  const journalCall=async(verb,token_hash,extra,status=200)=>{

@@ -90,7 +90,19 @@ catalogue. It is not a live health check, quota meter, start/stop control, or
 permission to add instances. Opening it makes no provider request.
 
 - Keep the existing Cloudflare Worker and D1 as the queue and checkpoint store.
-  Browser Run is a separate capability and is not connected to this Harness.
+  Browser Run now has an optional owner-only Cloud public arXiv metadata route
+  (`arxiv-browser:1706.03762`). It is not connected to Harness, makes no AI calls,
+  and never substitutes for the local reader. It is disabled unless both
+  Vercel and the authenticated Cloudflare Worker set
+  `OFFICE_BROWSER_RUN_ARXIV_ENABLED=1`, the Worker applies
+  `migration-browser-run-arxiv.sql`, and Production stores the scoped
+  `OFFICE_BROWSER_RUN_ARXIV_KEY` as a sensitive variable.
+  Use only Browser Run Edit permission on the single Free account.
+  Exact identifier consent, fixed arXiv HTTPS path, JavaScript disabled,
+  single document request, current robots rules, minimum 15-second spacing,
+  and a durable global cap of 20 attempts per UTC day apply. Only article
+  title and identifier return; no text excerpt, retained content, or evidence
+  claim. The arXiv robots rules are at https://arxiv.org/robots.txt.
   See [Workers Free Browser Run limits](https://developers.cloudflare.com/browser-run/limits/).
 - Render Free serves the existing arXiv discovery route under exact query approval.
   Do not duplicate it or keep it awake artificially. Availability in the catalogue

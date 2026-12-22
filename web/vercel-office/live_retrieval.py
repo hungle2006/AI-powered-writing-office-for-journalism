@@ -69,7 +69,7 @@ class TextPage(HTMLParser):
         if self.in_title:self.titles.append(value)
         elif not self.skip:self.parts.append(value)
 
-def literal_robots_delay(raw,path):
+def literal_robots_delay(raw,path,*,max_delay=5):
     """RFC 9309 group and precedence handling for the supported literal subset.
 
     Return a bounded pause. A pattern can be ignored only if its literal
@@ -135,7 +135,7 @@ def literal_robots_delay(raw,path):
                 if not rate:raise Unavailable("robots_requires_review")
                 delay=max(delay,int(rate[2])/int(rate[1]))
     if best is not None and not best[1]:raise Unavailable("robots_denied")
-    if delay>5:raise Unavailable("crawl_delay_requires_review")
+    if delay>max_delay:raise Unavailable("crawl_delay_requires_review")
     return delay
 
 def checked_robots(url,raw_transport,sleep=time.sleep):
