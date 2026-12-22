@@ -25,7 +25,7 @@ const providerFailures={
   dns_unavailable:'không phân giải được tên miền',dns_denied:'địa chỉ không được phép',
   network_unavailable:'không kết nối được',tls_failed:'không thiết lập được kết nối bảo mật',
   invalid_response:'phản hồi không hợp lệ',http_429:'đang giới hạn truy cập',
-  http_401:'yêu cầu xác thực',http_403:'từ chối truy cập',http_503:'tạm thời không khả dụng',http_502:'nguồn arXiv chưa phản hồi hợp lệ'
+  http_401:'yêu cầu xác thực',http_403:'từ chối truy cập',http_503:'tạm thời không khả dụng',http_502:'nguồn arXiv chưa phản hồi hợp lệ',render_not_ready:'máy Free chưa sẵn sàng, chưa gửi truy vấn; có thể thử lại sau'
 };
 function liveDiscoveryStatus(providers,receipts,resultCount){
   let available=0;
