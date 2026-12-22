@@ -4,6 +4,14 @@ const {chromium}=await import('playwright-core');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
 const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;if(pathname.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'});res.end('{"error":"fixture"}');return}const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
+async function assertNoHeaderMask(page,label){
+ const overlay=await page.locator('header.office-global-header').evaluate(header=>{
+  const style=getComputedStyle(header,'::before');
+  return {position:style.position,content:style.content,display:style.display};
+ });
+ assert.ok(overlay.position!=='fixed'||overlay.content==='none'||overlay.display==='none',
+  label+' must not paint a viewport-wide fixed mask above the floating header '+JSON.stringify(overlay));
+}
 const routes=[['/index.html#dashboard','.welcome-card'],['/index.html#writing','.prepare-pane'],['/agent.html','.agent-access-card'],['/ai-settings.html','.settings-people'],['/cloud.html','.cloud-entry'],['/hybrid.html','#desk-files'],['/downloads.html','.auth-card'],['/devices.html','.layout>section'],['/evidence-review.html','.layout>section']];
 try{
  browser=await chromium.launch({...(process.env.OFFICE_BROWSER_PATH?{executablePath:process.env.OFFICE_BROWSER_PATH}:{channel:'msedge'}),headless:true});
@@ -46,6 +54,16 @@ try{
    assert.ok(actual.palette,path);assert.match(actual.body,/linear-gradient/,path);assert.doesNotMatch(actual.body,/radial-gradient/,path+' no page-level radial halo');if(path==='/agent.html')assert.equal(actual.background,'none',path+' flat sign-in card: no card inside a card');else assert.match(actual.background,/gradient/,path+' '+selector);
    assert.equal(actual.animation,'none',path+' background animation');assert.equal(actual.overflow,false,path+' horizontal overflow');
    console.log('PALETTE PASS '+JSON.stringify({path,viewport:viewport.width,...actual}));
+   await assertNoHeaderMask(page,path+' @'+viewport.width);
+   if(path==='/index.html#dashboard'){
+    for(const id of ['writing-tab','office-tab','dashboard-tab']){
+     const tab=page.locator('#'+id);
+     await tab.click();
+     assert.equal(await tab.getAttribute('aria-pressed'),'true',id+' selected');
+     await assertNoHeaderMask(page,id+' @'+viewport.width);
+     assert.match(await page.evaluate(()=>getComputedStyle(document.body).backgroundImage),/linear-gradient/,id+' preserves body gradient');
+    }
+   }
    if(path==='/ai-settings.html'){
     const disclosure=page.locator('#vault-details > summary');
     await disclosure.waitFor({state:'visible'});
@@ -132,6 +150,8 @@ try{
     console.log('PROVIDER PICKER PASS '+JSON.stringify({id,scheme,viewport:viewport.width,...a}));
    }
   }
+  await page.goto(origin+'/harness.html',{waitUntil:'load'});
+  await assertNoHeaderMask(page,'/harness.html @'+viewport.width);
   await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
