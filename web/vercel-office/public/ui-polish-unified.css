@@ -188,6 +188,13 @@ html body.agent-studio #task-list button>strong{
 }
 html body.agent-studio #quota:empty{display:none}
 
+/* Settings inherits a legacy opaque HTML canvas from glassy-studio.css.
+   The header's top margin collapses with body; fill only that exposed canvas
+   using the genuine editorial-palette gradient's first stop. */
+html:has(> body.settings-studio.studio-shell-v2[data-office-palette="settings"]){
+  background:#121b2e!important;
+}
+
 /* Preserve the overview canvas without replacing the page gradient. */
 html:has(> body.editorial-studio.studio-shell-v2[data-office-palette="office"][data-v24-view="dashboard"]){
   background:#0d1526!important;
