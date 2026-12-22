@@ -45,6 +45,7 @@ jobs:
       - run: python -m unittest discover -s web/vercel-office -p test_atlas_cloud.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_device_gateway.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_cloud_routes.py -v
+      - run: python -m unittest discover -s web/vercel-office -p test_office_diagnostics.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_runtime.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_stats_review.py -v
       - run: python -m unittest discover -s web/vercel-office -p test_scientific_knowledge.py -v

@@ -15,6 +15,7 @@ from search_gateway import ncbi_lease
 import decision_engine
 import harness_render
 from ncbi_pmc_oai import FLAG as NCBI_FLAG
+from office_diagnostics import log_failure
 import harness_assisted
 import harness_batch
 import harness_learning
@@ -91,6 +92,7 @@ def execute_background_model(owner,candidate,preview,scoped,env,clock,account,ad
  except (EngineProblem,account.Problem) as e:
   state='failed' if e.status in (400,403,404,413,422) else 'retryable_error';error='http_'+str(e.status);result['error']=error
  except Exception:
+  log_failure('harness_background_outcome_unknown')
   error='outcome_unknown';result['error']=error
  if preview.get('context_metrics') is not None:
   result['diagnostic']={**(result.get('diagnostic') or {}),'context_metrics':preview['context_metrics']}
@@ -98,7 +100,9 @@ def execute_background_model(owner,candidate,preview,scoped,env,clock,account,ad
   finished=scoped('ai_workflow_runtime_finish',token_hash=None,workflow_id=candidate['workflow_id'],
                   task_id=candidate['task_id'],lease=lease,state=state,result=result,error_code=error)
  except Exception:finished=None
- return {'status':recorded_checkpoint_state(finished,state) or 'held','dispatched':True}
+ checkpoint_state=recorded_checkpoint_state(finished,state)
+ if checkpoint_state is None:log_failure('harness_background_checkpoint_unconfirmed')
+ return {'status':checkpoint_state or 'held','dispatched':True}
 
 def execute_background(owner,candidate,scoped_bridge,env,clock,account,adapter=None):
  """Run one candidate using a trusted owner-scoped capability, never a session."""

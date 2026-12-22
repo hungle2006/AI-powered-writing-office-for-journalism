@@ -16,6 +16,7 @@ from harness_checkpoint import (model_checkpoint,project_snapshot,recorded_check
 from harness_contract import (BACKGROUND_FLAG,BACKGROUND_PROTOCOL,PHASE,ROLE_PHASE,SCHEMA,
     digest,encoded,fingerprint_valid,parameters,require)
 from ncbi_pmc_oai import FLAG as NCBI_FLAG
+from office_diagnostics import log_failure
 from scientific_runtime import EngineProblem,validate_knowledge_source_ids
 from search_gateway import Problem as SearchProblem
 from token_policy import ASSISTED_INPUT_BYTES,ASSISTED_OUTPUT_TOKENS
@@ -278,6 +279,7 @@ def execute_step(action,d,wid,owner,token,bridge,env,clock,adapter,account,*,
  except (EngineProblem,account.Problem,SearchProblem) as e:
   state='failed' if e.status in (400,403,404,413,422) else 'retryable_error';error='http_'+str(e.status);result['error']=error
  except Exception:
+  log_failure('harness_step_outcome_unknown')
   error='outcome_unknown';result['error']=error
  if advising:
   result['diagnostic']={**(result.get('diagnostic') or {}),'tool_advice':{'schema':advice.SCHEMA,'allowed_tools':advice_choices}}
@@ -290,5 +292,6 @@ def execute_step(action,d,wid,owner,token,bridge,env,clock,adapter,account,*,
  except Exception:finished=None
  checkpoint_state=recorded_checkpoint_state(finished,state)
  if checkpoint_state is None:
+  log_failure('harness_step_checkpoint_unconfirmed')
   return {'status':'held','dispatched':True,'message':'Checkpoint chưa xác minh. Đọc lại nhiệm vụ; không tự gửi lại.'}
  return {'status':checkpoint_state,'dispatched':True,**({} if background else call('ai_workflow_runtime_get',workflow_id=wid))}

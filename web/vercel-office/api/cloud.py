@@ -15,6 +15,7 @@ import cloud_oauth
 from cloud_oauth import (PUBLIC_ORIGIN,REDIRECT_URI,PUBLIC_HOST,PREVIEW_HOST,OAUTH_COOKIE,
     production_deployment_host,google_client_ready,b64url,cookie_value,oauth_redirect)
 from cloud_request import Problem,strict_json,read_json_post
+from office_diagnostics import log_failure,request_diagnostics
 from editorial import execute
 from worker_transport import WORKER_POOL, WorkerUnavailable, legacy_post
 from account_ai import dispatch_account, owner_for, Problem as AccountProblem
@@ -241,6 +242,7 @@ class handler(BaseHTTPRequestHandler):
   self.log_message('"%s %s %s" %s %s',self.command,self.path.split('?',1)[0],self.request_version,str(code),str(size))
  def set_session(self,v):self.cookies.append(f"{COOKIE}={v}; Path=/api/cloud; Max-Age=604800; Secure; HttpOnly; SameSite=Strict")
  def clear_session(self):self.cookies.append(f"{COOKIE}=; Path=/api/cloud; Max-Age=0; Secure; HttpOnly; SameSite=Strict")
+ @request_diagnostics
  def do_GET(self):
   identity.set(self.headers.get('x-vercel-oidc-token','') or os.getenv('VERCEL_OIDC_TOKEN',''))
   self.cookies=[]
@@ -258,12 +260,14 @@ class handler(BaseHTTPRequestHandler):
    except Problem as e:
     oauth_redirect(self,"/cloud.html?auth_error="+("denied" if e.status==403 else "unavailable"),clear=True)
    except Exception:
+    log_failure("cloud_oauth_unavailable")
     oauth_redirect(self,"/cloud.html?auth_error=unavailable",clear=True)
    return
   try:
    r=bridge("health");r={**r,"vaultEnabled":os.getenv("OFFICE_AI_VAULT_ENABLED")=="1"};status=200
   except Problem as e:r={"configured":False,"error":e.message};status=e.status
   raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.end_headers();self.wfile.write(raw)
+ @request_diagnostics
  def do_POST(self):
   if self.headers.get_all("X-Office-Wake-Signature") or self.headers.get_all("X-Office-Wake-Time"):
    return self.background_wake()
@@ -282,7 +286,9 @@ class handler(BaseHTTPRequestHandler):
    else:result=dispatch(self,d)
   except Problem as e:status=e.status;result={"error":e.message}
   except (ValueError,TypeError,RecursionError):status=400;result={"error":"Dữ liệu không hợp lệ"}
-  except Exception:status=500;result={"error":"Không hoàn tất thao tác"}
+  except Exception:
+   log_failure("cloud_post_failed")
+   status=500;result={"error":"Không hoàn tất thao tác"}
   raw=json.dumps(result,ensure_ascii=False).encode()
   self.send_response(status);self.send_header("Content-Type","application/json; charset=utf-8");self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff")
   if status==200 and timing is not None:self.send_header("Server-Timing",timing.header())
@@ -318,6 +324,7 @@ class handler(BaseHTTPRequestHandler):
   except (ValueError,TypeError,RecursionError):
    status=400;outcome={"error":"Background wake rejected"}
   except Exception:
+   log_failure("cloud_wake_unconfirmed")
    status=503;outcome={"error":"Background wake not confirmed"}
   raw=json.dumps(outcome).encode("utf-8")
   self.send_response(status);self.send_header("Content-Type","application/json")

@@ -12,6 +12,21 @@ Development-only [benchmarks](../../scripts/benchmarks/README.md) live outside t
 deployment root. No route, asset path, provider policy, or database schema is
 changed by this source layout.
 
+## Tracing an unconfirmed operation
+
+Search the Vercel function logs for `office_failure`. Each event has a fixed
+`error_code`, `module`, `function` and `stage`; events within one Cloud request
+share a server-generated `trace_id` and include elapsed milliseconds. For
+example, `harness_step_checkpoint_unconfirmed` identifies a missing durable
+receipt, not authority to replay the step. `search_ncbi_release_unconfirmed`
+means the lease remains bounded by its existing expiry. Expected user input
+rejections use the existing HTTP response, not an added diagnostic event.
+
+These logs exclude prompts, drafts, request bodies, identity and credentials,
+provider replies, and raw exception messages. They do not change API responses,
+authorization, or retry policy. Incomplete results still require a checkpoint
+read or the existing human review.
+
 ---
 
 # Native Search Harness · 2026-12-11

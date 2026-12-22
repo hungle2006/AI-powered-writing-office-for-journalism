@@ -6,6 +6,7 @@ import workflow_account
 import decision_engine
 import live_ai
 from harness_performance import span
+from office_diagnostics import log_failure
 from provider_policy import LEGACY,POLICY_KEYS,enabled_providers,test_providers,valid_model,task_model_allowed
 class Problem(Exception):
  def __init__(self,status,message):super().__init__(message);self.status=status
@@ -247,11 +248,12 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    linked=bridge("ai_decision_bind_task",**decision_link,task_request_id=req)
    if linked.get("bound") is not True:raise ValueError("unconfirmed binding")
   except Exception:
+   log_failure("account_decision_bind_unconfirmed")
    recorded=False
    try:
     terminal=bridge("ai_task_finish" if persist else "ai_quota_finish",**args,status="paused")
     recorded=terminal.get("status")=="paused"
-   except Exception:pass
+   except Exception:log_failure("account_decision_pause_unconfirmed")
    return {"status":"paused" if recorded else "review","request_id":req,"recorded":recorded,"message":"Chưa xác nhận liên kết quyết định; chưa gọi model. Kiểm tra trạng thái trước khi tiếp tục."}
  step_deadline=time.monotonic()+live_ai.STEP_PROVIDER_BUDGET_SECONDS if mode=="task" else None
  # Never replay an ambiguous upstream failure. Only an explicit 429 can fall back.
@@ -304,13 +306,16 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
                      role=role,mode=mode,vault_revision=vault_revision,connection=slot[2],
                      reserved_tokens=reserved,system_prompt_utf8_bytes=system_bytes,max_output_tokens=output)
    except Exception:
+    log_failure("account_admission_unconfirmed")
     raise live_ai.Problem(409,"Chưa xác nhận hạn mức provider; không gửi hoặc tự phát lại yêu cầu",{"code":"provider_admission_held","http_status":None,"provider_dispatched":False}) from None
    if not isinstance(admission,dict) or admission.get("granted") is not True:
     raise live_ai.Problem(409,"Hạn mức provider đã hết hoặc lần gọi đã được ghi nhận; không tự phát lại",{"code":"provider_admission_held","http_status":None,"provider_dispatched":False})
   def checkpoint(text):
    # Only user-opted saved tasks may write response text to Cloud.
    try:bridge("ai_task_checkpoint",**args,draft=text,provider=slot[0],model=slot[1])
-   except Exception:pass # Final fenced write may still succeed; never retry inference.
+   except Exception:
+    # Final fenced write may still succeed; never retry inference.
+    log_failure("account_partial_checkpoint_failed")
   try:
    with span("provider_adapter"):
     if adapter is live_ai.call_provider:
@@ -330,6 +335,7 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
   if isinstance(result.get("diagnostic"),dict) and result["diagnostic"] not in diagnostics:diagnostics.append(result["diagnostic"])
   if diagnostics:print("office_ai_diagnostic "+json.dumps({"request_id":req,"status":terminal,"attempts":diagnostics},ensure_ascii=True,separators=(",",":")),flush=True)
  except Exception:
+  log_failure("account_provider_outcome_unknown")
   result={"status":"review","message":"Không xác định được kết quả; không tự gửi lại"};terminal="review"
  try:
   with span("provider_ledger"):
@@ -341,5 +347,6 @@ def dispatch_account(d,token,bridge,env=os.environ,clock=time.time,adapter=live_
    else:finished=bridge("ai_test_finish" if separate_test else "ai_quota_finish",**args,status=terminal)
   if not isinstance(finished,dict) or finished.get("status")!=terminal:raise RuntimeError("Unconfirmed ledger finish")
  except Exception:
+  log_failure("account_ledger_unconfirmed")
   return {"status":"review","request_id":req,"recorded":False,"message":"Chưa xác nhận ghi nhận kết quả. Có thể kiểm tra trạng thái hoặc chủ động gửi yêu cầu mới.",**({"diagnostic":result["diagnostic"]} if isinstance(result.get("diagnostic"),dict) else {}),**({"partial_text":result["partial_text"]} if isinstance(result.get("partial_text"),str) else {})}
  return {**result,"status":terminal,"request_id":req,"recorded":True}
