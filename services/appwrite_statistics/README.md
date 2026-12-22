@@ -15,8 +15,13 @@ POST `/` with JSON `schema: "office.statistics.worker.v1"`,
 standard deviation. Invalid requests get a generic 400, without raw input logs.
 
 The private pilot was deployed and exercised using synthetic values on 2026-12-22.
-It is **not** connected to Harness and is not a live statistics provider for
-user data. An explicit preview/consent flow and free-plan verification are
-required before any external data transfer; do not silently replace local statistics.
+The Cloud scientific panel includes an optional, owner-only descriptive statistics
+comparison. It remains hidden unless the production environment contains
+`OFFICE_APPWRITE_STATS_ENDPOINT=https://sgp.cloud.appwrite.io/v1/functions/office-statistics-pilot/executions`
+and a sensitive `OFFICE_APPWRITE_STATS_KEY` with only Appwrite's
+`executions.write` scope. Review and consent to the exact numeric sample and
+destination before execution. Use only non-sensitive samples: the provider
+may retain execution records. Results must match the local calculation exactly;
+no automatic calls, retries, or replacement of local results. Not connected to Harness.
 
 Offline test: `python3 -m unittest discover -s services/appwrite_statistics`.

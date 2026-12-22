@@ -120,6 +120,7 @@ def dispatch(h,d):
   try:
    from scientific_runtime import doaj_enabled
    from fermyon_gateway import available as fermyon_ready
+   from appwrite_gateway import available as appwrite_ready
    from scientific_fulltext import enabled as fulltext_enabled
    from ncbi_pmc_oai import FLAG as ncbi_flag
    state=bridge("status",token_hash=t)
@@ -128,7 +129,7 @@ def dispatch(h,d):
    if isinstance(owner,dict) and owner.get("id"):
     from github_repository import describe as github_description
     reader={"githubRepository":github_description(github_repository_environment(h,owner["id"]))}
-   return {**health,**state,**reader,"googleLoginEnabled":oauth_start_available(h),**({"githubLoginEnabled":True} if github_login_available(h) else {}),"fermyonReceiptRankEnabled":fermyon_ready(owner.get("id") if isinstance(owner,dict) else None),"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
+   return {**health,**state,**reader,"googleLoginEnabled":oauth_start_available(h),**({"githubLoginEnabled":True} if github_login_available(h) else {}),"fermyonReceiptRankEnabled":fermyon_ready(owner.get("id") if isinstance(owner,dict) else None),"appwriteStatsEnabled":appwrite_ready(owner.get("id") if isinstance(owner,dict) else None),"scientificDoajEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and doaj_enabled(),"scientificOaFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and fulltext_enabled(),"scientificNcbiFulltextEnabled":bool(state.get("user")) and os.getenv("OFFICE_SCIENTIFIC_ENABLED")=="1" and os.getenv(ncbi_flag)=="1"}
   except Problem as e:
    if e.status==401:h.clear_session();return {**health,"configured":oauth_start_available(h),"user":None,**({"githubLoginEnabled":True} if github_login_available(h) else {})}
    raise
@@ -153,8 +154,11 @@ def dispatch(h,d):
   from github_repository import inspect as github_read, GitHubProblem
   try:return github_read(d,github_repository_environment(h,owner))
   except GitHubProblem as e:return {"githubError":str(e),"githubStatus":e.status}
- if action in ("scientific_receipt_rank_preview","scientific_receipt_rank_execute"):
-  from fermyon_gateway import dispatch as receipt_rank
+ if action in ("scientific_receipt_rank_preview","scientific_receipt_rank_execute","scientific_appwrite_preview","scientific_appwrite_execute"):
+  if action.startswith("scientific_appwrite_"):
+   from appwrite_gateway import dispatch as receipt_rank
+  else:
+   from fermyon_gateway import dispatch as receipt_rank
   from scientific_runtime import EngineProblem
   try:
    owner=owner_for(bridge,t)

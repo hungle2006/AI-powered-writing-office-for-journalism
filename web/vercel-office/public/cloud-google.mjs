@@ -5,6 +5,7 @@ import {availablePdfPages,importPdfPages,defaultPdfPages} from './scientific-pag
 import {importOaBlocks} from './scientific-oa-import.mjs';
 import {captureWorkflowReturn,clearWorkflowReturn,savedWorkflowHref} from './harness-entry.mjs?v=workflow-return-1';
 const $=id=>document.getElementById(id);let sessionOwner=null,current=null,busy=false,dirty=false,scientificResult=null,oaDocument=null;
+let appwriteAvailable=false,appwritePreview=null,appwriteStatusContext=null;
 let fermyonAvailable=false,fermyonPreview=null,fermyonStatusContext=null;
 const status=s=>{$('cloud-status').textContent=s;};
 captureWorkflowReturn();
@@ -232,6 +233,35 @@ for(const card of scienceCards)card.onclick=()=>{
  operation.value=card.dataset.scienceTool;
  operation.dispatchEvent(new Event('input',{bubbles:true}));
 };
+const appwriteDestination='https://sgp.cloud.appwrite.io/v1/functions/office-statistics-pilot/executions';
+const appwriteContext=()=>JSON.stringify([sessionOwner,current?.id,current?.revision,$('scientific-operation').value,$('scientific-method').value,$('scientific-values').value]);
+function clearAppwritePreview(){appwritePreview=null;$('appwrite-metadata').hidden=true;$('appwrite-metadata').open=false;$('appwrite-consent').checked=false;$('appwrite-payload').textContent=''}
+function appwriteControls(){
+ const visible=appwriteAvailable&&!!sessionOwner&&$('scientific-operation').value==='statistics'&&$('scientific-method').value==='descriptive';
+ if(dirty||!visible||appwriteStatusContext!==appwriteContext()){$('appwrite-status').textContent='';appwriteStatusContext=null;}
+ $('appwrite-statistics').hidden=!visible;
+ if(!visible||dirty||!current||(appwritePreview&&appwritePreview.context!==appwriteContext()))clearAppwritePreview();
+ $('appwrite-preview').disabled=busy||dirty||!current||!$('scientific-values').value.trim();
+ $('appwrite-consent').disabled=busy||!appwritePreview;
+ $('appwrite-send').disabled=busy||!appwritePreview||!$('appwrite-consent').checked;
+}
+$('appwrite-consent').onchange=appwriteControls;
+$('appwrite-preview').onclick=()=>act(async()=>{
+ clearAppwritePreview();const context=appwriteContext();appwriteStatusContext=context;
+ try{
+  const parameters={method:'descriptive',values:JSON.parse($('scientific-values').value),include_variance:true};
+  const request={id:current.id,revision:current.revision,parameters};
+  const p=await api('scientific_appwrite_preview',request);
+  if(dirty||context!==appwriteContext()||p.network_used!==false||p.destination!==appwriteDestination||typeof p.approved_sha256!=='string'||p.payload?.schema!=='office.statistics.worker.v1'||JSON.stringify(p.payload.values)!==JSON.stringify(parameters.values)||p.payload.method!=='descriptive'||p.payload.include_variance!==true)throw Error('Dãy số không khớp yêu cầu');
+  appwritePreview={context,request,destination:p.destination,approved_sha256:p.approved_sha256};$('appwrite-payload').textContent=JSON.stringify({destination:p.destination,payload:p.payload},null,2);$('appwrite-metadata').hidden=false;$('appwrite-metadata').open=true;$('appwrite-status').textContent='Xem dãy số trước khi xác nhận. Chưa gửi tới Appwrite.';
+ }catch(e){$('appwrite-status').textContent=e.message;throw e}
+});
+$('appwrite-send').onclick=()=>act(async()=>{
+ const p=appwritePreview;if(!p||dirty||p.context!==appwriteContext()||!$('appwrite-consent').checked)throw Error('Cần xem và duyệt lại dãy số');
+ clearAppwritePreview();appwriteStatusContext=p.context;$('appwrite-status').textContent='Đang đối chiếu…';
+ try{const r=await api('scientific_appwrite_execute',{...p.request,destination:p.destination,approved_sha256:p.approved_sha256,consent:true});if(dirty||p.context!==appwriteContext()||r.schema!=='office.statistics.worker.v1'||r.verification!=='exact_local_match'||r.network_used!==true||r.project_revision!==p.request.revision)throw Error('Kết quả không khớp dự án');$('appwrite-status').textContent='Appwrite đã xác minh kết quả thống kê của '+r.n+' giá trị, khớp kết quả cục bộ. Không dùng AI.';
+ }catch(e){$('appwrite-status').textContent=e.message;throw e}
+});
 const fermyonContext=()=>JSON.stringify([sessionOwner,current?.id,current?.revision,$('scientific-operation').value,$('scientific-query').value.trim(),$('scientific-knowledge-source').value]);
 function clearFermyonPreview(){fermyonPreview=null;$('fermyon-metadata').hidden=true;$('fermyon-metadata').open=false;$('fermyon-consent').checked=false;$('fermyon-payload').textContent=''}
 function fermyonControls(){
@@ -259,7 +289,7 @@ $('fermyon-send').onclick=()=>act(async()=>{
  }catch(e){$('fermyon-status').textContent=e.message;throw e}
 });
 function scientificControls(){
- fermyonControls();
+ fermyonControls();appwriteControls();
  const op=$('scientific-operation').value,provider=$('scientific-evidence-mode').value,oa=op==='evidence'&&['europepmc','ncbi'].includes(provider),network=['search','citation'].includes(op)||oa,record=!!$('scientific-record-list').value;
  for(const card of scienceCards){
   const selected=card.dataset.scienceTool===op;
@@ -399,4 +429,4 @@ $('scientific-add-page').onclick=()=>{
 
 $('empty-create').onclick=()=>$('create').click();$('empty-import').onclick=()=>$('import').click();
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-act(async()=>{const r=await api('status');fermyonAvailable=!!r.user&&r.fermyonReceiptRankEnabled===true;const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);const oa=$('scientific-oa-option');oa.hidden=oa.disabled=!(r.user&&r.scientificOaFulltextEnabled===true);const ncbi=$('scientific-ncbi-option');ncbi.hidden=ncbi.disabled=!(r.user&&r.scientificNcbiFulltextEnabled===true);loginOptions={google:(r.googleLoginEnabled??r.configured)===true,github:r.githubLoginEnabled===true};await auth(r.user,r.githubRepository);if(!r.user&&!loginOptions.google)status('Đăng nhập Google chưa được cấu hình');const loginParams=new URLSearchParams(location.search),gh=loginParams.get('github_auth'),err=loginParams.get('auth_error');if(gh){status(gh==='unavailable'?'Đăng nhập GitHub chưa sẵn sàng. Bạn vẫn có thể dùng Google.':'Không hoàn tất đăng nhập GitHub hoặc tài khoản chưa được liên kết.');window.history.replaceState(null,'',location.pathname);}if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}});
+act(async()=>{const r=await api('status');fermyonAvailable=!!r.user&&r.fermyonReceiptRankEnabled===true;appwriteAvailable=!!r.user&&r.appwriteStatsEnabled===true;const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);const oa=$('scientific-oa-option');oa.hidden=oa.disabled=!(r.user&&r.scientificOaFulltextEnabled===true);const ncbi=$('scientific-ncbi-option');ncbi.hidden=ncbi.disabled=!(r.user&&r.scientificNcbiFulltextEnabled===true);loginOptions={google:(r.googleLoginEnabled??r.configured)===true,github:r.githubLoginEnabled===true};await auth(r.user,r.githubRepository);if(!r.user&&!loginOptions.google)status('Đăng nhập Google chưa được cấu hình');const loginParams=new URLSearchParams(location.search),gh=loginParams.get('github_auth'),err=loginParams.get('auth_error');if(gh){status(gh==='unavailable'?'Đăng nhập GitHub chưa sẵn sàng. Bạn vẫn có thể dùng Google.':'Không hoàn tất đăng nhập GitHub hoặc tài khoản chưa được liên kết.');window.history.replaceState(null,'',location.pathname);}if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}});
