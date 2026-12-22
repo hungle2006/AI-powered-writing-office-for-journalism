@@ -43,3 +43,8 @@ assert.throws(()=>auditCitations(facts,'x'.repeat(12001),new Set([id])),/12.000/
 assert.equal(auditCitations(facts,('['+unknown+'] ').repeat(36),new Set([id])).omittedIssues,6);
 assert.equal(auditCitations(facts,'\\['+id+']',new Set([id])).matched,0);
 console.log('Citation audit: known, unchecked, unknown, shorthand, limits and escaping passed');
+
+const escaped='Tiếng Việt 😀 <x> \\ ` * _ { } [ ] ( ) ! # | &';
+const previous=s=>Array.from(s.replace(/[\r\n\t]+/g,' ').replace(/[<>]/g,c=>c==='<'?'‹':'›')).map(c=>c.charCodeAt(0)===96||'\\*_{}[]()!#|&'.includes(c)?'\\'+c:c).join('');
+const escapedFacts=validatePack({...p,facts:[{...f,text:escaped}]});
+assert.ok(draft(escapedFacts,'academic',escaped,new Set([id])).includes('- '+previous(escaped)+' ['+id+']'));

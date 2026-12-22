@@ -3,13 +3,18 @@ import tempfile
 import unittest
 
 from services.search_engine.engine import Engine
-from services.search_engine.extract import extract
+from services.search_engine.extract import clean, extract
 
 
 URL="https://example.org/catalog/"
 
 
 class SearchExtractTests(unittest.TestCase):
+    def test_clean_control_and_unicode_reference(self):
+        for text in ["", "".join(map(chr,range(256))), "Việt\tNam\n😀", "\u2000\u2028\u2029\ud800"]:
+            expected=" ".join("".join(c for c in text if ord(c)>=32 or c in "\n\t").split())
+            self.assertEqual(clean(text),expected)
+
     def test_crawler_uses_http_charset_and_retains_original_excerpt(self):
         with tempfile.TemporaryDirectory() as path:
             engine=Engine(path+"/index.sqlite")

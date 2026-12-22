@@ -36,10 +36,10 @@ def _json(value):
         raise Denied('Invalid evidence value') from None
 
 
+_BAD_TEXT = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]')
+
 def _text(value, maximum=4000):
-    if (not isinstance(value, str) or len(value) > maximum
-            or any(ord(c) < 32 and c not in '\n\r\t' for c in value)
-            or any(0xD800 <= ord(c) <= 0xDFFF or ord(c) in (0xFFFE, 0xFFFF) for c in value)):
+    if not isinstance(value, str) or len(value) > maximum or _BAD_TEXT.search(value):
         raise Denied('Invalid or oversized evidence text')
     return value
 
@@ -128,16 +128,17 @@ def _lines(content):
     return lines
 
 
-def _latex(text):
-    substitutions = {'\\': r'\textbackslash{}', '{': r'\{', '}': r'\}',
+_LATEX_TRANSLATE = str.maketrans({'\\': r'\textbackslash{}', '{': r'\{', '}': r'\}',
                      '$': r'\$', '&': r'\&', '#': r'\#', '%': r'\%',
-                     '_': r'\_', '^': r'\textasciicircum{}', '~': r'\textasciitilde{}'}
-    return ''.join(substitutions.get(c, c) for c in text)
+                     '_': r'\_', '^': r'\textasciicircum{}', '~': r'\textasciitilde{}'})
+# BibTeX raw braces delimit fields even when preceded by a backslash.
+_BIBTEX_TRANSLATE = {**_LATEX_TRANSLATE, ord('{'): r'\textbraceleft{}', ord('}'): r'\textbraceright{}'}
 
+def _latex(text):
+    return text.translate(_LATEX_TRANSLATE)
 
 def _bibtex(text):
-    # BibTeX delimits field values by raw brace depth; a backslash does not escape a brace.
-    return ''.join({'{': r'\textbraceleft{}', '}': r'\textbraceright{}'}.get(c) or _latex(c) for c in text)
+    return text.translate(_BIBTEX_TRANSLATE)
 
 
 def _docx(lines):

@@ -41,6 +41,17 @@ class QueueTest(unittest.TestCase):
         self.finish(self.q.claim('alice', job))
         self.assertEqual(self.q.snapshot('alice', job)['status'], 'waiting_approval')
 
+    def test_claim_projection_keeps_selected_payload_and_checkpoint(self):
+        job=self.q.submit('alice','projected',[task('a'),task('b',('a',),payload={'data':'payload'})])
+        self.finish(self.q.claim('alice',job),{'text':'x'*200_000})
+        claim=self.q.claim('alice',job,lease_seconds=1)
+        self.assertEqual(claim['id'],'b')
+        self.q.save('alice',job,'b',claim['lease'],{'offset':42})
+        self.now+=2
+        resumed=self.q.claim('alice',job)
+        self.assertEqual(resumed['checkpoint'],{'offset':42})
+        self.assertEqual(resumed['input'],{'data':'payload'})
+
     def test_idempotency_and_input_conflict(self):
         job = self.q.submit('alice', 'run1', [task('a', payload={'file': 'one.csv'})])
         self.assertEqual(job, self.q.submit('alice', 'run1', [task('a', payload={'file': 'one.csv'})]))

@@ -358,8 +358,8 @@
     },
     {
       "path": "evidence-review-core.mjs",
-      "size": 6981,
-      "sha1": "52410c4e2f8fb46f02a919a81d5ff491a8b22e3a"
+      "size": 6931,
+      "sha1": "d50370db85bfc1d42619c19c4c493eaa6288459e"
     },
     {
       "path": "evidence-review.css",
@@ -533,8 +533,8 @@
     },
     {
       "path": "hybrid-core.mjs",
-      "size": 2943,
-      "sha1": "6459ff6bc4066f18984ae20f176c98c5939ba2ae"
+      "size": 2911,
+      "sha1": "09b99cd9464aa1c1f539a46b5e9a44dbd766c7fb"
     },
     {
       "path": "hybrid-deeplink.js",
@@ -718,8 +718,8 @@
     },
     {
       "path": "scientific-download.mjs",
-      "size": 979,
-      "sha1": "5509de1a6eb75121c33965c4f2aa85c147998f6d"
+      "size": 1083,
+      "sha1": "2a9d5916d719bbe5c690207e488b3afb4826982a"
     },
     {
       "path": "scientific-oa-import.mjs",

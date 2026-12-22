@@ -108,6 +108,23 @@ test('reviewed corpus ranks real FTS matches, preserves Unicode coordinates and 
   } finally { db.close(); }
 });
 
+test('long ASCII excerpt offset preserves the earliest term and original bytes',async()=>{
+  const {db,env}=setup();
+  env.SEARCH_CORPUS_VERSION='2';
+  try {
+    const ascii=variant(population,{body:'x '.repeat(150)+'earliest '+ 'z '.repeat(200)+'latest tail'});
+    const p=plan([fixture[0],ascii,life]);
+    assert.equal(p.status,0,p.stderr);
+    for(const c of JSON.parse(p.stdout))exec(db,c);
+    const result=await worker.fetch(request('/v1/research',{query:'latest earliest',limit:1}),env);
+    assert.equal(result.status,200);
+    const source=(await result.json()).packet.sources[0];
+    assert.equal(source.offset,200);
+    assert.equal(source.excerpt,Array.from(ascii.body).slice(200).join(''));
+    assert.equal(source.body_sha256,ascii.body_sha256);
+  } finally {db.close();}
+});
+
 test('incomplete activation leaves the previous corpus and snapshots readable',async()=>{
   const {db,env}=setup();
   env.SEARCH_CORPUS_VERSION='2';

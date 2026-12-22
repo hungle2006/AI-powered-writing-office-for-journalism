@@ -11,8 +11,9 @@ class Problem(Exception):
     def __init__(self,status,message):super().__init__(message);self.status=status
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kw):return None
+_CONTROL_TEXT = re.compile(r'[\x00-\x1f\x7f]')
 def valid_text(v,n):
-    return isinstance(v,str) and 0<len(v)<=n and not any(ord(c)<32 or ord(c)==127 for c in v)
+    return isinstance(v,str) and 0<len(v)<=n and not _CONTROL_TEXT.search(v)
 def valid_path(v):
     return valid_text(v,240) and (not v.startswith(("/", ".")) or v.startswith(".github/"))
 def safe_path(v):
@@ -29,7 +30,7 @@ def validate(g):
         if not isinstance(row,list) or len(row)!=4 or not valid_text(row[0],180) or not safe_path(row[1]) or type(row[2]) is not int or not 0<=row[2]<=100000000 or type(row[3]) is not int or not -1<=row[3]<100000:
             raise Problem(502,"Nút Graphify không hợp lệ")
     for row in e:
-        if not isinstance(row,list) or len(row)!=4 or any(type(i) is not int or not 0<=i<len(n) for i in row[:2]) or row[0]==row[1] or row[2] not in ("EXTRACTED","INFERRED") or not valid_text(row[3],40):
+        if not isinstance(row,list) or len(row)!=4 or type(row[0]) is not int or type(row[1]) is not int or not 0<=row[0]<len(n) or not 0<=row[1]<len(n) or row[0]==row[1] or row[2] not in ("EXTRACTED","INFERRED") or not valid_text(row[3],40):
             raise Problem(502,"Liên kết Graphify không hợp lệ")
     if not all(safe_path(p) for p in c):raise Problem(502,"Đường dẫn Graphify không hợp lệ")
     return g
@@ -53,6 +54,6 @@ def dispatch(data,session,bridge,owner_email,*,fetcher=None,env=None):
     state=bridge("status",token_hash=session)
     user=state.get("user") if isinstance(state,dict) else None
     if not isinstance(user,dict) or user.get("email")!=owner_email or not user.get("id"):raise Problem(403,"Chỉ chủ sở hữu được xem Graphify")
-    snapshot=validate((fetcher or fetch_snapshot)())
+    snapshot=validate(fetcher()) if fetcher else fetch_snapshot()
     current=(os.environ if env is None else env).get("VERCEL_GIT_COMMIT_SHA","")
     return {"snapshot":snapshot,"deployment_commit":current if re.fullmatch(r"[a-f0-9]{40}",current) else None,"freshness":"match" if current==snapshot["commit"] else "different" if re.fullmatch(r"[a-f0-9]{40}",current) else "unknown"}

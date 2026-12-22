@@ -66,21 +66,28 @@ function getTerms(query) {
 }
 
 function snippetOffset(body, terms) {
-  // JavaScript string positions are UTF-16, but evidence positions are Unicode code points.
-  const positions=[];
-  let original=0;
-  for (const char of body) {
-    const length=fold(char).length;
-    for(let j=0;j<length;j++) positions.push(original);
-    original++;
-  }
+  // UTF-16 search positions are mapped to Unicode code-point evidence offsets.
   const normalized=fold(body);
-  let hit=Infinity;
+  let earliest=Infinity,latest=-1;
   for(const word of terms) {
     const at=normalized.indexOf(word);
-    if(at>=0) hit=Math.min(hit, positions[at]??0);
+    if(at>=0) {
+      earliest=Math.min(earliest,at);
+      latest=Math.max(latest,at);
+    }
   }
-  return Number.isFinite(hit)?Math.max(0,hit-100):0;
+  if(latest<0)return 0;
+  if(!/[^\x00-\x7f]/.test(body))return Math.max(0,earliest-100);
+  let pos=0,i=0,first=0;
+  for(const char of body) {
+    const n=fold(char).length;
+    if(pos<=earliest&&earliest<pos+n)first=i;
+    pos+=n;
+    // Preserve missing-position fallback; mapping is monotonic.
+    if(pos>latest)return Math.max(0,first-100);
+    i++;
+  }
+  return 0;
 }
 
 async function indexed(db,terms,length,limit,multi) {

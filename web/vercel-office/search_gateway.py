@@ -75,8 +75,10 @@ def upstream(url,headers,path,payload):
     except (URLError,OSError,ValueError,RecursionError):
         raise Problem(503,"Không kết nối được Search Server") from None
 
+_INVALID_BOUNDED_TEXT = re.compile(r'[\x00-\x08\x0b-\x1f\ud800-\udfff]')
+
 def bounded_text(value,size):
-    return isinstance(value,str) and 0<len(value)<=size and not any(ord(c)<32 and c not in "\n\t" or 0xd800<=ord(c)<=0xdfff for c in value)
+    return isinstance(value,str) and 0<len(value)<=size and not _INVALID_BOUNDED_TEXT.search(value)
 
 def source(row,limit,with_id=False):
     keys={"id","url","title","excerpt","offset","body_sha256","raw_sha256","fetched_at","verification"}

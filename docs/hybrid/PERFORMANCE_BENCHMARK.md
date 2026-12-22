@@ -219,3 +219,50 @@ conditional independent-kernel experiment, not a blanket migration; measure
 actual CPU share, startup, package size, exact parity and end-to-end latency.
 The Graphify normalized-cache candidate was deferred (roughly 0.42ms/query
 absolute gain in a synthetic index, with additional resident-index cost).
+
+## 20-review language and hot-path audit (baseline `60084fa`)
+
+Twenty independent scoped reviews used the clean main snapshot and its
+code-only Graphify graph (7,017 nodes, 16,465 edges). Results are local
+synthetic medians; not cumulative, not real AI provider latency, and not
+guaranteed on deployed hardware. Preserve exact receipts, Unicode offsets,
+statistics, scopes, lease and approval boundaries, public asset and renderer
+identity. Existing native C, SQLite, V8 and WebCrypto execute hot primitives;
+the project does not acquire a compiler or a new runtime dependency.
+
+| # / area | Evidence before → after | Decision |
+| --- | --- | --- |
+| 1 Native Search / Worker | FTS on 20 × 100k ASCII: 118.86 → 7.14 ms; simulated Worker HTTP + SQLite: 10.24 → 1.79 ms | Native string path and bounded snippet mapping |
+| 2 PDF / OCR / XML | 80-page pypdf 308 → 149 ms PDFium, but whitespace/offsets diverge | Retain strict pypdf; OCR already native |
+| 3 exact statistics | Mann–Whitney 3.213 → 0.218 ms DP (C 0.049 ms); paired t-test 6.634 → 2.030 ms; Levene 11.718 → 6.473 ms | Exact algorithm, no C extension |
+| 4 Graphify | parse/validate/serialize 103.518 → 29.184 ms; browser search 2.2 ms | Native regex + one validation, keep DOM |
+| 5 Local Engine | six exports 1.6–5.6× faster; 64 large checkpoints 14.647 → 0.158 ms claim | C-backed regex/translate, SQLite projection |
+| 6 Desktop/Tauri | 8,000 parts: 720.012 → 499.331 ms indexing | Normalize once, keep local WebView |
+| 7 Harness | dense 24 tasks 3.572 → 1.651 ms; tiny catalogue gain | Defer low absolute benefit |
+| 8 Agent/Cloud forms | timeline CPU saves 0.105 ms, no consistent DOM win | Retain JS and owner-session fences |
+| 9 frontend evidence/download/JSON | 120k chars 4.5 → 0.7 ms; 600 KB 38.4 → 3.4 ms browser; 1.89 MB JSON 58.28 → 40.04 ms | Native regex, typed array, keys once |
+| 10 Cloudflare skills | 70 skills with 14 KB input: 8.818 → 2.231 ms | V8 JSON once; same SQL and authorization |
+| 11 decision routing | 1,500 ASCII chars: 1.961 → 0.106 ms | Native literal C search with Unicode boundaries |
+| 12 browser/Search HTML | 950 KB Vietnamese HTML 93.33 → 70.32 ms | Native regex; retain existing parser/network gate |
+| 13 build tools | 214 assets 78.13 ms Python vs 78.00 ms custom C | Retain hashlib/path validation |
+| 14 gateway | 20 Unicode result records 5.525 → 0.784 ms | Native regex; same digest and permissions |
+| 15 evidence/quality | packet 5.174 → 1.000 ms; citations 1.469 → 0.165 ms; quality 18.807 → 8.182 ms | Native regex and binary search |
+| 16 AI streaming | 6,000 SSE events 124.195 → 28.421 ms | Join text only when needed, exact progress |
+| 17 package / archive | SHA256 64 MiB 49.53 vs 51.66 ms CLI; streaming upload memory prototype 64 → 2 MiB | Retain; streaming upload needs dedicated protocol tests |
+| 18 3D protected | Node libzstd 37.91 ms vs JS 213.88 ms, unsupported in tested Chromium browser | No changes to pinned renderer/Start/Eva/12 agents |
+| 19 reviewed corpus | 8 × 12 KB ASCII preparation 15.01 → 1.34 ms; enforced network pacing dominates | Defer offline-only tiny absolute win |
+| 20 independent architecture | full structured HTML C FFI slowed 24–39%, despite faster dense raw text | Reject deployment of custom native shim |
+
+The C lab benchmark (`python scripts/benchmarks/benchmark_native_text.py`
+on Linux with a C compiler) compiles only in a temporary directory, verifies
+Unicode and complete extraction output parity and includes encoding, allocation,
+FFI, decoding and extraction cost. Neither the C source nor compiler is a
+production dependency. Rust/Go tooling was unavailable for an honest local
+benchmark; no projected language speed-up is reported. Existing SQLite SQL
+projection and CPython/V8 native kernels are the selected practical boundary.
+
+The committed lab reproduced full parity. For its 950 KB structured fixtures,
+native regex vs custom C+FFI was 145.952 vs 186.680 ms (ASCII) and 126.111 vs
+162.892 ms (Vietnamese); dense text alone was 11.692 vs 5.178 ms and 13.027 vs
+9.219 ms respectively. This reversal is why the custom C kernel remains a
+benchmark rather than a production dependency.

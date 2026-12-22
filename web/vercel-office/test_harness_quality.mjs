@@ -103,6 +103,9 @@ test('publication download verifies exact bytes for text and binary, rejects inc
  const encoded={content_base64:binary.toString('base64'),sha256:sha(binary)};
  assert.deepEqual(Buffer.from(await verifiedPublicationBytes(plain)),Buffer.from(text));
  assert.deepEqual(Buffer.from(await verifiedPublicationBytes(encoded)),binary);
+ const allBytes=Buffer.from(Array.from({length:128*1024},(_,i)=>i%256));
+ assert.deepEqual(Buffer.from(await verifiedPublicationBytes({content_base64:allBytes.toString('base64'),sha256:sha(allBytes)})),allBytes);
+
  await assert.rejects(verifiedPublicationBytes({...plain,content:text+' '}),/không khớp mã kiểm tra/);
  await assert.rejects(verifiedPublicationBytes({...encoded,content_base64:'!!'}),/dữ liệu tệp/);
  await assert.rejects(verifiedPublicationBytes({...plain,content_base64:'AA=='}),/dữ liệu tệp/);

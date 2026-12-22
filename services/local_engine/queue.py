@@ -177,11 +177,12 @@ class Queue:
             if any(t['kind'] == 'external' or t['attempts'] >= 3 for t in expired):
                 self.db.execute("UPDATE local_jobs SET status='paused' WHERE id=?", (job,))
                 return None
-            rows = self.db.execute('SELECT * FROM local_tasks WHERE job=? ORDER BY id', (job,)).fetchall()
+            rows = self.db.execute('SELECT id,status,deps FROM local_tasks WHERE job=? ORDER BY id', (job,)).fetchall()
             completed = {r['id'] for r in rows if r['status'] == 'completed'}
             for t in rows:
                 if t['status'] != 'queued' or not set(json.loads(t['deps'])) <= completed:
                     continue
+                t = self.db.execute('SELECT * FROM local_tasks WHERE job=? AND id=?', (job,t['id'])).fetchone()
                 # This milestone has no authorized external runner: never claim API work.
                 if t['kind'] == 'external':
                     self.db.execute("UPDATE local_tasks SET status='paused' WHERE job=? AND id=?", (job, t['id']))
