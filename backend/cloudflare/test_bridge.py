@@ -14,7 +14,7 @@ class FakeResponse:
 class BridgeTests(unittest.TestCase):
  def setUp(self):
   self.identity=m.identity.set('test-oidc-placeholder')
-  self.env=patch.dict(os.environ,{'OFFICE_WORKER_URL':'https://office-preview.example.workers.dev'});self.env.start()
+  self.env=patch.dict(os.environ,{'OFFICE_WORKER_URL':'https://office-preview.example.workers.dev','OFFICE_WORKER_KEEPALIVE_ENABLED':'0'});self.env.start()
  def tearDown(self):
   self.env.stop();m.identity.reset(self.identity)
  def test_headers_and_no_redirect(self):
