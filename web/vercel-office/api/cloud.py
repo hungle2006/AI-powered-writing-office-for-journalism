@@ -43,7 +43,7 @@ def signed_headers(body):
 def bridge_request(u,body,auth,allow_fallback=False):
  headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":USER_AGENT,**auth}
  try:
-  reply=(WORKER_POOL.post(u,body,headers) if os.getenv("OFFICE_WORKER_KEEPALIVE_ENABLED")=="1"
+  reply=(WORKER_POOL.post(u,body,headers) if os.getenv("OFFICE_WORKER_KEEPALIVE_ENABLED","1")!="0"
          else legacy_post(opener,u,body,headers))
  except WorkerUnavailable:
   raise Problem(503,"Không kết nối được Cloudflare") from None

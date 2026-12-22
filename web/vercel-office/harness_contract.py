@@ -7,7 +7,7 @@ SCHEMA='office.harness.v1'
 BACKGROUND_FLAG='OFFICE_HARNESS_BACKGROUND_ENABLED'
 BACKGROUND_PROTOCOL='office.harness-background.v1'
 STATES=('idle','planning','queued','waiting_approval','retrieving','researching','reading','analyzing','computing','writing','reviewing','waiting_dependency','paused','retryable_error','failed','cancelled','completed')
-ACTIVE=('retrieving','researching','reading','analyzing','computing','writing','reviewing')
+ACTIVE=('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing')
 TOOL_ROLES={
  'native_search':('sofia',),'search':('sofia',),'evidence':('sofia','leo','noah','oliver','kai','mia','eva','hugo'),
  'citation':('oliver','kai','hugo','iris'),'statistics':('leo','noah','hugo'),

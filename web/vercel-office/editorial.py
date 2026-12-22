@@ -75,21 +75,10 @@ def hugo(s):
 def iris(s):
     bibliography="\n\n## Tài liệu nguồn\n\n"+"\n".join("- ["+x["id"]+"] "+x["title"]+(" — "+x["url"] if x["url"] else "") for x in s["sources"])
     return note(s,"iris","Đã chuẩn bị bản thảo để người dùng duyệt; chưa xuất bản.",draft=s["draft"]+bibliography,status="awaiting_approval" if all(x["pass"] for x in s["checks"]) else "manual_review")
-@lru_cache(maxsize=1)
-def compiled_graph():
-    # Defer the graph runtime until a valid editorial execution. Other gateway
-    # actions share this module but do not need LangGraph.
-    from langgraph.graph import StateGraph, START, END
-    # Stateless compiled topology only: no checkpointer, source or result cache.
-    g=StateGraph(State)
-    functions=[atlas,sofia,leo,oliver,mia,noah,eva,emma,kai,luna,hugo,iris]
-    for name,fn in zip(ROLES,functions):g.add_node(name,fn)
-    g.add_edge(START,ROLES[0])
-    for a,b in zip(ROLES,ROLES[1:]):g.add_edge(a,b)
-    g.add_edge(ROLES[-1],END)
-    return g.compile()
+PIPELINE=(atlas,sofia,leo,oliver,mia,noah,eva,emma,kai,luna,hugo,iris)
 
 def execute(data):
     s=clean(data)
-    result=compiled_graph().invoke(s)
-    return {k:result[k] for k in ("draft","evidence","notes","checks","stats","status")} | {"mode":"rule_based","external_verification":False}
+    for fn in PIPELINE:
+        s={**s,**fn(s)}
+    return {k:s[k] for k in ("draft","evidence","notes","checks","stats","status")} | {"mode":"rule_based","external_verification":False}

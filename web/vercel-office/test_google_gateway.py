@@ -455,6 +455,7 @@ class ServiceFallback(unittest.TestCase):
         self.env = patch.dict(os.environ, {
             "OFFICE_WORKER_URL": "https://office-preview.example.workers.dev",
             "OFFICE_HMAC_KEY_V1": "ab" * 32,
+            "OFFICE_WORKER_KEEPALIVE_ENABLED": "0",
         }, clear=True)
         self.env.start()
         self.identity = cloud.identity.set("fixture-oidc")

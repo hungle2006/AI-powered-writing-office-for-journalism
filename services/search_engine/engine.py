@@ -93,7 +93,9 @@ class Engine:
             return
         self.db.executescript("""
         PRAGMA journal_mode=WAL;
+        PRAGMA synchronous=NORMAL;
         CREATE TABLE IF NOT EXISTS frontier(url TEXT PRIMARY KEY, depth INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending', reason TEXT, updated REAL);
+        CREATE INDEX IF NOT EXISTS idx_frontier_pending ON frontier(state, depth, url);
         CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY,url TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,body_sha256 TEXT NOT NULL,raw_sha256 TEXT NOT NULL,fetched_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS current_pages(url TEXT PRIMARY KEY,snapshot_id TEXT NOT NULL);
         CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(url UNINDEXED,snapshot_id UNINDEXED,title,body,tokenize='unicode61 remove_diacritics 2');
