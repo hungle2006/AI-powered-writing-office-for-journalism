@@ -1,4 +1,5 @@
 import unittest,json,io
+from urllib.error import HTTPError
 from unittest.mock import patch
 from account_ai import dispatch_account,Problem
 import decision_engine as engine
@@ -46,7 +47,7 @@ class ModalDecision(unittest.TestCase):
   with patch.object(modal,"build_opener") as op:
    op.return_value.open.return_value=Response(json.dumps(answer).encode())
    result=self.decision();self.assertEqual(result["status"],"ready");self.assertEqual(result["usage"]["input_tokens"],200);self.assertNotIn("private",str(result))
-   req=op.return_value.open.call_args.args[0];self.assertEqual(req.full_url,modal.ENDPOINT);self.assertEqual(req.get_header("Modal-key"),ENV["OFFICE_MODAL_KEY"]);self.assertEqual(req.get_header("Modal-secret"),ENV["OFFICE_MODAL_SECRET"]);self.assertEqual(op.return_value.open.call_args.kwargs["timeout"],145)
+   req=op.return_value.open.call_args.args[0];self.assertEqual(req.full_url,modal.ENDPOINT);self.assertEqual(req.get_header("Modal-key"),ENV["OFFICE_MODAL_KEY"]);self.assertEqual(req.get_header("Modal-secret"),ENV["OFFICE_MODAL_SECRET"]);self.assertEqual(op.return_value.open.call_args.kwargs["timeout"],modal.POST_WAIT)
    body=json.loads(req.data);self.assertEqual(body["model"],modal.MODEL);self.assertEqual(body["options"]["max_think"],512);self.assertFalse(body["options"]["return_reasoning"]);self.assertEqual(set(body["questions"]),{"workflow"});op.return_value.open.assert_called_once()
  def test_invalid_response_and_low_confidence(self):
   probs={k:1 if k=="science" else 0 for k in engine.PRESETS};base={"model":modal.MODEL,"answers":{"workflow":{"type":"choice","choice":"science","confidence":.9,"probabilities":probs}}}
@@ -105,3 +106,34 @@ class ModalDecision(unittest.TestCase):
    self.assertEqual(api.call_args.args[0],modal.COMMISSION_GOAL)
    for bad in ({**env,"OFFICE_MODAL_COMMISSION_ID":""},{**env,"OFFICE_MODAL_APPROVED_UNTIL":str(NOW+7201)},{**env,"OFFICE_MODAL_APPROVED_UNTIL":str(NOW)}):
     self.assertFalse(dispatch_account({"action":"ai_account_decision_status"},"fixture",self.bridge,bad,lambda:NOW)["modalEnabled"])
+
+
+ def test_one_modal_303_result_get_not_second_post(self):
+  location=modal.ENDPOINT+"?fixture_request=opaque-123"
+  redirect=HTTPError(modal.ENDPOINT,303,"See Other",{"Location":location},io.BytesIO())
+  probs={k:1 if k=="science" else 0 for k in engine.PRESETS}
+  answer={"model":modal.MODEL,"answers":{"workflow":{"type":"choice","choice":"science","confidence":.95,"probabilities":probs}}}
+  with patch.object(modal,"build_opener") as op,patch.object(modal.time,"monotonic",side_effect=[100.,250.]):
+   op.return_value.open.side_effect=[redirect,Response(json.dumps(answer).encode())]
+   self.assertEqual(self.decision()["status"],"ready")
+   first,second=op.return_value.open.call_args_list
+   self.assertEqual(first.args[0].get_method(),"POST")
+   self.assertEqual(first.kwargs["timeout"],160)
+   get=second.args[0]; self.assertEqual(get.get_method(),"GET")
+   self.assertEqual(get.full_url,location); self.assertIsNone(get.data)
+   self.assertEqual(get.get_header("Modal-key"),ENV["OFFICE_MODAL_KEY"])
+   self.assertEqual(second.kwargs["timeout"],120)
+
+ def test_modal_redirect_rejects_untrusted_targets_and_repeats(self):
+  locations=["https://evil.example/v1/systemone?result=a",modal.ENDPOINT+"/other?result=a",
+             modal.ENDPOINT+"?result=a&again=b",modal.ENDPOINT,modal.ENDPOINT+"?result=",
+             modal.ENDPOINT+"?result=a#fragment","http://"+modal.ENDPOINT.split("://")[1]+"?result=a"]
+  for location in locations:
+   with patch.object(modal,"build_opener") as op:
+    op.return_value.open.side_effect=HTTPError(modal.ENDPOINT,303,"See Other",{"Location":location},io.BytesIO())
+    with self.assertRaises(ValueError):modal.transport("fixture",(ENV["OFFICE_MODAL_KEY"],ENV["OFFICE_MODAL_SECRET"]),engine.PRESETS,engine.CRITERIA)
+    op.return_value.open.assert_called_once()
+  with patch.object(modal,"build_opener") as op:
+   op.return_value.open.side_effect=[HTTPError(modal.ENDPOINT,303,"See Other",{"Location":modal.ENDPOINT+"?result=a"},io.BytesIO()),HTTPError(modal.ENDPOINT,303,"See Other",{"Location":modal.ENDPOINT+"?result=b"},io.BytesIO())]
+   with self.assertRaises(HTTPError):modal.transport("fixture",(ENV["OFFICE_MODAL_KEY"],ENV["OFFICE_MODAL_SECRET"]),engine.PRESETS,engine.CRITERIA)
+   self.assertEqual(op.return_value.open.call_count,2)
