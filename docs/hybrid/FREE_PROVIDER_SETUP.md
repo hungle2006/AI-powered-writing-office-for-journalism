@@ -101,3 +101,22 @@ permission to add instances. Opening it makes no provider request.
   See [Modal budgets](https://modal.com/docs/guide/budgets).
 - Northflank remains an unconnected browser pilot. Do not activate or add a
   payment method from this workflow. See [Northflank's payment requirement](https://northflank.com/docs/v1/application/billing/pricing-on-northflank).
+
+## Fermyon receipt-only verification (owner Cloud workspace)
+
+The optional Cloud scientific knowledge panel can preview and explicitly approve
+receipt metadata before sending it to the fixed Fermyon Starter ranker. Only
+revision-local source IDs, source SHA-256, evidence IDs, offsets, and relevance
+scores leave Office; queries, titles, passages, drafts, and project IDs stay local.
+Each execute binds the exact payload, destination, authenticated owner and saved
+revision to the preview digest. The server compares the result against the local
+canonical ordering and rejects mismatches. No model calls, storage or automatic
+fallback; this does not change local retrieval or Harness scheduling.
+
+Production configuration: `OFFICE_FERMYON_RANKING_ENDPOINT` must be the exact
+approved `/rank-receipts` URL and `OFFICE_FERMYON_RANKING_KEY` is a dedicated
+server-only sensitive key. Existing `OFFICE_INTELLIGENCE_OWNER_ID` restricts the
+owner, and `OFFICE_SCIENTIFIC_ENABLED=1` is required. No key value is exposed to
+browser or source. Remove the key to disable the optional control. The live pilot
+and adapter were exercised only with invented test data; verification does not
+establish scientific validity, source truth, or semantic relevance.

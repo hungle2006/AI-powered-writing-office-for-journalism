@@ -5,6 +5,7 @@ import {availablePdfPages,importPdfPages,defaultPdfPages} from './scientific-pag
 import {importOaBlocks} from './scientific-oa-import.mjs';
 import {captureWorkflowReturn,clearWorkflowReturn,savedWorkflowHref} from './harness-entry.mjs?v=workflow-return-1';
 const $=id=>document.getElementById(id);let sessionOwner=null,current=null,busy=false,dirty=false,scientificResult=null,oaDocument=null;
+let fermyonAvailable=false,fermyonPreview=null,fermyonStatusContext=null;
 const status=s=>{$('cloud-status').textContent=s;};
 captureWorkflowReturn();
 const workflowReturnLink=$('cloud-workflow-return');
@@ -231,7 +232,34 @@ for(const card of scienceCards)card.onclick=()=>{
  operation.value=card.dataset.scienceTool;
  operation.dispatchEvent(new Event('input',{bubbles:true}));
 };
+const fermyonContext=()=>JSON.stringify([sessionOwner,current?.id,current?.revision,$('scientific-operation').value,$('scientific-query').value.trim(),$('scientific-knowledge-source').value]);
+function clearFermyonPreview(){fermyonPreview=null;$('fermyon-metadata').hidden=true;$('fermyon-metadata').open=false;$('fermyon-consent').checked=false;$('fermyon-payload').textContent=''}
+function fermyonControls(){
+ const visible=fermyonAvailable&&!!sessionOwner&&$('scientific-operation').value==='knowledge';
+ if(dirty||!visible||fermyonStatusContext!==fermyonContext()){$('fermyon-status').textContent='';fermyonStatusContext=null;}
+ $('fermyon-receipts').hidden=!visible;
+ if(!visible||dirty||!current||(fermyonPreview&&fermyonPreview.context!==fermyonContext()))clearFermyonPreview();
+ $('fermyon-preview').disabled=busy||dirty||!current||!$('scientific-query').value.trim();
+ $('fermyon-consent').disabled=busy||!fermyonPreview;
+ $('fermyon-send').disabled=busy||!fermyonPreview||!$('fermyon-consent').checked;
+}
+$('fermyon-consent').onchange=fermyonControls;
+$('fermyon-preview').onclick=()=>act(async()=>{
+ clearFermyonPreview();const context=fermyonContext();fermyonStatusContext=context;const parameters={query:$('scientific-query').value.trim()};
+ const source=$('scientific-knowledge-source').value;if(source)parameters.source_ids=[source];
+ const request={id:current.id,revision:current.revision,parameters};
+ try{const p=await api('scientific_receipt_rank_preview',request);if(dirty||context!==fermyonContext()||p.network_used!==false||p.destination!=='https://office-evidence-ranking-o2j5iqcm.fermyon.app/rank-receipts'||typeof p.approved_sha256!=='string'||!Array.isArray(p.payload?.candidates))throw Error('Metadata không khớp dự án');
+  fermyonPreview={context,request,destination:p.destination,approved_sha256:p.approved_sha256};$('fermyon-payload').textContent=JSON.stringify({destination:p.destination,payload:p.payload},null,2);$('fermyon-metadata').hidden=false;$('fermyon-metadata').open=true;$('fermyon-status').textContent='Xem metadata trước khi xác nhận. Chưa gửi dữ liệu.';
+ }catch(e){$('fermyon-status').textContent=e.message;throw e}
+});
+$('fermyon-send').onclick=()=>act(async()=>{
+ const p=fermyonPreview;if(!p||dirty||p.context!==fermyonContext()||!$('fermyon-consent').checked)throw Error('Cần xem và duyệt lại metadata');
+ clearFermyonPreview();fermyonStatusContext=p.context;$('fermyon-status').textContent='Đang kiểm tra metadata…';
+ try{const r=await api('scientific_receipt_rank_execute',{...p.request,destination:p.destination,approved_sha256:p.approved_sha256,consent:true});if(dirty||p.context!==fermyonContext()||r.schema!=='office.evidence.rank-receipts.v1'||!Array.isArray(r.ranked))throw Error('Biên nhận không khớp dự án');$('fermyon-status').textContent=r.network_used?'Fermyon đã xác minh '+r.ranked.length+' ID và thứ tự điểm; không dùng AI.':'Không có bằng chứng phù hợp; chưa gửi dữ liệu.';
+ }catch(e){$('fermyon-status').textContent=e.message;throw e}
+});
 function scientificControls(){
+ fermyonControls();
  const op=$('scientific-operation').value,provider=$('scientific-evidence-mode').value,oa=op==='evidence'&&['europepmc','ncbi'].includes(provider),network=['search','citation'].includes(op)||oa,record=!!$('scientific-record-list').value;
  for(const card of scienceCards){
   const selected=card.dataset.scienceTool===op;
@@ -371,4 +399,4 @@ $('scientific-add-page').onclick=()=>{
 
 $('empty-create').onclick=()=>$('create').click();$('empty-import').onclick=()=>$('import').click();
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-act(async()=>{const r=await api('status');const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);const oa=$('scientific-oa-option');oa.hidden=oa.disabled=!(r.user&&r.scientificOaFulltextEnabled===true);const ncbi=$('scientific-ncbi-option');ncbi.hidden=ncbi.disabled=!(r.user&&r.scientificNcbiFulltextEnabled===true);loginOptions={google:(r.googleLoginEnabled??r.configured)===true,github:r.githubLoginEnabled===true};await auth(r.user,r.githubRepository);if(!r.user&&!loginOptions.google)status('Đăng nhập Google chưa được cấu hình');const loginParams=new URLSearchParams(location.search),gh=loginParams.get('github_auth'),err=loginParams.get('auth_error');if(gh){status(gh==='unavailable'?'Đăng nhập GitHub chưa sẵn sàng. Bạn vẫn có thể dùng Google.':'Không hoàn tất đăng nhập GitHub hoặc tài khoản chưa được liên kết.');window.history.replaceState(null,'',location.pathname);}if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}});
+act(async()=>{const r=await api('status');fermyonAvailable=!!r.user&&r.fermyonReceiptRankEnabled===true;const doaj=$('scientific-doaj-option');if(doaj)doaj.hidden=doaj.disabled=!(r.user&&r.scientificDoajEnabled===true);const oa=$('scientific-oa-option');oa.hidden=oa.disabled=!(r.user&&r.scientificOaFulltextEnabled===true);const ncbi=$('scientific-ncbi-option');ncbi.hidden=ncbi.disabled=!(r.user&&r.scientificNcbiFulltextEnabled===true);loginOptions={google:(r.googleLoginEnabled??r.configured)===true,github:r.githubLoginEnabled===true};await auth(r.user,r.githubRepository);if(!r.user&&!loginOptions.google)status('Đăng nhập Google chưa được cấu hình');const loginParams=new URLSearchParams(location.search),gh=loginParams.get('github_auth'),err=loginParams.get('auth_error');if(gh){status(gh==='unavailable'?'Đăng nhập GitHub chưa sẵn sàng. Bạn vẫn có thể dùng Google.':'Không hoàn tất đăng nhập GitHub hoặc tài khoản chưa được liên kết.');window.history.replaceState(null,'',location.pathname);}if(err){status(err==='denied'?'Tài khoản Google này không được phép truy cập.':'Không hoàn tất đăng nhập Google. Kiểm tra cấu hình và kết nối Cloud.');window.history.replaceState(null,'',location.pathname)}});
