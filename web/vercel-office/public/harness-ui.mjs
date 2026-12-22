@@ -524,7 +524,21 @@ function schedulePoll(onReturn=false){
   }finally{pollInFlight=false;schedulePoll()}
  },onReturn?0:30000);
 }
-async function refreshCurrent(){if(current){setCurrent((await runtime('get',{workflow_id:current.workflow_id})).workflow);render()}await loadList()}
+async function refreshCurrent(){
+ if(!current)return loadList();
+ const session=owner,id=current.workflow_id;
+ // Both requests are read-only and start only after the preceding operation.
+ const detail=runtime('get',{workflow_id:id});
+ const list=runtime('list').then(value=>({value}),error=>({error}));
+ const stillCurrent=()=>owner&&owner===session&&current?.workflow_id===id;
+ try{
+  const {workflow}=await detail;
+  if(stillCurrent()){setCurrent(workflow);render()}
+ }catch(e){await list;throw e}
+ const result=await list;
+ if(result.error)throw result.error;
+ if(stillCurrent())putList(result.value);
+}
 async function prepare(nodes,offline=false){
  clearPrepared();const useHandoff=!offline&&$('use-handoff').checked;const useSkills=!offline&&$('use-skills').checked;const roleContext=!offline&&catalog?.role_context===true&&$('role-context').checked;const batch=[];for(const node of nodes){const selected=excerptSelections.get(current.workflow_id+':'+node.task_id);if(selected?.owner===owner)preparedSpans[node.task_id]=selected.spans;const r=await runtime('preview',{...(Object.keys(preparedSpans).length?{evidence_selections:preparedSpans}:{}),...(useHandoff?{use_handoff:true}:{}),...(useSkills?{use_skills:true}:{}),workflow_id:current.workflow_id,task_id:node.task_id,version:node.version,consent:true,...(roleContext?{role_context:true}:{})});batch.push({task_id:node.task_id,version:r.version,input_sha256:r.input_sha256,preview:r.preview,background:r.background})}
  offlinePreview=offline;preparedRoleContext=roleContext;preparedSkills=useSkills;preparedHandoff=useHandoff;prepared=batch;deskPreview(batch);$('preview').textContent=JSON.stringify(batch.map(x=>x.preview),null,2);$('preview-box').hidden=false;$('preview-box').open=true;setCurrent((await runtime('get',{workflow_id:current.workflow_id})).workflow);render();$('preview-box').querySelector('summary').focus();message('Đã chuẩn bị '+batch.length+' bước; chưa gọi công cụ hoặc model. Đọc dữ liệu rồi xác nhận.')

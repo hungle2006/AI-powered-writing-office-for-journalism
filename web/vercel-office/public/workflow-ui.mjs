@@ -1,5 +1,5 @@
 // Explicit, tab-driven orchestration. No stored credentials, no auto-resume or replay.
-import {taskWaitNotice} from './ai-task-shared.mjs?v=2';
+import {taskWaitNotice} from './ai-task-shared.mjs?v=4';
 const $=id=>document.getElementById(id);
 const roles=[['atlas','Atlas','Điều phối'],['sofia','Sofia','Nghiên cứu'],['leo','Leo','Dữ liệu'],['noah','Noah','Phân tích'],['oliver','Oliver','Trích dẫn'],['kai','Kai','Xác minh nguồn'],['mia','Mia','Viết nội dung'],['eva','Eva','Kiểm chứng'],['emma','Emma','Biên tập'],['luna','Luna','Định dạng'],['hugo','Hugo','Kiểm định'],['iris','Iris','Bàn giao']];
 const core=['atlas','sofia','mia','eva','emma'];
@@ -316,3 +316,6 @@ window.addEventListener('pagehide',()=>{sessionEpoch++;clearOwner();renderRoles(
 window.addEventListener('pageshow',e=>{if(e.persisted){clearOwner();renderRoles();renderWorkflow();if($('workflow-panel').open&&!running&&!busy)refresh()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearConsent();clearDecision()}controls()});
 renderRoles();renderWorkflow();
+
+// Dynamic import may complete after the first toggle event.
+if($('workflow-panel').open&&!busy)refresh();
