@@ -12,6 +12,20 @@ async function assertNoHeaderMask(page,label){
  assert.ok(overlay.position!=='fixed'||overlay.content==='none'||overlay.display==='none',
   label+' must not paint a viewport-wide fixed mask above the floating header '+JSON.stringify(overlay));
 }
+async function assertNoCanvasSeam(page,label){
+ const canvas=await page.evaluate(()=>{
+  const root=getComputedStyle(document.documentElement),body=getComputedStyle(document.body);
+  return {bodyStart:document.body.getBoundingClientRect().top+scrollY,
+   rootColor:root.backgroundColor,rootImage:root.backgroundImage,
+   bodyFirstColor:body.backgroundImage.match(/rgb\(\d+,\s*\d+,\s*\d+\)/)?.[0]??body.backgroundColor};
+ });
+ // With a transparent root the body background paints the document canvas.
+ // If the root paints an exposed margin above body, it must match the body top.
+ if(canvas.bodyStart>1){
+  assert.ok(canvas.rootImage==='none'&&(canvas.rootColor==='rgba(0, 0, 0, 0)'||canvas.rootColor===canvas.bodyFirstColor),
+   label+' must not expose a contrasting top canvas '+JSON.stringify(canvas));
+ }
+}
 const routes=[['/index.html#dashboard','.welcome-card'],['/index.html#writing','.prepare-pane'],['/agent.html','.agent-access-card'],['/ai-settings.html','.settings-people'],['/cloud.html','.cloud-entry'],['/hybrid.html','#desk-files'],['/downloads.html','.auth-card'],['/devices.html','.layout>section'],['/evidence-review.html','.layout>section']];
 try{
  browser=await chromium.launch({...(process.env.OFFICE_BROWSER_PATH?{executablePath:process.env.OFFICE_BROWSER_PATH}:{channel:'msedge'}),headless:true});
@@ -55,12 +69,14 @@ try{
    assert.equal(actual.animation,'none',path+' background animation');assert.equal(actual.overflow,false,path+' horizontal overflow');
    console.log('PALETTE PASS '+JSON.stringify({path,viewport:viewport.width,...actual}));
    await assertNoHeaderMask(page,path+' @'+viewport.width);
+   await assertNoCanvasSeam(page,path+' @'+viewport.width);
    if(path==='/index.html#dashboard'){
     for(const id of ['writing-tab','office-tab','dashboard-tab']){
      const tab=page.locator('#'+id);
      await tab.click();
      assert.equal(await tab.getAttribute('aria-pressed'),'true',id+' selected');
      await assertNoHeaderMask(page,id+' @'+viewport.width);
+     await assertNoCanvasSeam(page,id+' @'+viewport.width);
      assert.match(await page.evaluate(()=>getComputedStyle(document.body).backgroundImage),/linear-gradient/,id+' preserves body gradient');
     }
    }
@@ -152,6 +168,7 @@ try{
   }
   await page.goto(origin+'/harness.html',{waitUntil:'load'});
   await assertNoHeaderMask(page,'/harness.html @'+viewport.width);
+  await assertNoCanvasSeam(page,'/harness.html @'+viewport.width);
   await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
