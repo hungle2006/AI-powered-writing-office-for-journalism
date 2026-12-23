@@ -8,7 +8,7 @@ assert.equal(initialRows.length,12,'fixture reads the initial buttons from the s
 const tick=()=>new Promise(r=>setImmediate(r));
 const ids=['settings-form','vault-status','vault-login','vault-retry','vault-card','vault-badge','vault-config','vault-details','vault-technical','auto','free','vault-confirm','vault-save','vault-remove','export','count','people','people-caption','search','fallback-details','test-result','simulate','person-name','person-role','person-avatar','save-status',...['primary','fallback'].flatMap(n=>['provider','model','connection','api-key','key-status'].map(f=>n+'-'+f))];
 function fixture({enabled=true,initialStatus=200,providers,testProviders}={}){
- const el=(tag='')=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],addEventListener(k,f){this.events[k]=f},dispatchEvent(e){this.events[e.type]?.(e)},setAttribute(){},replaceChildren(...c){this.children=c.flatMap(v=>v?.tag==='fragment'?v.children:[v])},append(...c){this.children.push(...c)},add(c){this.children.push(c)},querySelectorAll(t){return this.children.filter(x=>x.tag===t)},querySelector(t){return this.children.find(x=>'.'+x.className===t)}});
+ const el=(tag='')=>({tag,value:'',checked:false,disabled:false,dataset:{},textContent:'',events:{},children:[],contains(v){return this.children.includes(v)},addEventListener(k,f){this.events[k]=f},dispatchEvent(e){this.events[e.type]?.(e)},setAttribute(){},replaceChildren(...c){this.children=c.flatMap(v=>v?.tag==='fragment'?v.children:[v])},append(...c){this.children.push(...c)},add(c){this.children.push(c)},querySelectorAll(t){return this.children.filter(x=>x.tag===t)},querySelector(t){return this.children.find(x=>'.'+x.className===t)}});
  const n=Object.fromEntries(ids.map(id=>[id,Object.assign(el(),{id})])),calls=[];
  const personRow=([,initials,name,role])=>{
   const row=Object.assign(el('button'),{className:'person-button',disabled:true});
@@ -19,6 +19,7 @@ function fixture({enabled=true,initialStatus=200,providers,testProviders}={}){
   const byClass=row.querySelector.bind(row);
   row.querySelector=q=>q==='strong'?strong:q==='small'?small:byClass(q);
   row.cloneNode=()=>personRow([null,initials,name,role]);
+  row.focus=()=>{doc.activeElement=row};
   return row;
  };
  n.people.append(...initialRows.map(personRow));
@@ -174,4 +175,12 @@ test('unavailable vault is not zero saved slots; backup expansion follows saved 
  b.n['fallback-provider'].value='OpenRouter Free';b.n['fallback-model'].value='test/free:free';b.n['fallback-api-key'].value='test-fallback';
  b.n['vault-confirm'].checked=true;b.n['settings-form'].events.submit({preventDefault(){}});await tick();
  assert.equal(b.n['fallback-details'].open,true);assert.equal(b.n.count.children[0],'2');
+});
+
+test('roster activation preserves keyboard focus without stealing search focus',async()=>{
+ const {n,doc}=fixture();await tick();
+ const original=n.people.children[1];doc.activeElement=original;original.onclick();
+ assert.notEqual(n.people.children[1],original);assert.equal(doc.activeElement,n.people.children[1]);
+ doc.activeElement=n.search;n.search.events.input?.({target:n.search});
+ assert.equal(doc.activeElement,n.search);
 });

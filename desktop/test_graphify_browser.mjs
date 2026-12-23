@@ -151,8 +151,17 @@ let browser;try{
  await page.locator('.map-node').first().focus();
  await page.locator('.gf-link.gf-highlight').waitFor({state:'attached'});
  assert.equal(await page.locator('.gf-link.gf-highlight').count(),1);
+ const baselineSize=await page.locator('.map-node strong').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+ await page.locator('[data-zoom="10"]').click();
+ await page.waitForFunction(size=>parseFloat(getComputedStyle(document.querySelector('.map-node strong')).fontSize)>size,baselineSize);
+ await page.locator('[data-zoom="-10"]').click();
  await page.locator('[data-filter="inferred"]').click();
- await page.waitForFunction(()=>document.querySelectorAll('.gf-link:not(.gf-inferred)').length===0);
+ await page.waitForFunction(()=>document.querySelectorAll('.gf-link.gf-inferred').length===4&&document.querySelectorAll('.gf-link:not(.gf-inferred)').length===0);
+ assert.equal(await page.locator('.incoming .map-node').count(),0);
+ assert.match(await page.locator('.incoming .lane-empty').innerText(),/phù hợp bộ lọc/);
+ assert.equal(await page.locator('.outgoing .map-node').count(),4);
+ assert.equal(await page.locator('.incoming .lane-count').innerText(),'0/7');
+ assert.equal(await page.locator('.outgoing .lane-count').innerText(),'7/7');
  await page.locator('[data-filter="all"]').click();
  await page.waitForFunction(()=>document.querySelectorAll('.gf-link').length===8);
  assert.ok(polish.nodes.every(n=>n.top===n.left&&n.size>=12&&n.style===(n.inferred?'dashed':'solid')));

@@ -42,3 +42,16 @@ pre{margin:12px 0 0;padding:12px;min-height:130px;border:1px solid var(--studio-
 #ev-audit-report .ev-limit{color:var(--studio-ink,#f0f4fc);font-weight:600}
 @media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:0 12px 24px}section{padding:16px}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+
+/* Evidence and Devices share the same accessible Studio controls. */
+body[data-office-palette="evidence"] main select:not([multiple]):not([size]){
+ appearance:none;-webkit-appearance:none;padding-inline-end:36px;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23cbd5e1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+ background-position:right 12px center;background-size:16px 16px;background-repeat:no-repeat;
+}
+body[data-office-palette="evidence"] main button:disabled{
+ background:rgba(30,41,66,.58);color:rgba(226,232,240,.68);border-color:rgba(148,163,184,.28);opacity:1;
+}
+html body.studio-shell-v2[data-office-palette="evidence"] main :is(button,select,input,textarea):focus-visible{outline-color:#e58fb8!important}
+body[data-office-palette="evidence"] #ev-list input{accent-color:#e58fb8}
+@media(forced-colors:active){body[data-office-palette="evidence"] main select:not([multiple]):not([size]){appearance:auto;-webkit-appearance:auto;background-image:none}}

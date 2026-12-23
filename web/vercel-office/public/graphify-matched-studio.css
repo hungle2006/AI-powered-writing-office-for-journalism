@@ -16,7 +16,9 @@ body{background:#0d1526;color:#f1f5f9}
 #map.gf-diagram.gf-compact{--gf-gap:.18rem}
 #map.gf-diagram.gf-compact .map-node{padding:.26rem .42rem}
 #map.gf-diagram .map-node{font-size:calc(.86rem * var(--gf-zoom))}
-#map.gf-diagram .map-node.gf-filtered{display:none!important}
+#map.gf-diagram .map-node strong{font-size:calc(.85rem * var(--gf-zoom))}
+#map.gf-diagram .map-node small{font-size:calc(.8125rem * var(--gf-zoom))}
+#map.gf-diagram .map-node .node-kind{font-size:calc(.75rem * var(--gf-zoom))}
 #map.gf-diagram .map-node.gf-highlight{border-color:var(--gf-rose)!important;background:var(--gf-elevated)!important;opacity:1}
 #map.gf-diagram .map-node.gf-dimmed{opacity:.38}
 #map.gf-diagram svg.gf-paths{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
@@ -58,3 +60,4 @@ body{background:#0d1526;color:#f1f5f9}
 .result strong,.neighbor strong,.map-node strong{display:block;min-width:0;word-break:normal;overflow-wrap:anywhere}
 .neighbor small{line-height:1.5;margin-top:4px;padding-bottom:3px}
 .map-node .node-kind{padding-bottom:3px}
+@media(pointer:coarse){.gf-toolbar button{min-height:44px;min-width:44px}}
