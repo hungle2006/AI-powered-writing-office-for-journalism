@@ -51,6 +51,13 @@ try {
       assert.equal(await fit(), true);
       assert.equal(await el('#clear').isDisabled(), true);
       assert.equal(await el('#export').isDisabled(), true);
+      // The select must retain its readable chevron despite the dense desk shorthand.
+      const typeStyle=await el('#type').evaluate(e=>{const s=getComputedStyle(e);return {appearance:s.appearance,arrow:s.backgroundImage,paddingRight:parseFloat(s.paddingRight)};});
+      assert.equal(typeStyle.appearance,'none');assert.match(typeStyle.arrow,/data:image\/svg\+xml/);assert.ok(typeStyle.paddingRight>=36);
+      for(const id of ['clear','analyze','export','copy']){
+        const control=await el('#'+id).evaluate(e=>({disabled:e.disabled,opacity:getComputedStyle(e).opacity}));
+        assert.equal(control.disabled,true);assert.equal(control.opacity,'1');
+      }
       assert.equal(await el('.desk-tabs').isVisible(), compact);
       assert.equal(await el('#desk-results').isVisible(), !compact);
       await el('.privacy-info summary').click();
