@@ -19,7 +19,8 @@ catch(error){window.result={ok:false};}
 finally{URL.revokeObjectURL(url);}`;
 const server=createServer((req,res)=>{
  const denied=req.url==='/denied';
- res.setHeader('Content-Security-Policy',denied?policy.replace(/connect-src[^;]*/,"connect-src 'none'"):policy);
+ const effective=denied?policy.replace(/connect-src[^;]*/,"connect-src 'none'"):req.url==='/baseline'?policy.replace("connect-src 'self' blob:","connect-src 'self'"):policy;
+ res.setHeader('Content-Security-Policy',effective);
  if(req.url==='/probe.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'});res.end(probe);return;}
  res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><script type="module" src="/probe.mjs"></script>');
 });
@@ -34,6 +35,9 @@ try{
  await allowed.waitForFunction(()=>window.result);
  assert.deepEqual(await allowed.evaluate(()=>window.result),{ok:true,bytes:[0,1,2,3,127,128,254,255]});
  assert.deepEqual(await allowed.evaluate(()=>window.violations),[]);
+ const baseline=await browser.newPage();await baseline.goto(origin+'/baseline');
+ await baseline.waitForFunction(()=>window.result);
+ console.log('MODEL_BUFFER_CSP_BASELINE '+engine+' '+JSON.stringify(await baseline.evaluate(()=>window.result)));
  // Negative control proves the browser enforces the served CSP.
  const denied=await browser.newPage();await denied.goto(origin+'/denied');
  await denied.waitForFunction(()=>window.result&&window.violations.length);
