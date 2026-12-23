@@ -224,3 +224,13 @@ html body.studio-shell-v2.editorial-studio>header.office-global-header .about-me
 }
 html body.studio-shell-v2.editorial-studio>header.office-global-header .about-menu>.menu-card a{color:var(--office-polish-rose)!important}
 html body.studio-shell-v2.editorial-studio>header.office-global-header .about-menu>.menu-card a:hover{text-decoration:underline}
+
+/* The Hybrid task has a higher-specificity inherited padding/background shorthand. */
+html body.hybrid-workspace.studio-shell-v2 #desk-task #type{
+ appearance:none!important;-webkit-appearance:none!important;padding-inline-end:36px!important;
+ background-image:var(--studio-chevron)!important;background-position:right 12px center!important;
+ background-size:16px 16px!important;background-repeat:no-repeat!important;
+}
+@media(forced-colors:active){
+ html body.hybrid-workspace.studio-shell-v2 #desk-task #type{appearance:auto!important;-webkit-appearance:auto!important;background-image:none!important;padding-inline-end:12px!important}
+}
