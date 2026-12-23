@@ -17,12 +17,14 @@ $('writing-panel').addEventListener('focusout',()=>persistence.flush());
 const entries=new Map();
 function projectTitle(p){return p.topic||'Bản thảo chưa đặt tên'}
 function renderProjects(){
+ const list=$('project-list'),wasFocused=list.contains(document.activeElement);
  const frag=document.createDocumentFragment();entries.clear();
  for(const p of projects){
   const button=document.createElement('button');button.className='project-entry';button.textContent=projectTitle(p);button.disabled=busy;button.setAttribute('aria-pressed',String(p.id===selectedId));
   button.onclick=()=>{readFields();persistence.save();selectedId=p.id;showProject()};entries.set(p.id,button);frag.append(button);
  }
- $('project-list').replaceChildren(frag);
+ list.replaceChildren(frag);
+ const selected=entries.get(selectedId);if(wasFocused&&selected&&!selected.disabled&&selected.getClientRects().length)selected.focus({preventScroll:true});
 }
 function readFields(){
  const p=active();if(!p)return;

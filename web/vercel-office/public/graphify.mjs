@@ -2,7 +2,7 @@ const REPO = "https://github.com/hungle2006/AI-powered-writing-office-for-journa
 const PAGE = 12, RESULTS_PER_PAGE = 8, MAP_LIMIT_PER_SIDE = 4, TRAIL_MAX = 6;
 const $ = id => document.getElementById(id);
 let snapshot = null, selected = -1, adj = [], loading = false, groupInfo = new Map();
-let resultPage = 1, neighborPage = 1, relationDirection = "", activeView = "list", trail = [];
+let resultPage = 1, neighborPage = 1, relationDirection = "", activeView = "list", trail = [], mapConfidence = "all";
 const viNumber = new Intl.NumberFormat("vi-VN");
 const number = n => viNumber.format(n);
 
@@ -100,7 +100,7 @@ function freshnessText(data) {
     (/^[a-f0-9]{40}$/.test(data.deployment_commit || "") ? " (" + data.deployment_commit.slice(0,12) + ")" : "");
   return "Chưa xác minh commit bản đang triển khai";
 }
-export {indexGraph, filterGraph, contextFor, pageWindow, rangeLabel, orderRelations, relationPage, groupSummary, groupLabel, pushTrail, usableSnapshot, formatCreated, freshnessText};
+export {indexGraph, filterGraph, contextFor, pageWindow, rangeLabel, orderRelations, relationPage, groupSummary, groupLabel, pushTrail, usableSnapshot, formatCreated, freshnessText, mapEdges};
 
 function status(text) { $("status").textContent = text; }
 function metric(label, value) {
@@ -222,10 +222,10 @@ function renderTrail() {
   }));
 }
 // Keep both directions when the same symbol connects in both ways.
-function mapEdges(edges, direction) {
+function mapEdges(edges, direction, confidence = "all") {
   const unique = new Map();
   for (const edge of edges) {
-    if (edge.direction !== direction) continue;
+    if (edge.direction !== direction || (confidence !== "all" && (edge.confidence === "INFERRED") !== (confidence === "inferred"))) continue;
     const previous = unique.get(edge.id);
     if (!previous || (previous.confidence === "INFERRED" && edge.confidence !== "INFERRED")) {
       unique.set(edge.id, edge);
@@ -234,10 +234,10 @@ function mapEdges(edges, direction) {
   return [...unique.values()].sort((a,b) => (a.confidence === "INFERRED") - (b.confidence === "INFERRED"));
 }
 
-function mapLane(edges, incoming) {
+function mapLane(edges, incoming, total = edges.length) {
   const lane = element("section", undefined, "map-lane " + (incoming ? "incoming" : "outgoing"));
   const heading = element("h4");
-  heading.append(element("span", incoming ? "Dẫn tới mục này" : "Đi từ mục này"), element("span", number(edges.length), "lane-count"));
+  heading.append(element("span", incoming ? "Dẫn tới mục này" : "Đi từ mục này"), element("span", mapConfidence === "all" ? number(edges.length) : number(edges.length) + "/" + number(total), "lane-count"));
   lane.append(heading);
   const stack = element("div", undefined, "map-stack");
   for (const edge of edges.slice(0, MAP_LIMIT_PER_SIDE)) {
@@ -246,14 +246,16 @@ function mapLane(edges, incoming) {
     const button = element("button", undefined, "map-node" + (inferred ? " inferred" : ""));
     button.type = "button";
     button.title = path;
+    button.dataset.id = (incoming ? "in-" : "out-") + edge.id;
     button.append(element("strong", name), element("small", path.split("/").pop()),
       element("span", inferred ? "Suy ra" : "Trích xuất", "node-kind"));
     button.onclick = () => select(edge.id, true, "link");
     stack.append(button);
   }
-  lane.append(edges.length ? stack : element("p", "Không có liên kết", "lane-empty"));
-  if (edges.length > MAP_LIMIT_PER_SIDE) {
-    const more = element("button", "+" + number(edges.length - MAP_LIMIT_PER_SIDE) + " trong danh sách", "map-more");
+  lane.append(edges.length ? stack : element("p", total ? "Không có liên kết phù hợp bộ lọc" : "Không có liên kết", "lane-empty"));
+  if (total > Math.min(edges.length, MAP_LIMIT_PER_SIDE)) {
+    const label = mapConfidence === "all" ? "+" + number(edges.length - MAP_LIMIT_PER_SIDE) + " trong danh sách" : "Xem tất cả " + number(total) + " trong danh sách";
+    const more = element("button", label, "map-more");
     more.type = "button";
     more.onclick = () => {
       setView("list");
@@ -269,7 +271,8 @@ function mapLane(edges, incoming) {
 function renderMap() {
   if (selected < 0) return;
   const direct = adj[selected], current = snapshot.nodes[selected];
-  const incoming = mapEdges(direct, "←"), outgoing = mapEdges(direct, "→");
+  const incoming = mapEdges(direct, "←", mapConfidence), outgoing = mapEdges(direct, "→", mapConfidence);
+  const incomingTotal = mapEdges(direct, "←").length, outgoingTotal = mapEdges(direct, "→").length;
   const focus = element("div", undefined, "map-focus");
   const arrows = [incoming, outgoing].map(edges => {
     const arrow = element("span", "→", "map-arrow");
@@ -279,7 +282,7 @@ function renderMap() {
   });
   focus.append(element("span", "Đang xem", "eyebrow"), element("strong", current[0]),
     element("small", current[1].split("/").pop()));
-  $("map").replaceChildren(mapLane(incoming, true), arrows[0], focus, arrows[1], mapLane(outgoing, false));
+  $("map").replaceChildren(mapLane(incoming, true, incomingTotal), arrows[0], focus, arrows[1], mapLane(outgoing, false, outgoingTotal));
   $("map-limit").textContent = direct.length
     ? "Đây là liên kết trong mã, không phải thứ tự chạy của chương trình."
     : "Mục này chưa có liên kết trên bản đồ.";
@@ -399,6 +402,11 @@ if (typeof document !== "undefined") {
   for (const button of document.querySelectorAll("[data-direction]")) button.onclick = () => showRelations(button.dataset.direction);
   $("show-list").onclick = () => setView("list");
   $("show-map").onclick = () => setView("map");
+  $("map").addEventListener("graphify:confidence-filter", e => {
+    if (!["all","extracted","inferred"].includes(e.detail)) return;
+    mapConfidence = e.detail;
+    if (activeView === "map") renderMap();
+  });
   $("copy").onclick = async () => {
     if (selected < 0) return;
     try { await navigator.clipboard.writeText($("context").value); status("Đã sao chép ngữ cảnh cho Agent."); }

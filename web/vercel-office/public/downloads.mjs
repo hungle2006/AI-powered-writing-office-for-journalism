@@ -32,7 +32,7 @@ $('desktop-copy-checksum').onclick=async()=>{
   selection.removeAllRanges();selection.addRange(range);
   let copied=false;
   try{copied=document.execCommand('copy');}catch{}
-  if(!copied){$('desktop-copy-status').textContent='Mã đã được chọn. Nhấn Ctrl+C để sao chép.';return;}
+  if(!copied){$('desktop-copy-status').textContent='Mã đã được chọn. Dùng lệnh Sao chép hoặc Ctrl+C.';return;}
   selection.removeAllRanges();
  }
  if(code.textContent===digest)$('desktop-copy-status').textContent='Đã sao chép mã SHA-256.';

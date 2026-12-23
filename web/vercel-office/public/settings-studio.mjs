@@ -75,6 +75,8 @@ function counts(){
  }
 }
 function list(){
+ const active=document.activeElement;
+ const focusedIndex=active&&$('people').contains(active)?active.dataset.index:undefined;
  const query=searchKey($('search').value.trim()),fragment=document.createDocumentFragment();
  let matches=0;
  people.forEach(([name,r],index)=>{
@@ -87,6 +89,7 @@ function list(){
  if(!matches)fragment.append(Object.assign(document.createElement('p'),{className:'no-people',textContent:'Không tìm thấy nhân sự. Thử tên hoặc vai trò khác.'}));
  $('people-caption').textContent=matches+' / '+people.length+' nhân sự';
  $('people').replaceChildren(fragment);counts();
+ if(focusedIndex!==undefined){const next=[...$('people').querySelectorAll('button')].find(b=>b.dataset.index===focusedIndex&&!b.disabled);next?.focus({preventScroll:true});}
 }
 function simulation(){
  const c=cfg[selected],s=simulated?(c.auto?c.fallback:null):c.primary;

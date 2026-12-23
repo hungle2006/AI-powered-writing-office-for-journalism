@@ -60,8 +60,8 @@ async function api(action,data={}){
 }
 const nativeSearch=createNativeSearchPanel($,api,()=>busy);
 const githubRepository=mountGitHubRepository($,api);
-async function act(fn){if(busy)return;busy=true;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=true);controls();try{await fn()}catch(e){status(e.message)}finally{busy=false;document.querySelectorAll('.cloud button').forEach(b=>b.disabled=false);controls()}}
-function controls(){scientificControls();nativeSearch.controls();updateSourceEntry();for(const id of ['topic','kind','draft','sources'])$(id).disabled=busy;$('empty-create').disabled=busy;$('empty-import').disabled=busy;for(const id of ['save','run','approve','reject','export','delete'])$(id).disabled=busy||!current;for(const id of ['run','approve','reject','export'])$(id).disabled||=dirty;for(const id of ['approve','reject'])$(id).disabled||=current?.status!=='awaiting_approval';$('export').disabled||=current?.status!=='approved'}
+async function act(fn){if(busy)return;busy=true;document.querySelectorAll('.cloud button:not(#github-repository-panel button)').forEach(b=>b.disabled=true);controls();try{await fn()}catch(e){status(e.message)}finally{busy=false;document.querySelectorAll('.cloud button:not(#github-repository-panel button)').forEach(b=>b.disabled=false);controls()}}
+function controls(){scientificControls();nativeSearch.controls();githubRepository.controls(busy);updateSourceEntry();for(const id of ['topic','kind','draft','sources'])$(id).disabled=busy;$('empty-create').disabled=busy;$('empty-import').disabled=busy;for(const id of ['save','run','approve','reject','export','delete'])$(id).disabled=busy||!current;for(const id of ['run','approve','reject','export'])$(id).disabled||=dirty;for(const id of ['approve','reject'])$(id).disabled||=current?.status!=='awaiting_approval';$('export').disabled||=current?.status!=='approved'}
 const projectStatus={draft:'Bản nháp',awaiting_approval:'Chờ duyệt',approved:'Đã duyệt',rejected:'Cần chỉnh sửa'};
 const sourceFields=['source-title','source-url','source-text'];
 function updateSourceEntry(){for(const id of sourceFields)$(id).disabled=busy||!current;
