@@ -98,7 +98,7 @@ html body.editorial-studio #writing-panel .writing-details details {
 #writing-panel .writing-detail-body {display:flex;gap:6px;flex-wrap:wrap;padding:0 0 8px}
 #writing-panel .writing-detail-body :is(select,pre,p,#editor-events) {max-width:100%;min-width:0}
 #writing-panel .writing-detail-body :is(pre,p,#editor-events) {flex-basis:100%;overflow-wrap:anywhere;white-space:pre-wrap}
-html body.editorial-studio #writing-panel :is(button,summary,.paper,#review-status):focus-visible {outline:2px solid var(--desk-mint)!important;outline-offset:-2px}
+html body.editorial-studio #writing-panel :is(button,summary,.paper,#review-status):focus-visible {outline:2px solid #e58fb8!important;outline-offset:-2px}
 @media(max-width:1050px){
   html body.editorial-studio #writing-panel .writing-details details {max-height:none;overflow:visible!important}
   html body.editorial-studio #writing-panel :is(.read-edit,.writing-review-actions,.writing-export,.writing-source-card-heading,.writing-detail-body) button,
@@ -163,7 +163,7 @@ html body.editorial-studio #writing-panel .writing-details details[open] {border
 #writing-panel .writing-details summary {cursor:pointer; min-height:44px}
 #writing-panel .writing-details summary::marker {color:var(--desk-muted)}
 html body.editorial-studio #writing-panel :is(.writing-source-field :is(input,textarea),#topic,#draft):focus-visible {
-  outline:2px solid var(--desk-mint)!important; outline-offset:-2px;
+  outline:2px solid #e58fb8!important; outline-offset:-2px;
 }
 @media(max-width:480px){
   html body.editorial-studio #writing-panel .draft-toolbar {
@@ -338,7 +338,7 @@ html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane #draft {
 }
 html body.editorial-studio.studio-shell-v2 #writing-panel .draft-pane #draft:focus-visible {
   border-color:#657a98!important;
-  outline:2px solid var(--studio-focus,#70e1dc)!important;
+  outline:2px solid #e58fb8!important;
   outline-offset:-1px!important;
 }
 @media (forced-colors:active) {

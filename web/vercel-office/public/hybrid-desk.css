@@ -108,7 +108,7 @@ html body.hybrid-workspace #clear:disabled{opacity:.45;}
 html body.hybrid-workspace .pick .actions label:has(input:disabled){opacity:.45;cursor:not-allowed;}
 html body.hybrid-workspace .pick .actions input:disabled{cursor:not-allowed;}
 html body.hybrid-workspace .pick .actions label:focus-within{
-  outline:2px solid #70e1dc!important;outline-offset:2px;
+  outline:2px solid var(--studio-accent,#e58fb8)!important;outline-offset:2px;
 }
 html body.hybrid-workspace .stats small{font-size:11px!important;}
 html body.hybrid-workspace .file{
@@ -161,7 +161,7 @@ html body.hybrid-workspace :is(.filelist,#output,.desk-table-scroll,.result pre)
   display:none;width:0;height:0;
 }
 html body.hybrid-workspace :is(.desk-table-scroll,.result pre,.head h2):focus-visible{
-  outline:2px solid #70e1dc;outline-offset:2px;
+  outline:2px solid var(--studio-accent,#e58fb8);outline-offset:2px;
 }
 html body.hybrid-workspace :is(#processed-badge,.desk-export-status)[hidden]{display:none!important;}
 html body.hybrid-workspace .desk-sr-only{
@@ -189,7 +189,7 @@ html body.hybrid-workspace .pick{padding-block:19px!important}
 html body.hybrid-workspace .pick p{max-width:31ch;font-size:12px!important;color:var(--desk-muted)!important}
 html body.hybrid-workspace .stats small{overflow-wrap:anywhere}
 html body.hybrid-workspace .file:has(input:checked){background:#f1a9ce12;border-radius:8px}
-html body.hybrid-workspace :is(#fileList,#output):focus-visible{outline:2px solid #70e1dc;outline-offset:2px}
+html body.hybrid-workspace :is(#fileList,#output):focus-visible{outline:2px solid var(--studio-accent,#e58fb8);outline-offset:2px}
 html body.hybrid-workspace #output:not(:has(.desk-empty)){min-height:155px}
 @media(max-width:400px){
   html body.hybrid-workspace .hero{flex-wrap:wrap}

@@ -383,3 +383,14 @@ html body[data-office-palette] > header.office-global-header > nav#office-global
 @media(forced-colors:active){
  html body.editorial-studio > header.office-global-header[data-portrait-rail]::before{display:none}
 }
+
+/* The animated active plate is hidden in high contrast, so the actual item
+   must retain a visible selection marker. Keep focus inside the clipped rail. */
+@media(forced-colors:active){
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav.office-global-nav.liquid-ready[data-nav-plate] > :is(a[aria-current],button[aria-pressed=true],button[aria-current]):nth-child(n){
+  border-color:Highlight!important;color:Highlight!important;background:Canvas!important;
+ }
+}
+@media(max-width:800px){
+ html body[data-office-palette] > header.office-global-header > nav#office-global-nav > :is(a,button):focus-visible{outline-offset:-3px!important}
+}

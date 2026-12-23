@@ -26,9 +26,7 @@ if(map&&view){
   const focus=map.querySelector('.map-focus');
   if(!focus)return;
   for(const node of map.querySelectorAll('.map-node')){
-   const inferred=node.classList.contains('inferred');
    node.classList.remove('gf-highlight','gf-dimmed');
-   node.classList.toggle('gf-filtered',state.filter!=='all'&&inferred!==(state.filter==='inferred'));
   }
   map.classList.toggle('gf-compact',state.compact);
   map.style.setProperty('--gf-zoom',String(state.zoom/100));
@@ -53,7 +51,7 @@ if(map&&view){
   const items=[];
   for(const lane of map.querySelectorAll('.map-lane')){
    const incoming=lane.classList.contains('incoming');
-   const nodes=[...lane.querySelectorAll('.map-node:not(.gf-filtered)')];
+   const nodes=[...lane.querySelectorAll('.map-node')];
    const rects=nodes.map(n=>n.getBoundingClientRect());
    for(let index=0;index<nodes.length;index++){
     items.push({node:nodes[index],rect:rects[index],incoming,index,total:nodes.length});
@@ -101,11 +99,14 @@ if(map&&view){
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.filter){
    state.filter=b.dataset.filter;for(const item of bar.querySelectorAll('[data-filter]'))item.setAttribute('aria-pressed',String(item===b));
+   map.dispatchEvent(new CustomEvent('graphify:confidence-filter',{detail:state.filter}));
   }else if(b.hasAttribute('data-density')){
    state.compact=!state.compact;b.setAttribute('aria-pressed',String(state.compact));
   }else if(b.dataset.zoom){
    state.zoom=Math.max(75,Math.min(125,state.zoom+Number(b.dataset.zoom)));
    bar.querySelector('output').textContent=state.zoom+'%';
+   bar.querySelector('[data-zoom="-10"]').disabled=state.zoom<=75;
+   bar.querySelector('[data-zoom="10"]').disabled=state.zoom>=125;
   }else return;
   state.selected=null;queue();
  });

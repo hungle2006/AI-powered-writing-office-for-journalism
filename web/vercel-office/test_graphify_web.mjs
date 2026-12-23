@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {indexGraph,filterGraph,contextFor,pageWindow,rangeLabel,relationPage,groupSummary,groupLabel,pushTrail,usableSnapshot,formatCreated,freshnessText} from './public/graphify.mjs';
+import {indexGraph,filterGraph,contextFor,pageWindow,rangeLabel,relationPage,groupSummary,groupLabel,pushTrail,usableSnapshot,formatCreated,freshnessText,mapEdges} from './public/graphify.mjs';
 const g={commit:'a'.repeat(40),nodes:[['foo','src/a.py',1,0],['bar','src/b.py',2,1]],edges:[[0,1,'INFERRED','calls']]};
 test('index, filter and agent context',()=>{
 const a=indexGraph(g);assert.equal(a[0][0].direction,'→');assert.equal(a[1][0].direction,'←');assert.deepEqual(filterGraph(g,'b.py'),[1]);assert.deepEqual(filterGraph(g,'','0'),[0]);assert.match(contextFor(g,0,a[0]),/INFERRED/);assert.match(contextFor(g,0,a[0]),/src\/b.py/);
@@ -57,4 +57,17 @@ test('diagram joins card edges, distributes ports and skips stacked lanes',()=>{
   assert.deepEqual([outgoing.x1,outgoing.x2,outgoing.y1,outgoing.y2],[350,390,180,235]);
   assert.match(outgoing.d,/^M350 180 C.* 390 235$/);
   assert.equal(edgeGeometry(box,focus,{...left,right:310},true,0,1),null);
+});
+
+test('confidence filter is applied before diagram lane limit and preserves direction',()=>{
+ const edges=[
+   ...Array.from({length:6},(_,id)=>({id,direction:'→',confidence:'EXTRACTED'})),
+   {id:0,direction:'→',confidence:'INFERRED'},
+   {id:7,direction:'→',confidence:'INFERRED'},
+   {id:8,direction:'←',confidence:'INFERRED'}
+ ];
+ assert.deepEqual(mapEdges(edges,'→').slice(0,4).map(e=>e.id),[0,1,2,3]);
+ assert.deepEqual(mapEdges(edges,'→','inferred').map(e=>e.id),[0,7]);
+ assert.deepEqual(mapEdges(edges,'←','inferred').map(e=>e.id),[8]);
+ assert.equal(mapEdges(edges,'←','extracted').length,0);
 });

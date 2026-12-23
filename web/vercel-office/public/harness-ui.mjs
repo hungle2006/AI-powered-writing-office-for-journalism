@@ -690,6 +690,7 @@ function applyEntry(linked){
  $('entry-note').hidden=false;
 }
 async function start(){
+ $('workspace').hidden=true;
  const params=new URL(location.href).searchParams,linked=params.get('workflow');
  if(linked)showPane('run');
  message('Đang kiểm tra phiên và cấu hình…');
@@ -730,7 +731,7 @@ async function start(){
    option.textContent=maintenance?'Modal Jeeves · Đang bảo trì':'Modal Jeeves · Cần quyền GPU';
   }else option.disabled=option.value==='clef'?!decisionStatus.clefEnabled:option.value==='reasoning'?!decisionStatus.reasoningConfigured:false;
  }
- $('workspace').hidden=false;$('login').hidden=true;$('catalog').replaceChildren();
+ $('login').hidden=true;$('catalog').replaceChildren();
  $('memory-agent').replaceChildren(new Option('Mọi nhân sự trong dự án',''));
  for(const r of catalog.roles){const p=document.createElement('p');p.textContent=r.agent_id+' · '+r.tools.join(', ');$('catalog').append(p);$('memory-agent').add(new Option(r.agent_id,r.agent_id))}
  if(deepLink)current=deepLink.workflow;
@@ -739,9 +740,10 @@ async function start(){
  await chooseProject();
  applyEntry(linked);
  if(deepLink)render();
+ $('workspace').hidden=false;
  message('Đã đăng nhập · Các bước AI dùng Free Only.');controls();
 }
-$('refresh').onclick=()=>locked(async()=>{if(!owner)await start();else await refreshCurrent()});
+$('refresh').onclick=()=>locked(async()=>{if(!owner||$('workspace').hidden)await start();else await refreshCurrent()});
 document.addEventListener('visibilitychange',()=>{clearPrepared();schedulePoll(!document.hidden)});
 window.addEventListener('pagehide',event=>{
  // A frozen history entry must not show a cached authenticated workspace
@@ -764,4 +766,4 @@ window.addEventListener('pageshow',event=>{
  if(target.href===location.href)location.reload();
  else location.replace(target.href);
 });
-start().catch(e=>message(e.message));
+busy=true;controls();start().catch(e=>message(e.message)).finally(()=>{busy=false;controls()});

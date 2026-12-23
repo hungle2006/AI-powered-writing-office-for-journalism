@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mountGitHubRepository} from './public/github-repository.mjs';
+test('GitHub control state retains unavailable connection and pending read across other Cloud work',async t=>{
+ const nodes=new Map();
+ const el=()=>({children:[],value:'',hidden:false,disabled:false,textContent:'',replaceChildren(...v){this.children=v},append(...v){this.children.push(...v)},querySelectorAll(){return this.children.flatMap(a=>a.children||[]).filter(a=>a.type==='button')},removeAttribute(){},addEventListener(_k,handler){this.submit=handler}});
+ const $=id=>nodes.get(id)||nodes.set(id,el()).get(id);
+ const oldWindow=globalThis.window,oldDocument=globalThis.document;
+ globalThis.window={addEventListener(){}};globalThis.document={createElement:()=>el()};
+ t.after(()=>{globalThis.window=oldWindow;globalThis.document=oldDocument});
+ let resolve,calls=0;
+ const repo=mountGitHubRepository($,()=>{calls++;return new Promise(r=>{resolve=r})});
+ const open=$('github-repository-open'),form=$('github-repository-form'),field=$('github-repository-name');
+ repo.controls(true);repo.controls(false);assert.equal(open.disabled,true);
+ field.value='owner/test';form.submit({preventDefault(){}});assert.equal(calls,0);
+ repo.reset({default_repository:'owner/test'});assert.equal(open.disabled,false);
+ form.submit({preventDefault(){}});assert.equal(open.disabled,true);assert.equal(calls,1);
+ repo.controls(true);repo.controls(false);assert.equal(open.disabled,true);
+ repo.controls(true);
+ resolve({repository:'owner/test',path:'',branch:'main',kind:'directory',items:[{name:'src',path:'src',kind:'dir'}]});
+ await new Promise(r=>setImmediate(r));assert.equal(open.disabled,true);
+ assert.equal($('github-path-list').children[0].children[0].disabled,true);
+ repo.controls(false);assert.equal(open.disabled,false);assert.equal($('github-path-list').children[0].children[0].disabled,false);
+});

@@ -68,8 +68,12 @@ html body.agent-studio.studio-shell-v2 #pane-result #result-empty svg{color:var(
 /* Hybrid local privacy disclosure and disabled controls use the same quiet surface. */
 html body.hybrid-workspace.studio-shell-v2 .privacy-info{background:var(--office-polish-raised)!important;border:1px solid #455b76!important;color:#bfcee2!important}
 html body.hybrid-workspace.studio-shell-v2 .privacy-info .notice{color:#bfcee2!important;border-top-color:#455b76!important}
-html body.hybrid-workspace.studio-shell-v2 .actions button:disabled{background:var(--office-polish-raised)!important;border:1px solid #455b76!important;color:#9daec6!important;opacity:.6!important;box-shadow:none!important}
-html body.hybrid-workspace.studio-shell-v2 .desk-task .actions #analyze:disabled{background:var(--office-polish-raised)!important;border:1px solid #455b76!important;color:#9daec6!important;opacity:.6!important}
+html body.hybrid-workspace.studio-shell-v2 main button:disabled,
+html body.hybrid-workspace.studio-shell-v2 main :is(#clear,#analyze,#export,#copy):disabled,
+html body.agent-studio.studio-shell-v2 #pane-result .draft-review-actions :is(#review-approve,#review-revise,#review-reject):disabled{
+  background:rgba(30,41,66,.58)!important;color:rgba(226,232,240,.68)!important;
+  border:1px solid rgba(148,163,184,.28)!important;opacity:1!important;box-shadow:none!important;cursor:not-allowed;
+}
 
 /* Keep both configured sign-in options available; compress the signed-in rail. */
 html body.mirror-cloud.cloud-refined .cloud:has(#workspace:not([hidden])){--cloud-page-gap:6px;padding-top:12px!important}
@@ -86,16 +90,17 @@ html:has(>body.settings-studio,>body.agent-studio,>body.harness-studio,>body[dat
 html body:not(.start-page){
   --studio-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23cbd5e1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
-html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main select:not([multiple]):not([size]),
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,.hybrid-workspace,[data-office-palette="downloads"],:has(#map-view)) main select:not([multiple]):not([size]),
 html body.settings-studio:not(.start-page) #settings-form .connection-card select,
 html body.agent-studio:not(.start-page) #task-form select,
+html body.editorial-studio #writing-panel:not([hidden]) select:not([multiple]):not([size]),
 html body.settings-studio:not(.start-page) .live-ai-panel select{
   appearance:none!important;-webkit-appearance:none!important;color-scheme:dark;
   padding-inline-end:36px!important;
   background-image:var(--studio-chevron)!important;
   background-position:right 12px center!important;background-size:16px 16px!important;background-repeat:no-repeat!important;
 }
-html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main select:focus-visible,
+html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,.hybrid-workspace,[data-office-palette="downloads"],:has(#map-view)) main select:focus-visible,
 html body.settings-studio:not(.start-page) #settings-form .connection-card select[data-field="provider"]:focus-visible{
   outline:2px solid #e58fb8!important;outline-offset:-2px!important;box-shadow:none!important;
 }
@@ -138,10 +143,11 @@ html body.settings-studio.studio-shell-v2:not(.start-page) .settings-detail butt
   border:1px solid rgba(148,163,184,.28)!important;opacity:1!important;box-shadow:none!important;cursor:not-allowed;
 }
 @media(forced-colors:active){
-  html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main select:not([multiple]):not([size]),
+  html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,.hybrid-workspace,[data-office-palette="downloads"],:has(#map-view)) main select:not([multiple]):not([size]),
   html body.settings-studio:not(.start-page) #settings-form .connection-card select,
   html body.agent-studio:not(.start-page) #task-form select,
-  html body.settings-studio:not(.start-page) .live-ai-panel select{appearance:auto!important;-webkit-appearance:auto!important;background-image:none!important}
+  html body.editorial-studio #writing-panel:not([hidden]) select:not([multiple]):not([size]),
+html body.settings-studio:not(.start-page) .live-ai-panel select{appearance:auto!important;-webkit-appearance:auto!important;background-image:none!important}
   html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main details>summary::after{background:none!important;border-right:2px solid CanvasText!important;border-bottom:2px solid CanvasText!important;width:7px!important;height:7px!important;transform:translate(0,-70%) rotate(45deg)!important}
   html body:not(.start-page):where(.settings-studio,.agent-studio,.harness-studio,[data-office-palette="downloads"],:has(#map-view)) main details[open]>summary::after{transform:translate(0,-30%) rotate(225deg)!important}
 }
@@ -203,4 +209,28 @@ html body.editorial-studio.studio-shell-v2[data-office-palette="office"][data-v2
 html body.editorial-studio.studio-shell-v2[data-office-palette="office"][data-v24-view="dashboard"]>header.office-global-header::before{
   display:none!important;
   content:none!important;
+}
+
+/* Keep actual pressed states visible above the generic editorial button skin. */
+html body.editorial-studio.studio-shell-v2 #writing-panel:not([hidden]) #kind-cards button[aria-pressed="true"]{
+  background:rgba(229,143,184,.13)!important;border-color:#e58fb8!important;color:#f4b4d4!important;font-weight:650;
+}
+html body.studio-shell-v2.editorial-studio>header.office-global-header .topright .about-menu>summary:hover,
+html body.studio-shell-v2.editorial-studio>header.office-global-header .topright .about-menu[open]>summary{
+  background:var(--office-polish-raised)!important;border-color:#e58fb855!important;color:var(--office-polish-rose)!important;
+}
+html body.studio-shell-v2.editorial-studio>header.office-global-header .about-menu>.menu-card{
+  background:var(--office-polish-panel)!important;border-color:#455b76!important;
+}
+html body.studio-shell-v2.editorial-studio>header.office-global-header .about-menu>.menu-card a{color:var(--office-polish-rose)!important}
+html body.studio-shell-v2.editorial-studio>header.office-global-header .about-menu>.menu-card a:hover{text-decoration:underline}
+
+/* The Hybrid task has a higher-specificity inherited padding/background shorthand. */
+html body.hybrid-workspace.studio-shell-v2 #desk-task #type{
+ appearance:none!important;-webkit-appearance:none!important;padding-inline-end:36px!important;
+ background-image:var(--studio-chevron)!important;background-position:right 12px center!important;
+ background-size:16px 16px!important;background-repeat:no-repeat!important;
+}
+@media(forced-colors:active){
+ html body.hybrid-workspace.studio-shell-v2 #desk-task #type{appearance:auto!important;-webkit-appearance:auto!important;background-image:none!important;padding-inline-end:12px!important}
 }

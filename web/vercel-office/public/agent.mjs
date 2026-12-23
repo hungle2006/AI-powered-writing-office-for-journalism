@@ -13,7 +13,7 @@ let displayedTask=null;
 let selected=null,catalog=[],ready=false,authenticated=false,busy=false,checking=false,output='',last=null,historyReady=false,review=null,ownerId=null;
 last=readPending(()=>sessionStorage);
 function remember(id){last=id;savePending(()=>sessionStorage,id)}
-const pane=name=>{ $('agent-workspace').dataset.pane=name;document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===name)));if(matchMedia('(max-width:800px)').matches)document.querySelector('.agent-shell').scrollTop=0 };
+const pane=name=>{ if($('agent-workspace').dataset.pane===name)return;$('agent-workspace').dataset.pane=name;document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===name)));if(matchMedia('(max-width:800px)').matches)document.querySelector('.agent-shell').scrollTop=0 };
 document.querySelectorAll('.agent-pane-nav button').forEach(b=>b.onclick=()=>pane(b.dataset.pane));
 const status=s=>$('agent-status').textContent=s;
 document.addEventListener('office:decision-handoff',e=>{
@@ -99,10 +99,10 @@ function openTaskResult(id,legacy=false,verifySession=false){
  return legacy?details(id):savedDetail(id,verifySession);
 }
 function clearResultContext(){markTask(null);loadingResult(false);$('result-feedback').textContent='';const n=$('result-context');n.textContent='';n.hidden=true;$('pane-result').dataset.result='empty'}
-function show(state,text,copyable=false,context=''){
+function show(state,text,copyable=false,context='',navigate=true){
  clearReview();markTask(null);loadingResult(false);selected=null;output=copyable?text:'';
  $('result-feedback').textContent='';const meta=$('result-context'),reader=$('task-output');meta.textContent=context;meta.hidden=!context;$('pane-result').dataset.result=copyable?'draft':'notice';
- $('task-state').textContent=state;if(copyable)renderDraft(reader,text,document);else reader.textContent=text;reader.hidden=false;$('result-empty').hidden=true;$('copy').disabled=!output;$('events').replaceChildren();pane('result');
+ $('task-state').textContent=state;if(copyable)renderDraft(reader,text,document);else reader.textContent=text;reader.hidden=false;$('result-empty').hidden=true;$('copy').disabled=!output;$('events').replaceChildren();if(navigate)pane('result');
 }
 function applyCatalog(values){
  const old=slot('provider'),backup=slot('fallback');catalog=values;
@@ -254,7 +254,7 @@ $('task-form').onsubmit=async e=>{
  const prior=last;heldReview=null;remember(crypto.randomUUID());busy=true;invalidate();show('Đang gửi yêu cầu mới','Yêu cầu '+last+(prior?' · Lượt trước '+prior+' chưa rõ; lượt mới có thể dùng thêm quota.':''));
  const progressId=last;
  const stopNotice=taskWaitNotice(role,seconds=>{if(last===progressId&&busy)$('task-state').textContent='Đã chờ '+seconds+' giây · '+role+' vẫn đang xử lý; yêu cầu chưa bị hủy.'});
- const stopProgress=saveHistory&&primary.provider==='Google Gemini'?trackProgress(last,id=>api('ai_account_task',{request_id:id}),text=>show('Đang nhận Gemini · chưa hoàn chỉnh',text),()=>last===progressId):()=>{};
+ const stopProgress=saveHistory&&primary.provider==='Google Gemini'?trackProgress(last,id=>api('ai_account_task',{request_id:id}),text=>show('Đang nhận Gemini · chưa hoàn chỉnh',text,false,'',false),()=>last===progressId):()=>{};
  try{
   const linked=decisionHandoff&&decisionHandoff.owner===ownerId&&decisionHandoff.role===role&&decisionHandoff.goal===task?{decision_request_id:decisionHandoff.requestId}:{};
   decisionHandoff=null;

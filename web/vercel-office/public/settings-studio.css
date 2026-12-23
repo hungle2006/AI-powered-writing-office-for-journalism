@@ -65,14 +65,15 @@ html body.settings-studio .person-button:hover {background:#27314a!important;}
 .connection-heading h3 {margin:0;font-size:16px;line-height:1.3;font-weight:600;}
 .connection-heading p {font-size:12px;margin:3px 0 0;line-height:1.4;}
 .connection-card label {display:block;font-size:13px;font-weight:500;margin:16px 0 6px;line-height:1.4;}
-html body.settings-studio .connection-card :is(input,select) {width:100%;height:46px;min-height:46px;padding:10px 12px;font-size:14px;border-color:#7889ad66!important;border-radius:10px;}
-html body.settings-studio .connection-card :is(input,select):disabled {opacity:.4;cursor:not-allowed;}
+html body.settings-studio .connection-card :is(input:not([type=checkbox]),select) {width:100%;height:46px;min-height:46px;padding:10px 12px;font-size:14px;border-color:#7889ad66!important;border-radius:10px;}
+html body.settings-studio .connection-card :is(input:not([type=checkbox]),select):disabled {opacity:.4;cursor:not-allowed;}
 .settings-options {display:grid;grid-template-columns:1fr 1fr;border:1px solid #7585ad30!important;border-radius:14px;margin-top:20px;}
 .setting-switch {display:flex;align-items:center;gap:16px;justify-content:space-between;padding:16px 18px;cursor:pointer;position:relative;}
 .setting-switch+.setting-switch {border-left:1px solid #7585ad30;}
 .setting-switch strong {display:block;font-size:13px;font-weight:550;}
 .setting-switch small {display:block;font-size:11px;line-height:1.5;margin-top:3px;}
-.setting-switch input {position:absolute;right:20px;width:40px;height:28px;opacity:0;z-index:1;cursor:pointer;}
+.setting-switch input[type=checkbox] {position:absolute;right:20px;width:40px;height:28px;min-height:0;padding:0;opacity:0!important;z-index:1;cursor:pointer;}
+.setting-switch:has(input:disabled),.setting-switch input:disabled{cursor:default}
 .switch-track {width:36px;height:22px;display:block;flex:none;border-radius:20px;background:#39445d!important;border:1px solid #65718e!important;position:relative;}
 .switch-track::after {content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;background:#b8c1d6!important;border-radius:50%;transition:transform .16s ease;}
 .setting-switch input:checked+.switch-track {background:var(--studio-accent,#f1a9ce)!important;border-color:var(--studio-accent,#f1a9ce)!important;}
@@ -144,7 +145,7 @@ html body.settings-studio .fallback-test button {font-size:12px;padding:8px 12px
  .connection-card {padding:20px 16px;border-radius:14px;}
  .connection-heading {margin-bottom:20px;}
  .connection-card label {font-size:13px;}
- html body.settings-studio .connection-card :is(input,select) {font-size:16px;min-height:48px;height:48px;}
+ html body.settings-studio .connection-card :is(input:not([type=checkbox]),select) {font-size:16px;min-height:48px;height:48px;}
  .settings-options {margin-top:16px;}
  .setting-switch {padding:16px 14px;}
  .setting-switch small {font-size:11px;}
@@ -579,7 +580,7 @@ html body.settings-studio .settings-actions {display:flex;flex-wrap:wrap;justify
 html body.settings-studio #save-status {flex:1 0 min(100%,22ch);max-width:none;}
 html body.settings-studio .settings-detail :is(button,select,input:not([type=checkbox]),.settings-help summary,.fallback-heading) {min-height:44px;}
 html body.settings-studio .settings-save:disabled {opacity:.45;cursor:not-allowed;}
-html body.settings-studio .connection-card :is(input,select):disabled {opacity:.45;}
+html body.settings-studio .connection-card :is(input:not([type=checkbox]),select):disabled {opacity:.45;}
 html body.settings-studio .settings-detail .backup-connection {
  background:var(--studio-surface,#172438)!important;border-color:var(--studio-border,#455b76)!important;box-shadow:none!important;
 }
