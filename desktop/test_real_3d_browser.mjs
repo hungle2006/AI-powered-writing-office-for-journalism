@@ -55,6 +55,22 @@ try{
   await page.waitForFunction(()=>window.officeDiagnostics?.().renderedFrames>0,{},{timeout:30000});
   assert.deepEqual(await page.locator('.studio-dock button').evaluateAll(nodes=>nodes.map(n=>n.id)),['light','team-toggle']);
   assert.equal(await page.locator('.studio-dock details,#reset,#face-view,#motion-toggle,#quality,#natural-toggle,#mobile-team-open').count(),0);
+  if(!candidate){
+   await page.locator('#team-toggle').click();
+   await page.locator('#agents [data-id=iris]').click();
+   await page.getByRole('combobox',{name:'Thành viên trao đổi'}).selectOption('kai');
+   await page.getByRole('button',{name:'Mô phỏng trao đổi',exact:true}).click();
+   await page.waitForFunction(()=>window.officeSocialDiagnostics()?.phase==='approach');
+   const first=await page.evaluate(()=>window.officeSocialDiagnostics());
+   await page.waitForFunction(start=>{const s=window.officeSocialDiagnostics();return s?.actualPosition&&Math.hypot(s.actualPosition[0]-start[0],s.actualPosition[2]-start[2])>.18},first.actualPosition,{timeout:30000});
+   const moving=await page.evaluate(()=>window.officeSocialDiagnostics());
+   assert.ok(Math.hypot(moving.actualPosition[0]-moving.position.x,moving.actualPosition[2]-moving.position.z)<.35);
+   assert.ok((await page.evaluate(()=>window.officeSurfaceDiagnostics())).every(a=>a.meshes.every(m=>m.finite)));
+   await page.getByRole('button',{name:'Dừng trao đổi',exact:true}).click();
+   assert.equal(await page.evaluate(()=>window.officeSocialDiagnostics()),null);
+   await page.locator('#team-close').click();
+   console.log('OFFICE_SOCIAL_WALK PASS: real rig moves along checked room path, finite bones and explicit stop');
+  }
   // Real renderer + mocked authenticated summary; no real user or provider access.
   let summaryRequests=0;
   const empty={total:0,reserved:0,completed:0,failed:0,paused:0,review:0,waiting_approval:0,approved:0,rejected:0,revision_requested:0};
@@ -105,6 +121,13 @@ try{
   }
   await page.waitForFunction(()=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia')?.motion.active);
   const live=await readMotion();assert.equal(live.motion.source,'checkpoint');
+  const reports=page.getByRole('region',{name:'Trao đổi và báo cáo'});
+  await reports.locator('summary').filter({hasText:'Báo cáo checkpoint đã đọc (1)'}).waitFor();
+  await reports.locator('summary').click();
+  assert.match(await reports.locator('ol').innerText(),/Synthetic browser fixture/);
+  assert.match(await reports.locator('ol').innerText(),/Đang tạo bản nháp/);
+  await reports.locator('summary').click();
+
   await page.waitForFunction(start=>window.officeBehaviorDiagnostics().agents.find(a=>a.id==='sofia').clipTime!==start,live.clipTime);
   await page.locator('#team-close').click();
   assert.equal((await readMotion()).motion.active,true,'Scene remains visible even with the details drawer closed');
