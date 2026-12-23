@@ -4,6 +4,9 @@ import {createServer} from 'node:http';import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto';
 const {chromium}=await import(process.env.OFFICE_PLAYWRIGHT_MODULE||'playwright-core');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../web/vercel-office/public');
+// Exercise the deployed policy: GLTFLoader fetches decoded binary blob URLs.
+const deployment=JSON.parse(await readFile(resolve(root,'../vercel.json'),'utf8'));
+const csp=deployment.headers.find(rule=>rule.source==='/(.*)').headers.find(header=>header.key==='Content-Security-Policy').value;
 // Substitute only the HTTP response for app.mjs; never modify the pinned file on disk.
 const candidate=process.env.OFFICE_3D_CANDIDATE_PATH?await readFile(resolve(process.env.OFFICE_3D_CANDIDATE_PATH)):null;
 if(candidate)console.log('UNACCEPTED_3D_CANDIDATE '+JSON.stringify({bytes:candidate.length,sha256:createHash('sha256').update(candidate).digest('hex')}));
@@ -15,6 +18,7 @@ const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'h
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(snapshot));return;
  }
  const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error();const data=candidate&&pathname==='/app.mjs'?candidate:await readFile(file);res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.webp':'image/webp','.glb':'model/gltf-binary'}[extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}});
+server.prependListener('request',(_req,res)=>res.setHeader('Content-Security-Policy',csp));
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;
 try{
  const args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'];

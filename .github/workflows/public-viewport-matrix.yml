@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'web/vercel-office/public/**'
+      - 'web/vercel-office/vercel.json'
+      - 'desktop/test_model_buffer_csp.mjs'
       - 'desktop/test_public_viewport_matrix.mjs'
       - 'desktop/test_dashboard_hero_browser.mjs'
       - 'desktop/test_editor_project_menu_browser.mjs'
@@ -15,6 +17,8 @@ on:
     branches: [main]
     paths:
       - 'web/vercel-office/public/**'
+      - 'web/vercel-office/vercel.json'
+      - 'desktop/test_model_buffer_csp.mjs'
       - 'desktop/test_public_viewport_matrix.mjs'
       - 'desktop/test_dashboard_hero_browser.mjs'
       - 'desktop/test_editor_project_menu_browser.mjs'
@@ -45,6 +49,9 @@ jobs:
       - run: npx --no-install playwright-core install --with-deps ${{ matrix.browser }}
         working-directory: desktop
       - run: node test_public_viewport_matrix.mjs ${{ matrix.browser }}
+        working-directory: desktop
+      - name: Decoded model buffers under Production CSP
+        run: node test_model_buffer_csp.mjs ${{ matrix.browser }}
         working-directory: desktop
       - name: Post-Start interaction regressions
         if: matrix.browser == 'chromium'
