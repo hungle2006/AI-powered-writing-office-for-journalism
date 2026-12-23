@@ -235,9 +235,11 @@ $('workflow-create').onclick=async()=>{
  const chosen=roles.filter(([r])=>selected.has(r)).map(([r])=>r),revisions=Object.fromEntries(chosen.map(r=>[r,rows.get(r).revision]));
  const data={...(decisionRequest?{decision_request_id:decisionRequest}:{}),goal:$('workflow-goal').value.trim(),roles:chosen,revisions,expected_owner:owner,consent:true,free:true,save_history:true};
  const signature=JSON.stringify(data);if(signature!==createSignature){createdId=crypto.randomUUID();createSignature=signature}
+ const expectedEpoch=sessionEpoch,expectedOwner=owner;
  busy=true;clearConsent();controls();status('Đang lưu kế hoạch; chưa gọi AI…');
  try{
   const r=await api('ai_account_workflow_create',{...data,workflow_id:createdId});
+  if(sessionEpoch!==expectedEpoch||owner!==expectedOwner)return;
   if(r.workflow?.workflow_id!==createdId)throw Error('Chưa xác minh được kế hoạch');
   current=r.workflow;const el=$('workflow-list');if(!Array.from(el.options).some(o=>o.value===createdId))el.add(new Option(current.goal.slice(0,100),createdId));el.value=createdId;
   status('Kế hoạch đã lưu. Xem danh sách các bước và xác nhận trước khi chạy.');

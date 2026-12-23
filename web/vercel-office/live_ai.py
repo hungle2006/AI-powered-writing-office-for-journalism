@@ -255,7 +255,7 @@ def gemini_stream(slot,key,system,role,task,mode,progress=None,deadline=None,*,a
    if isinstance(cause,socket.gaierror):fail(504,"Không phân giải được địa chỉ Gemini; không tự gửi lại","dns_error")
    if isinstance(cause,ssl.SSLError):fail(504,"Không thiết lập được kết nối TLS với Gemini; không tự gửi lại","tls_error")
   fail(504,"Luồng Gemini gián đoạn; không tự gửi lại","transport_error",True)
- except (ValueError,TypeError,KeyError,IndexError,RecursionError):fail(502,"Phản hồi Gemini không đúng định dạng","invalid_response")
+ except (ValueError,TypeError,KeyError,IndexError,RecursionError):fail(502,"Phản hồi Gemini không đúng định dạng","invalid_response",bool(parts))
 def system_prompt(role):
  # Execution instructions can specialize a task without changing the versioned
  # semantic role-selection rubric consumed by the native Clef contract.

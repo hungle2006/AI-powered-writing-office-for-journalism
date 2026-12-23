@@ -32,7 +32,8 @@ async function call(action){
  const code=action==='pair'?$('pair-code').value.trim():null;$('pair-code').value='';
  try{const r=await run('device_request',{action,pairCode:code});paired=r.paired===true;$('device-status').textContent=paired?'Cloud đã xác nhận '+(r.last_seen?'heartbeat '+new Date(r.last_seen*1000).toLocaleString('vi-VN'):'ghép nối'):'Đã ngắt kết nối.';
  if(paired&&!timer)timer=setInterval(()=>{if(paired&&!busy)call('heartbeat')},60000)
- }catch(e){$('device-status').textContent=String(e)+' · Chưa xác nhận online.';if(action==='disconnect')paired=false}
+ }catch(e){const msg=String(e);$('device-status').textContent=msg+' · Chưa xác nhận online.';if(action==='disconnect'||/HTTP 40[13]|chưa ghép nối|thu hồi/i.test(msg))paired=false}
  finally{if(!paired&&timer){clearInterval(timer);timer=null}busy=false;controls()}
 }
+window.addEventListener('pagehide',()=>{if(timer){clearInterval(timer);timer=null}});
 $('pair').addEventListener('click',()=>call('pair'));$('heartbeat').addEventListener('click',()=>call('heartbeat'));$('disconnect').addEventListener('click',()=>call('disconnect'));controls();

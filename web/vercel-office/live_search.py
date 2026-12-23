@@ -140,11 +140,20 @@ def get_raw(url,headers,*,limit=MAX_BYTES,media_types=("application/json",),arch
             raise Unavailable("dns_denied")
     class Pinned(http.client.HTTPSConnection):
         def connect(self):
-            try:
-                sock=socket.create_connection((addresses[0],443),timeout=self.timeout)
-            except TimeoutError:
-                if not report_phase:raise
-                raise Unavailable("network_timeout","tcp_connect") from None
+            sock=None;last_err=None
+            for addr in addresses:
+                try:
+                    sock=socket.create_connection((addr,443),timeout=self.timeout)
+                    break
+                except TimeoutError as exc:
+                    last_err=exc
+                except OSError as exc:
+                    last_err=exc
+            if sock is None:
+                if isinstance(last_err,TimeoutError):
+                    if not report_phase:raise last_err
+                    raise Unavailable("network_timeout","tcp_connect") from None
+                raise last_err
             try:self.sock=self._context.wrap_socket(sock,server_hostname=self.host)
             except TimeoutError:
                 sock.close()

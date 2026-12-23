@@ -8,12 +8,17 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or
 
 function Invoke-BoundedProcess([string]$File, [string]$Arguments, [int]$Timeout) {
     $process = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru
-    if (-not $process.WaitForExit($Timeout * 1000)) {
-        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-        throw "Timed out: $(Split-Path -Leaf $File)"
-    }
-    if ($process.ExitCode -ne 0) {
-        throw "$(Split-Path -Leaf $File) exited with code $($process.ExitCode)."
+    try {
+        if (-not $process.WaitForExit($Timeout * 1000)) {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            throw "Timed out: $(Split-Path -Leaf $File)"
+        }
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) {
+            throw "$(Split-Path -Leaf $File) exited with code $($process.ExitCode)."
+        }
+    } finally {
+        $process.Dispose()
     }
 }
 

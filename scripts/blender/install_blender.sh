@@ -5,8 +5,9 @@ version="${BLENDER_VERSION:-4.5.0}"
 [[ "$version" =~ ^4\.5\.[0-9]+$ ]] || { echo "Unsupported Blender version: $version" >&2; exit 1; }
 archive="blender-${version}-linux-x64.tar.xz"
 checksum="blender-${version}.sha256"
-cache="${BLENDER_CACHE_DIR:-$RUNNER_TEMP/blender-downloads}"
-install="$RUNNER_TEMP/blender"
+runner_tmp="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+cache="${BLENDER_CACHE_DIR:-$runner_tmp/blender-downloads}"
+install="$runner_tmp/blender"
 mkdir -p "$cache" "$install"
 cd "$cache"
 verify() {
@@ -53,6 +54,6 @@ else
 fi
 tar -xJf "$archive" -C "$install"
 bin="$install/blender-${version}-linux-x64"
-"$bin/blender" --version | tee "$RUNNER_TEMP/blender-version.txt"
-grep -Fqx "Blender $version" <(head -n 1 "$RUNNER_TEMP/blender-version.txt")
-echo "$bin" >> "$GITHUB_PATH"
+"$bin/blender" --version | tee "$runner_tmp/blender-version.txt"
+grep -Fqx "Blender $version" <(head -n 1 "$runner_tmp/blender-version.txt")
+[[ -n "${GITHUB_PATH:-}" ]] && echo "$bin" >> "$GITHUB_PATH" || true
