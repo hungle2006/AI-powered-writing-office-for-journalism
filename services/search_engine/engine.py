@@ -31,7 +31,9 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 def robots_path(value):
-    return quote(unquote(value)) or "/"
+    if not value:
+        return "/"
+    return quote(value, safe="/?#[]@!$&'()*+,;=:%-._~") or "/"
 
 class Robots(RobotFileParser):
     """Stdlib parser plus RFC 9309 groups: exact product token (else "*"), merged groups, longest match.
@@ -97,6 +99,7 @@ class Engine:
         CREATE TABLE IF NOT EXISTS frontier(url TEXT PRIMARY KEY, depth INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending', reason TEXT, updated REAL);
         CREATE INDEX IF NOT EXISTS idx_frontier_pending ON frontier(state, depth, url);
         CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY,url TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,body_sha256 TEXT NOT NULL,raw_sha256 TEXT NOT NULL,fetched_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_snapshots_url ON snapshots(url);
         CREATE TABLE IF NOT EXISTS current_pages(url TEXT PRIMARY KEY,snapshot_id TEXT NOT NULL);
         CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(url UNINDEXED,snapshot_id UNINDEXED,title,body,tokenize='unicode61 remove_diacritics 2');
         CREATE TABLE IF NOT EXISTS host_access(host TEXT PRIMARY KEY,last_access REAL NOT NULL);
