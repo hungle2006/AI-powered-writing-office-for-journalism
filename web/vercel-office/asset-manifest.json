@@ -63,8 +63,8 @@
     },
     {
       "path": "app.mjs",
-      "size": 663489,
-      "sha1": "23c67dfaf0530892b66537e4089d31d8c0332686"
+      "size": 665663,
+      "sha1": "50d785401b0abc10ea8ddaf4ecb010ea6d9349df"
     },
     {
       "path": "asset-decode-worker.mjs",
@@ -498,8 +498,8 @@
     },
     {
       "path": "harness-office.mjs",
-      "size": 5910,
-      "sha1": "8d09095370984354ef2a5da28b6173b4c993d3a3"
+      "size": 11477,
+      "sha1": "74c24d79a2d689e70fdffb1ba265d68111465060"
     },
     {
       "path": "harness-quality.mjs",
@@ -583,8 +583,8 @@
     },
     {
       "path": "index.html",
-      "size": 28683,
-      "sha1": "9ceff08f229857d35a21e07b41102c3ad22f4872"
+      "size": 28681,
+      "sha1": "894c187a2c58c1123a588b3ba0a4ea0fec0239d6"
     },
     {
       "path": "intelligence.css",
@@ -648,8 +648,8 @@
     },
     {
       "path": "office-bootstrap.mjs",
-      "size": 1538,
-      "sha1": "f03a614cc26daec8ad06c22018cfd2e1ac474b71"
+      "size": 1536,
+      "sha1": "dc0472cee64c5813004662cf9c5b793cf3c4927a"
     },
     {
       "path": "office-harness-motion.mjs",
@@ -670,6 +670,11 @@
       "path": "office-navigation.css",
       "size": 24757,
       "sha1": "1a245374aba2f6abc89efec3d34a72abd86df9e5"
+    },
+    {
+      "path": "office-social.mjs",
+      "size": 12646,
+      "sha1": "fe0710da12d1a2a7ea682c5bca6ebacb8470cb24"
     },
     {
       "path": "office-task-state.mjs",
