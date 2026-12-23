@@ -2,7 +2,7 @@ name: Local engine and AI safety
 on:
   push:
     branches: ['main', 'work/**']
-    paths: &safety_paths ['backend/ai-cloud/**', 'backend/cloudflare/**', 'tests/harness/workerd_background_smoke.mjs', 'web/vercel-office/**', 'web/studio-natural/**', 'tests/runtime-performance.test.mjs', 'tests/room-camera.test.mjs', 'scripts/3d_build_options.mjs', 'scripts/build_3d*.mjs', 'scripts/audit_3d_build.mjs', 'scripts/build_d1_acceptance_probe.py', 'desktop/ui/**', 'desktop/prepare.py', 'desktop/test_research*.mjs', 'desktop/test_performance_browser.mjs', 'desktop/test_agent_performance_browser.mjs', 'desktop/test_real_3d_browser.mjs', 'desktop/test_palette_browser.mjs', 'desktop/test_navigation_browser.mjs', 'services/local_engine/**', 'services/search_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
+    paths: &safety_paths ['backend/ai-cloud/**', 'backend/cloudflare/**', 'tests/harness/workerd_background_smoke.mjs', 'web/vercel-office/**', 'web/studio-natural/**', 'tests/runtime-performance.test.mjs', 'tests/room-camera.test.mjs', 'scripts/3d_build_options.mjs', 'scripts/build_3d*.mjs', 'scripts/audit_3d_build.mjs', 'scripts/build_d1_acceptance_probe.py', 'desktop/ui/**', 'desktop/prepare.py', 'desktop/test_research*.mjs', 'desktop/test_performance_browser.mjs', 'desktop/test_agent_performance_browser.mjs', 'desktop/test_real_3d_browser.mjs', 'desktop/test_3d_load_benchmark.mjs', 'desktop/test_palette_browser.mjs', 'desktop/test_navigation_browser.mjs', 'services/local_engine/**', 'services/search_engine/**', 'tests/local_engine/**', 'tests/source_package/**', 'tests/test_download_publish.py', 'scripts/publish_downloads.py', 'scripts/desktop_build_metadata.py', '.github/workflows/publish-downloads.yml', 'services/ai/**', 'scripts/prepare_offline_preview.py', 'scripts/audit_production_source.py', 'package.json', 'package-lock.json', '.github/workflows/local-engine.yml']
   pull_request:
     paths: *safety_paths
   workflow_dispatch:
@@ -103,6 +103,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -122,6 +124,14 @@ jobs:
         env:
           OFFICE_REQUIRE_WEBGL: "1"
         working-directory: desktop
+      - name: Compare cold 3D loading against base renderer
+        if: github.event_name == 'pull_request'
+        run: |
+          python -c "import pathlib, subprocess; pathlib.Path('baseline-3d.mjs').write_bytes(subprocess.check_output(['git','show','HEAD^1:web/vercel-office/public/app.mjs']))"
+          node test_3d_load_benchmark.mjs
+        working-directory: desktop
+        env:
+          OFFICE_3D_BASELINE_PATH: baseline-3d.mjs
       - run: node test_palette_browser.mjs
         working-directory: desktop
       - run: node test_navigation_browser.mjs

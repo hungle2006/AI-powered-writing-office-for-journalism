@@ -11,7 +11,9 @@ const csp=deployment.headers.find(rule=>rule.source==='/(.*)').headers.find(head
 const candidate=process.env.OFFICE_3D_CANDIDATE_PATH?await readFile(resolve(process.env.OFFICE_3D_CANDIDATE_PATH)):null;
 if(candidate)console.log('UNACCEPTED_3D_CANDIDATE '+JSON.stringify({bytes:candidate.length,sha256:createHash('sha256').update(candidate).digest('hex')}));
 let readHarnessFixture;
+const assetTrace=[];
 const server=createServer(async(req,res)=>{try{const pathname=new URL(req.url,'http://localhost').pathname;
+ if(/^\/(characters|room|details|textures)\//.test(pathname)){const entry={pathname,start:performance.now(),end:null};assetTrace.push(entry);res.once('finish',()=>{entry.end=performance.now()});}
  if(pathname==='/api/cloud'&&req.method==='POST'&&readHarnessFixture){
   let body='';for await(const chunk of req){body+=chunk;if(body.length>512)throw Error('Unexpected fixture request size');}
   const snapshot=readHarnessFixture(JSON.parse(body));
@@ -34,6 +36,22 @@ try{
   await page.waitForFunction(()=>['ready','error'].includes(document.getElementById('status').dataset.state),{},{timeout:180000});
   assert.equal(await page.locator('#status').getAttribute('data-state'),'ready');
   assert.equal(await page.locator('#viewport').getAttribute('data-agents'),'12');
+  if(!candidate){
+   // Exact pinned path: model and tailoring download must overlap rather than
+   // waiting for geometry, texture decode and GLTF parsing before requesting details.
+   const roster=JSON.parse(await readFile(resolve(root,'agents.json'),'utf8'));
+   assert.equal(roster.agents.length,12);
+   for(const agent of roster.agents){
+    const bin='/'+agent.asset.replace(/\.gltf\.zst$/,'.bin.zst');
+    const geometry=assetTrace.filter(x=>x.pathname===bin);
+    const tailoring=assetTrace.filter(x=>x.pathname==='/details/'+agent.id+'.glb');
+    assert.equal(geometry.length,1,agent.id+' binary fetched once');
+    assert.equal(tailoring.length,1,agent.id+' tailoring fetched once');
+    assert.ok(tailoring[0].start<=geometry[0].end,agent.id+' tailoring started before geometry response finished');
+   }
+   assert.equal(await page.locator('#agents [data-tailoring=error]').count(),0);
+   console.log('PARALLEL_3D_ASSETS PASS: 12 model and detail request pairs overlap; no repeated binary requests');
+  }
   await page.waitForFunction(()=>window.officeDiagnostics?.().renderedFrames>0,{},{timeout:30000});
   assert.deepEqual(await page.locator('.studio-dock button').evaluateAll(nodes=>nodes.map(n=>n.id)),['light','team-toggle']);
   assert.equal(await page.locator('.studio-dock details,#reset,#face-view,#motion-toggle,#quality,#natural-toggle,#mobile-team-open').count(),0);
