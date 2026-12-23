@@ -648,8 +648,8 @@
     },
     {
       "path": "office-bootstrap.mjs",
-      "size": 1526,
-      "sha1": "0b30bca6532d28927edcfc8b844d1f0fedd977a1"
+      "size": 1541,
+      "sha1": "f35725ea563badf070a610c2aa8dbb7b2a3ca1ad"
     },
     {
       "path": "office-harness-motion.mjs",
@@ -778,8 +778,8 @@
     },
     {
       "path": "start-portrait.mjs",
-      "size": 3458,
-      "sha1": "f2b9da46dab0f45e3069db8076234185f2031010"
+      "size": 3480,
+      "sha1": "79367f2178f8308b775dee3f5281abc4f152b78b"
     },
     {
       "path": "start-room-1440.webp",
