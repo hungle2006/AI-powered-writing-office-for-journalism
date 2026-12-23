@@ -11,6 +11,7 @@ async function start(){
   loaded=true;
   if(replayRequested){replayRequested=false;$('replay-start').click()}
  }).catch(error=>{
+  pending=null;
   const text=$('loading-text');text.textContent='Không mở được không gian 3D. Bạn vẫn có thể dùng Bàn biên tập.';
   $('status').dataset.state='error';$('retry').hidden=false;$('retry').onclick=()=>location.reload();
   console.error('Office module failed',error);

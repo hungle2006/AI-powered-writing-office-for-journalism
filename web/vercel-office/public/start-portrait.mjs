@@ -35,7 +35,7 @@ export function portraitPitch(uv,pitch,rig){
 let portraitPromise;
 export function loadPortrait(){
  if(!portraitPromise)portraitPromise=new Promise((resolve,reject)=>{
-  const image=new Image();image.onload=()=>resolve({image,rows:portraitRows()});image.onerror=()=>reject(new Error('Portrait atlas unavailable'));
+  const image=new Image();image.onload=()=>resolve({image,rows:portraitRows()});image.onerror=()=>{portraitPromise=null;reject(new Error('Portrait atlas unavailable'))};
   image.src=new URL('./lumen-portrait.webp',import.meta.url).href;
  });
  return portraitPromise;

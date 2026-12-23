@@ -47,7 +47,10 @@ def resolve_public(host):
         raise FetchError("Invalid DNS response","dns_response_denied")
     for value in addresses:
         ip = ipaddress.ip_address(value)
-        if not ip.is_global or ip.is_multicast or ip.is_reserved or getattr(ip, "is_site_local", False) or getattr(ip, "ipv4_mapped", None) or getattr(ip,"scope_id",None):
+        if (not ip.is_global or ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_unspecified
+                or ip.is_multicast or ip.is_reserved or getattr(ip, "is_site_local", False)
+                or getattr(ip, "ipv4_mapped", None) or getattr(ip, "sixtofour", None)
+                or getattr(ip, "teredo", None) or getattr(ip, "scope_id", None)):
             raise FetchError("Non-public DNS address","dns_address_denied")
     return addresses
 

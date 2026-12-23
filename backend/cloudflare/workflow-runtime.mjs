@@ -235,7 +235,7 @@ export async function runtimeAction(db,env,owner,d,now){
  }
  if(['ai_workflow_runtime_get','ai_workflow_runtime_create'].includes(d.action)){
   // Lost model responses reconcile only from the existing authoritative ledger.
-  const pending=await q(`SELECT n.task_id,n.kind,n.state,n.version,n.tool,n.expires_at,l.status AS ledger_status,t.draft,t.provider,t.model
+  const pending=await q(`SELECT n.task_id,n.kind,n.state,n.version,n.tool,n.lease,n.result_json,n.expires_at,l.status AS ledger_status,t.draft,t.provider,t.model
    FROM ai_workflow_runtime_nodes n LEFT JOIN ai_request_ledger l USING(owner_id,request_id) LEFT JOIN ai_task_records t USING(owner_id,request_id)
    WHERE n.owner_id=? AND n.workflow_id=? AND (n.state IN('planning','retrieving','researching','reading','analyzing','computing','writing','reviewing') OR (n.kind='model' AND n.state IN('paused','retryable_error')))`,owner,d.workflow_id).all();
   const reconcile=[];
@@ -246,7 +246,7 @@ export async function runtimeAction(db,env,owner,d,now){
     else{const original=await q('SELECT events_json FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? AND task_id=?',owner,d.workflow_id,n.task_id).first();const selection=approvedEvidenceSelection(original);if(selection){await validateEvidenceSelection(q,owner,d.workflow_id,spec,selection);result.evidence_selection=selection;}}
     reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state=?,version=version+1,result_json=?,error_code=NULL,updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=? AND state=?`,state,json(result),now,event(state,n.task_id,n.tool),owner,d.workflow_id,n.task_id,n.version,n.state));
    }
-   else if(active.includes(n.state)&&n.expires_at<=now)reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state='retryable_error',version=version+1,error_code='outcome_unknown',updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?`,now,event('retryable_error',n.task_id,n.tool,'outcome_unknown'),owner,d.workflow_id,n.task_id,n.version));
+   else if((active.includes(n.state)||(n.state==='paused'&&n.lease!==null&&n.result_json===null))&&n.expires_at<=now)reconcile.push(q(`UPDATE ai_workflow_runtime_nodes SET state='retryable_error',version=version+1,error_code='outcome_unknown',updated_at=?,events_json=${append} WHERE owner_id=? AND workflow_id=? AND task_id=? AND version=?`,now,event('retryable_error',n.task_id,n.tool,'outcome_unknown'),owner,d.workflow_id,n.task_id,n.version));
   }
   const read=q('SELECT * FROM ai_workflow_runtime_nodes WHERE owner_id=? AND workflow_id=? ORDER BY task_id',owner,d.workflow_id);
   // Keep the same per-node version predicates and recovery precedence. Batch only when writes are needed.

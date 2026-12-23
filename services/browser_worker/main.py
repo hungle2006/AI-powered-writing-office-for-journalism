@@ -91,6 +91,10 @@ async def browse(req: Request, authorization: str = Header(default="")):
                 args=["--host-resolver-rules=" + resolver_rules(pins),
                       "--disable-features=DnsOverHttps,AsyncDns",
                       "--dns-prefetch-disable",
+                      "--disable-background-networking",
+                      "--disable-sync",
+                      "--no-first-run",
+                      "--disable-extensions",
                       "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
             )
             try:
