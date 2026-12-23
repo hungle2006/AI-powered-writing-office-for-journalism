@@ -63,8 +63,8 @@
     },
     {
       "path": "app.mjs",
-      "size": 662916,
-      "sha1": "5b6e106d35e33efeda3de065925863ea85a67e43"
+      "size": 663489,
+      "sha1": "23c67dfaf0530892b66537e4089d31d8c0332686"
     },
     {
       "path": "asset-decode-worker.mjs",
@@ -583,8 +583,8 @@
     },
     {
       "path": "index.html",
-      "size": 28687,
-      "sha1": "e610ac8beb9f316a0a0f77fd6269c92859d01323"
+      "size": 28683,
+      "sha1": "9ceff08f229857d35a21e07b41102c3ad22f4872"
     },
     {
       "path": "intelligence.css",
@@ -648,8 +648,8 @@
     },
     {
       "path": "office-bootstrap.mjs",
-      "size": 1542,
-      "sha1": "ca84f4793620a552ef668d86bb37824cf632a57f"
+      "size": 1538,
+      "sha1": "f03a614cc26daec8ad06c22018cfd2e1ac474b71"
     },
     {
       "path": "office-harness-motion.mjs",
