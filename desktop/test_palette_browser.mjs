@@ -149,6 +149,7 @@ try{
   await page.waitForFunction(()=>window.scrollY>=100);
   await orb.waitFor();await page.waitForFunction(()=>document.querySelector('header.office-global-header').hasAttribute('data-floating-collapsed'));
   assert.equal(await sticky.evaluate(el=>getComputedStyle(el).visibility),'hidden');
+  await page.waitForFunction(()=>document.querySelector('#office-floating-toggle').getAnimations().every(a=>a.playState==='finished'));
   const first=await orb.boundingBox();assert.ok(first&&first.x<=13,'default position at left');
   await orb.click();await menu.waitFor();
   const choices=menu.locator('.office-floating-item');
