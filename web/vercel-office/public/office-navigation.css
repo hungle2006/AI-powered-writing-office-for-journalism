@@ -441,3 +441,14 @@ body > header.topbar[data-floating-collapsed] * {
  #office-floating-toggle,#office-floating-menu{border-color:ButtonText;background:Canvas;color:ButtonText}
  #office-floating-menu [data-current]{outline:2px solid Highlight}
 }
+
+/* Restore brand and account controls as well as the rail. */
+@media(max-width:800px) and (min-height:501px){
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-portrait-rail][data-floating-manual]{
+  top:var(--studio-header-inset,8px)!important;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-rail-pinned][data-floating-manual] > :is(.brand,.topright){
+  opacity:1!important;pointer-events:auto!important;
+ }
+}
+html:has(body > header[data-floating-collapsed]){scroll-padding-top:16px!important}

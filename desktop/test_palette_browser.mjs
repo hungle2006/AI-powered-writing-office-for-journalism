@@ -167,7 +167,7 @@ try{
   await menu.getByRole('button',{name:'Hiện thanh điều hướng đầy đủ'}).click();await orb.waitFor({state:'hidden'});
   assert.equal(await sticky.evaluate(el=>getComputedStyle(el).visibility),'visible');
   await page.evaluate(()=>window.scrollTo(0,0));
-  await page.waitForFunction(()=>window.scrollY===0);
+  await page.waitForFunction(()=>window.scrollY===0&&!document.querySelector('header.office-global-header').hasAttribute('data-floating-manual'));
   assert.ok(Math.abs(await sticky.evaluate(el=>el.getBoundingClientRect().top)-resting)<=1,'header restores original inset');
   await page.evaluate(()=>window.scrollTo(0,320));await orb.waitFor();
   await page.waitForFunction(()=>document.querySelector('#office-floating-toggle').getAnimations().every(a=>a.playState==='finished'));

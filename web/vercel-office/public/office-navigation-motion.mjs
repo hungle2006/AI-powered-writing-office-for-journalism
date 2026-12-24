@@ -17,7 +17,7 @@ if(nav){
   const renderDepth=()=>{
    scrollFrame=0;
    const inset=parseFloat(getComputedStyle(shell).getPropertyValue('--studio-header-inset'))||8;
-   shell.toggleAttribute('data-rail-pinned',enabled()&&window.scrollY>0&&nav.getBoundingClientRect().top<=inset+1);
+   shell.toggleAttribute('data-rail-pinned',enabled()&&!shell.hasAttribute('data-floating-manual')&&window.scrollY>0&&nav.getBoundingClientRect().top<=inset+1);
   };
   const onScroll=()=>{
    if(enabled()&&!scrollFrame)scrollFrame=requestAnimationFrame(renderDepth);
@@ -286,7 +286,7 @@ function installFloatingNavigation(nav){
  function render(){
   frame=0;
   const amount=depth();
-  if(amount<24)manual=false;
+  if(amount<24){manual=false;header.removeAttribute('data-floating-manual')}
   const next=!manual&&amount>=(collapsed?24:Math.min(100,Math.max(64,header.offsetHeight*.7)));
   if(next===collapsed)return;
   collapsed=next;
@@ -341,7 +341,7 @@ function installFloatingNavigation(nav){
   event.preventDefault();const [dx,dy]=steps[event.key],lim=limits();
   position={x:lim.x?clamp(position.x+dx/lim.x,0,1):0,y:lim.y?clamp(position.y+dy/lim.y,0,1):0};place();save();
  });
- restore.addEventListener('click',()=>{manual=true;render()});
+ restore.addEventListener('click',()=>{manual=true;header.setAttribute('data-floating-manual','');header.removeAttribute('data-rail-pinned');render()});
  document.addEventListener('pointerdown',event=>{if(!menu.hidden&&!host.contains(event.target))close()},{passive:true});
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){event.preventDefault();close(true)}});
  window.addEventListener('scroll',schedule,{passive:true});
