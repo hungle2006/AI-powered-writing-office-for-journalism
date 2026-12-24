@@ -663,13 +663,13 @@
     },
     {
       "path": "office-navigation-motion.mjs",
-      "size": 10038,
-      "sha1": "b70d1c67ef16ae05ee8a5145f4a2fcdd12fbeb99"
+      "size": 19555,
+      "sha1": "b0f3d02fc64bc5e11a8d834cddcfdcc6c70bc15e"
     },
     {
       "path": "office-navigation.css",
-      "size": 24757,
-      "sha1": "1a245374aba2f6abc89efec3d34a72abd86df9e5"
+      "size": 27277,
+      "sha1": "dd2415488301e1ca656b1b9779e5000b71f9abcd"
     },
     {
       "path": "office-social.mjs",
