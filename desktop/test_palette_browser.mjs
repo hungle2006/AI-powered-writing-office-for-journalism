@@ -139,21 +139,43 @@ try{
   });
   await page.goto(origin+'/ai-settings.html',{waitUntil:'load'});
   await page.waitForFunction(()=>!document.getElementById('primary-provider').disabled);
-  // Real long-form scroll: keep the original inset at rest, but close the
-  // exposed strip once sticky. No fixed mask may cover the viewport.
+  // Real long-form scroll: the shared header becomes an icon-only floating navigator.
   const sticky=page.locator('header.office-global-header');
+  const orb=page.locator('#office-floating-toggle'),menu=page.locator('#office-floating-menu');
   const resting=await sticky.evaluate(el=>el.getBoundingClientRect().top);
-  assert.ok(resting>=8,'preserve the floating header margin at rest');
+  assert.ok(resting>=8,'preserve header margin at rest');
+  await orb.waitFor({state:'hidden'});
   await page.evaluate(()=>window.scrollTo(0,320));
   await page.waitForFunction(()=>window.scrollY>=100);
-  const pinned=await sticky.evaluate(el=>({top:el.getBoundingClientRect().top,position:getComputedStyle(el).position}));
-  assert.equal(pinned.position,'sticky');
-  assert.ok(Math.abs(pinned.top)<=1,'content must not peek above the pinned Settings header '+JSON.stringify(pinned));
-  await assertNoHeaderMask(page,'scrolled Settings @'+viewport.width);
+  await orb.waitFor();await page.waitForFunction(()=>document.querySelector('header.office-global-header').hasAttribute('data-floating-collapsed'));
+  assert.equal(await sticky.evaluate(el=>getComputedStyle(el).visibility),'hidden');
+  await page.waitForFunction(()=>document.querySelector('#office-floating-toggle').getAnimations().every(a=>a.playState==='finished'));
+  const first=await orb.boundingBox();assert.ok(first&&first.x<=13,'default position at left');
+  await orb.click();await menu.waitFor();
+  const choices=menu.locator('.office-floating-item');
+  assert.equal(await choices.count(),8);
+  assert.equal(await choices.filter({hasText:/\S/}).count(),0,'icon-only controls');
+  assert.equal(await choices.locator('[aria-hidden=true]').count(),8);
+  assert.equal(await menu.getByRole('link',{name:'Cấu hình AI',exact:true}).getAttribute('aria-current'),'location');
+  await page.keyboard.press('Escape');await menu.waitFor({state:'hidden'});
+  await page.mouse.move(first.x+26,first.y+26);await page.mouse.down();
+  await page.mouse.move(Math.min(viewport.width-35,first.x+150),Math.min(viewport.height-35,first.y+145),{steps:12});await page.mouse.up();
+  const moved=await orb.boundingBox();assert.ok(moved&&moved.x>first.x+40,'orb should be draggable');
+  await menu.waitFor({state:'hidden'});
+  await orb.click();await menu.waitFor();
+  const panel=await menu.boundingBox();assert.ok(panel&&panel.x>=0&&panel.y>=0&&panel.x+panel.width<=viewport.width+1&&panel.y+panel.height<=viewport.height+1);
+  await menu.getByRole('button',{name:'Hiện thanh điều hướng đầy đủ'}).click();await orb.waitFor({state:'hidden'});
+  assert.equal(await sticky.evaluate(el=>getComputedStyle(el).visibility),'visible');
   await page.evaluate(()=>window.scrollTo(0,0));
-  await page.waitForFunction(()=>window.scrollY===0);
+  await page.waitForFunction(()=>window.scrollY===0&&!document.querySelector('header.office-global-header').hasAttribute('data-floating-manual'));
   assert.ok(Math.abs(await sticky.evaluate(el=>el.getBoundingClientRect().top)-resting)<=1,'header restores original inset');
-  console.log('STICKY_HEADER PASS '+JSON.stringify({width:viewport.width,resting,pinned}));
+  await page.evaluate(()=>window.scrollTo(0,320));await orb.waitFor();
+  await page.waitForFunction(()=>document.querySelector('#office-floating-toggle').getAnimations().every(a=>a.playState==='finished'));
+  const remembered=await orb.boundingBox();assert.ok(remembered&&Math.abs(remembered.x-moved.x)<=1);
+  await orb.click();await menu.getByRole('link',{name:'Agent',exact:true}).click();await page.waitForURL('**/agent.html');
+  await page.goto(origin+'/ai-settings.html',{waitUntil:'load'});await page.waitForFunction(()=>!document.getElementById('primary-provider').disabled);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  console.log('FLOATING_NAV PASS '+JSON.stringify({width:viewport.width,resting,moved,remembered}));
   const settingsPolish=await page.evaluate(()=>{
    const css=s=>getComputedStyle(document.querySelector(s));
    const people=css('.settings-people'),main=css('.main-connection');
@@ -184,6 +206,19 @@ try{
   await page.goto(origin+'/harness.html',{waitUntil:'load'});
   await assertNoHeaderMask(page,'/harness.html @'+viewport.width);
   await assertNoCanvasSeam(page,'/harness.html @'+viewport.width);
+  // The specialist pages keep their own navigation labels and links.
+  for(const path of ['/intelligence.html','/graphify.html']){
+   await page.goto(origin+path,{waitUntil:'load'});
+   await page.locator('#office-floating-nav').waitFor({state:'attached'});
+   await page.evaluate(()=>{const spacer=document.createElement('div');spacer.style.height='150vh';document.body.append(spacer);window.scrollTo(0,320)});
+   await page.locator('#office-floating-toggle').waitFor();await page.locator('#office-floating-toggle').click();
+   const special=page.locator('#office-floating-menu');await special.waitFor();
+   assert.equal(await special.locator('.office-floating-item').count(),6);
+   for(const name of ['Tổng quan','Điều phối','Harness','Giao việc','Graphify','Cloud'])assert.equal(await special.getByRole('link',{name,exact:true}).count(),1);
+   await page.keyboard.press('Escape');await special.waitFor({state:'hidden'});
+   await page.evaluate(()=>window.scrollTo(0,0));await page.locator('#office-floating-toggle').waitFor({state:'hidden'});
+   console.log('SPECIAL_FLOATING_NAV PASS '+path+' width='+viewport.width);
+  }
   await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r))}

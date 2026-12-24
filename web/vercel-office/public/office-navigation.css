@@ -394,3 +394,61 @@ html body[data-office-palette] > header.office-global-header > nav#office-global
 @media(max-width:800px){
  html body[data-office-palette] > header.office-global-header > nav#office-global-nav > :is(a,button):focus-visible{outline-offset:-3px!important}
 }
+
+/* Shared floating workspace navigator: no layout shift or replacement of route handlers. */
+html body.studio-shell-v2[data-office-palette] > header.office-global-header[data-floating-collapsed],
+body > header.topbar[data-floating-collapsed] {
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+html body.studio-shell-v2[data-office-palette] > header.office-global-header[data-floating-collapsed] *,
+body > header.topbar[data-floating-collapsed] * {
+ visibility:hidden!important;pointer-events:none!important;
+}
+#office-floating-nav[hidden],#office-floating-menu[hidden]{display:none!important}
+#office-floating-nav {
+ position:fixed;inset:0;z-index:var(--studio-z-header,30);pointer-events:none;
+ color:var(--studio-ink,#f0f4fc);
+}
+#office-floating-toggle,#office-floating-menu {
+ position:fixed;box-sizing:border-box;pointer-events:auto;
+ border:1px solid var(--studio-border,#455b76);background:var(--studio-surface,#172438);
+ box-shadow:0 8px 24px #080d185c;
+}
+#office-floating-toggle {
+ width:52px;height:52px;min-width:52px;min-height:52px;border-radius:50%;padding:0;
+ display:grid;place-items:center;color:var(--studio-accent,#f1a9ce);
+ touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;
+}
+#office-floating-toggle[data-dragging]{cursor:grabbing}
+#office-floating-toggle[aria-expanded="true"]{border-color:var(--studio-accent,#f1a9ce)}
+#office-floating-toggle svg{width:25px;height:25px}
+#office-floating-menu {
+ display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));gap:5px;
+ width:174px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;
+ padding:8px;border-radius:19px;
+}
+#office-floating-menu :is(a,button) {
+ box-sizing:border-box;display:grid;place-items:center;width:100%;min-width:44px;height:46px;min-height:44px;
+ border:1px solid transparent;border-radius:12px;background:transparent;color:var(--studio-ink,#f0f4fc);
+ padding:0;text-decoration:none;cursor:pointer;
+}
+#office-floating-menu svg{width:23px;height:23px}
+#office-floating-menu :is(a,button):hover{background:var(--studio-raised,#223149)}
+#office-floating-menu [data-current]{color:var(--studio-accent,#f1a9ce);border-color:#f1a9ce65;background:#f1a9ce16}
+#office-floating-menu :disabled {opacity:.45;cursor:not-allowed}
+#office-floating-menu .office-floating-restore{color:var(--studio-muted,#bfcee2);border-color:var(--studio-border,#455b76)}
+@media(forced-colors:active){
+ #office-floating-toggle,#office-floating-menu{border-color:ButtonText;background:Canvas;color:ButtonText}
+ #office-floating-menu [data-current]{outline:2px solid Highlight}
+}
+
+/* Restore brand and account controls as well as the rail. */
+@media(max-width:800px) and (min-height:501px){
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-portrait-rail][data-floating-manual]{
+  top:var(--studio-header-inset,8px)!important;
+ }
+ html body.editorial-studio[data-v24-view="dashboard"] > header.office-global-header[data-rail-pinned][data-floating-manual] > :is(.brand,.topright){
+  opacity:1!important;pointer-events:auto!important;
+ }
+}
+html:has(body > header[data-floating-collapsed]){scroll-padding-top:16px!important}

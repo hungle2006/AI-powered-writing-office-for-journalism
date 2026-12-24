@@ -362,30 +362,26 @@ try{
      }else{
       await page.evaluate(()=>window.scrollTo(0,350));
      }
-     await page.locator('header[data-rail-pinned]').waitFor();
+     const orb=page.locator('#office-floating-toggle'),menu=page.locator('#office-floating-menu');
+     await orb.waitFor();
+     await page.waitForFunction(()=>document.querySelector('header.office-global-header').hasAttribute('data-floating-collapsed'));
      const pinned=await navMetrics();
-     assert.ok(pinned.y>=180&&pinned.top>=0&&pinned.top<=10,'rail did not stay in the portrait viewport');
+     assert.ok(pinned.y>=180,'native gesture must scroll the page');
      assert.ok(Math.abs(pinned.content-start.content)<=1&&Math.abs(pinned.head-start.head)<=1,'scroll shifted content layout');
      assert.equal(pinned.railX,start.railX,'vertical scroll shifted horizontal rail');
-     assert.notEqual(pinned.shadow,start.shadow,'pinned header has no depth cue');
-     const pinnedPadding=await scrollPadding();
-     assert.ok(pinnedPadding>=pinned.top+60&&pinnedPadding<fullPadding-40,'focus offset must follow the visible rail');
-     await page.waitForFunction(()=>getComputedStyle(document.querySelector('header[data-rail-pinned]'),'::before').opacity==='1');
-     assert.equal(await header.evaluate(el=>getComputedStyle(el,'::before').pointerEvents),'none','top shade may not intercept navigation or gestures');
-     assert.equal(await header.locator('.topright').evaluate(el=>getComputedStyle(el).opacity),'0');
-     const help=header.locator('.topright summary');
-     await page.keyboard.press('Tab');
-     await help.focus();
-     await page.waitForFunction(()=>document.querySelector('header.office-global-header .topright summary').matches(':focus-visible'));
-     assert.equal(await header.locator('.topright').evaluate(el=>getComputedStyle(el).opacity),'1');
-     await help.evaluate(el=>el.blur());
-     await page.evaluate(()=>window.scrollTo(0,350));
-     await page.locator('header[data-rail-pinned]').waitFor();
-     if(capture)await page.screenshot({path:resolve(capture,`dashboard-pinned-${viewport.width}.png`)});
+     assert.equal(await header.evaluate(el=>getComputedStyle(el).visibility),'hidden');
+     assert.ok(await scrollPadding()<fullPadding,'focus offset should release hidden header space');
+     await orb.tap();await menu.waitFor();
+     assert.equal(await menu.locator('.office-floating-item').count(),8);
+     assert.equal(await menu.getByRole('button',{name:'Tổng quan',exact:true}).getAttribute('aria-current'),'location');
+     await orb.tap();await menu.waitFor({state:'hidden'});
+     await orb.tap();await menu.getByRole('button',{name:'Hiện thanh điều hướng đầy đủ'}).tap();await orb.waitFor({state:'hidden'});
+     assert.equal(await header.evaluate(el=>getComputedStyle(el).visibility),'visible');
      await page.evaluate(()=>window.scrollTo(0,0));
-     await page.waitForFunction(()=>scrollY===0&&!document.querySelector('header[data-rail-pinned]'));
+     await page.waitForFunction(()=>scrollY===0&&!document.querySelector('header[data-rail-pinned]')&&!document.querySelector('header[data-floating-manual]'));
      const returned=await navMetrics();
      assert.ok(Math.abs(returned.top-start.top)<=1,'rail did not return to normal layout');
+     console.log('MOBILE_FLOATING_NAV PASS '+JSON.stringify({viewport,scroll:pinned.y}));
      await page.emulateMedia({reducedMotion:'reduce'});
      assert.equal(await rail.evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
      assert.equal(await header.evaluate(el=>getComputedStyle(el,'::before').transitionDuration),'0s');
@@ -421,7 +417,12 @@ try{
    assert.equal(imports,0);assert.equal(heavy,0);
    await page.locator('#topic').fill('WebKit fixture');
    const font=await page.locator('#topic').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));assert.ok(font>=16,'input font risks iOS auto-zoom');
-   await page.locator('#dashboard-tab').click();await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
+   const floating=page.locator('#office-floating-toggle');
+   if(await floating.isVisible()){
+    await floating.tap();
+    await page.locator('#office-floating-menu').getByRole('button',{name:'Tổng quan',exact:true}).tap();
+   }else await page.locator('#dashboard-tab').click();
+   await page.locator('#dashboard-tab[aria-pressed=true]').waitFor();
    await page.locator('#office-tab').click();await page.waitForFunction(()=>window.fixtureOfficeLoaded===true);
    assert.equal(imports,1);assert.deepEqual(errors,[]);
    console.log('MOBILE_WEBKIT PASS '+JSON.stringify({viewport,layout,inputFont:font,imports,heavy}));
