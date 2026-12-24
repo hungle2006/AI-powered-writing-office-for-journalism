@@ -13,8 +13,8 @@
     },
     {
       "path": "agent-base.css",
-      "size": 12310,
-      "sha1": "d8c6877059eccc38583ecf16e3cb9b299fa0e690"
+      "size": 12345,
+      "sha1": "33c0b5857f35cfb69595291060271b2f5c77d402"
     },
     {
       "path": "agent-workspace.css",
@@ -23,8 +23,8 @@
     },
     {
       "path": "agent.css",
-      "size": 32013,
-      "sha1": "6bb6708d2d91f2b89b4268f5a9507a501f7b1f2c"
+      "size": 32042,
+      "sha1": "aa026b4e120e51ba75cd27056acac1cb20bd6047"
     },
     {
       "path": "agent.html",
@@ -43,8 +43,8 @@
     },
     {
       "path": "ai-settings-glassy.css",
-      "size": 5143,
-      "sha1": "83da1467fab3b6c5088d9826f983706b273f1ffe"
+      "size": 5228,
+      "sha1": "40652533bc7c31342308a87db2c1e4943a81cc94"
     },
     {
       "path": "ai-settings-nav.js",
@@ -203,13 +203,13 @@
     },
     {
       "path": "cloud-workspace-base.css",
-      "size": 25636,
-      "sha1": "c898cff4044936e47c94b4e011937d2fe1655959"
+      "size": 25686,
+      "sha1": "fd74192c28b19b4a45b721bb5ba1be35545abe97"
     },
     {
       "path": "cloud-workspace-polish.css",
-      "size": 35311,
-      "sha1": "1be6caaaf1fe37df93f59f2eef497c998d67004b"
+      "size": 35467,
+      "sha1": "bde7e99b452c0fe2bda8258feb6fbc68fe9704b5"
     },
     {
       "path": "cloud-workspace.css",
@@ -353,8 +353,8 @@
     },
     {
       "path": "editorial-studio.css",
-      "size": 17852,
-      "sha1": "4e6c1531f3f954d3791f6f4a231c530c5cb40cf6"
+      "size": 17992,
+      "sha1": "db943a9aee166647ad8a3416d22d81d964d75fe5"
     },
     {
       "path": "evidence-review-core.mjs",
@@ -453,13 +453,13 @@
     },
     {
       "path": "glassy-studio.css",
-      "size": 181168,
-      "sha1": "718cee5cce520c586fb6c9f03bf25beddba52a11"
+      "size": 181754,
+      "sha1": "fee6918b7f48046e9009d2dd081424625deb2e68"
     },
     {
       "path": "glassy-ui.mjs",
-      "size": 9818,
-      "sha1": "bacb6864dedcbd4a09507bc3fe68b87937dcd052"
+      "size": 9934,
+      "sha1": "5103462ba08644b83e25884f8385b00343785124"
     },
     {
       "path": "graphify-diagram-enhance.mjs",
@@ -468,8 +468,8 @@
     },
     {
       "path": "graphify-matched-studio.css",
-      "size": 4864,
-      "sha1": "83ce051ab2ecf76ff2d154a928c66a7841ada87b"
+      "size": 4903,
+      "sha1": "22153fac705ec282ddd7f4bf847f0dbf949e1f63"
     },
     {
       "path": "graphify.css",
@@ -558,8 +558,8 @@
     },
     {
       "path": "hybrid-studio.css",
-      "size": 5989,
-      "sha1": "fc1a25b34a45cc143649aae048ae8339016ed15d"
+      "size": 6074,
+      "sha1": "201fa10e98f20fb10bd0d453e672f0f7b9d65293"
     },
     {
       "path": "hybrid-viewport.css",
@@ -568,8 +568,8 @@
     },
     {
       "path": "hybrid.css",
-      "size": 6112,
-      "sha1": "7f7f092ca10ee7db483b14934578197a9112b0dd"
+      "size": 6147,
+      "sha1": "446c95171a512a53725bfff2618083b4ca19f518"
     },
     {
       "path": "hybrid.html",
@@ -633,8 +633,8 @@
     },
     {
       "path": "mirror-studio.css",
-      "size": 18382,
-      "sha1": "50149d973448f8eaae1fce1a9436060b94c480f7"
+      "size": 18537,
+      "sha1": "4233e27bb448e870485bf1c0d3c56077d03f8bae"
     },
     {
       "path": "native-search-panel.mjs",
@@ -688,8 +688,8 @@
     },
     {
       "path": "office-workspace-common.css",
-      "size": 25943,
-      "sha1": "1756acdffcdf2bb57fb371775582722268af3ed0"
+      "size": 26048,
+      "sha1": "904090dc7e4ccd4416b666b617fe014f9cd975f0"
     },
     {
       "path": "overview-noa.mjs",
@@ -753,8 +753,8 @@
     },
     {
       "path": "sky-studio.css",
-      "size": 8248,
-      "sha1": "1ac869192665af138bf27fe11b70aaace05b66f2"
+      "size": 8374,
+      "sha1": "cece166bf8d2b1a76ec8a5e1205bda7361dc1602"
     },
     {
       "path": "sofia-portrait.webp",
@@ -823,8 +823,8 @@
     },
     {
       "path": "studio-shell.css",
-      "size": 9942,
-      "sha1": "a8a302e4dfcf196bf22d8b1da6965924a04f70f3"
+      "size": 10011,
+      "sha1": "f2c7667f0a0b60cea6eb74e05ec34b194444b4d0"
     },
     {
       "path": "studio-ui.mjs",
@@ -1068,8 +1068,8 @@
     },
     {
       "path": "workflow-ui.mjs",
-      "size": 34717,
-      "sha1": "9084a35f07fc72e83dfd9cf38e67c17fdd3ba1c6"
+      "size": 34748,
+      "sha1": "933e065a568184edabbaefec6032b02029b33178"
     },
     {
       "path": "writing-desk.css",
