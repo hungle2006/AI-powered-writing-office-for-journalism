@@ -45,7 +45,9 @@ html body.studio-shell-v2 {
 }
 html body.studio-shell-v2[data-office-palette] > header.office-global-header {
   position: sticky !important;
-  top: var(--studio-header-inset) !important;
+  /* Keep the floating margin in normal flow. Once pinned, meet the viewport
+     edge so scrolling content cannot peek above the rail. No fixed mask. */
+  top: 0 !important;
   z-index: var(--studio-z-header) !important;
   width: calc(100% - var(--studio-gutter) * 2) !important;
   max-width: var(--studio-content-wide) !important;

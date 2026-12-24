@@ -67,7 +67,10 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          persist-credentials: false
+          # Only this main-only publisher needs Git authentication. The graph
+          # build above still runs with read-only permissions and no persisted
+          # credentials; checkout cleans up the short-lived job token.
+          persist-credentials: true
           ref: ${{ github.sha }}
           fetch-depth: 1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093

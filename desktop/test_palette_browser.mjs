@@ -139,6 +139,21 @@ try{
   });
   await page.goto(origin+'/ai-settings.html',{waitUntil:'load'});
   await page.waitForFunction(()=>!document.getElementById('primary-provider').disabled);
+  // Real long-form scroll: keep the original inset at rest, but close the
+  // exposed strip once sticky. No fixed mask may cover the viewport.
+  const sticky=page.locator('header.office-global-header');
+  const resting=await sticky.evaluate(el=>el.getBoundingClientRect().top);
+  assert.ok(resting>=8,'preserve the floating header margin at rest');
+  await page.evaluate(()=>window.scrollTo(0,320));
+  await page.waitForFunction(()=>window.scrollY>=100);
+  const pinned=await sticky.evaluate(el=>({top:el.getBoundingClientRect().top,position:getComputedStyle(el).position}));
+  assert.equal(pinned.position,'sticky');
+  assert.ok(Math.abs(pinned.top)<=1,'content must not peek above the pinned Settings header '+JSON.stringify(pinned));
+  await assertNoHeaderMask(page,'scrolled Settings @'+viewport.width);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.waitForFunction(()=>window.scrollY===0);
+  assert.ok(Math.abs(await sticky.evaluate(el=>el.getBoundingClientRect().top)-resting)<=1,'header restores original inset');
+  console.log('STICKY_HEADER PASS '+JSON.stringify({width:viewport.width,resting,pinned}));
   const settingsPolish=await page.evaluate(()=>{
    const css=s=>getComputedStyle(document.querySelector(s));
    const people=css('.settings-people'),main=css('.main-connection');
