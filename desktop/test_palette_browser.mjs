@@ -205,6 +205,19 @@ try{
   await page.goto(origin+'/harness.html',{waitUntil:'load'});
   await assertNoHeaderMask(page,'/harness.html @'+viewport.width);
   await assertNoCanvasSeam(page,'/harness.html @'+viewport.width);
+  // The specialist pages keep their own navigation labels and links.
+  for(const path of ['/intelligence.html','/graphify.html']){
+   await page.goto(origin+path,{waitUntil:'load'});
+   await page.locator('#office-floating-nav').waitFor({state:'attached'});
+   await page.evaluate(()=>{const spacer=document.createElement('div');spacer.style.height='150vh';document.body.append(spacer);window.scrollTo(0,320)});
+   await page.locator('#office-floating-toggle').waitFor();await page.locator('#office-floating-toggle').click();
+   const special=page.locator('#office-floating-menu');await special.waitFor();
+   assert.equal(await special.locator('.office-floating-item').count(),6);
+   for(const name of ['Tổng quan','Điều phối','Harness','Giao việc','Graphify','Cloud'])assert.equal(await special.getByRole('link',{name,exact:true}).count(),1);
+   await page.keyboard.press('Escape');await special.waitFor({state:'hidden'});
+   await page.evaluate(()=>window.scrollTo(0,0));await page.locator('#office-floating-toggle').waitFor({state:'hidden'});
+   console.log('SPECIAL_FLOATING_NAV PASS '+path+' width='+viewport.width);
+  }
   await page.close();
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r))}

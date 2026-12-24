@@ -478,8 +478,8 @@
     },
     {
       "path": "graphify.html",
-      "size": 10860,
-      "sha1": "b629e361f20d03f616cdde30780ce1366a2d19c5"
+      "size": 11018,
+      "sha1": "6e83f572da969d73aebfe2de6ee57ee8f98909ac"
     },
     {
       "path": "graphify.mjs",
@@ -593,8 +593,8 @@
     },
     {
       "path": "intelligence.html",
-      "size": 12382,
-      "sha1": "f5bfdc0d67afa60f9b4f7d94292a4a1c3aab773a"
+      "size": 12540,
+      "sha1": "e2697886d0aa1528d15b5b27af69bcdd10eba3ff"
     },
     {
       "path": "intelligence.mjs",
@@ -663,13 +663,13 @@
     },
     {
       "path": "office-navigation-motion.mjs",
-      "size": 19668,
-      "sha1": "b52e02d78e7a768d933a8b2a1c6420463d068dfe"
+      "size": 19970,
+      "sha1": "1193f254b91a1543e11b751765fb1f6146d3c6c3"
     },
     {
       "path": "office-navigation.css",
-      "size": 27277,
-      "sha1": "dd2415488301e1ca656b1b9779e5000b71f9abcd"
+      "size": 27373,
+      "sha1": "cf309ea3de11bae1790e8dc7d87f9ed8bc2812fd"
     },
     {
       "path": "office-social.mjs",

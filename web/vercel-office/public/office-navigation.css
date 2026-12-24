@@ -396,10 +396,12 @@ html body[data-office-palette] > header.office-global-header > nav#office-global
 }
 
 /* Shared floating workspace navigator: no layout shift or replacement of route handlers. */
-html body.studio-shell-v2[data-office-palette] > header.office-global-header[data-floating-collapsed] {
+html body.studio-shell-v2[data-office-palette] > header.office-global-header[data-floating-collapsed],
+body > header.topbar[data-floating-collapsed] {
  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
 }
-html body.studio-shell-v2[data-office-palette] > header.office-global-header[data-floating-collapsed] * {
+html body.studio-shell-v2[data-office-palette] > header.office-global-header[data-floating-collapsed] *,
+body > header.topbar[data-floating-collapsed] * {
  visibility:hidden!important;pointer-events:none!important;
 }
 #office-floating-nav[hidden],#office-floating-menu[hidden]{display:none!important}

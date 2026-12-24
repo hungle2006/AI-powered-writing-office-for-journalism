@@ -198,8 +198,8 @@ if(nav){
 
 /** Floating workspace shortcut. Keep the real navigation and route handlers in the header. */
 function installFloatingNavigation(nav){
- if(!document.body.classList.contains('studio-shell-v2'))return;
- const header=nav.parentElement,body=document.body;
+ const header=nav.closest('header'),body=document.body;
+ if(!header)return;
  const host=document.createElement('div');host.id='office-floating-nav';host.hidden=true;
  const toggle=document.createElement('button');toggle.type='button';toggle.id='office-floating-toggle';
  toggle.setAttribute('aria-label','Mở điều hướng');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','office-floating-menu');
@@ -245,7 +245,10 @@ function installFloatingNavigation(nav){
   if(focus&&!host.hidden)toggle.focus({preventScroll:true});
  }
  function sync(){
-  const originals=[...nav.querySelectorAll(':scope > :is(a,button)[data-nav-label]')];
+  const originals=[...nav.querySelectorAll(':scope > :is(a,button)')].filter(item=>item.querySelector('svg'));
+  if(nav.matches('.nav-dock')){
+   const home=header.querySelector('a.brand[href]');if(home?.querySelector('svg'))originals.unshift(home);
+  }
   for(const [source,proxy] of items)if(!originals.includes(source)){proxy.remove();items.delete(source)}
   for(const source of originals){
    let proxy=items.get(source);
@@ -253,7 +256,7 @@ function installFloatingNavigation(nav){
     proxy=document.createElement(source.tagName==='A'?'a':'button');
     if(proxy.tagName==='BUTTON')proxy.type='button';
     proxy.className='office-floating-item';
-    const icon=source.querySelector('.liquid-nav-icon svg');if(!icon)continue;
+    const icon=source.querySelector('.liquid-nav-icon svg,svg');if(!icon)continue;
     const copy=icon.cloneNode(true);copy.setAttribute('aria-hidden','true');proxy.append(copy);
     proxy.addEventListener('click',event=>{
      if(proxy.tagName==='BUTTON'){
@@ -264,7 +267,7 @@ function installFloatingNavigation(nav){
     });
     items.set(source,proxy);
    }
-   const name=source.dataset.navLabel;proxy.title=name;proxy.setAttribute('aria-label',name);
+   const name=source.dataset.navLabel|| (source.matches('a.brand')?'Tổng quan':source.textContent.trim());proxy.title=name;proxy.setAttribute('aria-label',name);
    if(proxy.tagName==='A'){
     proxy.href=source.href;
     for(const attr of ['target','rel','download']){if(source.hasAttribute(attr))proxy.setAttribute(attr,source.getAttribute(attr));else proxy.removeAttribute(attr)}
@@ -351,4 +354,5 @@ function installFloatingNavigation(nav){
  new MutationObserver(schedule).observe(body,{attributes:true,attributeFilter:['data-v24-view']});
  schedule();
 }
-if(nav)installFloatingNavigation(nav);
+const floatingSource=nav||document.querySelector('header.topbar nav.nav-dock');
+if(floatingSource)installFloatingNavigation(floatingSource);
