@@ -170,6 +170,7 @@ try{
   await page.waitForFunction(()=>window.scrollY===0);
   assert.ok(Math.abs(await sticky.evaluate(el=>el.getBoundingClientRect().top)-resting)<=1,'header restores original inset');
   await page.evaluate(()=>window.scrollTo(0,320));await orb.waitFor();
+  await page.waitForFunction(()=>document.querySelector('#office-floating-toggle').getAnimations().every(a=>a.playState==='finished'));
   const remembered=await orb.boundingBox();assert.ok(remembered&&Math.abs(remembered.x-moved.x)<=1);
   await orb.click();await menu.getByRole('link',{name:'Agent',exact:true}).click();await page.waitForURL('**/agent.html');
   await page.goto(origin+'/ai-settings.html',{waitUntil:'load'});await page.waitForFunction(()=>!document.getElementById('primary-provider').disabled);
