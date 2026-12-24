@@ -55,10 +55,10 @@ class ReceiptCoordinatorTests(unittest.TestCase):
 
     def test_no_browser_or_outbound_dependencies(self):
         root = Path(__file__).parent
-        tree = ast.parse((root / "coordinator.py").read_text())
+        tree = ast.parse((root / "coordinator.py").read_text(encoding="utf-8"))
         imports = {alias.name for node in ast.walk(tree)
                    if isinstance(node, ast.Import) for alias in node.names}
         imports.update(node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom))
         self.assertEqual(imports, {"asyncio", "json", "os", "secrets", "fastapi", "uvicorn"})
-        self.assertNotIn("playwright", (root / "requirements-coordinator.txt").read_text())
-        self.assertNotIn("chromium", (root / "Dockerfile.coordinator").read_text())
+        self.assertNotIn("playwright", (root / "requirements-coordinator.txt").read_text(encoding="utf-8"))
+        self.assertNotIn("chromium", (root / "Dockerfile.coordinator").read_text(encoding="utf-8"))

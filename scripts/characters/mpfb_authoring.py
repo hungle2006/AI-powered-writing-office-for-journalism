@@ -59,8 +59,8 @@ def review_renderer(out, center, height):
 
 def authoring_inputs():
     p=argparse.ArgumentParser();p.add_argument("--manifest",required=True);p.add_argument("--cache",required=True);p.add_argument("--out",required=True);a=p.parse_args(sys.argv[sys.argv.index("--")+1:])
-    m=json.loads(Path(a.manifest).read_text());cache=Path(a.cache).resolve();out=Path(a.out).resolve();out.mkdir(parents=True,exist_ok=True)
-    acq=json.loads((cache/"acquisition.json").read_text())
+    m=json.loads(Path(a.manifest).read_text(encoding="utf-8"));cache=Path(a.cache).resolve();out=Path(a.out).resolve();out.mkdir(parents=True,exist_ok=True)
+    acq=json.loads((cache/"acquisition.json").read_text(encoding="utf-8"))
     return m, acq, out
 
 

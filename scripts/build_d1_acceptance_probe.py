@@ -17,12 +17,12 @@ def build(database_id):
     import uuid
     if str(uuid.UUID(database_id)) != database_id or database_id == PROTECTED:
         raise ValueError("Only a new disposable database UUID is permitted")
-    quota = (CF / "ai-quota.mjs").read_text().replace("export async function", "async function")
-    devices = (CF / "devices.mjs").read_text().replace("export async function", "async function")
-    worker = (CF / "worker.mjs").read_text()
+    quota = (CF / "ai-quota.mjs").read_text(encoding="utf-8").replace("export async function", "async function")
+    devices = (CF / "devices.mjs").read_text(encoding="utf-8").replace("export async function", "async function")
+    worker = (CF / "worker.mjs").read_text(encoding="utf-8")
     worker = "\n".join(line for line in worker.splitlines() if not line.startswith("import "))
     worker = worker.split("export default {", 1)[0].replace("export function", "function")
-    schemas = [(CF / n).read_text() for n in ("schema.sql", "migration-ai-ledger.sql", "migration-devices.sql")]
+    schemas = [(CF / n).read_text(encoding="utf-8") for n in ("schema.sql", "migration-ai-ledger.sql", "migration-devices.sql")]
     return "async () => {\n" + f"const databaseId={json.dumps(database_id)}, expectedName={json.dumps(NAME)};\n" + """
 const path=`/accounts/${accountId}/d1/database/${databaseId}`;
 const metadata=await cloudflare.request({method:'GET',path});

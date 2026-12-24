@@ -9,12 +9,14 @@ const enc=new TextEncoder();
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const prob=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0&&x<=1;
 const configured=(env,now)=>env.INTELLIGENCE_ENABLED==="1"&&env.INTELLIGENCE_FREE_CONFIRMED==="1"&&UUID.test(env.INTELLIGENCE_OWNER_ID||"")&&HEX.test(env.INTELLIGENCE_SIGNING_KEY||"")&&/^[0-9]{1,12}$/.test(env.INTELLIGENCE_APPROVED_UNTIL||"")&&Number(env.INTELLIGENCE_APPROVED_UNTIL)>now&&Number(env.INTELLIGENCE_APPROVED_UNTIL)<=now+31*86400&&!!env.DB&&!!env.AI;
+let _hmacSecret="",_hmacKey=null;
+function fromHex(h){const out=new Uint8Array(h.length>>>1);for(let i=0;i<out.length;i++)out[i]=parseInt(h.slice(i*2,i*2+2),16);return out}
 async function signed(request,env,body,now){
  const stamp=request.headers.get("X-Atlas-Timestamp")||"",sig=request.headers.get("X-Atlas-Signature")||"";
  if(!/^[0-9]{10}$/.test(stamp)||Math.abs(now-Number(stamp))>60||!HEX.test(sig))return false;
- const key=await crypto.subtle.importKey("raw",Uint8Array.from(env.INTELLIGENCE_SIGNING_KEY.match(/../g),s=>parseInt(s,16)),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
- const bytes=Uint8Array.from(sig.match(/../g),s=>parseInt(s,16));
- return crypto.subtle.verify("HMAC",key,bytes,enc.encode("atlas.v1\nPOST\n/v1/decide\n"+stamp+"\n"+body));
+ const secret=env.INTELLIGENCE_SIGNING_KEY;
+ if(!_hmacKey||_hmacSecret!==secret){_hmacKey=await crypto.subtle.importKey("raw",fromHex(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);_hmacSecret=secret}
+ return crypto.subtle.verify("HMAC",_hmacKey,fromHex(sig),enc.encode("atlas.v1\nPOST\n/v1/decide\n"+stamp+"\n"+body));
 }
 async function boundedBody(request){
  const reader=request.body?.getReader();if(!reader)throw Error("body");

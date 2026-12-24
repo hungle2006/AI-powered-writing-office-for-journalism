@@ -7,6 +7,10 @@ on:
     paths: ['services/search_engine/**','web/vercel-office/search_gateway.py','scripts/smoke_search_server.py','.github/workflows/search-server-container.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   durable-container:
     runs-on: ubuntu-latest
@@ -16,6 +20,8 @@ jobs:
       COMPOSE_PROJECT_NAME: office-search-ci
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

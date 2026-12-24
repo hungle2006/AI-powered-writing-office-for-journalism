@@ -42,7 +42,7 @@ html body option {color:var(--galaxy-ink)!important;background:var(--galaxy-pane
 html body .eyebrow,html body .hero-label {color:var(--galaxy-lilac)!important;font-size:12px;font-weight:650;letter-spacing:.12em;line-height:1.5;}
 html body :is(.studio-header,.top.cloud-header,.agent-header),html body:not([class])>header {
   position:sticky;top:16px;z-index:50;min-height:76px;height:auto;margin:16px 24px 0;padding:12px 20px;
-  border:1px solid #8795be57!important;border-radius:20px;background:#10172de8!important;backdrop-filter:blur(18px);box-shadow:0 12px 40px #0003,inset 0 1px #ffffff0a!important;
+  border:1px solid #8795be57!important;border-radius:20px;background:#10172de8!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 12px 40px #0003,inset 0 1px #ffffff0a!important;
 }
 html body .studio-header {display:flex;align-items:center;gap:20px;}
 html body .brand h1,html body .agent-brand,html body .cloud-brand {color:var(--galaxy-ink)!important;}
@@ -119,10 +119,10 @@ html body .campus-label h2 {color:var(--galaxy-ink)!important;}
 html body .scene-top {background:linear-gradient(#10182fee,#10182f00)!important;}
 html body .scene-top .campus-label {text-shadow:0 2px 12px #000!important;}
 html body .campus-label p {color:#d3ddef!important;}
-html body #scene-hint {background:#111a32dd!important;color:#d9e1f2!important;border:1px solid #8092bc55!important;backdrop-filter:blur(12px);}
+html body #scene-hint {background:#111a32dd!important;color:#d9e1f2!important;border:1px solid #8092bc55!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);}
 html body .studio-dock {background:#131d36ed!important;border:1px solid var(--galaxy-line)!important;box-shadow:0 8px 32px #0005!important;border-radius:16px;}
 html body .studio-dock button {color:var(--galaxy-ink)!important;background:transparent!important;}
-html body .loading {color:var(--galaxy-ink)!important;border:1px solid var(--galaxy-line)!important;background:#131b33f5!important;box-shadow:0 24px 70px #0006!important;backdrop-filter:blur(16px);}
+html body .loading {color:var(--galaxy-ink)!important;border:1px solid var(--galaxy-line)!important;background:#131b33f5!important;box-shadow:0 24px 70px #0006!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);}
 html body .loading p {color:var(--galaxy-muted)!important;}
 html body .loader-line {background:#283350!important;}
 html body .loader-line i,html body progress {accent-color:var(--galaxy-cyan);background-color:#6ce6e2!important;}

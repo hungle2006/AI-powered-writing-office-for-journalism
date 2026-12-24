@@ -43,7 +43,7 @@ class AgentWorkflow(unittest.TestCase):
         self.addCleanup(self.q.close)
         source = Path(self.temp.name) / 'source'
         source.mkdir()
-        (source / 'results.csv').write_text('score\n1.1\n2.3\n')
+        (source / 'results.csv').write_text('score\n1.1\n2.3\n', encoding="utf-8")
         with FolderGrant(source) as grant:
             self.pack = csv_evidence(grant, 'results.csv', split='test')
         self.ids = [self.pack['facts'][0]['id']]

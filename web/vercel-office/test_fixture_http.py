@@ -37,8 +37,9 @@ class FixtureHTTP(unittest.TestCase):
         with patch.object(fixture_http, "execute", return_value={"draft": "Việt"}, side_effect=error) as execute:
             h.do_POST()
         raw = h.wfile.getvalue()
-        self.assertEqual(headers, {"Content-Type": "application/json",
+        self.assertEqual(headers, {"Content-Type": "application/json; charset=utf-8",
                                    "Cache-Control": "no-store",
+                                   "X-Content-Type-Options": "nosniff",
                                    "Content-Length": str(len(raw))})
         return h.status, json.loads(raw), execute.call_args_list
 

@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parent/"fixtures"/"Research"
 root.mkdir(parents=True,exist_ok=True)
 (root/"nested").mkdir(exist_ok=True)
 (root/"nested"/"notes.txt").write_text("Độ chính xác YOLO 92 phần trăm. Từ khóa textonlytest.",encoding="utf-8")
-(root/"credentials.json").write_text('{"test":"secretsentinel"}')
+(root/"credentials.json").write_text('{"test":"secretsentinel"}', encoding="utf-8")
 (root/"irrelevant.txt").write_text("Business accounting unrelated",encoding="utf-8")
 with zipfile.ZipFile(root/"paper.docx","w",compression=zipfile.ZIP_DEFLATED) as z:
  z.writestr("word/document.xml",'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Wordunique precision research</w:t></w:r></w:p></w:body></w:document>')

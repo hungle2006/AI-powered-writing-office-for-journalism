@@ -58,7 +58,7 @@ def build(person,index):
     agent.location=(0,0,0);agent.rotation_euler=(0,0,0);agent.scale=(1,1,1)
     rig.animation_data_clear();rig.data.pose_position='REST'
     bpy.context.view_layer.update()
-    doc=json.loads((SRC/(person+'.gltf')).read_text())
+    doc=json.loads((SRC/(person+'.gltf')).read_text(encoding="utf-8"))
     chrome=material('Mirror | polished palladium',(.58,.67,.79),.92,.2)
     dark=material('Mirror | graphite enamel',(.018,.03,.052),.5,.28)
     accent=material('Mirror | personal enamel',[(.04,.21,.44),(.05,.28,.23),(.32,.07,.12),(.25,.14,.4)][index%4],.35,.28)
@@ -146,6 +146,6 @@ def build(person,index):
     report.append({'id':person,'detail_meshes':len(all_details),'triangles':tris,'bytes':(OUT/(person+'.glb')).stat().st_size,'optical_frames':has_frames,'surface_samples':len(placement),'minimum_tailoring_clearance_m':min((p['clearance_m'] for p in placement),default=None)})
     print('MIRROR_DETAIL',json.dumps(report[-1]),flush=True)
 
-people=[a['id'] for a in json.loads((ROOT/'web/vercel-office/public/agents.json').read_text())['agents']]
+people=[a['id'] for a in json.loads((ROOT/'web/vercel-office/public/agents.json').read_text(encoding="utf-8"))['agents']]
 for i,person in enumerate(people):build(person,i)
 (QA/'details-report.json').write_text(json.dumps(report,indent=2))

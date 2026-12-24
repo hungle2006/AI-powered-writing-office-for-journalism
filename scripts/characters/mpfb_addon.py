@@ -37,7 +37,7 @@ def acquire_addon(spec, out):
     api = spec["repository"]
     index = out / "index.json"
     download(api, index, 30_000_000)
-    entries = json.loads(index.read_text()).get("data", [])
+    entries = json.loads(index.read_text(encoding="utf-8")).get("data", [])
     matches = [item for item in entries
                if item.get("id") == spec["id"] and item.get("version") == spec["version"]]
     if not matches:

@@ -32,8 +32,11 @@ def output_budget(provider, model, role, task, mode):
     if gemini or provider == "Cohere" or re.search(r"gpt-oss|thinking|reason|deepseek|nemotron|qwen|glm", model):
         return baseline, "provider_default"
     if len(task) <= 600 and role in SHORT_LIMIT and "\n" not in task:
-        folded = unicodedata.normalize("NFD", task.lower().replace("đ", "d"))
-        folded = "".join(c for c in folded if not unicodedata.combining(c))
+        if task.isascii():
+            folded = task.lower()
+        else:
+            folded = unicodedata.normalize("NFD", task.lower().replace("đ", "d"))
+            folded = "".join(c for c in folded if not unicodedata.combining(c))
         if SHORT.search(folded) and not WEIGHTY.search(folded):
             return SHORT_LIMIT[role], "explicit_short"
     return baseline, "standard"

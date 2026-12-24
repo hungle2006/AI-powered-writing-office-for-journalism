@@ -35,5 +35,5 @@ class TestSparse(unittest.TestCase):
             for i in range(5):
                 v=views[i];self.assertEqual(chunks[i],bytes(b[v["byteOffset"]:v["byteOffset"]+v["byteLength"]]))
             self.assertEqual(Image.open(io.BytesIO(chunks[im])).getpixel((0,0))[3],128)
-            self.assertEqual(json.loads((out/"web-report.json").read_text())["sparse_accessors"],1)
+            self.assertEqual(json.loads((out/"web-report.json").read_text(encoding="utf-8"))["sparse_accessors"],1)
 if __name__=="__main__":unittest.main()

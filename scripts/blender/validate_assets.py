@@ -11,7 +11,7 @@ with (root/"office.glb").open("rb") as f:
     gltf=json.loads(f.read(size))
     assert len(gltf.get("meshes",[]))>=100
 names={n.get("name") for n in gltf["nodes"]}
-manifest=json.loads((root/"agents.json").read_text())
+manifest=json.loads((root/"agents.json").read_text(encoding="utf-8"))
 assert len(manifest["agents"])==12
 assert len({a["id"] for a in manifest["agents"]})==12
 assert all(a["node"] in names for a in manifest["agents"])

@@ -3,7 +3,7 @@ import argparse,json
 from pathlib import Path
 def main():
     p=argparse.ArgumentParser();p.add_argument("--registry",required=True);p.add_argument("--profile",required=True);p.add_argument("--out",required=True);a=p.parse_args()
-    r=json.loads(Path(a.registry).read_text());matches=[x for x in r["profiles"] if x["id"]==a.profile]
+    r=json.loads(Path(a.registry).read_text(encoding="utf-8"));matches=[x for x in r["profiles"] if x["id"]==a.profile]
     if len(matches)!=1:raise ValueError("Unknown profile")
     x=matches[0];m={k:r[k] for k in ("revision","addon","core_assets","rig","packs")};m.update(x)
     for item in m["assets"]:

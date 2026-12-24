@@ -8,7 +8,7 @@ p=argparse.ArgumentParser();p.add_argument('--source',required=True);p.add_argum
 out=Path(a.out).resolve();out.mkdir(parents=True,exist_ok=True);(out/'characters').mkdir(exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=str(Path(a.source).resolve()/'office.blend'))
 scene=bpy.context.scene;scene.frame_set(1);scene.render.fps=24;scene.frame_end=97
-manifest=json.loads(Path('web/vercel-office/public/agents.json').read_text())
+manifest=json.loads(Path('web/vercel-office/public/agents.json').read_text(encoding="utf-8"))
 roots={e['id']:bpy.data.objects[e['node']] for e in manifest['agents']}
 people={o for r in roots.values() for o in [r,*r.children_recursive]}
 # Keep the approved geometry and original skins; replace only the room with
@@ -132,7 +132,7 @@ for entry in manifest['agents']:
   if o.type in ('MESH','ARMATURE','EMPTY') and (o.type!='MESH' or o in meshes):o.hide_set(False);o.select_set(True)
  bpy.ops.export_scene.gltf(filepath=str(out/'characters'/(aid+'.glb')),export_format='GLB',use_selection=True,export_skins=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_extras=True)
  print('FIT',json.dumps(reports[-1]),flush=True)
-manifest['version']='0.20.2-candidate';manifest['motion_library']=sorted(set(e['motion'] for e in manifest['agents']));(out/'agents.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2));(out/'fit-report.json').write_text(json.dumps({'status':'candidate','visual_approval':False,'agents':reports},indent=2));(out/'ATTRIBUTION.md').write_text(Path('web/vercel-office/public/ATTRIBUTION.md').read_text())
+manifest['version']='0.20.2-candidate';manifest['motion_library']=sorted(set(e['motion'] for e in manifest['agents']));(out/'agents.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2));(out/'fit-report.json').write_text(json.dumps({'status':'candidate','visual_approval':False,'agents':reports},indent=2));(out/'ATTRIBUTION.md').write_text(Path('web/vercel-office/public/ATTRIBUTION.md').read_text(encoding="utf-8"))
 scene.frame_set(25);bpy.context.view_layer.update();bpy.ops.object.select_all(action='DESELECT')
 for o in env:
  if o.type in ('MESH','EMPTY'):o.select_set(True)

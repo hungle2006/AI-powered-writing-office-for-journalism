@@ -25,7 +25,7 @@ class MultiAgent(unittest.TestCase):
         self.path=Path(temp.name)/'state.sqlite';self.now=NOW
         self.q=Queue(self.path,clock=lambda:self.now);self.addCleanup(self.q.close)
         source=Path(temp.name)/'source';source.mkdir()
-        (source/'data.csv').write_text('score\n1\n2\n')
+        (source/'data.csv').write_text('score\n1\n2\n', encoding="utf-8")
         with FolderGrant(source) as grant:self.pack=csv_evidence(grant,'data.csv',split='test')
         self.ids=[self.pack['facts'][0]['id']]
         self.owner=OWNER;self.calls=[];self.ledger={};self.bad=False

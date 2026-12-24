@@ -91,7 +91,7 @@ def download(source,path):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--manifest",required=True);p.add_argument("--output-dir",required=True);args=p.parse_args()
-    manifest=json.loads(Path(args.manifest).read_text()); out=Path(args.output_dir);out.mkdir(parents=True,exist_ok=True)
+    manifest=json.loads(Path(args.manifest).read_text(encoding="utf-8")); out=Path(args.output_dir);out.mkdir(parents=True,exist_ok=True)
     source=manifest["source"]; require(source["license"]=="CC0-1.0","unapproved license")
     sha=download(source,out/"source.glb")
     doc,tail=parse_glb(out/"source.glb"); before=inspect(doc); mapping=choose(doc)

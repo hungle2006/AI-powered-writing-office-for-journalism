@@ -102,6 +102,8 @@ def parse_xml(raw, pmcid):
             document, count = DOCTYPE.subn("", document)
             if count != 1 or re.search(r"<!\s*DOCTYPE", document, re.I):
                 raise ValueError()
+        if "<!DOCTYPE" in document.upper() or "<!ENTITY" in document.upper():
+            raise ValueError("Disallowed XML DTD/ENTITY declaration")
         root = ET.fromstring(document)
         if tag(root) != "article" or sum(1 for _ in root.iter()) > 50_000:
             raise ValueError()

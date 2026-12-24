@@ -5,7 +5,7 @@ import bpy,sys,math,json
 from pathlib import Path
 from mathutils import Vector,Matrix,Quaternion
 out=Path(sys.argv[sys.argv.index('--')+1:][0]);bpy.ops.wm.open_mainfile(filepath=str((out/'office.blend').resolve()));scene=bpy.context.scene;scene.frame_set(1)
-m=json.loads((out/'agents.json').read_text());rpt=json.loads((out/'fit-report.json').read_text())
+m=json.loads((out/'agents.json').read_text(encoding="utf-8"));rpt=json.loads((out/'fit-report.json').read_text(encoding="utf-8"))
 def aim(r,name,target):
  b=r.pose.bones[name];h=b.head.copy();q=(b.tail-h).normalized().rotation_difference((target-h).normalized());b.matrix=Matrix.Translation(h)@q.to_matrix().to_4x4()@Matrix.Translation(-h)@b.matrix;bpy.context.view_layer.update()
 def solve(r,upper,lower,target,pole):

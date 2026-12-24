@@ -6,7 +6,7 @@ from pathlib import Path
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 p=argparse.ArgumentParser();p.add_argument('directory');p.add_argument('--step',type=int,default=1);p.add_argument('--phase-offset',action='store_true');a=p.parse_args(sys.argv[sys.argv.index('--')+1:]);d=Path(a.directory);bpy.ops.wm.open_mainfile(filepath=str((d/'office.blend').resolve()));scene=bpy.context.scene
-m=json.loads((d/'agents.json').read_text());roots={e['id']:bpy.data.objects[e['node']] for e in m['agents']};people={o for r in roots.values() for o in [r,*r.children_recursive]}
+m=json.loads((d/'agents.json').read_text(encoding="utf-8"));roots={e['id']:bpy.data.objects[e['node']] for e in m['agents']};people={o for r in roots.values() for o in [r,*r.children_recursive]}
 rigs={k:next(o for o in r.children_recursive if o.type=='ARMATURE') for k,r in roots.items()};skins={k:[o for o in r.children_recursive if o.type=='MESH' and any(x.type=='ARMATURE' for x in o.modifiers)] for k,r in roots.items()}
 if a.phase_offset:
  for i,entry in enumerate(m['agents']):
@@ -27,7 +27,7 @@ for o in scene.objects:
  if o in people or o.type!='MESH' or o.name.startswith('Render backdrop'):continue
  bb,t=geom(o)
  if bb[1][2]>.07 and bb[0][2]<2.1:obstacles.append((o.name,bb,t))
-floor_fit={row['id']:row for row in json.loads((d/'floor-fit.json').read_text())} if (d/'floor-fit.json').exists() else {}
+floor_fit={row['id']:row for row in json.loads((d/'floor-fit.json').read_text(encoding="utf-8"))} if (d/'floor-fit.json').exists() else {}
 stats={e['id']:{'environment_hits':{},'agent_hits':{},'max_foot_error_m':0,'max_wrist_error_m':0,'min_mesh_z_m':10,'max_bone_scale_error':0,'max_motion_m':0,'max_joint_step_m':0,'loop_seam_m':0,'min_sole_clearance_m':10,'max_sole_clearance_m':-10} for e in m['agents']};starts={};foot_starts={};previous={};failures=[];frames=list(range(1,98,a.step))
 if frames[-1]!=97:frames.append(97)
 for frame in frames:

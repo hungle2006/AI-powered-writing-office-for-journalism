@@ -409,14 +409,14 @@ class HistoricalPatchCompatibility(unittest.TestCase):
      self.assertEqual(result.returncode,0,result.stderr)
      self.assertEqual(target.read_bytes(),original)
  def test_partial_account_route_fails_closed(self):
-  original=(ROOT/"api/cloud.py").read_text()
+  original=(ROOT/"api/cloud.py").read_text(encoding="utf-8")
   broken=original.replace('  try:return dispatch_account(d,t,bridge)','  try:return {"enabled":True}')
   self.assertNotEqual(broken,original)
   with tempfile.TemporaryDirectory() as temp:
-   directory=Path(temp);(directory/"api").mkdir();target=directory/"api/cloud.py";target.write_text(broken)
+   directory=Path(temp);(directory/"api").mkdir();target=directory/"api/cloud.py";target.write_text(broken, encoding="utf-8")
    result=subprocess.run([sys.executable,str(ROOT/"patch_account_ai.py")],cwd=directory,capture_output=True,text=True)
    self.assertNotEqual(result.returncode,0);self.assertIn("partial or misplaced",result.stderr)
-   self.assertEqual(target.read_text(),broken)
+   self.assertEqual(target.read_text(encoding="utf-8"),broken)
 
 if __name__=="__main__":unittest.main()
 

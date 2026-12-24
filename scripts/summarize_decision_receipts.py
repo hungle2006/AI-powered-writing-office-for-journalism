@@ -11,9 +11,9 @@ from decision_intelligence import analyze
 from decision_calibration import fit,evaluate,calibrated_probability
 from evaluate_decision_suite import run
 base=ROOT/'docs/hybrid/benchmarks/p11';dataset=ROOT/'tests/decision/acceptance-v2.json'
-cases=json.loads(dataset.read_text());byid={c['id']:c for c in cases};pred={};records=[];raw_lead_correct=0
+cases=json.loads(dataset.read_text(encoding="utf-8"));byid={c['id']:c for c in cases};pred={};records=[];raw_lead_correct=0
 for p in sorted(base.glob('clef-??.json')):
- for r in json.loads(p.read_text())['records']:
+ for r in json.loads(p.read_text(encoding="utf-8"))['records']:
   if not r.get('success'):continue
   if r['id'] in pred:raise ValueError('duplicate receipt')
   c=byid[r['id']];clean=validate(r['result']);a=from_model(r['result'],analyze(c['goal']))

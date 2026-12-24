@@ -30,6 +30,8 @@ def _text(value, limit):
 
 
 def _fold(value):
+    if value.isascii():
+        return value.lower()
     return ''.join(c for c in unicodedata.normalize('NFD', value.casefold().replace('đ','d'))
                    if unicodedata.category(c) != 'Mn')
 

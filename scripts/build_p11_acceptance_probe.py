@@ -5,8 +5,8 @@ ROOT=Path(__file__).resolve().parents[1];CF=ROOT/'backend/cloudflare'
 protected={'95d596c3-af80-4a96-a446-047a7f846a93','ef157919-d998-4a23-807f-04ca0b4fb1f7'}
 value=sys.argv[1]
 if str(uuid.UUID(value))!=value or value in protected:raise SystemExit('requires isolated database')
-module=(CF/'ai-decisions.mjs').read_text().replace('export async function','async function')
-schemas=[(CF/n).read_text() for n in ('schema.sql','migration-ai-workflows.sql','migration-ai-decisions.sql')]
+module=(CF/'ai-decisions.mjs').read_text(encoding="utf-8").replace('export async function','async function')
+schemas=[(CF/n).read_text(encoding="utf-8") for n in ('schema.sql','migration-ai-workflows.sql','migration-ai-decisions.sql')]
 prefix='async () => {\nconst databaseId='+json.dumps(value)+',expectedName="office-p11-isolated-acceptance-20261209";\n'
 body=r'''
 const path='/accounts/90c90d03971e5659d09001d9f04b66a6/d1/database/'+databaseId;

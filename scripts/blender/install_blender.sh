@@ -52,8 +52,10 @@ if ! verify; then
 else
   echo "Using checksum-verified cached archive"
 fi
-tar -xJf "$archive" -C "$install"
 bin="$install/blender-${version}-linux-x64"
+if [[ ! -x "$bin/blender" ]]; then
+  tar -xJf "$archive" -C "$install"
+fi
 "$bin/blender" --version | tee "$runner_tmp/blender-version.txt"
 grep -Fqx "Blender $version" <(head -n 1 "$runner_tmp/blender-version.txt")
 [[ -n "${GITHUB_PATH:-}" ]] && echo "$bin" >> "$GITHUB_PATH" || true

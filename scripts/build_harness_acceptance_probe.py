@@ -4,10 +4,10 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];CF=ROOT/'backend/cloudflare'
 id=sys.argv[1]
 if str(uuid.UUID(id))!=id or id in {'95d596c3-af80-4a96-a446-047a7f846a93','ef157919-d998-4a23-807f-04ca0b4fb1f7'}:raise SystemExit('isolated D1 required')
-module=(CF/'workflow-runtime.mjs').read_text().replace("import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';",'').replace("import {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim} from './workflow-background.mjs';",'').replace('export async function','async function')
-policy=(CF/'ai-provider-policy.mjs').read_text().replace('export ','')
-background=(CF/'workflow-background.mjs').read_text().replace('export ','')
-schemas=[(CF/f).read_text() for f in ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql']]
+module=(CF/'workflow-runtime.mjs').read_text(encoding="utf-8").replace("import {validProviderModel,taskModelAllowed} from './ai-provider-policy.mjs';",'').replace("import {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim} from './workflow-background.mjs';",'').replace('export async function','async function')
+policy=(CF/'ai-provider-policy.mjs').read_text(encoding="utf-8").replace('export ','')
+background=(CF/'workflow-background.mjs').read_text(encoding="utf-8").replace('export ','')
+schemas=[(CF/f).read_text(encoding="utf-8") for f in ['schema.sql','migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql','migration-ai-workflows.sql','migration-workflow-runtime.sql','migration-workflow-background.sql']]
 print('async () => {const databaseId='+json.dumps(id)+';'+policy+'const {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim}=(()=>{'+background+';return {backgroundReceipt,listBackgroundCandidates,recordBackgroundGrant,requireBackgroundClaim};})();'+module+'\nconst schemas='+json.dumps(schemas)+';'+r'''
 const path=`/accounts/${accountId}/d1/database/${databaseId}`;
 const m=await cloudflare.request({method:'GET',path});if(m.result.name!=='p1-harness-acceptance-20261210')throw Error('Wrong database');

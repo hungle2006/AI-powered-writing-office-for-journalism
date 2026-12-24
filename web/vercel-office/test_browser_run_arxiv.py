@@ -74,11 +74,11 @@ class BrowserRunTests(unittest.TestCase):
 
     def test_global_daily_budget(self):
         root=Path(__file__).resolve().parents[2]/'backend/cloudflare'
-        source=(root/'worker-google.mjs').read_text()
+        source=(root/'worker-google.mjs').read_text(encoding="utf-8")
         claim=re.search(r'`(INSERT INTO office_browser_run_arxiv_lease[^`]+)`',source)[1]
         finish=re.search(r'`(UPDATE office_browser_run_arxiv_lease[^`]+)`',source)[1]
         with sqlite3.connect(':memory:') as db:
-            db.executescript((root/'migration-browser-run-arxiv.sql').read_text())
+            db.executescript((root/'migration-browser-run-arxiv.sql').read_text(encoding="utf-8"))
             for i in range(20):
                 now=100+i*15
                 self.assertEqual(db.execute(claim,(OWNER,str(i),now+200,0,now,0)).fetchone(),(1,))

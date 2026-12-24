@@ -11,6 +11,8 @@ PROTOCOL = "office.harness-wake.v1"
 MAX_BODY = 2048
 MAX_DRIFT = 60
 HEX = re.compile(r"[0-9a-f]{64}")
+STAMP_RE = re.compile(r"[0-9]{10}")
+TASK_RE = re.compile(r"[a-zA-Z0-9_-]{1,40}")
 CHECKPOINT_READS = frozenset(("ai_workflow_runtime_get", "get", "ai_workflow_runtime_background_payload"))
 TRANSIENT_BRIDGE_STATUS = frozenset((429, 502, 503))
 
@@ -21,15 +23,21 @@ class CheckpointUnavailable(Exception):
         self.claim = claim
 
 
-def verify(raw, stamp, signature, env, now):
+def verify(raw, stamp, signature, env, now, *, seen_signatures=None):
     secret = env.get("OFFICE_HARNESS_WAKE_KEY", "")
     require(env.get(BACKGROUND_FLAG) == "1" and env.get("VERCEL_ENV") == "production"
             and HEX.fullmatch(secret), "Background wake unavailable", 503)
-    require(len(raw) <= MAX_BODY and re.fullmatch(r"[0-9]{10}", stamp) and HEX.fullmatch(signature)
+    require(len(raw) <= MAX_BODY and STAMP_RE.fullmatch(stamp) and HEX.fullmatch(signature)
             and abs(now - int(stamp)) <= MAX_DRIFT, "Invalid background wake", 403)
     material = (PROTOCOL + "\n" + stamp + "\n" + hashlib.sha256(raw).hexdigest()).encode("ascii")
     expected = hmac.new(bytes.fromhex(secret), material, hashlib.sha256).hexdigest()
     require(hmac.compare_digest(expected, signature), "Invalid background wake", 403)
+    if seen_signatures is not None:
+        cutoff = now - MAX_DRIFT
+        for k in [sig for sig, ts in seen_signatures.items() if ts < cutoff]:
+            seen_signatures.pop(k, None)
+        require(signature not in seen_signatures, "Replayed background wake", 403)
+        seen_signatures[signature] = now
 
 
 def run(message, bridge, env, clock, account):
@@ -44,7 +52,7 @@ def run(message, bridge, env, clock, account):
                 "Invalid background candidate")
         wid = identifier(item["workflow_id"])
         task = item["task_id"]
-        require(isinstance(task, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", task)
+        require(isinstance(task, str) and TASK_RE.fullmatch(task)
                 and type(item["version"]) is int and 1 <= item["version"] <= 2**53-1
                 and isinstance(item["input_sha256"], str) and HEX.fullmatch(item["input_sha256"]),
                 "Invalid background candidate")

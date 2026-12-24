@@ -11,7 +11,7 @@ OUT = ROOT / "graphify-out"
 VERSION = "0.9.130"
 
 def git(*args):
-    return subprocess.check_output(["git", *args], cwd=ROOT, text=True, encoding="utf-8").strip()
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True, encoding="utf-8", timeout=30).strip()
 
 def source_path(value):
     if not isinstance(value, str) or not value:
@@ -32,7 +32,7 @@ def main():
     sha = git("rev-parse", "HEAD")
     dirty = bool(git("status", "--porcelain", "--untracked-files=normal"))
     for args in (("--version",), ("extract", ".", "--code-only"), ("cluster-only", ".")):
-        subprocess.run([sys.executable, "-m", "graphify", *args], cwd=ROOT, env=env, check=True)
+        subprocess.run([sys.executable, "-m", "graphify", *args], cwd=ROOT, env=env, check=True, timeout=300)
     graph = json.loads((OUT / "graph.json").read_text(encoding="utf-8"))
     if graph.get("graph", {}).get("graphify_version") != VERSION:
         raise RuntimeError("Unexpected Graphify version; use tools/graphify/requirements.txt")

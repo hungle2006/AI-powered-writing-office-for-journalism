@@ -10,7 +10,7 @@ import os
 import re
 import time
 from collections import deque
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .engine import Engine
 from .tools import execute,TOOLS,prepare_research
 
@@ -114,7 +114,7 @@ def make_server(database,token,port=8765,*,container_bind=False):
         finally:
             if e is not None:e.close()
         handler.reply(200,result)
-    return HTTPServer(("0.0.0.0" if container_bind else "127.0.0.1",port),Handler)
+    return ThreadingHTTPServer(("0.0.0.0" if container_bind else "127.0.0.1",port),Handler)
 
 def main():
     p=argparse.ArgumentParser()

@@ -29,8 +29,8 @@ class SourcePackage(unittest.TestCase):
             subprocess.run(['git', 'init', '-q', str(root)], check=True)
             (source / 'app.py').write_text('print("office")\n')
             subprocess.run(['git', '-C', str(root), 'add', 'web'], check=True)
-            (source / '.env').write_text('PRIVATE_KEY=do-not-package')
-            (source / 'evidence.json').write_text('private research')
+            (source / '.env').write_text('PRIVATE_KEY=do-not-package', encoding="utf-8")
+            (source / 'evidence.json').write_text('private research', encoding="utf-8")
             (source / 'generated.pyc').write_bytes(b'cache')
             out = root / 'output'
             with patch.object(package, 'ROOT', root):
@@ -45,7 +45,7 @@ class SourcePackage(unittest.TestCase):
             source = root / 'web/vercel-office'
             source.mkdir(parents=True)
             subprocess.run(['git', 'init', '-q', str(root)], check=True)
-            (root / 'secret').write_text('private')
+            (root / 'secret').write_text('private', encoding="utf-8")
             (source / 'leak.py').symlink_to(root / 'secret')
             subprocess.run(['git', '-C', str(root), 'add', 'web'], check=True)
             with patch.object(package, 'ROOT', root), self.assertRaises(ValueError):

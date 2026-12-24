@@ -12,7 +12,7 @@ from decision_intelligence import analyze, VERSION
 
 
 def benchmark():
-    cases = json.loads((ROOT / 'tests/decision/requests.json').read_text())
+    cases = json.loads((ROOT / 'tests/decision/requests.json').read_text(encoding="utf-8"))
     rows = []
     for goal, intent, lead in cases:
         start = time.perf_counter()
@@ -44,6 +44,6 @@ def benchmark():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser();parser.add_argument('--output', type=Path);args=parser.parse_args()
     result=benchmark();body=json.dumps(result,ensure_ascii=False,indent=2)+'\n'
-    if args.output:args.output.write_text(body)
+    if args.output:args.output.write_text(body, encoding="utf-8")
     print(body)
     if min(result['intentAccuracy'],result['agentLeadAccuracy'],result['workflowValidity']) < .95:sys.exit(1)

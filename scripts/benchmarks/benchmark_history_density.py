@@ -8,7 +8,7 @@ p.add_argument('--sizes',type=int,nargs='+',default=[1000,10000,30000])
 p.add_argument('--ties',type=int,nargs='+',default=[1,3,100])
 args=p.parse_args()
 m=pathlib.Path(args.repo)/'backend/cloudflare'
-sql=re.search(r'if\(d.action===\'ai_task_list\'\)\{\s*const rows=await q\("([^"]+)"', (m/'ai-quota.mjs').read_text())[1]
+sql=re.search(r'if\(d.action===\'ai_task_list\'\)\{\s*const rows=await q\("([^"]+)"', (m/'ai-quota.mjs').read_text(encoding="utf-8"))[1]
 forced=sql.replace('FROM ai_task_records t JOIN ai_request_ledger l USING(owner_id,request_id)', 'FROM ai_request_ledger l CROSS JOIN ai_task_records t USING(owner_id,request_id)').replace('WHERE t.owner_id=?','WHERE l.owner_id=?')
 postlimit="""SELECT t.request_id,t.role,t.title,t.status,t.created_at,t.finished_at,r.decision AS review_decision FROM ("""+sql.replace('r.decision AS review_decision','t.owner_id').replace(' LEFT JOIN ai_task_reviews r ON r.owner_id=t.owner_id AND r.request_id=t.request_id','')+""") t LEFT JOIN ai_task_reviews r ON r.owner_id=t.owner_id AND r.request_id=t.request_id ORDER BY t.created_at DESC,t.request_id DESC"""
 assert forced != sql and 'CROSS JOIN' in forced, 'History query changed: review benchmark variants before running'
@@ -21,7 +21,7 @@ def fixture(n,ties,frac,kind,analyze):
     c=sqlite3.connect(':memory:')
     c.execute('PRAGMA foreign_keys=ON')
     for fname in ['migration-ai-ledger.sql','migration-ai-tasks.sql','migration-ai-reviews.sql']:
-        c.executescript((m/fname).read_text())
+        c.executescript((m/fname).read_text(encoding="utf-8"))
     k=max(1,round(n*frac))
     for owner in ['A','B']:
         # deterministic but nonchronological IDs; equal time groups expose missing tie-breaks

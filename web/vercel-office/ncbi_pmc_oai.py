@@ -50,6 +50,8 @@ def extract_article(raw, pmcid):
     try:
         xml = raw.decode("utf-8-sig")
         require("\x00" not in xml and not re.search(r"<!\s*(DOCTYPE|ENTITY)", xml, re.I), "unsafe_xml")
+        if "<!DOCTYPE" in xml.upper() or "<!ENTITY" in xml.upper():
+            raise ValueError("Disallowed XML DTD/ENTITY declaration")
         root = ET.fromstring(xml)
     except (UnicodeError, ET.ParseError):
         raise ValueError("invalid_xml") from None

@@ -18,9 +18,9 @@ def encode(p):
 report=[];buffers={}
 for p in sorted(pub.rglob("*.bin")):
  dest,row=encode(p);buffers[p.resolve()]=dest;report.append(row)
-manifest=json.loads((pub/"agents.json").read_text());models=[(pub/manifest["office_asset"],manifest,"office_asset")]+[(pub/a["asset"],a,"asset") for a in manifest["agents"]]
+manifest=json.loads((pub/"agents.json").read_text(encoding="utf-8"));models=[(pub/manifest["office_asset"],manifest,"office_asset")]+[(pub/a["asset"],a,"asset") for a in manifest["agents"]]
 for p,obj,key in models:
- d=json.loads(p.read_text());old=json.loads(p.read_text())
+ d=json.loads(p.read_text(encoding="utf-8"));old=json.loads(p.read_text(encoding="utf-8"))
  for buf in d["buffers"]:
   if "uri" not in buf:continue
   original=(p.parent/buf["uri"]).resolve()

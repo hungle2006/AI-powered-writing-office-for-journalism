@@ -23,7 +23,7 @@ for(const file of (await readdir(input)).filter(f=>f.endsWith('.glb'))){
  }
  if(!count)ext.dispose();await io.write(dst,doc);
  // External texture URIs let the browser reuse identical decoded images.
- for(const t of root.listTextures()){const hash=createHash('sha256').update(t.getImage()).digest('hex');const mime=t.getMimeType();const ext=mime==='image/webp'?'.webp':mime==='image/jpeg'?'.jpg':'.png';t.setURI('../textures/'+hash+ext);}
+ for(const t of root.listTextures()){const hash=createHash('sha256').update(t.getImage()).digest('hex');const mime=t.getMimeType();const ext=mime==='image/webp'?'.webp':mime==='image/jpeg'?'.jpg':mime==='image/png'?'.png':(()=>{throw new Error('Unsupported texture MIME: '+mime)})();t.setURI('../textures/'+hash+ext);}
  for(const b of root.listBuffers())b.setURI(file.replace('.glb','.bin'));
  await io.write(dst.replace(/\.glb$/,'.gltf'),doc);
  const row={file,before:(await stat(src)).size,after:(await stat(dst)).size,textures_reencoded:count,visible_pixel_equality:true,alpha_equality:true,vertices_unchanged:true};report.push(row);console.log(JSON.stringify(row));
