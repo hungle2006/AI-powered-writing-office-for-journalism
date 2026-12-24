@@ -15,6 +15,10 @@ on:
         default: crossref
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   crossref:
     if: github.ref != 'refs/heads/work/p2-doaj-public-metadata' && (github.event_name != 'workflow_dispatch' || inputs.registry == 'crossref')

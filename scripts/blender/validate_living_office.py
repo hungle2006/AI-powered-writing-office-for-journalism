@@ -1,7 +1,7 @@
 import json,sys
 from asset_validation import doc
 from pathlib import Path
-p=Path(sys.argv[1]);d=doc(p/"office.glb");agents=json.loads((p/"agents.json").read_text())
+p=Path(sys.argv[1]);d=doc(p/"office.glb");agents=json.loads((p/"agents.json").read_text(encoding="utf-8"))
 names=[n.get("name") for n in d["nodes"]];assert len(agents["agents"])==12 and all(names.count(a["node"])==1 for a in agents["agents"])
 assert len(d["skins"])==1 and len(d["skins"][0]["joints"])==53
 assert sum("skin" in n and "mesh" in n for n in d["nodes"])==9

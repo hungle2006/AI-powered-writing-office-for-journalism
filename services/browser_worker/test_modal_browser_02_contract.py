@@ -7,7 +7,7 @@ ROOT = Path(__file__).parent
 
 class ModalBrowser02Contract(unittest.TestCase):
     def test_private_cpu_worker_has_no_input_network_or_gpu(self):
-        source = (ROOT / "modal_browser_02.py").read_text()
+        source = (ROOT / "modal_browser_02.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         f = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
                  and n.name == "accessibility_smoke")
@@ -27,13 +27,13 @@ class ModalBrowser02Contract(unittest.TestCase):
         self.assertNotIn("@modal.fastapi_endpoint", source)
 
     def test_credentials_and_target_are_isolated(self):
-        source = (ROOT / "commission_modal_02.py").read_text()
+        source = (ROOT / "commission_modal_02.py").read_text(encoding="utf-8")
         self.assertIn('WORKSPACE_SLUG = "leminhhungleminhhung01012006"', source)
         self.assertIn('ENVIRONMENT_NAME = "office-browser-02"', source)
         self.assertNotIn('environment_name="main"', source)
         self.assertIn('expected_slug=WORKSPACE_SLUG', source)
         self.assertIn('args.expected_workspace_sha256 != digest', source)
-        workflow = (ROOT.parents[1] / ".github/workflows/modal-browser-02-commission.yml").read_text()
+        workflow = (ROOT.parents[1] / ".github/workflows/modal-browser-02-commission.yml").read_text(encoding="utf-8")
         for term in ("workflow_dispatch", "refs/heads/main", "github.actor == github.repository_owner",
                      "github.triggering_actor == github.repository_owner", "github.run_attempt == 1",
                      "environment: modal-browser-02-commissioning", "--require-hashes",
@@ -43,7 +43,7 @@ class ModalBrowser02Contract(unittest.TestCase):
         self.assertNotIn("pull_request:", workflow)
 
     def test_receipt_check_is_strict(self):
-        tree = ast.parse((ROOT / "modal_browser_02.py").read_text())
+        tree = ast.parse((ROOT / "modal_browser_02.py").read_text(encoding="utf-8"))
         fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "verify_receipt")
         namespace = {"SCHEMA": "office.browser.accessibility-smoke.v1"}
         exec(compile(ast.Module(body=[fn], type_ignores=[]), "<receipt>", "exec"), namespace)

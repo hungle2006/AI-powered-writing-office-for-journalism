@@ -16,6 +16,7 @@ def check_archive(z):
   if n in names or n.startswith("/") or "\\" in n or ".." in n.split("/") or x.flag_bits&1 or x.file_size>MAX_XML or x.file_size>max(1,x.compress_size)*200:raise Denied("Unsafe archive member")
   if n.lower().endswith((".bin",".exe",".dll")) or "externallinks/" in n.lower():raise Denied("Active or external content rejected")
   names.add(n)
+ return names
 def xml(z,name):
  try:
   with z.open(name) as f: raw=f.read(MAX_XML+1)

@@ -6,12 +6,12 @@ import json, hashlib, sys
 from pathlib import Path
 from PIL import Image
 public=Path(sys.argv[1]);out=Path(sys.argv[2]);out.mkdir(parents=True,exist_ok=True)
-manifest=json.loads((public/"agents.json").read_text())
+manifest=json.loads((public/"agents.json").read_text(encoding="utf-8"))
 report=[]
 def require(ok,msg):
     if not ok:raise RuntimeError(msg)
 for a in manifest["agents"]:
-    path=public/a["asset"];doc=json.loads(path.read_text());old=json.loads(path.read_text())
+    path=public/a["asset"];doc=json.loads(path.read_text(encoding="utf-8"));old=json.loads(path.read_text(encoding="utf-8"))
     require(len(doc["skins"])==1 and len(doc["skins"][0]["joints"])==53,a["id"])
     role_by_mat={}
     for n in doc["nodes"]:

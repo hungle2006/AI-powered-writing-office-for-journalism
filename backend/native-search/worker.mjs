@@ -54,10 +54,24 @@ function canonical(value) {
   return JSON.stringify(value);
 }
 
+function sliceCodePoints(str, start, len) {
+  if (len <= 0) return '';
+  let cp = 0, sIdx = -1, eIdx = str.length;
+  const endCp = start + len;
+  for (let i = 0; i < str.length; ) {
+    if (cp === start) sIdx = i;
+    if (cp === endCp) { eIdx = i; break; }
+    const code = str.charCodeAt(i);
+    i += (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) ? 2 : 1;
+    cp++;
+  }
+  return sIdx < 0 ? '' : str.slice(sIdx, eIdx);
+}
+
 async function excerpt(row,offset,length) {
   if (!reviewed.has(row.url) || hex(await hash(row.body))!==row.body_sha256) throw new Error('Invalid stored source');
   const {body,slot: _slot,...data}=row;
-  return {...data,offset,excerpt:Array.from(body).slice(offset,offset+length).join(''),verification};
+  return {...data,offset,excerpt:sliceCodePoints(body,offset,length),verification};
 }
 
 function getTerms(query) {
@@ -80,7 +94,7 @@ function snippetOffset(body, terms) {
   if(!/[^\x00-\x7f]/.test(body))return Math.max(0,earliest-100);
   let pos=0,i=0,first=0;
   for(const char of body) {
-    const n=fold(char).length;
+    const n=char.charCodeAt(0)<=127?1:fold(char).length;
     if(pos<=earliest&&earliest<pos+n)first=i;
     pos+=n;
     // Preserve missing-position fallback; mapping is monotonic.

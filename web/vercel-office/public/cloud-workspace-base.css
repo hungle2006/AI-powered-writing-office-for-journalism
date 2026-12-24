@@ -140,7 +140,7 @@ body.cloud-refined{--cloud-ink:#382d27;--cloud-muted:#6c5547;--cloud-accent:#963
 
 /* V24 cloud palette and matching glass surfaces, without changing OAuth behavior. */
 body.cloud-refined{--cloud-ink:#291e19;--cloud-muted:#584137;--cloud-accent:#b4473b;--cloud-panel:linear-gradient(145deg,#fff4e3d9,#e9c9b6c4);--cloud-line:#9b6b5345}
-.cloud-refined .cloud-header,.cloud-refined .connection-bar,.cloud-refined .account-chip{background:var(--v24-glass);border-color:var(--v24-edge);box-shadow:var(--v24-shadow);backdrop-filter:blur(22px) saturate(115%)}
+.cloud-refined .cloud-header,.cloud-refined .connection-bar,.cloud-refined .account-chip{background:var(--v24-glass);border-color:var(--v24-edge);box-shadow:var(--v24-shadow);-webkit-backdrop-filter:blur(22px) saturate(115%);backdrop-filter:blur(22px) saturate(115%)}
 .cloud-refined .cloud-nav a[aria-current]{background:#fffaf4;color:#2d211b}
 .cloud-refined .sign-in-story,.cloud-refined button.primary{background:var(--v24-hot);color:#fffaf2}
 .cloud-refined .cloud .cloud-grid>aside,.cloud-refined .cloud .cloud-grid>section{background:var(--v24-glass);box-shadow:var(--v24-shadow);border-color:var(--v24-edge)}

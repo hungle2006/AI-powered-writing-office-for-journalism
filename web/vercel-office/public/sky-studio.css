@@ -15,6 +15,7 @@ body.editorial-studio {
   background: #f8fbfce8;
   border-bottom: 1px solid #fff;
   box-shadow: 0 1px 0 #47688515;
+  -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
 }
 .editorial-studio .brand { gap: 12px; }
@@ -90,6 +91,7 @@ body.editorial-studio {
   border: 0;
   border-radius: 0;
   box-shadow: none;
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 .editorial-studio .campus-label .eyebrow { font-size: 11px; letter-spacing: .16em; color: #5c758b; }
@@ -102,6 +104,7 @@ body.editorial-studio {
   background: linear-gradient(135deg, #ffffffd9, #eff6fbd9);
   border: 1px solid #fffffff2;
   box-shadow: 0 8px 32px #33557112, inset 0 1px #fff;
+  -webkit-backdrop-filter: blur(22px) saturate(120%);
   backdrop-filter: blur(22px) saturate(120%);
 }
 .editorial-studio .stage #team-toggle { min-height: 44px; border-radius: 14px; padding: 12px 20px; }

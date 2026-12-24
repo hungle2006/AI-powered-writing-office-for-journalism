@@ -7,7 +7,7 @@ p=argparse.ArgumentParser();p.add_argument("--out",required=True);a=p.parse_args
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(out/"atlas-polished.glb"))
 scene=bpy.context.scene
-expected=json.loads((out/"skin-report.json").read_text())
+expected=json.loads((out/"skin-report.json").read_text(encoding="utf-8"))
 rigs=[o for o in scene.objects if o.type=="ARMATURE"];all_meshes=[o for o in scene.objects if o.type=="MESH"]
 def require(ok,msg):
     if not ok:raise ValueError(msg)

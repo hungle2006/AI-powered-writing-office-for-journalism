@@ -4,7 +4,7 @@ Base mesh coordinates and all skin weights remain unchanged.
 import bpy,sys,math,json
 from pathlib import Path
 from mathutils import Vector,Matrix
-out=Path(sys.argv[sys.argv.index('--')+1:][0]);bpy.ops.wm.open_mainfile(filepath=str((out/'office.blend').resolve()));scene=bpy.context.scene;m=json.loads((out/'agents.json').read_text());fit=json.loads((out/'fit-report.json').read_text());rows={r['id']:r for r in fit['agents']};report=[]
+out=Path(sys.argv[sys.argv.index('--')+1:][0]);bpy.ops.wm.open_mainfile(filepath=str((out/'office.blend').resolve()));scene=bpy.context.scene;m=json.loads((out/'agents.json').read_text(encoding="utf-8"));fit=json.loads((out/'fit-report.json').read_text(encoding="utf-8"));rows={r['id']:r for r in fit['agents']};report=[]
 def aim(r,name,target):
  b=r.pose.bones[name];h=b.head.copy();q=(b.tail-h).normalized().rotation_difference((target-h).normalized());b.matrix=Matrix.Translation(h)@q.to_matrix().to_4x4()@Matrix.Translation(-h)@b.matrix;bpy.context.view_layer.update()
 def solve(r,upper,lower,target,pole):

@@ -13,7 +13,7 @@ class Workflow:
     def run(self):
         with self.lock:
             if self.config:raise ValueError("Approve or reject the current draft first")
-            thread=uuid.uuid4().hex;data=self.dir/(thread+".csv");data.write_text("value\n2\n4\n6\n")
+            thread=uuid.uuid4().hex;data=self.dir/(thread+".csv");data.write_text("value\n2\n4\n6\n", encoding="utf-8")
             cfg={"configurable":{"thread_id":thread}}
             with SqliteSaver.from_conn_string(self.db) as saver:
                 graph=build_graph(saver);events=[]

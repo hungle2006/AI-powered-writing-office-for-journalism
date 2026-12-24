@@ -236,7 +236,7 @@ class Exports(unittest.TestCase):
         review_path = self.root / 'review.json'
         preview = subprocess.run(command + ['--output', str(review_path)], capture_output=True)
         self.assertEqual(preview.returncode, 0, preview.stderr)
-        approval = json.loads(review_path.read_text())['review_sha256']
+        approval = json.loads(review_path.read_text(encoding="utf-8"))['review_sha256']
         target = self.root / 'report.docx'
         export_command = command + ['--format', 'docx', '--approve-review-sha', approval, '--output', str(target)]
         exported = subprocess.run(export_command, capture_output=True)

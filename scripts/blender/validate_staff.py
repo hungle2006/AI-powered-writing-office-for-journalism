@@ -1,7 +1,7 @@
 import json,sys
 from asset_validation import doc
 from pathlib import Path
-p=Path(sys.argv[1]);m=json.loads((p/"agents.json").read_text());r=json.loads((p/"integration-report.json").read_text())
+p=Path(sys.argv[1]);m=json.loads((p/"agents.json").read_text(encoding="utf-8"));r=json.loads((p/"integration-report.json").read_text(encoding="utf-8"))
 base=doc(p/"office.glb");assert not base.get("skins")
 assert len(m["agents"])==12 and len({a["id"] for a in m["agents"]})==12
 assert not any(n.get("name","").startswith("Agent_") for n in base["nodes"])

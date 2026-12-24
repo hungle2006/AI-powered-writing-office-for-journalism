@@ -47,10 +47,12 @@ def bridge_request(u,body,auth,allow_fallback=False):
          else legacy_post(opener,u,body,headers))
  except WorkerUnavailable:
   raise Problem(503,"Không kết nối được Cloudflare") from None
+ ctype=(reply.content_type or "").split(";",1)[0].strip().lower()
  if 200<=reply.status<300:
-  if len(reply.body)>2_000_000 or reply.content_type!="application/json":raise Problem(502,"Phản hồi cloud không hợp lệ")
-  return json.loads(reply.body)
- if reply.content_type!="application/json":raise Problem(502,"Cloudflare edge từ chối hoặc trả phản hồi không hợp lệ")
+  if len(reply.body)>2_000_000 or ctype!="application/json":raise Problem(502,"Phản hồi cloud không hợp lệ")
+  try:return json.loads(reply.body)
+  except (ValueError,UnicodeDecodeError,RecursionError):raise Problem(502,"Phản hồi cloud không hợp lệ") from None
+ if ctype!="application/json":raise Problem(502,"Cloudflare edge từ chối hoặc trả phản hồi không hợp lệ")
  try:
   payload=json.loads(reply.body)
   if not isinstance(payload,dict):payload={}
@@ -73,8 +75,6 @@ def bridge(action,**data):
   print("office HMAC fallback accepted",flush=True)
   return result
 def digest(v):return hashlib.sha256(v.encode()).hexdigest()
-def password_hash(password,salt):
- return salt.hex()+":"+hashlib.scrypt(password.encode(),salt=salt,n=32768,r=8,p=3,dklen=32,maxmem=64*1024*1024).hex()
 def token(h):
  v=cookie_value(h,COOKIE)
  return digest(v) if re.fullmatch(r"[A-Za-z0-9_-]{43}",v) else None
@@ -293,7 +293,7 @@ class handler(BaseHTTPRequestHandler):
   try:
    r=bridge("health");r={**r,"vaultEnabled":os.getenv("OFFICE_AI_VAULT_ENABLED")=="1"};status=200
   except Problem as e:r={"configured":False,"error":e.message};status=e.status
-  raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.end_headers();self.wfile.write(raw)
+  raw=json.dumps(r).encode();self.send_response(status);self.send_header("Content-Type","application/json; charset=utf-8");self.send_header("Content-Length",str(len(raw)));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.end_headers();self.wfile.write(raw)
  @request_diagnostics
  def do_POST(self):
   if self.headers.get_all("X-Office-Wake-Signature") or self.headers.get_all("X-Office-Wake-Time"):

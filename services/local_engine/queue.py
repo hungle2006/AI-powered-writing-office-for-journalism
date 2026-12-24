@@ -86,6 +86,8 @@ class Queue:
         self.db.row_factory = sqlite3.Row
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.execute('PRAGMA journal_mode=WAL')
+        self.db.execute('PRAGMA synchronous=NORMAL')
+        self.db.execute('PRAGMA busy_timeout=10000')
         self.db.executescript('''
           CREATE TABLE IF NOT EXISTS local_jobs(
             id TEXT PRIMARY KEY, owner TEXT NOT NULL, request_key TEXT NOT NULL,
@@ -115,6 +117,12 @@ class Queue:
 
     def close(self):
         self.db.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.close()
 
     @contextmanager
     def transaction(self, *, write=True):

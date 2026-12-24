@@ -13,7 +13,7 @@ def size(p):return sum(x.stat().st_size for x in p.rglob("*") if x.is_file())
 def require(ok,msg):
  if not ok:raise RuntimeError(msg)
 before=size(public)
-docs={p:json.loads(p.read_text()) for p in public.rglob("*.gltf")}
+docs={p:json.loads(p.read_text(encoding="utf-8")) for p in public.rglob("*.gltf")}
 images={};binary={p:sha(p) for p in public.rglob("*.bin")}
 for p,d in docs.items():
  def source(index):
@@ -71,7 +71,7 @@ for p,info in sorted(images.items(),key=lambda x:str(x[0])):
  report.append({"source":p.name,"output":dest.name,"names":sorted(info["names"]),"size":list(im.size),"before":len(orig),"after":len(best),"protected":info["protected"],**metrics})
  print("TEXTURE",p.name,len(orig),len(best),metrics,flush=True)
 for p,d in docs.items():
- old=json.loads(p.read_text())
+ old=json.loads(p.read_text(encoding="utf-8"))
  for i,im in enumerate(d.get("images",[])):
   path=(p.parent/im["uri"]).resolve()
   if path in replacements:

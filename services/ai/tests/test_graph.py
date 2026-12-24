@@ -27,7 +27,7 @@ class TestGraph(unittest.TestCase):
     def test_resume_and_reject(self):
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,{"OFFICE_PROVIDER":"fixture"}):
             file = Path(d)/"data.csv"
-            file.write_text("value\n2\n4\n6\n")
+            file.write_text("value\n2\n4\n6\n", encoding="utf-8")
             db = str(Path(d)/"checkpoint.sqlite")
             config = {"configurable":{"thread_id":"test"}}
             with SqliteSaver.from_conn_string(db) as saver:
@@ -43,7 +43,7 @@ class TestGraph(unittest.TestCase):
             return {"draft":"wrong","retries":state.get("retries",0)+1}
         with tempfile.TemporaryDirectory() as d, patch.object(office,"write",bad):
             file=Path(d)/"data.csv"
-            file.write_text("value\n2\n")
+            file.write_text("value\n2\n", encoding="utf-8")
             with SqliteSaver.from_conn_string(":memory:") as saver:
                 result=office.build_graph(saver).invoke({"csv_path":str(file),"retries":0},{"configurable":{"thread_id":"failure"}})
                 self.assertEqual(result["status"],"manual_review")

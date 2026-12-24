@@ -30,7 +30,7 @@ class ProviderSummary(unittest.TestCase):
                 smoke.main()
             self.assertEqual([c.args[0] for c in calls.call_args_list], list(smoke.TOPICS))
             read.assert_not_called()
-            report = summary.read_text()
+            report = summary.read_text(encoding="utf-8")
         self.assertIn("| crossref | 3/3 | 3/3 | None |", report)
         self.assertIn("| europepmc | 1/3 | 0/3 | `network_timeout / response_headers` × 2 |", report)
         self.assertIn("| wikipedia | 0/3 | 0/3 | `http_503` × 3 |", report)

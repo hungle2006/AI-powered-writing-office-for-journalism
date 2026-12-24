@@ -9,7 +9,7 @@ else:
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--manifest",required=True);p.add_argument("--out",required=True);a=p.parse_args()
-    m=json.loads(Path(a.manifest).read_text());out=Path(a.out).resolve();out.mkdir(parents=True,exist_ok=True)
+    m=json.loads(Path(a.manifest).read_text(encoding="utf-8"));out=Path(a.out).resolve();out.mkdir(parents=True,exist_ok=True)
     addon, version = acquire_addon(m["addon"], out)
     pack=out/"system-assets.zip"
     if not pack.exists():download(m["core_assets"]["url"],pack,600_000_000)

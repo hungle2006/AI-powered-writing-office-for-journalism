@@ -6,7 +6,7 @@ from mathutils import Vector
 p=argparse.ArgumentParser();p.add_argument("--output-dir",required=True)
 args=p.parse_args(sys.argv[sys.argv.index("--")+1:])
 out=Path(args.output_dir).resolve()
-assert json.loads((out/"geometry-report.json").read_text())["status"]=="pass"
+assert json.loads((out/"geometry-report.json").read_text(encoding="utf-8"))["status"]=="pass"
 scene=bpy.context.scene
 scene.world=bpy.data.worlds.new("Studio");scene.world.use_nodes=True
 scene.world.node_tree.nodes["Background"].inputs[0].default_value=(.32,.38,.44,1)

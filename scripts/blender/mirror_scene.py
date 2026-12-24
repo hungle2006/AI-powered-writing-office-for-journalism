@@ -4,7 +4,7 @@ from pathlib import Path
 from mathutils import Vector,Matrix
 
 ROOT=Path(__file__).resolve().parents[2];QA=ROOT/'build/mirror';SRC=QA/'input'
-palette=json.loads((Path(__file__).with_name('mirror_palette.json')).read_text())
+palette=json.loads((Path(__file__).with_name('mirror_palette.json')).read_text(encoding="utf-8"))
 C=Matrix.Rotation(-math.pi/2,4,'X')
 
 def joint(doc,name):
@@ -41,11 +41,11 @@ def area(name,p,energy,size,color,target=(0,0,0)):
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(SRC/'office-mirror.glb'))
-people=json.loads((ROOT/'web/vercel-office/public/agents.json').read_text())['agents']
+people=json.loads((ROOT/'web/vercel-office/public/agents.json').read_text(encoding="utf-8"))['agents']
 for person in people:
     before=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath=str(SRC/(person['id']+'.glb')))
     objects=set(bpy.data.objects)-before;rig=next(o for o in objects if o.type=='ARMATURE')
-    doc=json.loads((SRC/(person['id']+'.gltf')).read_text())
+    doc=json.loads((SRC/(person['id']+'.gltf')).read_text(encoding="utf-8"))
     before=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath=str(ROOT/'web/vercel-office/public/details'/(person['id']+'.glb')))
     for o in set(bpy.data.objects)-before:
         if o.type!='MESH':continue

@@ -142,6 +142,7 @@ html body.studio-shell-v2 :is(.studio-primary,#dashboard-write,#desktop-download
 /* The navigation rail must remain centred even on pages without account controls. */
 html body.studio-shell-v2[data-office-palette]>header.office-global-header{
   background:#172438!important;
+  -webkit-backdrop-filter: none!important;box-shadow:none!important;
   backdrop-filter:none!important;box-shadow:none!important;
 }
 @media(min-width:801px){

@@ -219,7 +219,7 @@ async function refresh(){
   taskProviders=new Set(active);testProviders=new Set(tests);rows=new Map(v.roles.map(x=>[x.role,x]));enabled=true;losslessAvailable=list.compact_context===true;
   const el=$('workflow-list');
   for(const w of list.workflows||[])el.add(new Option(w.goal.slice(0,100),w.workflow_id));
-  if((list.workflows||[]).some(w=>w.workflow_id===id)){el.value=id;await load(id)}
+  if((list.workflows||[]).some(w=>w.workflow_id===id)){el.value=id;await load(id);if(epoch!==sessionEpoch)return}
   status('Cấu hình đã tải. Chọn nhân sự và tạo kế hoạch hoặc mở quy trình đã lưu.');
  }catch(e){clearOwner();status(e.message)}
  finally{busy=false;renderRoles();renderWorkflow()}

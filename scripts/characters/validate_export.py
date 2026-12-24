@@ -1,11 +1,11 @@
 import argparse,json
 from pathlib import Path
 from prepare_asset import parse_glb,inspect,require
-p=argparse.ArgumentParser();p.add_argument("--output-dir",required=True);p.add_argument("--manifest",required=True);p.add_argument("--character-only",action="store_true");a=p.parse_args();out=Path(a.output_dir);manifest=json.loads(Path(a.manifest).read_text())
-source=json.loads((out/"source-report.json").read_text());blender=json.loads((out/"blender-report.json").read_text())
+p=argparse.ArgumentParser();p.add_argument("--output-dir",required=True);p.add_argument("--manifest",required=True);p.add_argument("--character-only",action="store_true");a=p.parse_args();out=Path(a.output_dir);manifest=json.loads(Path(a.manifest).read_text(encoding="utf-8"))
+source=json.loads((out/"source-report.json").read_text(encoding="utf-8"));blender=json.loads((out/"blender-report.json").read_text(encoding="utf-8"))
 doc,_=parse_glb(out/"atlas.glb");report=inspect(doc)
 require(6000<=report["triangles"]<=manifest["budgets"]["triangles"],"export triangle budget")
-craft=json.loads((out/"craft-report.json").read_text());require(all(x["rest_bounds_drift_ratio"]<=.045 for x in craft["mesh_refinement"]),"silhouette drift")
+craft=json.loads((out/"craft-report.json").read_text(encoding="utf-8"));require(all(x["rest_bounds_drift_ratio"]<=.045 for x in craft["mesh_refinement"]),"silhouette drift")
 require(all(x["metallic"]==0 for x in craft["materials"]),"incorrect dielectric material")
 require(len(craft["materials"])>=6,"material refinement incomplete")
 require((out/"atlas.glb").stat().st_size<=manifest["budgets"]["glb_bytes"],"export size budget")
@@ -18,7 +18,7 @@ if "seated_idle" in names:
     views.extend(["seated-pose","seated-rear"])
     if not a.character_only:
         views.extend(["seated-chair-review","seated-chair-side"])
-        seat=json.loads((out/"seat-report.json").read_text());require(seat["status"]=="pass" and seat["thigh_samples"]>=6 and seat["seat_surface_intersections"]==0 and seat["support_gap_ratio"]<=.037,"seat triangle clearance gate")
+        seat=json.loads((out/"seat-report.json").read_text(encoding="utf-8"));require(seat["status"]=="pass" and seat["thigh_samples"]>=6 and seat["seat_surface_intersections"]==0 and seat["support_gap_ratio"]<=.037,"seat triangle clearance gate")
         require(seat["backrest_connected"] and seat["checked_part_count"]>=8 and seat["chair_part_surface_intersections"]==0,"connected chair collision gate")
 views.extend(["hair-detail","hand-detail"])
 require(craft["fine_color"]["new_faces"]==0 and len(craft["fine_color"]["corner_counts"])>=5,"fine color gate")

@@ -42,7 +42,7 @@ class Intelligence(unittest.TestCase):
             self.assertEqual(intelligence.has(text,term),expected)
 
     def test_local_benchmark_and_valid_workflows(self):
-        cases = json.loads((Path(__file__).resolve().parents[2]/'tests/decision/requests.json').read_text())
+        cases = json.loads((Path(__file__).resolve().parents[2]/'tests/decision/requests.json').read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(cases), 100)
         correct = 0
         for goal, intent, lead in cases:

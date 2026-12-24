@@ -19,7 +19,7 @@ def open_studio(src):
     scene = bpy.context.scene
     scene.frame_set(1)
     bpy.context.view_layer.update()
-    manifest=json.loads((src/"agents.json").read_text())
+    manifest=json.loads((src/"agents.json").read_text(encoding="utf-8"))
     roots={a["id"]:bpy.data.objects[a["node"]] for a in manifest["agents"]}
     require(len(roots)==12,"Missing staff")
     return scene, manifest, roots

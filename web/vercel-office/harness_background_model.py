@@ -13,6 +13,7 @@ from harness_tool_advice import TASK as ADVICE_TASK
 from harness_contract import digest, encoded, require, task_identifier
 
 FLAG = "OFFICE_HARNESS_BACKGROUND_MODELS_ENABLED"
+_FILE_SHA_CACHE = {}
 SCHEMA = "office.harness-background-model.v1"
 MAX_CAPSULE_BYTES = 64000
 
@@ -39,10 +40,19 @@ def policy(payload, assisted, account):
     system = account.live_ai.system_prompt(payload["role"])
     ceiling, budget = token_policy.harness_output_budget(
         slot["provider"], slot["model"], payload["role"], payload["task"], "task", assisted)
+    def _cached_sha(fp):
+        p = Path(fp)
+        st = p.stat()
+        key = (str(p), st.st_mtime_ns, st.st_size)
+        hit = _FILE_SHA_CACHE.get(key)
+        if hit is None:
+            hit = hashlib.sha256(p.read_bytes()).hexdigest()
+            _FILE_SHA_CACHE[key] = hit
+        return hit
     code = {
-        "account_gateway_sha256": hashlib.sha256(Path(account.__file__).read_bytes()).hexdigest(),
-        "provider_adapter_sha256": hashlib.sha256(Path(account.live_ai.__file__).read_bytes()).hexdigest(),
-        "token_policy_sha256": hashlib.sha256(Path(token_policy.__file__).read_bytes()).hexdigest(),
+        "account_gateway_sha256": _cached_sha(account.__file__),
+        "provider_adapter_sha256": _cached_sha(account.live_ai.__file__),
+        "token_policy_sha256": _cached_sha(token_policy.__file__),
         "output_policy": budget,
     }
     system_bytes = len(system.encode("utf-8"))

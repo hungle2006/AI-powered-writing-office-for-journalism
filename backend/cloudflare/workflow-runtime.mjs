@@ -21,7 +21,7 @@ const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
 const need=(ok,message,status=400)=>{if(!ok)fail(status,message)};
 const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
-const json=x=>JSON.stringify(x),bounded=(x,n)=>new TextEncoder().encode(json(x)).length<=n;
+const _enc=new TextEncoder(),json=x=>JSON.stringify(x),bounded=(x,n)=>_enc.encode(json(x)).length<=n;
 const lineageProtocol='office.harness-recovery.v1';
 const nodeIs=(n,name,role,kind,tool,deps)=>n?.id===name&&n.role===role&&n.kind===kind&&n.tool===tool&&json(n.deps)===json(deps);
 const changes=r=>r.meta?.changes??r.changes??0;

@@ -243,7 +243,7 @@ for entry in manifest["agents"]:
     print("MOTION",json.dumps(reports[-1]),flush=True)
 manifest["version"]="0.20.1";manifest["motion_library"]=sorted(set(x["actual"] for x in reports))
 require(len(manifest["motion_library"])>=5,"Motion variety too low")
-(out/"agents.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2));(out/"ATTRIBUTION.md").write_text((src/"ATTRIBUTION.md").read_text())
+(out/"agents.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2));(out/"ATTRIBUTION.md").write_text((src/"ATTRIBUTION.md").read_text(encoding="utf-8"))
 report={"status":"pass","room_material_slots_changed":changed,"new_architectural_objects":new_object_count,"agents":reports,"motion_types":manifest["motion_library"],"seated":sum(x["actual"] in ("typing","write") for x in reports),"walking":sum(x["actual"]=="walk" for x in reports),"visual_approval":False}
 (out/"motion-report.json").write_text(json.dumps(report,indent=2));bpy.ops.file.pack_all();bpy.ops.wm.save_as_mainfile(filepath=str(out/"office.blend"))
 scene.render.engine="CYCLES";scene.cycles.samples=40;scene.cycles.use_denoising=True;cam=scene.camera

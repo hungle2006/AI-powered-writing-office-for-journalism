@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from motion_checks import sample_collection, displacement
 p=argparse.ArgumentParser();p.add_argument("--output-dir",required=True);a=p.parse_args(sys.argv[sys.argv.index("--")+1:])
-out=Path(a.output_dir).resolve();source=json.loads((out/"source-report.json").read_text())
+out=Path(a.output_dir).resolve();source=json.loads((out/"source-report.json").read_text(encoding="utf-8"))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(out/"curated.glb"))
 scene=bpy.context.scene

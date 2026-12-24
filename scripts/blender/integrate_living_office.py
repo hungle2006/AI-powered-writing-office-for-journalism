@@ -71,13 +71,13 @@ for frame in (1,25,49,73,97):
             if tree.overlap(other):collisions.append({"frame":frame,"mesh":o.name,"furniture":name})
 require(not collisions,"Atlas intersects meeting furniture: "+str(collisions[:8]))
 scene.frame_set(1)
-manifest=json.loads((source/"agents.json").read_text());manifest["version"]="0.16-preview";manifest["rigged"]=False;manifest["rigged_agents"]=["atlas"]
+manifest=json.loads((source/"agents.json").read_text(encoding="utf-8"));manifest["version"]="0.16-preview";manifest["rigged"]=False;manifest["rigged_agents"]=["atlas"]
 for agent in manifest["agents"]:
     if agent["id"]=="atlas":agent.update({"position":list(root.location),"pose":"standing","activity":"coordination","mesh":"mpfb_skinned","rigged":True,"animation":"atlas_idle_head"})
     else:agent["rigged"]=False
 require(len(manifest["agents"])==12 and all(bpy.data.objects.get(x["node"]) for x in manifest["agents"]),"Agent registry mismatch")
 (out/"agents.json").write_text(json.dumps(manifest,indent=2))
-(out/"ATTRIBUTION.md").write_text((atlas/"ATTRIBUTION.md").read_text())
+(out/"ATTRIBUTION.md").write_text((atlas/"ATTRIBUTION.md").read_text(encoding="utf-8"))
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"office.blend"))
 # Convert font and curve objects in a copy of the scene's export state.

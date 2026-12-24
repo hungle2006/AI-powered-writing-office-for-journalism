@@ -5,7 +5,7 @@ import bpy,sys,math,json
 from pathlib import Path
 from mathutils import Vector,Matrix
 from mathutils.bvhtree import BVHTree
-out=Path(sys.argv[sys.argv.index('--')+1:][0]);bpy.ops.wm.open_mainfile(filepath=str((out/'office.blend').resolve()));scene=bpy.context.scene;scene.frame_set(1);manifest=json.loads((out/'agents.json').read_text());dg=bpy.context.evaluated_depsgraph_get();floors=[]
+out=Path(sys.argv[sys.argv.index('--')+1:][0]);bpy.ops.wm.open_mainfile(filepath=str((out/'office.blend').resolve()));scene=bpy.context.scene;scene.frame_set(1);manifest=json.loads((out/'agents.json').read_text(encoding="utf-8"));dg=bpy.context.evaluated_depsgraph_get();floors=[]
 for o in scene.objects:
  if o.type!='MESH' or not any(s in o.name.lower() for s in ['oak strip','stone slab','rug','central corridor','platform']):continue
  eo=o.evaluated_get(dg);me=eo.to_mesh();floors.append((o.name,BVHTree.FromPolygons([eo.matrix_world@v.co for v in me.vertices],[tuple(p.vertices) for p in me.polygons])));eo.to_mesh_clear()

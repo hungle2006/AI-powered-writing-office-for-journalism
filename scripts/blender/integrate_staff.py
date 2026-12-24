@@ -13,7 +13,7 @@ def require(ok,msg):
     if not ok:raise RuntimeError(msg)
 bpy.ops.wm.open_mainfile(filepath=str(src/"office.blend"))
 scene=bpy.context.scene
-manifest=json.loads((src/"agents.json").read_text())
+manifest=json.loads((src/"agents.json").read_text(encoding="utf-8"))
 require(len(manifest["agents"])==12,"Expected 12 roles")
 slots={}
 for entry in manifest["agents"]:
@@ -67,10 +67,10 @@ heights={"atlas":1.75,"sofia":1.67,"leo":1.72,"mia":1.64,"noah":1.78,"eva":1.66,
 scene.render.fps=24;scene.frame_start=1;scene.frame_end=97
 for entry in manifest["agents"]:
     aid=entry["id"];asset=atlas if aid=="atlas" else staff/("v0172-"+aid)
-    report=json.loads((asset/"report.json").read_text());web=json.loads((asset/"web-report.json").read_text())
+    report=json.loads((asset/"report.json").read_text(encoding="utf-8"));web=json.loads((asset/"web-report.json").read_text(encoding="utf-8"))
     require(report["status"]=="pass" and web["status"]=="pass" and web["geometry_unchanged"],"Unverified asset "+aid)
     require((asset/"character-web.glb").stat().st_size<=12_000_000,"Oversize character "+aid)
-    credits.append((asset/"ATTRIBUTION.md").read_text())
+    credits.append((asset/"ATTRIBUTION.md").read_text(encoding="utf-8"))
     before=set(scene.objects);bpy.ops.import_scene.gltf(filepath=str(asset/"character-web.glb"))
     imported=[o for o in scene.objects if o not in before];rigs=[o for o in imported if o.type=="ARMATURE"]
     require(len(rigs)==1 and len(rigs[0].data.bones)==53,"Unexpected rig "+aid)

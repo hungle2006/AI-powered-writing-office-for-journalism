@@ -19,7 +19,7 @@ html body.mirror-cloud.cloud-refined #workspace #cloud-downloads:not([hidden]) {
  display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center!important;
  min-width:0!important;min-height:76px!important;height:auto!important;margin:0!important;padding:12px!important;gap:10px!important;
  border:1px solid var(--tools-edge)!important;border-radius:14px!important;background:#1d2a42!important;
- box-shadow:none!important;backdrop-filter:none!important;text-align:left!important;color:var(--tools-text)!important;
+ box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-align:left!important;color:var(--tools-text)!important;
 }
 .cloud-refined .cloud-tools :is(.cloud-download-icon,.native-search-icon) {
  width:40px;height:40px;display:grid;place-items:center;border:1px solid #6887b4;border-radius:10px;background:#2b405f;color:#c4dbff;
@@ -403,10 +403,10 @@ html body.mirror-cloud.cloud-refined #workspace .rule-note {
 
 /* The project editor is one card; its columns and disclosures are plain rows inside it. */
 html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #project {
- background:var(--studio-surface,#172438)!important;border:1px solid var(--studio-border,#455b76)!important;box-shadow:none!important;backdrop-filter:none!important;
+ background:var(--studio-surface,#172438)!important;border:1px solid var(--studio-border,#455b76)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
 }
 html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #project :is(.cloud-prepare,.cloud-draft,.history-panel) {
- background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;
+ background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
 }
 html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #project .cloud-prepare .history-panel {
  padding:10px 0!important;border-block-start:1px solid var(--studio-hairline-strong,#e8eefc33)!important;
@@ -418,7 +418,7 @@ html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #scientific-pane
 html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #scientific-panel .science-body {padding-inline:0;border-top-color:var(--studio-hairline-strong,#e8eefc33)}
 html body.mirror-cloud.cloud-refined.studio-shell-v2 #workspace #scientific-panel :is(.science-form,.science-records) {
  padding:12px 0 0!important;background:transparent!important;border:0!important;border-block-start:1px solid var(--studio-hairline-strong,#e8eefc33)!important;
- border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;
+ border-radius:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
 }
 html body.mirror-cloud.cloud-refined #workspace #scientific-panel .science-card[aria-pressed="true"] {
  background:var(--studio-raised,#223149)!important;border:1px solid var(--studio-accent,#f1a9ce)!important;padding:9px 10px;

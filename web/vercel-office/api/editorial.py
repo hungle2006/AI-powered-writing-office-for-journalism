@@ -15,7 +15,7 @@ class handler(BaseHTTPRequestHandler):
             if self.headers.get_all("Transfer-Encoding",[]):raise ValueError("Transfer-Encoding không được hỗ trợ")
             if self.headers.get_content_type()!="application/json":raise ValueError("JSON required")
             lengths=self.headers.get_all("Content-Length",[])
-            if len(lengths)!=1 or not lengths[0].isdigit():raise ValueError("Content-Length không hợp lệ")
+            if len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdigit():raise ValueError("Content-Length không hợp lệ")
             n=int(lengths[0])
             if not 0<n<=220000:raise ValueError("Dữ liệu quá lớn")
             raw=self.rfile.read(n)

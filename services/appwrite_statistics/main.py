@@ -17,12 +17,13 @@ def calculate(data):
         raise ValueError('include_variance must be boolean')
     values = data.get('values')
     if not isinstance(values, list) or not 2 <= len(values) <= 10000 or not all(
-            type(v) in (int, float) and abs(v) <= 1e100 and math.isfinite(v) for v in values):
+            type(v) in (int, float) and math.isfinite(v) and (v == 0 or 1e-100 <= abs(v) <= 1e100) for v in values):
         raise ValueError('Invalid numeric sample')
+    var = statistics.variance(values)
     return {'schema': SCHEMA, 'method': 'descriptive', 'n': len(values),
             'mean': statistics.mean(values), 'median': statistics.median(values),
-            'sample_sd': statistics.stdev(values), 'min': min(values), 'max': max(values),
-            **({'sample_variance': statistics.variance(values)} if variance else {}),
+            'sample_sd': math.sqrt(var), 'min': min(values), 'max': max(values),
+            **({'sample_variance': var} if variance else {}),
             'llm_calls': 0, 'ai_tokens': 0,
             'limitation': 'Descriptive statistics only; no hypothesis test or causal conclusion.'}
 

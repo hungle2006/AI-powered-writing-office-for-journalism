@@ -55,10 +55,11 @@ def distribution(answer, choices):
 
 
 def validate(raw):
-    if not isinstance(raw,dict) or not isinstance(raw.get('answers'),dict) or set(raw['answers'])!=set(questions()):
+    qs=questions()
+    if not isinstance(raw,dict) or not isinstance(raw.get('answers'),dict) or set(raw['answers'])!=set(qs):
         raise ValueError('incomplete decision')
     answers=raw['answers']; clean={}
-    for name,q in questions().items():
+    for name,q in qs.items():
         a=answers[name]
         if not isinstance(a,dict) or a.get('type')!=q['type']:raise ValueError('invalid answer type')
         if q['type']=='noul':

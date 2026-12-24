@@ -1,7 +1,7 @@
 /* Graphify Studio v5.1: quiet colors, accessible map controls and SVG paths. */
 :root{--gf-panel:#121d32;--gf-elevated:#172438;--gf-rose:#e58fb8;--gf-border:rgba(148,163,184,.24)}
 body{background:#0d1526;color:#f1f5f9}
-.topbar-inner,.panel,.hero{box-shadow:none!important;backdrop-filter:none!important}
+.topbar-inner,.panel,.hero{box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .panel{background:var(--gf-panel);border-color:var(--gf-border)}
 .hero{background:var(--gf-elevated);border-color:var(--gf-border)}
 :focus-visible{outline:2px solid var(--gf-rose);outline-offset:3px}

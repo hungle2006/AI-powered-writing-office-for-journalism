@@ -99,11 +99,11 @@ class GatewayTests(unittest.TestCase):
         import sqlite3
         from pathlib import Path
         worker=Path(__file__).resolve().parents[2]/"backend/cloudflare"
-        source=(worker/"worker-google.mjs").read_text()
+        source=(worker/"worker-google.mjs").read_text(encoding="utf-8")
         claim=re.search(r"`(INSERT INTO office_ncbi_pmc_lease[^`]+)`",source)[1]
         finish=re.search(r"`(UPDATE office_ncbi_pmc_lease[^`]+)`",source)[1]
         with sqlite3.connect(":memory:") as db:
-            db.executescript((worker/"migration-ncbi-pmc-lease.sql").read_text())
+            db.executescript((worker/"migration-ncbi-pmc-lease.sql").read_text(encoding="utf-8"))
             self.assertEqual(db.execute(claim,("one","a",290,100)).fetchone(),(1,))
             self.assertIsNone(db.execute(claim,("two","b",291,101)).fetchone())
             self.assertIsNone(db.execute(finish,(102,"two","a",101)).fetchone())

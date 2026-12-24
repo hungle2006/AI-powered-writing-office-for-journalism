@@ -43,9 +43,14 @@ def google_config(h,allowed_email):
  return os.environ["GOOGLE_CLIENT_ID"],os.environ["GOOGLE_CLIENT_SECRET"],redirect,emails
 def b64url(v):return urlsafe_b64encode(v).decode().rstrip("=")
 def cookie_value(h,name):
- try:
-  c=SimpleCookie();c.load(h.headers.get("Cookie",""));return c[name].value
- except Exception:return ""
+ raw=h.headers.get("Cookie","") or ""
+ for part in raw.split(";"):
+  if "=" not in part:continue
+  k,v=part.split("=",1)
+  if k.strip()==name:
+   val=v.strip()
+   return val[1:-1] if len(val)>=2 and val[0]==val[-1]=='"' else val
+ return ""
 def oauth_redirect(h,target,clear=False):
  h.send_response(303);h.send_header("Location",target);h.send_header("Cache-Control","no-store");h.send_header("Referrer-Policy","no-referrer")
  if clear:h.send_header("Set-Cookie",OAUTH_COOKIE+"=; Path=/api/cloud; Max-Age=0; Secure; HttpOnly; SameSite=Lax")

@@ -22,21 +22,21 @@ for name in SOURCES:
  if not (BASELINE/name).exists():
   source = snapshot_input(name)
   (BASELINE/name).write_bytes(flatten_workspace_css(name, source, snapshot_input))
-theme=(ROOT/'galaxy.css').read_text()
+theme=(ROOT/'galaxy.css').read_text(encoding="utf-8")
 # The application has several generations of high-specificity color rules.
 # Enforce only visual properties; leave visibility and interaction rules intact.
 def enforce_visuals(css):
  return re.sub(r'(?P<start>[{;]\s*)(?P<key>color|background(?:-color|-image|-size|-attachment)?|border(?:-color|-top(?:-color)?)?|box-shadow|text-shadow)\s*:(?P<value>[^;{}]+)(?=[;}])',
   lambda m:m['start']+m['key']+':'+m['value'].replace('!important','').strip()+'!important',css)
 theme=enforce_visuals(theme)
-contrast=(ROOT/'editorial-contrast.css').read_text()
+contrast=(ROOT/'editorial-contrast.css').read_text(encoding="utf-8")
 for name in FILES:
  baseline=BASELINE/name
- extra=enforce_visuals((ROOT/'agent-polish.css').read_text()) if name=='agent.css' else ''
- (PUBLIC/name).write_text(baseline.read_text()+'\n'+theme+'\n'+extra+'\n'+enforce_visuals((ROOT/'aurora.css').read_text())+'\n'+contrast)
+ extra=enforce_visuals((ROOT/'agent-polish.css').read_text(encoding="utf-8")) if name=='agent.css' else ''
+ (PUBLIC/name).write_text(baseline.read_text(encoding="utf-8")+'\n'+theme+'\n'+extra+'\n'+enforce_visuals((ROOT/'aurora.css').read_text(encoding="utf-8"))+'\n'+contrast)
 
 # Patch only exact, version-checked scene presentation values in the existing bundle.
-app=(BASELINE/'app.mjs').read_text()
+app=(BASELINE/'app.mjs').read_text(encoding="utf-8")
 marker='/* Galaxy Craft renderer patch 20261203 */'
 if marker not in app:
  def replace_once(old,new):
@@ -48,13 +48,13 @@ if marker not in app:
  replace_once('En.background.set(u?"#142137":"#e9e3d9")','et.setClearColor(u?"#0b1223":"#141d32",0)')
  replace_once('Math.max(22,23.5/Math.min(1,n.aspect)):20.4/Math.min(1,n.aspect/1.4)','Math.max(24,25.5/Math.min(1,n.aspect)):22.8/Math.min(1,n.aspect/1.4)')
  app+='\n'+marker+'\n'
-(PUBLIC/'app.mjs').write_text(app)
-polish=(ROOT/'studio-polish.mjs').read_text()
-(PUBLIC/'glassy-ui.mjs').write_text((BASELINE/'glassy-ui.mjs').read_text().split('// Presentation-only refinements.')[0]+'\n'+polish)
-(PUBLIC/'settings-studio.css').write_text(enforce_visuals((ROOT/'settings.css').read_text()+'\n'+(ROOT/'aurora.css').read_text())+'\n'+contrast)
-(PUBLIC/'settings-studio.mjs').write_text((ROOT/'settings.mjs').read_text())
+(PUBLIC/'app.mjs').write_text(app, encoding="utf-8")
+polish=(ROOT/'studio-polish.mjs').read_text(encoding="utf-8")
+(PUBLIC/'glassy-ui.mjs').write_text((BASELINE/'glassy-ui.mjs').read_text(encoding="utf-8").split('// Presentation-only refinements.')[0]+'\n'+polish)
+(PUBLIC/'settings-studio.css').write_text(enforce_visuals((ROOT/'settings.css').read_text(encoding="utf-8")+'\n'+(ROOT/'aurora.css').read_text(encoding="utf-8"))+'\n'+contrast)
+(PUBLIC/'settings-studio.mjs').write_text((ROOT/'settings.mjs').read_text(encoding="utf-8"))
 
-(PUBLIC/'ai-settings.html').write_text((ROOT/'settings.html').read_text())
+(PUBLIC/'ai-settings.html').write_text((ROOT/'settings.html').read_text(encoding="utf-8"))
 # Prune generated preview pages and snapshots no longer required by production.
 removed=[]
 for path in PUBLIC.iterdir():

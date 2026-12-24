@@ -115,6 +115,8 @@ def extract(url,media,raw,charset=None):
             raise ValueError("NUL prohibited in XML")
         if re.search(r"<!\s*(?:DOCTYPE|ENTITY)",s,re.I):
             raise ValueError("DTD prohibited")
+        if "<!DOCTYPE" in s.upper() or "<!ENTITY" in s.upper():
+            raise ValueError("Disallowed XML DTD/ENTITY declaration")
         root=ET.fromstring(s)
         links=[]
         for el in root.iter():

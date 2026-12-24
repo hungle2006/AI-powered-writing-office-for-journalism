@@ -65,9 +65,9 @@ class FilesTest(unittest.TestCase):
         for value in ('sNaN', '+Infinity', '-Infinity', '1e-31',
                       '1e+31', '1234567890123456789012345678901'):
             with self.subTest(value=value), self.assertRaises(Denied):
-                (self.root / 'bad.csv').write_text('value\n' + value + '\n')
+                (self.root / 'bad.csv').write_text('value\n' + value + '\n', encoding="utf-8")
                 csv_evidence(self.grant, 'bad.csv', split='test')
-        (self.root / 'edge.csv').write_text('value\n123456789012345678901234567890\n')
+        (self.root / 'edge.csv').write_text('value\n123456789012345678901234567890\n', encoding="utf-8")
         facts = csv_evidence(self.grant, 'edge.csv', split='test')['facts']
         self.assertEqual(facts[0]['mean'], '123456789012345678901234567890')
 
@@ -85,7 +85,7 @@ class FilesTest(unittest.TestCase):
 
     def test_symlink_and_hardlink_denied(self):
         outside = self.base / 'outside.txt'
-        outside.write_text('private')
+        outside.write_text('private', encoding="utf-8")
         (self.root / 'link.txt').symlink_to(outside)
         (self.root / 'dir').symlink_to(self.base, target_is_directory=True)
         os.link(outside, self.root / 'hard.txt')
@@ -117,13 +117,13 @@ class FilesTest(unittest.TestCase):
         with self.assertRaises(Denied):
             self.grant.read('binary.txt')
         for content in ('a\nNaN\n', 'a\nInfinity\n', 'a\n1e9999\n', 'a,a\n1,2\n', 'a,b\n1\n'):
-            (self.root / 'bad.csv').write_text(content)
+            (self.root / 'bad.csv').write_text(content, encoding="utf-8")
             with self.subTest(content=content), self.assertRaises(Denied):
                 csv_evidence(self.grant, 'bad.csv', split='test')
 
     def test_inventory_budget_and_secret_filter(self):
-        (self.root / '.env').write_text('never read')
-        (self.root / 'secrets.json').write_text('never read')
+        (self.root / '.env').write_text('never read', encoding="utf-8")
+        (self.root / 'secrets.json').write_text('never read', encoding="utf-8")
         (self.root / 'results.py').write_text('raise RuntimeError("must not execute")')
         self.assertEqual([x['path'] for x in self.grant.scan()], ['results.csv', 'results.py'])
         with self.assertRaises(Denied):
@@ -136,7 +136,7 @@ class FilesTest(unittest.TestCase):
                '--csv', 'results.csv', '--split', 'validation', '--output', str(output)]
         first = subprocess.run(cmd, capture_output=True, text=True)
         self.assertEqual(first.returncode, 0, first.stderr)
-        self.assertEqual(json.loads(output.read_text())['facts'][1]['mean'], '0.85')
+        self.assertEqual(json.loads(output.read_text(encoding="utf-8"))['facts'][1]['mean'], '0.85')
         self.assertEqual(output.stat().st_mode & 0o777, 0o600)
         self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
         self.assertEqual((self.root / 'results.csv').read_bytes(), self.raw)
