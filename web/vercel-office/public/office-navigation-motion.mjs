@@ -278,7 +278,7 @@ function installFloatingNavigation(nav){
  }
  function depth(){
   const dash=body.dataset.v24View==='dashboard'?document.getElementById('office-panel'):null;
-  return Math.max(0,window.scrollY,document.scrollingElement?.scrollTop||0,body.scrollTop,dash?.scrollTop||0);
+  return Math.max(0,window.scrollY,document.scrollingElement?.scrollTop||0,body.scrollTop,dash?.scrollTop||0,dash?.querySelector('.dashboard-overview')?.scrollTop||0);
  }
  function render(){
   frame=0;
@@ -343,7 +343,7 @@ function installFloatingNavigation(nav){
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){event.preventDefault();close(true)}});
  window.addEventListener('scroll',schedule,{passive:true});
  document.addEventListener('scroll',event=>{
-  if(event.target===document||event.target===body||event.target.id==='office-panel')schedule();
+  if(event.target===document||event.target===body||event.target.id==='office-panel'||event.target.classList?.contains('dashboard-overview'))schedule();
  },{capture:true,passive:true});
  window.addEventListener('resize',()=>{place();schedule()},{passive:true});
  window.addEventListener('pageshow',schedule);window.addEventListener('office-view-changed',()=>{close();schedule()});
