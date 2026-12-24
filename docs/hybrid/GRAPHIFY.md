@@ -4,7 +4,7 @@ This is the official [Graphify-Labs/graphify](https://github.com/Graphify-Labs/g
 
 ## Automatic updates on GitHub
 
-[Graphify agent context](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/workflows/graphify-context.yml) runs after every main push, same-repository PR open/update/reopen, or manual dispatch. It maps the exact checked-out commit (the PR merge snapshot), not a hard-coded old SHA. A newer run for the same ref cancels obsolete work. It uses standard public-repository GitHub-hosted Linux runners, read-only permissions, no secrets and a seven-day artifact retention. No scheduled job, automatic commits or deployment loop.
+[Graphify agent context](https://github.com/hungle2006/AI-powered-writing-office-for-journalism/actions/workflows/graphify-context.yml) runs after every main push, same-repository PR open/update/reopen, or manual dispatch. It maps the exact checked-out commit (the PR merge snapshot), not a hard-coded old SHA. A newer run for the same ref cancels obsolete work. The graph build uses standard public-repository GitHub-hosted Linux runners, read-only permissions, no persisted credentials and a seven-day artifact retention. A separate main-only publisher has job-scoped contents write permission and uses checkout's short-lived GitHub Actions token solely to push the validated structural metadata to `graphify-data`. Pull requests cannot publish. No scheduled job, automatic commits to main or deployment loop.
 
 The downloadable artifact `office-graphify-<sha>` contains:
 
